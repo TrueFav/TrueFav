@@ -1,0 +1,14 @@
+{
+  "appName": {
+    "message": "TrueFav — Likes and bookmarks"
+  },
+  "appDescription": {
+    "message": "Save posts, videos, artwork and articles in one library. Search your collection and organize it with tags."
+  },
+  "savePage": {
+    "message": "Save this page to TrueFav"
+  },
+  "openApp": {
+    "message": "Open TrueFav"
+  }
+}

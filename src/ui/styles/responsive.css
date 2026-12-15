@@ -1,0 +1,379 @@
+/* 画面幅ごとの配置とアニメーション */
+@media (min-width: 1500px) {
+  .post-grid {
+    column-count: 4;
+  }
+  .content {
+    padding: 43px 52px 25px;
+  }
+  .topbar {
+    padding: 0 52px;
+  }
+
+  .post-text {
+    font-size: 12px;
+  }
+  .author-name {
+    font-size: 11px;
+  }
+  .author-handle {
+    font-size: 10px;
+  }
+  .tag-pill {
+    font-size: 10px;
+  }
+  .post-card {
+    padding-top: 20px;
+  }
+  .card-media {
+    margin-bottom: 16px;
+  }
+}
+
+@media (max-width: 1150px) {
+  .sidebar {
+    width: 215px;
+    padding-left: 18px;
+    padding-right: 18px;
+  }
+  .main {
+    margin-left: 215px;
+  }
+  .content {
+    padding: 32px 28px;
+  }
+  .topbar {
+    padding: 0 28px;
+  }
+
+  .post-grid {
+    column-count: 2;
+    column-gap: 18px;
+  }
+  .batch-bar,
+  .toast {
+    left: calc(50% + 107px);
+  }
+
+  .post-text {
+    font-size: 12px;
+  }
+  .author-name {
+    font-size: 11px;
+  }
+}
+
+@media (max-width: 800px) {
+  .sidebar {
+    width: 190px;
+    padding: 30px 14px 18px;
+  }
+  .brand {
+    font-size: 28px;
+  }
+  .brand-caption {
+    font-size: 7px;
+    letter-spacing: 1.4px;
+    margin-left: 8px;
+  }
+  .nav-item {
+    font-size: 11px;
+  }
+  .nav-item > .icon {
+    width: 15px;
+  }
+
+  .main {
+    margin-left: 190px;
+  }
+  .content {
+    padding: 28px 22px;
+  }
+  .topbar {
+    height: 66px;
+    padding: 0 22px;
+  }
+  .page-heading {
+    align-items: flex-start;
+  }
+  .heading-actions .button {
+    font-size: 0;
+    padding: 10px;
+  }
+  .heading-actions .button .icon {
+    height: 16px;
+    width: 16px;
+  }
+  .heading-actions .button span {
+    display: none;
+  }
+  h1 {
+    font-size: 23px;
+  }
+
+  .post-grid {
+    column-count: 1;
+  }
+  .post-card {
+    padding: 19px 20px 0;
+  }
+  .card-media {
+    margin-left: -20px;
+    margin-right: -20px;
+  }
+  .post-text {
+    font-size: 12px;
+  }
+  .card-media .media-frame img {
+    max-height: 360px;
+    object-fit: cover;
+  }
+
+  .batch-bar,
+  .toast {
+    left: calc(50% + 95px);
+  }
+  .batch-bar {
+    gap: 9px;
+    padding: 10px;
+  }
+  .batch-bar strong {
+    font-size: 10px;
+    margin-right: 0;
+  }
+
+  .empty-state {
+    margin: 30px auto;
+  }
+  .empty-state h2 {
+    font-size: 19px;
+  }
+  .empty-actions {
+    flex-direction: column;
+  }
+
+  .sync-pill {
+    font-size: 9px;
+  }
+  .breadcrumbs {
+    font-size: 9px;
+    gap: 6px;
+  }
+  .sidebar-tip {
+    padding: 12px 9px;
+    font-size: 9px;
+  }
+}
+
+@media (max-width: 600px) {
+  /* サイドバーはメニューを開いたときだけ表示 */
+  .sidebar {
+    transform: translateX(-100%);
+    transition: transform 0.2s;
+    width: 230px;
+    padding: 30px 20px;
+    box-shadow: 10px 0 40px #51432918;
+  }
+  .sidebar.open {
+    transform: translateX(0);
+  }
+  .main {
+    margin-left: 0;
+  }
+
+  .topbar {
+    height: 61px;
+    padding: 0 18px;
+  }
+  .breadcrumbs > .icon-button {
+    display: flex;
+    margin-left: -7px;
+  }
+  .breadcrumbs {
+    gap: 7px;
+  }
+  .topbar-utilities {
+    gap: 7px;
+  }
+  .sync-pill {
+    font-size: 8px;
+  }
+  .sync-pill .icon {
+    height: 11px;
+    width: 11px;
+  }
+
+  .content {
+    padding: 26px 19px 23px;
+  }
+  .page-heading {
+    margin-bottom: 23px;
+  }
+  .page-description {
+    font-size: 10px;
+  }
+  .eyebrow {
+    font-size: 7px;
+  }
+
+  .filter-row {
+    gap: 6px;
+    margin-bottom: 22px;
+  }
+  .filter-chip {
+    padding: 6px 9px;
+    font-size: 9px;
+  }
+  .search-wrap {
+    height: 46px;
+  }
+  .search-wrap input {
+    font-size: 11px;
+  }
+  .search-key {
+    display: none;
+  }
+
+  /* カードの本文、タグ、保存日 */
+  .post-grid {
+    column-count: 1;
+    column-gap: 15px;
+  }
+  .post-text {
+    font-size: 13px;
+    line-height: 1.9;
+  }
+  .author-name {
+    font-size: 12px;
+  }
+  .author-handle {
+    font-size: 10px;
+  }
+  .avatar {
+    width: 35px;
+    height: 35px;
+  }
+
+  .card-tags .tag-pill {
+    font-size: 10px;
+  }
+  .post-card {
+    margin-bottom: 16px;
+  }
+  .card-actions .icon-button {
+    opacity: 1;
+  }
+  .card-footer {
+    min-height: 43px;
+  }
+  .saved-date,
+  .original-link {
+    font-size: 9px;
+  }
+
+  .page-footer {
+    font-size: 8px;
+    flex-wrap: wrap;
+  }
+
+  .batch-bar,
+  .toast {
+    left: 50%;
+    max-width: calc(100vw - 25px);
+  }
+  .batch-bar {
+    bottom: 15px;
+  }
+  .batch-bar .button {
+    font-size: 10px;
+  }
+  .batch-bar .button .icon {
+    display: none;
+  }
+  .toast {
+    bottom: 20px;
+    width: max-content;
+    font-size: 11px;
+  }
+
+  /* ダイアログと設定タブ */
+  .dialog {
+    width: calc(100vw - 24px);
+    max-height: calc(100dvh - 40px);
+  }
+  .dialog-heading {
+    padding: 20px;
+  }
+  .dialog-heading h2 {
+    font-size: 17px;
+  }
+  .dialog-body {
+    padding: 20px;
+  }
+  .dialog-footer {
+    padding: 15px 20px;
+  }
+
+  .settings-tabs {
+    gap: 17px;
+  }
+  .settings-tab {
+    font-size: 10px;
+    gap: 5px;
+  }
+  .settings-tab .icon {
+    width: 12px;
+    height: 12px;
+  }
+  .export-actions {
+    flex-direction: column;
+  }
+
+  .empty-state {
+    padding: 8px;
+    margin: 30px auto 50px;
+  }
+  .empty-state h2 {
+    font-size: 21px;
+  }
+  .empty-state > p:not(.eyebrow) {
+    font-size: 11px;
+  }
+
+  .toolbar-left {
+    gap: 12px;
+  }
+  .select-all {
+    font-size: 9px;
+  }
+  .tag-input-row .button {
+    padding-left: 11px;
+    padding-right: 11px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* 画面幅にかかわらず使う追加表示と通知 */
+.load-more-area {
+  display: flex;
+  justify-content: center;
+  padding: 12px 0 15px;
+}
+.shown-count {
+  font-size: 9px;
+  color: #aa9b8c;
+  margin-left: 6px;
+}
+
+.toast.modal-toast {
+  left: 50%;
+}

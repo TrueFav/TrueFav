@@ -1,0 +1,1635 @@
+import { commitWrites, request } from './indexed-db';
+import { scanRecords } from './record-scan';
+import { webext } from './extension';
+import { uiText } from './i18n';
+import type {
+  Annotations,
+  Bookmark,
+  BookmarkDraft,
+  CapturedPost,
+  Favorite,
+  LocalFileInfo,
+  Post,
+  Reviewable,
+  Settings,
+} from './types';
+import { bookmarkId, createBookmark } from './bookmark';
+import { prepareArticle, type ArticleBody, type ArticleIndex, type PreparedArticle } from './article-search';
+import type { ArticleText } from './article';
+import { DEFAULT_SETTINGS } from './types';
+import { isManualOnlyUrl, withDomainTag } from './domain-tags';
+import { isFileService } from './file-links';
+import {
+  actionSettingsKey,
+  captureActions,
+  type CaptureService,
+  mediaPost,
+  socialLink,
+  socialOrigins,
+  socialSource,
+  type SocialAction,
+  type SocialSource,
+} from './social';
+import type { PublicPost } from './social-api';
+import { normalizePixivWork, type PixivWork } from './pixiv';
+import {
+  deletionMarker,
+  normalizeAuthorName,
+  normalizeAvatarOverride,
+  normalizeCapture,
+  normalizeFileCloudUrl,
+  normalizeMemo,
+  normalizeNicoAuthor,
+  normalizePost,
+  normalizeTags,
+  publicationDate,
+} from './validation';
+import { editPostText } from './text-links';
+import { isSocialBookmark, postAuthor, postText } from './post-details';
+import { normalizeAttachments, type Attachments } from './attachments';
+import { attachmentSummary, libraryRow } from './attachment-summary';
+import type { LocalEdits } from './library-edits';
+import { localFileSource, sameFileInfo, type StoredLocalFile } from './local-files';
+import { cacheTarget, prepareFileCache, type FileCache } from './file-cache';
+import {
+  dropFileCache,
+  dropLocalFile,
+  getFileCache,
+  indexFileCard,
+  localFileKey,
+  matchingFile,
+  putFileCache,
+} from './local-file-index';
+import { backupState } from './auto-backup';
+
+// posts はカード、pending は同期待ちの版、meta は記事本文や端末ごとの設定を持つ。
+// 変更通知は同じ画面の購読者と、別タブの購読者にそれぞれ一度だけ届ける。
+let dbPromise: Promise<IDBDatabase> | undefined;
+type Listener = (edits?: LocalEdits) => void;
+const listeners = new Set<Listener>();
+const channel =
+  typeof BroadcastChannel !== 'undefined' &&
+  (typeof window !== 'undefined' || typeof webext() !== 'undefined')
+    ? new BroadcastChannel('truefav-changes')
+    : undefined;
+// 別タブには更新があったことだけを伝え、カードやメモは送らない。
+channel?.addEventListener('message', () => notifyListeners());
+
+export function subscribe(listener: Listener): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+function notifyListeners(edits?: LocalEdits) {
+  for (const listener of listeners) listener(edits);
+}
+
+function notify(edits?: LocalEdits) {
+  notifyListeners(edits);
+  channel?.postMessage('changed');
+}
+
+function db() {
+  if (dbPromise) return dbPromise;
+
+  // 容量不足などで開けなかった接続や、ブラウザが強制終了した接続は使い回さない。
+  // 古い接続から遅れて通知されても、新しい接続は残す。
+  function release() {
+    if (dbPromise === opening) dbPromise = undefined;
+  }
+
+  const opening = new Promise<IDBDatabase>((resolve, reject) => {
+    const req = indexedDB.open('truefav', 1);
+
+    req.onupgradeneeded = () => {
+      req.result.createObjectStore('posts', { keyPath: 'id' });
+      req.result.createObjectStore('pending', { keyPath: 'id' });
+      req.result.createObjectStore('meta');
+    };
+
+    // 別タブがデータベースを更新できるよう、版が変わるときは接続を手放す。
+    req.onsuccess = () => {
+      const database = req.result;
+      database.onclose = release;
+      database.onversionchange = () => {
+        database.close();
+        release();
+      };
+      resolve(database);
+    };
+
+    req.onerror = () => reject(req.error);
+  });
+
+  dbPromise = opening;
+  // open() がリクエストを返す前に例外を投げた場合も、次の操作で開き直せる。
+  void opening.catch(release);
+  return opening;
+}
+
+// 同じミリ秒の連続編集や端末間の時計のずれがあっても、必ず前の版より新しくする。
+const nextDate = (previous?: string) =>
+  new Date(Math.max(Date.now(), previous ? Date.parse(previous) + 1 : 0)).toISOString();
+
+interface MemoBase {
+  memo: string;
+  updatedAt: string;
+}
+
+interface PendingChange {
+  id: string;
+  updatedAt: string;
+  memoBase?: MemoBase;
+  unverifiedMemo?: MemoBase;
+}
+
+function memoBase(item: Favorite): MemoBase {
+  return { memo: item.memo ?? '', updatedAt: item.updatedAt };
+}
+
+// 送信前に何度編集しても、比較するのは最初の編集前のメモ。比較元は端末内にだけ残す。
+async function queueEdit(tx: IDBTransaction, edit: PendingChange) {
+  const pending = tx.objectStore('pending');
+  const earlier = await request<PendingChange | undefined>(pending.get(edit.id));
+  if (earlier?.memoBase) edit.memoBase = earlier.memoBase;
+  if (earlier?.unverifiedMemo) edit.unverifiedMemo = earlier.unverifiedMemo;
+  pending.put(edit);
+}
+
+// カードと同期待ちの版を同じトランザクションで更新し、片方だけ残るのを防ぐ。
+function saveLocalChange(tx: IDBTransaction, item: Favorite, before?: MemoBase) {
+  tx.objectStore('posts').put(item);
+  const version = { id: item.id, updatedAt: item.updatedAt };
+  if (before) return queueEdit(tx, { ...version, memoBase: before });
+  // 新規作成と完全削除には以前のメモを引き継がない。
+  tx.objectStore('pending').put(version);
+}
+
+export async function listRecords(): Promise<Favorite[]> {
+  const d = await db();
+  return request(d.transaction('posts').objectStore('posts').getAll());
+}
+
+export async function listLibraryRecords(): Promise<Favorite[]> {
+  const store = (await db()).transaction('posts').objectStore('posts');
+  const rows: Favorite[] = [];
+  await scanRecords(store, (post) => rows.push(libraryRow(post)));
+  return rows;
+}
+
+export async function listLibraryPosts() {
+  return (await listLibraryRecords()).filter((p) => !p.deletedAt && !p.trashedAt);
+}
+
+// URL はカードの識別専用。ファイル名、パス、読み取り権限を埋め込まない。
+const localFileUrl = 'https://files.truefav.invalid/';
+
+// 初回出力前の空ファイルは内容で判別できない。同名の別ファイルは許可する。
+export async function isAutomaticOutput(handle: FileSystemFileHandle) {
+  const target = await getMeta<{ handle: FileSystemFileHandle }>('truefav-mcp-export');
+  if (target?.handle && (await handle.isSameEntry(target.handle))) return true;
+  if (!/^truefav-[a-f0-9-]{36}\.jsonl$/i.test(handle.name)) return false;
+
+  const { folder, mirrors } = await backupState();
+  if (!folder || !mirrors.some((slot) => slot.name === handle.name)) return false;
+  const path = await folder.resolve(handle);
+  return path?.length === 1 && path[0] === handle.name;
+}
+
+// タグやメモの編集は許容し、削除・ゴミ箱への移動・ファイルの変更だけを検出する。
+async function currentFileInfo(tx: IDBTransaction, post: Bookmark): Promise<LocalFileInfo | undefined> {
+  if (!post.file || post.trashedAt || post.deletedAt) return;
+  const saved = await request<Favorite | undefined>(tx.objectStore('posts').get(post.id));
+  if (
+    saved?.kind === 'bookmark' &&
+    !saved.deletedAt &&
+    !saved.trashedAt &&
+    saved.url === post.url &&
+    saved.file &&
+    sameFileInfo(saved.file, post.file)
+  )
+    return saved.file;
+}
+
+export async function loadLocalFile(post: Bookmark): Promise<Blob | FileSystemFileHandle | undefined> {
+  const tx = (await db()).transaction(['posts', 'meta']);
+  const info = await currentFileInfo(tx, post);
+  if (!info) return;
+  const stored = await request<StoredLocalFile | undefined>(
+    tx.objectStore('meta').get(localFileKey(post.id)),
+  );
+  const source = localFileSource(stored, info);
+  if (source && !(source instanceof Blob) && (await isAutomaticOutput(source))) return;
+  return source;
+}
+
+// 一覧で選んだカードの版とクラウドのリンク先を端末内の記録と照合する。
+async function currentFileCard(tx: IDBTransaction, post: Bookmark) {
+  if (post.deletedAt || post.trashedAt) return;
+  const saved = await request<Favorite | undefined>(tx.objectStore('posts').get(post.id));
+  if (saved?.kind !== 'bookmark' || saved.deletedAt || saved.trashedAt) return;
+  if (
+    saved.updatedAt !== post.updatedAt ||
+    saved.url !== post.url ||
+    saved.fileCloudUrl !== post.fileCloudUrl
+  )
+    return;
+  if (saved.file ? !post.file || !sameFileInfo(saved.file, post.file) : post.file) return;
+  const target = cacheTarget(saved);
+  if (target) return { saved, target };
+}
+
+export async function loadFileCache(post: Bookmark): Promise<FileCache | undefined> {
+  const tx = (await db()).transaction(['posts', 'meta']);
+  const current = await currentFileCard(tx, post);
+  if (current) return getFileCache(tx, current.saved);
+}
+
+// カードの更新日時や同期待ちの一覧は変えず、端末内の記録だけを更新する。
+async function changeFileData(
+  post: Bookmark,
+  change: (tx: IDBTransaction, saved: Bookmark, target: string) => void | Promise<void>,
+) {
+  const tx = (await db()).transaction(['posts', 'meta'], 'readwrite');
+  await commitWrites(tx, async () => {
+    const current = await currentFileCard(tx, post);
+    if (!current)
+      throw new Error(
+        uiText(
+          '確認中に記録が変更されました。開き直してください。',
+          'The item changed during review. Reopen it to try again.',
+        ),
+      );
+    await change(tx, current.saved, current.target);
+  });
+  notify();
+}
+
+export async function setFileCache(post: Bookmark, cache: FileCache): Promise<void> {
+  // 画像の再生成は書き込みトランザクションを始める前に終える。
+  const clean = await prepareFileCache(cache);
+  await changeFileData(post, (tx, saved, target) => {
+    const file = saved.file;
+    if (
+      file &&
+      (file.size !== clean.size || (file.sha256 ? file.sha256 !== clean.sha256 : file.name !== clean.name))
+    )
+      throw new Error(
+        uiText(
+          '選んだファイルが保存時のものと一致しません。',
+          'The selected file does not match the saved file.',
+        ),
+      );
+    putFileCache(tx, saved, target, clean);
+  });
+}
+
+export function clearFileCache(post: Bookmark): Promise<void> {
+  return changeFileData(post, (tx, saved) => dropFileCache(tx, saved.id));
+}
+
+// 旧版のコピーや読み取り権限を手放すのは、リンクを確認し利用者が同意したときだけ。
+export function discardLegacyFile(post: Bookmark): Promise<void> {
+  return changeFileData(post, async (tx, saved) => {
+    if (!saved.file || !saved.fileCloudUrl)
+      throw new Error(uiText('ファイル情報が正しくありません。', 'Invalid file details.'));
+    const meta = tx.objectStore('meta');
+    const key = localFileKey(saved.id);
+    const stored = await request<StoredLocalFile | undefined>(meta.get(key));
+    if (!localFileSource(stored, saved.file))
+      throw new Error(uiText('ファイル情報が正しくありません。', 'Invalid file details.'));
+    meta.delete(key);
+  });
+}
+
+export async function findFileByDigest(sha256: string): Promise<Bookmark | undefined> {
+  if (typeof sha256 !== 'string' || !/^[a-f0-9]{64}$/.test(sha256)) return;
+  const tx = (await db()).transaction(['posts', 'meta'], 'readwrite');
+  let match: Bookmark | undefined;
+  await commitWrites(tx, async () => {
+    match = await matchingFile(tx, sha256);
+  });
+  return match;
+}
+
+// 表示中のカードと版がずれた画像は、古い編集画面に渡さない。
+export async function loadAttachments(post: Favorite): Promise<Attachments> {
+  if (post.attachments) return post.attachments;
+
+  const summary = attachmentSummary(post);
+  if (summary) {
+    const store = (await db()).transaction('posts').objectStore('posts');
+    const saved = await request<Favorite | undefined>(store.get(post.id));
+    if (saved?.attachments && saved.updatedAt === post.updatedAt && !saved.trashedAt && !saved.deletedAt) {
+      const current = attachmentSummary(saved);
+      if (
+        current?.count === summary.count &&
+        current.cover === summary.cover &&
+        current.bytes === summary.bytes
+      )
+        return saved.attachments;
+    }
+  }
+
+  throw new Error(
+    uiText(
+      '確認中に記録が変更されました。開き直してください。',
+      'The item changed during review. Reopen it to try again.',
+    ),
+  );
+}
+
+export async function listPosts(): Promise<Favorite[]> {
+  return (await listRecords()).filter((p) => !p.deletedAt && !p.trashedAt);
+}
+
+export async function listPending(): Promise<Favorite[]> {
+  const d = await db(),
+    tx = d.transaction(['pending', 'posts']);
+  const keys = await request(tx.objectStore('pending').getAllKeys());
+
+  return (
+    await Promise.all(keys.map((k) => request<Favorite | undefined>(tx.objectStore('posts').get(k))))
+  ).filter((v): v is Favorite => !!v);
+}
+
+// 本文とリンクの位置は一組。再取得で手編集や前回の全文が失われないようにする。
+function preservePostText(captured: CapturedPost, old: Post) {
+  const hasLongerText = old.text.length > captured.text.length;
+  const hasLinkPositions = old.text === captured.text && old.textLinks && !captured.textLinks;
+  if (!old.textEdited && !hasLongerText && !hasLinkPositions) return;
+
+  captured.text = old.text;
+  if (old.textLinks) captured.textLinks = old.textLinks;
+  else delete captured.textLinks;
+  if (old.textEdited || old.links.length) captured.links = old.links;
+}
+
+function mergePostCapture(captured: CapturedPost, prior?: Post): Post {
+  // 完全削除後の再保存では、削除前の内容を引き継がずに更新日時だけを進める。
+  const old = prior?.deletedAt ? undefined : prior;
+  if (old?.trashedAt)
+    throw new Error(
+      uiText(
+        'この投稿はゴミ箱にあります。復元してから保存してください。',
+        'This post is in the trash. Restore it first.',
+      ),
+    );
+
+  captured.postedAt ??= old?.postedAt ?? null;
+  if (old) preservePostText(captured, old);
+
+  const result: Post = {
+    ...captured,
+    tags: old?.tags ?? captured.tags ?? [],
+    savedAt: old?.savedAt ?? nextDate(),
+    updatedAt: nextDate(prior?.updatedAt),
+    media: captured.media.length ? captured.media : (old?.media ?? []),
+    links: captured.links.length ? captured.links : (old?.links ?? []),
+  };
+
+  // 再取得した投稿には、端末で付けたメモや画像が含まれない。
+  if (old?.memo) result.memo = old.memo;
+  if (old?.attachments) result.attachments = old.attachments;
+  if (old?.authorOverride !== undefined) result.authorOverride = old.authorOverride;
+  if (old?.avatarOverride) result.avatarOverride = old.avatarOverride;
+  if (old?.textEdited) result.textEdited = true;
+
+  return result;
+}
+
+async function domainTagsEnabled(tx: IDBTransaction) {
+  const settings = await request<Settings | undefined>(tx.objectStore('meta').get('settings'));
+  return settings?.domainTags !== false;
+}
+
+export async function savePost(input: CapturedPost, preview = false): Promise<Reviewable<Post>> {
+  const captured = normalizeCapture(input);
+  const tx = (await db()).transaction(['posts', 'pending', 'meta'], preview ? 'readonly' : 'readwrite');
+  const prior = await request<Post | undefined>(tx.objectStore('posts').get(captured.id));
+
+  if ((!prior || prior.deletedAt) && (await domainTagsEnabled(tx))) {
+    captured.tags = withDomainTag(captured.url, captured.tags ?? []);
+  }
+
+  const result = mergePostCapture(captured, prior);
+
+  // 確認画面に渡すのは下書き。保存時に元の版と照合できるようにしておく。
+  if (preview)
+    return {
+      ...result,
+      review: {
+        base: prior?.updatedAt ?? null,
+        action: captured.source === 'like' || captured.source === 'bookmark' ? captured.source : undefined,
+      },
+    };
+
+  const before = prior && !prior.deletedAt ? memoBase(prior) : undefined;
+  await commitWrites(tx, () => saveLocalChange(tx, result, before));
+  notify();
+  return result;
+}
+
+async function validatedRecord(input: Favorite): Promise<Favorite> {
+  const item = normalizePost(input);
+  if (item.kind === 'bookmark' && !item.purged && item.id !== (await bookmarkId(item.url))) {
+    throw new Error(uiText('ブックマークのURLとIDが一致しません。', 'Bookmark URL and ID don’t match.'));
+  }
+  return item;
+}
+
+// 記事本文の版は独立している。タグの編集やカードの同期では本文を変更せず、
+// 検索用の索引は各端末で作り直す。
+const indexPrefix = 'article-index:';
+const bodyPrefix = 'article-body:';
+const versionPrefix = 'article-version:';
+const prefixRange = (prefix: string) => IDBKeyRange.bound(prefix, prefix + '\uffff');
+
+export interface ArticleVersion {
+  id: string;
+  updatedAt: string;
+  digest: string | null; // オフライン時も含め、削除した本文は null で記録する。
+  // confirmed は同期済みの版、base は端末で編集を始める直前の同期済みの版。
+  confirmed?: { account: string; etag: string };
+  base?: { account: string; etag: string };
+}
+
+function dropBody(local: IDBObjectStore, id: string) {
+  local.delete(indexPrefix + id);
+  local.delete(bodyPrefix + id);
+}
+
+function putBody(local: IDBObjectStore, item: PreparedArticle) {
+  local.put(item.index, indexPrefix + item.index.id);
+  local.put(item.body, bodyPrefix + item.index.id);
+}
+
+async function changeArticle(tx: IDBTransaction, id: string, item?: PreparedArticle, deletedAt?: string) {
+  const local = tx.objectStore('meta');
+  const previous: ArticleVersion | undefined = await request(local.get(versionPrefix + id));
+  const digest = item?.digest ?? null;
+  if (previous?.digest === digest) return;
+
+  const updatedAt =
+    deletedAt && (!previous || previous.updatedAt < deletedAt) ? deletedAt : nextDate(previous?.updatedAt);
+  if (item) putBody(local, item);
+  else dropBody(local, id);
+
+  // 未送信のまま何度編集しても、比較の基準は最後に同期した版のままにする。
+  const base = previous?.confirmed ?? previous?.base;
+  local.put({ id, updatedAt, digest, base } satisfies ArticleVersion, versionPrefix + id);
+}
+
+export async function articleSnapshot() {
+  const store = (await db()).transaction('meta').objectStore('meta');
+  const rows: ArticleVersion[] = await request(store.getAll(prefixRange(versionPrefix)));
+  return new Map(rows.map((row) => [row.id, row]));
+}
+
+export async function readArticleForSync(id: string) {
+  const store = (await db()).transaction('meta').objectStore('meta');
+  const [index, body]: [ArticleIndex | undefined, ArticleBody | undefined] = await Promise.all([
+    request(store.get(indexPrefix + id)),
+    request(store.get(bodyPrefix + id)),
+  ]);
+  return index && body ? { index, body } : undefined;
+}
+
+// カードと記事本文は同じトランザクションで読む。meta には認証情報や接続先の状態、
+// 端末設定も含まれるため、バックアップでは必要なキーだけを指定する。
+export type BackupProjection = { project: (post: Favorite) => Favorite | undefined; articles: boolean };
+
+export async function readBackupBatch(after?: string, projection?: BackupProjection) {
+  const limit = 32;
+  const tx = (await db()).transaction(['posts', 'meta']);
+  const store = tx.objectStore('meta');
+  const posts: Favorite[] = await request(
+    tx.objectStore('posts').getAll(after ? IDBKeyRange.lowerBound(after, true) : undefined, limit),
+  );
+
+  // 本文を読む前に共有対象を絞る。次の読み取り位置は絞り込み前の末尾から決める。
+  const live = posts.filter((p) => !p.deletedAt && !p.trashedAt);
+  const selected = projection ? live.map(projection.project).filter((p) => p !== undefined) : live;
+
+  const entries = await Promise.all(
+    selected.map(async (post) => {
+      if (post.kind !== 'bookmark' || post.url.startsWith(localFileUrl) || projection?.articles === false)
+        return { post };
+      const [version, index, body]: [ArticleVersion?, ArticleIndex?, ArticleBody?] = await Promise.all([
+        request(store.get(versionPrefix + post.id)),
+        request(store.get(indexPrefix + post.id)),
+        request(store.get(bodyPrefix + post.id)),
+      ]);
+      return { post, version, index, body };
+    }),
+  );
+
+  return { entries, after: posts.length === limit ? posts.at(-1)!.id : undefined };
+}
+
+export function supportsArticle(page: Favorite): page is Bookmark {
+  return page.kind === 'bookmark' && !page.url.startsWith(localFileUrl) && !isSocialBookmark(page);
+}
+
+export type RestoreEntry = {
+  post: Favorite;
+  article?: { updatedAt: string; item: PreparedArticle | null };
+};
+
+// 検証とハッシュ計算は呼び出し前に済ませる。既存データや他端末から届いた削除記録は
+// 書き込みトランザクションの中で確認し、復元で上書きしない。
+export async function restoreBatch(entries: RestoreEntry[]) {
+  const tx = (await db()).transaction(['posts', 'pending', 'meta'], 'readwrite');
+  const posts = tx.objectStore('posts'),
+    meta = tx.objectStore('meta');
+  let imported = 0,
+    restored = 0,
+    skipped = 0;
+
+  await commitWrites(tx, async () => {
+    for (const { post, article } of entries) {
+      const { id } = post;
+      const old: Favorite | undefined = await request(posts.get(id));
+      if (old?.deletedAt || old?.trashedAt || post.deletedAt || post.trashedAt) {
+        skipped++;
+        continue;
+      }
+
+      if (!old) {
+        posts.add(post);
+        indexFileCard(tx, post);
+        tx.objectStore('pending').put({ id, updatedAt: post.updatedAt });
+        imported++;
+      }
+
+      // 既存のカードにも本文だけ補える。ただし本文の削除記録があれば復活させない。
+      if (
+        article &&
+        supportsArticle(post) &&
+        (!old || article.item) &&
+        !(await request(meta.get(versionPrefix + id)))
+      ) {
+        const { item, updatedAt } = article;
+        if (item) {
+          putBody(meta, item);
+          restored++;
+        }
+        meta.put(
+          { id, updatedAt, digest: item?.digest ?? null } satisfies ArticleVersion,
+          versionPrefix + id,
+        );
+      } else if (old) skipped++;
+    }
+  });
+
+  return { imported, restored, skipped };
+}
+
+// 通信中に再取得・削除した本文を同期済みにしないよう、書き込み時に元の版を確認する。
+export async function commitArticleSync(
+  before: ArticleVersion | undefined,
+  next: ArticleVersion,
+  replacement?: PreparedArticle | null,
+): Promise<boolean> {
+  const tx = (await db()).transaction(['posts', 'meta'], 'readwrite');
+  const local = tx.objectStore('meta');
+  const current: ArticleVersion | undefined = await request(local.get(versionPrefix + next.id));
+  const page: Favorite | undefined = await request(tx.objectStore('posts').get(next.id));
+
+  if (
+    current?.updatedAt !== before?.updatedAt ||
+    current?.digest !== before?.digest ||
+    page?.kind !== 'bookmark' ||
+    page.url.startsWith(localFileUrl) ||
+    (page.deletedAt && next.digest)
+  ) {
+    return false;
+  }
+
+  // undefined なら版の記録だけを更新し、null の場合に限り本文を消す。
+  await commitWrites(tx, () => {
+    if (replacement) putBody(local, replacement);
+    if (replacement === null) dropBody(local, next.id);
+    local.put(next, versionPrefix + next.id);
+  });
+  return true;
+}
+
+export function notifyArticleChanges() {
+  notify();
+}
+
+const revisitKey = 'article-revisit-origins';
+
+export async function listRevisitSites(): Promise<string[]> {
+  return ((await getMeta<string[]>(revisitKey)) ?? []).filter(
+    (site) => !isManualOnlyUrl(site) && !isFileService(site),
+  );
+}
+
+export async function setRevisitSite(origin: string, enabled: boolean) {
+  if (enabled && (isManualOnlyUrl(origin) || isFileService(origin))) return;
+
+  const tx = (await db()).transaction('meta', 'readwrite');
+  await commitWrites(tx, async () => {
+    const store = tx.objectStore('meta');
+    const sites = new Set<string>(await request(store.get(revisitKey)));
+    if (enabled) sites.add(origin);
+    else sites.delete(origin);
+
+    store.put([...sites], revisitKey);
+  });
+  notify();
+}
+
+// 再訪したページだけを調べる。一覧全体や記事本文を毎回読み込まない。
+export async function revisitTarget(url: string) {
+  if (isManualOnlyUrl(url) || isFileService(url)) return;
+  const origin = new URL(url).origin;
+  if (!(await listRevisitSites()).includes(origin)) return;
+
+  const id = await bookmarkId(url);
+  const tx = (await db()).transaction(['posts', 'meta']);
+  const store = tx.objectStore('meta');
+  const [page, version, index, settings]: [Favorite?, ArticleVersion?, ArticleIndex?, Settings?] =
+    await Promise.all([
+      request(tx.objectStore('posts').get(id)),
+      request(store.get(versionPrefix + id)),
+      request(store.get(indexPrefix + id)),
+      request(store.get('settings')),
+    ]);
+
+  // 本文を明示的に削除したページは、再訪しても自動取得しない。
+  if (
+    !page ||
+    !supportsArticle(page) ||
+    page.deletedAt ||
+    page.trashedAt ||
+    page.url !== url ||
+    version?.digest === null ||
+    settings?.indexArticles === false
+  )
+    return;
+  return { id, url, origin, savedAt: page.savedAt, previous: version, length: index?.length ?? 0 };
+}
+
+export async function replaceOnRevisit(
+  target: NonNullable<Awaited<ReturnType<typeof revisitTarget>>>,
+  item: PreparedArticle,
+) {
+  // 極端に短くなった本文は、ログイン画面や読み込み途中の可能性があるので採用しない。
+  if (
+    item.index.id !== target.id ||
+    target.previous?.digest === item.digest ||
+    item.index.length < target.length * 0.6 ||
+    (item.index.truncated && item.index.length < target.length)
+  )
+    return false;
+
+  // 取得中に他のタブで編集や自動更新の停止があれば、そちらを優先する。
+  const tx = (await db()).transaction(['posts', 'meta'], 'readwrite');
+  const store = tx.objectStore('meta');
+  const [page, current, sites, settings]: [Favorite?, ArticleVersion?, string[]?, Settings?] =
+    await Promise.all([
+      request(tx.objectStore('posts').get(target.id)),
+      request(store.get(versionPrefix + target.id)),
+      request(store.get(revisitKey)),
+      request(store.get('settings')),
+    ]);
+  if (
+    page?.kind !== 'bookmark' ||
+    page.deletedAt ||
+    page.trashedAt ||
+    page.savedAt !== target.savedAt ||
+    current?.updatedAt !== target.previous?.updatedAt ||
+    current?.digest !== target.previous?.digest ||
+    settings?.indexArticles === false ||
+    !sites?.includes(target.origin)
+  ) {
+    return false;
+  }
+
+  await commitWrites(tx, () => changeArticle(tx, target.id, item));
+  notify();
+  return true;
+}
+
+export async function listArticleIndexes(): Promise<Map<string, ArticleIndex>> {
+  const d = await db();
+  const rows: ArticleIndex[] = await request(
+    d.transaction('meta').objectStore('meta').getAll(prefixRange(indexPrefix)),
+  );
+  return new Map(rows.map((entry) => [entry.id, entry]));
+}
+
+export async function readArticleBodies(ids: string[]): Promise<(ArticleBody | undefined)[]> {
+  const store = (await db()).transaction('meta').objectStore('meta');
+  return Promise.all(ids.map((id) => request(store.get(bodyPrefix + id))));
+}
+
+export async function clearArticleIndex(): Promise<void> {
+  const tx = (await db()).transaction(['posts', 'meta'], 'readwrite');
+  const keys = await request(tx.objectStore('meta').getAllKeys(prefixRange(indexPrefix)));
+
+  // ゴミ箱のカードは、後で本文ごと復元できるように残す。
+  await commitWrites(tx, async () => {
+    await Promise.all(
+      keys.map(async (key) => {
+        const id = String(key).slice(indexPrefix.length);
+        const page = await request<Favorite | undefined>(tx.objectStore('posts').get(id));
+        if (!page?.trashedAt) await changeArticle(tx, id);
+      }),
+    );
+  });
+
+  notify();
+}
+
+// 再訪時は既存カードの不足分だけを補う。対象URLが複数あってもタブの読み取りは一度。
+// その間にカードが変わっていないか、同期に回す直前に確認する。
+async function fillSavedDetails<T>(
+  urls: string[],
+  needs: (page: Bookmark) => boolean,
+  read: () => Promise<T | undefined>,
+  apply: (page: Bookmark, value: T) => Bookmark | undefined,
+  signal?: AbortSignal,
+) {
+  if (signal?.aborted) return;
+
+  const keys = [...new Set(urls)];
+  const ids = await Promise.all(keys.map(bookmarkId));
+  const d = await db();
+  const posts = d.transaction('posts').objectStore('posts');
+  const rows = await Promise.all(ids.map((id) => request<Favorite | undefined>(posts.get(id))));
+  const targets = rows.filter(
+    (p, i): p is Bookmark =>
+      p?.kind === 'bookmark' && p.url === keys[i] && !p.deletedAt && !p.trashedAt && needs(p),
+  );
+  if (!targets.length || signal?.aborted) return;
+
+  // 補完するカードがあるときだけ、開いているページから情報を取得する。
+  const value = await read();
+  if (value === undefined || signal?.aborted) return;
+
+  const tx = d.transaction(['posts', 'pending'], 'readwrite');
+  const store = tx.objectStore('posts');
+  let changed = false;
+
+  await commitWrites(tx, async () => {
+    for (const target of targets) {
+      const page = await request<Bookmark | undefined>(store.get(target.id));
+      if (
+        signal?.aborted ||
+        !page ||
+        page.deletedAt ||
+        page.trashedAt ||
+        page.updatedAt !== target.updatedAt ||
+        !needs(page)
+      )
+        continue;
+
+      const updated = apply(page, value);
+      if (!updated) continue;
+      updated.updatedAt = nextDate(page.updatedAt);
+      await saveLocalChange(tx, updated, memoBase(page));
+      changed = true;
+    }
+  });
+
+  if (changed) notify();
+}
+
+export async function fillSavedPixiv(
+  url: string,
+  read: (canonical: string) => Promise<PixivWork | undefined>,
+  signal?: AbortSignal,
+) {
+  const canonical = socialLink(socialOrigins.pixiv, url);
+  if (!canonical) return;
+
+  return fillSavedDetails(
+    [url, canonical],
+    (page) =>
+      !(page.pixiv?.title && page.pixiv.tags?.length && (page.pixiv.authorId || page.authorOverride === '')),
+    async () => normalizePixivWork(canonical, await read(canonical)),
+    (page, work) => {
+      const merged = normalizePixivWork(page.url, { ...work, ...page.pixiv });
+      if (merged && page.pixiv?.author && !page.pixiv.authorId && page.pixiv.author !== work.author)
+        delete merged.authorId;
+      if (JSON.stringify(page.pixiv) === JSON.stringify(merged)) return;
+      if (page.title === new URL(page.url).hostname && merged?.title) page.title = merged.title;
+      return { ...page, pixiv: merged };
+    },
+    signal,
+  );
+}
+
+// 投稿日と作者は一緒に取得する。手動で消した項目は空のままにして、作品タグは明示的な保存時だけ更新する。
+export function fillSavedNico(
+  url: string,
+  read: () => Promise<Pick<Bookmark, 'postedAt' | 'nicoAuthor'> | undefined>,
+  signal: AbortSignal,
+) {
+  const work = mediaPost(url);
+  if (!work || (work.network !== 'niconico' && work.network !== 'seiga')) return;
+
+  const needsAuthor = (p: Bookmark) => p.authorOverride !== '' && !p.nicoAuthor?.id;
+  const needsDate = (p: Bookmark) => !p.postedAt && !p.postedAtCleared;
+
+  return fillSavedDetails(
+    [url, work.url],
+    (p) => needsAuthor(p) || needsDate(p),
+    read,
+    (page, info) => {
+      const author = needsAuthor(page) && normalizeNicoAuthor(page.url, info.nicoAuthor);
+      const date = needsDate(page) && publicationDate(info.postedAt);
+      const addAuthor = author && (!page.nicoAuthor || (author.id && author.name === page.nicoAuthor.name));
+      if (!date && !addAuthor) return;
+      return { ...page, ...(date && { postedAt: date }), ...(addAuthor && { nicoAuthor: author }) };
+    },
+    signal,
+  );
+}
+
+// リンクしか取れなかった投稿だけを補う。手動で消した本文は戻さない。
+export function fillSavedSocialPost(
+  url: string,
+  read: () => Promise<PublicPost | undefined>,
+  signal: AbortSignal,
+  network: 'misskey' | 'mastodon' = 'misskey',
+) {
+  return fillSavedDetails(
+    [url],
+    (page) => page.social?.network === network && !page.social.author && !page.text && !page.textEdited,
+    read,
+    (page, post) => {
+      const updated = normalizePost({
+        ...page,
+        social: { ...page.social, author: post.author },
+        postedAt: page.postedAtCleared ? undefined : page.postedAt || post.postedAt,
+        text: post.text,
+      });
+      if (updated.kind === 'bookmark' && updated.social?.author) return updated;
+    },
+    signal,
+  );
+}
+
+export function fillSavedPublication(
+  urls: string[],
+  read: () => Promise<string | undefined>,
+  signal: AbortSignal,
+) {
+  if (urls.some(isManualOnlyUrl)) return Promise.resolve();
+
+  return fillSavedDetails(
+    urls,
+    (page) => !page.postedAt && !page.postedAtCleared,
+    async () => publicationDate(await read()),
+    (page, postedAt) => ({ ...page, postedAt }),
+    signal,
+  );
+}
+
+type BookmarkMode = 'capture' | 'new' | 'edit' | 'append-description';
+
+export class MemoConflictError extends Error {
+  readonly currentMemo: string;
+
+  constructor(currentMemo: string) {
+    super(
+      uiText(
+        '編集中にメモが変更されました。最新のメモを確認してください。',
+        'The note changed while you were editing. Check the latest note.',
+      ),
+    );
+    this.name = 'MemoConflictError';
+    this.currentMemo = currentMemo;
+  }
+}
+
+// 保存と同じトランザクションで、編集開始時のメモだけを照合する。
+// タグなど別の項目の更新は妨げない。開始時に空欄なら ''、比較しない呼び出しでは undefined。
+function memoForEdit(current: string | undefined, input: string | undefined, baseMemo?: string) {
+  if (input === undefined) return current;
+  const draft = normalizeMemo(input);
+  if (baseMemo === undefined || draft === current) return draft;
+
+  const original = normalizeMemo(baseMemo);
+  if (draft === original) return current;
+  if (current !== original) throw new MemoConflictError(current ?? '');
+  return draft;
+}
+
+// 作品情報を再取得できなかった場合は、前回の作者や作品タグを残す。
+function mergeWorkDetails(page: Bookmark, old: Bookmark, input: BookmarkDraft, editing: boolean) {
+  if (old.pixiv) {
+    const merged = { ...old.pixiv, ...page.pixiv };
+    // 作者名が変わったときに、前の作者のIDを使い回さない。
+    if (!page.pixiv?.authorId && old.pixiv.author !== merged.author) delete merged.authorId;
+    page.pixiv = normalizePixivWork(page.url, merged);
+  }
+
+  if (old.nicoAuthor) {
+    const missingAuthorId = !page.nicoAuthor?.id && old.nicoAuthor.name === page.nicoAuthor?.name;
+    if (editing || !page.nicoAuthor || missingAuthorId) page.nicoAuthor = old.nicoAuthor;
+  }
+  if (old.nicoTags && (!page.nicoTags || editing)) page.nicoTags = old.nicoTags;
+
+  if (old.instagram) {
+    if (!editing || input.instagram === undefined) page.instagram = old.instagram;
+    else if (!page.instagram?.author) page.instagram = { authorCleared: true };
+  }
+}
+
+function mergePublicationDate(page: Bookmark, old: Bookmark, input: BookmarkDraft, editing: boolean) {
+  if (old.postedAt && (!editing || input.postedAt === undefined)) page.postedAt = old.postedAt;
+
+  // 編集画面の空欄は利用者による削除。次の自動取得で日付を復活させない。
+  const clearedNow = editing && old.postedAt && input.postedAt === '';
+  const stillCleared = old.postedAtCleared && (!editing || !page.postedAt);
+  if (clearedNow || stillCleared) {
+    delete page.postedAt;
+    page.postedAtCleared = true;
+  }
+}
+
+function mergeBookmark(page: Bookmark, old: Bookmark, input: BookmarkDraft, mode: BookmarkMode) {
+  const editing = mode === 'edit';
+
+  page.savedAt = old.savedAt;
+  page.tags = old.tags;
+  if (old.file) page.file = old.file;
+  if (old.file && old.memo && input.memo === undefined) page.memo = old.memo;
+  if (editing && input.fileCloudUrl !== undefined) {
+    const url = normalizeFileCloudUrl(old.file, input.fileCloudUrl);
+    if (url) page.fileCloudUrl = url;
+  } else if (old.fileCloudUrl) page.fileCloudUrl = old.fileCloudUrl;
+
+  if (old.attachments && (!editing || input.attachments === undefined)) page.attachments = old.attachments;
+  if (old.social) page.social = old.social;
+  if (old.authorOverride !== undefined && (!editing || input.authorOverride === undefined)) {
+    page.authorOverride = old.authorOverride;
+  }
+  if (old.avatarOverride && (!editing || input.avatarOverride === undefined)) {
+    page.avatarOverride = old.avatarOverride;
+  }
+
+  if (old.textEdited || (editing && page.text !== old.text && isSocialBookmark(old))) page.textEdited = true;
+  if (mode === 'capture' && old.textEdited) page.text = old.text;
+
+  mergeWorkDetails(page, old, input, editing);
+  mergePublicationDate(page, old, input, editing);
+  if (editing) return;
+
+  // 自動取得で補えるのは初期タイトルと空欄。入力済みの内容は利用者のものを優先する。
+  const defaultTitle = old.title === new URL(old.url).hostname || old.title === old.pixiv?.title;
+  if (!defaultTitle) page.title = old.title;
+  else if (page.pixiv?.title) page.title = page.pixiv.title;
+
+  if (old.text) {
+    const append = mode === 'append-description' && !old.text.includes(page.text);
+    page.text = append ? old.text + '\n\n' + page.text : old.text;
+  }
+  if (old.memo) page.memo = old.memo;
+}
+
+// 保存時刻や記事本文は比較しない。記事本文はカードとは別に版を管理する。
+function sameBookmarkContent(page: Bookmark, old: Bookmark): boolean {
+  return (
+    page.title === old.title &&
+    page.text === old.text &&
+    JSON.stringify(page.file) === JSON.stringify(old.file) &&
+    page.fileCloudUrl === old.fileCloudUrl &&
+    page.memo === old.memo &&
+    page.authorOverride === old.authorOverride &&
+    page.avatarOverride === old.avatarOverride &&
+    page.textEdited === old.textEdited &&
+    (page.attachments === old.attachments ||
+      JSON.stringify(page.attachments) === JSON.stringify(old.attachments)) &&
+    page.postedAt === old.postedAt &&
+    page.postedAtCleared === old.postedAtCleared &&
+    JSON.stringify(page.nicoAuthor) === JSON.stringify(old.nicoAuthor) &&
+    JSON.stringify(page.nicoTags) === JSON.stringify(old.nicoTags) &&
+    JSON.stringify(page.instagram) === JSON.stringify(old.instagram) &&
+    JSON.stringify(page.social) === JSON.stringify(old.social) &&
+    JSON.stringify(page.pixiv) === JSON.stringify(old.pixiv)
+  );
+}
+
+export async function saveBookmark(
+  input: BookmarkDraft,
+  mode: BookmarkMode = 'capture',
+  article?: ArticleText | null,
+  action?: SocialAction,
+  source?: Pick<SocialSource, 'network' | 'author'>,
+  preview = false,
+  baseMemo?: string,
+): Promise<Reviewable<Bookmark>> {
+  // URLと本文のハッシュ計算は、書き込みトランザクションを開く前に済ませる。
+  // 編集時は保存済みのファイル情報を使って、後で副リンクを検証する。
+  const draft = mode === 'edit' ? { ...input, fileCloudUrl: undefined } : input;
+  const page = await createBookmark(draft, mode === 'edit');
+  const prepared =
+    !preview && article?.text && supportsArticle(page) ? await prepareArticle(page.id, article) : undefined;
+
+  const tx = (await db()).transaction(['posts', 'pending', 'meta'], preview ? 'readonly' : 'readwrite');
+  const prior = await request<Bookmark | undefined>(tx.objectStore('posts').get(page.id));
+
+  if (prior?.trashedAt)
+    throw new Error(
+      uiText(
+        'このURLはゴミ箱にあります。復元してから保存してください。',
+        'This URL is in the trash. Restore it before saving.',
+      ),
+    );
+
+  // 完全削除したURLは新規保存できる。古い削除記録の日時は、最後に版を進めるときに使う。
+  const old = prior?.deletedAt ? undefined : prior;
+  if (old) {
+    if (mode === 'new') {
+      throw new Error(
+        uiText(
+          'このURLは保存済みです。ブックマークの編集から概要を変更できます。',
+          'Already saved. Edit the existing bookmark to change its summary.',
+        ),
+      );
+    }
+
+    mergeBookmark(page, old, input, mode);
+    if (mode === 'edit' && baseMemo !== undefined) {
+      const memo = memoForEdit(old.memo, input.memo, baseMemo);
+      if (memo) page.memo = memo;
+      else delete page.memo;
+    }
+
+    if (mode === 'append-description' && old.text && page.text !== old.text && page.text.length > 100_000) {
+      throw new Error(
+        uiText(
+          '動画の説明が10万文字を超えます。',
+          'Video descriptions can contain up to 100,000 characters.',
+        ),
+      );
+    }
+  } else if (mode === 'edit') {
+    throw new Error(uiText('ブックマークが見つかりません。', 'Bookmark not found.'));
+  } else if (await domainTagsEnabled(tx)) {
+    page.tags = withDomainTag(page.url, page.tags);
+  }
+
+  if (action) {
+    page.social = socialSource(page.url, [...(page.social?.actions ?? []), action], {
+      network: source?.network ?? page.social?.network,
+      author: source?.author ?? page.social?.author,
+    });
+  }
+
+  // 確認が済むまでは記事本文もカードも書き込まない。
+  if (preview) return { ...page, review: { base: prior?.updatedAt ?? null, action } };
+
+  // null は本文の削除、undefined は変更なし。本文だけの変更ではカードを再送しない。
+  const changeBody = prepared !== undefined || article === null;
+  const unchanged = old && sameBookmarkContent(page, old) ? old : undefined;
+  if (unchanged && !changeBody) return unchanged;
+
+  await commitWrites(tx, async () => {
+    if (changeBody) await changeArticle(tx, page.id, prepared);
+    if (unchanged) return;
+
+    page.updatedAt = nextDate(prior?.updatedAt);
+    await saveLocalChange(tx, page, old && memoBase(old));
+    indexFileCard(tx, page, prior);
+  });
+
+  notify();
+  return unchanged ?? page;
+}
+
+export async function addDomainTags(): Promise<number> {
+  const tx = (await db()).transaction(['posts', 'pending'], 'readwrite');
+  const store = tx.objectStore('posts');
+  const edits: PendingChange[] = [];
+
+  await commitWrites(tx, async () => {
+    await scanRecords(store, (item) => {
+      if (item.deletedAt || item.trashedAt) return;
+      const tags = withDomainTag(item.url, item.tags);
+      if (tags === item.tags) return;
+
+      const before = memoBase(item);
+      item.tags = tags;
+      item.updatedAt = nextDate(item.updatedAt);
+      store.put(item);
+      edits.push({ id: item.id, updatedAt: item.updatedAt, memoBase: before });
+    });
+    // scanRecords のコールバックは同期的。画像を含むカードは持ち越さず、同期待ちの版だけ処理する。
+    await Promise.all(edits.map((edit) => queueEdit(tx, edit)));
+  });
+
+  if (edits.length) notify();
+  return edits.length;
+}
+
+export function updateMemo(id: string, memo: string, baseMemo?: string) {
+  return updateAnnotations(id, { memo }, undefined, baseMemo);
+}
+
+function applyAnnotations(item: Favorite, changes: Annotations, baseMemo?: string): boolean {
+  if (changes.memo !== undefined && typeof changes.memo !== 'string')
+    throw new Error(uiText('メモの形式が正しくありません。', 'Invalid note format.'));
+  if (changes.text !== undefined && (typeof changes.text !== 'string' || changes.text.length > 100000))
+    throw new Error(uiText('本文の形式または文字数が正しくありません。', 'Invalid text length or format.'));
+
+  const author =
+    changes.authorOverride === undefined ? undefined : normalizeAuthorName(changes.authorOverride);
+  const avatar = normalizeAvatarOverride(changes.avatarOverride);
+  const memo = memoForEdit(item.memo, changes.memo, baseMemo);
+  const tags = changes.tags === undefined ? undefined : normalizeTags(changes.tags);
+
+  // 指定のない項目は残し、空欄に変更した項目だけ消す。
+  const changeMemo = changes.memo !== undefined && item.memo !== memo;
+  const changeTags =
+    tags && (item.tags.length !== tags.length || tags.some((tag, i) => tag !== item.tags[i]));
+  const changeAuthor = author !== undefined && postAuthor(item) !== author;
+  const changeAvatar = changes.avatarOverride !== undefined && item.avatarOverride !== avatar;
+  const text = item.kind === 'bookmark' ? changes.text?.trim() : changes.text;
+  const changeText = text !== undefined && postText(item) !== text;
+  const attachments = normalizeAttachments(changes.attachments);
+  const changeImages =
+    changes.attachments !== undefined && JSON.stringify(item.attachments) !== JSON.stringify(attachments);
+  if (!changeMemo && !changeTags && !changeAuthor && !changeAvatar && !changeText && !changeImages)
+    return false;
+
+  if (changeImages) {
+    if (attachments) item.attachments = attachments;
+    else delete item.attachments;
+  }
+  if (changeAuthor) item.authorOverride = author;
+  if (changeAvatar) {
+    if (avatar) item.avatarOverride = avatar;
+    else delete item.avatarOverride;
+  }
+
+  if (changeText) {
+    if (item.kind === 'post') editPostText(item, text);
+    else item.text = text;
+    item.textEdited = true;
+  }
+
+  if (changeMemo) {
+    if (memo) item.memo = memo;
+    else delete item.memo;
+  }
+  if (changeTags) item.tags = tags;
+  return true;
+}
+
+// 確認画面の下書きをそのまま検証して編集内容を反映する。元サイトからの再取得や、
+// 編集前のカードをいったん保存する処理は挟まない。
+export async function commitReview(draft: Reviewable, changes: Annotations): Promise<void> {
+  if (!draft.review || draft.deletedAt || draft.trashedAt)
+    throw new Error(uiText('下書きを確認できませんでした。', 'Invalid draft.'));
+
+  const item = await validatedRecord(draft);
+  applyAnnotations(item, changes);
+
+  const tx = (await db()).transaction(['posts', 'pending', 'meta'], 'readwrite');
+  const store = tx.objectStore('posts');
+  const old = await request<Favorite | undefined>(store.get(item.id));
+
+  // 確認画面を開いている間に別のタブで行った編集は、下書きで上書きしない。
+  if (old?.trashedAt || (old?.updatedAt ?? null) !== draft.review.base) {
+    throw new Error(
+      uiText(
+        '確認中に記録が変更されました。開き直してください。',
+        'The item changed during review. Reopen it to try again.',
+      ),
+    );
+  }
+
+  item.updatedAt = nextDate(old?.updatedAt);
+  item.savedAt = old && !old.deletedAt ? old.savedAt : item.updatedAt;
+
+  // サイト上の確認画面には添付画像を渡さないため、ここで保存済みの画像を引き継ぐ。
+  if (changes.attachments === undefined && old?.attachments) item.attachments = old.attachments;
+  if (changes.avatarOverride === undefined && old?.avatarOverride) item.avatarOverride = old.avatarOverride;
+  if (item.kind === 'bookmark' && old?.kind === 'bookmark' && old.file) item.file = old.file;
+
+  await commitWrites(tx, async () => {
+    await saveLocalChange(tx, item, old && !old.deletedAt ? memoBase(old) : undefined);
+    indexFileCard(tx, item, old);
+  });
+  notify();
+}
+
+// 送信元を確認して、最新版のうち実際に編集した項目だけを書き換える。
+export async function updateAnnotations(
+  id: string,
+  changes: Annotations,
+  allowed?: (item: Favorite) => boolean,
+  baseMemo?: string,
+): Promise<void> {
+  const tx = (await db()).transaction(['posts', 'pending'], 'readwrite');
+  const store = tx.objectStore('posts');
+  const item = await request<Favorite | undefined>(store.get(id));
+  if (!item || item.deletedAt || item.trashedAt || (allowed && !allowed(item))) {
+    throw new Error(uiText('保存先の投稿が見つかりません。', 'Saved post not found.'));
+  }
+
+  const before = memoBase(item);
+  if (!applyAnnotations(item, changes, baseMemo)) return;
+  const previous = item.updatedAt;
+  item.updatedAt = nextDate(previous);
+  await commitWrites(tx, () => saveLocalChange(tx, item, before));
+  notify(new Map([[id, { previous, item: libraryRow(item) }]]));
+}
+
+export async function updateTags(
+  ids: string[],
+  tags: string[],
+  mode: 'replace' | 'add' = 'replace',
+): Promise<void> {
+  const targets = new Set(ids);
+  const edits = new Map<string, { previous: string; item: Favorite }>();
+  const clean = normalizeTags(tags),
+    d = await db(),
+    tx = d.transaction(['posts', 'pending'], 'readwrite');
+
+  await commitWrites(tx, async () => {
+    const store = tx.objectStore('posts');
+    for (const id of targets) {
+      const item: Favorite | undefined = await request(store.get(id));
+      if (!item || item.deletedAt || item.trashedAt) continue;
+      const previous = item.updatedAt;
+      const before = memoBase(item);
+      item.tags = mode === 'add' ? normalizeTags([...item.tags, ...clean]) : clean;
+      item.updatedAt = nextDate(previous);
+      await saveLocalChange(tx, item, before);
+      edits.set(id, { previous, item: libraryRow(item) });
+    }
+  });
+
+  // 確定前の編集や、処理中に消えた項目を含む不完全な結果は使わない。
+  notify(edits.size === targets.size ? edits : undefined);
+}
+
+export const TRASH_TTL = 30 * 86_400_000;
+
+export function expiredInTrash(post: Favorite, now = Date.now()) {
+  return !!post.trashedAt && Date.parse(post.trashedAt) + TRASH_TTL <= now;
+}
+
+export type TrashAction = 'move' | 'restore' | 'purge' | 'expire';
+
+function canChangeTrash(item: Favorite, action: TrashAction | 'delete', now: number) {
+  if (item.deletedAt) return false;
+  switch (action) {
+    case 'move':
+      return !item.trashedAt;
+    case 'restore':
+      return !!item.trashedAt && !expiredInTrash(item, now);
+    case 'expire':
+      return expiredInTrash(item, now);
+    case 'purge':
+      return !!item.trashedAt;
+    case 'delete':
+      return true; // 保守用の完全削除だけはゴミ箱を経由しない。
+  }
+}
+
+async function changeTrash(
+  ids: string[],
+  action: TrashAction | 'delete',
+  revisions?: ReadonlyMap<string, string>,
+  now = Date.now(),
+) {
+  const tx = (await db()).transaction(['posts', 'pending', 'meta'], 'readwrite');
+  const store = tx.objectStore('posts');
+  let changed = 0;
+
+  await commitWrites(tx, async () => {
+    await Promise.all(
+      [...new Set(ids)].map(async (id) => {
+        const item = await request<Favorite | undefined>(store.get(id));
+        // 別タブですでに復元・再削除したカードを、古い画面から変更しない。
+        if (!item || (revisions && revisions.get(id) !== item.updatedAt)) return;
+        if (!canChangeTrash(item, action, now)) return;
+
+        const updatedAt = nextDate(item.updatedAt);
+        if (action === 'move' || action === 'restore') {
+          if (action === 'move') item.trashedAt = new Date(now).toISOString();
+          else delete item.trashedAt;
+          await saveLocalChange(tx, { ...item, updatedAt }, memoBase(item));
+        } else {
+          // 他の端末にも削除を伝えるため、内容を含まない削除記録だけ残す。
+          if (item.kind === 'bookmark') {
+            dropLocalFile(tx, id);
+            if (!item.url.startsWith(localFileUrl)) await changeArticle(tx, id, undefined, updatedAt);
+          }
+          saveLocalChange(tx, deletionMarker(item.kind, id, updatedAt));
+        }
+        changed++;
+      }),
+    );
+  });
+
+  if (changed) notify();
+  return changed;
+}
+
+export function updateTrash(items: Favorite[], action: TrashAction, now = Date.now()) {
+  const revisions = new Map(items.map((item) => [item.id, item.updatedAt]));
+  return changeTrash(
+    items.map((item) => item.id),
+    action,
+    revisions,
+    now,
+  );
+}
+
+export async function removePosts(ids: string[]): Promise<void> {
+  await changeTrash(ids, 'delete');
+}
+
+// 同時刻なら削除を優先する。それでも同じなら、正規化した内容を比較して
+// どの端末でも同じ版を採用する。remote は validatedRecord で正規化済み。
+function preferRemote(remote: Favorite, local?: Favorite): boolean {
+  if (!local) return true;
+  if (remote.updatedAt !== local.updatedAt) return remote.updatedAt > local.updatedAt;
+  if (!!remote.deletedAt !== !!local.deletedAt) return !!remote.deletedAt;
+  return JSON.stringify(remote) > JSON.stringify(normalizePost(local));
+}
+
+export interface PendingMemoConflict {
+  id: string;
+  localMemo: string;
+  remoteMemo: string;
+  localUpdatedAt: string;
+  remoteUpdatedAt: string;
+}
+
+interface MergeOptions {
+  onConflict?: (conflict: PendingMemoConflict) => void;
+  onUnverified?: (post: Favorite) => void;
+}
+
+// 送信に成功しても、その応答を受け取る前に通信が切れることがある。
+// 先に送信するメモを控え、復旧後の読み取りで自分の送信分を識別できるようにする。
+export async function rememberOutgoingMemos(posts: Favorite[]): Promise<void> {
+  const tx = (await db()).transaction('pending', 'readwrite');
+  const pending = tx.objectStore('pending');
+  await commitWrites(tx, async () => {
+    for (const post of posts) {
+      if (post.deletedAt || post.trashedAt) continue;
+      const edit = await request<PendingChange | undefined>(pending.get(post.id));
+      if (!edit?.memoBase || edit.updatedAt < post.updatedAt) continue;
+      pending.put({ ...edit, unverifiedMemo: memoBase(post) });
+    }
+  });
+}
+
+// 統合や明示的な選択が済んだら、次に照合するのは今回受信した版。
+// 端末にあるメモを選んだ場合も、新しい更新として相手に届ける。
+function saveMergedMemo(tx: IDBTransaction, item: Favorite, memo: string, local: Favorite, remote: MemoBase) {
+  const latest = local.updatedAt > remote.updatedAt ? local.updatedAt : remote.updatedAt;
+  const merged = { ...item, updatedAt: nextDate(latest) };
+  if (memo) merged.memo = memo;
+  else delete merged.memo;
+
+  tx.objectStore('posts').put(merged);
+  tx.objectStore('pending').put({ id: merged.id, updatedAt: merged.updatedAt, memoBase: remote });
+  indexFileCard(tx, merged, local);
+}
+
+export async function resolveMemoConflict(
+  conflict: PendingMemoConflict,
+  choice: 'local' | 'remote',
+): Promise<void> {
+  const tx = (await db()).transaction(['posts', 'pending', 'meta'], 'readwrite');
+  const local = await request<Favorite | undefined>(tx.objectStore('posts').get(conflict.id));
+  const edit = await request<PendingChange | undefined>(tx.objectStore('pending').get(conflict.id));
+  if (
+    !local ||
+    local.deletedAt ||
+    local.trashedAt ||
+    local.updatedAt !== conflict.localUpdatedAt ||
+    (local.memo ?? '') !== conflict.localMemo ||
+    !edit?.memoBase ||
+    edit.updatedAt !== local.updatedAt ||
+    (choice !== 'local' && choice !== 'remote')
+  ) {
+    throw new Error(
+      uiText(
+        '確認中に記録が変更されました。開き直してください。',
+        'The item changed during review. Reopen it to try again.',
+      ),
+    );
+  }
+
+  const remote = { memo: conflict.remoteMemo, updatedAt: conflict.remoteUpdatedAt };
+  const selected = choice === 'local' ? conflict.localMemo : conflict.remoteMemo;
+  await commitWrites(tx, () => saveMergedMemo(tx, local, selected, local, remote));
+  notify();
+}
+
+// 編集前・手元・保存先の三つを比較する。時刻だけで判断すると、まだ届いていなかった
+// 別端末のメモを新しい下書きで消してしまう。
+async function mergePendingMemo(
+  tx: IDBTransaction,
+  local: Favorite,
+  remote: Favorite,
+  { onConflict, onUnverified }: MergeOptions,
+): Promise<boolean | undefined> {
+  if (!onConflict || local.deletedAt || local.trashedAt || remote.deletedAt || remote.trashedAt) return;
+  const pending = tx.objectStore('pending');
+  const edit = await request<PendingChange | undefined>(pending.get(local.id));
+  if (!edit?.memoBase || edit.updatedAt !== local.updatedAt) return;
+  const base = edit.memoBase;
+
+  // キャッシュが送信内容と一致しても、保存先には別の版が届いている可能性がある。
+  // 直接確認するまでは編集前のメモを残し、通信が切れても自分の送信分だけは識別する。
+  const unverified = edit.unverifiedMemo;
+  if (unverified?.updatedAt === remote.updatedAt && unverified.memo === (remote.memo ?? '')) {
+    // 送信後に追記していたら、次の送信で手がかりを置き換える前に前回分を確認する。
+    if (local.updatedAt > remote.updatedAt) {
+      onUnverified?.(remote);
+      return false;
+    }
+    return;
+  }
+  const localMemo = local.memo ?? '';
+  const remoteMemo = remote.memo ?? '';
+  if (localMemo === remoteMemo) return;
+  if (localMemo !== base.memo && remoteMemo !== base.memo) {
+    onConflict({
+      id: local.id,
+      localMemo,
+      remoteMemo,
+      localUpdatedAt: local.updatedAt,
+      remoteUpdatedAt: remote.updatedAt,
+    });
+    return false;
+  }
+
+  // 保存先が編集前のままなら、この端末の変更をそのまま送れる。
+  if (remoteMemo === base.memo && remote.updatedAt <= base.updatedAt) return false;
+
+  // 例えば手元でタイトル、別端末でメモを編集したときは両方を残す。
+  const keepLocalMemo = localMemo !== base.memo;
+  const item = keepLocalMemo ? { ...remote } : local;
+  const memo = keepLocalMemo ? localMemo : remoteMemo;
+  if (
+    item.kind === 'bookmark' &&
+    local.kind === 'bookmark' &&
+    !item.file &&
+    item.url.startsWith(localFileUrl) &&
+    item.url === local.url &&
+    local.file
+  )
+    item.file = local.file;
+
+  await commitWrites(tx, () => saveMergedMemo(tx, item, memo, local, memoBase(remote)));
+  notify();
+  return true;
+}
+
+export async function mergeRemote(input: Favorite, options: MergeOptions = {}): Promise<boolean> {
+  const remote = await validatedRecord(input);
+  const tx = (await db()).transaction(['posts', 'pending', 'meta'], 'readwrite');
+  const posts = tx.objectStore('posts');
+
+  const local = await request<Favorite | undefined>(posts.get(remote.id));
+  if (local && options.onConflict) {
+    const merged = await mergePendingMemo(tx, local, remote, options);
+    if (merged !== undefined) return merged;
+  }
+  if (!preferRemote(remote, local)) return false;
+
+  await commitWrites(tx, async () => {
+    // 旧版でメモなどを編集するとファイル情報だけが抜ける。補ったカードは
+    // 受信した版とは異なるので、端末で編集したときと同じく次の送信対象にする。
+    if (
+      remote.kind === 'bookmark' &&
+      !remote.deletedAt &&
+      !remote.file &&
+      remote.url.startsWith(localFileUrl) &&
+      local?.kind === 'bookmark' &&
+      !local.deletedAt &&
+      local.file &&
+      local.url === remote.url &&
+      local.updatedAt < remote.updatedAt
+    ) {
+      const repaired = { ...remote, file: local.file, updatedAt: nextDate(remote.updatedAt) };
+      indexFileCard(tx, repaired, local);
+      saveLocalChange(tx, repaired);
+      return;
+    }
+
+    if (remote.kind === 'bookmark' && remote.deletedAt) {
+      dropLocalFile(tx, remote.id);
+      if (!local?.url.startsWith(localFileUrl))
+        await changeArticle(tx, remote.id, undefined, remote.deletedAt);
+    }
+    posts.put(remote);
+    indexFileCard(tx, remote, local);
+    tx.objectStore('pending').delete(remote.id);
+  });
+
+  notify();
+  return true;
+}
+
+// ファイルからの取り込みは追加のみ。同期時の競合判定は行わない。
+export async function importPost(input: Favorite): Promise<boolean> {
+  const item = await validatedRecord(input);
+  const tx = (await db()).transaction(['posts', 'pending', 'meta'], 'readwrite');
+  const old = await request<Favorite | undefined>(tx.objectStore('posts').get(item.id));
+  if (old || item.trashedAt || item.deletedAt) return false;
+
+  await commitWrites(tx, () => {
+    saveLocalChange(tx, item);
+    indexFileCard(tx, item);
+  });
+  notify();
+  return true;
+}
+
+export async function markSynced(id: string, updatedAt: string): Promise<void> {
+  const tx = (await db()).transaction('pending', 'readwrite');
+  await commitWrites(tx, async () => {
+    const store = tx.objectStore('pending');
+    const pending = await request<PendingChange | undefined>(store.get(id));
+
+    if (pending?.updatedAt === updatedAt) {
+      store.delete(id);
+    } else if (pending?.unverifiedMemo?.updatedAt === updatedAt) {
+      // 直接確認できた送信分まで比較元を進め、送信中の再編集は次回の同期に残す。
+      store.put({ id, updatedAt: pending.updatedAt, memoBase: pending.unverifiedMemo });
+    }
+  });
+}
+
+export async function markAllPending(): Promise<void> {
+  const tx = (await db()).transaction(['posts', 'pending'], 'readwrite');
+  const pending = tx.objectStore('pending');
+
+  await commitWrites(tx, async () => {
+    // 再接続で全件を照合するときも、まだ送れていない編集の比較元を消さない。
+    const existing = new Set(await request(pending.getAllKeys()));
+    await scanRecords(tx.objectStore('posts'), ({ id, updatedAt }) => {
+      if (!existing.has(id)) pending.put({ id, updatedAt });
+    });
+  });
+}
+
+export async function getMeta<T>(key: string): Promise<T | undefined> {
+  const store = (await db()).transaction('meta').objectStore('meta');
+  return request(store.get(key));
+}
+
+export async function setMeta(key: string, value: unknown): Promise<void> {
+  const tx = (await db()).transaction('meta', 'readwrite');
+  await commitWrites(tx, () => {
+    tx.objectStore('meta').put(value, key);
+  });
+}
+
+// 一時的にサイトの連携を切っても設定は端末に残す。カードと一緒に同期しない。
+export async function getCaptureActions(service: CaptureService, origin: string) {
+  return captureActions(service, await getMeta(actionSettingsKey(origin)));
+}
+
+export async function setCaptureActions(service: CaptureService, origin: string, actions: SocialAction[]) {
+  const key = actionSettingsKey(origin);
+  const enabled = captureActions(service, actions);
+  await setMeta(key, enabled);
+
+  if (typeof webext() !== 'undefined' && webext().storage?.local)
+    await webext().storage.local.set({ [key]: enabled });
+  return enabled;
+}
+
+// 画面とコンテンツスクリプトには対応済みの設定項目だけを渡す。
+function applySettings(settings: Settings, partial: Partial<Settings>): Settings {
+  for (const k of Object.keys(DEFAULT_SETTINGS) as (keyof Settings)[])
+    if (typeof partial[k] === 'boolean') settings[k] = partial[k];
+  return settings;
+}
+
+export async function getSettings(): Promise<Settings> {
+  return applySettings({ ...DEFAULT_SETTINGS }, (await getMeta<Partial<Settings>>('settings')) ?? {});
+}
+
+export async function updateSettings(partial: Partial<Settings>): Promise<Settings> {
+  const settings = applySettings(await getSettings(), partial);
+  await setMeta('settings', settings);
+
+  // サイト上で動く拡張機能からも設定が読めるようにする。
+  if (typeof webext() !== 'undefined' && webext().storage?.local)
+    await webext().storage.local.set({ 'truefav-settings': settings });
+
+  notify();
+  return settings;
+}

@@ -1,0 +1,125 @@
+import { webext } from '../lib/extension';
+import { languageKey, setLanguage, uiText } from '../lib/i18n';
+import type {
+  Bookmark,
+  ExtensionRequest,
+  ExtensionResponse,
+  Post,
+  CaptureSettings,
+  Reviewable,
+} from '../lib/types';
+import { actionSettingsKey } from '../lib/social';
+import { isManualOnlyUrl } from '../lib/domain-tags';
+import type { AuthorChoice } from '../lib/author-history';
+import { postAdapters } from '../integrations/capture';
+import { startSocialCapture } from './social';
+import { CapturePopover } from './popover';
+
+async function request<T>(message: ExtensionRequest): Promise<T> {
+  const result = (await webext().runtime.sendMessage(message)) as ExtensionResponse<T> | undefined;
+  if (!result?.ok)
+    throw new Error(
+      result && 'error' in result
+        ? result.error
+        : uiText('TrueFavとの通信に失敗しました', 'Could not reach TrueFav.'),
+    );
+  return result.data;
+}
+
+// 連携をオンにすると、開いたままのタブにもスクリプトが入る。監視の重複を防ぐ。
+const active = globalThis as typeof globalThis & { truefavStop?: () => void };
+const onX = ['x.com', 'twitter.com'].includes(location.hostname);
+
+async function main() {
+  if (active.truefavStop || isManualOnlyUrl(location.href)) return;
+
+  try {
+    setLanguage((await webext().storage.local.get(languageKey))[languageKey]);
+  } catch {
+    /* 設定が読めない場合はブラウザの言語を使う。 */
+  }
+
+  let settings: CaptureSettings;
+  try {
+    settings = await request<CaptureSettings>({ type: 'GET_SETTINGS' });
+  } catch {
+    return;
+  }
+
+  // 設定を待つ間に、別のスクリプトが先に監視を始めていないか確かめる。
+  if (active.truefavStop) return;
+  const popover = new CapturePopover({
+    tags: () => request<string[]>({ type: 'GET_TAGS' }),
+    authors: (query, excludeId, offset) =>
+      request<AuthorChoice[]>({ type: 'GET_AUTHORS', query, excludeId, offset }),
+    save: (id, changes) => request<void>({ type: 'SAVE_ANNOTATIONS', id, changes }),
+    confirm: (draft, changes) => request<void>({ type: 'CONFIRM_CAPTURE', draft, changes }),
+  });
+
+  // X は投稿の内容を、ほかのサイトは投稿の URL と操作の種類を拡張機能に渡す。
+  const stop = onX
+    ? postAdapters.x?.(document, {
+        settings: () => settings,
+        save: (post) => request<Reviewable<Post>>({ type: 'CAPTURE', post }),
+        saved: (post, anchor, prompt) => popover.showCapture(post, anchor, prompt),
+        failed: (error, retry, anchor) => popover.showError(error, retry, anchor),
+      })
+    : startSocialCapture(
+        document,
+        {
+          enabled: (action) => settings.actions.includes(action),
+          save: (url, action, postedAt) =>
+            request<Reviewable<Bookmark>>({ type: 'SOCIAL_SAVE', url, action, postedAt }),
+          saved: (page, anchor) => popover.showCapture(page, anchor, settings.tagPromptEnabled),
+          failed: (error, retry, anchor) =>
+            popover.showError(
+              error,
+              retry,
+              anchor,
+              uiText('投稿のリンクを保存できませんでした', 'Couldn’t save the post link.'),
+            ),
+        },
+        settings.network,
+      );
+
+  if (!stop) return;
+
+  // 開いているタブでも、次のクリックから新しい設定を使えるようにする。
+  const settingsChanged = (changes: Record<string, chrome.storage.StorageChange>, area: string) => {
+    if (area === 'local' && changes[languageKey]) setLanguage(changes[languageKey].newValue);
+    if (area !== 'local' || (!changes['truefav-settings'] && !changes[actionSettingsKey(location.origin)]))
+      return;
+
+    void request<CaptureSettings>({ type: 'GET_SETTINGS' })
+      .then((value) => {
+        settings = value;
+        if ((onX && !settings.captureEnabled) || !settings.actions.length) popover.close();
+      })
+      .catch(() => {});
+  };
+  webext().storage.onChanged.addListener(settingsChanged);
+
+  const disable = (message: { type?: string }) => {
+    if (!onX && message?.type === 'STOP_SOCIAL') cleanup();
+  };
+
+  const cleanup = () => {
+    stop();
+    popover.close();
+    webext().storage.onChanged.removeListener(settingsChanged);
+    webext().runtime.onMessage.removeListener(disable);
+    window.removeEventListener('pagehide', cleanup);
+    delete active.truefavStop;
+  };
+
+  active.truefavStop = cleanup;
+  webext().runtime.onMessage.addListener(disable);
+  window.addEventListener('pagehide', cleanup, { once: true });
+}
+
+void main();
+
+// ブラウザの「戻る」「進む」で DOM が復元されたら、解除したリスナーを再登録する。
+window.addEventListener('pageshow', (event) => {
+  if (event.persisted) void main();
+});

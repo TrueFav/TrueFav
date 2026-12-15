@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="__CSP__" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="robots" content="noindex,nofollow" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="truefav-google-client" content="__CLIENT_ID__" />
+    <title>カード受信テスト · TrueFav</title>
+    <link rel="icon" href="./icon.svg" />
+    <link rel="stylesheet" href="./style.css" />
+    <script defer src="./viewer.js"></script>
+  </head>
+  <body>
+    <header>
+      <img src="./icon.svg" width="32" height="32" alt="" />
+      <strong>TrueFav</strong>
+      <span class="badge">試験版</span>
+    </header>
+    <main>
+      <div class="intro">
+        <h1>カード受信テスト</h1>
+        <p id="guide">パソコンで保存したカードを、この端末で確認します。</p>
+      </div>
+
+      <section aria-label="受信状況">
+        <p id="status" role="status">準備中です…</p>
+        <noscript>このページを使うには JavaScript を有効にしてください。</noscript>
+        <article id="card" hidden>
+          <div class="file">
+            <svg width="42" height="50" viewBox="0 0 42 50" fill="none" aria-hidden="true">
+              <path d="M7 1h19l14 14v28a6 6 0 0 1-6 6H7a6 6 0 0 1-6-6V7a6 6 0 0 1 6-6" fill="#ffdfd5" />
+              <path d="M26 1v10a4 4 0 0 0 4 4h10" fill="#ef775e" />
+              <path d="M11 25h19M11 32h13" stroke="#b74731" stroke-width="2.5" stroke-linecap="round" />
+            </svg>
+            <div>
+              <span id="source"></span>
+              <h2 id="title"></h2>
+            </div>
+          </div>
+          <p id="memo"></p>
+          <a id="original" target="_blank" rel="noopener noreferrer" hidden>Google Drive で原本を開く ↗</a>
+        </article>
+
+        <button id="simulate" hidden>メモの更新を試す</button>
+        <div id="setup" hidden>
+          <label for="code">試験コード</label>
+          <input
+            id="code"
+            type="text"
+            placeholder="半角の英数字 5 桁"
+            maxlength="5"
+            pattern="[0-9a-fA-F]{5}"
+            autocomplete="off"
+            autocapitalize="none"
+            spellcheck="false"
+            required
+          />
+          <p class="note">
+            試験フォルダー名の末尾 5 桁を入力してください。Google の認証画面では、PC
+            と同じアカウントを選びます。
+          </p>
+          <p class="note" id="access-note">
+            Google の許可には対象ファイルの編集も含まれます。この画面は読み取りだけを行います。
+          </p>
+          <button id="connect">Google 認証を準備する</button>
+        </div>
+        <p id="last" hidden></p>
+        <button id="stop" class="secondary" hidden>接続を終了する</button>
+      </section>
+      <details>
+        <summary>データの取り扱い</summary>
+        <p id="privacy"></p>
+        <p>GitHub Pages で閲覧すると、GitHub がセキュリティのためにアクセス元の IP アドレスを記録します。</p>
+      </details>
+    </main>
+    <footer>
+      <span>TrueFav</span>
+      <a href="./LICENSE.txt">ライセンス</a>
+    </footer>
+  </body>
+</html>

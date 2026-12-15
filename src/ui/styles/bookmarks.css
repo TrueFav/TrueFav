@@ -1,0 +1,661 @@
+/* ブックマークの詳細、折りたたみ、編集 */
+
+/* ページ見出し、投稿者、公開日時 */
+.heading-actions {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-shrink: 0;
+}
+.page-heading > div:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.page-icon {
+  background: #eef0e6;
+  color: #798464;
+}
+.page-icon .icon {
+  width: 18px;
+  height: 18px;
+}
+
+.author-identity {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+.author-profile {
+  width: fit-content;
+  max-width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+.author-profile:hover,
+.author-profile:focus-visible {
+  color: #9b543f;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.publication-date {
+  color: #756452;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+}
+.bookmark-card .publication-date {
+  color: #65704e;
+}
+.source-info {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 7px;
+}
+
+/* 記事本文の検索結果、削除、再訪時の更新 */
+.article-indexed {
+  font-size: 10px;
+  color: #586845;
+  background: #eff2e9;
+  border-radius: 4px;
+  padding: 1px 5px;
+  white-space: nowrap;
+}
+
+.article-excerpt {
+  margin: 0 0 15px;
+  padding: 7px 10px;
+  background: #f4f6ef;
+  border-left: 2px solid #94a17c;
+  border-radius: 3px;
+  color: #515e41;
+  line-height: 1.65;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.article-excerpt strong {
+  display: block;
+  font-size: 11px;
+  font-weight: 600;
+  color: #586745;
+  margin-bottom: 2px;
+}
+.article-excerpt mark {
+  color: #563b20;
+  background: #ffdfa0;
+  border-radius: 2px;
+}
+
+.remove-body {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #79685a;
+  font-size: 12px;
+  cursor: pointer;
+}
+.remove-body input {
+  accent-color: #aa5d45;
+}
+
+.revisit-field,
+.revisit-sites {
+  padding: 12px 14px;
+  border-radius: 9px;
+  background: #f6f7f1;
+  color: #535f43;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.revisit-sites {
+  margin: 5px 0 10px;
+}
+.revisit-field .field-hint,
+.revisit-sites .field-hint {
+  margin: 5px 0 0;
+  color: #6d735e;
+}
+
+.revisit-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  cursor: pointer;
+}
+.revisit-option input {
+  margin-top: 4px;
+  flex-shrink: 0;
+  accent-color: #737e56;
+}
+
+.revisit-site {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 8px;
+}
+.revisit-site .button {
+  flex-shrink: 0;
+}
+
+.page-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.6;
+  margin: 0 0 10px;
+  color: #594d40;
+}
+.page-title:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* pixivとInstagramのプレビュー */
+.pixiv-preview {
+  display: block;
+  width: 100%;
+  padding: 0;
+  margin: 0 0 12px;
+  background: #f5f1e9;
+  border: 0;
+  border-radius: 8px;
+  overflow: hidden;
+  cursor: pointer;
+}
+.pixiv-preview img,
+.pixiv-sample {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: auto 1200 / 630;
+  object-fit: contain;
+  max-height: 360px;
+}
+.pixiv-preview:hover {
+  box-shadow: 0 0 0 2px #ddcfbf;
+}
+
+.instagram-open {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 62px;
+  margin: 0 0 12px;
+  padding: 12px 15px;
+  border: 1px solid #edd9c9;
+  border-radius: 10px;
+  cursor: pointer;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: #754733;
+  background: linear-gradient(110deg, #fbebdb, #f9f0eb 64%, #f7e8ec);
+}
+.instagram-open .icon:first-child {
+  box-sizing: border-box;
+  height: 34px;
+  width: 34px;
+  padding: 8px;
+  border-radius: 50%;
+  background: #af6045;
+  color: white;
+  fill: currentColor;
+}
+.instagram-open .icon:last-child {
+  margin-left: auto;
+  color: #96614c;
+  width: 16px;
+  height: 16px;
+}
+.instagram-open:hover {
+  border-color: #cd967b;
+  background: #fbe6d9;
+}
+.instagram-open:focus-visible {
+  outline: 2px solid #9e5039;
+  outline-offset: 3px;
+}
+
+.instagram-dialog[open] {
+  display: flex;
+  flex-direction: column;
+  width: min(426px, calc(100vw - 16px));
+  max-height: calc(100dvh - 24px);
+  overflow: hidden;
+}
+.instagram-dialog .dialog-heading {
+  flex: none;
+  padding: 14px 18px;
+}
+.instagram-dialog .dialog-heading h2 {
+  font-size: 17px;
+}
+.instagram-dialog .dialog-heading p {
+  margin: 4px 0 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.instagram-dialog .dialog-body {
+  min-height: 0;
+  padding: 0;
+  overflow: auto;
+  background: white;
+}
+.instagram-dialog .dialog-footer {
+  flex: none;
+  padding: 12px 16px;
+  align-items: center;
+  justify-content: space-between;
+}
+.instagram-dialog .dialog-footer .button {
+  flex: none;
+  text-decoration: none;
+}
+.instagram-dialog .field-hint {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.instagram-frame {
+  display: block;
+  width: 100%;
+  height: clamp(620px, calc(100dvh - 180px), 930px);
+  border: 0;
+}
+.instagram-sample {
+  display: block;
+  width: 100%;
+  max-height: 65dvh;
+  aspect-ratio: 9/16;
+  background: #251e1c;
+}
+.instagram-dialog .post-text {
+  padding: 14px 20px;
+  margin: 0;
+}
+
+.pixiv-sample {
+  max-height: 65vh;
+  border-radius: 8px;
+  margin-bottom: 12px;
+}
+
+/* 作品タグと絞り込み */
+.work-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 10px;
+  align-items: baseline;
+  margin: 0 0 14px;
+  font-size: 12px;
+}
+.work-tag,
+.work-tags-more {
+  color: #346f83;
+  line-height: 1.7;
+  font-weight: 500;
+  text-align: left;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  padding: 0;
+}
+.work-tag:hover,
+.work-tags-more:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.work-tags-more {
+  color: #905339;
+  font-weight: 600;
+}
+.work-tag[hidden] {
+  display: none;
+}
+
+.filter-chip.selected-tag {
+  max-width: 100%;
+}
+.filter-chip.selected-tag span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* 本文内のリンクと「もっと見る」 */
+.card-copy {
+  margin: 0 0 15px;
+}
+.card-copy .link-preview {
+  margin: 10px 0 0;
+}
+.card-copy .link-preview + .link-preview {
+  margin-top: 6px;
+}
+
+.attachment-link {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  gap: 6px;
+  margin: 0 0 15px;
+  color: #276968;
+  font-size: 12px;
+}
+.attachment-link .icon {
+  flex: none;
+  width: 13px;
+  height: 13px;
+}
+.attachment-link span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.attachment-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.card-copy .post-text {
+  margin: 0;
+  scroll-margin: 85px;
+}
+.inline-link {
+  color: #276968;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+button.inline-link {
+  display: inline;
+  padding: 0;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: inherit;
+}
+.inline-link:hover,
+.inline-link:focus-visible {
+  color: #154849;
+  text-decoration-thickness: 2px;
+}
+
+.post-text.clamped {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 5;
+  overflow: hidden;
+}
+.bookmark-card .post-text.clamped {
+  -webkit-line-clamp: 3;
+}
+.read-more {
+  padding: 4px 0 1px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #a45036;
+}
+.read-more:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.card-copy mark,
+.work-tag mark {
+  background: #ffe5b1;
+  color: #614427;
+  border-radius: 2px;
+}
+
+/* メモの表示とカード上での編集 */
+.card-memo,
+.memo-editor {
+  margin: 0 0 14px;
+  border-radius: 8px;
+  background: #fbf3df;
+  color: #674f36;
+}
+.card-memo {
+  position: relative;
+  padding: 9px 11px 9px 35px;
+  cursor: text;
+  transition: background 0.15s;
+}
+.card-memo:hover,
+.card-memo:focus-within {
+  background: #f9edd2;
+}
+.card-memo .memo-edit {
+  position: absolute;
+  top: 5px;
+  left: 4px;
+  width: 29px;
+  height: 29px;
+  color: #a1753c;
+}
+.card-memo .memo-edit:hover {
+  color: #815120;
+  background: #f2e1bc;
+}
+
+.memo-text {
+  position: relative;
+  margin: 0;
+  font-size: 13px;
+  line-height: 22px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  scroll-margin: 85px;
+}
+.memo-text.clamped {
+  max-height: 2lh;
+  overflow: hidden;
+}
+.memo-text mark {
+  background: #ffdb8e;
+  color: #573e1e;
+  border-radius: 2px;
+}
+
+.memo-editor {
+  padding: 9px;
+}
+.memo-editor textarea {
+  display: block;
+  resize: vertical;
+  min-height: 76px;
+  line-height: 1.65;
+  padding: 7px 9px;
+  color: #614b35;
+  background: #fffdf7;
+  border-color: #e5cfa8;
+}
+.memo-editor textarea:focus {
+  outline: 2px solid #d7ae72;
+  outline-offset: 0;
+}
+
+.memo-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 8px;
+}
+.memo-actions .button.small {
+  min-height: 30px;
+  padding: 5px 12px;
+  font-size: 12px;
+}
+.memo-conflict {
+  padding: 10px;
+  border: 1px solid #e5cfa8;
+  border-radius: 8px;
+  background: #fff8ed;
+  color: #674f36;
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.memo-editor .memo-conflict {
+  margin-top: 8px;
+}
+.memo-conflict p {
+  margin: 0;
+}
+.memo-conflict .memo-latest {
+  max-height: 10em;
+  overflow: auto;
+  margin-top: 6px;
+  padding: 8px;
+  white-space: pre-wrap;
+  background: white;
+}
+
+/* 検索の一致箇所と関連カード */
+.match-excerpt {
+  margin: 6px 0 2px;
+  padding: 3px 8px;
+  border-left: 2px solid #dfae88;
+  color: #715844;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  background: #fff8ed;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.related-button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  text-align: left;
+  color: #98543e;
+  background: #fcf1eb;
+  border-radius: 7px;
+  padding: 9px 10px;
+  margin-bottom: 15px;
+  width: 100%;
+}
+.related-button:hover {
+  background: #fae7db;
+}
+.related-button .icon {
+  width: 14px;
+  height: 14px;
+}
+.related-button .icon:last-child {
+  margin-left: auto;
+}
+.related-cards .post-card:last-child {
+  margin-bottom: 0;
+}
+
+/* ブックマーク編集と公開日時の入力 */
+.dialog-heading > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.bookmark-form {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.bookmark-field {
+  display: grid;
+  gap: 6px;
+  color: #725f50;
+  font-weight: 500;
+  grid-template-columns: minmax(0, 1fr);
+}
+.bookmark-field .text-input {
+  font-weight: 400;
+}
+.bookmark-field input:read-only {
+  background: #f7f3ee;
+}
+.bookmark-field textarea {
+  resize: vertical;
+  min-height: 96px;
+  line-height: 1.65;
+}
+.bookmark-field[hidden] {
+  display: none;
+}
+.bookmark-field textarea[name='memo'] {
+  min-height: 64px;
+}
+
+.publication-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 12px;
+}
+.publication-fields input {
+  min-width: 0;
+  padding-inline: 8px;
+}
+.publication-fields input:disabled {
+  opacity: 0.6;
+}
+
+@media (max-width: 360px) {
+  .publication-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 800px) {
+  .heading-actions {
+    gap: 6px;
+  }
+  .heading-actions .button {
+    gap: 0;
+  }
+  .heading-actions .button.primary {
+    font-size: 12px;
+    gap: 4px;
+  }
+  .heading-actions .button.primary span {
+    display: inline;
+  }
+}
+
+@media (max-width: 480px) {
+  .page-heading {
+    flex-direction: column;
+    gap: 12px;
+  }
+  .heading-actions {
+    padding-top: 0;
+  }
+  .heading-actions .button.secondary {
+    font-size: 12px;
+    gap: 5px;
+  }
+  .heading-actions .button.secondary span {
+    display: inline;
+  }
+}

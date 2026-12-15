@@ -1,0 +1,14 @@
+{
+  "appName": {
+    "message": "TrueFav — 点赞与书签"
+  },
+  "appDescription": {
+    "message": "集中保存帖子、视频、作品和网页，用搜索和标签整理你的收藏。"
+  },
+  "savePage": {
+    "message": "将此页保存到 TrueFav"
+  },
+  "openApp": {
+    "message": "打开 TrueFav"
+  }
+}

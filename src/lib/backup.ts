@@ -1,0 +1,350 @@
+import { uiText } from './i18n';
+import { ARTICLE_LIMIT } from './article';
+import { articleDigest, prepareArticle, unpack } from './article-search';
+import { bookmarkId } from './bookmark';
+import {
+  readBackupBatch,
+  restoreBatch,
+  supportsArticle,
+  type BackupProjection,
+  type RestoreEntry,
+  notifyArticleChanges,
+} from './repository';
+import { normalizePost } from './validation';
+import type { Favorite } from './types';
+
+type Stats = { count: number; articles: number };
+type Progress = (count: number) => void;
+type Write = (chunk: Blob) => Promise<void>;
+
+const MAX_LINE = 8 * 1024 * 1024;
+const invalid = () =>
+  new Error(
+    uiText('バックアップが破損しているか、対応していない形式です。', 'Damaged or unsupported backup.'),
+  );
+
+const validTime = (s: unknown): s is string =>
+  typeof s === 'string' &&
+  s.length === 24 &&
+  Number.isFinite(Date.parse(s)) &&
+  new Date(s).toISOString() === s;
+
+// 前の行までのハッシュを次の行に含めると、ファイル全体をメモリに載せずに順序も確認できる。
+// 目的は破損の検出。作成者の証明や暗号化は行わない。
+const encoder = new TextEncoder();
+
+async function checksum(bytes: Uint8Array<ArrayBuffer>) {
+  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+  return Array.from(hash, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function chain(previous: string, line: string) {
+  return checksum(encoder.encode(previous + line + '\n'));
+}
+
+// JSONL の先頭に形式と書き出し日時、途中にカードを1件ずつ、末尾に件数とハッシュを記録する。
+export async function writeBackup(
+  write: Write,
+  progress?: Progress,
+  fingerprint?: (hash: string) => void,
+  projection?: BackupProjection | 'empty',
+): Promise<Stats> {
+  const header = JSON.stringify({
+    app: 'TrueFav',
+    format: 'library',
+    version: 1,
+    exportedAt: new Date().toISOString(),
+  });
+  let hash = await chain('', header);
+  let contentHash = '';
+  await write(new Blob([header + '\n']));
+
+  let cursor: string | undefined;
+  const stats = { count: 0, articles: 0 };
+  do {
+    // 共有停止時は、ライブラリを読めない状態でも空のファイルを書けるようにする。
+    if (projection === 'empty') break;
+
+    const batch = await readBackupBatch(cursor, projection);
+    cursor = batch.after;
+    const lines: Uint8Array<ArrayBuffer>[] = [];
+
+    for (const entry of batch.entries) {
+      const post = normalizePost(entry.post);
+      // URLとIDが食い違うカードは復元時に弾かれる。保存が成功したように見せない。
+      if (post.kind === 'bookmark' && (await bookmarkId(post.url)) !== post.id) throw invalid();
+      let article;
+
+      // 記事本文、検索用の索引、同期用の版が同じ内容を指すことを確認する。
+      if ('version' in entry && supportsArticle(post)) {
+        const { version, index, body } = entry;
+        if (version && (version.id !== post.id || !validTime(version.updatedAt))) throw invalid();
+
+        if (version?.digest) {
+          if (index?.id !== post.id || body === undefined) throw invalid();
+          const text = await unpack(body);
+          if (
+            !text ||
+            text.length !== index.length ||
+            text.length > ARTICLE_LIMIT ||
+            (await articleDigest(text, index.truncated)) !== version.digest
+          )
+            throw invalid();
+
+          article = {
+            text,
+            truncated: index.truncated,
+            updatedAt: version.updatedAt,
+            digest: version.digest,
+          };
+          stats.articles++;
+        } else {
+          if (body !== undefined || index) throw invalid();
+          // 明示的に本文を消した場合は、削除した日時を残す。
+          if (version) article = { updatedAt: version.updatedAt, digest: null };
+        }
+      }
+
+      const line = JSON.stringify({ post, article });
+      if (line.length > MAX_LINE) throw invalid();
+      // 検査値の計算に使ったUTF-8をそのまま書き出す。大きなJSON文字列を何件も保持しない。
+      const encoded = encoder.encode(hash + line + '\n');
+      lines.push(encoded.subarray(hash.length));
+      hash = await checksum(encoded);
+      stats.count++;
+    }
+
+    // 自動バックアップの変更判定には、毎回変わる書き出し日時を含めない。
+    if (lines.length) {
+      const block = new Blob(lines);
+      if (fingerprint) {
+        // 従来の変更判定と同じように、最後のカードの改行にさらに改行を1つ加える。
+        const bytes = await new Blob([contentHash, block, '\n']).arrayBuffer();
+        contentHash = await checksum(new Uint8Array(bytes));
+      }
+      await write(block);
+    }
+    progress?.(stats.count);
+  } while (cursor);
+
+  await write(new Blob([JSON.stringify({ end: true, ...stats, hash }) + '\n']));
+  fingerprint?.(contentHash);
+  return stats;
+}
+
+async function* readLines(file: Blob) {
+  const reader = file
+    .stream()
+    .pipeThrough(new TextDecoderStream('utf-8', { fatal: true }))
+    .getReader();
+  // 長い行が細かく分割されても、読み終えた部分を何度もつないで検索しない。
+  let parts: string[] = [];
+  let length = 0;
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+
+      let start = 0;
+      for (;;) {
+        const end = value.indexOf('\n', start);
+        const piece = value.slice(start, end === -1 ? value.length : end);
+        length += piece.length;
+        if (length > MAX_LINE) throw invalid();
+
+        if (end === -1) {
+          if (piece) parts.push(piece);
+          break;
+        }
+
+        const line = parts.length ? parts.join('') + piece : piece;
+        yield line.endsWith('\r') ? line.slice(0, -1) : line;
+        parts = [];
+        length = 0;
+        start = end + 1;
+      }
+    }
+
+    if (length) yield parts.join('');
+  } finally {
+    await reader.cancel().catch(() => {});
+  }
+}
+
+function parse(line: string) {
+  try {
+    const value = JSON.parse(line);
+    if (value && typeof value === 'object' && !Array.isArray(value)) return value;
+  } catch {
+    // JSON の構文エラーと内容の不整合は、同じ破損エラーとして伝える。
+  }
+  throw invalid();
+}
+
+interface ScanOptions {
+  progress?: Progress;
+  commit?: (rows: RestoreEntry[]) => Promise<void>;
+  indexBody?: (post: Favorite) => boolean;
+  checkpoint?: (count: number, hash: string) => void;
+}
+
+// 検査だけなら commit を省略する。復元時は、検査済みの区切りと照合してから保存する。
+async function scan(file: Blob, { progress, commit, indexBody, checkpoint }: ScanOptions = {}) {
+  let hash = '',
+    ended = false,
+    lastId = '';
+  let batch: RestoreEntry[] = [];
+  const stats = { count: 0, articles: 0 };
+
+  for await (const line of readLines(file)) {
+    const row = parse(line);
+    if (ended) throw invalid();
+
+    if (!hash) {
+      if (
+        row.app !== 'TrueFav' ||
+        row.format !== 'library' ||
+        row.version !== 1 ||
+        !validTime(row.exportedAt)
+      )
+        throw invalid();
+      hash = await chain('', line);
+      continue;
+    }
+
+    // 末尾の件数とハッシュが一致し、その後に余分な行がなければ正常。
+    if (row.end === true) {
+      if (row.count !== stats.count || row.articles !== stats.articles || row.hash !== hash) throw invalid();
+      ended = true;
+      continue;
+    }
+
+    // 出力時と同じ ID の昇順を要求し、重複したカードもここで検出する。
+    const post = normalizePost(row.post);
+    if (
+      post.deletedAt ||
+      post.trashedAt ||
+      post.id <= lastId ||
+      (post.kind === 'bookmark' && (await bookmarkId(post.url)) !== post.id)
+    )
+      throw invalid();
+    lastId = post.id;
+
+    const entry: RestoreEntry = { post };
+    if (row.article !== undefined) {
+      if (!supportsArticle(post) || !validTime(row.article?.updatedAt)) throw invalid();
+      const { updatedAt, text, digest, truncated } = row.article;
+      if (digest === null && text === undefined && truncated === undefined) {
+        entry.article = { updatedAt, item: null };
+      } else {
+        if (
+          typeof text !== 'string' ||
+          !text ||
+          text.length > ARTICLE_LIMIT ||
+          typeof truncated !== 'boolean' ||
+          typeof digest !== 'string'
+        )
+          throw invalid();
+
+        // 検証だけのときや、MCP の共有対象外の本文には索引を作らない。
+        if (commit && (!indexBody || indexBody(post))) {
+          const item = await prepareArticle(post.id, { text, truncated });
+          if (item.digest !== digest || item.index.length !== text.length) throw invalid();
+          entry.article = { updatedAt, item };
+        } else if (digest !== (await articleDigest(text, truncated))) throw invalid();
+        stats.articles++;
+      }
+    }
+
+    hash = await chain(hash, line);
+    stats.count++;
+
+    if (commit) batch.push(entry);
+    if (stats.count % 32 === 0) {
+      checkpoint?.(stats.count, hash);
+      if (commit) {
+        await commit(batch);
+        batch = [];
+      }
+      progress?.(stats.count);
+    }
+  }
+
+  if (!ended) throw invalid();
+  if (stats.count % 32 !== 0 || !stats.count) checkpoint?.(stats.count, hash);
+  if (commit && batch.length) await commit(batch);
+  return { stats, checksum: hash };
+}
+
+export async function verifyBackup(file: Blob) {
+  const { stats, checksum } = await scan(file);
+  return { ...stats, checksum };
+}
+
+// MCP には最後まで検証できたデータだけを渡す。
+// 途中で失敗した場合は、読み込み済みのカードも返さない。
+export async function readBackupSnapshot(
+  file: Blob,
+  select: (post: Favorite) => boolean,
+  includeBodies: boolean,
+) {
+  const rows: RestoreEntry[] = [];
+  await scan(file, {
+    commit: async (batch) => {
+      for (const entry of batch) if (select(entry.post)) rows.push(entry);
+    },
+    indexBody: (post) => includeBodies && select(post),
+  });
+  return rows;
+}
+
+// 末尾が壊れたファイルから先頭の数件だけ復元してしまうのを防ぐため、
+// 最初の読み込みではファイル全体を検査し、書き込みはしない。
+export async function restoreBackup(
+  file: Blob,
+  approve: (stats: Stats) => boolean | Promise<boolean> = () => true,
+  progress?: (phase: 'check' | 'restore', count: number) => void,
+) {
+  // 各32件の末尾と最終行の照合値だけを記憶する。本文や画像は検査後に保持しない。
+  const checkpoints = new Map<number, string>();
+  const checked = await scan(file, {
+    progress: (n) => progress?.('check', n),
+    checkpoint: (count, hash) => checkpoints.set(count, hash),
+  });
+  if (!(await approve({ ...checked.stats }))) return;
+
+  // 確認が済んだ同じファイルをもう一度読み、ここから端末に書き込む。
+  const result = { imported: 0, restored: 0, skipped: 0 };
+  try {
+    const restored = await scan(file, {
+      progress: (n) => progress?.('restore', n),
+      checkpoint: (count, hash) => {
+        if (checkpoints.get(count) !== hash) throw invalid();
+      },
+      commit: async (entries) => {
+        const changes = await restoreBatch(entries);
+        result.imported += changes.imported;
+        result.restored += changes.restored;
+        result.skipped += changes.skipped;
+      },
+    });
+    if (restored.checksum !== checked.checksum) throw invalid();
+    return result;
+  } catch (error) {
+    if (!result.imported && !result.restored) throw error;
+
+    // すでに確定した分は残るため、再試行に必要な件数を知らせる。
+    throw new Error(
+      uiText('復元が途中で止まりました（追加 ', 'Restore interrupted (added: ') +
+        result.imported +
+        uiText('件、本文 ', ', articles: ') +
+        result.restored +
+        uiText(
+          '件）。空き容量などを確認して同じファイルを再度取り込んでください。',
+          '). Check available storage and try the same file again.',
+        ),
+    );
+  } finally {
+    if (result.imported || result.restored) notifyArticleChanges();
+  }
+}

@@ -1,0 +1,169 @@
+import { currentLanguage, uiText } from '../../lib/i18n';
+import { refreshMcpExport, startMcpExport } from '../../lib/mcp-export';
+import { matchesMcpTag } from '../../lib/mcp-scope';
+import { panelUpdates, toast } from '../../ui/dialogs';
+import { button, el } from '../../ui/elements';
+import { isDemo, library } from '../../ui/library-state';
+import { mcpPaused, mcpWarning } from '../../ui/mcp-panel';
+import type { McpJob } from './contract';
+
+let mcpTimer: ReturnType<typeof setTimeout> | undefined;
+let mcpWriting = false,
+  mcpReported = false;
+
+function scheduleMcpExport() {
+  if (isDemo || !navigator.locks || mcpTimer) return;
+
+  // 最後の1件を共有対象から外したときも、古いカードがファイルに残らないよう更新する。
+  mcpTimer = setTimeout(async () => {
+    mcpTimer = undefined;
+    // 読み込み失敗は「0件」と区別する。転送中なら、終了を待ってから再試行する。
+    if (library.loadFailed) return;
+    if (library.transferring || mcpWriting) return scheduleMcpExport();
+
+    mcpWriting = true;
+    try {
+      const state = await refreshMcpExport();
+      panelUpdates.mcp?.(state);
+
+      // 同じ不具合が続いている間は、更新のたびに警告を繰り返さない。
+      const warn = !!(state?.problem || state?.paused);
+      if (warn && !mcpReported) toast(state?.paused ? mcpPaused() : mcpWarning(), true);
+      mcpReported = warn;
+    } catch {
+      if (!mcpReported) toast(mcpWarning(), true);
+      mcpReported = true;
+    } finally {
+      mcpWriting = false;
+    }
+  }, 1500);
+}
+
+export const mcpUpdates: McpJob = {
+  schedule: scheduleMcpExport,
+
+  showSettings({ controls, actions, state, run, show, tell }) {
+    const active = !!state;
+    const mcpPicker = (
+      window as Window & {
+        showSaveFilePicker?: (options: { suggestedName: string }) => Promise<FileSystemFileHandle>;
+      }
+    ).showSaveFilePicker;
+
+    // 新規作成に必要な機能がなくても、開始済みの共有を停止できるようにする。
+    if (!state && (!mcpPicker || !navigator.locks)) {
+      tell(
+        uiText(
+          'この環境では自動更新を使えません。手動のJSONLバックアップには、非共有のメモや添付画像、記事本文も含まれます。MCPで --tag や --site を指定しないとファイルカード以外の全カードが検索対象になります。接続前に --check で件数を確認してください。',
+          'Automatic updates are unavailable here. Manual JSONL backups include private notes, attachments and article text. Without --tag or --site, MCP can search all cards except file cards. Check the count with --check before connecting.',
+        ),
+      );
+      return;
+    }
+
+    controls.append(
+      el(
+        'p',
+        'field-hint',
+        uiText(
+          '一覧を開くときと、開いている間に変更があったときに更新します。指定したマイタグのカードだけが対象です。URL、投稿・概要、ほかのタグも暗号化せず保存され、接続先のAIが参照できます。',
+          'Updates on opening the library and when it changes while open. Only cards with this tag are included. URLs, posts, summaries and other tags are saved unencrypted and can be read by the connected AI.',
+        ),
+      ),
+    );
+
+    // 共有中はタグと共有項目を固定する。範囲を変えるには、いったん停止して選び直す。
+    const label = el('label', 'field-label', uiText('共有するマイタグ', 'Personal tag to share'));
+    const tag = el('input', 'text-input');
+    tag.id = label.htmlFor = 'mcp-tag';
+    tag.value = state?.tag ?? (currentLanguage() === 'ja' ? 'AI用' : 'AI');
+    tag.maxLength = 80;
+    tag.disabled = active;
+
+    const tags = el('datalist');
+    tags.id = 'mcp-tags';
+    tag.setAttribute('list', tags.id);
+    if (!active) for (const row of library.groups.tags) tags.append(new Option(row.tag));
+    controls.append(label, tag, tags);
+
+    const options = el('div', 'recovery-actions');
+
+    function option(title: string, checked = false) {
+      const check = el('input');
+      check.type = 'checkbox';
+      check.checked = checked;
+      check.disabled = active;
+      const item = el('label');
+      item.append(check, title);
+      options.append(item);
+      return check;
+    }
+
+    const articles = option(uiText('記事本文', 'Article text'), state?.articles);
+    const memos = option(uiText('メモ', 'My note'), state?.memos);
+    const images = option(uiText('共有を許可した添付画像', 'Approved attachments'), state?.images);
+    const files = option(uiText('ファイルカード', 'File cards'), state?.files);
+    const fileHint = el(
+      'p',
+      'field-hint',
+      uiText(
+        '共有リンクもAIに渡ります。端末のファイルは中身や保存場所を共有しません。MCPでも --files を指定してください。',
+        'AI can see shared links. Local file contents and paths stay private. Also use --files in MCP.',
+      ),
+    );
+    fileHint.id = 'mcp-files-hint';
+    fileHint.hidden = !files.checked;
+    files.setAttribute('aria-describedby', fileHint.id);
+    controls.append(options, fileHint);
+
+    if (!state) {
+      const start = button(
+        uiText('新しいファイルを選んで開始', 'Choose a new file to start'),
+        'button secondary small',
+        () =>
+          void run(async () => {
+            const scope = {
+              tag: tag.value.trim(),
+              articles: articles.checked,
+              memos: memos.checked,
+              images: images.checked,
+              files: files.checked,
+            };
+
+            const file = await mcpPicker!.call(window, { suggestedName: 'truefav-mcp.jsonl' });
+            show(await startMcpExport(file, scope));
+          }),
+      );
+
+      // 保存元サイトのドメインはマイタグに含めず、実際に共有する件数を表示する。
+      const preview = () => {
+        const name = tag.value.normalize('NFC').trim();
+        start.disabled = !name || library.loadFailed;
+        fileHint.hidden = !files.checked;
+        const count = library.posts.filter((p) => matchesMcpTag(p, name, files.checked)).length;
+        tell(
+          uiText(
+            '現在の対象は{0}件です。既存のバックアップとは別の新しいファイルを選んでください。',
+            '{0} matching cards. Choose a new file separate from your backups.',
+            count,
+          ),
+        );
+      };
+
+      tag.oninput = preview;
+      files.onchange = preview;
+      preview();
+      controls.append(start);
+      return;
+    }
+
+    const update = button(
+      uiText('今すぐ更新', 'Update now'),
+      'button secondary small',
+      () => void run(async () => show(await refreshMcpExport(true))),
+    );
+    update.disabled = library.loadFailed;
+
+    actions.append(update);
+  },
+};

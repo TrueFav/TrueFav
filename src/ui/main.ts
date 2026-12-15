@@ -1,0 +1,1235 @@
+// お気に入り一覧の入口。起動時の流れは末尾の init() からたどれる。
+// refresh() は端末のデータを読み直し、render() は画面全体、renderGrid() は検索結果と選択欄を更新する。
+
+import { articles } from '../integrations/articles';
+import { automations } from '../integrations/automation';
+import { createJobs } from '../integrations/automation/jobs';
+import { libraryFeatures } from '../integrations/features';
+import { createLibraryFeatures } from '../integrations/features/library';
+import { cardLayouts } from '../integrations/layouts';
+import { appendLayoutSwitch } from '../integrations/layouts/switch';
+import { prepareArticle } from '../lib/article-search';
+import { relatedItems } from '../lib/bookmark';
+import {
+  expiredInTrash,
+  getSettings,
+  listArticleIndexes,
+  listLibraryRecords,
+  listRevisitSites,
+  loadFileCache,
+  readArticleBodies,
+  subscribe,
+  updateTrash,
+} from '../lib/client';
+import { createFileSearch, searchableFile } from '../lib/file-search';
+import { currentLanguage, uiText } from '../lib/i18n';
+import { applyLocalEdits, type LocalEdits } from '../lib/library-edits';
+import { createLibraryQuery, summarizeTags } from '../lib/query';
+import { socialInfo } from '../lib/social';
+import { startSync, syncNow, type SyncState } from '../lib/sync';
+import type { Favorite, Query } from '../lib/types';
+import { takeWebLogin } from '../lib/web-auth';
+import { sharedDraft } from '../lib/web-share';
+
+import { editBookmark } from './bookmark-editor';
+import { releaseCardImages } from './card-media';
+import { releaseCardText } from './card-text';
+import { createCards } from './cards';
+import { demoArticles, demoPosts } from './demo';
+import { currentDialog, dialog, panelUpdates, toast, toastNode } from './dialogs';
+import { button, el, icon, iconButton, type IconName } from './elements';
+import { emptyLibrary } from './empty-library';
+import {
+  isDemo,
+  library,
+  providerNames,
+  query,
+  resetQuery,
+  sampleBodies,
+  selected,
+  standaloneDemo,
+  web,
+  type LibraryView,
+} from './library-state';
+import { pauseSharingIfNeeded } from './mcp-panel';
+import { discardMissingEdits } from './memo-editor';
+import { showSettings, type SettingsTab } from './settings';
+import { editTags } from './tag-editor';
+import { addFileDialog } from './file-dialog';
+import { createTrashView } from './trash';
+import './style.css';
+
+document.documentElement.lang = currentLanguage();
+if (currentLanguage() !== 'ja') document.title = uiText('TrueFav — お気に入り一覧', 'TrueFav — Favorites');
+
+if (web) document.documentElement.classList.add('web-app');
+
+// 一覧を描き直すたびに全件を集計しなくて済むよう、前回の配列を覚えておく。
+let lastLibrary: Favorite[] | undefined;
+
+let untagged = 0;
+let tagLimit = 60;
+
+const searchCache = new WeakMap<Favorite, string>();
+const searchLibrary = createLibraryQuery(searchCache);
+let refreshSequence = 0;
+let queuedRefresh: ReturnType<typeof setTimeout> | undefined;
+let queuedEdits: LocalEdits | undefined;
+let reading = false;
+
+let pageLimit = 60;
+let previousQuery = '';
+
+// 画面の枠は一度だけ作り、検索や同期のたびに中身を入れ替える。
+const app = document.querySelector<HTMLDivElement>('#app')!;
+const sidebar = el('aside', 'sidebar');
+const main = el('main', 'main');
+
+const sideNav = el('nav', 'main-nav');
+sideNav.setAttribute('aria-label', uiText('ライブラリ', 'Library'));
+const sourceNav = el('nav', 'source-nav');
+sourceNav.setAttribute('aria-label', uiText('保存元サイト', 'Sources'));
+let showAllSites = false;
+const tagsNav = el('nav', 'tags-nav');
+tagsNav.setAttribute('aria-label', uiText('マイタグ', 'My tags'));
+
+const grid = el('div', 'post-grid');
+const emptyArea = el('div', 'empty-area');
+const loadMoreArea = el('div', 'load-more-area');
+const resultLabel = el('p', 'result-label');
+resultLabel.setAttribute('aria-live', 'polite');
+
+const selectAll = button(
+  uiText('表示中を選択', 'Select visible'),
+  'select-all',
+  () => {
+    // 画面にあるチェック欄だけを更新する。選択操作では検索もカードの作り直しも不要。
+    const checks = grid.querySelectorAll<HTMLInputElement>('.card-checkbox input');
+    const clear = [...checks].every((check) => check.checked);
+    for (const check of checks) {
+      if (clear) selected.delete(check.value);
+      else selected.add(check.value);
+    }
+    reflectSelection();
+  },
+  'check',
+);
+
+const pageTitle = el('h1', '', uiText('お気に入り一覧', 'Favorites'));
+const subTitle = el(
+  'p',
+  'page-description',
+  uiText('あの日の「好き」を、もう一度。', 'Find the things you loved again.'),
+);
+
+const syncPill = button(
+  uiText('この端末に保存', 'On this device'),
+  'sync-pill',
+  () => openSettings('storage'),
+  'check',
+);
+const statusPanel = el('div', 'sidebar-status');
+
+const filterRow = el('div', 'filter-row');
+const batchBar = el('div', 'batch-bar');
+batchBar.hidden = true;
+
+function setView(
+  kind: Query['kind'],
+  filter: { tag?: string; site?: string; workTag?: Query['workTag'] } = {},
+) {
+  query.kind = kind;
+  query.tags = filter.tag ? [filter.tag] : [];
+  query.sourceSite = filter.site;
+  query.workTag = filter.workTag;
+
+  selected.clear();
+  render();
+  sidebar.classList.remove('open');
+}
+
+function buildSearchExamples() {
+  subTitle.classList.add('demo-examples');
+  subTitle.append(el('span', '', uiText('検索例', 'Try a search')));
+  for (const term of [
+    ...(articles.search ? ['ネルドリップ'] : []),
+    '自家焙煎',
+    '表紙',
+    '海辺',
+    '余白 -本棚',
+    'Bluesky',
+    'Misskey',
+    'Instagram',
+    'Facebook',
+    'TikTok',
+    uiText('ニコニコ動画', 'Niconico Video'),
+    uiText('ニコニコ静画', 'Niconico Seiga'),
+    '作業用BGM',
+    '水彩画',
+    'Mastodon',
+    'Threads',
+    'Reddit',
+  ]) {
+    const example = button(term, 'demo-term', () => {
+      const clear =
+        query.text === term &&
+        query.kind === 'all' &&
+        !query.tags?.length &&
+        !query.sourceSite &&
+        !query.workTag;
+
+      searchInput.value = query.text = clear ? '' : term;
+      setView('all');
+    });
+    subTitle.append(example);
+  }
+}
+
+// デモでは端末のデータに触れる追加機能を一つも起動しない。
+const features = createLibraryFeatures(isDemo ? {} : libraryFeatures, {
+  items: () => library.posts,
+  selection: selected,
+  dialog,
+  refresh: render,
+  error: (text) => toast(text, true),
+});
+
+const jobs = createJobs(isDemo ? [] : Object.values(automations), () =>
+  toast(uiText('自動処理を開始できませんでした。', 'An automatic task could not start.'), true),
+);
+
+// カードの編集画面には、保存後に一覧を更新するための関数を渡す。
+const view: LibraryView = { refresh, render, renderGrid };
+const openBookmark = editBookmark.bind(null, view);
+const openTags = editTags.bind(null, view);
+const { openTrash, deleteSelected, refreshTrash } = createTrashView(view, sidebar);
+
+const postCard = createCards({
+  view,
+  renderSelection,
+  addCardBadges: features.addCardBadges,
+  openBookmark,
+  openTags,
+  deleteSelected,
+  setView,
+  filterByWorkTag(workTag) {
+    searchInput.value = query.text = '';
+    setView('all', { workTag });
+  },
+});
+
+function openSettings(tab: SettingsTab = 'general') {
+  if (web) sidebar.classList.remove('open');
+  showSettings(view, tab);
+}
+
+const sort = el('select');
+
+function sidebarTip() {
+  if (isDemo) {
+    if (!articles.search)
+      return uiText('検索する言葉やタグを変えてみてください。', 'Try another search or change the filters.');
+    return uiText(
+      '「ネルドリップ」で検索。\n記事本文も探せます。',
+      'Search for “ネルドリップ” in saved articles.',
+    );
+  }
+
+  return web
+    ? uiText(
+        '気になるページは、\n共有メニューやURLから保存。',
+        'Save a link from the share menu or paste its URL.',
+      )
+    : uiText(
+        'ページを右クリックして、\nTrueFavに保存できます。',
+        'Right-click a page to save it to TrueFav.',
+      );
+}
+
+// 初回の画面作成。ここから下の各部品を buildLayout() で組み合わせる。
+function buildSidebar() {
+  const brand = button(
+    'TrueFav',
+    'brand',
+    () => {
+      // 検索条件を初期化しても、入力欄と並び順の表示は自動では戻らない。
+      resetQuery();
+      sort.value = query.sort ?? 'saved-desc';
+      searchInput.value = '';
+      render();
+    },
+    'heart',
+  );
+  brand.append(el('span', 'brand-dot', '.'));
+  sidebar.append(brand, el('p', 'brand-caption', 'YOUR LITTLE COLLECTION'));
+
+  const libraryLabel = el('div', 'section-label', uiText('ライブラリ', 'Library'));
+  sidebar.append(libraryLabel, sideNav);
+
+  const sitesHeading = el('div', 'tags-heading');
+  sitesHeading.append(el('span', 'section-label', uiText('保存元サイト', 'Sources')), icon('link'));
+  sidebar.append(sitesHeading, sourceNav);
+
+  const tagsHeading = el('div', 'tags-heading');
+  tagsHeading.append(el('span', 'section-label', uiText('マイタグ', 'My tags')), icon('tag'));
+  sidebar.append(tagsHeading, tagsNav);
+
+  const sideBottom = el('div', 'sidebar-bottom');
+  const tip = el('div', 'sidebar-tip');
+  tip.append(icon('sparkle'), el('p', '', sidebarTip()));
+
+  sideBottom.append(
+    tip,
+    statusPanel,
+    button(
+      uiText('設定とデータ管理', 'Settings & data'),
+      'settings-button',
+      () => openSettings(),
+      'settings',
+    ),
+  );
+  sidebar.append(sideBottom);
+
+  if (web) {
+    const veil = button('', 'sidebar-veil', () => sidebar.classList.remove('open'));
+    veil.setAttribute('aria-label', uiText('メニューを閉じる', 'Close menu'));
+    app.append(veil);
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !currentDialog) sidebar.classList.remove('open');
+    });
+  }
+}
+
+function buildTopbar() {
+  const topbar = el('header', 'topbar');
+  const breadcrumbs = el('div', 'breadcrumbs');
+  breadcrumbs.append(
+    iconButton(uiText('メニューを開く', 'Open menu'), 'menu', () => sidebar.classList.toggle('open')),
+    el('span', '', uiText('マイライブラリ', 'My library')),
+    icon('chevron'),
+    el('span', 'breadcrumb-active', uiText('コレクション', 'Collection')),
+  );
+
+  const utilities = el('div', 'topbar-utilities');
+  if (web && !isDemo) {
+    const offline = el('span', 'offline-label', uiText('オフライン', 'Offline'));
+    const update = () => {
+      offline.hidden = navigator.onLine !== false;
+    };
+
+    window.addEventListener('online', () => {
+      update();
+      if (library.sync.provider && library.sync.status !== 'standby') void syncNow().catch(() => {});
+    });
+    window.addEventListener('offline', update);
+    update();
+    utilities.append(offline);
+  }
+
+  if (isDemo) {
+    const demoLabel = el('span', 'demo-label', uiText('デモ', 'Demo'));
+    demoLabel.title = uiText(
+      '架空のサンプルデータです。変更は保存されません。',
+      'Sample data only. Changes won’t be saved.',
+    );
+    utilities.append(demoLabel);
+  }
+
+  utilities.append(syncPill);
+  topbar.append(breadcrumbs, utilities);
+
+  if (isDemo) {
+    subTitle.replaceChildren();
+    buildSearchExamples();
+    const crumb = breadcrumbs.querySelector('.breadcrumb-active')!;
+    if (!standaloneDemo) {
+      const back = el('a', 'demo-link', uiText('自分のライブラリへ', 'Back to my library'));
+      back.href = './index.html';
+      breadcrumbs.replaceChildren(breadcrumbs.firstElementChild!, back);
+    } else crumb.textContent = uiText('サンプル', 'Sample');
+  }
+
+  return topbar;
+}
+
+function buildHeading() {
+  const heading = el('div', 'page-heading');
+  const headingLeft = el('div');
+  headingLeft.append(el('p', 'eyebrow', 'SAVED WITH LOVE'), pageTitle, subTitle);
+
+  const headingActions = el('div', 'heading-actions');
+  if (web && articles.search)
+    searchInput.placeholder = uiText(
+      '本文・メモ・作品タグ・URLで検索',
+      'Search text, notes, work tags or URLs',
+    );
+
+  const addPage = button(uiText('URLを追加', 'Add URL'), 'button primary', () => openBookmark(), 'plus');
+  const secondaryAction = isDemo
+    ? button(
+        uiText('サンプルをリセット', 'Reset demo'),
+        'button secondary',
+        () => location.reload(),
+        'refresh',
+      )
+    : web
+      ? button(
+          uiText('共有の設定', 'Sharing setup'),
+          'button secondary',
+          () => openSettings('social'),
+          'link',
+        )
+      : button(
+          uiText('データを取り込む', 'Import data'),
+          'button secondary',
+          () => openSettings('data'),
+          'upload',
+        );
+
+  const actions = [secondaryAction];
+  if (!isDemo) {
+    const addFile = button(
+      uiText('ファイルを追加', 'Add file'),
+      'button secondary add-file',
+      () => {
+        addFileDialog(view);
+      },
+      'file',
+    );
+    actions.push(addFile);
+  }
+  actions.push(addPage);
+
+  for (const btn of actions) {
+    btn.title = btn.textContent!;
+    btn.setAttribute('aria-label', btn.title);
+    headingActions.append(btn);
+  }
+
+  heading.append(headingLeft, headingActions);
+  return heading;
+}
+
+// この画面を開いている間だけの許可。設定・クラウド・バックアップには保存しない。
+const fileSearch = createFileSearch({ read: loadFileCache, cache: searchCache, renderGrid });
+const useFileData = el('input');
+const fileSearchArea = el('div', 'field-hint');
+const fileHint = el('div');
+const fileWarning = el('div');
+let fileResultsSource: Favorite[] | undefined;
+
+function buildSearchArea() {
+  const searchArea = el('div', 'search-area');
+  const searchWrap = el('label', 'search-wrap');
+  searchWrap.append(icon('search'), searchInput);
+  const searchHint = el('span', 'search-key', '/');
+  searchWrap.append(searchHint);
+  searchArea.append(searchWrap);
+  if (!isDemo) {
+    fileSearchArea.hidden = true;
+    const label = el('label', 'revisit-option');
+    useFileData.type = 'checkbox';
+    useFileData.autocomplete = 'off';
+    label.append(useFileData, uiText('ファイルの検索情報も使う', 'Use file search data'));
+    fileHint.id = 'file-search-hint';
+    fileHint.textContent = uiText(
+      'ファイルの検索結果は候補です。検索情報はこの端末だけに残り、本文は保存しません。',
+      'File matches are approximate. Search data stays on this device. The original text is not saved.',
+    );
+    useFileData.setAttribute('aria-describedby', fileHint.id);
+    useFileData.addEventListener('change', renderGrid);
+    fileWarning.setAttribute('role', 'status');
+    fileSearchArea.append(label, fileHint, fileWarning);
+    searchArea.append(fileSearchArea);
+  }
+  return searchArea;
+}
+
+function buildToolbar() {
+  const toolbar = el('div', 'collection-toolbar');
+  const left = el('div', 'toolbar-left');
+  left.append(resultLabel, selectAll);
+
+  const sortWrap = el('label', 'sort-wrap');
+  sortWrap.append(el('span', 'sr-only', uiText('並び順', 'Sort by')));
+
+  sort.setAttribute('aria-label', uiText('並び順', 'Sort by'));
+  sort.title = uiText(
+    '投稿・公開順では日時が不明なものは最後に表示します',
+    'Items without a publication date appear last.',
+  );
+
+  for (const [value, label] of [
+    ['saved-desc', uiText('保存が新しい順', 'Recently saved')],
+    ['saved-asc', uiText('保存が古い順', 'Oldest saved')],
+    ['posted-desc', uiText('投稿・公開が新しい順', 'Newest published')],
+    ['posted-asc', uiText('投稿・公開が古い順', 'Oldest published')],
+  ]) {
+    const option = el('option', '', label);
+    option.value = value;
+    sort.append(option);
+  }
+
+  sort.addEventListener('change', () => {
+    query.sort = sort.value as Query['sort'];
+    renderGrid();
+  });
+
+  sortWrap.append(sort);
+  const right = el('div', 'toolbar-right');
+  appendLayoutSwitch(right, grid, cardLayouts, isDemo);
+  right.append(sortWrap);
+  toolbar.append(left, right);
+  return toolbar;
+}
+
+function buildFooter() {
+  const footer = el('footer', 'page-footer');
+  footer.append(
+    icon('heart'),
+    el(
+      'span',
+      '',
+      isDemo
+        ? uiText('サンプルです · デモの変更は保存されません', 'Demo · Changes won’t be saved')
+        : uiText('あなたの「好き」は、あなたのもの。', 'Your favorites belong to you.'),
+    ),
+  );
+
+  if (isDemo && !standaloneDemo) {
+    const back = el('a', '', uiText('自分のライブラリへ', 'Back to my library'));
+    back.href = './index.html';
+    footer.append(back);
+  }
+
+  return footer;
+}
+
+function buildLayout() {
+  buildSidebar();
+  const topbar = buildTopbar();
+
+  const content = el('div', 'content');
+  content.append(buildHeading(), buildSearchArea(), filterRow, buildToolbar(), grid, emptyArea, loadMoreArea);
+  content.append(buildFooter());
+
+  main.append(topbar, content, batchBar);
+  app.append(sidebar, main, toastNode);
+
+  // 文字を入力しているときは、検索のショートカットより「/」の入力を優先する。
+  document.addEventListener('keydown', (event) => {
+    if (
+      event.key === '/' &&
+      !currentDialog &&
+      !['INPUT', 'TEXTAREA', 'SELECT'].includes((event.target as HTMLElement).tagName)
+    ) {
+      event.preventDefault();
+      searchInput.focus();
+    }
+  });
+}
+
+const searchInput = el('input');
+searchInput.type = 'search';
+searchInput.placeholder = !articles.search
+  ? uiText(
+      '投稿・概要・タイトル・メモ・作品タグ・URLで検索…',
+      'Search posts, titles, notes, work tags and URLs…',
+    )
+  : uiText(
+      '投稿・記事本文・概要・タイトル・メモ・作品タグ・URLで検索…',
+      'Search posts, articles, notes, work tags and URLs…',
+    );
+searchInput.setAttribute(
+  'aria-label',
+  uiText('保存した投稿とブックマークを検索', 'Search saved posts and bookmarks'),
+);
+
+searchInput.addEventListener('input', () => {
+  query.text = searchInput.value;
+  renderGrid();
+});
+
+searchInput.title = uiText(
+  'pixivやニコニコのタグも検索できます。複数の言葉で絞り込み、-キーワードで除外できます。',
+  'Search pixiv and Niconico tags too. Combine words or exclude one with -keyword.',
+);
+
+// 一覧が変わったら、操作中の検索欄やメニューの枠は残し、件数や選択肢を更新する。
+function renderSidebar() {
+  sideNav.replaceChildren();
+  const all = button(uiText('お気に入り一覧', 'Favorites'), 'nav-item', () => setView('all'), 'grid');
+  all.classList.toggle(
+    'active',
+    query.kind !== 'untagged' && !query.tags?.length && !query.sourceSite && !query.workTag,
+  );
+  all.append(el('span', 'nav-count', library.posts.length.toLocaleString()));
+
+  const untaggedBtn = button(uiText('未整理', 'Untagged'), 'nav-item', () => setView('untagged'), 'tag');
+  untaggedBtn.title = uiText('マイタグが付いていないもの', 'Items without personal tags');
+  untaggedBtn.classList.toggle('active', query.kind === 'untagged');
+  untaggedBtn.append(el('span', 'nav-count', untagged.toLocaleString()));
+  sideNav.append(all, untaggedBtn);
+
+  const trashButton = button(uiText('ゴミ箱', 'Trash'), 'nav-item trash-nav', openTrash, 'trash');
+  trashButton.append(el('span', 'nav-count', library.trash.length.toLocaleString()));
+
+  features.addSidebarButtons(sideNav, () => sidebar.classList.remove('open'));
+  sideNav.append(trashButton);
+
+  // サイト一覧を折りたたんでも、選択中のサイトは見える位置に残す。
+  const { sites, tags } = library.groups;
+  sourceNav.replaceChildren();
+  const limit = 4;
+  const shown = showAllSites ? sites : sites.slice(0, limit);
+  if (!showAllSites && query.sourceSite) {
+    const active = sites.find((row) => row.tag === query.sourceSite);
+    if (active && !shown.includes(active)) shown[limit - 1] = active;
+  }
+
+  for (const { tag: site, count } of shown) {
+    const btn = button(site, 'source-nav-item', () => setView('all', { site }));
+    btn.title = site;
+    btn.append(el('span', 'tag-count', count.toLocaleString()));
+    if (query.sourceSite === site) btn.setAttribute('aria-current', 'true');
+    sourceNav.append(btn);
+  }
+
+  if (sites.length > limit) {
+    const more = button(
+      showAllSites
+        ? uiText('折りたたむ', 'Show less')
+        : uiText('ほか', 'Show ') + (sites.length - limit) + uiText('サイトを表示', ' more sites'),
+      'source-more',
+      () => {
+        showAllSites = !showAllSites;
+        renderSidebar();
+        sourceNav.querySelector<HTMLButtonElement>('.source-more')?.focus({ preventScroll: true });
+      },
+    );
+    more.setAttribute('aria-expanded', String(showAllSites));
+    sourceNav.append(more);
+  }
+  if (!sites.length)
+    sourceNav.append(el('p', 'tags-empty', uiText('保存元サイトはありません', 'No sources yet')));
+
+  // マイタグは少しずつ表示する。選択中のタグは件数にかかわらず残す。
+  tagsNav.replaceChildren();
+  const shownTags = tags.slice(0, tagLimit);
+  const activeTag = query.tags?.[0];
+  if (activeTag && !shownTags.some((row) => row.tag === activeTag)) {
+    const active = tags.find((row) => row.tag === activeTag);
+    if (active) shownTags.push(active);
+  }
+
+  shownTags.forEach(({ tag, count }, i) => {
+    const btn = button(tag, 'tag-nav-item', () => setView('all', { tag }));
+    const dot = el('span', 'tag-dot');
+    dot.style.setProperty('--tag-color', ['#e59a83', '#a8ae8b', '#a69fc4', '#86aeb2', '#d5b77c'][i % 5]);
+    btn.prepend(dot);
+    btn.append(el('span', 'tag-count', String(count)));
+    btn.classList.toggle('active', query.tags?.includes(tag) ?? false);
+    tagsNav.append(btn);
+  });
+
+  if (tags.length > tagLimit)
+    tagsNav.append(
+      button(uiText('さらにタグを表示', 'Show more tags'), 'source-more', () => {
+        tagLimit += 60;
+        renderSidebar();
+      }),
+    );
+  if (!tags.length)
+    tagsNav.append(
+      el('p', 'tags-empty', uiText('タグを付けると\nここに表示されます', 'Your tags will appear here.')),
+    );
+}
+
+function renderStatus() {
+  const labels: Record<SyncState['status'], string> = {
+    local: uiText('この端末に保存', 'On this device'),
+    connecting: uiText('接続しています…', 'Connecting…'),
+    syncing: uiText('同期しています…', 'Syncing…'),
+    connected: library.sync.provider
+      ? uiText('{0}に接続済み', 'Connected to {0}', providerNames[library.sync.provider])
+      : uiText('ストレージに接続済み', 'Connected'),
+    error: uiText('同期を確認してください', 'Check sync'),
+    standby: uiText('別のタブで同期中', 'Syncing in another tab'),
+  };
+
+  syncPill.replaceChildren(
+    icon(library.sync.status === 'local' ? 'check' : 'cloud'),
+    el('span', '', isDemo ? uiText('デモライブラリ', 'Demo library') : labels[library.sync.status]),
+  );
+  const hasConflicts = !!library.sync.pendingMemoCount;
+  const needsAttention = library.sync.status === 'error' || hasConflicts;
+  if (hasConflicts && library.sync.status === 'connected') {
+    labels.connected = uiText('メモの確認が必要です', 'Review conflicting notes');
+  }
+  syncPill.classList.toggle('sync-error', needsAttention);
+
+  const local = library.sync.status === 'local';
+  statusPanel.replaceChildren();
+  const row = el('div', 'status-heading');
+  row.append(
+    el('span', `status-dot${needsAttention ? ' warning' : ''}`),
+    el(
+      'strong',
+      '',
+      isDemo
+        ? uiText('プレビュー中', 'Preview')
+        : local
+          ? uiText('ローカルに保存中', 'Saved locally')
+          : labels[library.sync.status],
+    ),
+  );
+  statusPanel.append(
+    row,
+    el(
+      'p',
+      '',
+      isDemo
+        ? uiText('架空のデータで試せます', 'Try it with sample data')
+        : needsAttention
+          ? uiText('クリックして接続を確認', 'Check connection')
+          : local
+            ? uiText('あなたのブラウザに保存します', 'Stored in this browser')
+            : uiText('この画面を開いている間に同期', 'Syncs while open'),
+    ),
+  );
+
+  statusPanel.onclick = () => openSettings('storage');
+  statusPanel.tabIndex = 0;
+  statusPanel.setAttribute('role', 'button');
+  statusPanel.setAttribute('aria-label', uiText('保存先の設定を開く', 'Open storage settings'));
+  statusPanel.onkeydown = (event) => {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      openSettings('storage');
+    }
+  };
+
+  panelUpdates.sync?.();
+}
+
+function renderFilters() {
+  filterRow.replaceChildren();
+  const filters: Array<[Query['kind'], string, IconName?]> = [
+    ['all', uiText('すべて', 'All')],
+    ['articles', uiText('記事', 'Articles'), 'memo'],
+    ['files', uiText('ファイル', 'Files'), 'file'],
+    ['image', uiText('画像', 'Images'), 'image'],
+    ['video', uiText('動画', 'Videos'), 'play'],
+    ['links', uiText('リンクあり', 'Links'), 'link'],
+    ['text', uiText('テキスト', 'Text'), 'text'],
+  ];
+
+  for (const [kind, label, name] of filters) {
+    const btn = button(
+      label,
+      'filter-chip',
+      () => {
+        query.kind = kind;
+        render();
+      },
+      name,
+    );
+
+    if (kind === 'articles')
+      btn.title = uiText(
+        'noteの記事や、検索用に記事本文を保存したWebページ',
+        'Articles on note.com and pages with saved article text',
+      );
+    if (kind === 'files')
+      btn.title = uiText('クラウドのファイルリンクと端末のファイル', 'Cloud file links and local files');
+    if (kind === 'image')
+      btn.title = uiText(
+        '画像を添付したカード、画像付きのX投稿、pixivのイラスト・マンガ、ニコニコ静画、TikTokの写真、Instagramの通常投稿',
+        'Cards with images, illustrated posts, pixiv art and manga, Niconico Seiga and photo posts',
+      );
+    if (kind === 'video')
+      btn.title = uiText(
+        '動画付きのX投稿、YouTube、ニコニコ動画、TikTokの動画、Instagramのリール・動画',
+        'Video posts, YouTube, Niconico Video, TikTok and Instagram Reels',
+      );
+    if (kind === 'links')
+      btn.title = uiText(
+        '本文や説明文に別のリンクがある投稿・動画',
+        'Posts or videos containing another link',
+      );
+    if (kind === 'text')
+      btn.title = uiText('画像・動画・リンクのない投稿、pixivの小説', 'Text-only posts and pixiv novels');
+
+    btn.classList.toggle('active', query.kind === kind);
+    btn.setAttribute('aria-pressed', String(query.kind === kind));
+    filterRow.append(btn);
+  }
+
+  // 種類のボタンの右に、今かかっている絞り込みを解除するボタンを並べる。
+  if (query.tags?.length) {
+    const current = button(
+      query.tags[0],
+      'filter-chip selected-tag',
+      () => {
+        query.tags = [];
+        render();
+      },
+      'close',
+    );
+    current.title = uiText('タグの絞り込みを解除', 'Clear tag filter');
+    filterRow.append(current);
+  }
+
+  if (query.sourceSite) {
+    const current = button(query.sourceSite, 'filter-chip selected-site', () => setView(query.kind), 'close');
+    current.title = uiText('保存元サイトの絞り込みを解除', 'Clear source filter');
+    filterRow.append(current);
+  }
+
+  if (query.workTag) {
+    const site = socialInfo[query.workTag.site].name;
+    const current = button(
+      site + ' #' + query.workTag.name,
+      'filter-chip selected-tag',
+      () => setView(query.kind),
+      'close',
+    );
+    current.title = site + uiText('のタグによる絞り込みを解除', ' · Clear tag filter');
+    filterRow.append(current);
+  }
+}
+
+function pageHeading() {
+  if (query.sourceSite) return query.sourceSite + uiText('の保存一覧', ' · Saved items');
+  if (query.tags?.[0]) return uiText('{0}の保存一覧', 'Saved under {0}', query.tags[0]);
+  if (query.kind === 'untagged') return uiText('未整理', 'Untagged');
+  return uiText('お気に入り一覧', 'Favorites');
+}
+
+function render() {
+  discardMissingEdits();
+
+  // 保存や削除で一覧が入れ替わったときだけ、関連カードとタグの件数を計算し直す。
+  if (lastLibrary !== library.posts) {
+    lastLibrary = library.posts;
+    fileSearchArea.hidden = !library.posts.some(searchableFile);
+    if (fileSearchArea.hidden) useFileData.checked = false;
+    library.relations = relatedItems(library.posts);
+    const summary = summarizeTags(library.posts);
+    library.groups = summary.groups;
+    untagged = summary.untagged;
+
+    if (selected.size) {
+      const ids = new Set(library.posts.map((p) => p.id));
+      for (const id of selected) if (!ids.has(id)) selected.delete(id);
+    }
+  }
+
+  refreshTrash();
+  pageTitle.textContent = pageHeading();
+  if (!isDemo)
+    subTitle.textContent =
+      query.kind === 'untagged'
+        ? uiText('小さなタグで、見つけやすく。', 'Add tags to find things faster.')
+        : uiText('あの日の「好き」を、もう一度。', 'Find the things you loved again.');
+
+  renderSidebar();
+  renderFilters();
+  renderStatus();
+  renderGrid();
+}
+
+// 本文検索がある版だけ、一覧の表示前に検索結果を待つ。
+const waitingForArticleSearch = articles.search?.({
+  library,
+  cache: searchCache,
+  read: isDemo ? async (ids) => ids.map((id) => sampleBodies.get(id)) : readArticleBodies,
+  renderGrid,
+  onError() {
+    toast(
+      uiText(
+        '記事本文を読み込めなかったため、概要や投稿から検索しました。',
+        'Couldn’t read saved articles. Showing matches from summaries and posts.',
+      ),
+      true,
+    );
+  },
+});
+
+function renderGrid() {
+  const includeFiles = !isDemo && !library.loadFailed && useFileData.checked;
+  fileHint.hidden = !includeFiles;
+  const searchingFiles = fileSearch.waiting(library.posts, query, includeFiles, library.indexes);
+  const searchingArticles = waitingForArticleSearch?.(query, includeFiles);
+  fileWarning.textContent =
+    !searchingFiles && fileSearch.incomplete
+      ? uiText('一部のファイルの検索情報を読み取れませんでした。', 'Some file search data could not be read.')
+      : '';
+  if (searchingFiles || searchingArticles) {
+    // 削除・再登録や検索許可の取り消し後は、次の検索を待つ間にも以前の一致を表示しない。
+    if (fileResultsSource && (!includeFiles || fileResultsSource !== library.posts)) {
+      releaseCardImages(grid);
+      releaseCardText(grid, true);
+      grid.replaceChildren();
+      emptyArea.replaceChildren();
+      fileResultsSource = undefined;
+    }
+    resultLabel.textContent = searchingFiles
+      ? uiText('ファイルの検索情報を確認中…', 'Checking file search data…')
+      : uiText('本文を検索中…', 'Searching articles…');
+    selectAll.disabled = true;
+    loadMoreArea.replaceChildren();
+    grid.setAttribute('aria-busy', 'true');
+    return;
+  }
+
+  selectAll.disabled = false;
+  grid.removeAttribute('aria-busy');
+
+  if (isDemo)
+    for (const btn of subTitle.querySelectorAll('button')) {
+      btn.setAttribute(
+        'aria-pressed',
+        String(
+          query.text === btn.textContent &&
+            query.kind === 'all' &&
+            !query.tags?.length &&
+            !query.sourceSite &&
+            !query.workTag,
+        ),
+      );
+    }
+
+  // 絞り込みや並び順を変えたら先頭の60件に戻す。選択操作では表示件数を保つ。
+  const queryKey = JSON.stringify([query, includeFiles]);
+  releaseCardImages(grid);
+  releaseCardText(grid, queryKey !== previousQuery);
+  if (queryKey !== previousQuery) {
+    pageLimit = 60;
+    previousQuery = queryKey;
+  }
+
+  const visible = searchLibrary(library.posts, query, library.bodyHits, library.indexes, fileSearch.matches);
+  fileResultsSource = includeFiles ? library.posts : undefined;
+  resultLabel.replaceChildren(
+    el('strong', '', visible.length.toLocaleString()),
+    document.createTextNode(uiText(' 件', visible.length === 1 ? ' result' : ' results')),
+  );
+  grid.classList.toggle('demo-pair', isDemo && visible.length === 2);
+
+  // カードを並べ直しても、編集中のメモにそのまま入力できるようにする。
+  const focusedMemo = grid.querySelector<HTMLTextAreaElement>('.memo-editor textarea:focus');
+  grid.replaceChildren();
+  emptyArea.replaceChildren();
+  visible.slice(0, pageLimit).forEach((post) => grid.append(postCard(post)));
+  if (focusedMemo?.isConnected) focusedMemo.focus({ preventScroll: true });
+
+  renderPagination(visible);
+  if (!visible.length) renderEmptyState();
+  renderSelection();
+}
+
+function renderPagination(visible: Favorite[]) {
+  const count = visible.length;
+  loadMoreArea.replaceChildren();
+  resultLabel.querySelector('.shown-count')?.remove();
+  if (count > pageLimit) {
+    resultLabel.append(el('span', 'shown-count', uiText('（{0}件を表示）', ' ({0} shown)', pageLimit)));
+    loadMoreArea.append(
+      button(
+        uiText('さらに60件を表示', 'Show 60 more'),
+        'button secondary',
+        () => {
+          // すでに並べたカードには触れず、同じ結果から次の60件だけを追加する。
+          const next = visible.slice(pageLimit, pageLimit + 60);
+          pageLimit += 60;
+          for (const post of next) grid.append(postCard(post));
+          renderPagination(visible);
+        },
+        'plus',
+      ),
+    );
+  }
+}
+
+function renderEmptyState() {
+  if (!library.posts.length && isDemo) {
+    const empty = el('div', 'search-empty');
+    empty.append(
+      el('h2', '', uiText('サンプルは空です', 'The demo is empty')),
+      button(
+        uiText('最初の状態に戻す', 'Reset demo'),
+        'button secondary',
+        () => location.reload(),
+        'refresh',
+      ),
+    );
+    emptyArea.append(empty);
+  } else if (!library.posts.length) {
+    emptyArea.append(
+      emptyLibrary({
+        web,
+        loadFailed: library.loadFailed,
+        trashCount: library.trash.length,
+        addBookmark: () => openBookmark(),
+        openTrash,
+        openSettings,
+      }),
+    );
+  } else {
+    const empty = el('div', 'search-empty');
+    empty.append(
+      icon('search'),
+      el('h2', '', uiText('見つかりませんでした', 'No results')),
+      el(
+        'p',
+        '',
+        uiText('検索する言葉やタグを変えてみてください。', 'Try another search or change the filters.'),
+      ),
+      button(uiText('絞り込みをクリア', 'Clear filters'), 'button secondary', () => {
+        searchInput.value = query.text = '';
+        setView('all');
+      }),
+    );
+    emptyArea.append(empty);
+  }
+}
+
+function reflectSelection() {
+  for (const check of grid.querySelectorAll<HTMLInputElement>('.card-checkbox input')) {
+    check.checked = selected.has(check.value);
+    check.closest('.post-card')?.classList.toggle('selected', check.checked);
+  }
+  renderSelection();
+}
+
+function renderSelection() {
+  batchBar.replaceChildren();
+  batchBar.hidden = selected.size === 0;
+  if (selected.size) {
+    batchBar.append(
+      iconButton(uiText('選択を解除', 'Clear selection'), 'close', () => {
+        selected.clear();
+        reflectSelection();
+      }),
+      el('strong', '', uiText('{0}件を選択中', '{0} selected', selected.size)),
+      button(
+        uiText('タグを付ける', 'Add tags'),
+        'button primary small',
+        () => openTags([...selected], true),
+        'tag',
+      ),
+      button(
+        uiText('削除', 'Move to trash'),
+        'button danger-quiet small',
+        () => void deleteSelected([...selected]),
+        'trash',
+      ),
+    );
+  }
+  if (selected.size) features.addSelectionButtons(batchBar);
+}
+
+// 全件を読み込むときはカードと索引、設定をそろえてから表示に渡す。
+async function readLibrary(sequence: number) {
+  const [items, lookup, preferences, sites] = await Promise.all([
+    listLibraryRecords(),
+    listArticleIndexes(),
+    getSettings(),
+    listRevisitSites(),
+  ]);
+
+  if (sequence !== refreshSequence) return false;
+
+  // ゴミ箱の期限切れを先に反映する。処理中に次の読み込みが始まった場合はそちらに任せる。
+  const expired = items.filter((p) => expiredInTrash(p));
+  if (expired.length) {
+    await updateTrash(expired, 'expire');
+    if (sequence !== refreshSequence) return false;
+  }
+
+  // 一覧とゴミ箱を分け、検索用の索引からも非表示のカードを外す。
+  library.posts = items.filter((item) => !item.deletedAt && !item.trashedAt);
+  library.trash = items.filter((item) => item.trashedAt && !item.deletedAt && !expiredInTrash(item));
+
+  for (const item of items) if (item.trashedAt || item.deletedAt) lookup.delete(item.id);
+  library.indexes = lookup;
+
+  library.settings = preferences;
+  library.revisitSites = sites;
+
+  return true;
+}
+
+// 端末データの読み込みが重なったときは、最後に要求した結果だけを反映する。
+async function refresh() {
+  if (isDemo) return;
+
+  // 同じ画面で保存したとき、変更通知の直後に編集画面からも再読み込みが来る。
+  // ここまでの変更は今回の読み込みに含まれるので、通知側の重複を取り消す。
+  const edits = queuedEdits;
+  queuedEdits = undefined;
+  clearTimeout(queuedRefresh);
+  queuedRefresh = undefined;
+  const sequence = ++refreshSequence;
+  try {
+    // 編集前の版を照合でき、ほかの通知や取得処理と重ならなかったときだけ差し替える。
+    const updated =
+      edits && !library.loadFailed && !reading && !library.trash.some((item) => expiredInTrash(item))
+        ? applyLocalEdits(library.posts, edits)
+        : undefined;
+    if (updated) {
+      library.posts = updated;
+    } else {
+      reading = true;
+      if (!(await readLibrary(sequence))) return;
+    }
+    features.track();
+
+    // 同じ検索語でも、取り込んだ記事本文が変わっているかもしれない。
+    library.searched = '';
+    library.loadFailed = false;
+    render();
+
+    jobs.afterRefresh();
+  } catch (error) {
+    if (sequence !== refreshSequence) return;
+
+    library.loadFailed = true;
+    render();
+    toast(
+      error instanceof Error
+        ? error.message
+        : uiText('データを読み込めませんでした', 'Couldn’t load your library'),
+      true,
+    );
+  } finally {
+    if (sequence === refreshSequence) reading = false;
+  }
+}
+
+function readShare() {
+  if (!web || isDemo || !location.hash.startsWith('#share=')) return;
+
+  // 再読み込みで同じ共有画面が開かないよう、受け取った内容をアドレス欄から外す。
+  const hash = location.hash;
+  history.replaceState(null, '', location.pathname + location.search);
+
+  try {
+    const draft = sharedDraft(hash);
+    if (!draft) return;
+
+    if (
+      currentDialog?.open &&
+      !window.confirm(
+        uiText(
+          '編集中の内容を閉じて、共有されたリンクを開きますか？',
+          'Discard your current edits and open the shared link?',
+        ),
+      )
+    )
+      return;
+
+    openBookmark(undefined, [], draft);
+  } catch (error) {
+    toast((error as Error).message, true);
+  }
+}
+
+async function loadDemo() {
+  library.posts = demoPosts();
+
+  if (!articles.search) return render();
+
+  for (const post of library.posts) {
+    const text = demoArticles.get(post.url);
+    if (!text) continue;
+
+    const { index, body } = await prepareArticle(post.id, { text, truncated: false });
+    library.indexes.set(post.id, index);
+    sampleBodies.set(post.id, body);
+  }
+
+  render();
+}
+
+function watchLibrary() {
+  window.addEventListener('pagehide', () => {
+    useFileData.checked = false;
+    fileSearch.reset();
+  });
+  window.addEventListener('pageshow', (event) => {
+    if (event.persisted) void refresh();
+  });
+
+  // インポートや同期では通知が続くため、再読み込みをまとめる。
+  subscribe((edits) => {
+    fileSearch.reset();
+    if (queuedRefresh) {
+      // 複数の通知が届いた場合は、同期や他タブでの変更も含めて読み直す。
+      queuedEdits = undefined;
+      return;
+    }
+    queuedEdits = edits;
+    queuedRefresh = setTimeout(() => void refresh(), 120);
+  });
+
+  // 画面を開いたままでも、1分ごととタブの表示が変わったときにゴミ箱の期限を確認する。
+  const checkExpiry = () => {
+    if (library.trash.some((item) => expiredInTrash(item))) void refresh();
+  };
+  setInterval(checkExpiry, 60_000);
+  jobs.start();
+  document.addEventListener('visibilitychange', checkExpiry);
+}
+
+async function init() {
+  const login = web && !isDemo ? takeWebLogin() : undefined;
+  buildLayout();
+
+  if (web && navigator.serviceWorker && document.querySelector('link[rel=manifest]')) {
+    void navigator.serviceWorker
+      .register('./sw.js', { scope: './', updateViaCache: 'none' })
+      .catch(() =>
+        toast(
+          uiText(
+            'オフライン起動の準備ができませんでした。オンラインで再読み込みしてください。',
+            'Offline setup failed. Reload while online.',
+          ),
+          true,
+        ),
+      );
+  }
+
+  // デモはサンプルだけで完結する。端末のライブラリを開く前に処理を終える。
+  if (isDemo) return loadDemo();
+  if (!automations.mcp) void pauseSharingIfNeeded();
+
+  // 初回の読み込みが長くても、その間に他のタブで保存したカードを見落とさない。
+  watchLibrary();
+  await refresh();
+  if (!library.loadFailed) features.start();
+
+  if (web) {
+    readShare();
+    window.addEventListener('hashchange', readShare);
+    if (login) openSettings('storage');
+  }
+
+  // 同期が始められなくても、先に読み込んだ端末内のカードは使える。
+  try {
+    startSync((next) => {
+      library.sync = next;
+      renderStatus();
+    }, login);
+  } catch (error) {
+    library.sync = {
+      status: 'error',
+      message:
+        error instanceof Error ? error.message : uiText('同期を開始できませんでした', 'Couldn’t start sync'),
+    };
+    renderStatus();
+  }
+}
+
+void init();

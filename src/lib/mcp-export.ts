@@ -1,0 +1,303 @@
+import { verifyBackup, writeBackup } from './backup';
+import { uiText } from './i18n';
+import { matchesMcpTag, sharedCard } from './mcp-scope';
+import { getMeta, setMeta } from './repository';
+import type { Favorite } from './types';
+import { normalizeTags } from './validation';
+
+export type McpScope = { tag: string; articles: boolean; memos: boolean; images: boolean; files?: boolean };
+export type McpState = McpScope & {
+  name: string;
+  count: number;
+  updatedAt: number;
+  problem?: boolean;
+  unverified?: boolean;
+  paused?: boolean;
+};
+
+type Target = FileSystemFileHandle & {
+  queryPermission(options: { mode: 'readwrite' }): Promise<PermissionState>;
+  requestPermission(options: { mode: 'readwrite' }): Promise<PermissionState>;
+};
+
+// content は共有内容に変更があるか、digest は保存したファイルが書き換わっていないかの判定に使う。
+type ExportRecord = {
+  handle: Target;
+  state: McpState;
+  content: string;
+  digest: string;
+  modified: number;
+};
+
+// 出力先と設定は端末内の meta に保存し、カードの同期やバックアップには含めない。
+// setMeta は画面の再読み込みを呼び出さないため、更新の連鎖も起きない。
+const key = 'truefav-mcp-export';
+
+// 初回と再読み込みで同じ判定を使う。欠けた設定や文字列の "false" は許可に含めない。
+function sharingOptions(scope: McpScope) {
+  return {
+    articles: scope.articles === true,
+    memos: scope.memos === true,
+    images: scope.images === true,
+    files: scope.files === true,
+  };
+}
+
+async function current() {
+  const entry = await getMeta<ExportRecord>(key);
+  if (!entry) return;
+
+  // 画面に表示する許可と、共有ファイルに書き出す項目をそろえる。
+  Object.assign(entry.state, sharingOptions(entry.state));
+
+  // 旧版でも初回書き込みの途中で画面を閉じると、照合用の値が空のまま残る。
+  if (!entry.digest) entry.state.unverified = true;
+  return entry;
+}
+
+export function mcpState() {
+  // 別のタブが初回の書き出し中なら、仮記録を失敗として表示せずに完了を待つ。
+  return exclusive(async () => (await current())?.state);
+}
+
+// 他のタブが更新中のファイルを同時に書き換えたり、共有を停止したりしないようにする。
+let queue = Promise.resolve();
+
+async function exclusive<T>(work: () => Promise<T>): Promise<T> {
+  if (typeof navigator !== 'undefined' && navigator.locks) return await navigator.locks.request(key, work);
+
+  // Web Locks が使えない場合は、この画面内で順番に実行する。
+  const result = queue.then(work);
+  queue = result.then(
+    () => {},
+    () => {},
+  );
+  return result;
+}
+
+// 手動バックアップには共有対象外のメモや画像も入る。MCPの開始と同じロックを使い、
+// 照合から書き込みの確定までの間に、別のタブがこのファイルを共有先に選ぶのを防ぐ。
+export function writeOutsideMcpFile<T>(
+  file: FileSystemFileHandle,
+  write: (stream: FileSystemWritableFileStream) => Promise<T>,
+) {
+  return exclusive(async () => {
+    const entry = await current();
+    if (entry) {
+      // 休止中や初回出力を確認できない場合にも、接続先のAIが読める可能性がある。
+      let separate = false;
+      try {
+        separate = (await file.isSameEntry(entry.handle)) === false;
+      } catch {
+        // 照合できた場合だけ書き込む。名前の一致だけでは同じファイルか分からない。
+      }
+      if (!separate)
+        throw new Error(
+          uiText(
+            'MCP用ファイルへの上書きを防ぐため、バックアップを中止しました。別のファイルを選んでください。',
+            'Backup canceled to avoid overwriting the MCP file. Choose a different file.',
+          ),
+        );
+    }
+
+    const stream = await file.createWritable();
+    try {
+      const result = await write(stream);
+      await stream.close();
+      return result;
+    } catch (error) {
+      await stream.abort().catch(() => {});
+      throw error;
+    }
+  });
+}
+
+// 共有の指定にはマイタグだけを使う。保存元サイトの自動タグでは共有しない。
+function project(post: Favorite, scope: McpScope): Favorite | undefined {
+  if (!matchesMcpTag(post, scope.tag, scope.files)) return;
+  return sharedCard(post, scope);
+}
+
+// 共有停止時は scope を省略し、カードが0件の有効な JSONL を作る。
+async function snapshot(scope?: McpScope) {
+  const parts: Blob[] = [];
+  let content = '';
+
+  const { count } = await writeBackup(
+    async (chunk) => {
+      parts.push(chunk);
+    },
+    undefined,
+    (hash) => {
+      content = hash;
+    },
+    scope ? { articles: scope.articles, project: (post) => project(post, scope) } : 'empty',
+  );
+
+  const blob = new Blob(parts, { type: 'application/x-ndjson' });
+  await verifyBackup(blob);
+  return { blob, count, content };
+}
+
+// バックアップの検査だけでは末尾や改行の変更を拾えない。
+// 上書き前にはファイルを少しずつ読み、すべてのバイトを照合の対象にする。
+async function digest(blob: Blob) {
+  let hash = new ArrayBuffer(0);
+  const block = 1024 * 1024;
+  for (let i = 0; i < blob.size; i += block) {
+    const bytes = await new Blob([hash, blob.slice(i, i + block)]).arrayBuffer();
+    hash = await crypto.subtle.digest('SHA-256', bytes);
+  }
+  return new Uint8Array(hash).join('.');
+}
+
+async function checkTarget(handle: Target, previous?: ExportRecord) {
+  if ((await handle.queryPermission({ mode: 'readwrite' })) !== 'granted')
+    throw new Error('File access required');
+
+  // 初回は空のファイルだけ、更新時は前回保存したままのファイルだけを許可する。
+  const file = await handle.getFile();
+  if (!previous) {
+    if (file.size !== 0) throw new Error('A new, empty file is required');
+  } else if (
+    handle.name !== previous.state.name ||
+    file.lastModified !== previous.modified ||
+    (await digest(file)) !== previous.digest
+  )
+    throw new Error('Unexpected MCP file');
+}
+
+async function replace(handle: Target, blob: Blob, previous?: ExportRecord) {
+  const expected = await digest(blob);
+  const stream = await handle.createWritable();
+  try {
+    await stream.write(blob);
+
+    // close するまで、書き込み先は一時ファイル。
+    // 書き出し中に元のファイルが変更されていないか、確定の直前にもう一度調べる。
+    await checkTarget(handle, previous);
+    await stream.close();
+  } catch (error) {
+    await stream.abort().catch(() => {});
+    throw error;
+  }
+
+  const saved = await handle.getFile();
+  if ((await digest(saved)) !== expected) throw new Error('Could not verify MCP file');
+  return { digest: expected, modified: saved.lastModified };
+}
+
+export function startMcpExport(file: FileSystemFileHandle, scope: McpScope): Promise<McpState> {
+  return exclusive(async () => {
+    const [tag] = normalizeTags([scope.tag]);
+    if (!tag || !/\.jsonl$/i.test(file.name) || (await current()))
+      throw new Error('Invalid MCP export settings');
+
+    const handle = file as Target;
+    const options = { tag, ...sharingOptions(scope) };
+
+    await checkTarget(handle);
+    const { blob, count, content } = await snapshot(options);
+    const state = { ...options, name: handle.name, count, updatedAt: Date.now() };
+
+    // 書き出しを始める前に出力先を記録する。途中で画面を閉じても、
+    // 次に開いたときにどのファイルを確認すべきか分かるようにする。
+    const pending = { ...state, problem: true, unverified: true };
+    await setMeta(key, {
+      handle,
+      state: pending,
+      content,
+      digest: '',
+      modified: -1,
+    } satisfies ExportRecord);
+
+    try {
+      const identity = await replace(handle, blob);
+      await setMeta(key, { handle, state, content, ...identity } satisfies ExportRecord);
+      return state;
+    } catch {
+      // 再読み込みや設定保存に失敗しても、ファイルはすでに確定している場合がある。
+      // 内容を確認できないファイルは消去も更新もせず、利用者に確認を求める。
+      return pending;
+    }
+  });
+}
+
+export function acknowledgeMcpFile(displayed: McpState): Promise<McpState | undefined> {
+  return exclusive(async () => {
+    const state = (await current())?.state;
+
+    // 別のタブで開始し直した場合、新しい設定はそのまま表示する。
+    if (!state?.unverified || state.name !== displayed.name || state.updatedAt !== displayed.updatedAt)
+      return state;
+
+    await setMeta(key, undefined);
+  });
+}
+
+// 連携のない版を挟んだ後に、利用者が知らないまま新しいカードの共有が再開しないようにする。
+// 記録だけを変更する。出力済みのファイルを空にするのは、本人が停止を選んだときに限る。
+export function pauseMcpExport(): Promise<McpState | undefined> {
+  return exclusive(async () => {
+    const entry = await current();
+    if (!entry || entry.state.unverified || entry.state.paused) return entry?.state;
+    entry.state.paused = true;
+    await setMeta(key, entry);
+    return entry.state;
+  });
+}
+
+export function refreshMcpExport(userRequested = false): Promise<McpState | undefined> {
+  return exclusive(async () => {
+    const entry = await current();
+    if (!entry) return;
+    const { handle, state } = entry;
+    if (state.unverified || state.paused) return state;
+
+    try {
+      // 自動更新のたびに権限の確認画面を出さない。再確認は手動で更新するときに限る。
+      if (userRequested && (await handle.queryPermission({ mode: 'readwrite' })) === 'prompt') {
+        await handle.requestPermission({ mode: 'readwrite' });
+      }
+
+      await checkTarget(handle, entry);
+      const { blob, count, content } = await snapshot(state);
+
+      // 共有内容が同じならファイルは書き直さず、前回のエラー表示だけ解除する。
+      if (entry.content === content) {
+        if (!state.problem) return state;
+      } else {
+        Object.assign(entry, await replace(handle, blob, entry), { content });
+        state.count = count;
+        state.updatedAt = Date.now();
+      }
+      delete state.problem;
+    } catch {
+      state.problem = true;
+    }
+
+    await setMeta(key, entry);
+    return state;
+  });
+}
+
+export function stopMcpExport(): Promise<boolean> {
+  return exclusive(async () => {
+    const entry = await current();
+    if (!entry) return true;
+    if (entry.state.unverified) return false;
+
+    // ファイルを空にする前に自動更新を止める。
+    // 権限の取り消しや外部での編集で書き込めなくても、次回の更新で共有を再開しない。
+    await setMeta(key, undefined);
+
+    try {
+      await checkTarget(entry.handle, entry);
+      await replace(entry.handle, (await snapshot()).blob, entry);
+      return true;
+    } catch {
+      // 自動更新は停止済みだが、ファイルには前の共有内容が残っている可能性がある。
+      return false;
+    }
+  });
+}

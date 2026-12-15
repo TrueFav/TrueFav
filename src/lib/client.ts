@@ -1,0 +1,47 @@
+// 画面から使う保存・読み込みの窓口。各操作の実装は repository.ts にある。
+
+import { saveBookmark } from './repository';
+import type { BookmarkDraft } from './types';
+
+export {
+  listRecords,
+  listLibraryRecords,
+  loadAttachments,
+  updateTrash,
+  expiredInTrash,
+  TRASH_TTL,
+  listPosts,
+  saveBookmark,
+  loadLocalFile,
+  discardLegacyFile,
+  loadFileCache,
+  setFileCache,
+  clearFileCache,
+  findFileByDigest,
+  isAutomaticOutput,
+  getSettings,
+  updateSettings,
+  getCaptureActions,
+  setCaptureActions,
+  updateTags,
+  MemoConflictError,
+  updateMemo,
+  updateAnnotations,
+  removePosts,
+  subscribe,
+  addDomainTags,
+  listArticleIndexes,
+  readArticleBodies,
+  clearArticleIndex,
+  listRevisitSites,
+  setRevisitSite,
+} from './repository';
+export { checkLocalFileFormat } from './local-file-formats';
+export type { FileCache } from './file-cache';
+
+// 編集開始時にメモがなかった場合は空文字。新規作成の場合だけ元のメモがない。
+export function saveBookmarkForm(draft: BookmarkDraft, removeBody: boolean, baseMemo: string | undefined) {
+  if (baseMemo === undefined) return saveBookmark(draft, 'new');
+  const article = removeBody ? null : undefined;
+  return saveBookmark(draft, 'edit', article, undefined, undefined, false, baseMemo);
+}

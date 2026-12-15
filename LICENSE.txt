@@ -1,0 +1,34 @@
+MIT License
+
+Copyright (c) 2026 TrueFav contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of
+this software and associated documentation files (the "Software"), to deal in
+the Software without restriction, including without limitation the rights to
+use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software is furnished to do so,
+subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
+FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
+IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+----
+
+TrueFav 0.18.1 — Scope / 適用範囲
+
+The MIT License above applies to the original TrueFav code, documentation
+and original demo content identified in ASSETS.md. It grants no trademark
+rights in the TrueFav name or logo. The logo artwork is excluded.
+Third-party components and user content retain their own terms.
+
+TrueFavの独自コード、文書、ASSETS.md に記載した独自のデモ素材に上記の
+MITライセンスを適用します。TrueFavの名称・ロゴをブランドとして利用する
+権利と、ロゴ画像自体は対象外です。第三者のソフトウェアや利用者の保存内容
+には、それぞれの権利者が定める条件が適用されます。

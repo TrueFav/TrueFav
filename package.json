@@ -1,0 +1,61 @@
+{
+  "name": "truefav",
+  "version": "0.18.1",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "description": "投稿とブックマークを保存、検索、整理するブラウザ拡張とWebアプリ。",
+  "scripts": {
+    "setup:config": "node scripts/setup-config.mjs",
+    "format": "prettier --write \"{src,mcp,scripts,tests,web,public}/**/*.{ts,js,mjs,css,html}\" index.html tsconfig.json",
+    "format:check": "prettier --check \"{src,mcp,scripts,tests,web,public}/**/*.{ts,js,mjs,css,html}\" index.html tsconfig.json",
+    "benchmark": "node --import tsx scripts/benchmark.mjs",
+    "build:mcp": "node scripts/build-mcp.mjs",
+    "check:mcp": "node scripts/check-mcp.mjs",
+    "check:codex": "node scripts/check-codex.mjs",
+    "prepare:media": "node --import tsx scripts/prepare-media.mjs",
+    "check:backup": "node scripts/browser-backup-check.mjs",
+    "check:media": "node scripts/browser-media-check.mjs",
+    "check:files": "node scripts/browser-files-check.mjs",
+    "check:cloud-files": "node scripts/browser-cloud-files-check.mjs",
+    "check:performance": "node scripts/browser-performance-check.mjs",
+    "check:welcome": "node scripts/browser-welcome-check.mjs",
+    "check:mcp-ui": "node scripts/browser-mcp-check.mjs",
+    "mcp": "node mcp/server.mjs",
+    "dev": "vite --host 127.0.0.1",
+    "build": "tsc --noEmit && node --import tsx scripts/build.mjs",
+    "build:web": "npm run build && node scripts/build-web.mjs",
+    "build:pages": "node scripts/build-pages.mjs",
+    "check:pages": "node --test tests/pages-build.test.ts tests/pages-drive.test.ts && node scripts/browser-pages-check.mjs",
+    "check:web": "node scripts/check-web.mjs",
+    "check:browsers": "node --import tsx scripts/check-browsers.mjs",
+    "build:example": "node scripts/build-module-example.mjs",
+    "check:links": "node scripts/browser-link-check.mjs",
+    "preview:web": "node scripts/serve-web.mjs",
+    "test": "node --import tsx --test --experimental-test-isolation=none tests/*.test.ts",
+    "check": "tsc --noEmit",
+    "verify": "npm run setup:config && npm run format:check && npm test && npm run build:web && npm run check:browsers && npm run check:web && npm run build:mcp && npm run check:mcp",
+    "preview": "vite preview --host 127.0.0.1"
+  },
+  "dependencies": {
+    "papaparse": "^5.5.3",
+    "pdfjs-dist": "6.5.438",
+    "remotestoragejs": "2.0.0-beta.10"
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.1.30",
+    "@types/node": "^22.0.0",
+    "@types/papaparse": "^5.3.16",
+    "esbuild": "^0.25.0",
+    "fake-indexeddb": "^6.2.4",
+    "happy-dom": "^21.0.4",
+    "playwright": "^1.56.0",
+    "prettier": "3.8.3",
+    "tsx": "^4.20.0",
+    "typescript": "~5.9.3",
+    "vite": "^7.2.0"
+  }
+}

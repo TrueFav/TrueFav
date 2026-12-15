@@ -1,0 +1,361 @@
+/* 一覧では保存先を見出しに、形式とサイズをその下に置く。 */
+.file-card {
+  --file-ink: #486282;
+  --file-tint: #edf3fb;
+}
+.file-card[data-file-type='pdf'] {
+  --file-ink: #ab513b;
+  --file-tint: #fbeae4;
+}
+.file-card:is([data-file-type='sheet'], [data-file-type='image']) {
+  --file-ink: #3b7261;
+  --file-tint: #e6f2eb;
+}
+.file-card:is([data-file-type='slides'], [data-file-type='archive']) {
+  --file-ink: #8d5c22;
+  --file-tint: #fff0d8;
+}
+.file-card .page-icon,
+.file-format {
+  color: var(--file-ink);
+  background: var(--file-tint);
+}
+.file-card .page-icon {
+  border-radius: 10px;
+}
+.file-format {
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 11px;
+  line-height: 1.5;
+  font-weight: 650;
+  letter-spacing: 0.025em;
+}
+.file-size,
+.file-name {
+  color: #796b5d;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.file-name {
+  margin-bottom: 10px;
+  overflow-wrap: anywhere;
+}
+.file-card button.original-link,
+.local-file-title,
+.file-thumbnail {
+  border: 0;
+  background: none;
+  text-align: left;
+  padding: 0;
+  cursor: pointer;
+}
+.file-thumbnail {
+  display: block;
+  width: 100%;
+}
+.file-thumbnail:empty {
+  display: none;
+}
+.file-thumbnail img {
+  display: block;
+  width: 100%;
+  max-height: 230px;
+  object-fit: contain;
+  background: var(--canvas);
+  border-radius: 10px;
+  margin: 2px 0 13px;
+}
+.post-grid[data-layout='compact'] .file-thumbnail {
+  display: none;
+}
+.file-card .pdf-thumbnail {
+  margin-bottom: 12px;
+  border-radius: 9px;
+  background: #f4efe9;
+  padding: 12px;
+}
+.file-card .pdf-thumbnail img,
+.file-dialog .file-content .pdf-cover {
+  width: auto;
+  margin: 0 auto;
+  max-width: 100%;
+  border-radius: 2px;
+  box-shadow: 0 2px 7px #41261726;
+}
+.file-dialog .file-content .pdf-cover {
+  margin-bottom: 14px;
+}
+.cloud-file-preview {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--file-ink);
+  font-size: 12px;
+  margin: 0 0 10px;
+}
+.cloud-file-preview .icon {
+  width: 13px;
+  height: 13px;
+}
+.file-cloud-open {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid #d7e2da;
+  background: #f3f7f4;
+  color: #365c4d;
+  padding: 9px 10px;
+  border-radius: 8px;
+  margin-bottom: 12px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.file-cloud-open:hover {
+  border-color: #699582;
+  background: #eaf2eb;
+}
+.file-cloud-open small {
+  margin-left: auto;
+  font-size: 11px;
+  font-weight: 400;
+}
+.file-cloud-open .icon {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+#file-cloud-help {
+  margin-top: -8px;
+  line-height: 1.65;
+}
+.file-card .original-link {
+  color: var(--file-ink);
+}
+
+/* 画面が低いときも、保存ボタンを残し、入力欄だけをスクロールする。 */
+@media (min-height: 480px) {
+  .dialog[open]:has(.cloud-file-form) {
+    display: flex;
+    flex-direction: column;
+  }
+  .dialog:has(.cloud-file-form) > .dialog-body {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .dialog:has(.cloud-file-form) > .dialog-footer {
+    flex-wrap: wrap;
+  }
+}
+@media (max-height: 780px) {
+  .dialog:has(.cloud-file-form) > .dialog-body {
+    padding-block: 14px;
+  }
+  .cloud-file-form.bookmark-form {
+    gap: 10px;
+  }
+  .cloud-file-form .file-choice {
+    padding-block: 10px;
+  }
+  .cloud-file-form .picked-file .file-details {
+    margin-bottom: 0;
+  }
+}
+
+/* クラウドへの送信操作と、端末だけで行う検索用の処理を区別する。 */
+.file-actions,
+.picked-file,
+.file-mode,
+.file-data-open {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.file-actions {
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-bottom: 10px;
+}
+.file-actions .cloud-file-preview {
+  margin: 0;
+}
+.file-data-open {
+  color: var(--file-ink);
+  border: 0;
+  background: transparent;
+  font-size: 12px;
+  padding: 4px 0;
+}
+.file-data-open:hover {
+  text-decoration: underline;
+}
+.file-data-open .icon {
+  width: 14px;
+  height: 14px;
+}
+.file-mode {
+  justify-content: center;
+  font-size: 13px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--white);
+}
+.file-mode[aria-pressed='true'] {
+  background: #fff4ec;
+  border-color: var(--accent);
+  color: #943f24;
+  font-weight: 600;
+}
+.cloud-file-form .file-details {
+  display: block;
+}
+.cloud-file-form .file-details .icon {
+  display: none;
+}
+.cloud-file-form .file-details span {
+  display: block;
+}
+.picked-file .button {
+  flex-shrink: 0;
+}
+.picked-file .file-details {
+  min-width: 0;
+}
+.file-details + .file-content,
+.file-dialog .file-details,
+.dialog-body > div > .file-details {
+  margin-bottom: 12px;
+}
+.cloud-file-form .field-hint {
+  margin: 0;
+  line-height: 1.6;
+}
+
+.file-chooser {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
+  gap: 10px;
+}
+.file-choice,
+.file-details {
+  display: grid;
+  align-items: center;
+  text-align: left;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px 12px;
+  color: #584a3f;
+  font-weight: 600;
+  font-size: 14px;
+  padding: 16px;
+  line-height: 1.55;
+  background: var(--white);
+  border: 1px solid #dfd4c8;
+  border-radius: 10px;
+  width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.file-choice:hover {
+  border-color: var(--accent);
+  background: #fff8f1;
+}
+:is(.file-choice, .file-details) .icon {
+  grid-row: 1/3;
+  width: 22px;
+  height: 22px;
+  color: #a45239;
+}
+.file-choice small,
+.file-details span {
+  grid-column: 2;
+  color: #76665b;
+  font-size: 12px;
+  font-weight: 400;
+}
+.cloud-file-form > .picked-file:empty,
+.cloud-file-form > .field-hint:empty {
+  display: none;
+}
+.file-link-hint:not([hidden]),
+.file-details {
+  padding: 12px 15px;
+  color: #4c6555;
+  background: #eff4ed;
+  border: 0;
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+.file-link-hint strong,
+.file-link-hint span {
+  display: block;
+  line-height: 1.7;
+}
+.file-details .icon {
+  color: #4c6555;
+}
+.file-details span {
+  color: #536b5e;
+}
+.file-dialog {
+  max-width: 720px;
+}
+.file-dialog h2 {
+  overflow-wrap: anywhere;
+}
+.file-dialog .file-content:not(:empty) {
+  margin-top: 14px;
+}
+.file-content img {
+  display: block;
+  max-height: 50vh;
+  max-width: 100%;
+  margin: auto;
+  border-radius: 6px;
+}
+.file-text-preview {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  line-height: 1.75;
+  padding: 16px;
+  border: 1px solid var(--line);
+  color: var(--ink);
+  background: var(--white);
+  border-radius: 8px;
+  max-height: 43vh;
+  overflow: auto;
+}
+@media (max-width: 600px) {
+  .web-app .heading-actions:has(.add-file) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .web-app .heading-actions:has(.add-file) .button {
+    flex-direction: column;
+  }
+}
+@media (max-width: 480px) {
+  .heading-actions:has(.add-file) {
+    width: 100%;
+    align-items: stretch;
+  }
+  .heading-actions:has(.add-file) .button {
+    padding-inline: 1px;
+    min-width: 0;
+    flex: 1;
+    flex-direction: column;
+    white-space: normal;
+    text-align: center;
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+  }
+  .heading-actions:has(.add-file) .button:first-child {
+    flex-grow: 1.16;
+  }
+  .heading-actions:has(.add-file) .button:last-child {
+    flex-grow: 0.84;
+  }
+}

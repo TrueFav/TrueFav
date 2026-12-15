@@ -1,0 +1,446 @@
+import test, { type TestContext } from 'node:test';
+import assert from 'node:assert/strict';
+import 'fake-indexeddb/auto';
+import { forceCloseDatabase, indexedDB as memory } from 'fake-indexeddb';
+import { restoreBackup, verifyBackup, writeBackup } from '../src/lib/backup';
+import { syncArticles } from '../src/lib/article-sync';
+import type { Remote } from 'remotestoragejs/release/types/remote';
+import {
+  articleSnapshot,
+  listArticleIndexes,
+  listPending,
+  listPosts,
+  markSynced,
+  readArticleBodies,
+  removePosts,
+  mergeRemote,
+  saveBookmark,
+  savePost,
+  setMeta,
+  subscribe,
+  updateMemo,
+  updateTags,
+} from '../src/lib/repository';
+import { searchArticles, unpack } from '../src/lib/article-search';
+import { attached } from './image-fixture';
+
+// Switch to a fresh in-memory database, never a browser profile.
+async function fresh() {
+  assert.equal(indexedDB, memory);
+  await new Promise<void>((resolve, reject) => {
+    const request = memory.deleteDatabase('truefav');
+    request.onsuccess = () => resolve();
+    request.onerror = () => reject(request.error);
+  });
+}
+
+async function snapshot() {
+  const parts: Blob[] = [];
+  const stats = await writeBackup(async (part) => {
+    parts.push(part);
+  });
+  return { file: new Blob(parts), stats };
+}
+
+const draft = {
+  url: 'https://backup.example/a',
+  title: '記事タイトル',
+  text: '概要',
+  postedAt: '2024-01-01',
+};
+const article = { text: '検索の手がかりは珈琲豆\n' + 'あ'.repeat(4000), truncated: true };
+
+test('保存領域が一時的に開けない場合も、接続が強制終了した場合も次の操作で復旧する', async (t) => {
+  await fresh();
+  const open = memory.open.bind(memory);
+  let attempts = 0;
+  let connection!: IDBDatabase;
+  t.mock.method(memory, 'open', (...args: Parameters<typeof open>) => {
+    if (++attempts === 1) throw new DOMException('一時的に開けません。', 'QuotaExceededError');
+    const request = open(...args);
+    request.addEventListener('success', () => {
+      connection = request.result;
+    });
+    return request;
+  });
+
+  await assert.rejects(listPosts(), { name: 'QuotaExceededError' });
+  const saved = await saveBookmark(draft, 'capture', article);
+  assert.equal(attempts, 2);
+  const closed = new Promise<void>((resolve) => connection.addEventListener('close', () => resolve()));
+  // fake-indexeddb 6 の型宣言ではインスタンスの代わりにコンストラクターを要求する。
+  (forceCloseDatabase as unknown as (db: IDBDatabase) => void)(connection);
+  await closed;
+
+  const [posts, pending, bodies] = await Promise.all([
+    listPosts(),
+    listPending(),
+    readArticleBodies([saved.id]),
+  ]);
+  assert.equal(attempts, 3);
+  assert.deepEqual(posts, [saved]);
+  assert.deepEqual(pending, [saved]);
+  assert.equal(await unpack(bodies[0]!), article.text);
+  await updateMemo(saved.id, '再接続後のメモ');
+  assert.equal((await listPending())[0].memo, '再接続後のメモ');
+  await fresh();
+});
+
+// 指定の1件で、書き込みを予約できない場合と、予約後に取り消される場合を再現する。
+function failPendingWrite(t: TestContext, at: number, failure: 'quota' | 'abort') {
+  const put = IDBObjectStore.prototype.put;
+  let count = 0;
+  t.mock.method(
+    IDBObjectStore.prototype,
+    'put',
+    function (this: IDBObjectStore, ...args: Parameters<typeof put>) {
+      if (this.name !== 'pending' || ++count !== at) return put.apply(this, args);
+      if (failure === 'quota') {
+        throw new DOMException('空き容量がありません。', 'QuotaExceededError');
+      }
+
+      const request = put.apply(this, args);
+      request.addEventListener('success', () => this.transaction.abort());
+      return request;
+    },
+  );
+}
+
+test('a failed bookmark edit keeps the previous card, article and sync state until retry', async (t) => {
+  await fresh();
+  const saved = await saveBookmark(draft, 'capture', article);
+  await markSynced(saved.id, saved.updatedAt);
+  const before = await articleSnapshot();
+  const indexes = await listArticleIndexes();
+  let notifications = 0;
+  t.after(subscribe(() => notifications++));
+
+  const edit = () =>
+    saveBookmark({ ...draft, title: '改訂版' }, 'edit', { text: '新しい本文', truncated: false });
+  failPendingWrite(t, 1, 'quota');
+  await assert.rejects(edit(), { name: 'QuotaExceededError' });
+
+  assert.deepEqual(await listPosts(), [saved]);
+  assert.deepEqual(await listPending(), []);
+  assert.deepEqual(await articleSnapshot(), before);
+  assert.deepEqual(await listArticleIndexes(), indexes);
+  assert.equal(await unpack((await readArticleBodies([saved.id]))[0]!), article.text);
+  assert.equal(notifications, 0);
+
+  const retried = await edit();
+  assert.equal(retried.title, '改訂版');
+  assert.deepEqual(await listPosts(), [retried]);
+  assert.deepEqual(await listPending(), [retried]);
+  assert.equal(await unpack((await readArticleBodies([saved.id]))[0]!), '新しい本文');
+  assert.equal(notifications, 1);
+  await fresh();
+});
+
+test('portable backup restores cards, independent article revisions, truncated text and search offline', async () => {
+  await fresh();
+  const p = await saveBookmark({ ...draft, attachments: attached() }, 'capture', article);
+  await updateMemo(p.id, '手書きのメモ');
+  await updateTags([p.id], ['資料']);
+  await savePost({
+    kind: 'post',
+    id: '31415926535',
+    source: 'like',
+    text: 'サンプル',
+    links: [],
+    media: [],
+    url: 'https://x.com/example/status/31415926535',
+    author: { name: '例', handle: 'example' },
+    postedAt: null,
+  });
+  const removed = await saveBookmark({ ...draft, url: draft.url + '2', title: '消した項目' });
+  await removePosts([removed.id]);
+  await setMeta('truefav:sync-credentials', { token: 'not-for-the-backup' });
+  const before = await listPosts(),
+    revision = (await articleSnapshot()).get(p.id)!;
+  const { file, stats } = await snapshot();
+  assert.deepEqual(stats, { count: 2, articles: 1 });
+  assert.doesNotMatch(await file.text(), /not-for-the-backup|消した項目|article-index|confirmed|etag/);
+  await fresh();
+  assert.deepEqual(await restoreBackup(file), { imported: 2, restored: 1, skipped: 0 });
+  assert.deepEqual(await listPosts(), before);
+  assert.deepEqual((await listPosts()).find((item) => item.id === p.id)?.attachments, attached());
+  assert.equal((await listPending()).length, 2);
+  const index = await listArticleIndexes();
+  assert.equal(index.get(p.id)?.truncated, true);
+  assert.equal((await articleSnapshot()).get(p.id)?.updatedAt, revision.updatedAt);
+  const hits = await searchArticles([p], index, '珈琲豆', readArticleBodies, new AbortController().signal);
+  assert.ok(hits.has(p.id));
+  assert.equal(await unpack((await readArticleBodies([p.id]))[0]!), article.text);
+  await fresh();
+});
+
+test('a backup fills absent text once, never overwrites edits or resurrects a deletion', async () => {
+  await fresh();
+  const { id } = await saveBookmark(draft, 'capture', article);
+  const { file } = await snapshot();
+  await fresh();
+  await saveBookmark(draft);
+  await updateMemo(id, '新しいメモ');
+  assert.deepEqual(await restoreBackup(file), { imported: 0, restored: 1, skipped: 0 });
+  assert.equal((await listPosts())[0].memo, '新しいメモ');
+  await saveBookmark(draft, 'capture', { text: '二版', truncated: false });
+  assert.equal((await restoreBackup(file))?.skipped, 1);
+  assert.equal(await unpack((await readArticleBodies([id]))[0]!), '二版');
+  await saveBookmark(draft, 'capture', null);
+  const cleared = await snapshot();
+  assert.equal((await restoreBackup(file))?.skipped, 1);
+  await fresh();
+  await restoreBackup(cleared.file);
+  assert.equal((await articleSnapshot()).get(id)?.digest, null);
+  assert.equal((await restoreBackup(file))?.restored, 0);
+  await removePosts([id]);
+  assert.equal((await restoreBackup(file))?.skipped, 1);
+  assert.equal((await listPosts()).length, 0);
+  assert.equal((await listArticleIndexes()).size, 0);
+  await fresh();
+});
+
+test('preflight rejects tampered, reordered, or truncated input before any batch is committed', async () => {
+  await fresh();
+  for (let i = 0; i < 36; i++) await saveBookmark({ ...draft, url: draft.url + i }, 'capture', article);
+  const { file } = await snapshot(),
+    raw = await file.text();
+  await fresh();
+  const lines = raw.trimEnd().split('\n');
+  [lines[1], lines[2]] = [lines[2], lines[1]];
+  for (const data of [
+    raw.slice(0, -10),
+    raw.replace('記事タイトル', '上書き'),
+    raw.replace('珈琲豆', '豆'),
+    lines.join('\n'),
+    raw + '{}\n',
+    '',
+    raw.replace('"version":1', '"version":9'),
+  ]) {
+    await assert.rejects(restoreBackup(new Blob([data])));
+  }
+  assert.equal(
+    await restoreBackup(file, (stats) => {
+      assert.equal(stats.count, 36);
+      return false;
+    }),
+    undefined,
+  );
+  assert.equal((await listPosts()).length, 0);
+  assert.equal((await listPending()).length, 0);
+  assert.equal((await listArticleIndexes()).size, 0);
+  await fresh();
+});
+
+test('改行や日本語が細切れになっても、カードの照合値と自動保存の変更判定を維持する', async () => {
+  await fresh();
+  await saveBookmark({ ...draft, attachments: attached(), memo: '夕暮れ🌄' }, 'new', article);
+  const parts: Blob[] = [];
+  let fingerprint = '';
+  await writeBackup(
+    async (part) => {
+      parts.push(part);
+    },
+    undefined,
+    (hash) => {
+      fingerprint = hash;
+    },
+  );
+  const original = new Blob(parts);
+  const text = await original.text();
+  const records = text.trimEnd().split('\n').slice(1, -1);
+  // 自動保存で使う以前の照合値を独立して計算する。改行は行末とまとまりの末尾に1つずつ。
+  const data = new TextEncoder().encode(records.join('\n') + '\n\n');
+  const expected = Buffer.from(await crypto.subtle.digest('SHA-256', data)).toString('hex');
+  assert.equal(fingerprint, expected);
+
+  const input = new Blob([text.trimEnd().replaceAll('\n', '\r\n')]);
+  const bytes = new Uint8Array(await input.arrayBuffer());
+  input.stream = () =>
+    new ReadableStream({
+      start(controller) {
+        for (let i = 0; i < bytes.length; i += 31) controller.enqueue(bytes.slice(i, i + 31));
+        controller.close();
+      },
+    });
+  assert.deepEqual(await verifyBackup(input), await verifyBackup(original));
+  await fresh();
+});
+
+test('URLとIDが食い違う記録で復元できないファイルを完成させない', async () => {
+  await fresh();
+  const saved = await saveBookmark(draft);
+  const connection = await new Promise<IDBDatabase>((resolve, reject) => {
+    const open = memory.open('truefav');
+    open.onsuccess = () => resolve(open.result);
+    open.onerror = () => reject(open.error);
+  });
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const tx = connection.transaction('posts', 'readwrite');
+      tx.objectStore('posts').put({ ...saved, url: 'https://backup.example/another' });
+      tx.oncomplete = () => resolve();
+      tx.onabort = () => reject(tx.error);
+    });
+  } finally {
+    connection.close();
+  }
+
+  const parts: Blob[] = [];
+  await assert.rejects(
+    writeBackup(async (part) => {
+      parts.push(part);
+    }),
+  );
+  assert.doesNotMatch(await new Blob(parts).text(), /"end":true/);
+  await fresh();
+});
+
+// ファイル選択後、検査と復元の間に内容が変わった状態を再現する。
+test('事前検査後の差し替えでは、確認した内容と異なるカードを1件も保存しない', async () => {
+  await fresh();
+  for (let i = 0; i < 65; i++) await saveBookmark({ ...draft, url: draft.url + i });
+  const rows = await listPosts();
+  const { file } = await snapshot();
+
+  // 別の正常なバックアップに差し替えた場合も、件数と末尾のハッシュだけでは防げない。
+  await updateMemo(rows[2].id, '確認していないメモ');
+  const other = (await snapshot()).file;
+  await fresh();
+
+  function replacedBy(next: Blob) {
+    const source = new Blob([file]);
+    let reads = 0;
+    source.stream = () => (++reads === 1 ? file : next).stream();
+    return source;
+  }
+
+  await assert.rejects(restoreBackup(replacedBy(other)));
+  assert.equal((await listPosts()).length, 0);
+
+  // 最初のまとまりだけが同じなら、次のまとまりで止まる。未確認の部分は同期待ちにも残らない。
+  const raw = await file.text();
+  const lines = raw.split('\n');
+  lines[35] = lines[35].replace('記事タイトル', '差し替え');
+  await assert.rejects(restoreBackup(replacedBy(new Blob([lines.join('\n')]))), /32/);
+  assert.deepEqual(await listPosts(), rows.slice(0, 32));
+  assert.deepEqual(await listPending(), rows.slice(0, 32));
+  assert.deepEqual(await restoreBackup(file), { imported: 33, restored: 0, skipped: 32 });
+  assert.deepEqual(await listPosts(), rows);
+  await fresh();
+});
+
+test('an interrupted restore keeps only complete batches and respects edits on retry', async (t) => {
+  await fresh();
+  for (let i = 0; i < 65; i++) await saveBookmark({ ...draft, url: draft.url + i }, 'capture', article);
+  const original = await listPosts();
+  const { file } = await snapshot();
+  await fresh();
+
+  // 最初の32件の確定後、次のまとまりの途中で停止する。
+  failPendingWrite(t, 35, 'abort');
+  await assert.rejects(restoreBackup(file), /32.*32/);
+  const committed = original.slice(0, 32);
+  assert.deepEqual(await listPosts(), committed);
+  assert.deepEqual(await listPending(), committed);
+  assert.equal((await listArticleIndexes()).size, 32);
+  assert.equal((await articleSnapshot()).size, 32);
+  assert.equal((await readArticleBodies([original[32].id]))[0], undefined);
+
+  // 空き容量を確保する間に編集・削除した項目を再取り込みで戻さない。
+  await updateMemo(committed[0].id, '再試行前の編集');
+  await removePosts([committed[1].id]);
+  assert.deepEqual(await restoreBackup(file), { imported: 33, restored: 33, skipped: 32 });
+  const restored = await listPosts();
+  assert.equal(restored.length, 64);
+  assert.equal(restored[0].memo, '再試行前の編集');
+  assert.equal(
+    restored.some((post) => post.id === committed[1].id),
+    false,
+  );
+  assert.equal((await listArticleIndexes()).size, 64);
+  assert.equal(await unpack((await readArticleBodies([original[32].id]))[0]!), article.text);
+  await fresh();
+});
+
+test('offline restore, cloud transfer to a clean device, and a later deletion converge', async () => {
+  await fresh();
+  const page = await saveBookmark(draft, 'capture', article);
+  await updateMemo(page.id, '移行元');
+  const { file } = await snapshot();
+  await fresh();
+  await restoreBackup(file);
+  let etag = 0,
+    content: Record<string, unknown> | undefined;
+  const name = page.id + '.json';
+  const remote: Pick<Remote, 'get' | 'put'> = {
+    async get(path) {
+      if (path.endsWith('/'))
+        return { statusCode: 200, body: etag ? { [name]: { ETag: String(etag) } } : {} };
+      assert.equal(path, '/truefav/articles/' + name);
+      return { statusCode: 200, body: content, revision: String(etag) };
+    },
+    async put(path, data, _, conditions) {
+      assert.equal(path, '/truefav/articles/' + name);
+      if (etag) assert.equal(conditions.ifMatch, String(etag));
+      else assert.equal(conditions.ifNoneMatch, '*');
+      content = JSON.parse(String(data));
+      return { statusCode: 200, revision: String(++etag) };
+    },
+  };
+  const sync = async () => syncArticles(remote, 'test', await listPosts(), () => {});
+  const [parent] = await listPending();
+  await sync();
+  assert.equal(etag, 1);
+  await fresh();
+  await mergeRemote(parent);
+  await sync();
+  const indexes = await listArticleIndexes();
+  const hits = await searchArticles(
+    [page],
+    indexes,
+    '珈琲豆',
+    readArticleBodies,
+    new AbortController().signal,
+  );
+  assert.equal((await listPosts())[0].memo, '移行元');
+  assert.ok(hits.has(page.id));
+  await saveBookmark(draft, 'capture', null);
+  await sync();
+  assert.equal(etag, 2);
+  await fresh();
+  await restoreBackup(file);
+  await sync();
+  assert.equal((await listArticleIndexes()).size, 0);
+  assert.equal((await readArticleBodies([page.id]))[0], undefined);
+  assert.equal(etag, 2);
+  await fresh();
+});
+
+test(
+  'JSONL streams past the legacy 25-million-character limit across split UTF-8 sequences',
+  { timeout: 60000 },
+  async () => {
+    await fresh();
+    const long = { text: 'あ'.repeat(49996) + '🎨絵画', truncated: false };
+    for (let i = 0; i < 501; i++) await saveBookmark({ ...draft, url: draft.url + i }, 'capture', long);
+    const { file, stats } = await snapshot();
+    assert.ok(file.size > 75_000_000);
+    assert.equal(stats.articles, 501);
+    await fresh();
+    const counts: number[] = [];
+    const result = await restoreBackup(
+      file,
+      () => true,
+      (phase, n) => {
+        if (phase === 'restore') counts.push(n);
+      },
+    );
+    assert.deepEqual(result, { imported: 501, restored: 501, skipped: 0 });
+    assert.ok(counts.length > 10);
+    const posts = await listPosts();
+    assert.equal((await listArticleIndexes()).size, 501);
+    assert.equal(await unpack((await readArticleBodies([posts[500].id]))[0]!), long.text);
+    await fresh();
+  },
+);

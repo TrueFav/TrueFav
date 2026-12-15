@@ -1,0 +1,393 @@
+import { attachmentSummary, hasDeferredImages } from '../lib/attachment-summary';
+import { listPosts } from '../lib/client';
+import { currentLanguage, uiText } from '../lib/i18n';
+import { restoreBackup, writeBackup } from '../lib/backup';
+import { writeOutsideMcpFile } from '../lib/mcp-export';
+import { cardTransfer, IMPORT_CHAR_LIMIT, IMPORT_ROW_LIMIT } from '../lib/transfer';
+import { toast } from './dialogs';
+import { button, download, el, icon } from './elements';
+import { isDemo, library, type LibraryView } from './library-state';
+
+// 形式の数が変わっても、表示名とファイル選択欄が同じ登録表を使う。
+function formatList(labels: string[], conjunction: string) {
+  if (labels.length === 1) return labels[0];
+  return labels.slice(0, -1).join(uiText('・', ', ')) + conjunction + labels.at(-1);
+}
+
+async function saveBackup(name: string, progress: (count: number) => void) {
+  const picker = (
+    window as Window & {
+      showSaveFilePicker?: (options: { suggestedName: string }) => Promise<FileSystemFileHandle>;
+    }
+  ).showSaveFilePicker;
+
+  // 保存先を直接選べる環境では、MCP共有先との重複を確認してから少しずつ書き込む。
+  if (picker) {
+    let target: FileSystemFileHandle;
+    try {
+      target = await picker.call(window, { suggestedName: name });
+    } catch (error) {
+      // 選択画面のキャンセルと、書き込み中の中断は区別する。
+      if (error instanceof DOMException && error.name === 'AbortError') return;
+      throw error;
+    }
+    return writeOutsideMcpFile(target, (stream) => writeBackup((chunk) => stream.write(chunk), progress));
+  }
+
+  // 直接書き込めない環境では、完成したファイルをまとめてダウンロードする。
+  const chunks: Blob[] = [];
+  const stats = await writeBackup(async (chunk) => {
+    chunks.push(chunk);
+  }, progress);
+  download(new Blob(chunks), name, 'application/octet-stream');
+  return stats;
+}
+
+type Operation = 'backup' | 'export' | 'import';
+type Report = (operation: Operation, message: string, state: 'busy' | 'done' | 'error') => void;
+type Progress = (message: string, phaseChanged?: boolean) => void;
+
+// タブを切り替えると設定欄が作り直される。作業中だけ、最新の欄に進捗を引き継ぐ。
+let active: { operation: Operation; message: string; report: Report } | undefined;
+
+const count = (n: number) => n.toLocaleString(currentLanguage());
+
+function transferError(error: unknown, operation: Operation) {
+  if (operation === 'import') {
+    // 構文エラーには、取り込んだファイルの一部が含まれることがある。
+    if (error instanceof SyntaxError || error instanceof TypeError)
+      return uiText(
+        'ファイルを読み取れません。形式を確認するか、別のコピーを選んでください。',
+        'Could not read the file. Check the format or choose another copy.',
+      );
+    if (error instanceof DOMException)
+      return uiText(
+        '取り込みが止まりました。ファイルと空き容量を確認し、同じファイルを選び直してください。',
+        'Import stopped. Check the file and available space, then select it again.',
+      );
+  } else if (error instanceof DOMException) {
+    return uiText(
+      '書き出しが止まりました。保存先の権限と空き容量を確認して、もう一度お試しください。',
+      'Export stopped. Check write access and available space, then try again.',
+    );
+  }
+  // 途中まで復元できた件数や、MCPの上書きを防いだ場合の案内はそのまま残す。
+  return error instanceof Error && error.message
+    ? error.message
+    : uiText('バックアップを処理できませんでした。', 'Couldn’t process the backup.');
+}
+
+async function importBackup(picked: File, progress: Progress) {
+  let total = 0;
+  const changes = await restoreBackup(
+    picked,
+    (stats) => {
+      total = stats.count;
+      const approved = window.confirm(
+        uiText(
+          'カード{0}件、記事本文{1}件のバックアップです。既存のデータを残して取り込みますか？\nクラウド接続中は、復元したデータも同期されます。',
+          'Cards ({0}) and articles ({1}). Import missing data without replacing existing items? Restored items will sync if connected.',
+          count(total),
+          count(stats.articles),
+        ),
+      );
+      if (approved) progress(uiText('復元中…', 'Restoring…'), true);
+      return approved;
+    },
+    (phase, n) => {
+      if (phase === 'check')
+        progress(uiText('ファイルを確認中… {0}件を確認しました。', 'Checking file… {0} checked.', count(n)));
+      else
+        progress(
+          uiText(
+            '復元中… {1}件中{0}件を処理しました。',
+            'Restoring… {0} of {1} processed.',
+            count(n),
+            count(total),
+          ),
+        );
+    },
+  );
+
+  if (!changes) return;
+  return uiText(
+    '追加 {0}件、本文復元 {1}件、スキップ {2}件。',
+    'Cards added ({0}) · Articles restored ({1}) · Skipped ({2})',
+    count(changes.imported),
+    count(changes.restored),
+    count(changes.skipped),
+  );
+}
+
+export function backupControls(panel: HTMLElement, { refresh }: LibraryView, transfer = cardTransfer) {
+  const date = () => new Date().toISOString().slice(0, 10);
+  const result = el('p', 'import-result backup-result');
+  const status = el('p', 'import-result');
+  result.id = 'transfer-export-status';
+  status.id = 'transfer-import-status';
+  for (const target of [result, status]) {
+    target.setAttribute('role', 'status');
+    target.setAttribute('aria-atomic', 'true');
+  }
+  const file = el('input');
+  const exports = el('div', 'export-actions');
+
+  const report: Report = (operation, message, state) => {
+    const target = operation === 'import' ? status : result;
+    const other = operation === 'import' ? result : status;
+    const busy = state === 'busy';
+    other.textContent = '';
+    target.textContent = message;
+    target.dataset.state = state;
+    file.disabled = backup.disabled = busy || isDemo;
+    for (const btn of exports.querySelectorAll('button')) btn.disabled = busy;
+    const control = operation === 'import' ? file : operation === 'backup' ? backup : exports;
+    if (busy) control.setAttribute('aria-busy', 'true');
+    else control.removeAttribute('aria-busy');
+
+    // 閉じたタブの結果だけトーストに回し、同じ内容を二度読み上げない。
+    if (!busy && !target.isConnected) toast(message, state === 'error');
+  };
+
+  // JSON・CSVの書き出しにも同じ制御を使う。画像を含む全件の読み込みが並行して走るのを防ぐ。
+  async function run(operation: Operation, initial: string, work: (progress: Progress) => Promise<string>) {
+    if (isDemo && operation !== 'export') return;
+    if (library.transferring) {
+      file.value = '';
+      toast(uiText('バックアップの処理が終わるまでお待ちください。', 'Wait for the backup to finish.'));
+      return;
+    }
+
+    const focused = [file, backup, ...exports.querySelectorAll('button')].find(
+      (node) => node === document.activeElement,
+    );
+    const job = { operation, report, message: initial };
+    active = job;
+    library.transferring = true;
+    try {
+      job.report(operation, initial, 'busy');
+      let lastUpdate = performance.now();
+      const message = await work((text, phaseChanged) => {
+        job.message = text;
+        // 細かな件数を読み上げ続けない。処理の切り替わりと完了はすぐ伝える。
+        if (!phaseChanged && performance.now() - lastUpdate < 750) return;
+        lastUpdate = performance.now();
+        job.report(operation, text, 'busy');
+      });
+      job.report(operation, message, 'done');
+    } catch (error) {
+      job.report(operation, transferError(error, operation), 'error');
+    } finally {
+      active = undefined;
+      library.transferring = false;
+      // 同じファイルでの再試行を可能にし、処理中に移動したフォーカスは奪わない。
+      file.value = '';
+      if (focused?.isConnected && document.activeElement === document.body)
+        focused.focus({ preventScroll: true });
+    }
+  }
+
+  const backup = button(
+    uiText('本文を含めてバックアップ', 'Back up with article text'),
+    'button primary',
+    () =>
+      void run('backup', uiText('バックアップを準備しています…', 'Preparing backup…'), async (progress) => {
+        const name = 'truefav-' + date() + '.jsonl';
+        const stats = await saveBackup(name, (n) => {
+          progress(uiText('書き出し中… {0}件を処理しました。', 'Exporting… {0} processed.', count(n)));
+        });
+        if (!stats) return uiText('キャンセルしました。', 'Canceled.');
+        return uiText(
+          'カード{0}件、記事本文{1}件を書き出しました。',
+          'Export complete. Cards ({0}) · Articles ({1})',
+          count(stats.count),
+          count(stats.articles),
+        );
+      }),
+    'download',
+  );
+  backup.disabled = isDemo;
+  backup.setAttribute('aria-describedby', result.id);
+
+  // 添付画像はJSON内で文字列になる。元の画像ファイルとは容量が異なるので、文字列の長さで見積もる。
+  let imageBytes = 0,
+    imageCount = 0;
+  for (const post of library.posts) {
+    const summary = attachmentSummary(post);
+    if (!summary) continue;
+    imageBytes += summary.bytes;
+    imageCount += summary.count;
+  }
+  const imageSize =
+    imageBytes < 1024 ** 2
+      ? Math.ceil(imageBytes / 1024) + ' KiB'
+      : (imageBytes / 1024 ** 2).toFixed(1) + ' MiB';
+
+  panel.append(
+    el('h3', 'panel-title', uiText('コレクションのバックアップ', 'Library backup')),
+    ...(imageCount
+      ? [
+          el(
+            'p',
+            'panel-description',
+            uiText(
+              '添付画像 {0}枚（JSONL内で約{1}）',
+              'Attached images ({0}) · About {1} in JSONL',
+              count(imageCount),
+              imageSize,
+            ),
+          ),
+        ]
+      : []),
+    el(
+      'p',
+      'panel-description',
+      uiText(
+        '記事の検索用本文、添付画像、メモ、タグを含むJSONLファイルを作ります。暗号化されないため、保管場所にご注意ください。',
+        'Create a JSONL file with searchable articles, attached images, notes and tags. Keep it safe as it is unencrypted.',
+      ),
+    ),
+    backup,
+    result,
+    el(
+      'p',
+      'field-hint',
+      uiText(
+        '元サイトの画像・動画はURLのみ。接続情報と端末の設定は含みません。',
+        'External images and videos are links only. Credentials and device preferences are excluded.',
+      ),
+    ),
+  );
+
+  const labels = transfer.formats.map((format) => format.label);
+  for (const { label, extension, mimeType } of transfer.formats) {
+    const exportButton = button(
+      label + uiText('で書き出す', ' export'),
+      'button secondary',
+      () =>
+        void run(
+          'export',
+          uiText('{0}の書き出しを準備しています…', 'Preparing {0} export…', label),
+          async () => {
+            // JSON・CSVにも実際の添付を含める。デモから端末のカードを読み出さない。
+            const rows = !isDemo && library.posts.some(hasDeferredImages) ? await listPosts() : library.posts;
+            const text = transfer.exportData(rows, extension);
+
+            // 書き出せてもTrueFavに再び取り込めない大きさなら、先に確認する。
+            if (text.length > IMPORT_CHAR_LIMIT || rows.length > IMPORT_ROW_LIMIT) {
+              if (
+                !confirm(
+                  uiText('このデータは', 'This library exceeds the ') +
+                    label +
+                    uiText(
+                      'の取り込み上限を超えます。復元には「本文を含めてバックアップ」でJSONLを保存してください。閲覧用に',
+                      ' import limit. Back up with article text for a restorable JSONL file. Export a read-only copy in ',
+                    ) +
+                    label +
+                    uiText('を書き出しますか？', '?'),
+                )
+              )
+                return uiText('キャンセルしました。', 'Canceled.');
+            }
+
+            download(text, 'truefav-' + date() + '.' + extension, mimeType);
+            return label + uiText('を書き出しました', ' exported');
+          },
+        ),
+      'download',
+    );
+    exportButton.setAttribute('aria-describedby', result.id);
+    exports.append(exportButton);
+  }
+
+  if (labels.length) {
+    const names = formatList(labels, uiText('・', ' and '));
+    const hint =
+      labels.length === 1
+        ? uiText(
+            '{0}は添付画像を含み、記事の検索用本文は含みません。画像が多い場合はJSONLをお使いください。',
+            '{0} includes attachments but omits searchable article bodies. Use JSONL for large image collections.',
+            names,
+          )
+        : uiText(
+            '{0}は添付画像を含み、記事の検索用本文は含みません。画像が多い場合はJSONLをお使いください。',
+            '{0} include attachments but omit searchable article bodies. Use JSONL for large image collections.',
+            names,
+          );
+    panel.append(exports, el('p', 'field-hint', hint));
+  }
+
+  panel.append(
+    el('hr', 'section-divider'),
+    el('h3', 'panel-title', uiText('データを取り込む', 'Import data')),
+    el(
+      'p',
+      'panel-description',
+      uiText(
+        '保存済みのカードは上書きしません。JSONLでは未取得の本文も補います。削除したカードや本文は復活しません。',
+        'Existing cards are preserved. JSONL can restore missing article text. Deleted cards and deleted article text stay deleted.',
+      ),
+    ),
+  );
+
+  const accepted = formatList(['JSONL', ...labels], uiText('・', ' or '));
+  const upload = el('label', 'upload-area');
+  upload.append(
+    icon('upload'),
+    el('strong', '', uiText('ファイルを選んで取り込む', 'Choose file to import')),
+    el('span', '', accepted),
+  );
+
+  file.type = 'file';
+  const extensions = transfer.formats.map((format) => '.' + format.extension);
+  const mimeTypes = transfer.formats.map((format) => format.mimeType.split(';')[0]);
+  file.accept = ['.jsonl', ...extensions, ...new Set(mimeTypes)].join(',');
+  file.setAttribute('aria-label', uiText('取り込む{0}ファイル', '{0} file to import', accepted));
+  file.disabled = isDemo;
+
+  file.setAttribute('aria-describedby', status.id);
+
+  file.addEventListener('change', () => {
+    const picked = file.files?.[0];
+    if (!picked) return;
+    void run('import', uiText('ファイルを確認しています…', 'Checking file…'), async (progress) => {
+      const name = picked.name.toLowerCase();
+      let message: string;
+      if (name.endsWith('.jsonl')) {
+        const restored = await importBackup(picked, progress);
+        if (!restored) return uiText('取り込みをキャンセルしました。', 'Import canceled.');
+        message = restored;
+      } else {
+        // ファイル選択欄の絞り込みを外した場合も、未登録の形式は読み込まない。
+        const format = transfer.formatForFile(name);
+        if (picked.size > 100_000_000)
+          throw new Error(
+            uiText(
+              '大きなデータの移行には本文を含むJSONLを使ってください。',
+              'For large libraries, use a JSONL backup with article text.',
+            ),
+          );
+
+        const { imported, skipped } = await transfer.importData(await picked.text(), format.extension);
+        message = skipped
+          ? uiText(
+              '{0}件を取り込みました（{1}件をスキップ）。',
+              'Imported ({0}) · Skipped ({1})',
+              count(imported),
+              count(skipped),
+            )
+          : uiText('{0}件を取り込みました。', 'Imported ({0})', count(imported));
+      }
+
+      await refresh();
+      return message;
+    });
+  });
+
+  upload.append(file);
+  panel.append(upload, status);
+  if (active) {
+    active.report = report;
+    report(active.operation, active.message, 'busy');
+  }
+}

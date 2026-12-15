@@ -1,0 +1,171 @@
+import assert from 'node:assert/strict';
+import test, { type TestContext } from 'node:test';
+import { setImmediate as settle } from 'node:timers/promises';
+import { Window } from 'happy-dom';
+import 'fake-indexeddb/auto';
+import { currentLanguage, languages, setLanguage } from '../src/lib/i18n';
+import { writeBackup } from '../src/lib/backup';
+
+async function setup(t: TestContext) {
+  const window = new Window();
+  const language = currentLanguage();
+  setLanguage('ja');
+  for (const [name, value] of Object.entries({
+    document: window.document,
+    location: window.location,
+    window,
+  })) {
+    const previous = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { configurable: true, value });
+    t.after(() => {
+      if (previous) Object.defineProperty(globalThis, name, previous);
+      else Reflect.deleteProperty(globalThis, name);
+    });
+  }
+  t.after(() => {
+    setLanguage(language);
+    return window.happyDOM.close();
+  });
+
+  const { backupControls } = await import('../src/ui/transfer-panel');
+  const { library } = await import('../src/ui/library-state');
+  const refresh = t.mock.fn(async () => {});
+  const view = { refresh, render() {}, renderGrid() {} };
+
+  function open() {
+    const panel = document.createElement('div');
+    document.body.replaceChildren(panel);
+    backupControls(panel, view);
+    const input = panel.querySelector('input')!;
+    const backup = panel.querySelector<HTMLButtonElement>('.button.primary')!;
+    const read = panel.querySelector('#transfer-import-status')!;
+    const write = panel.querySelector('.backup-result')!;
+    const controls = [...panel.querySelectorAll<HTMLInputElement | HTMLButtonElement>('button,input')];
+    function choose(file: File) {
+      input.files = [file] as unknown as FileList;
+      input.dispatchEvent(new window.Event('change') as unknown as Event);
+    }
+    return { input, backup, read, write, controls, choose };
+  }
+
+  async function finish() {
+    const started = Date.now();
+    while (library.transferring) {
+      if (Date.now() - started > 5000) assert.fail('転送が終了しません');
+      await settle();
+    }
+  }
+  return { window, open, finish, refresh };
+}
+
+test('保存先の選択中は取り込みと全形式の書き出しを止め、タブを開き直しても引き継ぐ', async (t) => {
+  const { window, open, finish } = await setup(t);
+  let cancel!: () => void;
+  const pick = t.mock.fn(
+    () =>
+      new Promise((_, reject) => {
+        cancel = () => reject(new DOMException('picker', 'AbortError'));
+      }),
+  );
+  Object.assign(window, { showSaveFilePicker: pick });
+  const first = open();
+  first.backup.click();
+  assert.equal(first.controls.length, 4);
+  assert.ok(first.controls.every((node) => node.disabled));
+
+  const next = open();
+  assert.ok(next.controls.every((node) => node.disabled));
+  assert.equal(next.backup.getAttribute('aria-busy'), 'true');
+  assert.equal(next.backup.getAttribute('aria-describedby'), next.write.id);
+  assert.equal(next.write.getAttribute('role'), 'status');
+  assert.match(next.write.textContent!, /準備/);
+  next.backup.click();
+  assert.equal(pick.mock.callCount(), 1);
+
+  cancel();
+  await finish();
+  assert.ok(next.controls.every((node) => !node.disabled));
+  assert.equal(next.backup.hasAttribute('aria-busy'), false);
+  assert.equal(next.write.textContent, 'キャンセルしました。');
+});
+
+test('保存先を選んだ後の書き込み中断はキャンセルとして扱わず、再試行を案内する', async (t) => {
+  const { window, open, finish } = await setup(t);
+  Object.assign(window, {
+    showSaveFilePicker: async () => ({
+      createWritable: async () => {
+        throw new DOMException('stopped writing', 'AbortError');
+      },
+    }),
+  });
+  const { backup, write, read, controls } = open();
+  backup.click();
+  await finish();
+  assert.match(write.textContent!, /空き容量/);
+  assert.equal(write.getAttribute('data-state'), 'error');
+  assert.equal(read.textContent, '');
+  assert.ok(controls.every((control) => !control.disabled));
+});
+
+test('5言語で取り込みエラーは選択欄の下にだけ残り、本文を表示せず同じ名前のファイルで再試行できる', async (t) => {
+  const { open, finish, refresh } = await setup(t);
+  const messages = new Set<string>();
+  for (const lang of Object.keys(languages)) {
+    setLanguage(lang);
+    const { input, read, write, choose } = open();
+    const name = 'backup.json';
+    assert.equal(input.getAttribute('aria-describedby'), read.id);
+    assert.equal(read.getAttribute('aria-atomic'), 'true');
+    choose(new File(['PRIVATE-TEXT'], name));
+    assert.equal(input.disabled, true);
+    await finish();
+    assert.equal(input.disabled, false);
+    assert.equal(input.value, '');
+    assert.equal(write.textContent, '');
+    assert.equal(read.getAttribute('data-state'), 'error');
+    assert.doesNotMatch(read.textContent!, /PRIVATE-TEXT|SyntaxError|Unexpected/);
+    messages.add(read.textContent!);
+
+    choose(new File([JSON.stringify({ app: 'TrueFav', version: 1, posts: [] })], name));
+    await finish();
+    assert.equal(read.getAttribute('data-state'), 'done');
+    assert.match(read.textContent!, /0/);
+    assert.doesNotMatch(read.textContent!, /\{0\}/);
+  }
+  assert.equal(messages.size, 5);
+  assert.equal(refresh.mock.callCount(), 5);
+});
+
+test('JSONLの確認を断ると復元を行わず、同じファイルを選び直せる', async (t) => {
+  const { window, open, finish, refresh } = await setup(t);
+  const pieces: Blob[] = [];
+  await writeBackup(
+    async (piece) => {
+      pieces.push(piece);
+    },
+    undefined,
+    undefined,
+    'empty',
+  );
+  const file = new File(pieces, 'empty.jsonl');
+  const { input, choose, read } = open();
+  let approved = false;
+  const confirm = t.mock.fn((message: string) => {
+    assert.match(message, /カード0件、記事本文0件/);
+    return approved;
+  });
+  Object.assign(window, { confirm });
+
+  choose(file);
+  await finish();
+  assert.equal(read.textContent, '取り込みをキャンセルしました。');
+  assert.equal(refresh.mock.callCount(), 0);
+  assert.equal(input.value, '');
+
+  approved = true;
+  choose(file);
+  await finish();
+  assert.equal(confirm.mock.callCount(), 2);
+  assert.equal(refresh.mock.callCount(), 1);
+  assert.equal(read.textContent, '追加 0件、本文復元 0件、スキップ 0件。');
+});

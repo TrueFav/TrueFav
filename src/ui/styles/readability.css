@@ -1,0 +1,395 @@
+/* 文字サイズ、配色と狭い画面での補正 */
+
+/* サイドバーとページ上部の文字 */
+.nav-item {
+  font-size: 14px;
+  color: #827368;
+}
+.nav-count {
+  font-size: 12px;
+  color: #8c7e70;
+}
+.tag-nav-item {
+  font-size: 13px;
+  color: #827368;
+}
+.tag-count {
+  font-size: 11px;
+  color: #938373;
+}
+.section-label {
+  font-size: 12px;
+  color: #8e7e6e;
+}
+.tags-empty {
+  font-size: 12px;
+  color: #948372;
+}
+
+.sidebar-tip p {
+  font-size: 11px;
+  color: #827b65;
+}
+.status-heading strong {
+  font-size: 11px;
+  color: #748066;
+}
+.sidebar-status p {
+  font-size: 11px;
+  color: #91816f;
+}
+.settings-button {
+  font-size: 12px;
+  color: #827368;
+}
+
+.breadcrumbs {
+  font-size: 11px;
+  color: #9b8a79;
+}
+.breadcrumb-active {
+  color: #827368;
+}
+.sync-pill {
+  font-size: 11px;
+  color: #748066;
+}
+.demo-label {
+  font-size: 10px;
+  color: #8e795f;
+}
+.page-description {
+  font-size: 13px;
+  color: #93806c;
+}
+.button {
+  font-size: 12px;
+}
+
+/* 検索欄と一覧の操作 */
+.search-wrap input {
+  font-size: 14px;
+  color: #695a4e;
+}
+.search-wrap input::placeholder {
+  color: #9c8b7a;
+}
+.filter-chip {
+  font-size: 12px;
+  color: #827368;
+  padding: 6px 12px;
+}
+.filter-chip .icon {
+  width: 14px;
+  height: 14px;
+}
+
+.result-label {
+  font-size: 12px;
+  color: #827368;
+}
+.result-label strong {
+  font-size: 14px;
+}
+.shown-count {
+  font-size: 11px;
+  color: #93806c;
+}
+.select-all {
+  font-size: 11px;
+  color: #8e7a65;
+}
+.select-all .icon {
+  width: 13px;
+  height: 13px;
+}
+.sort-wrap select {
+  font-size: 12px;
+  color: #827368;
+}
+
+/* 投稿者、本文、タグ、保存日 */
+.author-name {
+  font-size: 13px;
+  color: #695c4f;
+}
+.author-handle {
+  font-size: 11px;
+  color: #8f7e6c;
+}
+.avatar {
+  width: 35px;
+  height: 35px;
+  font-size: 15px;
+}
+.card-header {
+  gap: 10px;
+  margin-bottom: 15px;
+}
+.post-text {
+  font-size: 14px;
+  color: #746454;
+  line-height: 1.9;
+  letter-spacing: 0.15px;
+}
+
+.tag-pill,
+.card-tags .tag-pill {
+  font-size: 12px;
+  color: #897259;
+}
+.card-tags .tag-pill:nth-child(3n + 2) {
+  color: #78805e;
+}
+.card-tags .tag-pill:nth-child(3n + 3) {
+  color: #887497;
+}
+.add-tag {
+  font-size: 11px;
+  color: #977c62;
+}
+.add-tag .icon {
+  width: 14px;
+  height: 14px;
+}
+
+.saved-date,
+.original-link {
+  font-size: 11px;
+  color: #95816c;
+}
+.saved-date .icon,
+.original-link .icon {
+  width: 11px;
+  height: 11px;
+}
+.card-footer {
+  min-height: 43px;
+}
+.card-actions .icon-button .icon {
+  width: 14px;
+  height: 14px;
+}
+
+.link-preview {
+  font-size: 12px;
+  color: #8b745c;
+}
+.link-preview .icon {
+  width: 14px;
+  height: 14px;
+}
+.media-placeholder {
+  font-size: 12px;
+  color: #927e66;
+}
+
+.page-footer {
+  font-size: 10px;
+  color: #9f8d77;
+}
+.empty-state > p:not(.eyebrow) {
+  font-size: 13px;
+  color: #8f7d68;
+}
+.demo-link {
+  font-size: 12px;
+  color: #9d795b;
+}
+.search-empty p {
+  font-size: 13px;
+  color: #93806c;
+}
+
+/* ダイアログの入力欄と設定項目 */
+.dialog-heading p {
+  font-size: 12px;
+  color: #93806c;
+}
+.dialog-body {
+  font-size: 13px;
+  color: #827368;
+}
+.text-input {
+  font-size: 14px;
+  color: #76634f;
+}
+.editable-tag {
+  font-size: 12px;
+  color: #936b45;
+}
+.field-hint {
+  font-size: 12px;
+  color: #93806c;
+  line-height: 1.8;
+}
+.field-label {
+  font-size: 12px;
+  color: #8b7256;
+}
+
+.settings-tab {
+  font-size: 12px;
+  color: #95816a;
+}
+.setting-row strong {
+  font-size: 14px;
+  color: #7d654c;
+}
+.setting-row small {
+  font-size: 12px;
+  color: #93806c;
+  line-height: 1.8;
+}
+.setting-note {
+  font-size: 12px;
+  color: #8c795e;
+}
+.notice {
+  font-size: 12px;
+  color: #927345;
+}
+
+.storage-info p {
+  font-size: 12px;
+  color: #93806c;
+}
+.connection-status {
+  font-size: 12px;
+  color: #7b8866;
+}
+.connection-status p {
+  font-size: 12px;
+}
+.connection-status small {
+  font-size: 11px;
+}
+
+.panel-title {
+  font-size: 14px;
+}
+.panel-description {
+  font-size: 12px;
+  color: #93806c;
+}
+.upload-area strong {
+  font-size: 12px;
+  color: #745333;
+}
+.upload-area > span {
+  font-size: 11px;
+  color: #765b3d;
+}
+.import-result {
+  font-size: 12px;
+}
+.version-label {
+  font-size: 11px;
+  color: #9d896f;
+}
+
+@media (max-width: 800px) {
+  .sidebar {
+    width: 205px;
+  }
+  .main {
+    margin-left: 205px;
+  }
+  .batch-bar,
+  .toast {
+    left: calc(50% + 102px);
+  }
+  .toast.modal-toast {
+    left: 50%;
+  }
+
+  .heading-actions .button {
+    font-size: 0;
+  }
+  .sidebar-tip p {
+    font-size: 10px;
+  }
+  .nav-item {
+    gap: 8px;
+    padding-left: 9px;
+    padding-right: 9px;
+  }
+}
+
+@media (max-width: 600px) {
+  .sidebar {
+    width: 245px;
+  }
+  .main {
+    margin-left: 0;
+  }
+  .batch-bar,
+  .toast {
+    left: 50%;
+  }
+
+  .breadcrumbs {
+    font-size: 10px;
+  }
+  .sync-pill {
+    font-size: 10px;
+  }
+  .topbar {
+    padding: 0 14px;
+  }
+  .topbar-utilities {
+    gap: 6px;
+  }
+  .page-description {
+    font-size: 12px;
+  }
+
+  .filter-chip {
+    font-size: 12px;
+    padding: 6px 10px;
+  }
+  .search-wrap input {
+    font-size: 14px;
+  }
+
+  .post-text {
+    font-size: 14px;
+  }
+  .author-name {
+    font-size: 13px;
+  }
+  .author-handle {
+    font-size: 11px;
+  }
+  .card-tags .tag-pill {
+    font-size: 12px;
+  }
+  .saved-date,
+  .original-link {
+    font-size: 11px;
+  }
+
+  .page-footer {
+    font-size: 10px;
+  }
+  .toolbar-left {
+    gap: 10px;
+  }
+  .select-all {
+    font-size: 11px;
+  }
+
+  .settings-tabs {
+    gap: 15px;
+  }
+  .settings-tab {
+    font-size: 12px;
+  }
+  .settings-tab .icon {
+    width: 13px;
+    height: 13px;
+  }
+  .empty-state > p:not(.eyebrow) {
+    font-size: 13px;
+  }
+}

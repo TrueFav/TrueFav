@@ -1,0 +1,213 @@
+/* 保存元サイトとSNS連携 */
+.social-label {
+  color: #875139;
+  font-size: 11px;
+  line-height: 1.5;
+}
+.domain-backfill {
+  margin-top: 10px;
+}
+
+/* サイドバーの保存元サイト一覧 */
+.source-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-top: 5px;
+}
+.source-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  text-align: left;
+  padding: 8px 12px;
+  border-radius: 7px;
+  font-size: 13px;
+  color: #546d71;
+}
+.source-nav-item span:first-child {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.source-nav-item .tag-count {
+  flex: none;
+}
+.source-nav-item:hover,
+.source-nav-item[aria-current='true'] {
+  color: #2b626d;
+  background: #eef3f2;
+}
+.source-nav-item[aria-current='true'] {
+  font-weight: 600;
+}
+
+.source-more {
+  text-align: left;
+  padding: 6px 12px;
+  font-size: 12px;
+  color: #827368;
+}
+.source-more:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.setting-row[hidden] {
+  display: none;
+}
+.edit-source-site {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #476d76;
+  font-size: 13px;
+  margin-bottom: 18px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.edit-source-site .field-label {
+  margin: 0 auto 0 0;
+  flex-shrink: 0;
+}
+.edit-source-site input {
+  flex: none;
+  margin: 0;
+  accent-color: #476d76;
+}
+
+/* サイトごとの連携設定 */
+.social-sites {
+  border-top: 1px solid var(--line);
+}
+.empty-actions {
+  flex-wrap: wrap;
+}
+.social-sites .switch:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.social-site {
+  padding: 15px 0 16px;
+  border-bottom: 1px solid var(--line);
+}
+.social-site .setting-row {
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.social-site .setting-row strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+.social-description {
+  font-size: 12px;
+  line-height: 1.7;
+  color: #806b56;
+  margin: 5px 0 9px;
+}
+
+/* 保存のきっかけにする操作 */
+.social-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+}
+.social-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #735c46;
+  border: 1px solid #e7ddce;
+  border-radius: 7px;
+  cursor: pointer;
+  padding: 6px 10px;
+  background: #fffefa;
+}
+.social-action:has(:checked) {
+  color: #813f29;
+  background: #fff3ed;
+  border-color: #e6baa5;
+}
+.social-action input {
+  margin: 0;
+  flex-shrink: 0;
+  width: 14px;
+  height: 14px;
+  accent-color: #a85737;
+  cursor: inherit;
+}
+.social-action:has(:focus-visible) {
+  outline: 2px solid #a85737;
+  outline-offset: 2px;
+}
+.social-action:has(:disabled) {
+  opacity: 0.65;
+  cursor: default;
+}
+
+.social-no-actions {
+  display: block;
+  margin-top: 8px;
+  font-size: 12px;
+  color: #925134;
+}
+.social-no-actions[hidden] {
+  display: none;
+}
+
+.social-policy {
+  background: #fbf4e6;
+  color: #765d39;
+  border: 1px solid #ece0c7;
+  border-radius: 9px;
+  margin: 12px 0 16px;
+  padding: 10px 14px;
+  font-size: 12px;
+  line-height: 1.75;
+}
+.social-handle {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* MisskeyとMastodonのサーバー追加 */
+:is(.misskey-instance, .mastodon-instance) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 9px;
+  margin: 14px 0;
+}
+:is(.misskey-instance, .mastodon-instance) .bookmark-field {
+  flex: 1 1 210px;
+  min-width: 0;
+  margin: 0;
+}
+:is(.misskey-instance, .mastodon-instance) .button {
+  min-height: 40px;
+}
+
+.settings-tab {
+  white-space: nowrap;
+}
+
+@media (max-width: 520px) {
+  .settings-tabs {
+    gap: 6px;
+    justify-content: space-between;
+    flex-wrap: wrap;
+  }
+  .settings-tab .icon {
+    display: none;
+  }
+  .settings-tab {
+    font-size: 11px;
+  }
+}

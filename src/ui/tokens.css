@@ -1,0 +1,15 @@
+/* 画面全体で使う背景色、文字色、強調色とフォント */
+:root {
+  --canvas: #fbf9f5;
+  --white: #fffefa;
+
+  --ink: #695c4f;
+  --muted: #a59a8c;
+  --faint: #b7a999;
+
+  --accent: #d59073;
+  --line: #eee7dd;
+
+  --font: 'Segoe UI', 'Noto Sans JP', 'Hiragino Kaku Gothic ProN', 'Yu Gothic UI', Meiryo, sans-serif;
+  color-scheme: light;
+}

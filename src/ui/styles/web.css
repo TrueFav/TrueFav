@@ -1,0 +1,193 @@
+/* Web版とホーム画面からの起動 */
+.web-app .sidebar-veil {
+  display: none;
+}
+.offline-label {
+  font-size: 11px;
+  color: #925933;
+}
+
+.sharing-guide {
+  padding: 16px 18px;
+  margin: 14px 0;
+  border: 1px solid var(--line);
+  background: #fffdf9;
+  border-radius: 14px;
+  font-size: 13px;
+  line-height: 1.8;
+}
+.sharing-guide h4 {
+  font-size: 15px;
+  color: #674f40;
+  margin: 0 0 6px;
+}
+.sharing-guide ol {
+  padding-left: 1.5em;
+  margin: 0;
+}
+.sharing-guide li + li {
+  margin-top: 7px;
+}
+.sharing-guide .primary {
+  margin-top: 12px;
+}
+.sharing-guide input {
+  margin: 12px 0 8px;
+  width: 100%;
+}
+.sharing-guide .field-hint {
+  margin-top: 12px;
+}
+
+.web-redirect {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 600px) {
+  /* サイドバーと背後の画面を覆う領域 */
+  .web-app .sidebar {
+    padding-top: calc(20px + env(safe-area-inset-top));
+    padding-bottom: calc(20px + env(safe-area-inset-bottom));
+    width: min(84vw, 296px);
+    overscroll-behavior: contain;
+  }
+  .web-app .sidebar:not(.open) {
+    visibility: hidden;
+  }
+  .web-app #app:has(.sidebar.open) .sidebar-veil {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 4;
+    background: rgba(54, 43, 36, 0.28);
+    border: 0;
+  }
+
+  .web-app .topbar {
+    padding-top: env(safe-area-inset-top);
+    height: calc(60px + env(safe-area-inset-top));
+    gap: 6px;
+  }
+  .web-app .main {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .web-app .sync-pill {
+    font-size: 10px;
+    max-width: 44vw;
+    min-height: 36px;
+  }
+  .web-app .sync-pill span {
+    text-overflow: ellipsis;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+
+  .web-app .page-heading {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  .web-app .breadcrumbs .icon-button {
+    width: 42px;
+    height: 42px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  /* 見出しの操作ボタンと絞り込み */
+  .web-app .heading-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 0;
+  }
+  .web-app .heading-actions .button {
+    width: 100%;
+    min-height: 42px;
+    height: auto;
+    padding: 7px 5px;
+    justify-content: center;
+    gap: 5px;
+    font-size: 12px;
+    white-space: normal;
+  }
+  .web-app .heading-actions .button span {
+    display: inline;
+    overflow-wrap: anywhere;
+  }
+  .web-app .heading-actions .button .icon {
+    width: 20px;
+    height: 20px;
+  }
+
+  .web-app .filter-row {
+    gap: 6px;
+    flex-wrap: nowrap;
+    overflow: auto;
+    scrollbar-width: none;
+    margin-bottom: 16px;
+  }
+  .web-app .filter-chip {
+    min-height: 36px;
+    flex-shrink: 0;
+    font-size: 12px;
+    padding: 7px 12px;
+  }
+
+  /* タッチ操作時の入力欄、メニュー、設定画面 */
+  .web-app .search-wrap input,
+  .web-app .dialog :is(input:not([type='checkbox']), textarea, select) {
+    font-size: 16px;
+    min-width: 0;
+  }
+  .web-app .search-wrap input::placeholder {
+    font-size: 13px;
+  }
+
+  .web-app .nav-item,
+  .web-app .tag-nav-item,
+  .web-app .settings-button {
+    min-height: 42px;
+    font-size: 13px;
+  }
+
+  .web-app .dialog {
+    max-height: calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  }
+  .web-app .dialog-footer .button {
+    min-height: 42px;
+  }
+  .web-app .settings-tabs {
+    gap: 12px;
+    overflow: auto;
+    scrollbar-width: none;
+  }
+  .web-app .settings-tab {
+    white-space: nowrap;
+    min-height: 42px;
+    font-size: 12px;
+  }
+
+  .web-app .batch-bar {
+    bottom: calc(12px + env(safe-area-inset-bottom));
+  }
+  .web-app .empty-actions {
+    flex-wrap: wrap;
+  }
+  .web-app .empty-state > p:not(.eyebrow) {
+    font-size: 13px;
+  }
+}
+
+@media (max-width: 430px) {
+  .web-app .breadcrumbs > span:not(.breadcrumb-active),
+  .web-app .breadcrumbs > .icon {
+    display: none;
+  }
+  .web-app .topbar:has(.offline-label:not([hidden])) .breadcrumb-active {
+    display: none;
+  }
+  .web-app .settings-tab .icon {
+    display: none;
+  }
+}

@@ -1,0 +1,115 @@
+import { hasCaptureAdapter } from '../src/integrations/available.ts';
+import { buildTargets } from './browser-targets.mjs';
+import { buildPolicies } from './policies.mjs';
+import { build as viteBuild } from 'vite';
+import { build } from 'esbuild';
+import { copyFile, readFile, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { configureDrive, scopeDriveAdapter } from './drive-build.mjs';
+import { publicConfig } from './public-config.ts';
+
+// ビルドに含めてよいのは公開用の識別子だけ。秘密の値が混ざっていたら出力前に止める。
+const { googleClientId, dropboxAppKey } = publicConfig(
+  JSON.parse(await readFile('truefav.config.json', 'utf8')),
+);
+
+// 最初に拡張と Web 版で共用する一覧画面を作る。
+await viteBuild({
+  base: './',
+  build: { target: ['chrome116', 'firefox140', 'safari17'], sourcemap: false },
+  plugins: [{ name: 'truefav-drive-file', enforce: 'pre', transform: scopeDriveAdapter }],
+});
+
+// PDF.js は一覧の初期表示に組み込まず、必要なときだけ同梱のモジュールを読む。
+// 両方を同じ版からそのままコピーし、配布先に外部スクリプトの許可を求めない。
+const pdfDir = 'node_modules/pdfjs-dist/legacy/build/';
+await copyFile(pdfDir + 'pdf.min.mjs', 'dist/assets/pdf-reader.js');
+await copyFile(pdfDir + 'pdf.worker.min.mjs', 'dist/assets/pdf-worker.js');
+
+const manifest = JSON.parse(await readFile('dist/manifest.json', 'utf8'));
+// X は常時注入する宣言があるため、非同梱の版では宣言も除く。
+if (!hasCaptureAdapter('x')) delete manifest.content_scripts;
+configureDrive(manifest, googleClientId);
+await writeFile('dist/manifest.json', JSON.stringify(manifest, null, 2) + '\n');
+
+// 接続手順に記載する拡張 ID は、配布する拡張のキーから計算する。
+const extensionId = createHash('sha256')
+  .update(Buffer.from(manifest.key, 'base64'))
+  .digest('hex')
+  .slice(0, 32)
+  .replace(/[0-9a-f]/g, (c) => String.fromCharCode(97 + parseInt(c, 16)));
+for (const file of ['dist/setup.html', 'dist/setup-en.html']) {
+  const setup = await readFile(file, 'utf8');
+  await writeFile(file, setup.replaceAll('{{EXTENSION_ID}}', extensionId));
+}
+
+// バックグラウンド、閲覧中のページ、保存の確認画面で動くスクリプトを別々に作る。
+await build({
+  entryPoints: ['src/background.ts'],
+  bundle: true,
+  format: 'iife',
+  target: ['chrome116', 'firefox140', 'safari17'],
+  outfile: 'dist/background.js',
+});
+
+await build({
+  entryPoints: ['src/content/index.ts'],
+  bundle: true,
+  format: 'iife',
+  target: ['chrome116', 'firefox140', 'safari17'],
+  outfile: 'dist/content.js',
+});
+
+await build({
+  entryPoints: ['src/ui/review.ts'],
+  bundle: true,
+  format: 'iife',
+  target: ['chrome116', 'firefox140', 'safari17'],
+  outfile: 'dist/review.js',
+});
+
+// remoteStorage が内部に含む webfinger.js と npm が別に入れた版は異なる場合がある。
+// 利用条件の表示には、実際に同梱される版を使う。
+const remoteDir = 'node_modules/remotestoragejs/release';
+const remoteMap = JSON.parse(await readFile(remoteDir + '/remotestorage.js.map', 'utf8'));
+const webfinger = remoteMap.sources.findIndex((path) => path.endsWith('/webfinger.js/dist/webfinger.cjs'));
+const embeddedVersion = remoteMap.sourcesContent[webfinger]?.match(/webfinger\.js v([\d.]+)/)?.[1];
+if (!embeddedVersion)
+  throw new Error('Review the embedded webfinger.js notice after updating remoteStorage.');
+
+const packages = [
+  ['remotestoragejs', 'LICENSE'],
+  ['papaparse', 'LICENSE'],
+  ['pdfjs-dist', 'LICENSE'],
+  ['tv4', 'LICENSE.txt'],
+  ['webfinger.js', 'LICENSE'],
+  ['vite', 'LICENSE.md'],
+];
+const notices = await Promise.all(
+  packages.map(async ([name, license]) => {
+    const pkg = JSON.parse(await readFile(`node_modules/${name}/package.json`, 'utf8'));
+    let text = await readFile(`node_modules/${name}/${license}`, 'utf8');
+    let label = `${name} ${pkg.version}`;
+
+    if (name === 'remotestoragejs')
+      text += '\n' + (await readFile(remoteDir + '/remotestorage.js.LICENSE.txt', 'utf8'));
+    if (name === 'webfinger.js') label = `webfinger.js ${embeddedVersion} (bundled with remotestoragejs)`;
+    if (name === 'vite') {
+      // 画面に含まれるのは modulepreload の補助コードだけなので、ビルド専用の依存関係は除く。
+      label += ' (modulepreload polyfill)';
+      text = text.split('\n# Licenses of bundled dependencies')[0];
+    }
+
+    return `${label}\n${'='.repeat(60)}\n${text.trimEnd()}\n`;
+  }),
+);
+
+await writeFile('dist/THIRD_PARTY_LICENSES.txt', notices.join('\n\n'));
+console.log(`TrueFav extension ID: ${extensionId}`);
+console.log(
+  `Google Drive: ${googleClientId ? 'configured' : 'registration needed'} / Dropbox: ${dropboxAppKey ? 'configured' : 'registration needed'}`,
+);
+
+// 各ブラウザ向けにコピーする前に、共通の方針文書とライセンスをそろえる。
+await buildPolicies(manifest.version);
+await buildTargets();

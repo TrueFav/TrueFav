@@ -1,0 +1,86 @@
+/* レイアウトの指定は一覧内だけに限定し、関連カードやダイアログは標準のままにする。 */
+.post-grid[data-layout='compact'] {
+  display: block;
+  column-count: 1;
+  container-type: inline-size;
+}
+.post-grid[data-layout='compact'] > .post-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 7px 18px;
+  align-items: start;
+  margin-bottom: 10px;
+  padding: 12px 14px;
+}
+.post-grid[data-layout='compact'] > .post-card > * {
+  min-width: 0;
+  margin: 0;
+}
+.post-grid[data-layout='compact'] .card-footer {
+  flex-wrap: wrap;
+  min-height: 31px;
+}
+.post-grid[data-layout='compact'] .post-text.clamped {
+  line-height: 1.7;
+  -webkit-line-clamp: 2;
+}
+.post-grid[data-layout='compact'] .related-button {
+  padding-block: 5px;
+}
+.post-grid[data-layout='compact'] .page-title {
+  text-align: left;
+}
+.post-grid[data-layout='compact'] .attached-preview.compact {
+  justify-self: start;
+}
+.post-grid[data-layout='compact'] .card-media {
+  border-radius: 8px;
+}
+.post-grid[data-layout='compact'] .attached-cover,
+.post-grid[data-layout='compact'] :is(.pixiv-preview, .media-frame) img,
+.post-grid[data-layout='compact'] .pixiv-sample {
+  max-height: 130px;
+}
+.post-grid[data-layout='compact'] .multiple .media-frame img {
+  height: 64px;
+}
+.post-grid[data-layout='compact'] .media-placeholder {
+  min-height: 64px;
+  gap: 2px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+/* 横幅に余裕があれば左に投稿者と操作、中央に本文、画像がある場合だけ右にプレビューを置く。 */
+@container (min-width: 680px) {
+  .post-grid[data-layout='compact'] > .post-card {
+    grid-template-columns: clamp(240px, 28%, 320px) minmax(0, 1fr);
+  }
+  .post-grid[data-layout='compact'] > .post-card > * {
+    grid-column: 2;
+  }
+  .post-grid[data-layout='compact'] > .post-card > .card-header {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .post-grid[data-layout='compact'] > .post-card > .card-footer {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  /* 投稿者欄が見出しより高い記事でも、本文を見出しのすぐ下から始める。 */
+  .post-grid[data-layout='compact'] > .post-card:has(> .page-title + .card-copy) > .card-header {
+    grid-row: 1 / span 2;
+  }
+  .post-grid[data-layout='compact'] > .post-card:has(> .page-title + .card-copy) > .card-footer {
+    grid-row: 3;
+  }
+
+  .post-grid[data-layout='compact']
+    > .post-card
+    > :is(.attached-preview:not(.compact), .pixiv-preview, .card-media) {
+    grid-column: 3;
+    grid-row: 1 / span 2;
+    width: 140px;
+  }
+}

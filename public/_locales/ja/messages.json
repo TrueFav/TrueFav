@@ -1,0 +1,14 @@
+{
+  "appName": {
+    "message": "TrueFav — いいねとブックマーク"
+  },
+  "appDescription": {
+    "message": "X、pixiv、YouTube、ニコニコ動画・静画などの投稿や作品へのリンク、Web記事をまとめて保存。検索とタグで整理できます。"
+  },
+  "savePage": {
+    "message": "このページをTrueFavに保存"
+  },
+  "openApp": {
+    "message": "TrueFavを開く"
+  }
+}

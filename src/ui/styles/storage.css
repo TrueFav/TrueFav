@@ -1,0 +1,264 @@
+/* クラウドの接続設定 */
+.provider-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+  margin: 20px 0 0;
+}
+.provider-card {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  text-align: left;
+  border: 1px solid #e7ddcf;
+  border-radius: 10px;
+  background: #fffdf8;
+  padding: 14px 10px;
+  transition:
+    border-color 0.15s,
+    background 0.15s;
+}
+.provider-card:hover {
+  border-color: #d9bca4;
+  background: #fcf6ed;
+}
+.provider-card.active {
+  border-color: #d6a17e;
+  background: #fbefe3;
+  box-shadow: 0 0 0 1px #e9c9b74d;
+}
+
+.provider-mark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 29px;
+  height: 29px;
+  border-radius: 8px;
+  font-family: 'Segoe UI', sans-serif;
+  font-size: 17px;
+  font-weight: 600;
+  background: #f2e5d5;
+  color: #b98d60;
+}
+.provider-mark .icon {
+  width: 18px;
+  height: 18px;
+}
+.provider-mark.googledrive {
+  background: #eaf1e6;
+  color: #7a9568;
+}
+.provider-mark.dropbox {
+  background: #e8eff4;
+  color: #7799b4;
+}
+
+.provider-card-text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.provider-card-text strong {
+  font-size: 12px;
+  letter-spacing: -0.2px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: #826c54;
+}
+.provider-card-note {
+  font-size: 11px;
+  color: #a08a70;
+  white-space: nowrap;
+}
+.provider-card-note.is-connected {
+  color: #7b8c61;
+}
+
+/* 選択した保存先の説明と権限 */
+.provider-panel {
+  padding: 18px 1px 0;
+}
+.provider-heading {
+  font-size: 14px;
+  font-weight: 600;
+  color: #836d54;
+  margin: 0 0 8px;
+}
+.provider-description {
+  font-size: 12px;
+  line-height: 1.9;
+  color: #93806c;
+}
+.provider-panel .field-label:first-child {
+  margin-top: 0;
+}
+
+.provider-permission-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  border: 1px solid #ecdfc5;
+  background: #faf4e7;
+  border-radius: 8px;
+  padding: 12px;
+  margin-top: 14px;
+  color: #93784f;
+}
+.provider-permission-note > .icon {
+  width: 16px;
+  height: 16px;
+  margin-top: 3px;
+}
+.provider-permission-note p {
+  font-size: 12px;
+  line-height: 1.85;
+}
+
+/* 接続準備が必要なときの案内 */
+.provider-setup-notice {
+  border: 1px solid #e8dfd1;
+  border-radius: 9px;
+  padding: 15px;
+  background: #f8f5ee;
+  margin-top: 15px;
+}
+.provider-setup-notice strong {
+  display: block;
+  color: #8b7558;
+  font-size: 13px;
+  font-weight: 600;
+}
+.provider-setup-notice p {
+  color: #93806c;
+  font-size: 12px;
+  line-height: 1.85;
+  margin-top: 6px;
+}
+
+.provider-guide-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #ad7955;
+  font-size: 12px;
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  margin-top: 10px;
+}
+.provider-guide-link > .icon {
+  width: 12px;
+  height: 12px;
+}
+.provider-guide-link:hover {
+  color: #8c5736;
+}
+
+.provider-switch-note {
+  font-size: 12px;
+  color: #ac7955;
+  line-height: 1.85;
+  border-left: 2px solid #dbb08b;
+  padding: 4px 0 4px 10px;
+  margin-top: 14px;
+}
+.connected-provider {
+  font-weight: 500;
+}
+
+/* 確認が必要なメモ。長い本文はそれぞれの欄で読めるようにする。 */
+.pending-memos {
+  margin-top: 12px;
+}
+.pending-memo {
+  min-width: 0;
+  margin: 15px 0 0;
+  padding: 10px 12px 12px;
+  border: 1px solid #e7ddcf;
+  border-radius: 10px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.pending-memo legend {
+  max-width: 100%;
+  padding: 0 4px;
+  font-weight: 600;
+}
+.pending-memo-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.pending-memo-options label,
+.pending-memo-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.pending-memo-options label {
+  cursor: pointer;
+  min-height: 32px;
+}
+.pending-memo-options input {
+  accent-color: var(--accent);
+}
+.pending-memo-options small {
+  color: #826c54;
+}
+.pending-memo-text {
+  margin-top: 6px;
+  padding: 9px;
+  max-height: 12em;
+  overflow: auto;
+  white-space: pre-wrap;
+  line-height: 1.65;
+  background: #fffdf8;
+  border: 1px solid #e7ddcf;
+  border-radius: 7px;
+  user-select: text;
+}
+.pending-memo-options div:has(:checked) .pending-memo-text {
+  border-color: var(--accent);
+}
+.pending-memo-actions {
+  margin-top: 12px;
+  flex-wrap: wrap;
+}
+.pending-memo .field-hint:empty {
+  display: none;
+}
+
+@media (max-width: 600px) {
+  .pending-memo-options {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .provider-tabs {
+    gap: 7px;
+  }
+  .provider-card {
+    flex-direction: column;
+    text-align: center;
+    justify-content: center;
+    padding: 11px 5px;
+    gap: 7px;
+  }
+  .provider-card-text strong {
+    font-size: 11px;
+    letter-spacing: -0.2px;
+  }
+  .provider-card-note {
+    font-size: 10px;
+  }
+  .provider-mark {
+    height: 27px;
+    width: 27px;
+    font-size: 16px;
+  }
+  .provider-panel {
+    padding-top: 17px;
+  }
+}

@@ -1,0 +1,70 @@
+name: TrueFav Pages
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: check は検査のみ。demo は見本、drive は閲覧、edit は試験メモの編集を公開
+        type: choice
+        required: true
+        default: check
+        options:
+          - check
+          - demo
+          - drive
+          - edit
+
+permissions: {}
+
+concurrency:
+  group: truefav-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+      - name: 依存パッケージを使わずに検査
+        run: |
+          node --check web/pages/viewer.js
+          node --check web/pages/connect.js
+          node --check web/pages/editor.js
+          node --check web/pages/memo.js
+          node --test tests/pages-build.test.ts tests/pages-drive.test.ts
+      - name: 公開するファイルだけを準備
+        id: site
+        if: inputs.mode == 'demo' || inputs.mode == 'drive' || inputs.mode == 'edit'
+        env:
+          MODE: ${{ inputs.mode }}
+          TRUEFAV_WEB_GOOGLE_CLIENT_ID: ${{ (inputs.mode == 'drive' || inputs.mode == 'edit') && vars.TRUEFAV_WEB_GOOGLE_CLIENT_ID || '' }}
+        run: |
+          site=$(node scripts/build-pages.mjs "$MODE")
+          test -f "$site/index.html"
+          echo "path=$site" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-pages-artifact@v4
+        if: steps.site.outputs.path != ''
+        with:
+          path: ${{ steps.site.outputs.path }}
+
+  deploy:
+    if: github.ref == 'refs/heads/main' && (inputs.mode == 'demo' || inputs.mode == 'drive' || inputs.mode == 'edit')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,86 @@
+/* 上の検索欄を残したまま、初めての操作が見つけやすい高さに収める。 */
+.empty-state {
+  margin-top: 14px;
+}
+.empty-state .empty-illustration {
+  width: 82px;
+  height: 82px;
+  border-width: 6px;
+  border-radius: 23px;
+  margin-bottom: 18px;
+}
+.empty-state .empty-illustration > .icon {
+  width: 36px;
+  height: 36px;
+}
+.empty-state .floating-tag {
+  right: -32px;
+  bottom: -4px;
+}
+.empty-state h2 {
+  margin-bottom: 10px;
+  text-wrap: balance;
+}
+.empty-state > p:not(.eyebrow) {
+  color: #776657;
+  text-wrap: pretty;
+}
+.empty-actions {
+  margin: 18px 0 12px;
+}
+.empty-actions .button {
+  min-height: 42px;
+}
+.empty-actions .secondary {
+  color: var(--ink);
+}
+.empty-actions .primary {
+  background: #a9573b;
+}
+.empty-actions .primary:hover {
+  background: #93472f;
+}
+
+.empty-demo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  color: #796858;
+}
+.empty-demo .demo-link {
+  min-height: 38px;
+  font-size: 13px;
+  color: #99543c;
+}
+.empty-demo .demo-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.empty-demo small {
+  font-size: 12px;
+}
+
+@media (max-width: 600px), (max-height: 690px) {
+  .empty-state {
+    margin-top: 0;
+  }
+  .empty-state .empty-illustration {
+    display: none;
+  }
+}
+
+/* 空のライブラリでは、絞り込みや選択より先に保存・復元の入口を見せる。
+   検索結果が0件のときは検索条件を変えられるよう、操作欄を残す。 */
+.content:has(.empty-area > .empty-state) > :is(.filter-row, .collection-toolbar) {
+  display: none;
+}
+
+@media (max-width: 380px) {
+  .breadcrumbs > span:not(.breadcrumb-active),
+  .breadcrumbs > .icon {
+    display: none;
+  }
+  .empty-state > p {
+    text-wrap: balance;
+  }
+}

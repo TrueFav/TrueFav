@@ -1,0 +1,60 @@
+/* デモと検索例 */
+.demo-examples {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  letter-spacing: 0;
+  font-size: 12px;
+}
+.demo-term {
+  padding: 3px 10px;
+  border-radius: 20px;
+  border: 1px solid #e3dfcf;
+  background: #f8f7ed;
+  color: #696b4f;
+}
+.demo-term:hover,
+.demo-term[aria-pressed='true'] {
+  background: #e5e8d7;
+  border-color: #b6bc9d;
+  color: #51583a;
+}
+
+button.link-preview,
+button.page-title {
+  width: 100%;
+  text-align: left;
+}
+button.page-title {
+  padding: 0;
+}
+button.link-preview:hover {
+  border-color: #ddcfbf;
+}
+
+.settings-panel > .demo-link {
+  margin: 16px 0 6px;
+}
+.breadcrumbs .demo-link:hover,
+.settings-panel > .demo-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+@media (max-width: 380px) {
+  .demo-examples {
+    gap: 5px;
+  }
+  .demo-term {
+    padding: 3px 7px;
+  }
+}
+
+@media (min-width: 801px) {
+  .post-grid.demo-pair {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 480px));
+    align-items: start;
+  }
+}

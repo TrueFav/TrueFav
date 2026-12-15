@@ -1,0 +1,231 @@
+import type { CapturedPost, MediaItem, TextLink } from '../../lib/types';
+
+const TWEET = '[data-testid="tweet"]';
+const QUOTE = '[data-testid="quoteTweet"], [data-testid="quotedTweet"], [data-testid="card.wrapper"]';
+
+/** X では引用投稿が同じ記事要素の中に入る場合がある。引用に属する要素は除外する。 */
+export function isPrimaryElement(element: Element, article: Element): boolean {
+  if (element.closest(TWEET) !== article) return false;
+
+  let parent: Element | null = element;
+  while (parent && parent !== article) {
+    if (parent.matches(QUOTE)) return false;
+    if (parent.getAttribute('role') === 'link' && parent.querySelector('[data-testid="User-Name"]'))
+      return false;
+    parent = parent.parentElement;
+  }
+  return true;
+}
+
+export function primaryElements<T extends Element = Element>(article: Element, selector: string): T[] {
+  return Array.from(article.querySelectorAll<T>(selector)).filter((element) =>
+    isPrimaryElement(element, article),
+  );
+}
+
+export function safeWebURL(value: string | null | undefined, base = 'https://x.com'): string | undefined {
+  if (!value) return undefined;
+  try {
+    const url = new URL(value, base);
+    if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password) return undefined;
+    return url.href;
+  } catch {
+    return undefined;
+  }
+}
+
+function statusParts(value: string | null): { id: string; handle: string } | undefined {
+  const urlValue = safeWebURL(value);
+  if (!urlValue) return;
+  const url = new URL(urlValue);
+  if (!['x.com', 'www.x.com', 'twitter.com', 'www.twitter.com'].includes(url.hostname)) return;
+
+  const match = url.pathname.match(/^\/(\w{1,15})\/status\/(\d{1,25})(?:\/|$)/);
+  return match ? { handle: match[1], id: match[2] } : undefined;
+}
+
+function destination(link: Element): string | undefined {
+  const href = safeWebURL(link.getAttribute('href')?.trim());
+  if (!href || new URL(href).hostname !== 't.co') return href;
+
+  // 短縮 URL の展開先がページにある場合だけ使う。保存時にリンク先にはアクセスしない。
+  for (const attr of ['data-expanded-url', 'title']) {
+    const raw = link.getAttribute(attr)?.trim();
+    if (raw && /^https?:\/\//i.test(raw) && !/(?:…|\.\.\.)$/.test(raw)) {
+      const expanded = safeWebURL(raw);
+      if (expanded) return expanded;
+    }
+  }
+  return href;
+}
+
+function readText(root: Element, textLinks?: TextLink[]): string {
+  let text = '';
+
+  function visit(node: Node, inLink = false) {
+    if (node.nodeType === 3) {
+      text += node.textContent ?? '';
+      return;
+    }
+
+    if (node.nodeType !== 1) return;
+    const element = node as Element;
+
+    // X がリンクの前後に配置する、画面上は見えない文字列を除く。
+    if (inLink) {
+      const style = element.ownerDocument.defaultView?.getComputedStyle(element);
+      if (
+        element.hasAttribute('hidden') ||
+        style?.display === 'none' ||
+        style?.visibility === 'hidden' ||
+        style?.fontSize === '0px'
+      )
+        return;
+    }
+
+    if (element.tagName === 'BR') {
+      text += '\n';
+      return;
+    }
+    if (element.tagName === 'IMG') {
+      text += element.getAttribute('alt') ?? '';
+      return;
+    }
+
+    // 短縮表示されたリンクも元の URL で開けるよう、表示文字の範囲とリンク先を対にする。
+    const url = textLinks && element.tagName === 'A' ? destination(element) : undefined;
+    const start = text.length;
+    for (const child of node.childNodes) visit(child, inLink || !!url);
+    if (url) textLinks?.push({ start, end: text.length, url });
+  }
+
+  visit(root);
+
+  // 先頭の空白を取り除いた分だけ、本文内のリンクの開始・終了位置をずらす。
+  const trimmed = text.trimStart();
+  const offset = text.length - trimmed.length;
+  text = trimmed.trimEnd();
+  for (const link of textLinks ?? []) {
+    link.start = Math.max(0, link.start - offset);
+    link.end = Math.min(text.length, link.end - offset);
+  }
+  return text;
+}
+
+// 投稿日時のリンクを優先し、見つからなければ投稿者欄のリンクから投稿 ID を読む。
+export function postIdentity(article: Element) {
+  const time = primaryElements<HTMLTimeElement>(article, 'time').find((t) =>
+    statusParts(t.closest('a')?.getAttribute('href') ?? null),
+  );
+  const permalink =
+    time?.closest('a') ??
+    primaryElements<HTMLAnchorElement>(article, '[data-testid="User-Name"] a[href*="/status/"]').find((a) =>
+      statusParts(a.getAttribute('href')),
+    );
+  const identity = statusParts(permalink?.getAttribute('href') ?? null);
+  return identity && { ...identity, time };
+}
+
+function readAuthor(article: Element, handle: string) {
+  const nameGroup = primaryElements(article, '[data-testid="User-Name"]')[0];
+  const profileLinks = nameGroup ? Array.from(nameGroup.querySelectorAll<HTMLAnchorElement>('a[href]')) : [];
+  const profileLink = profileLinks.find((link) => {
+    const raw = safeWebURL(link.getAttribute('href'));
+    return raw && new URL(raw).pathname.toLowerCase() === `/${handle.toLowerCase()}`;
+  });
+  const authorName = profileLink ? readText(profileLink) : handle;
+
+  const avatar = primaryElements<HTMLImageElement>(
+    article,
+    '[data-testid="Tweet-User-Avatar"] img, [data-testid^="UserAvatar-Container"] img',
+  )[0];
+  const avatarUrl = safeWebURL(avatar?.getAttribute('src'));
+  return { name: authorName || handle, handle, ...(avatarUrl ? { avatarUrl } : {}) };
+}
+
+function readPostText(article: Element) {
+  const textElement = primaryElements(article, '[data-testid="tweetText"]')[0];
+  const anchors: TextLink[] = [];
+  const text = textElement ? readText(textElement, anchors) : '';
+  const links = anchors.map((link) => link.url);
+  const textLinks = anchors.filter((link) => link.start < link.end);
+
+  // 記事の URL がリンクカードにしかない投稿もある。引用投稿内のカードは除外する。
+  for (const card of article.querySelectorAll('[data-testid="card.wrapper"]')) {
+    if (
+      !card.parentElement ||
+      !isPrimaryElement(card.parentElement, article) ||
+      card.querySelector('[data-testid="User-Name"]')
+    )
+      continue;
+
+    const anchor =
+      card.closest<HTMLAnchorElement>('a[href]') ?? card.querySelector<HTMLAnchorElement>('a[href]');
+    const url = anchor && article.contains(anchor) && destination(anchor);
+    if (url) links.push(url);
+  }
+
+  return {
+    text,
+    links: [
+      ...new Set(
+        links.filter((url) => !/^https:\/\/(?:www\.)?(?:x|twitter)\.com\/(?:hashtag|search)\//.test(url)),
+      ),
+    ],
+    textLinks: textLinks.length ? textLinks : undefined,
+  };
+}
+
+function readMedia(article: Element, postUrl: string): MediaItem[] {
+  const media: MediaItem[] = [];
+
+  for (const video of primaryElements<HTMLVideoElement>(article, 'video')) {
+    // 動画の一時 URL は後で開けないため、投稿へのリンクとプレビュー画像を保存する。
+    const previewUrl = safeWebURL(video.getAttribute('poster'));
+    media.push({ type: 'video', url: postUrl, ...(previewUrl ? { previewUrl } : {}) });
+  }
+
+  // 動画の再生前は video 要素がなく、プレビュー画像だけの場合がある。
+  if (!media.length) {
+    const videoPlayer = primaryElements(
+      article,
+      '[data-testid="videoPlayer"], [data-testid="videoComponent"]',
+    )[0];
+    if (videoPlayer) {
+      const previewUrl = safeWebURL(videoPlayer.querySelector('img')?.getAttribute('src'));
+      media.push({ type: 'video', url: postUrl, ...(previewUrl ? { previewUrl } : {}) });
+    }
+  }
+
+  for (const image of primaryElements<HTMLImageElement>(article, '[data-testid="tweetPhoto"] img')) {
+    if (image.closest('[data-testid="videoPlayer"], [data-testid="videoComponent"]')) continue;
+    const url = safeWebURL(image.getAttribute('src'));
+    if (url && !media.some((item) => item.url === url)) media.push({ type: 'image', url });
+  }
+  return media;
+}
+
+export function extractPost(article: Element, source: 'like' | 'bookmark' = 'like'): CapturedPost | null {
+  const identity = postIdentity(article);
+  if (!identity) return null;
+
+  const url = `https://x.com/${identity.handle}/status/${identity.id}`;
+  const author = readAuthor(article, identity.handle);
+  const { text, links, textLinks } = readPostText(article);
+  const media = readMedia(article, url);
+  const date = identity.time?.getAttribute('datetime');
+  const postedAt = date && Number.isFinite(Date.parse(date)) ? new Date(date).toISOString() : null;
+
+  return {
+    kind: 'post',
+    id: identity.id,
+    text,
+    author,
+    url,
+    postedAt,
+    media,
+    links,
+    ...(textLinks ? { textLinks } : {}),
+    source,
+  };
+}

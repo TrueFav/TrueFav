@@ -1,0 +1,386 @@
+/* ダイアログ、フォーム、通知 */
+.dialog {
+  border: 1px solid #e8dfd2;
+  border-radius: 16px;
+  max-width: 580px;
+  width: calc(100vw - 40px);
+  padding: 0;
+  box-shadow: 0 25px 100px #4c3b222b;
+  background: #fffdfa;
+  color: var(--ink);
+  max-height: calc(100vh - 60px);
+}
+.dialog::backdrop {
+  background: #51433438;
+  backdrop-filter: blur(3px);
+}
+
+.dialog-heading {
+  padding: 24px 26px 20px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 15px;
+  border-bottom: 1px solid var(--line);
+}
+.dialog-heading h2 {
+  font-size: 19px;
+  letter-spacing: 0.5px;
+  font-weight: 600;
+}
+.dialog-heading p {
+  font-size: 11px;
+  color: #a09383;
+  margin-top: 7px;
+  line-height: 1.8;
+}
+
+.dialog-body {
+  padding: 23px 26px;
+  font-size: 12px;
+  color: #8d7b67;
+}
+.dialog-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  border-top: 1px solid var(--line);
+  padding: 17px 26px;
+}
+
+/* 入力欄とタグ編集 */
+.text-input {
+  border: 1px solid #e5d9c9;
+  border-radius: 7px;
+  background: white;
+  padding: 10px 12px;
+  font-size: 12px;
+  min-width: 0;
+  width: 100%;
+  color: #76634f;
+}
+
+.tag-input-row {
+  display: flex;
+  gap: 8px;
+}
+.edit-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-bottom: 14px;
+}
+.editable-tag {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  padding: 5px 9px;
+  border-radius: 5px;
+  background: #f5e9dc;
+  color: #a07b57;
+}
+.editable-tag .icon {
+  width: 11px;
+  height: 11px;
+}
+
+.field-hint {
+  font-size: 10px;
+  color: #aa9985;
+  line-height: 1.9;
+  margin-top: 9px;
+}
+.field-label {
+  display: block;
+  font-size: 11px;
+  font-weight: 500;
+  color: #9b846a;
+  margin: 21px 0 9px;
+}
+
+.tag-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+/* 設定タブと各項目のスイッチ */
+.settings-dialog {
+  max-width: 650px;
+}
+.settings-dialog .dialog-body {
+  padding-top: 0;
+}
+.settings-tabs {
+  display: flex;
+  gap: 22px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 22px;
+}
+.settings-tab {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  border-bottom: 2px solid transparent;
+  font-size: 11px;
+  color: #b09e88;
+  padding: 15px 0 13px;
+}
+.settings-tab.active {
+  color: #bf8561;
+  border-color: #d49b78;
+}
+.settings-tab .icon {
+  width: 14px;
+  height: 14px;
+}
+
+.setting-row {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  justify-content: space-between;
+  padding: 17px 0;
+  border-bottom: 1px solid #f1e9de;
+  cursor: pointer;
+}
+.setting-row strong {
+  display: block;
+  font-size: 12px;
+  font-weight: 500;
+  color: #826b53;
+}
+.setting-row small {
+  display: block;
+  font-size: 10px;
+  color: #b09c84;
+  margin-top: 6px;
+  line-height: 1.8;
+}
+
+.switch {
+  appearance: none;
+  flex-shrink: 0;
+  width: 34px;
+  height: 20px;
+  border-radius: 20px;
+  background: #e8dfd2;
+  border: 0;
+  position: relative;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.switch:before {
+  content: '';
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  top: 3px;
+  left: 3px;
+  background: #fff;
+  border-radius: 50%;
+  box-shadow: 0 1px 3px #4a351b20;
+  transition: transform 0.15s;
+}
+.switch:checked {
+  background: #d79c7b;
+}
+.switch:checked:before {
+  transform: translateX(14px);
+}
+
+.setting-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  background: #f8f5ec;
+  padding: 14px;
+  border-radius: 8px;
+  font-size: 10px;
+  line-height: 1.9;
+  color: #aa987d;
+  margin-top: 20px;
+}
+.setting-note > .icon {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.notice {
+  font-size: 10px;
+  line-height: 1.8;
+  border-radius: 7px;
+  background: #faf0df;
+  color: #ad8d5d;
+  padding: 10px 13px;
+  margin-bottom: 12px;
+}
+
+/* 保存先の案内と接続状況 */
+.storage-info {
+  text-align: center;
+  padding: 6px 0 20px;
+}
+.storage-info > .icon {
+  width: 32px;
+  height: 32px;
+  color: #c4a480;
+  stroke-width: 1.2;
+  margin: 0 0 10px;
+}
+.storage-info h3 {
+  font-size: 16px;
+  color: #8c7154;
+  font-weight: 500;
+  margin-bottom: 10px;
+}
+.storage-info p {
+  font-size: 11px;
+  color: #a89379;
+  line-height: 1.9;
+  max-width: 440px;
+  margin: 0 auto;
+}
+
+.connection-status {
+  padding: 13px 15px;
+  background: #f3f6ed;
+  border: 1px solid #e5e9db;
+  border-radius: 7px;
+  color: #8c9877;
+  font-size: 11px;
+}
+.connection-status strong {
+  font-weight: 500;
+}
+.connection-status p {
+  font-size: 10px;
+  line-height: 1.9;
+  overflow-wrap: anywhere;
+  margin-top: 5px;
+}
+.connection-status small {
+  font-size: 9px;
+  display: block;
+  margin-top: 5px;
+}
+.connection-status.has-error {
+  background: #fdf0e5;
+  border-color: #edd5bf;
+  color: #b78963;
+}
+
+.connection-form .button {
+  margin-top: 15px;
+  width: 100%;
+}
+.connection-form .field-label {
+  margin-top: 19px;
+}
+.storage-actions {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 13px;
+}
+.storage-footnote {
+  margin-top: 17px;
+}
+
+.panel-title {
+  font-size: 13px;
+  color: #8d7458;
+  font-weight: 500;
+}
+.panel-description {
+  font-size: 11px;
+  color: #ac977d;
+  line-height: 1.9;
+  margin-top: 7px;
+}
+
+/* 書き出しとファイルの取り込み */
+.export-actions {
+  display: flex;
+  gap: 9px;
+  margin-top: 17px;
+}
+.section-divider {
+  height: 0;
+  border: 0;
+  border-top: 1px solid #eee5d8;
+  margin: 25px 0;
+}
+
+.upload-area {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 134px;
+  border: 1px dashed #d9c6ab;
+  background: #fcf8ef;
+  border-radius: 9px;
+  margin-top: 15px;
+  color: #b39874;
+  cursor: pointer;
+}
+.upload-area > .icon {
+  height: 23px;
+  width: 23px;
+  stroke-width: 1.4;
+  margin-bottom: 3px;
+}
+.upload-area strong {
+  font-size: 11px;
+  font-weight: 500;
+}
+.upload-area > span {
+  font-size: 9px;
+  color: #bba98d;
+}
+.upload-area input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+.upload-area:focus-within {
+  outline: 3px solid #96563c;
+  outline-offset: 3px;
+}
+.upload-area:has(input:disabled),
+.upload-area input:disabled {
+  cursor: not-allowed;
+}
+.upload-area:has(input:disabled) {
+  border-style: solid;
+  background: #f1eee8;
+}
+
+.import-result {
+  font-size: 11px;
+  color: #4d6345;
+  line-height: 1.6;
+  margin-top: 10px;
+  overflow-wrap: anywhere;
+}
+.import-result[data-state='busy'] {
+  color: #705a43;
+}
+.import-result[data-state='error'] {
+  color: #963d25;
+}
+.version-label {
+  margin-right: auto;
+  font-size: 10px;
+  color: #bdab93;
+}

@@ -1,0 +1,730 @@
+// 右クリックやショートカットからの保存は capturePage、サイト上の操作は handleRequest が入口。
+// 保存済みのページを開き直したときは、記事の再訪処理とSNSの情報補完を個別に実行する。
+
+import { articles } from './integrations/articles';
+import { hasCaptureAdapter } from './integrations/available';
+import { webext } from './lib/extension';
+import { languageKey, setLanguage, uiText } from './lib/i18n';
+import {
+  commitReview,
+  getSettings,
+  getCaptureActions,
+  listLibraryPosts,
+  saveBookmark,
+  savePost,
+  updateAnnotations,
+  fillSavedPixiv,
+  fillSavedNico,
+  fillSavedSocialPost,
+  fillSavedPublication,
+} from './lib/repository';
+import { readPageMetadata } from './lib/bookmark';
+import { tagSuggestions } from './lib/query';
+import { authorHistory } from './lib/author-history';
+import type { ArticleText } from './lib/article';
+import { normalizeCapture, safeUrl } from './lib/validation';
+import { firstPublication, publicationDate } from './lib/publication';
+import type {
+  Annotations,
+  Bookmark,
+  BookmarkDraft,
+  CapturedPost,
+  ExtensionRequest,
+  ExtensionResponse,
+  Reviewable,
+} from './lib/types';
+import { isManualOnlyUrl, manualOnlyDomains } from './lib/domain-tags';
+import { cloudFileTitle } from './lib/cloud-file';
+import { isFileService } from './lib/file-links';
+import { isSocialBookmark } from './lib/post-details';
+import {
+  clipPost,
+  clipTabTitle,
+  mastodonStatus,
+  selectedMediaText,
+  socialLink,
+  socialOrigins,
+  type CaptureService,
+  type SocialNetwork,
+} from './lib/social';
+import { hasPublicReader, readPublicPost } from './lib/social-api';
+import { isPixivWorkBookmark, pixivWorkFromPage, readPixivWork } from './lib/pixiv';
+import { youtubeDescriptionDraft, youtubeTabTitle } from './lib/youtube';
+import { dropRevokedSocialSites, enabledNetwork, removeInactiveRegistrations } from './lib/social-sites';
+
+// 拡張機能の起動時に各リスナーを登録する。言語の読み込みは表示が必要な時点で待つ。
+webext().permissions?.onRemoved?.addListener(() => {
+  void dropRevokedSocialSites();
+});
+
+const bookmarkCommand = 'save-bookmark';
+const manualLinkCommand = 'save-manual-link';
+const descriptionCommand = 'save-youtube-description';
+const captionCommand = 'save-social-caption';
+
+const languageReady = webext().storage?.local?.get
+  ? webext()
+      .storage.local.get(languageKey)
+      .then((data) => setLanguage(data?.[languageKey]))
+      .catch(() => {})
+  : Promise.resolve();
+
+webext().runtime.onInstalled.addListener(() => {
+  void removeInactiveRegistrations();
+  void languageReady.then(installMenus);
+});
+
+webext().storage?.onChanged?.addListener((changes, area) => {
+  if (area === 'local' && changes[languageKey]) {
+    setLanguage(changes[languageKey].newValue);
+    void installMenus();
+  }
+});
+
+function installMenus() {
+  if (!webext().contextMenus) return;
+
+  return Promise.resolve(webext().contextMenus.removeAll()).then(() => {
+    webext().contextMenus.create({
+      id: bookmarkCommand,
+      title: uiText('このページをTrueFavに保存', 'Save this page to TrueFav'),
+      contexts: ['page', 'selection', 'link', 'image', 'video', 'audio'],
+      documentUrlPatterns: ['https://*/*', 'http://*/*'],
+    });
+
+    webext().contextMenus.create({
+      id: manualLinkCommand,
+      title: uiText('このリンクをTrueFavに保存', 'Save this link to TrueFav'),
+      contexts: ['link'],
+      targetUrlPatterns: manualOnlyDomains.map((host) => '*://*.' + host + '/*'),
+    });
+
+    webext().contextMenus.create({
+      id: descriptionCommand,
+      title: uiText('選択した文章を動画の説明に追加', 'Add selection to video description'),
+      contexts: ['selection'],
+      documentUrlPatterns: ['/watch?*', '/shorts/*', '/live/*'].map((path) => socialOrigins.youtube + path),
+    });
+
+    webext().contextMenus.create({
+      id: captionCommand,
+      title: uiText('選択した文章を投稿の説明に追加', 'Add selection to post description'),
+      contexts: ['selection'],
+      documentUrlPatterns: [
+        ...['p', 'reel', 'reels', 'tv'].flatMap((type) => [
+          socialOrigins.instagram + '/' + type + '/*',
+          socialOrigins.instagram + '/*/' + type + '/*',
+        ]),
+        socialOrigins.tiktok + '/@*/video/*',
+        socialOrigins.tiktok + '/@*/photo/*',
+        socialOrigins.niconico + '/watch/*',
+        socialOrigins.seiga + '/seiga/im*',
+        socialOrigins.threads + '/@*/post/*',
+        'https://*.reddit.com/*/comments/*',
+        'https://*.reddit.com/comments/*',
+      ],
+    });
+  });
+}
+
+// executeScript の func はページ側で単独実行される。必要な値は args で渡す。
+async function pixivInTab(tabId: number, url: string, documentId?: string) {
+  const work = socialLink(socialOrigins.pixiv, url);
+  if (!work) return;
+
+  try {
+    const [frame] = await webext().scripting.executeScript({
+      target: { tabId, ...(documentId ? { documentIds: [documentId] } : {}) },
+      func: readPixivWork,
+      args: [work],
+    });
+    return pixivWorkFromPage(work, frame?.result);
+  } catch {
+    /* タブが閉じてもリンクは保存できる。 */
+  }
+}
+
+// 投稿日時とニコニコの投稿者をまとめて取得する。作品タグは保存時だけ読み取る。
+// 一覧ページや移動先の情報が混ざらないよう、取得後に投稿の URL を照合する。
+async function postInfoInTab(
+  tabId: number,
+  expected: string,
+  { documentId, network, revisit }: { documentId?: string; network?: SocialNetwork; revisit?: boolean } = {},
+) {
+  if (isManualOnlyUrl(expected)) return;
+
+  try {
+    const [frame] = await webext().scripting.executeScript({
+      target: { tabId, ...(documentId ? { documentIds: [documentId] } : {}) },
+      func: readPageMetadata,
+      args: [null, true, !revisit, true],
+    });
+
+    const page = frame?.result;
+    if (!page) return;
+    if (
+      page.url !== expected &&
+      socialLink(new URL(expected).origin, page.url, network) !== expected &&
+      clipPost(page.url)?.url !== expected
+    )
+      return;
+
+    return {
+      postedAt: firstPublication(page.publicationDates),
+      nicoTags: page.nicoTags,
+      nicoAuthor: page.nicoAuthor,
+    };
+  } catch {
+    /* タブを読み取れなくてもリンクは保持する。 */
+  }
+}
+
+// 手動保存では専用の確認画面に一度だけ下書きを渡す。
+// ブラウザの履歴に本文や保存先の URL が残らないよう、画面にはトークンだけを渡す。
+async function openReview(draft: Reviewable<Bookmark>) {
+  const page = webext().runtime.getURL('review.html');
+  const token = '#' + crypto.randomUUID();
+
+  const receive = (
+    message: { type?: string; token?: string },
+    sender: chrome.runtime.MessageSender,
+    respond: (value: Reviewable<Bookmark>) => void,
+  ) => {
+    if (
+      message?.type !== 'GET_MANUAL_DRAFT' ||
+      message.token !== token ||
+      sender.id !== webext().runtime.id ||
+      sender.url?.split('#')[0] !== page
+    )
+      return;
+
+    cleanup();
+    respond(draft);
+  };
+
+  const cleanup = () => {
+    clearTimeout(timer);
+    webext().runtime.onMessage.removeListener(receive);
+  };
+
+  // 確認画面が開かず下書きが受け取られない場合にも、待ち受けを終了する。
+  const timer = setTimeout(cleanup, 20000);
+  webext().runtime.onMessage.addListener(receive);
+
+  try {
+    await webext().windows.create({ url: page + token, type: 'popup', width: 410, height: 690 });
+  } catch (error) {
+    cleanup();
+    throw error;
+  }
+}
+
+async function showBadge(tabId: number, text: string) {
+  await webext()
+    .action.setBadgeText({ tabId, text })
+    .catch(() => {});
+
+  setTimeout(() => {
+    void webext()
+      .action.setBadgeText({ tabId, text: '' })
+      .catch(() => {});
+  }, 2500);
+}
+
+// 手動保存専用のサイトでは、ブラウザが渡した URL と選択された文章だけを使う。
+// タブのタイトル、ページのメタデータ、記事本文は取得しない。
+function manualDraft(
+  url: string,
+  tab: chrome.tabs.Tab,
+  selection?: chrome.contextMenus.OnClickData,
+): BookmarkDraft {
+  const selected = selection && selectedMediaText(selection, tab.url);
+  if (selection && !selected) {
+    throw new Error(uiText('選択した投稿を確認できませんでした。', 'Couldn’t identify the selected post.'));
+  }
+  return { url, title: '', text: selected?.text ?? '' };
+}
+
+function selectionDraft(selection: chrome.contextMenus.OnClickData, tab: chrome.tabs.Tab) {
+  const draft =
+    selection.menuItemId === captionCommand
+      ? selectedMediaText(selection, tab.url)
+      : youtubeDescriptionDraft(selection, tab);
+  if (!draft) {
+    throw new Error(uiText('投稿と選択した文章を確認してください。', 'Check the post and selected text.'));
+  }
+
+  if (!draft.title) draft.title = clipTabTitle(draft.url, tab);
+  return draft;
+}
+
+async function readPage(tabId: number, tab: chrome.tabs.Tab, pageUrl: string, indexArticles: boolean) {
+  const pixivWork = isPixivWorkBookmark({ url: pageUrl });
+  const social = isSocialBookmark({ url: pageUrl }) || !!(await enabledNetwork(new URL(pageUrl).origin));
+  const readArticle = indexArticles && !pixivWork && !social;
+
+  // ページ情報と本文は別々に取得する。どちらかを読み取れなくても、もう一方は使える。
+  const [[metadataFrame], articleFrame, pixiv] = await Promise.all([
+    webext()
+      .scripting.executeScript({ target: { tabId }, func: readPageMetadata })
+      .catch(() => []),
+    readArticle ? articles.capture?.read(tabId).catch(() => undefined) : undefined,
+    pixivInTab(tabId, pageUrl),
+  ]);
+
+  // PDF などページ内で実行できない場合も、ブラウザが持つ情報で保存する。
+  const data = metadataFrame?.result;
+  const metadata =
+    data?.url === pageUrl
+      ? {
+          ...data,
+          postedAt: firstPublication(data.publicationDates),
+        }
+      : {
+          url: pageUrl,
+          title: tab.url === pageUrl ? (tab.title?.slice(0, 2048) ?? '') : '',
+          text: '',
+        };
+
+  const draft = {
+    ...metadata,
+    title: pixiv?.title || metadata.title,
+    text: pixivWork ? '' : metadata.text,
+    pixiv,
+  };
+
+  // 取得中に再読み込みが入ると、同じ URL でも異なる文書の本文が返ることがある。
+  const body = articleFrame?.result;
+  const sameDocument = articleFrame?.documentId === metadataFrame?.documentId;
+  const article = body?.url === pageUrl && sameDocument ? body : undefined;
+  return { draft, social, article };
+}
+
+async function savePageWithArticle(draft: BookmarkDraft, article?: ArticleText) {
+  try {
+    await saveBookmark(draft, 'capture', article);
+    return '✓';
+  } catch (error) {
+    if (!article) throw error;
+
+    // 容量不足などで記事本文を書き込めない場合は、ブックマークだけを保存する。
+    await saveBookmark(draft);
+    return 'URL';
+  }
+}
+
+// 右クリックのメニューとキーボードショートカットからの保存をここで振り分ける。
+async function capturePage(
+  tab: chrome.tabs.Tab,
+  pageUrl = tab.url,
+  selection?: chrome.contextMenus.OnClickData,
+) {
+  const tabId = tab.id;
+  if (tabId == null) return;
+
+  try {
+    if (!pageUrl || !safeUrl(pageUrl))
+      throw new Error(uiText('このページは保存できません。', 'This page can’t be saved.'));
+
+    const manualOnly = isManualOnlyUrl(pageUrl);
+    const { confirmBeforeSave, indexArticles } = await getSettings();
+
+    // 選択範囲は説明への追記として扱う。手動保存専用のサイトでは必ず確認を挟む。
+    const submitPost = async (draft: BookmarkDraft) => {
+      const mode = selection ? 'append-description' : 'capture';
+      const preview = manualOnly || confirmBeforeSave;
+      const result = await saveBookmark(draft, mode, undefined, undefined, undefined, preview);
+      if (result.review) await openReview(result);
+      else await showBadge(tabId, '✓');
+    };
+
+    // 手動保存専用のサイトは、ページ内の情報を読む処理に進ませない。
+    if (manualOnly) {
+      await submitPost(manualDraft(pageUrl, tab, selection));
+      return;
+    }
+
+    // クラウドの編集画面には文書の内容も表示される。ページ内を読まず、タブの名前までを使う。
+    if (isFileService(pageUrl)) {
+      // 別のページで右クリックしたリンクには、そのページのタブ名を流用しない。
+      const title = cloudFileTitle(pageUrl, tab.url === pageUrl ? tab.title : undefined);
+      const badge = await savePageWithArticle({ url: pageUrl, title, text: '' });
+      await showBadge(tabId, badge);
+      return;
+    }
+
+    if (selection) {
+      const draft = selectionDraft(selection, tab);
+      await submitPost({ ...draft, ...(await postInfoInTab(tabId, draft.url)) });
+      return;
+    }
+
+    const media = clipPost(pageUrl);
+    if (media) {
+      const info = await postInfoInTab(tabId, media.url);
+      await submitPost({ url: media.url, title: clipTabTitle(media.url, tab), text: '', ...info });
+      return;
+    }
+
+    const { draft, social, article } = await readPage(tabId, tab, pageUrl, indexArticles);
+    if (social) {
+      await submitPost(draft);
+      return;
+    }
+
+    const badge = await savePageWithArticle(draft, article);
+    await showBadge(tabId, badge);
+  } catch {
+    await showBadge(tabId, '!');
+  }
+}
+
+webext().contextMenus?.onClicked.addListener((info, tab) => {
+  if (!tab) return;
+  if (info.menuItemId === bookmarkCommand) void capturePage(tab, info.pageUrl);
+  if (info.menuItemId === manualLinkCommand && info.linkUrl && isManualOnlyUrl(info.linkUrl))
+    void capturePage(tab, info.linkUrl);
+  if (info.menuItemId === descriptionCommand || info.menuItemId === captionCommand)
+    void capturePage(tab, info.pageUrl, info);
+});
+
+webext().commands?.onCommand.addListener((command, tab) => {
+  if (command !== bookmarkCommand) return;
+  if (tab) void capturePage(tab);
+  else
+    void webext()
+      .tabs.query({ active: true, currentWindow: true })
+      .then(([active]) => {
+        if (active) return capturePage(active);
+      });
+});
+
+// 許可されたサイトで保存済みのページを開いたときだけ、不足した情報を補う。
+// タブを閉じた場合や別ページに移動した場合は、進行中の処理を中止する。
+const revisits = new Map<number, AbortController>();
+
+async function refreshSocialItem(tabId: number, url: string, signal: AbortSignal) {
+  const { origin, pathname } = new URL(url);
+  const hint = pathname.startsWith('/notes/') ? 'misskey' : mastodonStatus(pathname) ? 'mastodon' : undefined;
+  const canonical = socialLink(origin, url, hint);
+  if (!canonical || signal.aborted) return;
+
+  const network = await enabledNetwork(origin);
+  if (!network || signal.aborted || socialLink(origin, url, network) !== canonical) return;
+
+  // 処理を待っている間に連携が解除されることもあるため、取得の前後で確認する。
+  const enabled = async () =>
+    !signal.aborted && (await enabledNetwork(origin)) === network && !signal.aborted;
+
+  // データの補完が必要な場合だけ、ページの描画を一度待つ。
+  let settled: Promise<void> | undefined;
+  const wait = () => (settled ??= new Promise<void>((resolve) => setTimeout(resolve, 1200)));
+
+  if (network === 'niconico' || network === 'seiga') {
+    return fillSavedNico(
+      url,
+      async () => {
+        await wait();
+        if (!(await enabled())) return;
+        const info = await postInfoInTab(tabId, canonical, { network, revisit: true });
+        if (info && (await enabled())) return info;
+      },
+      signal,
+    );
+  }
+
+  if (network === 'pixiv') {
+    await fillSavedPixiv(
+      url,
+      async (workUrl) => {
+        await wait();
+        if (!(await enabled())) return;
+        const work = await pixivInTab(tabId, workUrl);
+        if (work && (await enabled())) return work;
+      },
+      signal,
+    );
+  } else if (network === 'misskey' || network === 'mastodon') {
+    await fillSavedSocialPost(
+      canonical,
+      async () => {
+        if (!(await enabled())) return;
+        const post = await readPublicPost(canonical, network, signal);
+        if (post && (await enabled())) return post;
+      },
+      signal,
+      network,
+    );
+  }
+
+  await fillSavedPublication(
+    [url, canonical],
+    async () => {
+      await wait();
+      if (!(await enabled())) return;
+      const date = (await postInfoInTab(tabId, canonical, { network, revisit: true }))?.postedAt;
+      if (date && (await enabled())) return date;
+    },
+    signal,
+  );
+}
+
+webext().tabs.onUpdated.addListener((id, change, tab) => {
+  if (change.status !== 'complete' && !change.url && change.status !== 'loading') return;
+
+  // 同じタブで別の読み込みが始まったら、前のページの処理を止める。
+  revisits.get(id)?.abort();
+  revisits.delete(id);
+
+  if (
+    tab.incognito ||
+    tab.status !== 'complete' ||
+    !tab.url ||
+    !safeUrl(tab.url) ||
+    isManualOnlyUrl(tab.url) ||
+    isFileService(tab.url)
+  )
+    return;
+
+  const controller = new AbortController();
+  revisits.set(id, controller);
+  void Promise.allSettled([
+    articles.capture?.revisit(id, tab.url, controller.signal),
+    refreshSocialItem(id, tab.url, controller.signal),
+  ]).finally(() => {
+    // 前の処理が遅れて終了しても、新しいページの監視は解除しない。
+    if (revisits.get(id) === controller) revisits.delete(id);
+  });
+});
+
+webext().tabs.onRemoved.addListener((id) => {
+  revisits.get(id)?.abort();
+  revisits.delete(id);
+});
+
+// 管理画面を開いている場合は、そのタブとウィンドウを前面に出す。
+webext().action.onClicked.addListener(async () => {
+  const url = webext().runtime.getURL('index.html');
+  const tabs = await webext().tabs.query({});
+  const tab = tabs.find((t) => t.url?.split('?')[0] === url);
+  if (tab?.id != null) {
+    await webext().tabs.update(tab.id, { active: true });
+    if (tab.windowId != null) await webext().windows.update(tab.windowId, { focused: true });
+  } else await webext().tabs.create({ url });
+});
+
+// コンテンツスクリプトからの要求を受け取る。送信元はブラウザが渡す情報から判定する。
+interface CaptureContext {
+  origin: string;
+  service: CaptureService;
+}
+
+function actionDisabled() {
+  return new Error(uiText('この操作の連携はオフです。', 'This action is disabled.'));
+}
+
+function attachmentsNotAllowed() {
+  return new Error(uiText('添付画像はTrueFavの画面で編集してください。', 'Edit attachments in TrueFav.'));
+}
+
+async function captureXPost(post: CapturedPost, { origin, service }: CaptureContext) {
+  if (service !== 'x') throw new Error(uiText('保存元が正しくありません。', 'Invalid source.'));
+
+  const [settings, actions] = await Promise.all([getSettings(), getCaptureActions('x', origin)]);
+  const source = post?.source;
+  if (source !== 'like' && source !== 'bookmark') {
+    throw new Error(uiText('保存元が正しくありません。', 'Invalid source.'));
+  }
+  if (!settings.captureEnabled || !actions.includes(source)) throw actionDisabled();
+
+  return savePost(normalizeCapture(post), settings.confirmBeforeSave);
+}
+
+async function captureSocialPost(
+  message: Extract<ExtensionRequest, { type: 'SOCIAL_SAVE' }>,
+  { origin, service: network }: CaptureContext,
+  pageUrl: string,
+  sender: chrome.runtime.MessageSender,
+) {
+  const { url, action } = message;
+  if (network === 'x' || typeof url !== 'string' || socialLink(origin, url, network) !== url) {
+    throw new Error(uiText('投稿のリンクを確認できませんでした。', 'Couldn’t verify the post link.'));
+  }
+
+  const actionEnabled = async () => (await getCaptureActions(network, origin)).includes(action);
+  if (!(await actionEnabled())) throw actionDisabled();
+
+  // 投稿日時は公開 API の値を優先し、不明ならクリックしたカードの日時を使う。
+  const usePublicApi = hasPublicReader(network);
+  const post = usePublicApi ? await readPublicPost(url, network) : undefined;
+  const date = publicationDate(post?.postedAt) ?? publicationDate(message.postedAt);
+
+  // 一覧全体の日時が混ざらないよう、投稿の詳細ページでだけ不足分を補う。
+  const tabId = sender.tab?.id;
+  const needsInfo = !date || network === 'niconico' || network === 'seiga';
+  const [info, pixiv] = await Promise.all([
+    needsInfo && tabId != null && socialLink(origin, pageUrl, network) === url
+      ? postInfoInTab(tabId, url, { documentId: sender.documentId, network })
+      : undefined,
+    network === 'pixiv' && tabId != null ? pixivInTab(tabId, url, sender.documentId) : undefined,
+  ]);
+
+  // 外部 API の応答やページの読み取りを待つ間に、連携が解除されることがある。
+  if ((await enabledNetwork(origin)) !== network || !(await actionEnabled())) throw actionDisabled();
+
+  const postedAt = date ?? info?.postedAt;
+  const preview = (await getSettings()).confirmBeforeSave;
+
+  // 公開投稿を取得できない場合も、リンクは保存できるようにする。
+  if (usePublicApi) {
+    const draft = { url, title: '', text: post?.text ?? '', postedAt };
+    const source = { network, author: post?.author };
+    return saveBookmark(draft, 'capture', undefined, action, source, preview);
+  }
+
+  const title =
+    network === 'youtube'
+      ? youtubeTabTitle(url, sender.tab)
+      : (pixiv?.title ?? clipTabTitle(url, sender.tab));
+  const draft = {
+    url,
+    title,
+    text: '',
+    pixiv,
+    nicoTags: info?.nicoTags,
+    nicoAuthor: info?.nicoAuthor,
+    postedAt,
+  };
+  return saveBookmark(draft, 'capture', undefined, action, undefined, preview);
+}
+
+async function confirmCapture(draft: Reviewable, changes: Annotations, { origin, service }: CaptureContext) {
+  if (draft.attachments || changes.attachments !== undefined) throw attachmentsNotAllowed();
+  const action = draft.review?.action;
+  if (!action || !(await getCaptureActions(service, origin)).includes(action)) throw actionDisabled();
+
+  // 下書きと実際に操作されたサイト・ボタンの組み合わせを確定時にも検証する。
+  const valid =
+    service === 'x'
+      ? draft.kind === 'post' && draft.source === action && (await getSettings()).captureEnabled
+      : draft.kind === 'bookmark' &&
+        draft.social?.network === service &&
+        draft.social.actions.includes(action) &&
+        socialLink(origin, draft.url, service) === draft.url;
+  if (!valid)
+    throw new Error(
+      uiText('保存元または連携の設定を確認してください。', 'Check the source and integration settings.'),
+    );
+
+  return commitReview(draft, changes);
+}
+
+// サイト上のパネルを開いた後に連携や全操作をオフにした場合も、候補の表示と編集を止める。
+async function requirePanelAccess({ origin, service }: CaptureContext) {
+  if (service === 'x' && !(await getSettings()).captureEnabled) throw actionDisabled();
+  if (!(await getCaptureActions(service, origin)).length) throw actionDisabled();
+}
+
+async function panelHistory(context: CaptureContext) {
+  await requirePanelAccess(context);
+  const posts = await listLibraryPosts();
+
+  // 画像の多い一覧では読み込みに時間がかかる。解除後に候補を返さないよう、完了時にも確認する。
+  const { service, origin } = context;
+  if (service !== 'x' && (await enabledNetwork(origin)) !== service) throw actionDisabled();
+  await requirePanelAccess(context);
+  return posts;
+}
+
+async function handleRequest(
+  message: ExtensionRequest,
+  sender: chrome.runtime.MessageSender,
+  pageUrl: string,
+  origin: string,
+  onX: boolean,
+) {
+  await languageReady;
+  const service = onX ? 'x' : await enabledNetwork(origin);
+  if (!service || !hasCaptureAdapter(service))
+    throw new Error(uiText('このサイトの連携はオフです。', 'This site is disabled.'));
+  const context: CaptureContext = { origin, service };
+
+  switch (message.type) {
+    case 'GET_SETTINGS': {
+      const [settings, actions] = await Promise.all([getSettings(), getCaptureActions(service, origin)]);
+      return { ...settings, network: onX ? undefined : service, actions };
+    }
+    case 'GET_TAGS':
+      return tagSuggestions(await panelHistory(context)).slice(0, 100);
+
+    case 'GET_AUTHORS': {
+      const { query, excludeId, offset = 0 } = message;
+      if (typeof query !== 'string' || query.length > 512 || typeof excludeId !== 'string' || !excludeId)
+        return [];
+      if (!Number.isSafeInteger(offset) || offset < 0) return [];
+
+      return authorHistory(await panelHistory(context), query, excludeId, offset);
+    }
+
+    case 'CAPTURE':
+      return captureXPost(message.post, context);
+    case 'SOCIAL_SAVE':
+      return captureSocialPost(message, context, pageUrl, sender);
+
+    case 'CONFIRM_CAPTURE':
+      return confirmCapture(message.draft, message.changes, context);
+
+    // サイト上の編集画面から変更できるのは、そのサイトの投稿だけ。
+    case 'SAVE_ANNOTATIONS':
+      if (message.changes.attachments !== undefined) throw attachmentsNotAllowed();
+      await requirePanelAccess(context);
+      return updateAnnotations(message.id, message.changes, (item) =>
+        service === 'x'
+          ? item.kind === 'post'
+          : item.kind === 'bookmark' &&
+            item.social?.network === service &&
+            new URL(item.url).origin === origin,
+      );
+  }
+}
+
+const requestTypes: ExtensionRequest['type'][] = [
+  'CAPTURE',
+  'SOCIAL_SAVE',
+  'CONFIRM_CAPTURE',
+  'GET_TAGS',
+  'GET_AUTHORS',
+  'SAVE_ANNOTATIONS',
+  'GET_SETTINGS',
+];
+
+webext().runtime.onMessage.addListener(
+  (message: ExtensionRequest, sender, respond: (r: ExtensionResponse) => void) => {
+    if (sender.id !== webext().runtime.id || !sender.url || sender.frameId !== 0 || !sender.tab) return false;
+
+    const pageUrl = sender.url;
+    const { protocol, origin } = new URL(pageUrl);
+    if (protocol !== 'https:' || !message || typeof message !== 'object' || isManualOnlyUrl(pageUrl))
+      return false;
+
+    const onX = origin === 'https://x.com' || origin === 'https://twitter.com';
+    if (!onX && sender.tab.incognito) return false;
+    if (!requestTypes.includes(message.type)) return false;
+
+    handleRequest(message, sender, pageUrl, origin, onX).then(
+      (data) => {
+        // 保存済みの添付画像は、サイト内の編集画面には送らない。
+        if (data && 'attachments' in data) delete data.attachments;
+        respond({ ok: true, data });
+      },
+      (error) =>
+        respond({
+          ok: false,
+          error: error instanceof Error ? error.message : uiText('保存できませんでした。', 'Couldn’t save.'),
+        }),
+    );
+
+    // Chrome で非同期の応答を返すまでメッセージの通信を維持する。
+    return true;
+  },
+);

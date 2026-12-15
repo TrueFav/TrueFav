@@ -1,0 +1,14 @@
+{
+  "appName": {
+    "message": "TrueFav — 좋아요와 북마크"
+  },
+  "appDescription": {
+    "message": "게시물, 동영상, 작품, 웹 페이지를 한곳에 저장하고 태그와 검색으로 정리하세요."
+  },
+  "savePage": {
+    "message": "이 페이지를 TrueFav에 저장"
+  },
+  "openApp": {
+    "message": "TrueFav 열기"
+  }
+}

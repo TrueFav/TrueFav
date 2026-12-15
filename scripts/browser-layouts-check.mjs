@@ -1,0 +1,121 @@
+// 空のプロファイル名を渡すと、Playwright が一時プロファイルを作成し終了時に片付ける。
+import assert from 'node:assert/strict';
+import { mkdir } from 'node:fs/promises';
+import { resolve } from 'node:path';
+import { launchFixture } from './extension-fixture.mjs';
+
+const desktop = { width: 1366, height: 900 };
+const phone = { width: 390, height: 844 };
+const context = await launchFixture('', resolve(process.env.TRUEFAV_BUILD || 'dist'), desktop);
+
+try {
+  const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'));
+  const url = new URL('index.html', worker.url()).href;
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await mkdir('test-results', { recursive: true });
+
+  const grid = page.locator('.post-grid');
+  const cards = page.locator('.layout-switch button[data-layout="cards"]');
+  const compact = page.locator('.layout-switch button[data-layout="compact"]');
+  const selected = grid.locator('.post-card.selected');
+  const memo = selected.locator('.memo-editor textarea');
+  const draft = '週末にもう一度読む';
+
+  async function expectLayout(id) {
+    const pressed = page.locator('.layout-switch [aria-pressed=true]');
+    assert.equal(await pressed.getAttribute('data-layout'), id);
+    assert.equal(await grid.getAttribute('data-layout'), id === 'cards' ? null : id);
+  }
+
+  async function checkWidth(viewport, layout) {
+    await page.setViewportSize(viewport);
+    // 画面幅を変えた直後はサイドバーが移動中で一覧に重なる。
+    if (viewport === phone) {
+      await page.waitForFunction(() => document.querySelector('.sidebar').getBoundingClientRect().right <= 1);
+    }
+    await expectLayout(layout);
+    const overflow = await page.evaluate(async () => {
+      await document.fonts.ready;
+      const parts = document.querySelectorAll('.collection-toolbar, .post-grid, .post-card, .memo-editor');
+      return [document.documentElement, ...parts]
+        .filter((node) => node.scrollWidth > node.clientWidth + 1)
+        .map((node) => [node.className || node.tagName, node.scrollWidth, node.clientWidth]);
+    });
+    assert.deepEqual(overflow, [], `${viewport.width}px ${layout} の横はみ出し`);
+    if (layout === 'compact') {
+      assert.ok(
+        await grid.evaluate((list) =>
+          [...list.children].every((card) => Math.abs(card.offsetWidth - list.clientWidth) <= 1),
+        ),
+      );
+    }
+  }
+
+  // 通常画面で架空のブックマークを作成し、選択中にメモを編集する。
+  await page.goto(url);
+  await page.locator('.empty-state').waitFor();
+  await expectLayout('cards');
+  await page.getByRole('button', { name: 'URLを追加' }).click();
+  const form = page.locator('#bookmark-form');
+  await form.locator('input[type=url]').fill('https://example.org/layout-test');
+  await form.getByLabel('タイトル').fill('窓辺の小さな図書室');
+  await form.locator('[name=memo]').fill('気になったこと');
+  await page.getByRole('button', { name: '保存する', exact: true }).click();
+  await form.waitFor({ state: 'detached' });
+  await grid.locator('.card-checkbox input').click();
+  await selected.locator('.memo-edit').click();
+  await memo.fill(draft);
+
+  // Tab で次のボタンに移り、スペースで切り替えても編集中のカードは残る。
+  await cards.focus();
+  await page.keyboard.press('Tab');
+  assert.ok(await compact.evaluate((button) => button === document.activeElement));
+  await page.keyboard.press('Space');
+  for (const viewport of [desktop, phone]) {
+    await checkWidth(viewport, 'compact');
+    assert.ok(await selected.locator('.card-checkbox input').isChecked());
+    assert.equal(await memo.inputValue(), draft);
+  }
+  await cards.press('Enter');
+  await expectLayout('cards');
+  assert.equal(await memo.inputValue(), draft);
+  await compact.click();
+  await memo.press('Control+Enter');
+  await grid.getByText(draft, { exact: true }).waitFor();
+  await page.reload();
+  await grid.getByText(draft, { exact: true }).waitFor();
+  await expectLayout('compact');
+
+  // デモでは普段の設定を読まず、再読み込み後に標準表示で始まる。
+  await page.goto(url + '?demo=1');
+  await grid.locator('.post-card').first().waitFor();
+  for (const layout of ['cards', 'compact']) {
+    if (layout === 'compact') await compact.click();
+    for (const viewport of [desktop, phone]) {
+      await checkWidth(viewport, layout);
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.screenshot({
+        path: `test-results/layout-${layout}-${viewport.width}.png`,
+        animations: 'disabled',
+      });
+    }
+  }
+  await page.reload();
+  await grid.locator('.post-card').first().waitFor();
+  await expectLayout('cards');
+  await compact.click();
+  await cards.click();
+  await page.goto(url);
+  await grid.getByText(draft, { exact: true }).waitFor();
+  await expectLayout('compact');
+  await cards.click();
+  await page.reload();
+  await grid.getByText(draft, { exact: true }).waitFor();
+  await expectLayout('cards');
+  assert.deepEqual(errors, []);
+  console.log('PASS: 1366px/390px, keyboard, selection, note, persistence and demo isolation.');
+} finally {
+  await context.close();
+}

@@ -1,0 +1,403 @@
+import { articles } from '../integrations/articles';
+import { attachmentSummary } from '../lib/attachment-summary';
+import { uiText } from '../lib/i18n';
+import { isSiteTag, sourceSite } from '../lib/domain-tags';
+import { instagramEmbed } from '../lib/instagram';
+import { bookmarkCardTitle, isPixivWorkBookmark } from '../lib/pixiv';
+import { authorProfile, postAuthor, postText } from '../lib/post-details';
+import { bookmarkKind, workTagGroup } from '../lib/query';
+import { clipPost, pixivArtworkId, socialName, socialLabel } from '../lib/social';
+import type { Favorite, Query } from '../lib/types';
+import { safeUrl } from '../lib/validation';
+import { appendAvatarImage, createCardMedia, releaseCardImages } from './card-media';
+import { cardText, releaseCardText, searchExcerpt } from './card-text';
+import { dateLabel, dateTimeLabel, publicationTime } from './dates';
+import { dialog } from './dialogs';
+import { button, el, icon, iconButton } from './elements';
+import { isDemo, library, query, selected, type LibraryView } from './library-state';
+import { createMemoEditor, discardPreviewEdit } from './memo-editor';
+import { describeFile, fileSize } from '../lib/file-card';
+import { cloudPreviewUrl } from '../lib/cloud-file';
+import { cacheTarget } from '../lib/file-cache';
+import { dataTitle, manageFileData } from './file-data';
+import { openFileDialog } from './legacy-file';
+import { addFileThumbnail } from './file-preview';
+
+type CardActions = {
+  view: LibraryView;
+  renderSelection(): void;
+  addCardBadges(card: HTMLElement, item: Favorite): void;
+  openBookmark(item?: Favorite, files?: File[]): void;
+  openTags(ids: string[]): void;
+  deleteSelected(ids: string[]): Promise<void>;
+  setView(kind: Query['kind'], filter?: { tag?: string }): void;
+  filterByWorkTag(tag: NonNullable<Query['workTag']>): void;
+};
+
+export function createCards({
+  view,
+  renderSelection,
+  addCardBadges,
+  openBookmark,
+  openTags,
+  deleteSelected,
+  setView,
+  filterByWorkTag,
+}: CardActions) {
+  const mountMemo = createMemoEditor(view);
+  const {
+    authorLabel,
+    postHeader,
+    attachedPreview,
+    pixivPreview,
+    showSample,
+    instagramPreview,
+    workTags,
+    sampleInlineLink,
+    postLink,
+    postAttachments,
+  } = createCardMedia(filterByWorkTag);
+
+  // 一覧と「関連するブックマーク」で同じカードを使う。関連画面では preview が true になる。
+  function postCard(post: Favorite, preview = false): HTMLElement {
+    const page = post.kind === 'bookmark';
+    const file = page ? describeFile(post) : undefined;
+    const showBody = !page || !isPixivWorkBookmark(post);
+    const cardTitle = page
+      ? (file?.title ?? bookmarkCardTitle(post))
+      : (postAuthor(post) || post.author.handle) + uiText('の投稿', '’s post');
+    const artwork = page && pixivArtworkId(post.url);
+    const instagram = page && instagramEmbed(post.url);
+    const sample = isDemo && post.id.startsWith('demo-');
+
+    const card = el('article', 'post-card');
+    card.classList.toggle('bookmark-card', page);
+    if (file) {
+      card.classList.add('file-card');
+      card.dataset.fileType = file.type;
+    }
+    card.classList.toggle('selected', !preview && selected.has(post.id));
+
+    // 見出しは、保存したページならサイトと公開日、投稿なら投稿者と投稿日時を中心に組み立てる。
+    const header = el('div', 'card-header');
+    if (page) {
+      const avatar = el('div', 'avatar page-icon');
+      const article = bookmarkKind(post, library.indexes) === 'articles';
+      avatar.append(
+        icon(file ? 'file' : article ? 'memo' : post.social?.actions.includes('like') ? 'heart' : 'bookmark'),
+      );
+      appendAvatarImage(avatar, post);
+
+      const source = el('div', 'author');
+      const info = el('div', 'source-info');
+      const date = publicationTime(post);
+      const name = postAuthor(post);
+      if (post.social) info.append(el('span', 'social-label', socialLabel(post.social)));
+      if (file) info.append(el('span', 'file-format', file.label));
+      if (post.file) info.append(el('span', 'file-size', fileSize(post.file.size)));
+      if (date) info.append(date);
+      else if (file && name) info.append(el('span', 'author-handle', file.source));
+      else if (!file && !post.social)
+        info.append(
+          el(
+            'span',
+            'author-handle',
+            article
+              ? uiText('記事', 'Articles')
+              : post.pixiv
+                ? uiText('pixiv · ブックマーク', 'pixiv · Bookmark')
+                : uiText('ブックマーク', 'Bookmark'),
+          ),
+        );
+
+      // 本文が保存されているかは、今の検索で一致したかどうかに関係なく表示する。
+      const index = library.indexes.get(post.id);
+      if (showBody && index) {
+        const badge = el(
+          'span',
+          'article-indexed',
+          index.truncated ? uiText('本文の一部', 'Partial text') : uiText('本文あり', 'Full text'),
+        );
+        // 検索機能を外した版でも、本文が保存されていることは分かるようにする。
+        badge.title = articles.search
+          ? uiText('この端末で記事本文の', 'Searchable on this device: ') +
+            index.length.toLocaleString() +
+            uiText('文字を検索できます', ' characters')
+          : uiText('記事本文', 'Article text');
+        info.append(badge);
+      }
+
+      const user = post.social?.author;
+      const profile = authorProfile(post);
+      source.append(
+        authorLabel(
+          post,
+          name || file?.source || (instagram ? 'Instagram' : new URL(post.url).hostname),
+          name ? profile : undefined,
+        ),
+      );
+      if (user) {
+        const handle = authorLabel(post, '@' + user.handle, profile, true);
+        handle.classList.add('social-handle');
+        source.append(handle);
+      }
+      source.append(info);
+      header.append(avatar, source);
+    } else {
+      postHeader(post, header);
+    }
+
+    // 関連画面で編集画面が重なったり、一覧の選択が変わったりしないようにする。
+    if (!preview) {
+      header.append(
+        iconButton(
+          file
+            ? uiText('ファイル情報を編集', 'Edit file details')
+            : page
+              ? uiText('ブックマークを編集', 'Edit bookmark')
+              : uiText('投稿を編集', 'Edit post'),
+          'edit',
+          () => {
+            const draft = card.querySelector<HTMLTextAreaElement>('.memo-editor textarea');
+            if (draft) draft.focus();
+            else openBookmark(post);
+          },
+        ),
+      );
+
+      const checkLabel = el('label', 'card-checkbox');
+      const check = el('input');
+      check.type = 'checkbox';
+      check.value = post.id;
+      check.checked = selected.has(post.id);
+      check.setAttribute('aria-label', cardTitle + uiText('を選択', ' · Select'));
+      check.addEventListener('change', () => {
+        if (check.checked) selected.add(post.id);
+        else selected.delete(post.id);
+        card.classList.toggle('selected', check.checked);
+        renderSelection();
+      });
+      checkLabel.append(check);
+      header.append(checkLabel);
+    }
+
+    card.append(header);
+    const attached = attachmentSummary(post);
+    if (attached) card.append(attachedPreview(post, attached));
+    const fileUrl = page && file && !sample && !isDemo ? cacheTarget(post) : undefined;
+    if (!attached && page && fileUrl) addFileThumbnail(card, post, fileUrl);
+
+    if (!preview) {
+      card.addEventListener('dragover', (event) => {
+        if (!event.dataTransfer?.types.includes('Files')) return;
+        event.preventDefault();
+        card.classList.add('drop-image');
+      });
+      card.addEventListener('dragleave', (event) => {
+        if (!(event.relatedTarget instanceof Node && card.contains(event.relatedTarget)))
+          card.classList.remove('drop-image');
+      });
+      card.addEventListener('drop', (event) => {
+        card.classList.remove('drop-image');
+        if (!event.dataTransfer?.files.length) return;
+        event.preventDefault();
+        openBookmark(post, Array.from(event.dataTransfer.files));
+      });
+    }
+
+    // 自分で表紙に指定した画像があれば、作品のプレビューを重ねない。
+    if (page) {
+      if (artwork && attached?.cover === undefined)
+        card.append(pixivPreview(post, artwork, sample, cardTitle));
+
+      const title = sample
+        ? button(cardTitle, 'page-title', () => showSample(post))
+        : file?.local && !fileUrl
+          ? button(cardTitle, 'page-title local-file-title', () => openFileDialog(post, view))
+          : el('a', 'page-title', cardTitle);
+      if (title instanceof HTMLAnchorElement) {
+        title.href = fileUrl ?? safeUrl(post.url);
+        title.target = '_blank';
+        title.rel = 'noopener noreferrer';
+      }
+      title.title = cardTitle;
+
+      if (instagram) {
+        if (post.title !== new URL(post.url).hostname) card.append(title);
+        card.append(instagramPreview(post, instagram));
+      } else if (!post.social?.author || !post.text || cardTitle !== post.url) card.append(title);
+      if (file?.name && file.name !== cardTitle) card.append(el('div', 'file-name', file.name));
+      const fileActions = el('div', 'file-actions');
+      if (fileUrl && !preview)
+        fileActions.append(button(dataTitle(), 'file-data-open', () => manageFileData(post, view), 'search'));
+      // プレビューも利用者が押して初めて開く。通常の「開く」には元の共有URLを残す。
+      const previewUrl = fileUrl && cloudPreviewUrl(fileUrl);
+      if (previewUrl) {
+        const link = el('a', 'cloud-file-preview', uiText('プレビュー', 'Preview'));
+        link.href = previewUrl;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.append(icon('external'));
+        fileActions.append(link);
+      }
+      if (fileActions.childElementCount) card.append(fileActions);
+
+      const group = workTagGroup(post);
+      if (group) card.append(workTags(group, preview || !!query.workTag));
+    }
+
+    if (postText(post)) {
+      const openSample = sampleInlineLink(post);
+      card.append(
+        cardText(
+          (preview ? 'preview-' : '') + post.id,
+          post.text,
+          preview ? '' : (query.text ?? ''),
+          page
+            ? undefined
+            : {
+                post,
+                sample: openSample,
+                preview: (url, label) => postLink(url, openSample, label),
+              },
+        ),
+      );
+    }
+
+    const excerpt = showBody && page && !preview && library.bodyHits.get(post.id)?.excerpt;
+    if (excerpt) card.append(searchExcerpt(excerpt, query.text ?? '', uiText('記事本文', 'Article text')));
+    if (!page) postAttachments(post, card, attached?.cover !== undefined);
+
+    if (!preview) {
+      const related = library.relations.get(post.id);
+      if (related?.length) {
+        const label =
+          (page
+            ? uiText('このページを紹介した投稿', 'Posts linking to this page')
+            : uiText('関連するブックマーク', 'Related bookmarks')) +
+          ' ' +
+          related.length +
+          uiText('件', ' items');
+        const btn = button(
+          label,
+          'related-button',
+          () => openRelated(post, related),
+          page ? 'heart' : 'bookmark',
+        );
+        btn.append(icon('chevron'));
+        card.append(btn);
+      }
+
+      // 保存元のドメインはサイドバーに出すので、カードには自分で付けたタグだけを並べる。
+      const site = sourceSite(post);
+      const tags = el('div', 'card-tags');
+      for (const tag of post.tags) {
+        if (site && isSiteTag(tag, site)) continue;
+        tags.append(button(tag, 'tag-pill', () => setView('all', { tag })));
+      }
+
+      const edit = button(
+        tags.childElementCount ? '' : uiText('タグを追加', 'Add tags'),
+        'add-tag',
+        () => openTags([post.id]),
+        'plus',
+      );
+      edit.setAttribute('aria-label', uiText('タグを編集', 'Edit tags'));
+      tags.append(edit);
+      card.append(tags);
+    }
+
+    const footer = el('div', 'card-footer');
+    const saved = el('time', 'saved-date');
+    saved.dateTime = post.savedAt;
+    saved.title = dateTimeLabel(post.savedAt) + uiText(' に保存', ' · Saved');
+    saved.append(
+      icon(page || post.source === 'bookmark' ? 'bookmark' : 'heart'),
+      document.createTextNode(dateLabel(post.savedAt) + uiText('に保存', ' · Saved')),
+    );
+
+    const footActions = el('div', 'card-actions');
+    if (!preview)
+      footActions.append(
+        iconButton(
+          page
+            ? uiText('このブックマークを削除', 'Move bookmark to trash')
+            : uiText('この投稿を削除', 'Move post to trash'),
+          'trash',
+          () => void deleteSelected([post.id]),
+        ),
+      );
+
+    // 架空のサンプルでは、元サイトを開く操作も保存内容のプレビューに置き換える。
+    const url = safeUrl(post.url);
+    if (sample) {
+      footActions.append(
+        button(uiText('保存内容を見る', 'View saved item'), 'original-link', () => showSample(post), 'text'),
+      );
+    } else if (page && file?.local) {
+      footActions.append(
+        button(
+          post.fileCloudUrl ? uiText('端末のファイル', 'Local file') : uiText('ファイルを開く', 'Open file'),
+          'original-link',
+          () => openFileDialog(post, view),
+          'file',
+        ),
+      );
+    } else if (url) {
+      const sns = page && (post.social?.network ?? clipPost(post.url)?.network);
+      const link = el(
+        'a',
+        'original-link',
+        file
+          ? uiText('ファイルを開く', 'Open file')
+          : sns && sns !== 'youtube' && sns !== 'pixiv'
+            ? socialName(sns) + uiText('で見る', ' · Open')
+            : artwork
+              ? uiText('pixivで見る', 'Open on pixiv')
+              : page
+                ? uiText('ページを開く', 'Open page')
+                : uiText('Xで見る', 'Open on X'),
+      );
+      link.href = url;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.append(icon('external'));
+      footActions.append(link);
+    }
+
+    if (!preview) addCardBadges(card, post);
+    footer.append(saved, footActions);
+    card.append(footer);
+
+    mountMemo(card, post, preview);
+    return card;
+  }
+
+  function openRelated(item: Favorite, related: Favorite[]) {
+    const page = item.kind === 'bookmark';
+    const modal = dialog(
+      page
+        ? uiText('このページを紹介した投稿', 'Posts linking to this page')
+        : uiText('関連するブックマーク', 'Related bookmarks'),
+      page
+        ? bookmarkCardTitle(item)
+        : (postAuthor(item) || item.author.handle) + uiText('の投稿に含まれるリンク', ' · Links in post'),
+    );
+    modal.body.classList.add('related-cards');
+
+    modal.box.addEventListener(
+      'close',
+      () => {
+        releaseCardImages(modal.body);
+        releaseCardText(modal.body);
+        for (const other of related) discardPreviewEdit(other.id);
+      },
+      { once: true },
+    );
+
+    for (const other of related) modal.body.append(postCard(other, true));
+    modal.footer.append(button(uiText('閉じる', 'Close'), 'button secondary', modal.close));
+  }
+
+  return postCard;
+}

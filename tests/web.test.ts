@@ -1,0 +1,272 @@
+import { test, type TestContext } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
+import { sharedDraft, shortcutPrefix } from '../src/lib/web-share';
+import { beginWebLogin, takeWebLogin, webRedirect } from '../src/lib/web-auth';
+import { getCloudSetup, GOOGLE_SCOPES, DROPBOX_SCOPES } from '../src/lib/cloud-auth';
+import configured from '../truefav.config.json';
+
+const root = 'https://app.example/truefav/';
+const link = 'https://example.org/notes?x=a+b&lang=ja#ch3';
+
+test('iOS shortcut and Android URL/text shares preserve query and fragment without automatic navigation', () => {
+  const prefix = shortcutPrefix(root + 'index.html?demo=1#ignored');
+  assert.equal(prefix, root + 'index.html#share=');
+  assert.deepEqual(sharedDraft(new URL(prefix + encodeURIComponent(link)).hash), {
+    url: link,
+    title: '',
+    text: '',
+  });
+  const draft = (text: string, title = '', share = '') =>
+    sharedDraft('#' + new URLSearchParams({ share, title, text }));
+  assert.deepEqual(draft('本のこと\n' + link, '本のこと'), { url: link, title: '本のこと', text: '' });
+  assert.deepEqual(draft('覚えておく', '本のこと', link), {
+    url: link,
+    title: '本のこと',
+    text: '覚えておく',
+  });
+  assert.deepEqual(draft('', link), { url: link, title: '', text: '' });
+  for (const bad of [
+    'javascript:alert(1)',
+    'file:///tmp/x',
+    'https://a:b@example.com/',
+    'https://example.org/a b',
+    '',
+  ]) {
+    assert.throws(() => draft('', '', bad));
+  }
+  assert.throws(() => draft(link + ' https://another.example/'));
+  assert.throws(() => sharedDraft('#share=a&share=b'));
+  assert.equal(sharedDraft('#access_token=secret'), undefined);
+});
+
+test('the scoped service worker serves a cached shell offline and turns POST into an unsaved fragment', async () => {
+  const manifest = JSON.parse(readFileSync('web/manifest.webmanifest', 'utf8'));
+  assert.equal(manifest.share_target.method, 'POST');
+  const events: Record<string, (event: unknown) => void> = {};
+  const keys: string[] = [];
+  const cache = {
+    async addAll(reqs: Request[]) {
+      for (const req of reqs) keys.push(req.url);
+    },
+    async match(key: string) {
+      if (keys.includes(key)) return new Response('offline shell');
+    },
+  };
+  const sw = readFileSync('web/sw.js', 'utf8');
+  runInNewContext(sw, {
+    __SHELL__: ['index.html', 'assets/app.js'],
+    __REVISION__: 'fixture',
+    self: {
+      registration: { scope: root },
+      addEventListener: (name: string, fn: (typeof events)[string]) => {
+        events[name] = fn;
+      },
+    },
+    caches: { open: async () => cache },
+    Response,
+    Request,
+    URL,
+    URLSearchParams,
+    fetch: () => assert.fail('unexpected network request'),
+  });
+  let installing: Promise<void> | undefined;
+  events.install({
+    waitUntil: (p: Promise<void>) => {
+      installing = p;
+    },
+  });
+  await installing;
+  assert.deepEqual(keys, [root + 'index.html', root + 'assets/app.js']);
+  const invoke = (request: Partial<Request>) => {
+    let response: Promise<Response> | undefined;
+    events.fetch({
+      request,
+      respondWith: (p: Promise<Response>) => {
+        response = p;
+      },
+    });
+    return response;
+  };
+  for (const url of [root, root + 'index.html?demo=1', root + 'index.html?code=token&state=abc']) {
+    assert.equal(await (await invoke({ method: 'GET', url, mode: 'navigate' }))?.text(), 'offline shell');
+  }
+  for (const url of [
+    link,
+    root + 'private.json',
+    root + 'assets/app.js?secret=token',
+    'https://app.example/other/index.html',
+  ]) {
+    assert.equal(invoke({ method: 'GET', url }), undefined);
+  }
+  const reply = await invoke(
+    new Request(new URL(manifest.share_target.action, root), {
+      method: 'POST',
+      body: new URLSearchParams({ text: '覚えておく ' + link, title: '投稿' }),
+    }),
+  );
+  assert.equal(reply?.status, 303);
+  const dest = new URL(reply!.headers.get('location')!);
+  assert.equal(dest.search, '');
+  assert.equal(dest.pathname, '/truefav/index.html');
+  assert.deepEqual(sharedDraft(dest.hash), { url: link, title: '投稿', text: '覚えておく' });
+  assert.equal(keys.length, 2);
+});
+
+function site(t: TestContext) {
+  const storage = new Map<string, string>();
+  const here = new URL(root);
+  let outgoing = new URL(root);
+  const page = {
+    get href() {
+      return here.href;
+    },
+    protocol: 'https:',
+    assign(url: string) {
+      outgoing = new URL(url);
+    },
+  };
+  const properties = {
+    window: { isSecureContext: true },
+    chrome: undefined,
+    location: page,
+    document: { querySelector: () => ({ content: '123-web.apps.googleusercontent.com' }) },
+    sessionStorage: {
+      setItem: (k: string, v: string) => storage.set(k, v),
+      getItem: (k: string) => storage.get(k),
+      removeItem: (k: string) => storage.delete(k),
+    },
+    history: {
+      replaceState: (_data: unknown, _name: string, url: string) => {
+        here.href = new URL(url, here).href;
+      },
+    },
+  };
+  for (const [key, value] of Object.entries(properties)) {
+    const old = Object.getOwnPropertyDescriptor(globalThis, key);
+    Object.defineProperty(globalThis, key, { value, configurable: true });
+    t.after(() => {
+      if (old) Object.defineProperty(globalThis, key, old);
+      else Reflect.deleteProperty(globalThis, key);
+    });
+  }
+  return { here, outgoing: () => outgoing, storage };
+}
+
+test('Web remoteStorage authorization is single-use and clears the fragment before library startup', async (t) => {
+  const { here, outgoing, storage } = site(t);
+  const info = {
+    address: 'me@example.org',
+    href: 'https://storage.example/org/me',
+    authURL: 'https://login.example/authorize',
+    storageApi: 'draft',
+    properties: {},
+  };
+  await beginWebLogin(info);
+  const params = outgoing().searchParams;
+  assert.equal(params.get('scope'), 'truefav:rw');
+  assert.equal(params.get('client_id'), here.origin);
+  assert.equal(params.get('redirect_uri'), webRedirect());
+  const callback = webRedirect() + '#access_token=fixture&state=' + params.get('state');
+  here.href = callback;
+  const login = takeWebLogin()!;
+  assert.equal(here.hash, '');
+  assert.equal(storage.size, 0);
+  assert.deepEqual(await login(), { ...info, provider: 'remotestorage', token: 'fixture' });
+  here.href = callback;
+  await assert.rejects(takeWebLogin()!(), /認証/);
+  await beginWebLogin(info);
+  here.href = callback;
+  await assert.rejects(takeWebLogin()!(), /認証/);
+});
+
+test('Drive returns both official Web entry points to the registered index.html', async (t) => {
+  const { here, outgoing } = site(t);
+  const redirect = 'https://truefav.github.io/index.html';
+
+  // Google に登録した戻り先に、起動時のクエリや共有内容を引き継がない。
+  for (const entry of ['https://truefav.github.io/', redirect + '?source=pwa#share=private']) {
+    here.href = entry;
+    await beginWebLogin('googledrive');
+    assert.equal(outgoing().searchParams.get('redirect_uri'), redirect);
+  }
+});
+
+test('Drive uses a Web client, rejects extra scopes, and carries expiry without Chrome identity', async (t) => {
+  const { here, outgoing } = site(t);
+  const clientId = '123-web.apps.googleusercontent.com';
+  assert.equal(getCloudSetup().googleClientId, clientId);
+  const login = async (scope: string) => {
+    await beginWebLogin('googledrive');
+    const params = outgoing().searchParams;
+    assert.equal(params.get('client_id'), clientId);
+    assert.equal(params.get('scope'), GOOGLE_SCOPES[0]);
+    here.href =
+      webRedirect() +
+      '#' +
+      new URLSearchParams({
+        state: params.get('state')!,
+        access_token: 'fixture',
+        scope,
+        token_type: 'Bearer',
+        expires_in: '3600',
+      });
+    return takeWebLogin()!();
+  };
+  const request = t.mock.method(globalThis, 'fetch', async (url: string) => {
+    assert.equal(url, 'https://www.googleapis.com/drive/v2/about?fields=user');
+    return Response.json({ user: { emailAddress: 'me@example.org' } });
+  });
+  await assert.rejects(login(GOOGLE_SCOPES[0] + ' https://www.googleapis.com/auth/drive'), /アクセス権/);
+  assert.equal(request.mock.callCount(), 0);
+  const account = await login(GOOGLE_SCOPES[0]);
+  assert.equal(account.address, 'me@example.org');
+  assert.ok(account.expiresAt! > Date.now());
+  assert.equal(request.mock.callCount(), 1);
+});
+
+test('Web Dropbox resumes the PKCE flow without exposing a secret or keeping the code in the URL', async (t) => {
+  const { here, outgoing } = site(t);
+  const old = configured.dropboxAppKey;
+  configured.dropboxAppKey = 'fixture-key';
+  t.after(() => {
+    configured.dropboxAppKey = old;
+  });
+  await beginWebLogin('dropbox');
+  const params = outgoing().searchParams;
+  assert.equal(params.get('code_challenge_method'), 'S256');
+  const request = t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
+    if (url.endsWith('/oauth2/token')) {
+      const values = new URLSearchParams(String(init.body));
+      assert.equal(values.get('code'), 'sample-code');
+      assert.ok(values.get('code_verifier'));
+      assert.ok(!values.has('client_secret'));
+      return Response.json({
+        access_token: 'fixture',
+        refresh_token: 'refresh',
+        expires_in: 3600,
+        token_type: 'bearer',
+        scope: DROPBOX_SCOPES.join(' '),
+        account_id: '123',
+      });
+    }
+    assert.equal(url, 'https://api.dropboxapi.com/2/users/get_current_account');
+    return Response.json({ account_id: '123', email: 'me@example.org' });
+  });
+  here.href = webRedirect() + '?code=sample-code&state=' + params.get('state');
+  const login = takeWebLogin()!;
+  assert.equal(here.search, '');
+  assert.equal((await login()).address, 'me@example.org');
+  assert.equal(request.mock.callCount(), 2);
+
+  // 認証から戻る前に保存先が配布版から外れた場合、認証コードを交換しない。
+  await beginWebLogin('dropbox');
+  here.href = webRedirect() + '?code=sample-code&state=' + outgoing().searchParams.get('state');
+  const retired = takeWebLogin()!;
+  await assert.rejects(
+    retired((id) => id !== 'dropbox'),
+    /認証/,
+  );
+  assert.equal(request.mock.callCount(), 2);
+});

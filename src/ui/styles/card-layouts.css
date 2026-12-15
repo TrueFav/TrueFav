@@ -1,0 +1,44 @@
+/* 件数と操作が横に収まらない場合は、切り替えと並べ替えを次の行へ送る。 */
+.collection-toolbar {
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+.toolbar-left,
+.toolbar-right {
+  flex-wrap: wrap;
+}
+.toolbar-right {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-inline-start: auto;
+}
+
+.layout-switch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 2px;
+  background: var(--white);
+  border: 1px solid #e8dfd4;
+  border-radius: 10px;
+}
+.layout-switch .icon-button {
+  width: 34px;
+  color: #827368;
+}
+.layout-switch .icon-button[aria-pressed='true'] {
+  color: #924a34;
+  background: #f8e6dc;
+}
+.layout-switch .icon-button:focus-visible {
+  outline-color: #924a34;
+  outline-offset: -2px;
+}
+@media (pointer: coarse) {
+  .layout-switch .icon-button {
+    width: 40px;
+    height: 40px;
+  }
+}

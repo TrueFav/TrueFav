@@ -1,0 +1,75 @@
+import assert from 'node:assert/strict';
+import test, { type TestContext } from 'node:test';
+import { Window } from 'happy-dom';
+import { currentLanguage, setLanguage } from '../src/lib/i18n';
+import { emptyLibrary } from '../src/ui/empty-library';
+
+function fixture(t: TestContext) {
+  const window = new Window();
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'document');
+  const language = currentLanguage();
+  Object.defineProperty(globalThis, 'document', { configurable: true, value: window.document });
+  setLanguage('ja');
+  t.after(() => {
+    if (previous) Object.defineProperty(globalThis, 'document', previous);
+    else Reflect.deleteProperty(globalThis, 'document');
+    setLanguage(language);
+    return window.happyDOM.close();
+  });
+
+  return {
+    web: false,
+    loadFailed: false,
+    trashCount: 0,
+    addBookmark: t.mock.fn(() => {}),
+    openTrash: t.mock.fn(() => {}),
+    openSettings: t.mock.fn((tab: 'social' | 'data') => {
+      if (tab !== 'data') return;
+      const dialog = document.createElement('dialog');
+      dialog.open = true;
+      dialog.innerHTML = '<label class="upload-area"><input type="file"></label>';
+      document.body.append(dialog);
+    }),
+  };
+}
+
+test('初回はブラウザへの保存とデモの扱いを案内し、Web版と拡張版に合った操作を示す', (t) => {
+  const options = fixture(t);
+  const extension = emptyLibrary(options);
+  assert.match(extension.textContent!, /このブラウザに保存/);
+  assert.match(extension.textContent!, /右クリック/);
+  assert.match(extension.textContent!, /デモでの変更は保存されません/);
+  assert.equal(extension.querySelector('.demo-link')?.getAttribute('href'), './index.html?demo=1');
+  const primary = extension.querySelector<HTMLButtonElement>('button.primary')!;
+  assert.equal(primary.textContent, 'URLを貼り付ける');
+  primary.click();
+  assert.equal(options.addBookmark.mock.callCount(), 1);
+  const buttons = [...extension.querySelectorAll('button')];
+  buttons.find((button) => button.textContent === 'SNS連携を設定')!.click();
+  assert.deepEqual(options.openSettings.mock.calls[0].arguments, ['social']);
+  buttons.find((button) => button.textContent === 'バックアップを取り込む')!.click();
+  assert.deepEqual(options.openSettings.mock.calls[1].arguments, ['data']);
+  assert.ok(document.activeElement?.matches('.upload-area input'));
+
+  const web = emptyLibrary({ ...options, web: true });
+  assert.match(web.textContent!, /共有メニュー/);
+  assert.doesNotMatch(web.textContent!, /SNS連携|右クリック/);
+  assert.match(web.textContent!, /バックアップを取り込む/);
+});
+
+test('ゴミ箱にだけ残るときと読み込み失敗時は、初回の案内と区別する', (t) => {
+  const options = { ...fixture(t), trashCount: 3 };
+  const trashed = emptyLibrary(options);
+  assert.doesNotMatch(trashed.textContent!, /最初の「好き」/);
+  assert.match(trashed.textContent!, /ゴミ箱に3件/);
+  trashed.querySelector<HTMLButtonElement>('button.primary')!.click();
+  assert.equal(options.openTrash.mock.callCount(), 1);
+
+  const failed = emptyLibrary({ ...options, loadFailed: true });
+  assert.match(failed.textContent!, /ライブラリを読み込めませんでした/);
+  assert.doesNotMatch(failed.textContent!, /ゴミ箱|最初の「好き」|URLを貼り付ける/);
+  assert.equal(failed.querySelector('button.primary')?.textContent, '再読み込み');
+  failed.querySelector<HTMLButtonElement>('button.secondary')!.click();
+  assert.deepEqual(options.openSettings.mock.calls[0].arguments, ['data']);
+  assert.equal(options.addBookmark.mock.callCount(), 0);
+});

@@ -1,0 +1,115 @@
+# TrueFav のソースコードの読み方
+
+Git から取得したときは、プロジェクト直下で最初に `npm run setup:config` を実行します。空の設定を作成し、既存の `truefav.config.json` は上書きしません。クラウドを使わなければ空欄のまま動作します。
+
+ソースZIPを展開したフォルダーが起点です。画面を確かめながら読むには、Node.js 22.18以降で `npm ci`、続いて `npm run dev` を実行し、表示されたローカルURLの末尾に `?demo=1` を付けます。デモでは架空のカードを使います。変更は再読み込みで消えます。
+
+## ビルドと動作確認
+
+Node.js の版を nvm で管理している場合は、最初に `nvm use` を実行します。Windows と WSL では `node_modules` を使い回さず、ビルドする環境で `npm ci` を実行してください。
+
+- 拡張版だけを作るには `npm run build` を実行し、Chrome に [dist フォルダーを読み込みます](guide.md#chromeに読み込む)。SNS との連携は拡張版で確認します。
+- Web 版も作るには `npm run build:web`、続いて `npm run preview:web` を実行します。詳しくは [Web 版の配信](phase-2.md) を参照してください。
+- スマホで試す [カード受信デモ](pages.md) は `npm run build:pages` で作れます。Google への接続は不要です。
+- テスト用の Chromium が必要な場合は `npx playwright install chromium` で用意します。[変更を確かめる](#変更を確かめる)に検査コマンドをまとめています。
+
+[配布前の確認と復元試験](release.md) · [検索速度の計測](performance.md) · [初期版の保存形式の仕様](phase-1.md) · [名称・競合の一次調査](name-review.md)
+
+## 機能を修正・追加する
+
+SNSの保存操作を直すときは [SNS連携の登録表](../src/integrations/capture.ts) から対象サイトの `capture.ts` をたどります。部品の交換、追加用のひな形、機能を外した版での復元試験については [開発の引き継ぎと機能の組み替え](integrations.md) を参照してください。
+
+自動処理、記事、表示形式、入出力の変更は[内部機能の組み替え](internal-modules.md)を参照してください。標準版の画面では `node scripts/browser-layouts-check.mjs` で表示形式とメモの下書きを検査できます。
+
+## 「URLを追加」から一覧に出るまで
+
+1. **画面を開く**　`index.html` が `src/ui/main.ts` を読み込みます。末尾の `init()` から始めると、画面の組み立て、初回読み込み、変更通知の受け取りを順に追えます。
+2. **入力する**　`main.ts` の `buildHeading()` が「URLを追加」ボタンを作ります。クリックすると `src/ui/bookmark-editor.ts` の `editBookmark()` が入力欄を開きます。新しいURLと、既存のカードの編集でこの画面を共用します。
+3. **保存する**　フォームの `submit` を探してください。通常のブックマーク保存では `src/lib/client.ts` を通して `src/lib/repository.ts` の `saveBookmark()` を呼びます。保存済みの内容をどう残すかは `mergeBookmark()` で確認できます。端末内のデータベースには IndexedDB を使います。
+4. **一覧に戻る**　`main.ts` の `refresh()` がデータを読み直し、`render()` がサイドバーや一覧を更新します。絞り込みや選択だけが変わったときは `renderGrid()` で表示を更新します。カード1件の描画は `src/ui/cards.ts` の `postCard()` です。
+
+画面が手元に持つ現在値は `src/ui/library-state.ts` の `library`、検索条件は `query`、選択中のIDは `selected` です。デモでは画面上のデータだけを書き換えます。保存不具合の再現には、別のテスト用プロファイルでデモを外してください。
+
+## 直したい場所から探す
+
+| 目的 | 最初に開くファイル | 確認すること |
+| --- | --- | --- |
+| カードの項目を知る | `src/lib/types.ts` | 投稿は `Post`、ページは `Bookmark`。両方を扱う型が `Favorite` |
+| 一覧・画像・メモ | `src/ui/cards.ts`、`card-media.ts`、`memo-editor.ts` | 文字の折りたたみは `card-text.ts`、画像の編集は `attachments.ts` |
+| 投稿者履歴・アイコン | `src/ui/author-editor.ts`、`src/lib/author-history.ts` | 管理画面と保存確認で入力欄を共用。履歴は保存済みカードから必要なときに作る。手動の画像と取得時のURLは別に保存する |
+| タグ・ゴミ箱 | `src/ui/tag-editor.ts`、`trash.ts` | 保存元のドメインとマイタグの区別は `src/lib/domain-tags.ts` |
+| 大きな一覧の読み込み | `src/lib/record-scan.ts`、`src/lib/indexed-db.ts` | 初めの64件で画像量を調べる。先読みは読み取り専用。書き込み全体の確定は `commitWrites()` で待つ |
+| 検索・並び順 | `src/lib/query.ts`、`src/integrations/articles/search.ts` | 一覧の条件と、後から読み込む記事本文の照合は別。タグやメモを編集したときは `src/lib/library-edits.ts` で保存前の版を照合してから一覧を更新 |
+| ファイルの保存 | `src/lib/file-cache.ts`、`local-file-index.ts`、`local-file-formats.ts` | 新規カードはクラウドのURLを使う。表紙や検索情報は端末の `meta` だけに保存し、リンク変更・完全削除で索引と一緒に消す。旧版のコピーや参照の読み出しは `local-files.ts` に残す |
+| Google Driveへの原本保存 | `src/lib/cloud-original-upload.ts`、`cloud-original.ts` | 利用者が指定した転送に限る。非共有の原本フォルダーを同期先と分ける。[保守手順](cloud-adapters.md#google-driveの原本を扱うとき)を参照 |
+| ファイルの表示と検索 | `src/lib/file-derivatives.ts`、`file-terms.ts`、`file-search.ts`、`pdf-preview.ts` | 本文を残さず、縮小した表紙と検索用のビット列を作る。検索結果に誤検出があり得ることを示す。PDF.js更新時は同じ版の本体とワーカーが配布ZIPに入ることを確認 |
+| 設定画面 | `src/ui/settings.ts` | 各タブから `social-panel.ts`、`storage-panel.ts`、`backup-panel.ts`、`transfer-panel.ts`、`mcp-panel.ts` をたどる |
+| 画面の色や余白 | `src/ui/style.css` | 読み込み順はここで確認。各ルールは `styles/`、共通の値は `tokens.css` |
+| 画面の言葉 | `src/lib/i18n.ts`、`translations.ts` | 日本語と英語は呼び出し元の `uiText()`、韓国語・簡体字・繁体字は翻訳表。拡張自体の名前などは `public/_locales/` |
+| 拡張でページを保存 | `src/content/index.ts`、`src/background.ts` | ページ上の操作を受け取る側と、保存する側を区別。保存前の確認画面は `src/content/popover.ts` |
+| クラウド同期 | `src/lib/sync.ts`、`article-sync.ts` | 同期を担当するタブ、カードの競合、記事本文の送受信。端末に反映するときの判定は `repository.ts` の `preferRemote()` |
+| データの移行 | `src/lib/backup.ts`、`auto-backup.ts`、`transfer.ts` | 本文を含むJSONL、定期バックアップ、通常のJSON・CSVの順。復元手順は[保守方針](continuity.md) |
+| AIに渡す範囲 | `src/lib/mcp-scope.ts`、`mcp-export.ts` | タグやメモなどの選別と、利用者が指定したファイルの更新。復元用JSONLと共有用JSONLを混同しない |
+| AIからの検索 | `mcp/server.mjs`、`mcp/library.ts` | 通信の受け付けと検索処理。開発時の `mcp/library.js` はTypeScriptを読むための入口。配布時は `scripts/build-mcp.mjs` が変換済みコードを同じ場所に置く |
+
+## デモ動画と表紙を作り直す
+
+通常のビルドには、同梱のMP4と表紙をそのまま使えます。映像の内容を変える場合だけ、Python 3.10以上、WebP対応のPillow、libx264対応のFFmpegを用意してください。外部の画像や動画は読み込みません。
+
+```sh
+python3 scripts/make-demo-video.py --preview
+python3 scripts/make-demo-video.py
+```
+
+1行目は `test-results/truefav-sunset-preview.png` を作るだけです。仕上がりを見てから2行目を実行すると、`public/instagram-demo.mp4` と、その2秒地点から作った `src/ui/demo-cover.ts` を更新します。表紙のコメントに記録した動画のSHA-256を自動テストで照合します。
+
+動画は本体と単体デモで再生します。表紙はMCPにも入るため、変更したら両方を作り直します。使用する素材を変えた場合は `ASSETS.md` の説明も更新してください。
+
+## 変更を確かめる
+
+`dist`、`dist-*`、`web-dist` と `release` は生成先です。修正は元ファイルに加えます。WindowsとWSLで同じソースを開く場合、依存関係のインストールとビルドは同じOS側で行ってください。
+
+| コマンド | 内容 |
+| --- | --- |
+| `npm run format:check` | 書式を検査。自動でそろえるには `npm run format`。埋め込み画像の `demo-cover.ts` は除外 |
+| `npm run check`、`npm test` | 型検査と自動テスト。検索なら `tests/bookmark.test.ts`、翻訳なら `tests/i18n.test.ts` から確認 |
+| `npm run build:web` | 各ブラウザ向け拡張とWeb版を生成 |
+| `npm run check:web`、`npm run check:browsers` | Webの処理と拡張の設定・ファイルを検査。下の実ブラウザ試験も別に行う |
+| `npm run prepare:media`、`npm run check:backup` | [大きなJSONLの復元試験](release.md)で破損時の拒否、中断、再試行、再出力の一致を確認 |
+| `npm run prepare:media`、`npm run check:media` | 記事の試験データを用意し、ビルド済みWeb版の画像表示と本文検索を確認 |
+| `npm run check:cloud-files` | ビルド済みWeb版を空のChromeで開き、架空のDrive応答でアップロードと検索情報の再作成を検査する。実アカウントは使わない |
+| `node scripts/browser-drive-pair-check.mjs` | `npm run build:web` の後、PC幅とスマホ幅の独立したブラウザ環境で、同じ模擬Driveを使ってカードが自動表示されるか確認する。手動同期や再読み込みをせずに待つ |
+| `node scripts/browser-drive-pair-check.mjs --concurrent` | 同じリンクの同時初回登録を再現する。画面上は1件でも模擬Drive上のカードJSONが重複すれば終了コード1を返す |
+| `node scripts/browser-drive-pair-check.mjs --recovery` | 通常版を独立した2画面で開く。模擬Driveの保存後に応答が届かなくても自動同期が再開し、同じメモを二度送らず両端末に反映されるか確認する |
+| `node scripts/browser-drive-pair-check.mjs --restart` | 通信断の後で送信側のブラウザを終了し、同じ試験用プロファイルで再起動する。同期再開前のカードと同期待ちの版、再開後の転送回数と両端末の内容を確認する |
+| `npm run check:pages` | スマホの試験ページを模擬Driveにつなぎ、送信前後の切断、再取得、タイムアウト、メモの復元、2台からの同時保存を検査する |
+| `node scripts/check-concurrent-originals.mjs` | 2つの独立した保存処理で模擬Driveへの原本の同時保存を調べる。重複や再試行の失敗を検出すると終了コード1を返す。[端末間の予約と検査条件](cloud-adapters.md#複数の端末で初めて保存するとき)を参照 |
+| `npm run check:files` | ビルド済みChrome拡張を一時プロファイルに読み込み、通信を遮断してファイルカードを検査する。実サービスを使う試験は[配布前の確認手順](release.md#ファイルカードと原本の確認)で分けて扱う |
+| `node scripts/browser-media-export-check.mjs` | 添付2枚、表紙、画像ごとの共有許可を編集して再読み込みし、JSONとCSVで照合 |
+| `npm run check:welcome`、`npm run check:performance` | ビルド後の初回画面と[大きな一覧の動作](performance.md)を別々に確認 |
+| `npm run check:codex` | MCPのZIPをインストール済みのCodexで検索。準備と[共有範囲の確認](data-review.md)は[配布手順](release.md)を参照 |
+| `npm run build:mcp`、`npm run check:mcp` | MCPのZIPとnpmパッケージの中身、起動と通信を検査 |
+| `npm run verify` | 書式検査、自動テスト、ビルド、Web・拡張・MCPの検査をまとめて実行 |
+| `python3 scripts/package.py` | 本体ZIP、ソースZIP、単体デモ、SHA-256一覧を生成。`--check` を付けると再検査のみ |
+
+### Windows上で実際のブラウザを使う
+
+以下はPowerShellでの例です。いずれもプロジェクトの起点で実行します。テストは一時プロファイルを使い、SNSやクラウドの応答はテスト用に置き換えます。ブラウザの実行ファイルを指定するときは、普段のプロファイルのパスを渡す必要はありません。
+
+```powershell
+$env:TRUEFAV_CHROME = 'C:\Program Files\Google\Chrome\Application\chrome.exe'
+$env:TRUEFAV_BUILD = 'dist'
+node scripts/browser-check.mjs
+node scripts/browser-bookmark-check.mjs
+node scripts/browser-media-export-check.mjs
+node scripts/browser-author-check.mjs
+node scripts/browser-social-check.mjs
+node scripts/browser-link-check.mjs
+node scripts/browser-sync-check.mjs
+node scripts/browser-recovery-check.mjs
+node scripts/browser-mcp-check.mjs
+```
+
+- 最初の `browser-check.mjs` はChrome用の認証設定も照合します。Edge・Braveでは `TRUEFAV_CHROME` を各実行ファイル、`TRUEFAV_BUILD` を `dist-chromium` に変え、ブックマーク、投稿者、SNS、リンク確認、同期の5本を実行します。
+- FirefoxのWeb版と一時読み込み拡張は `node scripts/browser-firefox-check.mjs` で検査します。標準のインストール先と異なる場合は `TRUEFAV_FIREFOX` に実行ファイルを指定します。
+- 配布用ZIPの復元試験は `node scripts/browser-continuity-check.mjs "現行版の展開先" "旧版の展開先"` を実行します。旧版は省略できます。[配布前の確認と復元試験](release.md)に手順をまとめています。

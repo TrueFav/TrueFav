@@ -1,0 +1,122 @@
+import { currentLanguage, uiText } from '../lib/i18n';
+import { button, el, icon, sampleLink } from './elements';
+
+interface EmptyLibraryOptions {
+  web: boolean;
+  loadFailed: boolean;
+  trashCount: number;
+  addBookmark(): void;
+  openTrash(): void;
+  openSettings(tab: 'social' | 'data'): void;
+}
+
+export function emptyLibrary(options: EmptyLibraryOptions) {
+  const { web, loadFailed, trashCount, addBookmark, openTrash, openSettings } = options;
+  const empty = el('div', 'empty-state');
+  const actions = el('div', 'empty-actions');
+
+  // 読み込み失敗を初回起動と区別し、再試行と別に保存された復元履歴へ案内する。
+  if (loadFailed) {
+    actions.append(
+      button(uiText('再読み込み', 'Reload'), 'button primary', () => location.reload(), 'refresh'),
+      button(uiText('データ管理を開く', 'Open data management'), 'button secondary', () =>
+        openSettings('data'),
+      ),
+    );
+    empty.append(
+      el('h2', '', uiText('ライブラリを読み込めませんでした', 'Couldn’t open your library')),
+      el(
+        'p',
+        '',
+        uiText('ページを再読み込みして、もう一度お試しください。', 'Reload the page and try again.'),
+      ),
+      actions,
+    );
+    return empty;
+  }
+
+  // 最後のカードを削除した直後は、元に戻せる場所を先に示す。
+  if (trashCount) {
+    empty.append(
+      el('h2', '', uiText('お気に入り一覧は空です', 'Your library is empty')),
+      el(
+        'p',
+        '',
+        uiText(
+          'ゴミ箱に{0}件あります。完全に削除される前なら復元できます。',
+          'You can still restore items from the trash ({0}) before they are permanently deleted.',
+          trashCount.toLocaleString(currentLanguage()),
+        ),
+      ),
+    );
+    actions.append(button(uiText('ゴミ箱を開く', 'Open trash'), 'button primary', openTrash, 'trash'));
+  } else {
+    const illustration = el('div', 'empty-illustration');
+    illustration.setAttribute('aria-hidden', 'true');
+    illustration.append(icon('heart'), el('span', 'floating-tag', uiText('# 好き', '# Favorite')));
+    empty.append(
+      illustration,
+      el('h2', '', uiText('最初の「好き」を集めよう。', 'Save your first favorite')),
+      el(
+        'p',
+        '',
+        uiText('お気に入りはこのブラウザに保存されます。', 'Your favorites are saved in this browser.'),
+      ),
+      el(
+        'p',
+        '',
+        web
+          ? uiText(
+              'スマホでは共有メニューからもリンクを保存できます。',
+              'On your phone, you can also save links from the share menu.',
+            )
+          : uiText(
+              'ページを右クリックして「このページをTrueFavに保存」も使えます。',
+              'You can also right-click a page and choose “Save this page to TrueFav”.',
+            ),
+      ),
+    );
+  }
+
+  actions.append(
+    button(
+      uiText('URLを貼り付ける', 'Paste a URL'),
+      trashCount ? 'button secondary' : 'button primary',
+      addBookmark,
+      'plus',
+    ),
+  );
+  if (!web && !trashCount) {
+    actions.append(
+      button(
+        uiText('SNS連携を設定', 'Set up social sites'),
+        'button secondary',
+        () => openSettings('social'),
+        'link',
+      ),
+    );
+  }
+  actions.append(
+    button(
+      uiText('バックアップを取り込む', 'Import backup'),
+      'button secondary',
+      () => {
+        openSettings('data');
+        // データ管理には複数の設定が並ぶ。ファイルを選ぶ操作は利用者に任せる。
+        document.querySelector<HTMLInputElement>('dialog[open] .upload-area input')?.focus();
+      },
+      'upload',
+    ),
+  );
+  empty.append(actions);
+
+  if (!trashCount) {
+    const demo = el('div', 'empty-demo');
+    demo.append(
+      sampleLink(),
+      el('small', '', uiText('デモでの変更は保存されません。', 'Changes in the demo won’t be saved.')),
+    );
+    empty.append(demo);
+  }
+  return empty;
+}

@@ -1,0 +1,1175 @@
+import 'fake-indexeddb/auto';
+import { indexedDB as memory } from 'fake-indexeddb';
+import { test, type TestContext } from 'node:test';
+import assert from 'node:assert/strict';
+import RemoteStorage from 'remotestoragejs';
+import { installDrivePagination } from '../src/lib/drive-pagination';
+import { installDriveFolderFix } from '../src/lib/drive-folders';
+import { installDrivePutFix } from '../src/lib/drive-upload';
+import { installDropboxPutFix } from '../src/lib/dropbox-compat';
+import { cloudFileAccess, startSync, syncNow, disconnectStorage, type SyncState } from '../src/lib/sync';
+import type { CloudCredentials } from '../src/lib/cloud-auth';
+import {
+  saveBookmark,
+  removePosts,
+  savePost,
+  updateMemo,
+  updateTags,
+  listRecords,
+  listPending,
+  listArticleIndexes,
+  readArticleBodies,
+  articleSnapshot,
+  getMeta,
+  setMeta,
+} from '../src/lib/repository';
+import { syncArticles } from '../src/lib/article-sync';
+import { searchArticles, unpack } from '../src/lib/article-search';
+import { attached } from './image-fixture';
+import { gunzipSync } from 'node:zlib';
+import configured from '../truefav.config.json';
+import type { Favorite, Post } from '../src/lib/types';
+
+async function ready(rs: RemoteStorage) {
+  await new Promise<void>((resolve) => rs.on('ready', () => resolve()));
+}
+
+async function createBackend(provider: 'googledrive' | 'dropbox') {
+  const rs = new RemoteStorage({
+    cache: true,
+    changeEvents: { local: false, window: false, remote: true, conflict: true },
+  });
+  rs.stopSync();
+  await ready(rs);
+  rs.setBackend(provider);
+  rs.setApiKeys({ [provider]: 'fixture-public-key' });
+  assert.equal(
+    rs.remote,
+    provider === 'googledrive' ? rs.googledrive : rs.dropbox,
+    'the actual provider adapter must replace WireClient',
+  );
+  if (provider === 'googledrive') {
+    installDrivePagination(rs.googledrive);
+    installDriveFolderFix(rs.googledrive);
+    installDrivePutFix(rs.googledrive);
+  } else installDropboxPutFix(rs.dropbox);
+  await rs.remote.configure({ token: 'fixture-token', userAddress: 'alice@example.test' });
+  rs.stopSync();
+  return rs;
+}
+
+async function dispose(rs: RemoteStorage) {
+  const done = new Promise<void>((resolve) => rs.on('disconnected', () => resolve()));
+  rs.setApiKeys({ googledrive: '', dropbox: '' });
+  rs.disconnect();
+  await done;
+  await ready(rs);
+  rs.stopSync();
+  (rs.local as { closeDB?: () => void })?.closeDB?.();
+}
+
+const documentA = { id: '123', text: 'クラウドに保存', tags: ['旅行'] };
+const documentB = { ...documentA, tags: ['読書'] };
+const postPath = '/truefav/posts/123.json';
+
+async function checkArticles(rs: RemoteStorage, provider: string) {
+  const draft = { url: 'https://sample.example/' + provider, title: provider, text: '概要' };
+  const body = '見つけたお店の記録。'.repeat(300);
+  const page = await saveBookmark(draft, 'capture', { text: body, truncated: false });
+  const path = '/truefav/articles/' + page.id + '.json';
+  const sync = () => syncArticles(rs.remote, provider, [page], () => {});
+  try {
+    await sync();
+    const first = await rs.remote.get(path);
+    assert.equal(first.statusCode, 200);
+    const value = typeof first.body === 'string' ? JSON.parse(first.body) : first.body;
+    assert.equal(gunzipSync(Buffer.from(value.gzip, 'base64')).toString(), body);
+    await saveBookmark(draft, 'capture', { text: '新しい本文', truncated: false });
+    await sync();
+    const latest = await rs.remote.get(path);
+    const record = typeof latest.body === 'string' ? JSON.parse(latest.body) : latest.body;
+    assert.equal(gunzipSync(Buffer.from(record.gzip, 'base64')).toString(), '新しい本文');
+  } finally {
+    await removePosts([page.id]);
+  }
+}
+
+const article = {
+  text: '湖畔の喫茶店で白桃ソーダを頼みました。\n' + '窓際の席から湖を眺めます。'.repeat(100),
+  truncated: false,
+};
+
+// 端末を替えるときは、模擬サーバーだけを残し、試験用のメモリ上のDBを作り直す。
+async function freshLibrary() {
+  assert.equal(indexedDB, memory);
+  await new Promise<void>((resolve, reject) => {
+    const request = memory.deleteDatabase('truefav');
+    request.onsuccess = () => resolve();
+    request.onerror = () => reject(request.error);
+  });
+  assert.deepEqual(await listRecords(), []);
+  assert.equal((await articleSnapshot()).size, 0);
+  assert.equal((await listArticleIndexes()).size, 0);
+}
+
+type ReadCard = (id: string) => Favorite | undefined;
+
+// 各サービスの模擬 API がカードを保存する前と、保存後に応答を返す直前で通信を止める。
+// 復旧時に同じ内容を送り直しても件数は変わらないので、転送した本文と版の数も確認する。
+async function checkInterruptedUploads(
+  context: TestContext,
+  id: string,
+  readUploaded: ReadCard,
+  remoteVersion: () => number,
+  state: () => SyncState,
+) {
+  const serve = globalThis.fetch;
+  const attempts: string[] = [];
+  let cut: 'before' | 'after' | undefined;
+  context.mock.method(globalThis, 'fetch', async (input: RequestInfo | URL, options: RequestInit = {}) => {
+    const url = new URL(String(input));
+    const upload = url.searchParams.has('upload_id') || url.pathname === '/2/files/upload';
+    if (!upload) return serve(input, options);
+    const body = JSON.parse(String(options.body));
+    assert.equal(body.id, id);
+    attempts.push(body.memo);
+    if (cut === 'before') throw new TypeError('offline before upload');
+    const result = await serve(input, options);
+    if (cut === 'after') throw new TypeError('lost upload response');
+    return result;
+  });
+
+  const start = remoteVersion();
+  async function interrupt(memo: string, stage: 'before' | 'after') {
+    const last = state().lastSynced;
+    await updateMemo(id, memo);
+    cut = stage;
+    try {
+      await assert.rejects(syncNow());
+    } finally {
+      cut = undefined;
+    }
+    assert.equal(state().status, 'error');
+    assert.equal(state().lastSynced, last);
+    assert.equal((await listPending()).find((row) => row.id === id)?.memo, memo);
+  }
+
+  await interrupt('送信前に切断', 'before');
+  assert.equal(remoteVersion(), start);
+  await updateMemo(id, 'オフラインで追記');
+  await syncNow();
+  assert.equal(readUploaded(id)?.memo, 'オフラインで追記');
+  assert.equal(remoteVersion(), start + 1);
+  assert.deepEqual(attempts, ['送信前に切断', 'オフラインで追記']);
+
+  await interrupt('応答だけ喪失', 'after');
+  assert.equal(readUploaded(id)?.memo, '応答だけ喪失');
+  await syncNow();
+  assert.equal(state().status, 'connected');
+  assert.equal(attempts.length, 3);
+  assert.equal(remoteVersion(), start + 2);
+  assert.deepEqual(await listPending(), []);
+
+  await interrupt('応答喪失後に再編集', 'after');
+  await updateMemo(id, '復旧前に追記');
+  await syncNow();
+  assert.equal(state().pendingMemoCount, 0);
+  assert.equal(readUploaded(id)?.memo, '復旧前に追記');
+  assert.equal(remoteVersion(), start + 4);
+  assert.deepEqual(attempts.slice(3), ['応答喪失後に再編集', '復旧前に追記']);
+  assert.deepEqual(await listPending(), []);
+}
+
+async function checkRestoredDevice(
+  provider: 'googledrive' | 'dropbox',
+  readUploaded: ReadCard,
+  remoteVersion: () => number,
+  beforeLogin: number,
+) {
+  const records = await listRecords();
+  assert.equal(records.length, 2);
+  assert.deepEqual(records.find((item) => item.kind === 'post')?.tags, ['remote']);
+  const page = records.find((item) => item.kind === 'bookmark');
+  assert.ok(page);
+  assert.equal(page.url, 'https://cafe.example/' + provider);
+  assert.equal(page.title, '喫茶店の記録');
+  assert.equal(page.text, '訪問時の概要');
+  assert.equal(page.memo, '拡張で書いたメモ');
+  assert.deepEqual(page.tags, ['旅行', '喫茶店']);
+  assert.deepEqual(page.attachments, attached());
+
+  // 本文の復元に加え、新端末で作った索引だけで本文中の語を検索できることを確かめる。
+  const [body] = await readArticleBodies([page.id]);
+  assert.ok(body);
+  assert.equal(await unpack(body), article.text);
+  const hits = await searchArticles(
+    [page],
+    await listArticleIndexes(),
+    '白桃ソーダ',
+    readArticleBodies,
+    new AbortController().signal,
+  );
+  assert.match(hits.get(page.id)?.excerpt ?? '', /白桃ソーダ/);
+
+  await syncNow();
+  assert.equal(remoteVersion(), beforeLogin, '復元や再読み込みで保存先を書き換えない');
+  assert.deepEqual(await listRecords(), records);
+  assert.deepEqual(await listPending(), []);
+
+  // 復元後のメモ修正はカードだけを更新し、本文を送り直さない。
+  await updateMemo(page.id, '別端末のメモ');
+  await syncNow();
+  assert.equal(readUploaded(page.id)?.memo, '別端末のメモ');
+  assert.equal(remoteVersion(), beforeLogin + 1);
+  assert.deepEqual(await listPending(), []);
+}
+
+// 原本の通信中に同期側でトークンが更新されることもある。古い応答と今の拒否を分けて試す。
+async function checkDriveFileRejection(context: TestContext, state: () => SyncState, removed: string[]) {
+  const serve = globalThis.fetch;
+  const access = cloudFileAccess();
+  assert.ok(access);
+  const read = () =>
+    access.read('https://drive.google.com/file/d/example/view', new AbortController().signal);
+  let finish!: (response: Response) => void;
+  const delayed = new Promise<Response>((resolve) => (finish = resolve));
+  let reads = 0;
+  let token = 'renewed-token';
+  context.mock.method(chrome.identity, 'getAuthToken', async ({ scopes }: { scopes: string[] }) => ({
+    token,
+    grantedScopes: scopes,
+  }));
+  context.mock.method(globalThis, 'fetch', async (input: RequestInfo | URL, options: RequestInit = {}) => {
+    if (new URL(String(input)).pathname === '/drive/v3/files/example') {
+      reads++;
+      return reads === 1 ? delayed : new Response(null, { status: 401 });
+    }
+    // 共通の模擬 API は最初のトークンだけを受け付ける。
+    const headers = new Headers(options.headers);
+    if (headers.get('Authorization') === 'Bearer renewed-token')
+      headers.set('Authorization', 'Bearer fixture-token');
+    return serve(input, { ...options, headers });
+  });
+
+  const stale = read();
+  await syncNow();
+  finish(new Response(null, { status: 401 }));
+  await assert.rejects(stale, /接続/);
+  assert.equal(state().status, 'connected');
+  assert.ok(cloudFileAccess());
+
+  const previousSync = state().lastSynced;
+  await assert.rejects(read(), /接続/);
+  assert.equal(state().status, 'error');
+  assert.equal(state().lastSynced, previousSync);
+  assert.equal(cloudFileAccess(), undefined);
+  await assert.rejects(read(), /認証/);
+
+  token = 'fixture-token';
+  await syncNow();
+  assert.deepEqual(removed, ['renewed-token']);
+  assert.equal(state().status, 'connected');
+  assert.ok(cloudFileAccess());
+  assert.equal(reads, 2, '認証が回復しても原本の読み取りは利用者の操作を待つ');
+}
+
+// 有効期限が残っていても、Dropbox 側の許可が取り消されることがある。
+// 開いたままの画面では送信時、再起動時は最初の読み込みで 401 を返す。
+async function checkDropboxRejection(
+  context: TestContext,
+  id: string,
+  readUploaded: ReadCard,
+  remoteVersion: () => number,
+  state: () => SyncState,
+  restart?: () => Promise<void>,
+) {
+  const key = 'truefav:sync-credentials';
+  const before = await getMeta<CloudCredentials>(key);
+  assert.ok(before?.accountId && before.expiresAt && before.expiresAt > Date.now() + 60_000);
+  const version = remoteVersion();
+  const previousSync = state().lastSynced;
+  const serve = globalThis.fetch;
+  const writes: string[] = [];
+  let rejected = false;
+  let refreshes = 0;
+  let prematureTransfers = 0;
+  context.mock.method(globalThis, 'fetch', async (input: RequestInfo | URL, options: RequestInit = {}) => {
+    const { pathname } = new URL(String(input));
+    if (pathname === '/oauth2/token') {
+      refreshes++;
+      // 更新結果が別人のものなら、どのデータ API にも使ってはいけない。
+      if (refreshes === 1)
+        return Response.json({
+          account_id: 'other',
+          access_token: 'wrong-owner',
+          token_type: 'bearer',
+          expires_in: 14_400,
+        });
+      if (refreshes === 2) return Response.json({ error: 'invalid_grant' }, { status: 400 });
+      return serve(input, options);
+    }
+
+    const upload = pathname === '/2/files/upload';
+    if (!rejected && (restart || upload)) {
+      rejected = true;
+      return new Response(null, { status: 401 });
+    }
+    if (rejected && refreshes < 3) {
+      prematureTransfers++;
+      return new Response(null, { status: 403 });
+    }
+    if (upload) writes.push(JSON.parse(String(options.body)).memo);
+    return serve(input, options);
+  });
+
+  await updateMemo(id, '期限前に拒否されたメモ');
+  if (restart) await restart();
+  else await assert.rejects(syncNow(), /認証|接続/);
+  assert.ok(rejected);
+  assert.equal(state().status, 'error');
+  assert.equal(refreshes, 0, '転送中に rs.js が独自にトークンを更新しない');
+
+  await updateMemo(id, '再試行前に追記');
+  await assert.rejects(syncNow(), /アカウント/);
+  await assert.rejects(syncNow(), /認証/);
+  assert.equal(prematureTransfers, 0);
+  assert.equal(state().lastSynced, previousSync);
+  assert.deepEqual(await getMeta(key), before);
+  assert.equal((await listPending()).find((row) => row.id === id)?.memo, '再試行前に追記');
+  assert.equal(remoteVersion(), version);
+
+  await syncNow();
+  assert.equal(refreshes, 3);
+  assert.equal(state().status, 'connected');
+  assert.deepEqual(writes, ['再試行前に追記']);
+  assert.equal(readUploaded(id)?.memo, '再試行前に追記');
+  assert.equal(remoteVersion(), version + 1);
+  assert.deepEqual(await listPending(), []);
+}
+
+// 認証が戻る前にメモを追記する。古い版を先に送った場合も検出できるよう、本文を数える。
+async function checkExpiredSession(
+  context: TestContext,
+  id: string,
+  readUploaded: ReadCard,
+  remoteVersion: () => number,
+  state: () => SyncState,
+  reopen?: (account: CloudCredentials) => Promise<void>,
+) {
+  const key = 'truefav:sync-credentials';
+  const before = await getMeta<CloudCredentials>(key);
+  assert.ok(before?.accountId);
+  const version = remoteVersion();
+  const previousSync = state().lastSynced;
+  const original = readUploaded(id)?.memo;
+  const pendingMemo = async () => (await listPending()).find((row) => row.id === id)?.memo;
+
+  // Chrome の Drive はブラウザが認証を管理する。Web 版と Dropbox は時刻を進めて失効させる。
+  const now = Date.now;
+  const clock = before.expiresAt ? context.mock.method(Date, 'now', () => now() + 86_400_000) : undefined;
+  let blocked = true;
+  if (!reopen && before.provider === 'googledrive') {
+    const token = chrome.identity.getAuthToken;
+    context.mock.method(chrome.identity, 'getAuthToken', async (options: chrome.identity.TokenDetails) => {
+      if (blocked) throw new Error('認証が必要です');
+      return token(options);
+    });
+  }
+
+  const serve = globalThis.fetch;
+  const writes: string[] = [];
+  let rejectedRefreshes = 0;
+  let prematureTransfers = 0;
+  context.mock.method(globalThis, 'fetch', async (input: RequestInfo | URL, options: RequestInit = {}) => {
+    const url = new URL(String(input));
+    if (blocked && url.pathname === '/oauth2/token') {
+      rejectedRefreshes++;
+      return new Response(null, { status: 401 });
+    }
+    if (blocked) {
+      prematureTransfers++;
+      return new Response(null, { status: 403 });
+    }
+    if (url.searchParams.has('upload_id') || url.pathname === '/2/files/upload')
+      writes.push(JSON.parse(String(options.body)).memo);
+    return serve(input, options);
+  });
+
+  await updateMemo(id, '認証切れで同期待ち');
+  await assert.rejects(syncNow(), /認証|接続/);
+  assert.equal(state().status, 'error');
+  assert.equal(state().lastSynced, previousSync);
+  assert.equal(rejectedRefreshes, before.provider === 'dropbox' ? 1 : 0);
+  assert.equal(await pendingMemo(), '認証切れで同期待ち');
+  await updateMemo(id, '再接続前の追記');
+
+  if (reopen) {
+    // サインイン結果が同じメールアドレスでも、元のアカウントを確認できなければ停止する。
+    for (const change of [
+      { address: 'other@example.test' },
+      { accountId: 'other' },
+      { accountId: undefined },
+    ]) {
+      await reopen({ ...before, ...change, token: 'wrong-owner', expiresAt: Date.now() + 3_600_000 });
+      assert.equal(state().status, 'error');
+      assert.deepEqual(await getMeta(key), before);
+      assert.equal(await pendingMemo(), '再接続前の追記');
+    }
+  }
+  assert.equal(prematureTransfers, 0);
+  assert.equal(remoteVersion(), version);
+  assert.equal(readUploaded(id)?.memo, original);
+
+  blocked = false;
+  if (reopen) {
+    clock?.mock.restore();
+    await reopen({ ...before, expiresAt: Date.now() + 3_600_000 });
+  } else await syncNow();
+  assert.equal(state().status, 'connected');
+  assert.equal(readUploaded(id)?.memo, '再接続前の追記');
+  assert.equal(remoteVersion(), version + 1);
+  assert.deepEqual(writes, ['再接続前の追記']);
+  assert.deepEqual(await listPending(), []);
+}
+
+async function runSyncLifecycle(
+  context: TestContext,
+  provider: 'googledrive' | 'dropbox',
+  readUploaded: ReadCard,
+  editRemote: (id: string, value: Post) => void,
+  remoteVersion: () => number,
+  web = false,
+) {
+  await freshLibrary();
+  const beforeLogin = remoteVersion();
+  const original = new Map(
+    ['chrome', 'navigator', 'localStorage', 'location', 'document'].map((key) => [
+      key,
+      Object.getOwnPropertyDescriptor(globalThis, key),
+    ]),
+  );
+  const oldDropboxKey = configured.dropboxAppKey;
+  configured.dropboxAppKey = 'fixture-public-key';
+  const clientId =
+    provider === 'googledrive' ? '123-fixture.apps.googleusercontent.com' : 'fixture-public-key';
+  let lockReleased = false,
+    googleAuthCalls = 0;
+  const removedTokens: string[] = [];
+  const local: Record<string, unknown> = {};
+  Object.defineProperties(local, {
+    getItem: { value: (key: string) => local[key] ?? null },
+    setItem: {
+      value: (key: string, value: string) => {
+        local[key] = String(value);
+      },
+    },
+    removeItem: {
+      value: (key: string) => {
+        delete local[key];
+      },
+    },
+  });
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: local });
+  Object.defineProperty(globalThis, 'navigator', {
+    configurable: true,
+    value: {
+      // rs.js は userAgent がないと IndexedDB の判定で失敗し、メモリだけのキャッシュに戻る。
+      userAgent: 'Chrome',
+      locks: {
+        request: async (_name: string, _options: unknown, callback: () => Promise<void>) => {
+          try {
+            await callback();
+          } finally {
+            lockReleased = true;
+          }
+        },
+      },
+    },
+  });
+  Object.defineProperty(globalThis, 'chrome', {
+    configurable: true,
+    value: {
+      runtime: {
+        id: 'fixture-extension',
+        getManifest: () => ({ oauth2: { client_id: '123-fixture.apps.googleusercontent.com' } }),
+      },
+      identity: {
+        removeCachedAuthToken: async ({ token }: { token: string }) => {
+          removedTokens.push(token);
+        },
+        getAuthToken: async ({ scopes }: { scopes: string[] }) => {
+          googleAuthCalls++;
+          assert.deepEqual(scopes, ['https://www.googleapis.com/auth/drive.file']);
+          return { token: 'fixture-token', grantedScopes: scopes };
+        },
+      },
+    },
+  });
+  if (web) {
+    Object.defineProperty(globalThis, 'chrome', { configurable: true, value: undefined });
+    Object.defineProperty(globalThis, 'location', {
+      configurable: true,
+      value: new URL('https://app.example/truefav/index.html'),
+    });
+    Object.defineProperty(globalThis, 'document', {
+      configurable: true,
+      value: { querySelector: () => ({ content: clientId }) },
+    });
+  }
+  const id = web
+    ? provider === 'googledrive'
+      ? '9912345678901234577'
+      : '9912345678901234578'
+    : provider === 'googledrive'
+      ? '9912345678901234567'
+      : '9912345678901234568';
+  if (provider === 'googledrive')
+    local['remotestorage:googledrive'] = JSON.stringify({ token: 'expired-fixture-token' });
+  const createPost = () =>
+    savePost({
+      kind: 'post',
+      id,
+      text: `${provider} lifecycle`,
+      author: { name: 'Fixture', handle: 'fixture' },
+      url: `https://x.com/fixture/status/${id}`,
+      postedAt: null,
+      media: [],
+      links: [],
+      tags: ['local'],
+      source: 'manual',
+    });
+  let post = web ? undefined : await createPost();
+  if (!web) {
+    const page = await saveBookmark(
+      {
+        url: 'https://cafe.example/' + provider,
+        title: '喫茶店の記録',
+        text: '訪問時の概要',
+        attachments: attached(),
+      },
+      'capture',
+      article,
+    );
+    await updateMemo(page.id, '拡張で書いたメモ');
+    await updateTags([page.id], ['旅行', '喫茶店']);
+  }
+  await setMeta(
+    'truefav:sync-credentials',
+    web
+      ? null
+      : {
+          provider,
+          address: 'alice@example.test',
+          accountId: 'fixture-permission',
+          clientId,
+          token: 'expired-fixture-token',
+          ...(provider === 'dropbox'
+            ? { refreshToken: 'fixture-refresh', expiresAt: Date.now() - 3_600_000 }
+            : {}),
+        },
+  );
+  let state: SyncState = { status: 'standby' };
+  const scope = context.mock.method(RemoteStorage.prototype, 'scope');
+  function receiveState(next: SyncState) {
+    state = next;
+  }
+  let stop = startSync(
+    receiveState,
+    web
+      ? async () => ({
+          provider,
+          address: 'alice@example.test',
+          accountId: 'fixture-permission',
+          clientId,
+          token: 'fixture-token',
+          expiresAt: Date.now() + 3_600_000,
+          ...(provider === 'dropbox' ? { refreshToken: 'fixture-refresh' } : {}),
+        })
+      : undefined,
+  );
+  try {
+    const waitFor = async (condition: () => boolean) => {
+      for (let attempt = 0; attempt < 1000 && !condition(); attempt++) {
+        if (state.status === 'error') throw new Error(JSON.stringify(state));
+        await new Promise((resolve) => setTimeout(resolve, 5));
+      }
+      assert.ok(condition(), JSON.stringify(state));
+    };
+    await waitFor(() => state.status === 'connected');
+    assert.equal(state.provider, provider);
+    assert.equal(
+      (await getMeta<{ token: string }>('truefav:sync-credentials'))?.token,
+      'fixture-token',
+      'refreshed credentials are persisted',
+    );
+    if (provider === 'googledrive') {
+      if (web) assert.equal(googleAuthCalls, 0);
+      else assert.ok(googleAuthCalls > 0, 'Chrome Identity refreshes the session');
+      assert.deepEqual(removedTokens, []);
+    }
+
+    if (web) {
+      await context.test(`${provider} から空の端末にカードと本文を復元し、重複なく再同期する`, async () => {
+        await checkRestoredDevice(provider, readUploaded, remoteVersion, beforeLogin);
+      });
+      post = await createPost();
+      await syncNow();
+    }
+    assert.ok(post);
+    assert.deepEqual(readUploaded(id)?.tags, ['local', 'x.com']);
+    assert.equal(
+      (await listPending()).some((record) => record.id === id),
+      false,
+    );
+
+    if (!web) {
+      await context.test(`${provider} が保存の前後に切断しても、復旧後は未送信の最新版だけを送る`, (t) =>
+        checkInterruptedUploads(t, id, readUploaded, remoteVersion, () => state),
+      );
+    }
+
+    // 端末の保存領域を残して起動し直す。認証画面から戻る場合だけ新しい接続情報を渡す。
+    async function reopen(account?: CloudCredentials) {
+      stop();
+      for (let i = 0; i < 200 && !lockReleased; i++) await new Promise((resolve) => setTimeout(resolve, 5));
+      assert.ok(lockReleased);
+      lockReleased = false;
+      stop = startSync(receiveState, account ? async () => account : undefined);
+      await waitFor(() => state.status === 'connected' || state.status === 'error');
+    }
+    if (provider === 'googledrive' && !web) {
+      await context.test('原本の401は現在のトークンだけを無効にし、次の同期で更新する', (t) =>
+        checkDriveFileRejection(t, () => state, removedTokens),
+      );
+    }
+    if (provider === 'dropbox') {
+      await context.test(
+        `Dropbox が${web ? '再起動時' : '送信中'}に 401 を返したら、同じアカウントの確認後だけ再送する`,
+        (t) =>
+          checkDropboxRejection(t, id, readUploaded, remoteVersion, () => state, web ? reopen : undefined),
+      );
+    }
+    await context.test(
+      `${provider} ${web ? 'Web版' : '拡張版'} で認証失効後も保留した最新メモだけを送る`,
+      (t) => checkExpiredSession(t, id, readUploaded, remoteVersion, () => state, web ? reopen : undefined),
+    );
+
+    // 更新後の認証情報を保存できなかった回は、通信を再開せず次の操作で更新し直す。
+    if (web && provider === 'dropbox') {
+      await context.test('Dropboxの認証更新中に容量不足になった場合、復旧後に保存をやり直す', async (t) => {
+        const key = 'truefav:sync-credentials';
+        const before = await getMeta<{ expiresAt: number }>(key);
+        assert.ok(before?.expiresAt);
+        const previous = state.lastSynced;
+        const now = Date.now;
+        t.mock.method(Date, 'now', () => now() + 3_700_000);
+
+        const put = IDBObjectStore.prototype.put;
+        let rejectSave = true;
+        t.mock.method(
+          IDBObjectStore.prototype,
+          'put',
+          function (this: IDBObjectStore, ...args: Parameters<typeof put>) {
+            if (rejectSave && this.name === 'meta' && args[1] === key) {
+              rejectSave = false;
+              throw new DOMException('空き容量がありません。', 'QuotaExceededError');
+            }
+            return put.apply(this, args);
+          },
+        );
+
+        await assert.rejects(syncNow(), { name: 'QuotaExceededError' });
+        assert.equal(state.status, 'error');
+        assert.equal(state.lastSynced, previous);
+        assert.deepEqual(await getMeta(key), before);
+
+        await syncNow();
+        const after = await getMeta<{ expiresAt: number }>(key);
+        assert.ok(after && after.expiresAt > Date.now());
+        assert.equal(state.status, 'connected');
+      });
+    }
+
+    const incoming = { ...post, tags: ['remote'], updatedAt: '2099-01-01T00:00:00.000Z' };
+    editRemote(id, incoming);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    await syncNow();
+    assert.deepEqual((await listRecords()).find((record) => record.id === id)?.tags, ['remote']);
+    await disconnectStorage();
+    assert.equal(state.status, 'local');
+    assert.equal(await getMeta('truefav:sync-credentials'), null, 'disconnect clears saved credentials');
+    assert.equal(
+      (await listRecords()).some((record) => record.id === id),
+      true,
+    );
+  } finally {
+    // 拡張版は通常の終了、Web版は転送が終わらないまま待ち時間を過ぎる場合を試す。
+    const rs = scope.mock.calls.at(-1)?.result?.storage;
+    let elapsed = 0;
+    if (web && rs?.sync) {
+      Object.assign(rs.sync._running, { '/pending': new Promise(() => {}) });
+    }
+    const clock = web ? context.mock.method(performance, 'now', () => (elapsed += 100_000)) : undefined;
+    stop();
+    for (let attempt = 0; attempt < 200 && !lockReleased; attempt++)
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    clock?.mock.restore();
+    scope.mock.restore();
+    configured.dropboxAppKey = oldDropboxKey;
+    for (const [key, descriptor] of original) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else Reflect.deleteProperty(globalThis, key);
+    }
+    assert.equal(lockReleased, true, 'sync owner releases its lifecycle lock');
+
+    // disconnect() が開き直した最後のDBも閉じないと、次の同期でキャッシュの削除が止まる。
+    if (web) assert.ok(elapsed >= 200_000, '転送の待ち時間を過ぎた');
+    const cache = rs?.local;
+    assert.ok(cache && 'db' in cache && cache.db instanceof IDBDatabase);
+    try {
+      assert.throws(() => cache.db.transaction('nodes'), { name: 'InvalidStateError' });
+    } finally {
+      cache.db.close();
+    }
+  }
+  if (web) await freshLibrary();
+  else await runSyncLifecycle(context, provider, readUploaded, editRemote, remoteVersion, true);
+}
+
+test(
+  'real Google adapter and SyncOwner refresh, upload, pull, reject stale writes, and disconnect',
+  { timeout: 30_000 },
+  async (context) => {
+    const originalFetch = globalThis.fetch;
+    type DriveFile = {
+      id: string;
+      title: string;
+      mimeType: string;
+      etag: string;
+      parents: { id: string }[];
+      appProperties?: Record<string, string>;
+      downloadUrl?: string;
+      value?: unknown;
+      labels: { trashed: boolean };
+    };
+    let counter = 0,
+      version = 0;
+    const files = new Map<string, DriveFile>();
+    const sessions = new Map<string, { metadata: Partial<DriveFile>; existing?: string }>();
+    const seenMethods: string[] = [];
+    globalThis.fetch = async (input, options = {}) => {
+      const url = new URL(String(input)),
+        method = options.method ?? 'GET';
+      const headers = new Headers(options.headers);
+      assert.equal(url.origin, 'https://www.googleapis.com');
+      assert.equal(headers.get('Authorization'), 'Bearer fixture-token');
+      seenMethods.push(`${method} ${url.pathname}`);
+      if (url.pathname === '/drive/v2/about')
+        return Response.json({
+          user: { emailAddress: 'alice@example.test', permissionId: 'fixture-permission' },
+        });
+
+      // 同期処理のv2と作成前の再検索・予約に使うv3で、同じフォルダーとカードを参照する。
+      if (url.pathname === '/drive/v3/files' && method === 'GET') {
+        const query = url.searchParams.get('q') ?? '';
+        const filter =
+          /^trashed = false and '([\w-]+)' in parents and name = '([^']+)'(?: and mimeType = '([^']+)')?$/.exec(
+            query,
+          );
+        assert.ok(filter, query);
+        const [, parent, name, mimeType] = filter;
+        const matches = [...files.values()].filter(
+          (file) =>
+            !file.labels.trashed &&
+            file.parents.some((p) => p.id === parent) &&
+            file.title === name &&
+            (!mimeType || file.mimeType === mimeType),
+        );
+        return Response.json({ files: matches.map(({ id }) => ({ id })) });
+      }
+      if (url.pathname.startsWith('/drive/v3/files/')) {
+        assert.ok(method === 'GET' || method === 'PATCH');
+        const file = files.get(url.pathname.slice('/drive/v3/files/'.length));
+        assert.ok(file);
+        assert.equal(file.mimeType, 'application/vnd.google-apps.folder');
+        const appProperties = (file.appProperties ??= {});
+        if (method === 'PATCH') {
+          const patch = JSON.parse(String(options.body));
+          assert.deepEqual(Object.keys(patch), ['appProperties']);
+          for (const [key, value] of Object.entries(patch.appProperties)) {
+            if (value === null) delete appProperties[key];
+            else {
+              assert.ok(typeof value === 'string');
+              appProperties[key] = value;
+            }
+          }
+        }
+        return Response.json({
+          id: file.id,
+          name: file.title,
+          mimeType: file.mimeType,
+          parents: file.parents.map(({ id }) => id),
+          ownedByMe: true,
+          shared: false,
+          trashed: file.labels.trashed,
+          appProperties,
+        });
+      }
+      if (url.pathname === '/drive/v2/files' && method === 'GET') {
+        const parent = /^'([^']+)' in parents/.exec(url.searchParams.get('q') ?? '')?.[1];
+        assert.ok(parent, 'folder listing uses a parent query');
+        if (parent === 'root') assert.match(url.searchParams.get('q')!, /title = 'remotestorage'/);
+        if (files.get(parent)?.title === 'remotestorage')
+          assert.match(url.searchParams.get('q')!, /title = 'truefav'/);
+        return Response.json({
+          items: [...files.values()].filter((file) => file.parents.some((p) => p.id === parent)),
+        });
+      }
+      if (url.pathname === '/drive/v2/files' && method === 'POST') {
+        const metadata = JSON.parse(String(options.body));
+        const id = `folder-${++counter}`;
+        const file: DriveFile = { ...metadata, id, etag: `"${++version}"`, labels: { trashed: false } };
+        files.set(id, file);
+        return Response.json(file);
+      }
+      if (url.pathname.startsWith('/upload/drive/v2/files') && !url.searchParams.has('upload_id')) {
+        const existing = url.pathname.replace('/upload/drive/v2/files', '').replace(/^\//, '') || undefined;
+        assert.equal(method, existing ? 'PUT' : 'POST');
+        assert.equal(headers.get('X-Upload-Content-Type'), 'application/json');
+        if (existing && headers.has('If-Match') && headers.get('If-Match') !== files.get(existing)?.etag)
+          return new Response(null, { status: 412 });
+        const key = `session-${++counter}`;
+        sessions.set(key, { metadata: JSON.parse(String(options.body)), existing });
+        return new Response(null, {
+          status: 200,
+          headers: {
+            Location: `https://www.googleapis.com${url.pathname}?uploadType=resumable&upload_id=${key}`,
+          },
+        });
+      }
+      if (url.pathname.startsWith('/upload/drive/v2/files') && url.searchParams.has('upload_id')) {
+        assert.equal(method, 'PUT');
+        assert.equal(headers.get('Content-Type'), 'application/json');
+        const key = url.searchParams.get('upload_id')!;
+        const session = sessions.get(key)!;
+        sessions.delete(key);
+        assert.ok(session);
+        const id = session.existing ?? `file-${++counter}`;
+        const file: DriveFile = {
+          ...files.get(id),
+          ...session.metadata,
+          id,
+          etag: `"${++version}"`,
+          labels: { trashed: false },
+          downloadUrl: `https://www.googleapis.com/fixture-download/${id}`,
+          value: JSON.parse(String(options.body)),
+        } as DriveFile;
+        files.set(id, file);
+        return Response.json(file);
+      }
+      if (url.pathname.startsWith('/drive/v2/files/')) {
+        const file = files.get(url.pathname.split('/').pop()!);
+        return file ? Response.json(file) : new Response(null, { status: 404 });
+      }
+      if (url.pathname.startsWith('/fixture-download/')) {
+        const file = files.get(url.pathname.split('/').pop()!);
+        return file ? Response.json(file.value) : new Response(null, { status: 404 });
+      }
+      throw new Error(`Unexpected Drive fixture request: ${method} ${url}`);
+    };
+    let rs: RemoteStorage | undefined;
+    try {
+      rs = await createBackend('googledrive');
+      const first = await rs.remote.put(
+        postPath,
+        documentA as unknown as XMLHttpRequestBodyInit,
+        'application/json',
+        { ifNoneMatch: '*' },
+      );
+      assert.equal(first.statusCode, 200);
+      assert.ok(first.revision);
+      assert.deepEqual((await rs.remote.get(postPath)).body, documentA);
+      const listing = await rs.remote.get('/truefav/posts/');
+      assert.ok((listing.body as Record<string, unknown>)['123.json']);
+      const changed = await rs.remote.put(
+        postPath,
+        documentB as unknown as XMLHttpRequestBodyInit,
+        'application/json',
+        { ifMatch: first.revision },
+      );
+      assert.equal(changed.statusCode, 200);
+      assert.notEqual(changed.revision, first.revision);
+      assert.deepEqual((await rs.remote.get(postPath)).body, documentB);
+      const stale = await rs.remote.put(
+        postPath,
+        documentA as unknown as XMLHttpRequestBodyInit,
+        'application/json',
+        { ifMatch: first.revision },
+      );
+      assert.equal(stale.statusCode, 412);
+      assert.deepEqual(
+        (await rs.remote.get(postPath)).body,
+        documentB,
+        'stale writer cannot overwrite the latest revision',
+      );
+      assert.equal(
+        [...files.values()].filter((file) => file.mimeType === 'application/vnd.google-apps.folder').length,
+        3,
+      );
+      assert.ok(seenMethods.some((method) => method.startsWith('POST /upload/')));
+      await checkArticles(rs, 'googledrive');
+      const folderIds = () =>
+        [...files.values()]
+          .filter((file) => file.mimeType === 'application/vnd.google-apps.folder')
+          .map((file) => [file.title, file.id, file.parents[0].id]);
+      const beforeReconnect = folderIds();
+      assert.deepEqual(beforeReconnect.map(([title]) => title).sort(), [
+        'articles',
+        'posts',
+        'remotestorage',
+        'truefav',
+      ]);
+      await dispose(rs);
+      rs = undefined;
+      for (const [id, file] of files)
+        if (file.mimeType !== 'application/vnd.google-apps.folder') files.delete(id);
+
+      // 記事本文とカードは同名なので、必ず親フォルダーを区別する。
+      const cardFile = (id: string) =>
+        [...files.values()].find(
+          (file) => file.title === `${id}.json` && files.get(file.parents[0].id)?.title === 'posts',
+        );
+      await runSyncLifecycle(
+        context,
+        'googledrive',
+        (id) => cardFile(id)?.value as Favorite | undefined,
+        (id, value) => {
+          const file = cardFile(id)!;
+          file.value = value;
+          file.etag = `"${++version}"`;
+        },
+        () => version,
+      );
+      assert.deepEqual(folderIds(), beforeReconnect, 'reconnect reuses the same accessible folders');
+    } finally {
+      if (rs) await dispose(rs);
+      globalThis.fetch = originalFetch;
+    }
+  },
+);
+
+test(
+  'real Dropbox adapter and SyncOwner refresh, upload, pull, protect races, and disconnect',
+  { timeout: 30_000 },
+  async (context) => {
+    const originalFetch = globalThis.fetch;
+    type Stored = { value: unknown; rev: string };
+    const files = new Map<string, Stored>();
+    let version = 0;
+    let race: 'update' | 'create' | undefined;
+    const uploadModes: string[] = [];
+    let listedFolders = false;
+    const metadata = (path: string, file: Stored) => ({
+      '.tag': 'file',
+      name: path.split('/').pop(),
+      path_display: path,
+      path_lower: path.toLowerCase(),
+      rev: file.rev,
+      server_modified: '2026-10-31T00:00:00Z',
+      size: JSON.stringify(file.value).length,
+    });
+    const missing = () =>
+      Response.json(
+        { error_summary: 'path/not_found/', error: { '.tag': 'path', path: { '.tag': 'not_found' } } },
+        { status: 409 },
+      );
+    const conflict = () =>
+      Response.json(
+        {
+          error_summary: 'path/conflict/file/',
+          error: {
+            '.tag': 'path',
+            path: {
+              reason: { '.tag': 'conflict', conflict: { '.tag': 'file' } },
+              upload_session_id: 'fixture-upload-session',
+            },
+          },
+        },
+        { status: 409 },
+      );
+    globalThis.fetch = async (input, options = {}) => {
+      const url = new URL(String(input)),
+        headers = new Headers(options.headers);
+      if (url.pathname === '/oauth2/token') {
+        assert.equal(url.origin, 'https://api.dropboxapi.com');
+        const form = new URLSearchParams(String(options.body));
+        assert.equal(form.get('grant_type'), 'refresh_token');
+        assert.equal(form.get('refresh_token'), 'fixture-refresh');
+        assert.equal(form.get('client_id'), 'fixture-public-key');
+        assert.equal(form.has('client_secret'), false);
+        return Response.json({ access_token: 'fixture-token', token_type: 'bearer', expires_in: 14_400 });
+      }
+      assert.equal(headers.get('Authorization'), 'Bearer fixture-token');
+      if (url.pathname === '/2/files/get_metadata') {
+        const { path } = JSON.parse(String(options.body)),
+          file = files.get(path);
+        return file ? Response.json(metadata(path, file)) : missing();
+      }
+      if (url.pathname === '/2/files/upload') {
+        assert.equal(
+          headers.get('Content-Type'),
+          'application/octet-stream',
+          'document uploads must not use the RPC JSON content type',
+        );
+        const args = JSON.parse(headers.get('Dropbox-API-Arg')!);
+        if (race) {
+          files.set(args.path, { value: { winner: race }, rev: `rev-${++version}` });
+          race = undefined;
+        }
+        const file = files.get(args.path),
+          mode = args.mode['.tag'];
+        uploadModes.push(mode);
+        if (mode === 'add' && file) {
+          assert.equal(args.strict_conflict, true);
+          assert.equal(args.autorename, false);
+          return conflict();
+        }
+        if (mode === 'update' && (!file || file.rev !== args.mode.update)) {
+          assert.equal(args.strict_conflict, true);
+          return conflict();
+        }
+        const saved = { value: JSON.parse(String(options.body)), rev: `rev-${++version}` };
+        files.set(args.path, saved);
+        return Response.json(metadata(args.path, saved));
+      }
+      if (url.pathname === '/2/files/download') {
+        const { path } = JSON.parse(headers.get('Dropbox-API-Arg')!),
+          file = files.get(path);
+        if (!file) return missing();
+        return Response.json(file.value, {
+          headers: { 'Dropbox-API-Result': JSON.stringify(metadata(path, file)) },
+        });
+      }
+      if (url.pathname === '/2/files/list_folder') {
+        const { path, recursive } = JSON.parse(String(options.body));
+        const entries = [...files.entries()]
+          .filter(
+            ([name]) =>
+              name.startsWith(`${path}/`) && (recursive || !name.slice(path.length + 1).includes('/')),
+          )
+          .map(([name, value]) => metadata(name, value));
+        // Dropbox の再帰一覧には、指定したフォルダー自身と途中のフォルダーも含まれる。
+        // ファイルだけの応答では、これらをカードと誤認しても検出できない。
+        if (recursive && entries.length) {
+          const folders = new Set<string>([path]);
+          for (const file of entries) {
+            let parent = file.path_display.slice(0, file.path_display.lastIndexOf('/'));
+            while (parent.length > path.length) {
+              folders.add(parent);
+              parent = parent.slice(0, parent.lastIndexOf('/'));
+            }
+          }
+
+          const directories = [...folders].map((folder) => ({
+            '.tag': 'folder',
+            name: folder.split('/').pop(),
+            path_display: folder,
+            path_lower: folder.toLowerCase(),
+          }));
+          listedFolders = true;
+          return Response.json({
+            entries: [...directories, ...entries],
+            cursor: 'fixture-cursor',
+            has_more: false,
+          });
+        }
+        return Response.json({ entries, cursor: 'fixture-cursor', has_more: false });
+      }
+      if (url.pathname === '/2/files/list_folder/continue')
+        return Response.json({
+          entries: [...files.entries()].map(([name, value]) => metadata(name, value)),
+          cursor: 'fixture-cursor',
+          has_more: false,
+        });
+      throw new Error(`Unexpected Dropbox fixture request: ${url}`);
+    };
+    let rs: RemoteStorage | undefined;
+    try {
+      rs = await createBackend('dropbox');
+      const first = await rs.remote.put(
+        postPath,
+        documentA as unknown as XMLHttpRequestBodyInit,
+        'application/json',
+        { ifNoneMatch: '*' },
+      );
+      assert.equal(first.statusCode, 200);
+      assert.ok(first.revision);
+      assert.deepEqual((await rs.remote.get(postPath)).body, documentA);
+      assert.ok(((await rs.remote.get('/truefav/posts/')).body as Record<string, unknown>)['123.json']);
+      const updated = await rs.remote.put(
+        postPath,
+        documentB as unknown as XMLHttpRequestBodyInit,
+        'application/json',
+        { ifMatch: first.revision },
+      );
+      assert.equal(updated.statusCode, 200);
+      assert.deepEqual((await rs.remote.get(postPath)).body, documentB);
+      race = 'update';
+      assert.equal(
+        (
+          await rs.remote.put(postPath, documentA as unknown as XMLHttpRequestBodyInit, 'application/json', {
+            ifMatch: updated.revision,
+          })
+        ).statusCode,
+        412,
+      );
+      assert.deepEqual((await rs.remote.get(postPath)).body, { winner: 'update' });
+      const newPath = '/truefav/posts/456.json';
+      race = 'create';
+      assert.equal(
+        (
+          await rs.remote.put(newPath, documentA as unknown as XMLHttpRequestBodyInit, 'application/json', {
+            ifNoneMatch: '*',
+          })
+        ).statusCode,
+        412,
+      );
+      assert.deepEqual((await rs.remote.get(newPath)).body, { winner: 'create' });
+      assert.deepEqual(uploadModes, ['add', 'update', 'update', 'add']);
+      const unconditionalPath = '/truefav/posts/789.json';
+      assert.equal(
+        (
+          await rs.remote.put(
+            unconditionalPath,
+            documentA as unknown as XMLHttpRequestBodyInit,
+            'application/json',
+            {},
+          )
+        ).statusCode,
+        200,
+      );
+      assert.equal(uploadModes.at(-1), 'overwrite');
+      await checkArticles(rs, 'dropbox');
+      assert.deepEqual((await rs.remote.get(unconditionalPath)).body, documentA);
+      await dispose(rs);
+      rs = undefined;
+      // The earlier direct tests store minimal documents, not complete TrueFav posts.
+      // Remove only that fixture data before the application-level synchronization.
+      files.clear();
+      listedFolders = false;
+      await runSyncLifecycle(
+        context,
+        'dropbox',
+        (id) => files.get(`/remotestorage/truefav/posts/${id}.json`)?.value as Favorite | undefined,
+        (id, value) => {
+          files.set(`/remotestorage/truefav/posts/${id}.json`, { value, rev: `rev-${++version}` });
+        },
+        () => version,
+      );
+      assert.ok(listedFolders, '復元時にフォルダーを含む一覧を読み込んだ');
+    } finally {
+      if (rs) await dispose(rs);
+      globalThis.fetch = originalFetch;
+    }
+  },
+);

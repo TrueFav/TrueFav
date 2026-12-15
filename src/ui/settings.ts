@@ -1,0 +1,357 @@
+import { articles } from '../integrations/articles';
+import { automations } from '../integrations/automation';
+import { uiText } from '../lib/i18n';
+import { addDomainTags, clearArticleIndex, setRevisitSite } from '../lib/client';
+import { withDomainTag } from '../lib/domain-tags';
+import { recoveryControls } from './backup-panel';
+import { action, clearPanelUpdates, dialog, toast } from './dialogs';
+import { button, el, sampleLink } from './elements';
+import { isDemo, library, sampleBodies, web, type LibraryView } from './library-state';
+import { mcpControls } from './mcp-panel';
+import { languageSelector, policyLinks } from './preferences';
+import { socialSettings, switchRow, webSharing } from './social-panel';
+import { createStoragePanel } from './storage-panel';
+import { backupControls } from './transfer-panel';
+
+export type SettingsTab = 'general' | 'social' | 'storage' | 'data';
+
+export function showSettings(view: LibraryView, tab: SettingsTab) {
+  const { refresh, render, renderGrid } = view;
+  const modal = dialog(
+    uiText('TrueFavの設定', 'TrueFav settings'),
+    uiText('保存のしかたを、あなたに合わせて。', 'Choose how to save and organize your favorites.'),
+  );
+  modal.box.classList.add('settings-dialog');
+
+  const showStorage = createStoragePanel(modal.box, () => renderTab('storage'));
+
+  const tabs = el('div', 'settings-tabs');
+  tabs.setAttribute('role', 'tablist');
+  const panel = el('div', 'settings-panel');
+
+  function renderTab(active: typeof tab) {
+    // 前のタブに届く同期やバックアップの通知を外してから、表示を入れ替える。
+    clearPanelUpdates();
+    tabs.replaceChildren();
+    panel.replaceChildren();
+
+    (
+      [
+        ['general', uiText('使いかた', 'General'), 'heart'],
+        ['social', web ? uiText('共有と保存', 'Sharing') : uiText('SNS連携', 'Social sites'), 'link'],
+        ['storage', uiText('保存先と同期', 'Storage & sync'), 'cloud'],
+        ['data', uiText('データ管理', 'Data'), 'download'],
+      ] as const
+    ).forEach(([id, label, name]) => {
+      const btn = button(label, `settings-tab${active === id ? ' active' : ''}`, () => renderTab(id), name);
+      btn.setAttribute('role', 'tab');
+      btn.setAttribute('aria-selected', String(active === id));
+      btn.id = `settings-tab-${id}`;
+      btn.setAttribute('aria-controls', 'settings-panel');
+      btn.tabIndex = active === id ? 0 : -1;
+
+      btn.addEventListener('keydown', (event) => {
+        if (['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(event.key)) {
+          event.preventDefault();
+          const options: (typeof tab)[] = ['general', 'social', 'storage', 'data'];
+          const nextIndex =
+            event.key === 'Home'
+              ? 0
+              : event.key === 'End'
+                ? options.length - 1
+                : (options.indexOf(active) + (event.key === 'ArrowRight' ? 1 : options.length - 1)) %
+                  options.length;
+
+          // タブを作り直した後のボタンにキーボードのフォーカスを移す。
+          renderTab(options[nextIndex]);
+          document.getElementById(`settings-tab-${options[nextIndex]}`)?.focus();
+        }
+      });
+      tabs.append(btn);
+    });
+
+    panel.id = 'settings-panel';
+    panel.setAttribute('role', 'tabpanel');
+    panel.setAttribute('aria-labelledby', `settings-tab-${active}`);
+
+    if (isDemo)
+      panel.append(
+        el(
+          'div',
+          'notice',
+          uiText(
+            'デモ表示中です。変更は保存されず、ストレージへの接続も行いません。',
+            'Demo mode. Changes are temporary and storage connections are disabled.',
+          ),
+        ),
+      );
+
+    switch (active) {
+      case 'general':
+        showGeneral();
+        break;
+      case 'social':
+        web ? webSharing(panel) : socialSettings(panel);
+        break;
+      case 'storage':
+        showStorage(panel);
+        break;
+      case 'data':
+        showData();
+        break;
+    }
+  }
+
+  function showGeneral() {
+    panel.append(languageSelector());
+    if (!isDemo) panel.append(sampleLink());
+
+    panel.append(
+      switchRow(
+        uiText('保存元サイトを自動で記録', 'Record source sites'),
+        uiText(
+          '新しく保存したURLのドメイン名で絞り込めます。保存元サイトはマイタグやその候補には表示されません。',
+          'Filter new items by domain. Sources stay separate from personal tags and suggestions.',
+        ),
+        'domainTags',
+      ),
+    );
+
+    // withDomainTag は追加できない場合に元の配列を返す。変更があるカードだけを数える。
+    const missing = library.posts.filter((p) => withDomainTag(p.url, p.tags) !== p.tags);
+    if (missing.length)
+      panel.append(
+        button(
+          uiText('保存済みの', 'Also add to ') +
+            missing.length.toLocaleString() +
+            uiText('件にも追加', ' saved items'),
+          'button secondary small domain-backfill',
+          () => {
+            const confirm = dialog(
+              uiText('保存済みの項目にドメイン名を追加しますか？', 'Add domains to existing items?'),
+              uiText(
+                '手動で外した保存元サイトも再び付きます。マイタグと保存日は変わりません。同期中はほかの端末にも反映されます。',
+                'This adds back sources you removed. Personal tags and save dates stay the same. Changes will sync if connected.',
+              ),
+            );
+
+            const apply = button(
+              uiText('追加する', 'Add'),
+              'button primary',
+              () =>
+                void action(async () => {
+                  apply.disabled = true;
+                  try {
+                    let count = missing.length;
+                    if (isDemo) {
+                      library.posts = library.posts.map((p) => ({
+                        ...p,
+                        tags: withDomainTag(p.url, p.tags),
+                      }));
+                      render();
+                    } else {
+                      count = await addDomainTags();
+                      await refresh();
+                    }
+
+                    confirm.close();
+                    toast(count.toLocaleString() + uiText('件にドメイン名を追加しました', ' items updated'));
+                  } finally {
+                    apply.disabled = false;
+                  }
+                }),
+            );
+
+            confirm.footer.append(
+              button(uiText('キャンセル', 'Cancel'), 'button secondary', confirm.close),
+              apply,
+            );
+          },
+        ),
+      );
+
+    // Web版では、拡張で取得した本文の利用方法を案内する。
+    if (web && articles.search) {
+      panel.append(
+        el(
+          'p',
+          'panel-description',
+          uiText(
+            'このブラウザに保存します。Chrome拡張で取り込んだ記事本文は、同じ保存先と同期するか、JSONLを取り込むと検索できます。',
+            'Saved in this browser. Sync or import a JSONL backup to search articles captured by the extension.',
+          ),
+        ),
+      );
+    } else if (!web && articles.capture)
+      panel.append(
+        switchRow(
+          uiText('記事の保存時に本文も取得する', 'Save searchable article text'),
+          !articles.search
+            ? uiText(
+                '記事ごとに最大5万字を取り込みます。オフにすると再訪時の更新も止まります。取得済みの本文は同期されます。',
+                'Capture up to 50,000 characters per article. Turning this off also stops automatic updates. Saved text still syncs.',
+              )
+            : uiText(
+                '記事ごとに最大5万字を取り込みます。オフにすると再訪時の更新も止まります。取得済みの本文の検索と同期は続きます。',
+                'Capture up to 50,000 characters per article. Turning this off also stops automatic updates. Previously captured articles remain searchable and synced.',
+              ),
+          'indexArticles',
+        ),
+      );
+
+    // 再訪の処理を外した版でも、以前のサイトごとの設定を解除できる。
+    if (!isDemo && !web && (articles.capture || library.revisitSites.length)) {
+      const sites = el('div', 'revisit-sites');
+      sites.append(
+        el('strong', '', uiText('記事を開いたときに本文を更新', 'Update articles when reopened')),
+        el(
+          'p',
+          'field-hint',
+          !articles.capture
+            ? uiText(
+                'この版では再訪時に更新しません。以前の設定はここで解除できます。',
+                'This build skips updates on revisit. Remove previous site settings here.',
+              )
+            : uiText(
+                'カードの鉛筆ボタンからサイトごとに設定できます。保存したURLと一致するときだけ確認します。',
+                'Set this per site using the pencil on a card. Only exact URL matches are checked.',
+              ),
+        ),
+      );
+
+      for (const site of library.revisitSites) {
+        const row = el('div', 'revisit-site');
+        row.append(
+          el('span', '', site),
+          button(
+            uiText('停止', 'Stop'),
+            'button secondary small',
+            () =>
+              void action(async () => {
+                await setRevisitSite(site, false);
+                library.revisitSites = library.revisitSites.filter((s) => s !== site);
+                row.remove();
+                toast(
+                  uiText('このサイトの自動更新を停止しました', 'Automatic updates stopped for this site'),
+                );
+              }),
+          ),
+        );
+        sites.append(row);
+      }
+      panel.append(sites);
+    }
+
+    panel.append(
+      button(
+        web
+          ? uiText('共有からの保存方法を見る', 'Learn how to share links')
+          : uiText('SNSの連携を設定する', 'Set up social sites'),
+        'button secondary small',
+        () => renderTab('social'),
+        'link',
+      ),
+    );
+    panel.append(policyLinks());
+  }
+
+  function showSavedArticles() {
+    const bytes = [...library.indexes.values()].reduce((total, entry) => total + entry.bytes, 0);
+    const size =
+      bytes < 1024 * 1024 ? Math.ceil(bytes / 1024) + ' KB' : (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+
+    panel.append(
+      el(
+        'h3',
+        'panel-title',
+        articles.search ? uiText('記事の全文検索', 'Full-text search') : uiText('記事本文', 'Article text'),
+      ),
+      el(
+        'p',
+        'panel-description',
+        uiText('この端末の本文と索引は', 'Articles indexed locally: ') +
+          library.indexes.size.toLocaleString() +
+          uiText('件、約', ' · About ') +
+          size +
+          uiText(
+            'です。本文は同期とJSONLバックアップの対象です。索引は端末ごとに作成します。',
+            '. Article text is synced and included in JSONL backups. Indexes are built on each device.',
+          ),
+      ),
+    );
+
+    // 本文だけを消してカードとメモは残す。同期先からも消えるため、実行前に確認する。
+    if (library.indexes.size)
+      panel.append(
+        button(
+          uiText('検索用の本文をすべて削除', 'Remove all article text'),
+          'button danger-quiet small',
+          () => {
+            const confirm = dialog(
+              uiText('検索用の本文をすべて削除しますか？', 'Remove all searchable article text?'),
+              (isDemo
+                ? ''
+                : uiText(
+                    'この端末にある本文の削除は、同期先とほかの端末にも反映されます。',
+                    'This also removes article text from cloud storage and other devices. ',
+                  )) +
+                (!articles.capture || web
+                  ? uiText(
+                      'ブックマーク、概要、タグ、メモとゴミ箱内の本文は残ります。',
+                      'Bookmarks, summaries, tags, notes and article text in the trash remain.',
+                    )
+                  : uiText(
+                      'ブックマーク、概要、タグ、メモとゴミ箱内の本文は残ります。本文を再取得するには各ページを開いて再保存してください。',
+                      'Bookmarks, summaries, tags, notes and article text in the trash remain. Save the original pages again to recapture their text.',
+                    )),
+            );
+
+            confirm.footer.append(
+              button(uiText('キャンセル', 'Cancel'), 'button secondary', confirm.close),
+              button(
+                uiText('本文を削除する', 'Remove text'),
+                'button danger',
+                () =>
+                  void action(async () => {
+                    if (isDemo) {
+                      for (const p of library.posts) {
+                        library.indexes.delete(p.id);
+                        sampleBodies.delete(p.id);
+                      }
+                      renderGrid();
+                    } else {
+                      await clearArticleIndex();
+                      await refresh();
+                    }
+
+                    confirm.close();
+                    toast(uiText('検索用の本文を削除しました', 'Article text removed'));
+                  }),
+                'trash',
+              ),
+            );
+          },
+          'trash',
+        ),
+      );
+
+    panel.append(el('hr', 'section-divider'));
+  }
+
+  function showData() {
+    // 取得や検索を外しても、保存済みの本文は確認・削除できる。
+    if (articles.search || articles.capture || library.indexes.size) showSavedArticles();
+    if (!isDemo) {
+      recoveryControls(panel, view, automations.backups);
+      mcpControls(panel, automations.mcp);
+    }
+    backupControls(panel, view);
+  }
+
+  renderTab(tab);
+  modal.body.append(tabs, panel);
+  modal.footer.append(
+    el('span', 'version-label', 'TrueFav · Preview'),
+    button(uiText('閉じる', 'Close'), 'button secondary', modal.close),
+  );
+}
