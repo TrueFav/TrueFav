@@ -1,3 +1,5 @@
+import { UserError, userErrorMessage } from './user-error';
+import { watchSyncTab, type OtherTabStatus } from './sync-tabs';
 import { webext } from './extension';
 import { uiText } from './i18n';
 import RemoteStorage from 'remotestoragejs';
@@ -37,6 +39,7 @@ export { parseStorageInfo, requireHttps } from '../integrations/cloud/remotestor
 
 export interface SyncState {
   status: 'local' | 'connecting' | 'syncing' | 'connected' | 'error' | 'standby';
+  otherTab?: OtherTabStatus;
   address?: string;
   provider?: CloudProvider;
   message?: string;
@@ -60,9 +63,13 @@ let owner: SyncOwner | undefined;
 let lockAbort: AbortController | undefined;
 let releaseLock: (() => void) | undefined;
 let session = 0;
+let tabs: ReturnType<typeof watchSyncTab> | undefined;
 
 function publish(next: SyncState) {
   state = { ...next };
+  if (owner && !owner.stopped && next.status !== 'standby') {
+    tabs?.announce(next.status === 'connected' && next.pendingMemoCount ? 'review' : next.status);
+  }
   for (const listener of listeners) listener({ ...state });
 }
 
@@ -71,9 +78,10 @@ function extensionAvailable(): boolean {
 }
 
 function errorMessage(error: unknown): string {
-  return error instanceof Error
-    ? error.message
-    : uiText('同期できませんでした。接続状態を確認してください。', 'Sync failed. Check your connection.');
+  return userErrorMessage(
+    error,
+    uiText('同期できませんでした。接続状態を確認してください。', 'Sync failed. Check your connection.'),
+  );
 }
 
 // 再認証の結果を端末に保存する前に、未送信のカードを同じ相手に送れるか確かめる。
@@ -86,7 +94,7 @@ function requireSameStorage(current: Credentials | undefined, next: Credentials)
     if (sameCloudAccount(current, next.address, next.accountId)) return;
   }
 
-  throw new Error(
+  throw new UserError(
     uiText(
       '別の保存先に接続するには、先に現在の接続を解除してください。',
       'Disconnect the current storage before changing providers.',
@@ -99,7 +107,7 @@ function samePost(remote: Favorite | undefined, local: Favorite): boolean {
 }
 
 function expiredSession() {
-  return new Error(
+  return new UserError(
     uiText(
       'ストレージの認証が切れました。もう一度接続してください。',
       'Session expired. Reconnect to storage.',
@@ -189,7 +197,7 @@ class SyncOwner {
   }
 
   private alive() {
-    if (this.stopped) throw new Error(uiText('同期画面を閉じました。', 'Sync window closed.'));
+    if (this.stopped) throw new UserError(uiText('同期画面を閉じました。', 'Sync window closed.'));
   }
 
   // 期限前でも、保存先が認証を拒否したら残りの転送を止める。
@@ -298,7 +306,7 @@ class SyncOwner {
         if ((error as { name?: string })?.name === 'Unauthorized') this.authInvalid = true;
         this.lastError = this.authInvalid
           ? expiredSession()
-          : new Error(
+          : new UserError(
               uiText(
                 'ストレージと通信できませんでした。通信状態を確認して再試行してください。',
                 'Check your storage connection and try again.',
@@ -334,7 +342,7 @@ class SyncOwner {
       const timer = setTimeout(() => {
         rs.removeEventListener(name, handler);
         reject(
-          new Error(
+          new UserError(
             uiText(
               '同期の準備が時間切れになりました。ほかの管理画面を閉じて再試行してください。',
               'Sync startup timed out. Close other library tabs and retry.',
@@ -362,7 +370,7 @@ class SyncOwner {
       const limit = performance.now() + CYCLE_TIMEOUT;
       while (Object.keys(rs.sync?._running ?? {}).length) {
         if (performance.now() >= limit)
-          throw new Error(
+          throw new UserError(
             uiText(
               '前の同期が終了していません。少し待ってから再試行してください。',
               'The previous sync is still running. Wait a moment and try again.',
@@ -456,7 +464,7 @@ class SyncOwner {
           (result as { completed?: boolean })?.completed
             ? undefined
             : (this.lastError ??
-                new Error(
+                new UserError(
                   uiText(
                     '同期が完了しませんでした。通信状態を確認して再試行してください。',
                     'Sync incomplete. Check your connection and try again.',
@@ -468,7 +476,7 @@ class SyncOwner {
         () =>
           finish(
             this.lastError ??
-              new Error(
+              new UserError(
                 uiText(
                   '同期が時間切れになりました。データはこの端末に残っています。',
                   'Sync timed out. Your data is still on this device.',
@@ -491,7 +499,7 @@ class SyncOwner {
           )
             finish();
         })
-        .catch((error) => finish(new Error(errorMessage(error))));
+        .catch((error) => finish(new UserError(errorMessage(error))));
     });
     this.checkTransfer();
   }
@@ -524,17 +532,16 @@ class SyncOwner {
 
   private async readRemotePost(filename: string): Promise<Favorite> {
     if (!/^(?:\d{1,30}|web-[a-f0-9]{64})\.json$/.test(filename)) {
-      throw new Error(uiText('保存先のファイル名が正しくありません。', 'Invalid remote filename.'));
+      throw new UserError(
+        uiText('保存先のカードを確認できませんでした。', 'Couldn’t verify the saved card.'),
+      );
     }
 
     const value = await this.client!.getObject('posts/' + filename, 0);
     const post = normalizePost(value);
     if (filename !== `${post.id}.json`) {
-      throw new Error(
-        uiText(
-          'ストレージ内の投稿IDとファイル名が一致しません。',
-          'Remote post ID and filename don’t match.',
-        ),
+      throw new UserError(
+        uiText('保存先のカードを確認できませんでした。', 'Couldn’t verify the saved card.'),
       );
     }
 
@@ -582,7 +589,7 @@ class SyncOwner {
     // 再接続中に手動同期が重なっても、同じキャッシュを二度消去しない。
     if (this.reconnecting) return this.reconnecting;
     if (this.changingConnection)
-      throw new Error(
+      throw new UserError(
         uiText('接続の処理中です。完了するまでお待ちください。', 'Wait for the connection to finish.'),
       );
     if (!this.credentials || this.stopped) return;
@@ -593,7 +600,7 @@ class SyncOwner {
     clearTimeout(this.timer);
     this.reconnecting = this.initialize()
       .then(() => {
-        if (state.status === 'error') throw new Error(state.message);
+        if (state.status === 'error') throw new UserError(state.message);
       })
       .finally(() => {
         this.reconnecting = undefined;
@@ -678,7 +685,7 @@ class SyncOwner {
       if (current.every((post) => samePost(remote.get(post.id), post))) return current;
     }
 
-    throw new Error(
+    throw new UserError(
       uiText(
         '別の端末で変更が続いています。少し待って再同期してください。',
         'Another device is still updating. Wait a moment and sync again.',
@@ -713,7 +720,7 @@ class SyncOwner {
     );
     this.checkTransfer();
     if (result.statusCode !== 200) {
-      throw new Error(
+      throw new UserError(
         uiText(
           '保存先で投稿を確認できませんでした。データはこの端末に残っています。',
           'Couldn’t verify the remote post. Local data is safe.',
@@ -723,7 +730,9 @@ class SyncOwner {
 
     const confirmed = normalizePost(typeof result.body === 'string' ? JSON.parse(result.body) : result.body);
     if (confirmed.id !== post.id)
-      throw new Error(uiText('保存先の投稿IDが一致しません。', 'Remote post ID mismatch.'));
+      throw new UserError(
+        uiText('保存先のカードを確認できませんでした。', 'Couldn’t verify the saved card.'),
+      );
 
     remote.set(post.id, confirmed);
     await mergeRemote(confirmed, {
@@ -785,7 +794,7 @@ class SyncOwner {
       current.localMemo !== conflict.localMemo ||
       current.remoteMemo !== conflict.remoteMemo
     ) {
-      throw new Error(
+      throw new UserError(
         uiText(
           'メモの状態が変わりました。もう一度確認してください。',
           'The notes changed. Review them again.',
@@ -841,7 +850,7 @@ class SyncOwner {
 
   async connect(provider: CloudProvider, address = '') {
     if (this.changingConnection)
-      throw new Error(
+      throw new UserError(
         uiText('接続の処理中です。完了するまでお待ちください。', 'Wait for the connection to finish.'),
       );
 
@@ -856,7 +865,7 @@ class SyncOwner {
         (this.credentials.provider !== provider ||
           (provider === 'remotestorage' && this.credentials.address !== address))
       )
-        throw new Error(
+        throw new UserError(
           uiText(
             '別の保存先に接続するには、先に現在の接続を解除してください。',
             'Disconnect the current storage before changing providers.',
@@ -897,7 +906,7 @@ class SyncOwner {
 
   async disconnect() {
     if (this.changingConnection)
-      throw new Error(
+      throw new UserError(
         uiText('接続の処理中です。完了するまでお待ちください。', 'Wait for the connection to finish.'),
       );
 
@@ -967,19 +976,16 @@ function requestSyncOwnership(login?: WebLogin) {
       status: 'error',
       message: uiText(
         'この環境では同期を開始できません。HTTPSで開き、ブラウザを更新してください。',
-        'Sync requires HTTPS and a browser with Web Locks support.',
+        'To sync, open TrueFav over HTTPS and update your browser.',
       ),
     });
     return;
   }
 
   lockAbort = new AbortController();
-  publish({
-    status: 'standby',
-    message: uiText(
-      'ほかの管理画面が同期中の場合、この画面は待機します。',
-      'This tab will wait while another library tab is syncing.',
-    ),
+  publish({ status: 'standby' });
+  tabs = watchSyncTab((otherTab) => {
+    if (generation === session && state.status === 'standby') publish({ status: 'standby', otherTab });
   });
 
   void navigator.locks
@@ -989,6 +995,8 @@ function requestSyncOwnership(login?: WebLogin) {
 
       const current = new SyncOwner();
       owner = current;
+      tabs?.announce('connecting');
+      if (state.otherTab) publish({ status: 'standby' });
       const untilReleased = new Promise<void>((resolve) => {
         releaseLock = resolve;
       });
@@ -1012,6 +1020,8 @@ function requestSyncOwnership(login?: WebLogin) {
 
 function releaseSyncOwnership() {
   ++session;
+  tabs?.close();
+  tabs = undefined;
   if (owner) {
     owner.stopFileTransfers();
     owner.stopped = true;
@@ -1037,11 +1047,11 @@ export function startSync(onChange: (state: SyncState) => void, login?: WebLogin
 
 export async function connectProvider(provider: CloudProvider, address = ''): Promise<void> {
   if (!extensionAvailable() && !isWebApp())
-    throw new Error(
+    throw new UserError(
       uiText('Web版またはChrome拡張で接続してください。', 'Open the web app or Chrome extension to connect.'),
     );
   if (!owner)
-    throw new Error(
+    throw new UserError(
       uiText(
         '同期を担当する管理画面で接続してください。ほかの管理画面を閉じると、この画面が引き継ぎます。',
         'Connect in the tab handling sync or close other library tabs.',
@@ -1053,11 +1063,12 @@ export async function connectProvider(provider: CloudProvider, address = ''): Pr
   const current = owner;
   const granted =
     !extensionAvailable() || (await webext().permissions.request({ origins: [...adapter.origins] }));
-  if (!granted) throw new Error(uiText('保存先へのアクセス許可が必要です。', 'Storage permission required.'));
+  if (!granted)
+    throw new UserError(uiText('保存先へのアクセス許可が必要です。', 'Storage permission required.'));
 
   // 許可を求める画面を開いている間に担当が変わっていないか再確認する。
   if (owner !== current || current.stopped)
-    throw new Error(
+    throw new UserError(
       uiText(
         '同期を担当する画面が変わりました。もう一度操作してください。',
         'The active sync tab changed. Try again.',
@@ -1077,7 +1088,7 @@ export async function connectStorage(address: string): Promise<void> {
 
 export async function disconnectStorage(): Promise<void> {
   if (!owner)
-    throw new Error(
+    throw new UserError(
       uiText('同期を担当する管理画面で接続を解除してください。', 'Disconnect in the tab handling sync.'),
     );
 
@@ -1094,12 +1105,12 @@ export async function choosePendingMemo(
   choice: 'local' | 'remote',
 ): Promise<void> {
   if (!owner)
-    throw new Error(uiText('同期を担当する管理画面で操作してください。', 'Use the tab handling sync.'));
+    throw new UserError(uiText('同期を担当する管理画面で操作してください。', 'Use the tab handling sync.'));
   await owner.chooseMemo(conflict, choice);
 }
 
 export async function syncNow(): Promise<void> {
   if (!owner)
-    throw new Error(uiText('同期を担当する管理画面で操作してください。', 'Use the tab handling sync.'));
+    throw new UserError(uiText('同期を担当する管理画面で操作してください。', 'Use the tab handling sync.'));
   await owner.retry();
 }

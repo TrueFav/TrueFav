@@ -1,3 +1,4 @@
+import { UserError } from './user-error';
 import { uiText } from './i18n';
 import { safeUrl } from './validation';
 
@@ -23,7 +24,7 @@ export function sharedDraft(hash: string): SharedDraft | undefined {
   const url = check(target);
 
   if (!url || params.getAll('share').length !== 1 || title.length > 2048 || text.length > 100000) {
-    throw new Error(
+    throw new UserError(
       uiText(
         '共有するURLを1件選んでください。HTTPまたはHTTPSのリンクを保存できます。',
         'Share one HTTP or HTTPS link at a time.',

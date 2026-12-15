@@ -1,3 +1,4 @@
+import { UserError } from '../lib/user-error';
 import { webext } from '../lib/extension';
 import { currentLanguage, uiText } from '../lib/i18n';
 import { CapturePopover } from '../content/popover';
@@ -18,7 +19,7 @@ async function start() {
     type: 'GET_MANUAL_DRAFT',
     token: location.hash,
   });
-  if (!draft?.review) throw new Error(uiText('下書きが見つかりません。', 'Draft not found.'));
+  if (!draft?.review) throw new UserError(uiText('下書きが見つかりません。', 'Draft not found.'));
 
   // この画面では利用者が確認したときだけ保存する。即時保存の呼び出しはエラーにする。
   const editor = new CapturePopover({
@@ -28,7 +29,7 @@ async function start() {
       authorHistory(await listLibraryPosts(), query, excludeId, offset),
     confirm: commitReview,
     save: async () => {
-      throw new Error(uiText('保存前に内容を確認してください。', 'Review the item before saving.'));
+      throw new UserError(uiText('保存前に内容を確認してください。', 'Review the item before saving.'));
     },
   });
 

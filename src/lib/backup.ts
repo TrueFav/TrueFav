@@ -1,3 +1,4 @@
+import { UserError } from './user-error';
 import { uiText } from './i18n';
 import { ARTICLE_LIMIT } from './article';
 import { articleDigest, prepareArticle, unpack } from './article-search';
@@ -19,7 +20,7 @@ type Write = (chunk: Blob) => Promise<void>;
 
 const MAX_LINE = 8 * 1024 * 1024;
 const invalid = () =>
-  new Error(
+  new UserError(
     uiText('バックアップが破損しているか、対応していない形式です。', 'Damaged or unsupported backup.'),
   );
 
@@ -220,7 +221,13 @@ async function scan(file: Blob, { progress, commit, indexBody, checkpoint }: Sca
     }
 
     // 出力時と同じ ID の昇順を要求し、重複したカードもここで検出する。
-    const post = normalizePost(row.post);
+    let post: Favorite;
+    try {
+      post = normalizePost(row.post);
+    } catch {
+      // 取り込み元の記録を、利用者が入力中のカードと取り違えないようにする。
+      throw invalid();
+    }
     if (
       post.deletedAt ||
       post.trashedAt ||
@@ -334,7 +341,7 @@ export async function restoreBackup(
     if (!result.imported && !result.restored) throw error;
 
     // すでに確定した分は残るため、再試行に必要な件数を知らせる。
-    throw new Error(
+    throw new UserError(
       uiText('復元が途中で止まりました（追加 ', 'Restore interrupted (added: ') +
         result.imported +
         uiText('件、本文 ', ', articles: ') +

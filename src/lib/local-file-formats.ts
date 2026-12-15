@@ -1,3 +1,4 @@
+import { UserError } from './user-error';
 import { uiText } from './i18n';
 
 // 形式に関係なく、改名されたバックアップも判別する。ファイル名や本文中の単語だけでは除外しない。
@@ -58,7 +59,7 @@ async function trueFavData(file: Blob) {
 
 export async function checkLocalFileFormat(file: Blob) {
   if (await trueFavData(file))
-    throw new Error(
+    throw new UserError(
       uiText(
         'TrueFavのバックアップ・MCP用データ・同期記録はファイルとして追加できません。',
         'TrueFav backups, MCP exports and sync records cannot be added as files.',

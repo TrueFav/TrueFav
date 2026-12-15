@@ -225,15 +225,15 @@ export function createLinkChecks(options: FeatureContext): LibraryFeature {
   function badge(item: LibraryCard) {
     const result = results.get(item.id);
     if (result?.verdict !== 'broken') return;
-    return control(label('broken') + ' · HTTP ' + result.code, () => open(item), 'link-flag');
+    return control(label('broken'), () => open(item), 'link-flag');
   }
 
   function open(single?: LibraryCard) {
     const { box, body, footer, close } = options.dialog(
       title(),
       uiText(
-        '保存したURLにCookieなしで接続します。404・410は候補として表示し、自動削除しません。',
-        'Checks contact saved URLs without cookies. HTTP 404 and 410 are flagged. Nothing is deleted.',
+        'Cookieを送らずにリンクを確認します。ページが見つからなくても、カードは残ります。',
+        'Links are checked without sending cookies. Missing pages are flagged. Your cards are kept.',
       ),
     );
     box.classList.add('link-dialog');
@@ -267,8 +267,8 @@ export function createLinkChecks(options: FeatureContext): LibraryFeature {
     auto.append(
       weekly,
       uiText(
-        'このサイトを週1回確認（ライブラリを開いている間、クエリのないHTTPSのみ）',
-        'Check this site weekly while the library is open. HTTPS without query strings only.',
+        'ライブラリを開いている間に、このサイトを週1回確認する',
+        'Check this site weekly while the library is open.',
       ),
     );
 
@@ -316,12 +316,23 @@ export function createLinkChecks(options: FeatureContext): LibraryFeature {
         'p',
         '',
         uiText(
-          'ログイン要求・転送・通信エラーは判定不能です。IPアドレス、ローカル名、手動保存専用のSNSなどは対象外です。結果はこの端末だけに保存します。',
-          'Login prompts, redirects and connection errors are inconclusive. IP addresses, local names and manual-only social sites are excluded. Results stay on this device.',
+          'ログインや転送、通信エラーで確認できない場合があります。IPアドレスや端末名のリンク、手動保存専用のSNSなどは対象外です。結果はこの端末だけに保存します。',
+          'Sign-in prompts, redirects and connection errors can prevent a check. IP addresses, local names and manual-only social sites are excluded. Results stay on this device.',
         ),
       ),
     );
-    if (!extension) hint.open = true;
+    if (extension) {
+      hint.append(
+        element(
+          'p',
+          '',
+          uiText(
+            '定期確認はHTTPSのリンクが対象です。検索条件などが付いたリンクやクラウドの共有リンクは除きます。',
+            'Weekly checks cover HTTPS links only. Links with search parameters and cloud sharing links are skipped.',
+          ),
+        ),
+      );
+    } else hint.open = true;
 
     body.append(scope, auto, summary, message, meter, list, hint);
     if (!extension)
@@ -330,8 +341,8 @@ export function createLinkChecks(options: FeatureContext): LibraryFeature {
           'p',
           'link-web',
           uiText(
-            'Web版では相手先がブラウザからの読み取りを許可していないと判定できません。',
-            'The web app can only read responses from sites that allow cross-origin access.',
+            'サイトの設定によっては、Web版でリンクを確認できません。',
+            'Some sites block link checks from the web app.',
           ),
         ),
       );
@@ -457,11 +468,7 @@ export function createLinkChecks(options: FeatureContext): LibraryFeature {
         dest.title = item.url;
         text.append(dest, element('small', '', item.url));
 
-        const detail = element(
-          'div',
-          'link-result ' + state(item),
-          label(state(item)) + (result?.code ? ' · ' + result.code : ''),
-        );
+        const detail = element('div', 'link-result ' + state(item), label(state(item)));
         if (result) {
           detail.append(
             element(

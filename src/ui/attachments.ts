@@ -1,5 +1,6 @@
 import { canvasWebP } from '../lib/canvas-webp';
 import { uiText } from '../lib/i18n';
+import { UserError, userErrorMessage } from '../lib/user-error';
 import {
   imageSrc,
   MAX_AVATAR_BYTES,
@@ -14,10 +15,15 @@ import {
 } from '../lib/attachments';
 
 const formats = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif', 'image/bmp'];
-const formatError = uiText(
-  '読み込める画像ファイルを選んでください（JPEG、PNG、WebP、GIF、AVIF、BMP）。',
-  'Choose a supported image (JPEG, PNG or WebP).',
-);
+
+function formatError() {
+  return new UserError(
+    uiText(
+      '読み込める画像ファイルを選んでください（JPEG、PNG、WebP、GIF、AVIF、BMP）。',
+      'Choose a readable image file (JPEG, PNG, WebP, GIF, AVIF or BMP).',
+    ),
+  );
+}
 
 export async function prepareImage(file: File): Promise<AttachedImage> {
   const image = await convertImage(file, 'attachment');
@@ -33,18 +39,18 @@ export async function avatarFromFile(file: File): Promise<string> {
 
 // 静止画として描き直し、撮影情報（EXIF）や元のファイル名は保存しない。
 async function convertImage(file: File, purpose: 'attachment' | 'avatar'): Promise<AttachedImage> {
-  if (!formats.includes(file.type)) throw new Error(formatError);
+  if (!formats.includes(file.type)) throw formatError();
   if (file.size > 20 * 1024 * 1024)
-    throw new Error(uiText('1枚20MB以下のファイルを選んでください。', 'Choose an image up to 20 MB.'));
+    throw new UserError(uiText('1枚20MB以下のファイルを選んでください。', 'Choose an image up to 20 MB.'));
 
   const bitmap = await createImageBitmap(file).catch(() => {
-    throw new Error(formatError);
+    throw formatError();
   });
 
   try {
     const { width, height } = bitmap;
     if (!width || !height || width * height > 50_000_000)
-      throw new Error(
+      throw new UserError(
         uiText('画像が大きすぎます。縮小してお試しください。', 'Image too large. Resize it and try again.'),
       );
 
@@ -87,7 +93,7 @@ async function convertImage(file: File, purpose: 'attachment' | 'avatar'): Promi
       scale *= Math.min(0.9, Math.sqrt(maxBytes / blob.size));
     }
 
-    throw new Error(
+    throw new UserError(
       uiText(
         '画像を圧縮できませんでした。別の画像をお試しください。',
         'Couldn’t compress this image. Try another one.',
@@ -168,8 +174,8 @@ export function attachmentEditor(
     'p',
     'tf-note',
     uiText(
-      'MCP共有は画像ごとに選択できます。画像を有効にしたMCP経由でAIに送信される場合があります。',
-      'Choose which images to share via MCP. Enabled images may be sent to AI tools through an image-enabled MCP server.',
+      'MCPで画像共有を有効にすると、チェックした画像がAIに送られることがあります。',
+      'If image sharing is enabled in MCP, checked images may be sent to AI tools.',
     ),
   );
 
@@ -283,10 +289,10 @@ export function attachmentEditor(
       message.textContent = '';
     } catch (error) {
       message.classList.add('error');
-      message.textContent =
-        error instanceof Error
-          ? error.message
-          : uiText('画像を読み込めませんでした。', 'Couldn’t read the image.');
+      message.textContent = userErrorMessage(
+        error,
+        uiText('画像を読み込めませんでした。', 'Couldn’t read the image.'),
+      );
     } finally {
       busy = save.disabled = list.inert = false;
       render();

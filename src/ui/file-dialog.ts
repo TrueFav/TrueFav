@@ -1,3 +1,4 @@
+import { UserError } from '../lib/user-error';
 import { isAutomaticOutput, saveBookmark, setFileCache, type FileCache } from '../lib/client';
 import { fileLink } from '../lib/file-links';
 import { uiText } from '../lib/i18n';
@@ -17,7 +18,7 @@ async function chooseUpload(fallback: HTMLInputElement, selected: (file: File) =
     const [handle] = await picker.call(window, { multiple: false });
     if (!handle) return;
     if (await isAutomaticOutput(handle))
-      throw new Error(
+      throw new UserError(
         uiText(
           '自動保存先は選べません。別のファイルを選んでください。',
           'This file is an automatic output destination. Choose a different file.',
@@ -32,7 +33,7 @@ async function chooseUpload(fallback: HTMLInputElement, selected: (file: File) =
 function requireCloudLink(url: string) {
   const link = fileLink(url);
   if (!link || link.provider === 'local')
-    throw new Error(
+    throw new UserError(
       uiText(
         'クラウド上の個別ファイルへのHTTPSリンクを指定してください。',
         'Choose an HTTPS link to an individual cloud file.',
@@ -199,7 +200,9 @@ export function addFileDialog(view: LibraryView) {
     async function store(cache?: FileCache) {
       if (sending) {
         if (!file || !cache || !access)
-          throw new Error(uiText('Google Driveにもう一度接続してください。', 'Reconnect to Google Drive.'));
+          throw new UserError(
+            uiText('Google Driveにもう一度接続してください。', 'Reconnect to Google Drive.'),
+          );
         url = await access.upload(file, cache.sha256, signal);
         requireCloudLink(url);
         // アップロードだけ成功した場合はリンクを残す。再試行で再送しない。

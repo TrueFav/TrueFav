@@ -2,6 +2,7 @@ import type RemoteStorage from 'remotestoragejs';
 import type { CloudProvider, getCloudSetup } from '../../lib/cloud-auth';
 import type { Credentials, StorageInfo } from '../../lib/web-auth';
 import { uiText } from '../../lib/i18n';
+import { UserError } from '../../lib/user-error';
 
 // 接続先に固有の動作だけをここで定める。カードの照合、送信確認、同期担当の決定は本体で行う。
 export interface CloudAdapter<Id extends CloudProvider = CloudProvider> {
@@ -29,7 +30,7 @@ export function requireAccount<Id extends CloudProvider>(
 }
 
 export function unknownProvider() {
-  return new Error(
+  return new UserError(
     uiText(
       '保存先を確認できません。接続を解除してもう一度接続してください。',
       'Unknown provider. Disconnect and reconnect.',
@@ -39,7 +40,7 @@ export function unknownProvider() {
 
 export function requireClient(saved: string, configured: string) {
   if (!configured || saved !== configured)
-    throw new Error(
+    throw new UserError(
       uiText(
         '保存先の接続設定が変わりました。接続を解除してもう一度接続してください。',
         'Storage settings changed. Disconnect and reconnect.',
@@ -51,7 +52,7 @@ export const NETWORK_TIMEOUT = 20_000;
 
 export function deadline<T>(promise: Promise<T>, ms: number, message: string): Promise<T> {
   return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error(message)), ms);
+    const timer = setTimeout(() => reject(new UserError(message)), ms);
     promise.then(
       (value) => {
         clearTimeout(timer);

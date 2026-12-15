@@ -1,3 +1,4 @@
+import { UserError } from '../lib/user-error';
 import { clearFileCache, findFileByDigest, loadFileCache, setFileCache, type FileCache } from '../lib/client';
 import { cacheTarget } from '../lib/file-cache';
 import { fileFormat, fileSize } from '../lib/file-card';
@@ -32,7 +33,7 @@ export async function withFile(
   const run = async () => {
     const other = await findFileByDigest(identity.sha256);
     if (other && other.id !== post?.id)
-      throw new Error(
+      throw new UserError(
         other.trashedAt
           ? uiText(
               'このファイルはゴミ箱にあります。先にカードを復元してください。',

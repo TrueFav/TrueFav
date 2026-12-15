@@ -11,11 +11,11 @@ import {
   type PendingMemoConflict,
   type SyncState,
 } from '../lib/sync';
-import { webRedirect } from '../lib/web-auth';
 import { action, panelUpdates, toast } from './dialogs';
 import { button, el, icon } from './elements';
-import { isDemo, library, providerNames, standaloneDemo, web } from './library-state';
+import { isDemo, library, providerNames, web } from './library-state';
 import { policyLinks } from './preferences';
+import { otherTabInfo } from './sync-status';
 
 function unavailableNotice() {
   return el(
@@ -198,6 +198,7 @@ export function createStoragePanel(box: HTMLDialogElement, reloadStorage: () => 
   let selectedProvider = isRegisteredProvider(library.sync.provider)
     ? library.sync.provider
     : providerOptions[0];
+  let userSelected = false;
   let storageAddressDraft =
     !library.sync.provider || library.sync.provider === 'remotestorage' ? library.sync.address || '' : '';
 
@@ -226,7 +227,7 @@ export function createStoragePanel(box: HTMLDialogElement, reloadStorage: () => 
       syncing: uiText('同期しています…', 'Syncing…'),
       connected: uiText('保存先に接続しています', 'Storage connected'),
       error: uiText('接続または同期を確認してください', 'Check your connection or sync'),
-      standby: uiText('別のTrueFavタブが同期を担当しています', 'Another TrueFav tab is syncing'),
+      standby: uiText('接続状態を確認中…', 'Checking connection…'),
     };
     const pending = pendingMemoPanel();
     panel.append(status, pending.element);
@@ -249,9 +250,9 @@ export function createStoragePanel(box: HTMLDialogElement, reloadStorage: () => 
       isRegisteredProvider(provider) && cloudAdapter(provider).available(setup, canLogin);
 
     function availabilityLabel(provider: CloudProvider) {
-      return configured(provider)
-        ? uiText('接続できます', 'Available')
-        : uiText('準備が必要', 'Setup needed');
+      if (!configured(provider)) return uiText('利用できません', 'Unavailable');
+      if (library.sync.otherTab) return uiText('別タブで操作', 'Use first tab');
+      return uiText('接続できます', 'Available');
     }
 
     // 画面表示と送信時に同じ条件を使う。同期中は接続の解除だけを許可する。
@@ -260,17 +261,23 @@ export function createStoragePanel(box: HTMLDialogElement, reloadStorage: () => 
       // 接続先のアドレスだけを記録した旧設定は remoteStorage として扱う。
       const current = status === 'local' ? undefined : (provider ?? (address ? 'remotestorage' : undefined));
       const anotherProvider = !!current && current !== selectedProvider;
+      const connected = current === selectedProvider && (status === 'connected' || status === 'syncing');
 
       const canDisconnect = !isDemo && !submitting && status !== 'standby' && status !== 'connecting';
       const canSync = canDisconnect && status !== 'syncing' && isRegisteredProvider(current);
       const canConnect =
-        canDisconnect && status !== 'syncing' && !anotherProvider && configured(selectedProvider);
-      return { current, anotherProvider, canDisconnect, canSync, canConnect };
+        canDisconnect &&
+        status !== 'syncing' &&
+        !connected &&
+        !anotherProvider &&
+        configured(selectedProvider);
+      return { current, anotherProvider, connected, canDisconnect, canSync, canConnect };
     }
 
     // サービスの選択だけでは接続先を変えない。接続処理はフォームの送信時に始める。
     for (const provider of providerOptions) {
       const btn = button('', 'provider-card', () => {
+        userSelected = true;
         selectedProvider = provider;
         renderProvider();
       });
@@ -336,8 +343,10 @@ export function createStoragePanel(box: HTMLDialogElement, reloadStorage: () => 
     buttons.append(syncBtn, disconnectBtn);
 
     function updateSummary(current?: CloudProvider) {
-      status.classList.toggle('has-error', library.sync.status === 'error');
-      status.replaceChildren(el('strong', '', statusLabels[library.sync.status]));
+      const other = otherTabInfo(library.sync);
+      status.classList.toggle('has-error', library.sync.status === 'error' || !!other?.attention);
+      status.replaceChildren(el('strong', '', other?.label ?? statusLabels[library.sync.status]));
+      if (other) status.append(el('p', '', other.description), el('p', '', other.hint));
       if (current)
         status.append(
           el('p', 'connected-provider', uiText('保存先：{0}', 'Storage: {0}', providerNames[current])),
@@ -378,7 +387,15 @@ export function createStoragePanel(box: HTMLDialogElement, reloadStorage: () => 
     function updateStatus() {
       if (!box.open) return;
 
-      const { current, anotherProvider, canDisconnect, canSync, canConnect } = connectionControls();
+      const { current, anotherProvider, connected, canDisconnect, canSync, canConnect } =
+        connectionControls();
+      // 認証から戻った直後やタブの引き継ぎ後は、接続先があとから判明する。
+      // 利用者がすでに選んだタブや入力中のアドレスは変更しない。
+      if (!userSelected && anotherProvider && isRegisteredProvider(current)) {
+        selectedProvider = current;
+        renderProvider();
+        return;
+      }
       updateSummary(current);
       pending.update();
       updateProviderTabs(current);
@@ -389,8 +406,8 @@ export function createStoragePanel(box: HTMLDialogElement, reloadStorage: () => 
       disconnectBtn.disabled = !canDisconnect;
       if (!providerOptions.length) return;
 
-      switchingNote.hidden = !anotherProvider;
-      switchingNote.textContent = anotherProvider
+      switchingNote.hidden = !anotherProvider || !configured(selectedProvider);
+      switchingNote.textContent = !switchingNote.hidden
         ? uiText(
             '{0}への接続を解除すると、{1}に切り替えられます。',
             'Disconnect {0} before switching to {1}.',
@@ -399,13 +416,15 @@ export function createStoragePanel(box: HTMLDialogElement, reloadStorage: () => 
           )
         : '';
 
+      // 正常に接続できている間は、同じ保存先への接続を求めない。
+      connect.hidden = connected;
       connect.disabled = !canConnect;
       const connecting = submitting || (library.sync.status === 'connecting' && current === selectedProvider);
       const label = connecting
         ? uiText('接続しています…', 'Connecting…')
         : configured(selectedProvider)
           ? uiText('{0}に接続', 'Connect to {0}', providerNames[selectedProvider])
-          : uiText('接続の準備が必要です', 'Setup required');
+          : uiText('利用できません', 'Unavailable');
       connect.replaceChildren(icon('cloud'), el('span', '', label));
     }
 
@@ -421,6 +440,7 @@ export function createStoragePanel(box: HTMLDialogElement, reloadStorage: () => 
       input.required = true;
 
       input.addEventListener('input', () => {
+        userSelected = true;
         storageAddressDraft = input?.value ?? storageAddressDraft;
       });
 
@@ -483,88 +503,6 @@ export function createStoragePanel(box: HTMLDialogElement, reloadStorage: () => 
           ),
         );
         form.append(scopeNote);
-      } else {
-        form.append(
-          el(
-            'p',
-            'field-hint',
-            uiText(
-              'Dropboxは「アプリフォルダ」の範囲で接続する構成です。接続の準備でも、その範囲を選んで登録します。',
-              'Choose App Folder access when registering your Dropbox app.',
-            ),
-          ),
-        );
-      }
-    }
-
-    // 認証後の戻り先はWeb版と拡張版で異なる。単体デモでは登録手順を案内しない。
-    function appendSetupGuide(form: HTMLFormElement) {
-      if (standaloneDemo) return;
-      if (web) {
-        const note =
-          selectedProvider === 'googledrive'
-            ? setup.googleConfigured
-              ? uiText(
-                  'Googleの認証期限が切れたら再接続してください。',
-                  'Reconnect when your Google session expires.',
-                )
-              : uiText('Web用のGoogleクライアントIDが未設定です。', 'Google web client ID is missing.')
-            : setup.dropboxConfigured
-              ? uiText('Dropboxで接続を許可してください。', 'Approve access in Dropbox.')
-              : uiText('Dropboxのアプリキーが未設定です。', 'Dropbox app key is missing.');
-
-        form.append(
-          el(
-            'p',
-            'field-hint web-redirect',
-            note +
-              uiText(' 登録するリダイレクトURIは ', ' Register this redirect URI: ') +
-              webRedirect() +
-              uiText(' です。', ''),
-          ),
-        );
-        return;
-      }
-
-      // 接続用のIDが空でも、Chrome版にはIDを用意するための手順が入っている。
-      const hasGuide = document.documentElement.dataset.setupGuide !== 'false';
-      const canAuthorize = selectedProvider === 'googledrive' ? !!webext()?.identity?.getAuthToken : canLogin;
-      if (!canAuthorize || (!hasGuide && !configured(selectedProvider))) {
-        form.append(unavailableNotice());
-      } else if (
-        selectedProvider === 'dropbox' &&
-        configured(selectedProvider) &&
-        webext()?.identity?.getRedirectURL
-      ) {
-        form.append(
-          el(
-            'p',
-            'field-hint web-redirect',
-            'Dropbox · Redirect URI ' + webext().identity.getRedirectURL('dropbox'),
-          ),
-        );
-      } else if (!configured(selectedProvider)) {
-        const pending = el('div', 'provider-setup-notice');
-        pending.append(
-          el('strong', '', uiText('接続の準備が必要です', 'Setup required')),
-          el(
-            'p',
-            '',
-            uiText(
-              'このTrueFavでは、{0}の接続設定がまだ用意されていません。準備の手順を確認してください。',
-              '{0} is not configured in this build. See the setup instructions.',
-              providerNames[selectedProvider],
-            ),
-          ),
-        );
-
-        const guide = el('a', 'provider-guide-link', uiText('接続の準備を見る', 'Setup guide'));
-        guide.href = (currentLanguage() === 'ja' ? './setup.html#' : './setup-en.html#') + selectedProvider;
-        guide.target = '_blank';
-        guide.rel = 'noopener noreferrer';
-        guide.append(icon('external'));
-        pending.append(guide);
-        form.append(pending);
       }
     }
 
@@ -576,9 +514,21 @@ export function createStoragePanel(box: HTMLDialogElement, reloadStorage: () => 
       const form = el('form', 'connection-form');
       if (selectedProvider === 'remotestorage') {
         appendAddressField(form);
-      } else {
+      } else if (configured(selectedProvider)) {
         appendCloudDetails(form);
-        appendSetupGuide(form);
+      } else {
+        // 認証の設定は配布元が行う。接続できない保存先への切り替えは促さない。
+        form.append(
+          el(
+            'p',
+            'provider-description',
+            uiText(
+              'この版では{0}に接続できません。',
+              '{0} is unavailable in this version.',
+              providerNames[selectedProvider],
+            ),
+          ),
+        );
       }
 
       switchingNote = el('p', 'provider-switch-note');

@@ -2,6 +2,7 @@ import test, { type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { Window } from 'happy-dom';
 import { CapturePopover } from '../src/content/popover';
+import { UserError } from '../src/lib/user-error';
 import type { Annotations, Reviewable } from '../src/lib/types';
 import type { AuthorChoice } from '../src/lib/author-history';
 import { demoPosts } from '../src/ui/demo';
@@ -175,6 +176,7 @@ test('保存確認中は履歴だけを閉じられ、画像の変換中に確�
   done.click();
   assert.deepEqual(writes, []);
   await tick();
+  assert.match(root.querySelector('.tf-author-status')!.textContent!, /画像ファイル/);
   done.click();
   await tick();
   assert.deepEqual(writes, [{ memo: '編集中のメモ' }]);
@@ -248,6 +250,25 @@ test('confirmation mode drops edits on cancel, escape, outside click and replace
   }
 });
 
+test('保存時に拡張機能の内部エラーを表示せず、再試行できる状態で下書きを残す', async (t) => {
+  const { open, write } = editor(
+    t,
+    async () => assert.fail('autosave'),
+    [],
+    async () => {
+      throw new Error('runtime.sendMessage: Extension context invalidated');
+    },
+  );
+  const root = open({ ...tweet, review: { base: null } });
+  write('保存前の内容');
+  const save = root.querySelector<HTMLButtonElement>('.done')!;
+  save.click();
+  await tick();
+  assert.equal(root.querySelector('.status')!.textContent, '保存できませんでした。もう一度お試しください。');
+  assert.equal(root.querySelector<HTMLTextAreaElement>('[name=memo]')!.value, '保存前の内容');
+  assert.equal(save.disabled, false);
+});
+
 test('save requires an explicit click, sends one complete draft, and allows retry after failure', async (t) => {
   const calls: Annotations[] = [];
   const draft = { ...tweet, review: { base: null } };
@@ -258,7 +279,7 @@ test('save requires an explicit click, sends one complete draft, and allows retr
     async (item, changes) => {
       assert.equal(item, draft);
       calls.push(changes);
-      if (calls.length === 1) throw new Error('保存エラー');
+      if (calls.length === 1) throw new UserError('保存エラー');
     },
   );
   const root = open(draft);

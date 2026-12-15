@@ -1,3 +1,4 @@
+import { UserError } from './user-error';
 import { verifyBackup, writeBackup } from './backup';
 import { uiText } from './i18n';
 import { matchesMcpTag, sharedCard } from './mcp-scope';
@@ -92,7 +93,7 @@ export function writeOutsideMcpFile<T>(
         // 照合できた場合だけ書き込む。名前の一致だけでは同じファイルか分からない。
       }
       if (!separate)
-        throw new Error(
+        throw new UserError(
           uiText(
             'MCP用ファイルへの上書きを防ぐため、バックアップを中止しました。別のファイルを選んでください。',
             'Backup canceled to avoid overwriting the MCP file. Choose a different file.',

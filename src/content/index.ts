@@ -1,5 +1,6 @@
 import { webext } from '../lib/extension';
 import { languageKey, setLanguage, uiText } from '../lib/i18n';
+import { UserError } from '../lib/user-error';
 import type {
   Bookmark,
   ExtensionRequest,
@@ -17,8 +18,9 @@ import { CapturePopover } from './popover';
 
 async function request<T>(message: ExtensionRequest): Promise<T> {
   const result = (await webext().runtime.sendMessage(message)) as ExtensionResponse<T> | undefined;
+  // 拡張機能の応答には利用者向けの文面だけが入る。ブラウザ自身が投げた例外とは区別する。
   if (!result?.ok)
-    throw new Error(
+    throw new UserError(
       result && 'error' in result
         ? result.error
         : uiText('TrueFavとの通信に失敗しました', 'Could not reach TrueFav.'),

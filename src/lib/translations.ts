@@ -1,6 +1,11 @@
 // 英語の画面文言をキーに、韓国語、簡体字、繁体字の順に訳文を並べる。
 // 利用者が保存したタイトル、メモ、タグは翻訳しない。
 export const translations: Readonly<Record<string, readonly [string, string, string]>> = {
+  'Couldn’t save. Check the available storage space.': [
+    '저장할 수 없습니다. 여유 공간을 확인하세요.',
+    '无法保存。请检查剩余存储空间。',
+    '無法儲存。請檢查剩餘儲存空間。',
+  ],
   Layout: ['표시 방식', '显示方式', '顯示方式'],
   'Card view': ['카드 보기', '卡片视图', '卡片檢視'],
   'Compact list': ['간단한 목록', '紧凑列表', '精簡列表'],
@@ -395,17 +400,17 @@ export const translations: Readonly<Record<string, readonly [string, string, str
     '正在另一个标签页检查。',
     '正在另一個分頁檢查。',
   ],
-  'Checks contact saved URLs without cookies. HTTP 404 and 410 are flagged. Nothing is deleted.': [
-    '쿠키 없이 저장된 URL에 접속합니다. 404와 410은 후보로 표시하며 자동 삭제하지 않습니다.',
-    '不带Cookie访问已保存的链接。404 和 410 将标为疑似失效，不会自动删除。',
-    '不帶Cookie存取已儲存的連結。404 和 410 將標為可能失效，不會自動刪除。',
+  'Links are checked without sending cookies. Missing pages are flagged. Your cards are kept.': [
+    '쿠키를 보내지 않고 링크를 확인합니다. 페이지를 찾을 수 없으면 표시하고 카드는 그대로 둡니다.',
+    '检查链接时不会发送 Cookie。找不到页面时会标记链接，卡片会保留。',
+    '檢查連結時不會傳送 Cookie。找不到頁面時會標記連結，卡片會保留。',
   ],
   'Check scope': ['확인 범위', '检查范围', '檢查範圍'],
   'Entire library': ['전체 라이브러리', '全部收藏', '全部收藏'],
-  'Check this site weekly while the library is open. HTTPS without query strings only.': [
-    '라이브러리가 열려 있을 때 매주 이 사이트 확인(쿼리 없는 HTTPS만)',
-    '打开收藏库时每周检查此站点（仅限无查询参数的 HTTPS）',
-    '開啟收藏庫時每週檢查此網站（僅限無查詢參數的 HTTPS）',
+  'Check this site weekly while the library is open.': [
+    '라이브러리가 열려 있을 때 매주 이 사이트 확인',
+    '打开收藏库时每周检查此站点一次',
+    '開啟收藏庫時每週檢查此網站一次',
   ],
   'Clear results': ['결과 지우기', '清除结果', '清除結果'],
   'Clear all link results on this device?': [
@@ -418,16 +423,21 @@ export const translations: Readonly<Record<string, readonly [string, string, str
     '检查方式和排除的链接',
     '檢查方式與排除的連結',
   ],
-  'Login prompts, redirects and connection errors are inconclusive. IP addresses, local names and manual-only social sites are excluded. Results stay on this device.':
+  'Sign-in prompts, redirects and connection errors can prevent a check. IP addresses, local names and manual-only social sites are excluded. Results stay on this device.':
     [
       '로그인 요청, 리디렉션, 연결 오류는 판정할 수 없습니다. IP 주소, 로컬 이름, 수동 저장 전용 SNS는 제외됩니다. 결과는 이 기기에만 남습니다.',
       '登录要求、重定向和网络错误均无法判断。排除IP地址、本地名称和仅支持手动保存的社交网站。结果仅保存在此设备。',
       '登入要求、重新導向及網路錯誤均無法判斷。排除IP位址、本機名稱和僅支援手動儲存的社群網站。結果僅儲存在此裝置。',
     ],
-  'The web app can only read responses from sites that allow cross-origin access.': [
-    '웹 앱에서는 교차 출처 접근을 허용하는 사이트만 확인할 수 있습니다.',
-    '网页版只能读取允许跨域访问的站点响应。',
-    '網頁版只能讀取允許跨來源存取的網站回應。',
+  'Weekly checks cover HTTPS links only. Links with search parameters and cloud sharing links are skipped.': [
+    '매주 HTTPS 링크만 확인합니다. 검색 조건이 있는 링크와 클라우드 공유 링크는 제외합니다.',
+    '每周仅检查 HTTPS 链接。带有搜索条件的链接和云端共享链接不在检查范围内。',
+    '每週僅檢查 HTTPS 連結。附有搜尋條件的連結和雲端分享連結不在檢查範圍內。',
+  ],
+  'Some sites block link checks from the web app.': [
+    '일부 사이트는 웹 앱에서 링크를 확인할 수 없습니다.',
+    '部分网站不允许网页版检查链接。',
+    '部分網站不允許網頁版檢查連結。',
   ],
   'Choose a site for weekly checks ({0} enabled).': [
     '사이트를 선택해 매주 확인을 설정하세요(사용 중 {0}개).',
@@ -561,6 +571,46 @@ export const translations: Readonly<Record<string, readonly [string, string, str
   'Connected to {0}': ['{0} 연결됨', '已连接到 {0}', '已連接到 {0}'],
   Connected: ['연결됨', '已连接', '已連接'],
   'Check sync': ['동기화 확인', '查看同步状态', '查看同步狀態'],
+  'Checking connection…': ['연결 확인 중…', '正在检查连接…', '正在檢查連線…'],
+  'Use first tab': ['첫 탭에서 설정', '在首个标签页操作', '在首個分頁操作'],
+  'The first TrueFav tab also syncs changes you save here.': [
+    '이 탭에서 저장한 변경 사항도 먼저 연 TrueFav 탭에서 동기화합니다.',
+    '在此保存的更改也会由最先打开的 TrueFav 标签页同步。',
+    '在這裡儲存的變更也會由最先開啟的 TrueFav 分頁同步。',
+  ],
+  'Connecting in another tab…': ['다른 탭에서 연결 중…', '正在其他标签页连接…', '正在其他分頁連線…'],
+  'Connected in another tab': ['다른 탭에서 연결됨', '已在其他标签页连接', '已在其他分頁連線'],
+  'Check sync in the other tab': [
+    '다른 탭에서 동기화 확인',
+    '请在另一个标签页检查同步',
+    '請在另一個分頁檢查同步',
+  ],
+  'Review notes in the other tab': [
+    '다른 탭에서 메모 확인',
+    '请在另一个标签页查看笔记',
+    '請在另一個分頁查看筆記',
+  ],
+  'This tab is waiting': ['이 탭은 대기 중입니다', '此标签页正在等待', '此分頁正在等候'],
+  'Check sync in the first TrueFav tab.': [
+    '먼저 연 TrueFav 탭에서 동기화 상태를 확인하세요.',
+    '请在最先打开的 TrueFav 标签页检查同步状态。',
+    '請在最先開啟的 TrueFav 分頁檢查同步狀態。',
+  ],
+  'Set up sync in the first TrueFav tab.': [
+    '먼저 연 TrueFav 탭에서 동기화를 설정할 수 있습니다.',
+    '可在最先打开的 TrueFav 标签页设置同步。',
+    '可在最先開啟的 TrueFav 分頁設定同步。',
+  ],
+  'The first TrueFav tab handles sync.': [
+    '먼저 연 TrueFav 탭에서 동기화를 담당합니다.',
+    '最先打开的 TrueFav 标签页负责同步。',
+    '最先開啟的 TrueFav 分頁負責同步。',
+  ],
+  'Close all other TrueFav tabs and this tab will take over automatically.': [
+    '다른 TrueFav 탭을 모두 닫으면 이 탭이 자동으로 이어받습니다.',
+    '关闭其他所有 TrueFav 标签页后，此标签页会自动接管同步。',
+    '關閉其他所有 TrueFav 分頁後，此分頁會自動接手同步。',
+  ],
   'Syncing in another tab': ['다른 탭에서 동기화 중', '正在其他标签页同步', '正在其他分頁同步'],
   'Demo library': ['데모 라이브러리', '示例收藏库', '範例收藏庫'],
   Preview: ['미리보기', '预览', '預覽'],
@@ -978,10 +1028,10 @@ export const translations: Readonly<Record<string, readonly [string, string, str
     '保存视频网址和标题。选择文字后右键即可添加说明。',
     '儲存影片網址和標題。選擇文字後右鍵即可新增說明。',
   ],
-  'Get text, author and date from the public API.': [
-    '공개 API에서 본문, 작성자, 날짜를 가져옵니다.',
-    '通过公开 API 获取正文、作者和日期。',
-    '透過公開 API 取得正文、作者和日期。',
+  'Get the text, author and date from public Bluesky posts.': [
+    'Bluesky 공개 게시물에서 본문, 작성자, 날짜를 가져옵니다.',
+    '从 Bluesky 公开动态中获取正文、作者和日期。',
+    '從 Bluesky 公開貼文中取得內文、作者和日期。',
   ],
   'Get text, author and date from Public and Home notes available without signing in.': [
     '로그인 없이 볼 수 있는 공개 및 홈 노트에서 본문, 작성자, 날짜를 가져옵니다.',
@@ -1079,11 +1129,11 @@ export const translations: Readonly<Record<string, readonly [string, string, str
     '對作者、正文、筆記和標籤的更改會自動儲存。',
   ],
   'Actions that save items': ['저장할 동작', '触发保存的操作', '觸發儲存的操作'],
-  'Choose actions and enable the sites you use. TrueFav may read page or public API data before confirmation. It won’t import past activity.':
+  'Choose actions and enable the sites you use. TrueFav may read the page and public information from the service before you confirm. It won’t import past activity.':
     [
-      '동작을 선택하고 사용할 사이트를 켜세요. 확인 전에 페이지나 공개 API를 읽을 수 있습니다. 과거 활동은 가져오지 않습니다.',
-      '选择操作，启用需要的网站。确认前可能读取页面或公开 API 数据，不会导入过往活动。',
-      '選擇操作，啟用需要的網站。確認前可能讀取頁面或公開 API 資料，不會匯入過往活動。',
+      '동작을 선택하고 사용할 사이트를 켜세요. 확인 전에 페이지와 서비스의 공개 정보를 읽을 수 있습니다. 과거 활동은 가져오지 않습니다.',
+      '请选择操作并启用常用网站。确认保存前，TrueFav 可能会读取页面和服务的公开信息。不会导入历史活动。',
+      '請選擇操作並啟用常用網站。確認儲存前，TrueFav 可能會讀取頁面和服務的公開資訊。不會匯入過去的活動。',
     ],
   'Sites with stricter data collection terms have fewer automatic fields. For example, TrueFav skips author names and post text on Instagram and Reddit. You can fill them in manually.':
     [
@@ -1455,14 +1505,10 @@ export const translations: Readonly<Record<string, readonly [string, string, str
     '无法确认选择，请重新查看笔记。',
     '無法確認選擇，請重新檢查筆記。',
   ],
-  'Another TrueFav tab is syncing': [
-    '다른 TrueFav 탭에서 동기화 중',
-    '另一个 TrueFav 标签页正在同步',
-    '另一個 TrueFav 分頁正在同步',
-  ],
+
   'Cloud storage': ['클라우드 저장소', '云存储', '雲端儲存空間'],
   Available: ['사용 가능', '可用', '可用'],
-  'Setup needed': ['설정 필요', '需要设置', '需要設定'],
+  Unavailable: ['사용 불가', '暂不可用', '暫不可用'],
   'Sync now': ['지금 동기화', '立即同步', '立即同步'],
   'Sync started': ['동기화 시작됨', '已开始同步', '已開始同步'],
   Disconnect: ['연결 해제', '断开连接', '斷開連接'],
@@ -1475,7 +1521,6 @@ export const translations: Readonly<Record<string, readonly [string, string, str
     '切換到 {1} 前請先斷開 {0}。',
   ],
   'Connect to {0}': ['{0} 연결', '连接到 {0}', '連接到 {0}'],
-  'Setup required': ['구성 필요', '需要配置', '需要配置'],
   'remoteStorage address': ['remoteStorage 주소', 'remoteStorage 地址', 'remoteStorage 地址'],
   'you@provider.example': ['you@provider.example', 'you@provider.example', 'you@provider.example'],
   'Providers use different servers, so this extension requests access to all HTTPS sites.': [
@@ -1503,42 +1548,6 @@ export const translations: Readonly<Record<string, readonly [string, string, str
     'TrueFav 只能访问它创建或你明确允许的文件。',
     'TrueFav 只能存取它建立或你明確允許的檔案。',
   ],
-  'Choose App Folder access when registering your Dropbox app.': [
-    'Dropbox 앱 등록 시 App Folder 권한을 선택하세요.',
-    '注册 Dropbox 应用时选择 App Folder 权限。',
-    '注冊 Dropbox 應用程式時選擇 App Folder 權限。',
-  ],
-  'Reconnect when your Google session expires.': [
-    'Google 세션이 만료되면 다시 연결하세요.',
-    'Google 登录过期时请重新连接。',
-    'Google 登入過期時請重新連接。',
-  ],
-  'Google web client ID is missing.': [
-    'Google 웹 클라이언트 ID가 없습니다.',
-    '缺少 Google 网页客户端 ID。',
-    '缺少 Google 網頁用戶端 ID。',
-  ],
-  'Approve access in Dropbox.': [
-    'Dropbox에서 접근을 승인하세요.',
-    '请在 Dropbox 授权。',
-    '請在 Dropbox 授權。',
-  ],
-  'Dropbox app key is missing.': [
-    'Dropbox 앱 키가 없습니다.',
-    '缺少 Dropbox 应用密钥。',
-    '缺少 Dropbox 應用程式密鑰。',
-  ],
-  ' Register this redirect URI: ': [
-    ' 이 리디렉션 URI를 등록하세요: ',
-    ' 请注册此重定向 URI：',
-    ' 請注冊此重新導向 URI：',
-  ],
-  '{0} is not configured in this build. See the setup instructions.': [
-    '이 빌드에는 {0} 설정이 없습니다. 설정 안내를 참조하세요.',
-    '此版本未配置 {0}。请参阅设置指南。',
-    '此版本未配置 {0}。請參閱設定指南。',
-  ],
-  'Setup guide': ['설정 안내', '设置指南', '設定指南'],
   'Sync runs while the library is open. Switching storage also sends your existing library and article text to the new provider.':
     [
       '라이브러리가 열려 있는 동안 동기화합니다. 저장소 변경 시 기존 컬렉션과 본문도 새 저장소로 동기화됩니다.',
@@ -1608,7 +1617,11 @@ export const translations: Readonly<Record<string, readonly [string, string, str
   'Couldn’t save changes': ['변경 사항 저장 실패', '无法保存更改', '無法儲存更改'],
   'Remove tag “{0}”': ['‘{0}’ 태그 삭제', '移除标签「{0}」', '移除標籤「{0}」'],
   'Up to 32 tags allowed': ['태그는 최대 32개입니다', '最多可添加 32 个标签', '最多可新增 32 個標籤'],
-  'Reload the extension.': ['확장 프로그램을 새로고침하세요.', '请重新加载扩展。', '請重新載入擴充功能。'],
+  'Couldn’t save. Copy your edits before reopening the page.': [
+    '저장할 수 없습니다. 입력한 내용을 복사한 후 페이지를 다시 여세요.',
+    '无法保存。请先复制输入的内容，再重新打开页面。',
+    '無法儲存。請先複製輸入的內容，再重新開啟頁面。',
+  ],
   'Couldn’t save. Try again.': [
     '저장하지 못했습니다. 다시 시도하세요.',
     '无法保存，请重试。',
@@ -1716,30 +1729,15 @@ export const translations: Readonly<Record<string, readonly [string, string, str
     '）。请检查可用空间并用同一文件重试。',
     '）。請檢查可用空間并用同一檔案再試一次。',
   ],
-  'Set up Google OAuth to connect to Drive.': [
-    'Drive 연결을 위해 Google OAuth를 설정하세요.',
-    '连接 Drive 前请设置 Google OAuth。',
-    '連接 Drive 前請設定 Google OAuth。',
-  ],
-  'Set up Dropbox to connect.': [
-    'Dropbox를 설정한 후 연결하세요.',
-    '请先设置 Dropbox。',
-    '請先設定 Dropbox。',
+  '{0} is unavailable in this version.': [
+    '이 버전에서는 {0}에 연결할 수 없습니다.',
+    '此版本无法连接到 {0}。',
+    '此版本無法連接到 {0}。',
   ],
   'Open the Chrome extension to connect.': [
     'Chrome 확장 프로그램에서 연결하세요.',
     '请打开 Chrome 扩展进行连接。',
     '請打開 Chrome 擴充功能進行連接。',
-  ],
-  'Couldn’t get {0}. Reconnect and try again.': [
-    '{0} 정보를 가져오지 못했습니다. 다시 연결하세요.',
-    '无法获取{0}。请重新连接后重试。',
-    '無法取得{0}。請重新連接後再試一次。',
-  ],
-  'Couldn’t verify the authorization expiry.': [
-    '인증 만료일을 확인할 수 없습니다.',
-    '无法确认授权有效期。',
-    '無法確認授權有效期。',
   ],
   'Unable to reach storage. Check your connection and try again.': [
     '저장소에 연결할 수 없습니다. 인터넷 연결을 확인하고 다시 시도하세요.',
@@ -1751,18 +1749,6 @@ export const translations: Readonly<Record<string, readonly [string, string, str
     '授权已过期，请重新连接存储空间。',
     '授權已過期，請重新連接儲存空間。',
   ],
-  'Storage request failed ({0}).': [
-    '저장소 요청 실패 ({0}).',
-    '存储请求失败（{0}）。',
-    '儲存請求失敗（{0}）。',
-  ],
-  'Storage response too large.': ['저장소 응답이 너무 큽니다.', '存储服务响应过大。', '儲存服務回應過大。'],
-  'Invalid storage response.': ['저장소 응답이 잘못되었습니다.', '存储服务响应无效。', '儲存服務回應無效。'],
-  'Redirect URI mismatch.': [
-    '리디렉션 URI가 일치하지 않습니다.',
-    '重定向 URI 不匹配。',
-    '重新導向 URI 不匹配。',
-  ],
   'Couldn’t verify authorization. Connect again.': [
     '인증을 확인할 수 없습니다. 다시 연결하세요.',
     '无法验证授权。请重新连接。',
@@ -1773,25 +1759,11 @@ export const translations: Readonly<Record<string, readonly [string, string, str
     'Dropbox 拒绝授权。',
     'Dropbox 拒絕授權。',
   ],
-  'Invalid Dropbox authorization code.': [
-    'Dropbox 인증 코드가 잘못되었습니다.',
-    'Dropbox 授权码无效。',
-    'Dropbox 授權碼無效。',
-  ],
-  'authorization code': ['인증 코드', '授权码', '授權碼'],
-  'Unrecognized Dropbox authorization method.': [
-    '알 수 없는 Dropbox 인증 방식입니다.',
-    '无法识别 Dropbox 授权方式。',
-    '無法識別 Dropbox 授權方式。',
-  ],
   'Missing Dropbox read or write access.': [
     'Dropbox 읽기 또는 쓰기 권한이 없습니다.',
     '缺少 Dropbox 读写权限。',
     '缺少 Dropbox 讀寫權限。',
   ],
-  'access token': ['액세스 토큰', '访问令牌', '存取權杖'],
-  'refresh token': ['갱신 토큰', '刷新令牌', '重新整理權杖'],
-  'account information': ['계정 정보', '账号信息', '帳號資訊'],
   'Dropbox authorization canceled.': [
     'Dropbox 인증이 취소되었습니다.',
     '已取消 Dropbox 授权。',
@@ -1818,18 +1790,16 @@ export const translations: Readonly<Record<string, readonly [string, string, str
     '请重新连接 Google Drive。',
     '請重新連接 Google Drive。',
   ],
-  'Google access token': ['Google 액세스 토큰', 'Google 访问令牌', 'Google 存取權杖'],
   'Revoke previous TrueFav permissions in your Google account and reconnect.': [
     'Google 계정에서 기존 TrueFav 권한을 철회한 후 다시 연결하세요.',
     '请在 Google 账号中撤销 TrueFav 的旧权限，然后重新连接。',
     '請在 Google 帳號中撤銷 TrueFav 的舊權限，然後重新連接。',
   ],
-  'Couldn’t verify per-file access to Google Drive.': [
-    'Google Drive 파일별 권한을 확인할 수 없습니다.',
-    '无法确认 Google Drive 的单文件权限。',
-    '無法確認 Google Drive 的單檔案權限。',
+  'Couldn’t verify Google Drive access. Connect again.': [
+    'Google Drive 접근 권한을 확인할 수 없습니다. 다시 연결하세요.',
+    '无法确认 Google Drive 访问权限。请重新连接。',
+    '無法確認 Google Drive 存取權限。請重新連接。',
   ],
-  'Google account details': ['Google 계정 정보', 'Google 账号信息', 'Google 帳號資訊'],
   'Google account changed. Disconnect before switching accounts.': [
     'Google 계정이 변경되었습니다. 전환 전에 연결을 해제하세요.',
     'Google 账号已更改。切换前请先断开连接。',
@@ -1948,11 +1918,7 @@ export const translations: Readonly<Record<string, readonly [string, string, str
     '此帖子在回收站中。请先恢复。',
     '此貼文在資源回收筒中。請先還原。',
   ],
-  'Bookmark URL and ID don’t match.': [
-    '북마크 URL과 ID가 일치하지 않습니다.',
-    '书签网址与 ID 不匹配。',
-    '書籤網址與 ID 不匹配。',
-  ],
+  'Couldn’t verify the bookmark.': ['북마크를 확인할 수 없습니다.', '无法验证书签。', '無法驗證書籤。'],
   'Already saved. Edit the existing bookmark to change its summary.': [
     '이미 저장되었습니다. 기존 북마크에서 요약을 수정하세요.',
     '已保存。请编辑原书签以更改摘要。',
@@ -2015,7 +1981,6 @@ export const translations: Readonly<Record<string, readonly [string, string, str
     '同步失败。请检查网络连接。',
     '同步失敗。請檢查網路連接。',
   ],
-  'Invalid storage configuration.': ['저장소 설정 오류.', '存储设置无效。', '儲存設定無效。'],
   'Storage must use HTTPS.': [
     '저장소에는 HTTPS가 필요합니다.',
     '存储服务必须使用 HTTPS。',
@@ -2026,30 +1991,17 @@ export const translations: Readonly<Record<string, readonly [string, string, str
     '此地址没有 remoteStorage 账号。',
     '此地址沒有 remoteStorage 帳號。',
   ],
-  'Invalid storage URL.': ['저장소 URL 오류.', '存储网址无效。', '儲存網址無效。'],
-  'Couldn’t verify the remoteStorage version.': [
-    'remoteStorage 버전을 확인할 수 없습니다.',
-    '无法验证 remoteStorage 版本。',
-    '無法驗證 remoteStorage 版本。',
-  ],
   'Use an address like user@example.com.': [
     'user@example.com 형식의 주소를 입력하세요.',
     '请使用 user@example.com 格式的地址。',
     '請使用 user@example.com 格式的地址。',
   ],
-  'Invalid storage address.': ['잘못된 저장소 주소입니다.', '存储地址无效。', '儲存地址無效。'],
+  'Check the storage address.': ['저장소 주소를 확인하세요.', '请检查存储地址。', '請檢查儲存位址。'],
   'Couldn’t discover storage. Check the address and connection.': [
     '저장소를 찾을 수 없습니다. 주소와 연결을 확인하세요.',
     '找不到存储服务。请检查地址和网络。',
     '找不到儲存服務。請檢查地址和網路。',
   ],
-  'Storage discovery failed ({0}).': [
-    '저장소 검색 실패 ({0}).',
-    '查找存储服务失败（{0}）。',
-    '查找儲存服務失敗（{0}）。',
-  ],
-  'Storage profile too large.': ['저장소 프로필이 너무 큽니다.', '存储配置文件过大。', '儲存配置檔案過大。'],
-  'Invalid storage profile.': ['잘못된 저장소 프로필입니다.', '存储配置文件无效。', '儲存配置檔案無效。'],
   'Authorization timed out. Reconnect.': [
     '인증 시간 초과. 다시 연결하세요.',
     '授权超时，请重新连接。',
@@ -2112,17 +2064,17 @@ export const translations: Readonly<Record<string, readonly [string, string, str
     '无法列出远程文件。',
     '無法列出遠程檔案。',
   ],
-  'Invalid remote filename.': ['원격 파일 이름 오류.', '远程文件名无效。', '遠程檔案名無效。'],
+  'Couldn’t verify the saved card.': [
+    '저장된 카드를 확인할 수 없습니다.',
+    '无法验证已保存的卡片。',
+    '無法驗證已儲存的卡片。',
+  ],
   'Couldn’t retrieve the remote post.': [
     '원격 게시물을 가져오지 못했습니다.',
     '无法获取远程帖子。',
     '無法取得遠程貼文。',
   ],
-  'Remote post ID and filename don’t match.': [
-    '원격 게시물 ID와 파일 이름이 일치하지 않습니다.',
-    '远程帖子 ID 与文件名不匹配。',
-    '遠程貼文 ID 與檔案名不匹配。',
-  ],
+
   'Sync verification timed out. Local data is safe.': [
     '동기화 확인 시간 초과. 로컬 데이터는 유지됩니다.',
     '同步验证超时。本地数据仍然保留。',
@@ -2133,7 +2085,7 @@ export const translations: Readonly<Record<string, readonly [string, string, str
     '无法验证远程帖子。本地数据仍然保留。',
     '無法驗證遠程貼文。本機資料仍然保留。',
   ],
-  'Remote post ID mismatch.': ['원격 게시물 ID 불일치.', '远程帖子 ID 不匹配。', '遠程貼文 ID 不匹配。'],
+
   'Article sync timed out. Check your connection and try again.': [
     '글 동기화 시간 초과. 연결을 확인하고 다시 시도하세요.',
     '文章同步超时。请检查网络后重试。',
@@ -2155,16 +2107,12 @@ export const translations: Readonly<Record<string, readonly [string, string, str
     '切换账号前请先断开连接。',
     '切換帳號前請先斷開連接。',
   ],
-  'Sync requires HTTPS and a browser with Web Locks support.': [
-    '동기화하려면 HTTPS와 Web Locks를 지원하는 브라우저가 필요합니다.',
-    '同步需要 HTTPS 和支持 Web Locks 的浏览器。',
-    '同步需要 HTTPS 和支持 Web Locks 的瀏覽器。',
+  'To sync, open TrueFav over HTTPS and update your browser.': [
+    '동기화하려면 HTTPS로 TrueFav를 열고 브라우저를 업데이트하세요.',
+    '请使用 HTTPS 打开 TrueFav 并更新浏览器后再同步。',
+    '請使用 HTTPS 開啟 TrueFav 並更新瀏覽器後再同步。',
   ],
-  'This tab will wait while another library tab is syncing.': [
-    '다른 라이브러리 탭에서 동기화하는 동안 이 탭은 대기합니다.',
-    '其他收藏库标签页同步时，本标签页将等待。',
-    '其他收藏庫分頁同步時，本分頁將等待。',
-  ],
+
   'Open the web app or Chrome extension to connect.': [
     '웹 앱이나 Chrome 확장 프로그램에서 연결하세요.',
     '请打开网页应用或 Chrome 扩展进行连接。',
@@ -2223,18 +2171,14 @@ export const translations: Readonly<Record<string, readonly [string, string, str
     '帖子长度或格式无效。',
     '貼文長度或格式無效。',
   ],
-  'Provide up to 32 tags in an array.': [
-    '태그를 최대 32개까지 배열로 입력하세요.',
-    '请以数组形式提供最多 32 个标签。',
-    '請以陣列形式提供最多 32 個標籤。',
-  ],
+
   'Up to 32 tags per item.': [
     '항목당 최대 32개의 태그를 사용할 수 있습니다.',
     '每项最多 32 个标签。',
     '每項最多 32 個標籤。',
   ],
   'Invalid date or time.': ['날짜 또는 시간 오류.', '日期或时间无效。', '日期或時間無效。'],
-  'Invalid post ID.': ['게시물 ID 오류.', '帖子 ID 无效。', '貼文 ID 無效。'],
+
   'Invalid author.': ['작성자 정보 오류.', '作者信息无效。', '作者資訊無效。'],
   'Invalid author name.': ['작성자 이름 오류.', '作者名无效。', '作者名無效。'],
   'Enter a valid HTTP or HTTPS URL.': [
@@ -2242,8 +2186,12 @@ export const translations: Readonly<Record<string, readonly [string, string, str
     '请输入有效的 HTTP 或 HTTPS 网址。',
     '請輸入有效的 HTTP 或 HTTPS 網址。',
   ],
-  'Invalid deletion marker ID.': ['삭제 기록 ID 오류.', '删除记录 ID 无效。', '刪除記錄 ID 無效。'],
-  'Invalid bookmark ID.': ['북마크 ID 오류.', '书签 ID 无效。', '書籤 ID 無效。'],
+  'Couldn’t verify the deletion record.': [
+    '삭제 기록을 확인할 수 없습니다.',
+    '无法验证删除记录。',
+    '無法驗證刪除紀錄。',
+  ],
+
   'Unsupported data format.': [
     '지원하지 않는 데이터 형식입니다.',
     '不支持此数据格式。',
@@ -2255,26 +2203,20 @@ export const translations: Readonly<Record<string, readonly [string, string, str
     '無法確認授權。請在同一瀏覽器重新連接。',
   ],
   'Storage permission denied.': ['저장소 권한이 거부되었습니다.', '未获得存储权限。', '未獲得儲存權限。'],
-  'Couldn’t obtain an access token.': [
-    '액세스 토큰을 가져오지 못했습니다.',
-    '无法获取访问令牌。',
-    '無法取得存取權杖。',
-  ],
-  'Sync requires HTTPS.': ['동기화에는 HTTPS가 필요합니다.', '同步需要 HTTPS。', '同步需要 HTTPS。'],
-  'Couldn’t verify per-file Drive permission.': [
-    'Drive 파일별 권한을 확인할 수 없습니다.',
-    '无法验证 Drive 单文件权限。',
-    '無法驗證 Drive 單檔案權限。',
+  'Open TrueFav over HTTPS to sync.': [
+    '동기화하려면 HTTPS로 TrueFav를 여세요.',
+    '请通过 HTTPS 打开 TrueFav 进行同步。',
+    '請透過 HTTPS 開啟 TrueFav 進行同步。',
   ],
   'Share one HTTP or HTTPS link at a time.': [
     'HTTP 또는 HTTPS 링크를 한 번에 하나씩 공유하세요.',
     '每次请分享一个 HTTP 或 HTTPS 链接。',
     '每次請分享一個 HTTP 或 HTTPS 連結。',
   ],
-  'Choose a supported image (JPEG, PNG or WebP).': [
-    '지원하는 이미지(JPEG, PNG, WebP)를 선택하세요.',
-    '请选择支持的图片格式（JPEG、PNG 或 WebP）。',
-    '請選擇支持的圖片格式（JPEG、PNG 或 WebP）。',
+  'Choose a readable image file (JPEG, PNG, WebP, GIF, AVIF or BMP).': [
+    '읽을 수 있는 이미지 파일(JPEG, PNG, WebP, GIF, AVIF, BMP)을 선택하세요.',
+    '请选择可读取的图片文件（JPEG、PNG、WebP、GIF、AVIF 或 BMP）。',
+    '請選擇可讀取的圖片檔案（JPEG、PNG、WebP、GIF、AVIF 或 BMP）。',
   ],
   'Choose an image up to 20 MB.': [
     '20MB 이하 이미지를 선택하세요.',
@@ -2299,12 +2241,11 @@ export const translations: Readonly<Record<string, readonly [string, string, str
     '每张最多 20 MB。压缩为静态图片保存。连接后同步图片。',
     '每張最多 20 MB。壓縮為靜態圖片儲存。連接後同步圖片。',
   ],
-  'Choose which images to share via MCP. Enabled images may be sent to AI tools through an image-enabled MCP server.':
-    [
-      'MCP로 공유할 이미지를 선택하세요. 이미지 지원 MCP 서버에서 허용한 이미지를 AI 도구로 보낼 수 있습니다.',
-      '选择通过 MCP 分享的图片。支持图片的 MCP 服务器可能将已启用的图片发送给 AI 工具。',
-      '選擇透過 MCP 分享的圖片。支持圖片的 MCP 伺服器可能將已啟用的圖片發送給 AI 工具。',
-    ],
+  'If image sharing is enabled in MCP, checked images may be sent to AI tools.': [
+    'MCP에서 이미지 공유를 켜면 선택한 이미지가 AI 도구에 전송될 수 있습니다.',
+    '在 MCP 中启用图片分享后，勾选的图片可能会发送给 AI 工具。',
+    '在 MCP 中啟用圖片分享後，勾選的圖片可能會傳送給 AI 工具。',
+  ],
   'Estimated size: ': ['예상 크기: ', '预计大小：', '預計大小：'],
   '✓ Cover': ['✓ 표지', '✓ 封面', '? 封面'],
   'Set as cover': ['표지로 설정', '设为封面', '設為封面'],

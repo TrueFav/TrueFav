@@ -1,3 +1,4 @@
+import { UserError } from './user-error';
 import { fileLink } from './file-links';
 import { uiText } from './i18n';
 import { FILE_INPUT_LIMIT } from './local-file-formats';
@@ -27,7 +28,7 @@ export function cacheTarget(post: Bookmark): string | undefined {
 }
 
 function invalid(): never {
-  throw new Error(uiText('ファイル情報が正しくありません。', 'Invalid file details.'));
+  throw new UserError(uiText('ファイル情報が正しくありません。', 'Invalid file details.'));
 }
 
 function checkThumbnail(blob: Blob) {

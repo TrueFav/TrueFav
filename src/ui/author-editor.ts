@@ -1,4 +1,5 @@
 import { uiText } from '../lib/i18n';
+import { userErrorMessage } from '../lib/user-error';
 import { AUTHOR_PAGE_SIZE, type AuthorChoice } from '../lib/author-history';
 import type { Favorite } from '../lib/types';
 import { avatarFromFile } from './attachments';
@@ -96,10 +97,10 @@ export function authorEditor(
     try {
       value = await avatarFromFile(file);
     } catch (error) {
-      status.textContent =
-        error instanceof Error
-          ? error.message
-          : uiText('画像を読み込めませんでした。', 'Couldn’t read the image.');
+      status.textContent = userErrorMessage(
+        error,
+        uiText('画像を読み込めませんでした。', 'Couldn’t read the image.'),
+      );
     } finally {
       busy = false;
       toolbar.inert = false;

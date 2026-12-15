@@ -1,3 +1,4 @@
+import { UserError } from '../lib/user-error';
 import { articles } from '../integrations/articles';
 import { hasCaptureAdapter } from '../integrations/available';
 import { webext } from '../lib/extension';
@@ -78,8 +79,8 @@ const socialDescriptions: Record<CaptureService, string> = {
     'Save the video URL and title. Select text and right-click to add a description.',
   ),
   bluesky: uiText(
-    '公開APIから投稿の本文、投稿者、投稿日時を取得します。',
-    'Get text, author and date from the public API.',
+    'Blueskyの公開情報から投稿の本文、投稿者、投稿日時を取得します。',
+    'Get the text, author and date from public Bluesky posts.',
   ),
   misskey: uiText(
     '「パブリック」「ホーム」でログインなしに読めるノートの本文、投稿者、投稿日時を取得します。',
@@ -255,8 +256,8 @@ export function socialSettings(panel: HTMLElement) {
       'p',
       'panel-description',
       uiText(
-        '操作を選び、使うサービスの連携をオンにしてください。連携中は保存の確認前にもページや公開APIから入力候補を取得します。過去の一覧は読み込みません。',
-        'Choose actions and enable the sites you use. TrueFav may read page or public API data before confirmation. It won’t import past activity.',
+        '操作を選び、使うサービスの連携をオンにしてください。保存の確認前に、ページやサービスの公開情報から入力候補を取得します。過去の一覧は読み込みません。',
+        'Choose actions and enable the sites you use. TrueFav may read the page and public information from the service before you confirm. It won’t import past activity.',
       ),
     ),
     el(
@@ -454,7 +455,7 @@ export function socialSettings(panel: HTMLElement) {
       void action(async () => {
         const origin = instanceOrigin(host.value, network);
         if (!origin)
-          throw new Error(
+          throw new UserError(
             name + uiText('サーバーのドメイン名を入力してください。', ' · Enter a server domain.'),
           );
 

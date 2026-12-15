@@ -1,3 +1,4 @@
+import { userErrorMessage } from '../lib/user-error';
 import { uiText } from '../lib/i18n';
 import { type McpState } from '../lib/mcp-export';
 import { type BackupState } from '../lib/auto-backup';
@@ -31,9 +32,10 @@ export async function action(fn: () => Promise<void>) {
     await fn();
   } catch (error) {
     toast(
-      error instanceof Error
-        ? error.message
-        : uiText('操作に失敗しました。もう一度お試しください。', 'Something went wrong. Please try again.'),
+      userErrorMessage(
+        error,
+        uiText('操作に失敗しました。もう一度お試しください。', 'Something went wrong. Please try again.'),
+      ),
       true,
     );
   }

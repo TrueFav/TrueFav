@@ -1,3 +1,4 @@
+import { UserError } from './user-error';
 import { uiText } from './i18n';
 import type { Remote } from 'remotestoragejs/release/types/remote';
 import { ARTICLE_LIMIT } from './article';
@@ -23,7 +24,7 @@ type Version = Omit<ArticleVersion, 'confirmed' | 'base'>;
 
 const folder = '/truefav/articles/';
 const invalid = () =>
-  new Error(uiText('保存先の記事本文を検証できませんでした。', 'Couldn’t verify the remote article.'));
+  new UserError(uiText('保存先の記事本文を検証できませんでした。', 'Couldn’t verify the remote article.'));
 
 // 保存済みの圧縮データはそのまま使い、文字列のときだけ gzip で圧縮する。
 async function encodeBody(body: ArticleBody): Promise<string> {
@@ -110,7 +111,9 @@ export async function syncArticles(remote: Store, account: string, records: Favo
         listing.statusCode !== 404 &&
         (listing.statusCode !== 200 || !listing.body || typeof listing.body !== 'object')
       ) {
-        throw new Error(uiText('同期先の記事一覧を取得できませんでした。', 'Couldn’t list remote articles.'));
+        throw new UserError(
+          uiText('同期先の記事一覧を取得できませんでした。', 'Couldn’t list remote articles.'),
+        );
       }
       const entries = listing.statusCode === 404 ? {} : (listing.body as Record<string, { ETag?: string }>);
       let retry = false;
@@ -137,11 +140,13 @@ export async function syncArticles(remote: Store, account: string, records: Favo
             return;
           }
           if (response.statusCode !== 200)
-            throw new Error(uiText('記事本文をダウンロードできませんでした。', 'Article download failed.'));
+            throw new UserError(
+              uiText('記事本文をダウンロードできませんでした。', 'Article download failed.'),
+            );
 
           etag = response.revision || etag;
           if (!etag)
-            throw new Error(
+            throw new UserError(
               uiText('同期先の記事の版を確認できませんでした。', 'Couldn’t verify the article revision.'),
             );
           incoming = await decodeRecord(id, response.body);
@@ -199,7 +204,7 @@ export async function syncArticles(remote: Store, account: string, records: Favo
             return;
           }
           if (![200, 201, 204].includes(result.statusCode))
-            throw new Error(uiText('記事本文をアップロードできませんでした。', 'Article upload failed.'));
+            throw new UserError(uiText('記事本文をアップロードできませんでした。', 'Article upload failed.'));
           etag = result.revision;
         } else return;
 
@@ -228,7 +233,7 @@ export async function syncArticles(remote: Store, account: string, records: Favo
       if (!retry) return;
     }
 
-    throw new Error(
+    throw new UserError(
       uiText(
         '記事本文の変更が競合しました。もう一度同期してください。',
         'Conflicting article changes. Try syncing again.',

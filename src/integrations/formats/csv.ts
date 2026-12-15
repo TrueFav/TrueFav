@@ -1,3 +1,4 @@
+import { UserError } from '../../lib/user-error';
 import Papa from 'papaparse';
 import { uiText } from '../../lib/i18n';
 import type { TransferFormat } from './format';
@@ -69,14 +70,16 @@ export const csvFormat: TransferFormat = {
     });
 
     if (!result.meta.fields?.includes('tweet_id'))
-      throw new Error(
+      throw new UserError(
         uiText(
           'CSVに「tweet_id」列がありません。TrueFavから書き出したCSVを確認してください。',
           'Missing tweet_id column. Choose a CSV exported by TrueFav.',
         ),
       );
     if (result.errors.length)
-      throw new Error(uiText('CSVの列数または引用符が正しくありません。', 'Invalid CSV fields or quotes.'));
+      throw new UserError(
+        uiText('CSVの列数または引用符が正しくありません。', 'Invalid CSV fields or quotes.'),
+      );
 
     // 列の崩れはファイル全体のエラー。個別の値が壊れている場合はその行だけ飛ばす。
     return result.data.map((row) => {

@@ -1,3 +1,4 @@
+import { UserError } from './user-error';
 import { createDriveItemOnce, driveMetadata, findDriveChild } from './drive-creation';
 import { uiText } from './i18n';
 import { cleanTitle } from './drive-pagination';
@@ -53,7 +54,7 @@ function assertBackend(value: unknown): asserts value is DriveBackend {
 }
 
 function invalidResponse() {
-  return new Error(
+  return new UserError(
     uiText('Google Driveの保存結果を確認できませんでした。', 'Couldn’t verify the Drive upload.'),
   );
 }

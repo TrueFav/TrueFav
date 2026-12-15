@@ -1,3 +1,38 @@
+/* 後から開いたタブでだけ、同期を操作できる場所を案内する。 */
+.sync-tab-notice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  margin: 0 0 20px;
+  padding: 12px 15px;
+  border-radius: 12px;
+  border: 1px solid #dfe5d6;
+  background: #f3f6ed;
+  color: #485940;
+  font-size: 13px;
+  line-height: 1.7;
+  text-align: left;
+}
+.sync-tab-notice.sync-error {
+  background: #fff4e7;
+  color: #804723;
+  border-color: #efdbc1;
+}
+.sync-tab-notice span {
+  white-space: pre-line;
+  text-wrap: balance;
+}
+.sync-tab-notice .icon {
+  flex: none;
+}
+.sync-tab-notice .icon:last-child {
+  margin-left: auto;
+}
+.sync-tab-notice:hover {
+  border-color: currentColor;
+}
+
 /* クラウドの接続設定 */
 .provider-tabs {
   display: grid;
@@ -72,7 +107,7 @@
 .provider-card-note {
   font-size: 11px;
   color: #a08a70;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 .provider-card-note.is-connected {
   color: #7b8c61;
@@ -116,46 +151,6 @@
 .provider-permission-note p {
   font-size: 12px;
   line-height: 1.85;
-}
-
-/* 接続準備が必要なときの案内 */
-.provider-setup-notice {
-  border: 1px solid #e8dfd1;
-  border-radius: 9px;
-  padding: 15px;
-  background: #f8f5ee;
-  margin-top: 15px;
-}
-.provider-setup-notice strong {
-  display: block;
-  color: #8b7558;
-  font-size: 13px;
-  font-weight: 600;
-}
-.provider-setup-notice p {
-  color: #93806c;
-  font-size: 12px;
-  line-height: 1.85;
-  margin-top: 6px;
-}
-
-.provider-guide-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: #ad7955;
-  font-size: 12px;
-  font-weight: 500;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  margin-top: 10px;
-}
-.provider-guide-link > .icon {
-  width: 12px;
-  height: 12px;
-}
-.provider-guide-link:hover {
-  color: #8c5736;
 }
 
 .provider-switch-note {

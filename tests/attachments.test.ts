@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import 'fake-indexeddb/auto';
 import { Window } from 'happy-dom';
 import { MAX_BYTES, MAX_IMAGES, normalizeAttachments } from '../src/lib/attachments';
+import { currentLanguage, setLanguage } from '../src/lib/i18n';
 import { attachmentEditor, prepareImage } from '../src/ui/attachments';
 import { attached, alpha, red, blue } from './image-fixture';
 import { filterPosts } from '../src/lib/query';
@@ -17,6 +18,16 @@ import {
   updateAnnotations,
 } from '../src/lib/repository';
 import type { CapturedPost } from '../src/lib/types';
+
+test('画像の形式エラーはファイルを選んだ時点の表示言語に合わせる', async (t) => {
+  const original = currentLanguage();
+  t.after(() => setLanguage(original));
+  const file = new File(['text'], 'text.txt', { type: 'text/plain' });
+  setLanguage('en');
+  await assert.rejects(prepareImage(file), /image file.*AVIF/);
+  setLanguage('ja');
+  await assert.rejects(prepareImage(file), /画像ファイル.*AVIF/);
+});
 
 test('attachments only accept bounded still WebPs, valid covers and explicit consent', () => {
   assert.deepEqual(normalizeAttachments(attached()), attached());
@@ -172,4 +183,16 @@ test('editor handles paste, file drops, resizing, cover selection and sharing wi
   assert.equal(editor.changes().attachments?.cover, undefined);
   assert.deepEqual(original, attached());
   await assert.rejects(prepareImage(new File(['text'], 'text.txt', { type: 'text/plain' })), /画像/);
+
+  // ブラウザ固有のエラー文には処理名が含まれる。編集欄に出すのは読み込み失敗の案内だけ。
+  Object.defineProperty(proto, 'getContext', {
+    configurable: true,
+    value() {
+      throw new DOMException('getContext: unsupported colorSpace');
+    },
+  });
+  await editor.add([file]);
+  assert.equal(host.querySelector('.tf-message')!.textContent, '画像を読み込めませんでした。');
+  assert.equal(editor.changes().attachments?.images.length, 3);
+  assert.equal(save.disabled, false);
 });

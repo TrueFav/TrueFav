@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { installDrivePagination } from '../src/lib/drive-pagination';
+import { userErrorMessage } from '../src/lib/user-error';
 
 function item(index: number, title = `${index}.json`) {
   return {
@@ -100,7 +101,10 @@ test('同期用のフォルダーが同名で複数ある場合は、どちら�
   ]) {
     const first = { ...item(1, name), mimeType: 'application/vnd.google-apps.folder' };
     const { backend, cache } = mockBackend([response({ items: [first, { ...first, id: 'other' }] })]);
-    await assert.rejects(backend._getFolder(path), /同名/);
+    await assert.rejects(backend._getFolder(path), (error) => {
+      assert.match(userErrorMessage(error, '同期できませんでした。'), /同名/);
+      return true;
+    });
     assert.equal(cache.size, 0);
   }
 });

@@ -1,3 +1,4 @@
+import { UserError } from './user-error';
 import { CloudUnauthorized, type CloudCredentials } from './cloud-auth';
 import { savePrivateFile, type DriveRequest } from './cloud-original-upload';
 import { fileLink } from './file-links';
@@ -91,7 +92,7 @@ export async function uploadOriginal(
   } catch (error) {
     signal.throwIfAborted();
     if (error instanceof CloudUnauthorized) throw error;
-    throw new Error(
+    throw new UserError(
       uiText(
         'Google Driveにファイルを非公開で保存できませんでした。',
         'Could not save the file privately to Google Drive.',
@@ -162,7 +163,7 @@ export async function readOriginal(
   } catch (error) {
     signal.throwIfAborted();
     if (error instanceof CloudUnauthorized) throw error;
-    throw new Error(
+    throw new UserError(
       uiText(
         'Google Driveから読み取れませんでした。アクセス権とファイルの大きさ（16 MiBまで）を確認してください。',
         'Could not read this file from Google Drive. Check its permissions and the 16 MB limit.',

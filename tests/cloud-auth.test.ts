@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { UserError, userErrorMessage } from '../src/lib/user-error';
 import {
   createPKCE,
   dropboxAuthorizationURL,
@@ -33,9 +34,38 @@ test('Dropbox public-client flow uses a random S256 challenge and rejects callba
     `${redirect}?code=abc&state=wrong`,
     `${redirect}?code=abc&state=${pkce.state}&state=another`,
     `${redirect}?code=abc&state=${pkce.state}#access_token=bad`,
+    `${redirect}?state=${pkce.state}`,
+    'invalid callback',
   ])
-    assert.throws(() => parseDropboxCallback(callback, redirect, pkce.state));
+    assert.throws(
+      () => parseDropboxCallback(callback, redirect, pkce.state),
+      (error) => {
+        assert.equal(userErrorMessage(error, ''), '認証を確認できませんでした。もう一度接続してください。');
+        return true;
+      },
+    );
 });
+
+test('Dropboxの認証情報が不足しても、利用者には再接続だけを案内する', async (t) => {
+  t.mock.method(globalThis, 'fetch', async () =>
+    Response.json({
+      access_token: 'fixture',
+      token_type: 'bearer',
+      expires_in: 14400,
+      account_id: 'dbid:test',
+      scope: DROPBOX_SCOPES.join(' '),
+      // 更新用のトークンがない応答
+    }),
+  );
+  await assert.rejects(
+    exchangeDropboxCode('public-key', 'https://extension.chromiumapp.org/dropbox', 'code', 'v'.repeat(64)),
+    (error) => {
+      assert.equal(userErrorMessage(error, ''), '認証を確認できませんでした。もう一度接続してください。');
+      return true;
+    },
+  );
+});
+
 test('Dropbox code exchange and refresh need no client secret and retain the refresh token', async () => {
   const original = globalThis.fetch;
   const bodies: URLSearchParams[] = [];
@@ -123,7 +153,14 @@ test('Drive の本人確認で 401 を受け取ったときだけ、拒否され
 
   const previous = await authorizeGoogle(true);
   token = 'refused';
-  for (status of [0, 400, 403, 503]) await assert.rejects(authorizeGoogle(false, previous));
+  for (status of [0, 400, 403, 503]) {
+    await assert.rejects(authorizeGoogle(false, previous), (error) => {
+      assert.ok(error instanceof UserError);
+      assert.doesNotMatch(error.message, /offline|400|403|503|token|トークン/);
+      assert.match(error.message, /通信状態|もう一度接続|アクセス許可/);
+      return true;
+    });
+  }
   assert.deepEqual(removed, []);
 
   status = 401;
@@ -192,7 +229,13 @@ test('Google uses the manifest client and Chrome token cache, verifies grants an
     assert.deepEqual(removed, ['google-token']);
     chrome.runtime.getManifest = () => ({}) as chrome.runtime.Manifest;
     assert.equal(getCloudSetup().googleConfigured, false);
-    assert.throws(() => assertCloudConfigured('googledrive'), /準備中/);
+    assert.throws(
+      () => assertCloudConfigured('googledrive'),
+      (error) => {
+        assert.equal(userErrorMessage(error, ''), 'この版ではGoogle Driveに接続できません。');
+        return true;
+      },
+    );
   } finally {
     globalThis.fetch = originalFetch;
     if (descriptor) Object.defineProperty(globalThis, 'chrome', descriptor);
@@ -231,7 +274,7 @@ test('Google rejects broad, mixed, missing and unverified grants before the firs
     for (; index < grants.length; index++) {
       await assert.rejects(
         authorizeGoogle(index === 0),
-        index < 3 ? /以前のGoogle Drive権限/ : /ファイル単位/,
+        index < 3 ? /以前のGoogle Drive権限/ : /アクセス権.*もう一度接続/,
       );
     }
     assert.deepEqual(

@@ -1,6 +1,8 @@
 import { uiText } from './i18n';
+import { UserError } from './user-error';
 import {
   createPKCE,
+  driveAccessUnverified,
   dropboxAuthorizationURL,
   finishDropbox,
   getCloudSetup,
@@ -37,10 +39,15 @@ type ProviderState =
 type Pending = ProviderState & { redirect: string; state: string; created: number };
 
 const key = 'truefav:web-authorization';
-const retry = uiText(
-  '認証を確認できませんでした。同じブラウザで保存先にもう一度接続してください。',
-  'Couldn’t verify authorization. Connect again in the same browser.',
-);
+
+function retryAuthorization() {
+  return new UserError(
+    uiText(
+      '認証を確認できませんでした。同じブラウザでもう一度接続してください。',
+      'Couldn’t verify authorization. Connect again in the same browser.',
+    ),
+  );
+}
 
 export function isWebApp() {
   return typeof location !== 'undefined' && /^https?:$/.test(location.protocol);
@@ -69,20 +76,21 @@ export function parseAuthorizationResult(
   redirect: string,
   expectedState: string,
 ): { token: string; expiresAt?: number } {
+  if (!URL.canParse(callback) || !URL.canParse(redirect)) throw retryAuthorization();
   const result = new URL(callback);
   const expected = new URL(redirect);
   if (result.origin !== expected.origin || result.pathname !== expected.pathname || result.search)
-    throw new Error(uiText('認証の戻り先が一致しません。', 'Redirect URI mismatch.'));
+    throw retryAuthorization();
 
   const params = new URLSearchParams(result.hash.slice(1));
   if (!expectedState || params.getAll('state').length !== 1 || params.get('state') !== expectedState)
-    throw new Error(retry);
+    throw retryAuthorization();
   if (params.has('error'))
-    throw new Error(uiText('ストレージへのアクセスが許可されませんでした。', 'Storage permission denied.'));
+    throw new UserError(uiText('保存先へのアクセスが許可されませんでした。', 'Storage permission denied.'));
 
   const token = params.get('access_token');
   if (!token || params.getAll('access_token').length !== 1 || token.length > 16_384)
-    throw new Error(uiText('認証トークンを取得できませんでした。', 'Couldn’t obtain an access token.'));
+    throw retryAuthorization();
   const expiry = Number(params.get('expires_in'));
   return {
     token,
@@ -92,7 +100,9 @@ export function parseAuthorizationResult(
 
 export async function beginWebLogin(target: StorageInfo | 'googledrive' | 'dropbox') {
   if (!window.isSecureContext)
-    throw new Error(uiText('同期にはHTTPS接続が必要です。', 'Sync requires HTTPS.'));
+    throw new UserError(
+      uiText('同期するにはTrueFavをHTTPSで開いてください。', 'Open TrueFav over HTTPS to sync.'),
+    );
 
   const redirect = webRedirect();
   const { googleClientId, dropboxAppKey } = getCloudSetup();
@@ -167,11 +177,11 @@ export function takeWebLogin(): WebLogin | undefined {
       pending.created > Date.now() ||
       Date.now() - pending.created > 10 * 60_000
     )
-      throw new Error(retry);
+      throw retryAuthorization();
 
     const { redirect, state } = pending;
     if (pending.provider === 'dropbox') {
-      if (getCloudSetup().dropboxAppKey !== pending.clientId) throw new Error(retry);
+      if (getCloudSetup().dropboxAppKey !== pending.clientId) throw retryAuthorization();
       return finishDropbox(pending.clientId, redirect, callback.href, state, pending.verifier);
     }
 
@@ -181,19 +191,14 @@ export function takeWebLogin(): WebLogin | undefined {
 
     // Google Drive では、要求したファイル単位の権限だけが許可されたことも確かめる。
     if (pending.provider !== 'googledrive' || getCloudSetup().googleClientId !== pending.clientId)
-      throw new Error(retry);
+      throw retryAuthorization();
     if (
       !token.expiresAt ||
       fragment.getAll('scope').length !== 1 ||
       fragment.get('scope') !== GOOGLE_SCOPES[0] ||
       fragment.get('token_type')?.toLowerCase() !== 'bearer'
     ) {
-      throw new Error(
-        uiText(
-          'Google Driveのファイル単位のアクセス権を確認できませんでした。',
-          'Couldn’t verify per-file Drive permission.',
-        ),
-      );
+      throw driveAccessUnverified();
     }
 
     return { ...(await googleAccount(pending.clientId, token.token)), expiresAt: token.expiresAt };

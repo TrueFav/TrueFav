@@ -1,6 +1,7 @@
 // 右クリックやショートカットからの保存は capturePage、サイト上の操作は handleRequest が入口。
 // 保存済みのページを開き直したときは、記事の再訪処理とSNSの情報補完を個別に実行する。
 
+import { UserError, userErrorMessage } from './lib/user-error';
 import { articles } from './integrations/articles';
 import { hasCaptureAdapter } from './integrations/available';
 import { webext } from './lib/extension';
@@ -240,7 +241,9 @@ function manualDraft(
 ): BookmarkDraft {
   const selected = selection && selectedMediaText(selection, tab.url);
   if (selection && !selected) {
-    throw new Error(uiText('選択した投稿を確認できませんでした。', 'Couldn’t identify the selected post.'));
+    throw new UserError(
+      uiText('選択した投稿を確認できませんでした。', 'Couldn’t identify the selected post.'),
+    );
   }
   return { url, title: '', text: selected?.text ?? '' };
 }
@@ -251,7 +254,9 @@ function selectionDraft(selection: chrome.contextMenus.OnClickData, tab: chrome.
       ? selectedMediaText(selection, tab.url)
       : youtubeDescriptionDraft(selection, tab);
   if (!draft) {
-    throw new Error(uiText('投稿と選択した文章を確認してください。', 'Check the post and selected text.'));
+    throw new UserError(
+      uiText('投稿と選択した文章を確認してください。', 'Check the post and selected text.'),
+    );
   }
 
   if (!draft.title) draft.title = clipTabTitle(draft.url, tab);
@@ -324,7 +329,7 @@ async function capturePage(
 
   try {
     if (!pageUrl || !safeUrl(pageUrl))
-      throw new Error(uiText('このページは保存できません。', 'This page can’t be saved.'));
+      throw new UserError(uiText('このページは保存できません。', 'This page can’t be saved.'));
 
     const manualOnly = isManualOnlyUrl(pageUrl);
     const { confirmBeforeSave, indexArticles } = await getSettings();
@@ -520,20 +525,20 @@ interface CaptureContext {
 }
 
 function actionDisabled() {
-  return new Error(uiText('この操作の連携はオフです。', 'This action is disabled.'));
+  return new UserError(uiText('この操作の連携はオフです。', 'This action is disabled.'));
 }
 
 function attachmentsNotAllowed() {
-  return new Error(uiText('添付画像はTrueFavの画面で編集してください。', 'Edit attachments in TrueFav.'));
+  return new UserError(uiText('添付画像はTrueFavの画面で編集してください。', 'Edit attachments in TrueFav.'));
 }
 
 async function captureXPost(post: CapturedPost, { origin, service }: CaptureContext) {
-  if (service !== 'x') throw new Error(uiText('保存元が正しくありません。', 'Invalid source.'));
+  if (service !== 'x') throw new UserError(uiText('保存元が正しくありません。', 'Invalid source.'));
 
   const [settings, actions] = await Promise.all([getSettings(), getCaptureActions('x', origin)]);
   const source = post?.source;
   if (source !== 'like' && source !== 'bookmark') {
-    throw new Error(uiText('保存元が正しくありません。', 'Invalid source.'));
+    throw new UserError(uiText('保存元が正しくありません。', 'Invalid source.'));
   }
   if (!settings.captureEnabled || !actions.includes(source)) throw actionDisabled();
 
@@ -548,7 +553,7 @@ async function captureSocialPost(
 ) {
   const { url, action } = message;
   if (network === 'x' || typeof url !== 'string' || socialLink(origin, url, network) !== url) {
-    throw new Error(uiText('投稿のリンクを確認できませんでした。', 'Couldn’t verify the post link.'));
+    throw new UserError(uiText('投稿のリンクを確認できませんでした。', 'Couldn’t verify the post link.'));
   }
 
   const actionEnabled = async () => (await getCaptureActions(network, origin)).includes(action);
@@ -612,7 +617,7 @@ async function confirmCapture(draft: Reviewable, changes: Annotations, { origin,
         draft.social.actions.includes(action) &&
         socialLink(origin, draft.url, service) === draft.url;
   if (!valid)
-    throw new Error(
+    throw new UserError(
       uiText('保存元または連携の設定を確認してください。', 'Check the source and integration settings.'),
     );
 
@@ -646,7 +651,7 @@ async function handleRequest(
   await languageReady;
   const service = onX ? 'x' : await enabledNetwork(origin);
   if (!service || !hasCaptureAdapter(service))
-    throw new Error(uiText('このサイトの連携はオフです。', 'This site is disabled.'));
+    throw new UserError(uiText('このサイトの連携はオフです。', 'This site is disabled.'));
   const context: CaptureContext = { origin, service };
 
   switch (message.type) {
@@ -720,7 +725,7 @@ webext().runtime.onMessage.addListener(
       (error) =>
         respond({
           ok: false,
-          error: error instanceof Error ? error.message : uiText('保存できませんでした。', 'Couldn’t save.'),
+          error: userErrorMessage(error, uiText('保存できませんでした。', 'Couldn’t save.')),
         }),
     );
 

@@ -1,3 +1,4 @@
+import { UserError } from './user-error';
 import { uiText } from './i18n';
 
 // 利用者が添付した画像は、サイトのプレビューとは別に保存する。画像は端末で小さな静止画に変換しておく。
@@ -21,7 +22,7 @@ const webpPrefix = 'data:image/webp;base64,';
 export const imageSrc = (image: AttachedImage) => webpPrefix + image.data;
 
 function invalid(): never {
-  throw new Error(
+  throw new UserError(
     uiText(
       '添付画像の形式、サイズ、またはサムネイル指定が正しくありません。',
       'Invalid image format, size or cover.',

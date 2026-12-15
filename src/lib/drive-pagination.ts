@@ -1,3 +1,4 @@
+import { UserError } from './user-error';
 import { uiText } from './i18n';
 
 /**
@@ -168,7 +169,7 @@ export function installDrivePagination(value: unknown): void {
 
     do {
       if (++pages > MAX_PAGES)
-        throw new Error(
+        throw new UserError(
           uiText(
             'Google Driveの一覧が大きすぎるため、同期を中断しました。',
             'Drive listing exceeds the limit.',
@@ -198,7 +199,7 @@ export function installDrivePagination(value: unknown): void {
         // 別ページに同じIDが再登場することはある。異なるIDを一覧の順番で選ぶと、
         // 片方の変更を見落とすため、保存先を一意に決められない場合は同期を止める。
         if (previous && previous !== item.id && (folder || isSyncEntry(path, name)))
-          throw new Error(
+          throw new UserError(
             uiText(
               'Google Driveに同名の同期ファイルまたはフォルダーが複数あるため、同期を中断しました。',
               'Sync stopped because multiple Google Drive files or folders have the same sync path.',

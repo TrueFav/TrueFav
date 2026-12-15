@@ -39,10 +39,6 @@
   margin-top: 12px;
 }
 
-.web-redirect {
-  overflow-wrap: anywhere;
-}
-
 @media (max-width: 600px) {
   /* サイドバーと背後の画面を覆う領域 */
   .web-app .sidebar {

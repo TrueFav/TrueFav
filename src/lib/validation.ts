@@ -1,3 +1,4 @@
+import { UserError } from './user-error';
 import { uiText } from './i18n';
 import { publicationDate } from './publication';
 export { publicationDate } from './publication';
@@ -10,14 +11,16 @@ import { fileLink } from './file-links';
 
 const record = (v: unknown): Record<string, unknown> => {
   if (!v || typeof v !== 'object' || Array.isArray(v))
-    throw new Error(uiText('投稿の形式が正しくありません。', 'Invalid post format.'));
+    throw new UserError(uiText('投稿の形式が正しくありません。', 'Invalid post format.'));
   return v as Record<string, unknown>;
 };
 
 const str = (v: unknown, max: number, fallback = '') => {
   if (v == null) return fallback;
   if (typeof v !== 'string' || v.length > max)
-    throw new Error(uiText('投稿の文字数または形式が正しくありません。', 'Invalid post length or format.'));
+    throw new UserError(
+      uiText('投稿の文字数または形式が正しくありません。', 'Invalid post length or format.'),
+    );
   return v;
 };
 
@@ -62,20 +65,19 @@ export function normalizeTextLinks(value: unknown, text: string): TextLink[] {
 
 export function normalizeTags(v: unknown): string[] {
   if (!Array.isArray(v) || v.length > 100)
-    throw new Error(
-      uiText('タグは配列で指定してください（最大32個）。', 'Provide up to 32 tags in an array.'),
-    );
+    throw new UserError(uiText('タグは1件につき32個までです。', 'Up to 32 tags per item.'));
 
   // 前後の空白を取り、濁点などの表記をそろえる。重複を除いた数で上限を判定する。
   const tags = [...new Set(v.map((t) => str(t, 80).normalize('NFC').trim()).filter(Boolean))];
-  if (tags.length > 32) throw new Error(uiText('タグは1件につき32個までです。', 'Up to 32 tags per item.'));
+  if (tags.length > 32)
+    throw new UserError(uiText('タグは1件につき32個までです。', 'Up to 32 tags per item.'));
   return tags;
 }
 
 function date(v: unknown): string {
   const text = str(v, 64);
   if (!text || !Number.isFinite(Date.parse(text)))
-    throw new Error(uiText('日時が正しくありません。', 'Invalid date or time.'));
+    throw new UserError(uiText('日時が正しくありません。', 'Invalid date or time.'));
   return new Date(text).toISOString();
 }
 
@@ -83,10 +85,11 @@ export function normalizeCapture(input: unknown): CapturedPost {
   const v = record(input),
     author = record(v.author);
   const id = str(v.id, 30);
-  if (!/^\d{1,30}$/.test(id)) throw new Error(uiText('投稿IDが正しくありません。', 'Invalid post ID.'));
+  if (!/^\d{1,30}$/.test(id))
+    throw new UserError(uiText('投稿の形式が正しくありません。', 'Invalid post format.'));
   const handle = str(author.handle, 80).replace(/^@/, '');
   if (!/^[a-zA-Z0-9_]{1,80}$/.test(handle))
-    throw new Error(uiText('投稿者が正しくありません。', 'Invalid author.'));
+    throw new UserError(uiText('投稿者が正しくありません。', 'Invalid author.'));
 
   const media: MediaItem[] = [];
   if (Array.isArray(v.media))
@@ -101,7 +104,7 @@ export function normalizeCapture(input: unknown): CapturedPost {
   const text = str(v.text, 100000);
   const textLinks = normalizeTextLinks(v.textLinks, text);
   if (v.source !== 'like' && v.source !== 'bookmark' && v.source !== 'manual' && v.source !== 'import')
-    throw new Error(uiText('保存元が正しくありません。', 'Invalid source.'));
+    throw new UserError(uiText('保存元が正しくありません。', 'Invalid source.'));
 
   return {
     kind: 'post',
@@ -137,7 +140,7 @@ export function normalizeMemo(value: unknown): string | undefined {
 
 export function normalizeAuthorName(value: unknown): string {
   if (typeof value !== 'string' || /[\u0000-\u001f]/.test(value))
-    throw new Error(uiText('投稿者名の形式が正しくありません。', 'Invalid author name.'));
+    throw new UserError(uiText('投稿者名の形式が正しくありません。', 'Invalid author name.'));
   return str(value, 300).trim();
 }
 
@@ -211,7 +214,7 @@ function localFileInfo(url: string, value: unknown) {
     Math.abs(modified) > 8.64e15 ||
     (sha256 !== undefined && (typeof sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(sha256)))
   )
-    throw new Error(uiText('ファイル情報が正しくありません。', 'Invalid file details.'));
+    throw new UserError(uiText('ファイル情報が正しくありません。', 'Invalid file details.'));
 
   return { name, size, modified, ...(sha256 && { sha256 }) };
 }
@@ -222,7 +225,7 @@ export function normalizeFileCloudUrl(file: BookmarkDraft['file'], value: unknow
   const url = typeof value === 'string' ? value.trim() : '';
   const link = file && fileLink(url);
   if (!link || link.provider === 'local')
-    throw new Error(
+    throw new UserError(
       uiText(
         'クラウド上の個別ファイルへのHTTPSリンクを指定してください。',
         'Choose an HTTPS link to an individual cloud file.',
@@ -235,7 +238,7 @@ export function normalizeBookmark(input: unknown): BookmarkDraft {
   const v = record(input),
     url = safeUrl(v.url);
   if (!url || url.length > 8192)
-    throw new Error(
+    throw new UserError(
       uiText('http または https から始まる有効なURLを入力してください。', 'Enter a valid HTTP or HTTPS URL.'),
     );
 
@@ -289,7 +292,7 @@ export function deletionMarker(kind: Favorite['kind'], id: string, stamp: string
       links: [],
       source: 'manual',
     };
-  throw new Error(uiText('削除記録のIDが正しくありません。', 'Invalid deletion marker ID.'));
+  throw new UserError(uiText('削除記録を確認できませんでした。', 'Couldn’t verify the deletion record.'));
 }
 
 export function normalizePost(input: unknown): Favorite {
@@ -309,7 +312,9 @@ export function normalizePost(input: unknown): Favorite {
   if (v.kind === 'bookmark') {
     const id = str(v.id, 68);
     if (!/^web-[a-f0-9]{64}$/.test(id))
-      throw new Error(uiText('ブックマークIDが正しくありません。', 'Invalid bookmark ID.'));
+      throw new UserError(
+        uiText('ブックマークの内容を確認できませんでした。', 'Couldn’t verify the bookmark.'),
+      );
     const page = normalizeBookmark(input);
     const social = readSavedSocial(page.url, v.social);
 
@@ -325,7 +330,7 @@ export function normalizePost(input: unknown): Favorite {
   }
 
   if (v.kind != null && v.kind !== 'post')
-    throw new Error(uiText('未対応のデータ形式です。', 'Unsupported data format.'));
+    throw new UserError(uiText('未対応のデータ形式です。', 'Unsupported data format.'));
   const c = normalizeCapture(input);
   const memo = normalizeMemo(v.memo);
   return { ...c, ...manualFields(v), ...(memo ? { memo } : {}), tags: c.tags ?? [], ...dates };

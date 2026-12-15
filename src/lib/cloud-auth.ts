@@ -1,5 +1,6 @@
 import { webext } from './extension';
 import { uiText } from './i18n';
+import { UserError } from './user-error';
 import configured from '../../truefav.config.json';
 import { GOOGLE_SCOPES } from './drive-scope';
 
@@ -34,7 +35,7 @@ const TOKEN_ENDPOINT = 'https://api.dropboxapi.com/oauth2/token';
 const TIMEOUT = 20_000;
 
 // 認証情報を破棄する判断に使う。通信断や権限不足とは区別する。
-export class CloudUnauthorized extends Error {}
+export class CloudUnauthorized extends UserError {}
 
 // Google のクライアント ID は、拡張版ではマニフェスト、Web 版では配信ページから読む。
 export function getCloudSetup() {
@@ -61,49 +62,52 @@ export function getCloudSetup() {
 export function assertCloudConfigured(provider: CloudProvider): void {
   const setup = getCloudSetup();
 
-  if (provider === 'googledrive' && !setup.googleConfigured)
-    throw new Error(
-      uiText(
-        'Google Drive接続は準備中です。開発者によるGoogle OAuthの設定が必要です。',
-        'Set up Google OAuth to connect to Drive.',
-      ),
+  if (
+    (provider === 'googledrive' && !setup.googleConfigured) ||
+    (provider === 'dropbox' && !setup.dropboxConfigured)
+  ) {
+    const name = provider === 'googledrive' ? 'Google Drive' : 'Dropbox';
+    throw new UserError(
+      uiText('この版では{0}に接続できません。', '{0} is unavailable in this version.', name),
     );
-
-  if (provider === 'dropbox' && !setup.dropboxConfigured)
-    throw new Error(
-      uiText(
-        'Dropbox接続は準備中です。開発者によるDropboxアプリの設定が必要です。',
-        'Set up Dropbox to connect.',
-      ),
-    );
+  }
 }
 
 function extensionIdentity(): typeof chrome.identity {
   if (typeof webext() === 'undefined' || !webext().runtime?.id || !webext().identity)
-    throw new Error(
-      uiText('Chrome拡張として読み込むとクラウドに接続できます。', 'Open the Chrome extension to connect.'),
+    throw new UserError(
+      uiText('Chrome拡張を開いて接続してください。', 'Open the Chrome extension to connect.'),
     );
   return webext().identity;
 }
 
-function secret(value: unknown, label: string): string {
-  if (typeof value !== 'string' || !value || value.length > 32_768)
-    throw new Error(
-      uiText(
-        '{0}を取得できませんでした。もう一度接続してください。',
-        'Couldn’t get {0}. Reconnect and try again.',
-        label,
-      ),
-    );
+// 認証の途中で情報が欠けたとき、利用者にコードやトークンの入力を求めない。
+function authorizationFailed() {
+  return new UserError(
+    uiText(
+      '認証を確認できませんでした。もう一度接続してください。',
+      'Couldn’t verify authorization. Connect again.',
+    ),
+  );
+}
+
+function secret(value: unknown): string {
+  if (typeof value !== 'string' || !value || value.length > 32_768) throw authorizationFailed();
   return value;
 }
 
 function expiry(value: unknown): number {
-  if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0)
-    throw new Error(
-      uiText('認証の有効期限を確認できませんでした。', 'Couldn’t verify the authorization expiry.'),
-    );
+  if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) throw authorizationFailed();
   return Date.now() + value * 1000;
+}
+
+function storageUnavailable() {
+  return new UserError(
+    uiText(
+      '保存先と通信できませんでした。通信状態を確認して再試行してください。',
+      'Unable to reach storage. Check your connection and try again.',
+    ),
+  );
 }
 
 // 認証用の通信にはブラウザの Cookie を付けず、別の URL への転送も許可しない。
@@ -117,36 +121,30 @@ async function jsonRequest(url: string, init: RequestInit): Promise<Record<strin
       signal: AbortSignal.timeout(TIMEOUT),
     });
   } catch {
-    throw new Error(
+    throw storageUnavailable();
+  }
+
+  // 認証情報を破棄するのは、保存先が明示的に拒否した場合だけ。
+  if (response.status === 401)
+    throw new CloudUnauthorized(
       uiText(
-        '保存先と通信できませんでした。通信状態を確認して再試行してください。',
-        'Unable to reach storage. Check your connection and try again.',
+        '保存先の認証が切れました。もう一度接続してください。',
+        'Authorization expired. Reconnect to storage.',
       ),
     );
-  }
-
-  if (!response.ok) {
-    const message =
-      response.status === 400 || response.status === 401
-        ? uiText(
-            '保存先の認証が切れました。もう一度接続してください。',
-            'Authorization expired. Reconnect to storage.',
-          )
-        : uiText('保存先と通信できませんでした（{0}）。', 'Storage request failed ({0}).', response.status);
-    if (response.status === 401) throw new CloudUnauthorized(message);
-    throw new Error(message);
-  }
-
-  const text = await response.text();
-  if (text.length > 1_000_000)
-    throw new Error(uiText('保存先からの応答が大きすぎます。', 'Storage response too large.'));
+  if (response.status === 400) throw authorizationFailed();
+  if (response.status === 403)
+    throw new UserError(uiText('保存先へのアクセス許可が必要です。', 'Storage permission required.'));
+  if (!response.ok) throw storageUnavailable();
 
   try {
+    const text = await response.text();
+    if (text.length > 1_000_000) throw storageUnavailable();
     const value = JSON.parse(text);
     if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error();
     return value;
   } catch {
-    throw new Error(uiText('保存先から不正な応答が返されました。', 'Invalid storage response.'));
+    throw storageUnavailable();
   }
 }
 
@@ -170,25 +168,20 @@ export async function createPKCE(): Promise<{ verifier: string; challenge: strin
 }
 
 export function parseDropboxCallback(callback: string, redirect: string, state: string): string {
+  if (!URL.canParse(callback) || !URL.canParse(redirect)) throw authorizationFailed();
   const result = new URL(callback),
     expected = new URL(redirect);
 
   // 戻り先と state の両方が、今回開いた認証画面と一致するか確認する。
   if (result.origin !== expected.origin || result.pathname !== expected.pathname || result.hash)
-    throw new Error(uiText('認証の戻り先が一致しません。', 'Redirect URI mismatch.'));
+    throw authorizationFailed();
   if (result.searchParams.getAll('state').length !== 1 || result.searchParams.get('state') !== state)
-    throw new Error(
-      uiText(
-        '認証を確認できませんでした。もう一度接続してください。',
-        'Couldn’t verify authorization. Connect again.',
-      ),
-    );
+    throw authorizationFailed();
 
   if (result.searchParams.has('error'))
-    throw new Error(uiText('Dropboxへのアクセスが許可されませんでした。', 'Dropbox permission denied.'));
-  if (result.searchParams.getAll('code').length !== 1)
-    throw new Error(uiText('Dropboxの認証コードが不正です。', 'Invalid Dropbox authorization code.'));
-  return secret(result.searchParams.get('code'), uiText('認証コード', 'authorization code'));
+    throw new UserError(uiText('Dropboxへのアクセスが許可されませんでした。', 'Dropbox permission denied.'));
+  if (result.searchParams.getAll('code').length !== 1) throw authorizationFailed();
+  return secret(result.searchParams.get('code'));
 }
 
 export function dropboxAuthorizationURL(
@@ -230,15 +223,12 @@ export async function exchangeDropboxCode(
     }),
   });
 
-  if (String(data.token_type).toLowerCase() !== 'bearer')
-    throw new Error(
-      uiText('Dropboxの認証方式を確認できませんでした。', 'Unrecognized Dropbox authorization method.'),
-    );
+  if (String(data.token_type).toLowerCase() !== 'bearer') throw authorizationFailed();
 
   // トークンを取得できても、読み書きに必要な権限が揃うまでは接続を確定しない。
   const granted = typeof data.scope === 'string' ? data.scope.split(/\s+/) : [];
   if (!DROPBOX_SCOPES.every((scope) => granted.includes(scope)))
-    throw new Error(
+    throw new UserError(
       uiText(
         'Dropboxの保存と読み込みに必要なアクセスが許可されませんでした。',
         'Missing Dropbox read or write access.',
@@ -246,10 +236,10 @@ export async function exchangeDropboxCode(
     );
 
   return {
-    token: secret(data.access_token, uiText('認証トークン', 'access token')),
-    refreshToken: secret(data.refresh_token, uiText('更新用トークン', 'refresh token')),
+    token: secret(data.access_token),
+    refreshToken: secret(data.refresh_token),
     expiresAt: expiry(data.expires_in),
-    accountId: secret(data.account_id, uiText('アカウント情報', 'account information')),
+    accountId: secret(data.account_id),
   };
 }
 
@@ -260,12 +250,17 @@ export async function authorizeDropbox(): Promise<CloudCredentials> {
   const redirect = identity.getRedirectURL('dropbox'),
     pkce = await createPKCE();
 
-  const callback = await identity.launchWebAuthFlow({
-    url: dropboxAuthorizationURL(clientId, redirect, pkce),
-    interactive: true,
-  });
+  let callback: string | undefined;
+  try {
+    callback = await identity.launchWebAuthFlow({
+      url: dropboxAuthorizationURL(clientId, redirect, pkce),
+      interactive: true,
+    });
+  } catch {
+    throw authorizationFailed();
+  }
   if (!callback)
-    throw new Error(uiText('Dropboxの認証がキャンセルされました。', 'Dropbox authorization canceled.'));
+    throw new UserError(uiText('Dropboxの認証がキャンセルされました。', 'Dropbox authorization canceled.'));
 
   return finishDropbox(clientId, redirect, callback, pkce.state, pkce.verifier);
 }
@@ -290,7 +285,7 @@ export async function finishDropbox(
     headers: { Authorization: `Bearer ${tokens.token}` },
   });
   if (account.account_id !== tokens.accountId)
-    throw new Error(
+    throw new UserError(
       uiText('Dropboxのアカウントを確認できませんでした。', 'Couldn’t verify the Dropbox account.'),
     );
 
@@ -298,13 +293,13 @@ export async function finishDropbox(
     provider: 'dropbox',
     clientId,
     ...tokens,
-    address: secret(account.email, uiText('アカウント情報', 'account information')),
+    address: secret(account.email),
   };
 }
 
 export async function refreshDropbox(credentials: CloudCredentials): Promise<CloudCredentials> {
   if (credentials.provider !== 'dropbox' || !credentials.refreshToken)
-    throw new Error(uiText('Dropboxにもう一度接続してください。', 'Reconnect to Dropbox.'));
+    throw new UserError(uiText('Dropboxにもう一度接続してください。', 'Reconnect to Dropbox.'));
 
   const data = await jsonRequest(TOKEN_ENDPOINT, {
     method: 'POST',
@@ -316,22 +311,28 @@ export async function refreshDropbox(credentials: CloudCredentials): Promise<Clo
     }),
   });
 
-  if (String(data.token_type).toLowerCase() !== 'bearer')
-    throw new Error(
-      uiText('Dropboxの認証方式を確認できませんでした。', 'Unrecognized Dropbox authorization method.'),
-    );
+  if (String(data.token_type).toLowerCase() !== 'bearer') throw authorizationFailed();
 
   // トークンだけを更新する応答には ID が含まれないことがある。返された場合は照合する。
   if (data.account_id !== undefined && credentials.accountId && data.account_id !== credentials.accountId)
-    throw new Error(
+    throw new UserError(
       uiText('Dropboxのアカウントを確認できませんでした。', 'Couldn’t verify the Dropbox account.'),
     );
 
   return {
     ...credentials,
-    token: secret(data.access_token, uiText('認証トークン', 'access token')),
+    token: secret(data.access_token),
     expiresAt: expiry(data.expires_in),
   };
+}
+
+export function driveAccessUnverified() {
+  return new UserError(
+    uiText(
+      'Google Driveのアクセス権を確認できませんでした。もう一度接続してください。',
+      'Couldn’t verify Google Drive access. Connect again.',
+    ),
+  );
 }
 
 export async function authorizeGoogle(
@@ -344,7 +345,7 @@ export async function authorizeGoogle(
     clientId = getCloudSetup().googleClientId;
 
   if (previous && previous.clientId !== clientId)
-    throw new Error(
+    throw new UserError(
       uiText(
         'Google接続の設定が変わりました。接続を解除してもう一度接続してください。',
         'Google settings changed. Disconnect and reconnect.',
@@ -365,7 +366,7 @@ export async function authorizeGoogle(
       enableGranularPermissions: true,
     });
   } catch {
-    throw new Error(
+    throw new UserError(
       interactive
         ? uiText(
             'Google Driveへの接続が完了しませんでした。Chromeへのログインとアクセス許可を確認してください。',
@@ -375,7 +376,7 @@ export async function authorizeGoogle(
     );
   }
 
-  const token = secret(result.token, uiText('Googleの認証トークン', 'Google access token'));
+  const token = secret(result.token);
 
   // キャッシュから得たトークンも、Drive に接続する前に実際の権限を確認する。
   const granted = result.grantedScopes;
@@ -383,19 +384,14 @@ export async function authorizeGoogle(
   if (!granted?.includes(scope) || broader) {
     await identity.removeCachedAuthToken({ token });
     if (broader)
-      throw new Error(
+      throw new UserError(
         uiText(
           '以前のGoogle Drive権限が残っています。Googleアカウントの接続管理でTrueFavのアクセス権を削除し、再接続してください。',
           'Revoke previous TrueFav permissions in your Google account and reconnect.',
         ),
       );
 
-    throw new Error(
-      uiText(
-        'Google Driveのファイル単位のアクセス権を確認できませんでした。もう一度接続してください。',
-        'Couldn’t verify per-file access to Google Drive.',
-      ),
-    );
+    throw driveAccessUnverified();
   }
 
   // 明示的に再取得したときは、同じ値が返っても有効性を確認する。
@@ -420,12 +416,12 @@ export async function googleAccount(
   });
 
   const user = data.user as { emailAddress?: unknown; permissionId?: unknown } | undefined;
-  const address = secret(user?.emailAddress, uiText('Googleのアカウント情報', 'Google account details'));
+  const address = secret(user?.emailAddress);
   const accountId = typeof user?.permissionId === 'string' ? user.permissionId.trim() : undefined;
 
   // ブラウザ側でアカウントを切り替えても、保存先が自動で変わらないようにする。
   if (previous && !sameCloudAccount(previous, address, accountId))
-    throw new Error(
+    throw new UserError(
       uiText(
         'ChromeのGoogleアカウントが変わりました。先に接続を解除してください。',
         'Google account changed. Disconnect before switching accounts.',

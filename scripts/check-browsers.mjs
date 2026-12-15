@@ -83,9 +83,8 @@ for (const target of ['chrome', 'chromium', 'firefox', 'safari']) {
   }
   assert.ok((await read(dir + '/THIRD_PARTY_LICENSES.txt')).includes('pdfjs-dist '));
 
-  // OAuth の有無とは独立して、案内リンクの表示条件と実際の同梱ファイルを検査する。
-  const hasGuide = !(await read(dir + '/index.html')).includes('data-setup-guide="false"');
-  assert.equal(hasGuide, target === 'chrome', dir + ' 接続ガイドの表示');
+  // Chrome 向けの手動設定資料は、通常の設定画面から切り離して同梱する。
+  const hasGuide = target === 'chrome';
   const files = await readdir(dir);
   for (const name of ['setup.html', 'setup-en.html', 'setup.css']) {
     assert.equal(files.includes(name), hasGuide, dir + '/' + name);

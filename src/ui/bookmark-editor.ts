@@ -1,3 +1,4 @@
+import { UserError } from '../lib/user-error';
 import { articles } from '../integrations/articles';
 import { webext } from '../lib/extension';
 import { uiText } from '../lib/i18n';
@@ -436,7 +437,7 @@ function showEditor(
           !(await webext().permissions.request(sitePermission(origin)))
         ) {
           revisit.checked = false;
-          throw new Error(
+          throw new UserError(
             uiText(
               'サイトへのアクセスが許可されませんでした。自動更新をオフにして保存できます。',
               'Site access denied. Turn off automatic updates to save.',
@@ -472,14 +473,14 @@ function showEditor(
           const page = await createBookmark(draft, !!current);
           if (!current && library.settings.domainTags) page.tags = withDomainTag(page.url, page.tags);
           if (!current && library.trash.some((p) => p.url === page.url))
-            throw new Error(
+            throw new UserError(
               uiText(
                 'このURLはゴミ箱にあります。復元してから保存してください。',
                 'This URL is in the trash. Restore it before saving.',
               ),
             );
           if (!current && library.posts.some((p) => p.kind === 'bookmark' && p.url === page.url))
-            throw new Error(uiText('このURLは保存済みです。', 'Already saved.'));
+            throw new UserError(uiText('このURLは保存済みです。', 'Already saved.'));
 
           library.posts = current
             ? library.posts.map((p) =>

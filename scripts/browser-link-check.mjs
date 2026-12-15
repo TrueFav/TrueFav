@@ -47,12 +47,14 @@ try {
     console.log(await modal.innerText(), requests, errors);
     throw e;
   }
+  assert.doesNotMatch(await modal.innerText(), /404|410|クエリ/);
   assert.deepEqual(
     requests.filter(([method]) => method === 'HEAD'),
     [['HEAD', url]],
   );
   await page.keyboard.press('Escape');
   await page.reload();
+  assert.equal(await page.locator('.link-flag').textContent(), 'リンク切れ候補');
   await page.locator('.link-flag').click();
   await modal.locator('.link-stat.broken').click();
   assert.equal(await modal.locator('.link-entry').count(), 1);
@@ -60,9 +62,11 @@ try {
   code = 403;
   await modal.getByRole('button', { name: '再確認' }).click();
   await modal.locator('.link-result.unknown').waitFor();
+  assert.doesNotMatch(await modal.locator('.link-result.unknown').innerText(), /403/);
   code = 200;
   await modal.getByRole('button', { name: '再確認' }).click();
   await modal.locator('.link-result.ok').waitFor();
+  assert.doesNotMatch(await modal.locator('.link-result.ok').innerText(), / · 200/);
   await page.keyboard.press('Escape');
   assert.equal(await page.locator('.link-flag').count(), 0);
   assert.equal(await page.locator('.post-card').count(), 1);
@@ -85,6 +89,7 @@ try {
   code = 410;
   await page.reload();
   await page.locator('.link-flag').waitFor();
+  assert.equal(await page.locator('.link-flag').textContent(), 'リンク切れ候補');
   assert.equal(requests.filter(([method]) => method === 'HEAD').length, 4);
   await page.reload();
   await page.locator('.link-flag').waitFor();

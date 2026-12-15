@@ -351,7 +351,7 @@ export function showSettings(view: LibraryView, tab: SettingsTab) {
   renderTab(tab);
   modal.body.append(tabs, panel);
   modal.footer.append(
-    el('span', 'version-label', 'TrueFav · Preview'),
+    el('span', 'version-label', 'TrueFav'),
     button(uiText('閉じる', 'Close'), 'button secondary', modal.close),
   );
 }

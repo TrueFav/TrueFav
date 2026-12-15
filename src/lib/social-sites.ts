@@ -1,3 +1,4 @@
+import { UserError } from './user-error';
 import { hasCaptureAdapter } from '../integrations/available';
 import { webext } from './extension';
 import { uiText } from './i18n';
@@ -70,14 +71,14 @@ export async function setSocialSite(value: string, enabled: boolean, network?: S
   const origin = socialOrigin(value, network);
   const service = networkForOrigin(origin, network)!;
   if (!hasCaptureAdapter(service) || isManualOnlyUrl(origin) || !webext()?.scripting?.registerContentScripts)
-    throw new Error(
+    throw new UserError(
       uiText('このサービスはURLを手動で保存できます。', 'Save URLs from this service manually.'),
     );
 
   const matches = [pattern(origin)];
   const id = scriptId(origin, service);
   if (enabled && !(await webext().permissions.request({ origins: matches })))
-    throw new Error(uiText('このサイトへのアクセスが許可されませんでした。', 'Site access denied.'));
+    throw new UserError(uiText('このサイトへのアクセスが許可されませんでした。', 'Site access denied.'));
 
   const [current] = await webext().scripting.getRegisteredContentScripts({ ids: [id] });
   if (enabled && !current) {
@@ -85,7 +86,7 @@ export async function setSocialSite(value: string, enabled: boolean, network?: S
     if (!networkForOrigin(origin)) {
       const verify = service === 'mastodon' ? verifyMastodon : verifyMisskey;
       if ((await enabledNetwork(origin)) || !(await verify(origin))) {
-        throw new Error(
+        throw new UserError(
           socialInfo[service].name +
             uiText(
               'のサーバーを確認できませんでした。ドメイン名を確認してください。',

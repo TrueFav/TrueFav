@@ -1,3 +1,4 @@
+import { UserError } from './user-error';
 import { uiText } from './i18n';
 
 // リクエスト単体の完了と、書き込み全体の確定は別々に待つ。
@@ -13,7 +14,7 @@ const complete = (tx: IDBTransaction) =>
   new Promise<void>((resolve, reject) => {
     tx.oncomplete = () => resolve();
     // 個々のリクエストの error イベントでは、まだ tx.error が設定されていない。
-    tx.onabort = () => reject(tx.error ?? new Error(uiText('保存できませんでした。', 'Couldn’t save.')));
+    tx.onabort = () => reject(tx.error ?? new UserError(uiText('保存できませんでした。', 'Couldn’t save.')));
   });
 
 // put 等がリクエストを作る前に例外を投げると、先に予約した変更は自動で取り消されない。

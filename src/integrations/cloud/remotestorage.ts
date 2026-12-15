@@ -1,4 +1,5 @@
 import { uiText } from '../../lib/i18n';
+import { UserError } from '../../lib/user-error';
 import { webext } from '../../lib/extension';
 import {
   parseAuthorizationResult,
@@ -8,19 +9,20 @@ import {
 } from '../../lib/web-auth';
 import { deadline, NETWORK_TIMEOUT, requireAccount, type CloudAdapter } from './adapter';
 
+function discoveryFailed() {
+  return new UserError(
+    uiText(
+      '保存先を確認できませんでした。アドレスと通信状態を確認してください。',
+      'Couldn’t discover storage. Check the address and connection.',
+    ),
+  );
+}
+
 export function requireHttps(input: unknown): string {
-  if (typeof input !== 'string')
-    throw new Error(uiText('ストレージの接続情報が不正です。', 'Invalid storage configuration.'));
-
-  let url: URL;
-  try {
-    url = new URL(input);
-  } catch {
-    throw new Error(uiText('ストレージの接続情報が不正です。', 'Invalid storage configuration.'));
-  }
-
+  if (typeof input !== 'string' || !URL.canParse(input)) throw discoveryFailed();
+  const url = new URL(input);
   if (url.protocol !== 'https:' || url.username || url.password || url.hash)
-    throw new Error(uiText('HTTPSのストレージのみ接続できます。', 'Storage must use HTTPS.'));
+    throw new UserError(uiText('HTTPSの保存先を選んでください。', 'Storage must use HTTPS.'));
   return url.href;
 }
 
@@ -32,7 +34,7 @@ export function parseStorageInfo(address: string, data: unknown): StorageInfo {
     ? profile.links.find((item) => item?.rel === 'remotestorage')
     : undefined;
   if (!link)
-    throw new Error(
+    throw new UserError(
       uiText(
         'このアドレスのremoteStorage接続情報が見つかりませんでした。',
         'No remoteStorage account found at this address.',
@@ -41,20 +43,13 @@ export function parseStorageInfo(address: string, data: unknown): StorageInfo {
 
   const properties = link.properties ?? {};
   const href = requireHttps(link.href);
-  if (new URL(href).search)
-    throw new Error(uiText('ストレージの保存先URLが不正です。', 'Invalid storage URL.'));
+  if (new URL(href).search) throw discoveryFailed();
 
   const authURL = requireHttps(
     properties['http://tools.ietf.org/html/rfc6749#section-4.2'] ?? properties['auth-endpoint'],
   );
   const version = properties['http://remotestorage.io/spec/version'] ?? link.type;
-  if (typeof version !== 'string' || !version)
-    throw new Error(
-      uiText(
-        'remoteStorageの対応バージョンを確認できませんでした。',
-        'Couldn’t verify the remoteStorage version.',
-      ),
-    );
+  if (typeof version !== 'string' || !version) throw discoveryFailed();
 
   return { address, href: href.replace(/\/+$/, ''), authURL, storageApi: version, properties };
 }
@@ -63,7 +58,7 @@ export function parseStorageInfo(address: string, data: unknown): StorageInfo {
 async function discover(address: string): Promise<StorageInfo> {
   const match = /^([^@\s/]+)@([^@\s/]+)$/.exec(address);
   if (!match)
-    throw new Error(
+    throw new UserError(
       uiText(
         'user@example.com の形式でストレージのアドレスを入力してください。',
         'Use an address like user@example.com.',
@@ -72,47 +67,26 @@ async function discover(address: string): Promise<StorageInfo> {
 
   const origin = new URL(requireHttps(`https://${match[2]}`));
   if (origin.pathname !== '/' || origin.search)
-    throw new Error(uiText('ストレージのアドレスが不正です。', 'Invalid storage address.'));
+    throw new UserError(uiText('保存先のアドレスを確認してください。', 'Check the storage address.'));
 
   const url = new URL('/.well-known/webfinger', origin);
   url.searchParams.set('resource', `acct:${address}`);
-  let response: Response;
+  let profile: unknown;
   try {
-    response = await fetch(url, {
+    const response = await fetch(url, {
       headers: { Accept: 'application/jrd+json, application/json' },
       credentials: 'omit',
       redirect: 'error',
       signal: AbortSignal.timeout(NETWORK_TIMEOUT),
     });
+    if (!response.ok) throw discoveryFailed();
+    const body = await response.text();
+    if (body.length > 2_000_000) throw discoveryFailed();
+    profile = JSON.parse(body);
   } catch {
-    throw new Error(
-      uiText(
-        'ストレージの接続情報を取得できませんでした。アドレスと通信状態を確認してください。',
-        'Couldn’t discover storage. Check the address and connection.',
-      ),
-    );
+    throw discoveryFailed();
   }
-
-  if (!response.ok)
-    throw new Error(
-      uiText(
-        'ストレージの接続情報を取得できませんでした（{0}）。',
-        'Storage discovery failed ({0}).',
-        response.status,
-      ),
-    );
-
-  const body = await response.text();
-  if (body.length > 2_000_000)
-    throw new Error(uiText('ストレージの接続情報が大きすぎます。', 'Storage profile too large.'));
-
-  try {
-    return parseStorageInfo(address, JSON.parse(body));
-  } catch (error) {
-    if (error instanceof SyntaxError)
-      throw new Error(uiText('ストレージから不正な接続情報が返されました。', 'Invalid storage profile.'));
-    throw error;
-  }
+  return parseStorageInfo(address, profile);
 }
 
 async function authorize(info: StorageInfo): Promise<RemoteCredentials> {
@@ -128,14 +102,14 @@ async function authorize(info: StorageInfo): Promise<RemoteCredentials> {
     180_000,
     uiText('認証が時間切れになりました。もう一度接続してください。', 'Authorization timed out. Reconnect.'),
   );
-  if (!callback) throw new Error(uiText('認証がキャンセルされました。', 'Authorization canceled.'));
+  if (!callback) throw new UserError(uiText('認証がキャンセルされました。', 'Authorization canceled.'));
 
   return { provider: 'remotestorage', ...info, ...parseAuthorizationResult(callback, redirect, nonce) };
 }
 
 function checkExpiry(account: RemoteCredentials, invalid = false) {
   if (invalid || (account.expiresAt && account.expiresAt <= Date.now()))
-    throw new Error(
+    throw new UserError(
       uiText(
         'ストレージの認証が切れました。もう一度接続してください。',
         'Session expired. Reconnect to storage.',

@@ -1,3 +1,4 @@
+import { UserError } from './user-error';
 import { commitWrites, request } from './indexed-db';
 import { scanRecords } from './record-scan';
 import { webext } from './extension';
@@ -256,7 +257,7 @@ async function changeFileData(
   await commitWrites(tx, async () => {
     const current = await currentFileCard(tx, post);
     if (!current)
-      throw new Error(
+      throw new UserError(
         uiText(
           '確認中に記録が変更されました。開き直してください。',
           'The item changed during review. Reopen it to try again.',
@@ -276,7 +277,7 @@ export async function setFileCache(post: Bookmark, cache: FileCache): Promise<vo
       file &&
       (file.size !== clean.size || (file.sha256 ? file.sha256 !== clean.sha256 : file.name !== clean.name))
     )
-      throw new Error(
+      throw new UserError(
         uiText(
           '選んだファイルが保存時のものと一致しません。',
           'The selected file does not match the saved file.',
@@ -294,12 +295,12 @@ export function clearFileCache(post: Bookmark): Promise<void> {
 export function discardLegacyFile(post: Bookmark): Promise<void> {
   return changeFileData(post, async (tx, saved) => {
     if (!saved.file || !saved.fileCloudUrl)
-      throw new Error(uiText('ファイル情報が正しくありません。', 'Invalid file details.'));
+      throw new UserError(uiText('ファイル情報が正しくありません。', 'Invalid file details.'));
     const meta = tx.objectStore('meta');
     const key = localFileKey(saved.id);
     const stored = await request<StoredLocalFile | undefined>(meta.get(key));
     if (!localFileSource(stored, saved.file))
-      throw new Error(uiText('ファイル情報が正しくありません。', 'Invalid file details.'));
+      throw new UserError(uiText('ファイル情報が正しくありません。', 'Invalid file details.'));
     meta.delete(key);
   });
 }
@@ -333,7 +334,7 @@ export async function loadAttachments(post: Favorite): Promise<Attachments> {
     }
   }
 
-  throw new Error(
+  throw new UserError(
     uiText(
       '確認中に記録が変更されました。開き直してください。',
       'The item changed during review. Reopen it to try again.',
@@ -371,7 +372,7 @@ function mergePostCapture(captured: CapturedPost, prior?: Post): Post {
   // 完全削除後の再保存では、削除前の内容を引き継がずに更新日時だけを進める。
   const old = prior?.deletedAt ? undefined : prior;
   if (old?.trashedAt)
-    throw new Error(
+    throw new UserError(
       uiText(
         'この投稿はゴミ箱にあります。復元してから保存してください。',
         'This post is in the trash. Restore it first.',
@@ -435,7 +436,9 @@ export async function savePost(input: CapturedPost, preview = false): Promise<Re
 async function validatedRecord(input: Favorite): Promise<Favorite> {
   const item = normalizePost(input);
   if (item.kind === 'bookmark' && !item.purged && item.id !== (await bookmarkId(item.url))) {
-    throw new Error(uiText('ブックマークのURLとIDが一致しません。', 'Bookmark URL and ID don’t match.'));
+    throw new UserError(
+      uiText('ブックマークの内容を確認できませんでした。', 'Couldn’t verify the bookmark.'),
+    );
   }
   return item;
 }
@@ -895,7 +898,7 @@ export function fillSavedPublication(
 
 type BookmarkMode = 'capture' | 'new' | 'edit' | 'append-description';
 
-export class MemoConflictError extends Error {
+export class MemoConflictError extends UserError {
   readonly currentMemo: string;
 
   constructor(currentMemo: string) {
@@ -1039,7 +1042,7 @@ export async function saveBookmark(
   const prior = await request<Bookmark | undefined>(tx.objectStore('posts').get(page.id));
 
   if (prior?.trashedAt)
-    throw new Error(
+    throw new UserError(
       uiText(
         'このURLはゴミ箱にあります。復元してから保存してください。',
         'This URL is in the trash. Restore it before saving.',
@@ -1050,7 +1053,7 @@ export async function saveBookmark(
   const old = prior?.deletedAt ? undefined : prior;
   if (old) {
     if (mode === 'new') {
-      throw new Error(
+      throw new UserError(
         uiText(
           'このURLは保存済みです。ブックマークの編集から概要を変更できます。',
           'Already saved. Edit the existing bookmark to change its summary.',
@@ -1066,7 +1069,7 @@ export async function saveBookmark(
     }
 
     if (mode === 'append-description' && old.text && page.text !== old.text && page.text.length > 100_000) {
-      throw new Error(
+      throw new UserError(
         uiText(
           '動画の説明が10万文字を超えます。',
           'Video descriptions can contain up to 100,000 characters.',
@@ -1074,7 +1077,7 @@ export async function saveBookmark(
       );
     }
   } else if (mode === 'edit') {
-    throw new Error(uiText('ブックマークが見つかりません。', 'Bookmark not found.'));
+    throw new UserError(uiText('ブックマークが見つかりません。', 'Bookmark not found.'));
   } else if (await domainTagsEnabled(tx)) {
     page.tags = withDomainTag(page.url, page.tags);
   }
@@ -1138,9 +1141,11 @@ export function updateMemo(id: string, memo: string, baseMemo?: string) {
 
 function applyAnnotations(item: Favorite, changes: Annotations, baseMemo?: string): boolean {
   if (changes.memo !== undefined && typeof changes.memo !== 'string')
-    throw new Error(uiText('メモの形式が正しくありません。', 'Invalid note format.'));
+    throw new UserError(uiText('メモの形式が正しくありません。', 'Invalid note format.'));
   if (changes.text !== undefined && (typeof changes.text !== 'string' || changes.text.length > 100000))
-    throw new Error(uiText('本文の形式または文字数が正しくありません。', 'Invalid text length or format.'));
+    throw new UserError(
+      uiText('本文の形式または文字数が正しくありません。', 'Invalid text length or format.'),
+    );
 
   const author =
     changes.authorOverride === undefined ? undefined : normalizeAuthorName(changes.authorOverride);
@@ -1190,7 +1195,7 @@ function applyAnnotations(item: Favorite, changes: Annotations, baseMemo?: strin
 // 編集前のカードをいったん保存する処理は挟まない。
 export async function commitReview(draft: Reviewable, changes: Annotations): Promise<void> {
   if (!draft.review || draft.deletedAt || draft.trashedAt)
-    throw new Error(uiText('下書きを確認できませんでした。', 'Invalid draft.'));
+    throw new UserError(uiText('下書きを確認できませんでした。', 'Invalid draft.'));
 
   const item = await validatedRecord(draft);
   applyAnnotations(item, changes);
@@ -1201,7 +1206,7 @@ export async function commitReview(draft: Reviewable, changes: Annotations): Pro
 
   // 確認画面を開いている間に別のタブで行った編集は、下書きで上書きしない。
   if (old?.trashedAt || (old?.updatedAt ?? null) !== draft.review.base) {
-    throw new Error(
+    throw new UserError(
       uiText(
         '確認中に記録が変更されました。開き直してください。',
         'The item changed during review. Reopen it to try again.',
@@ -1235,7 +1240,7 @@ export async function updateAnnotations(
   const store = tx.objectStore('posts');
   const item = await request<Favorite | undefined>(store.get(id));
   if (!item || item.deletedAt || item.trashedAt || (allowed && !allowed(item))) {
-    throw new Error(uiText('保存先の投稿が見つかりません。', 'Saved post not found.'));
+    throw new UserError(uiText('保存先の投稿が見つかりません。', 'Saved post not found.'));
   }
 
   const before = memoBase(item);
@@ -1420,7 +1425,7 @@ export async function resolveMemoConflict(
     edit.updatedAt !== local.updatedAt ||
     (choice !== 'local' && choice !== 'remote')
   ) {
-    throw new Error(
+    throw new UserError(
       uiText(
         '確認中に記録が変更されました。開き直してください。',
         'The item changed during review. Reopen it to try again.',

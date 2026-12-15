@@ -1,3 +1,4 @@
+import { UserError } from './user-error';
 import { verifyBackup, writeBackup } from './backup';
 import { uiText } from './i18n';
 
@@ -93,7 +94,7 @@ export async function recoveryFile(point: RecoveryPoint) {
   });
 
   const unavailable = () =>
-    new Error(
+    new UserError(
       uiText(
         'このバックアップを読み込めません。別の世代をお試しください。',
         'Cannot read this backup. Try another copy.',

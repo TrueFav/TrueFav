@@ -1,3 +1,4 @@
+import { UserError } from './user-error';
 import { readFileCache, type FileCache } from './file-cache';
 import { fileType } from './file-links';
 import { fileTerms } from './file-terms';
@@ -21,7 +22,7 @@ export async function previewType(blob: Blob) {
 // ファイル名・サイズだけでは同じ内容と判断しない。元のバイト列は照合後に保持しない。
 export async function identifyFile(file: File): Promise<FileCache> {
   if (file.size > FILE_INPUT_LIMIT)
-    throw new Error(
+    throw new UserError(
       uiText(
         '100 MiBを超えるファイルはリンクだけ登録できます。',
         'For files over 100 MiB, save just the link.',

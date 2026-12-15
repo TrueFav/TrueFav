@@ -1,3 +1,4 @@
+import { UserError } from './user-error';
 import { uiText } from './i18n';
 
 // remotestoragejs 2.0.0-beta.10 で Dropbox へ保存するときの補正。
@@ -69,7 +70,8 @@ export function installDropboxPutFix(value: unknown): void {
   if (installed.has(value)) return;
 
   backend.put = async function putConditionally(path, body, contentType, options = {}) {
-    if (!this.connected) throw new Error(uiText('Dropboxに接続していません。', 'Connect to Dropbox first.'));
+    if (!this.connected)
+      throw new UserError(uiText('Dropboxに接続していません。', 'Connect to Dropbox first.'));
     if (!path.startsWith('/') || path.endsWith('/'))
       throw new Error(uiText('Dropboxの保存先が不正です。', 'Invalid Dropbox path.'));
     if (options.ifMatch && options.ifNoneMatch)
@@ -80,7 +82,7 @@ export function installDropboxPutFix(value: unknown): void {
     const uploadBody =
       /^application\/json\b/i.test(contentType) && typeof body === 'object' ? JSON.stringify(body) : body;
     if (typeof uploadBody === 'string' && new TextEncoder().encode(uploadBody).byteLength > 150 * 1024 * 1024)
-      throw new Error(
+      throw new UserError(
         uiText('Dropboxに保存できるサイズを超えています。', 'File exceeds the Dropbox size limit.'),
       );
 
@@ -123,7 +125,7 @@ export function installDropboxPutFix(value: unknown): void {
     try {
       data = JSON.parse(response.responseText);
     } catch {
-      throw new Error(
+      throw new UserError(
         uiText('Dropboxの保存結果を確認できませんでした。', 'Couldn’t verify the Dropbox upload.'),
       );
     }
@@ -137,7 +139,7 @@ export function installDropboxPutFix(value: unknown): void {
         return { statusCode: 412, revision: latest?.rev ?? 'conflict' };
       }
 
-      throw new Error(
+      throw new UserError(
         uiText(
           'Dropboxに保存できませんでした。保存先の容量と権限を確認してください。',
           'Dropbox upload failed. Check storage space and permissions.',

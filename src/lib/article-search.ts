@@ -1,3 +1,4 @@
+import { UserError } from './user-error';
 import { uiText } from './i18n';
 import { ARTICLE_LIMIT, type ArticleText } from './article';
 import { fileLink } from './file-links';
@@ -98,7 +99,7 @@ export async function unpack(body: ArticleBody) {
 
     if (text.length > ARTICLE_LIMIT) {
       await stream.cancel();
-      throw new Error(
+      throw new UserError(
         uiText('同期する記事本文が上限を超えています。', 'Article text exceeds the sync limit.'),
       );
     }

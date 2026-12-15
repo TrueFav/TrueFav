@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { sharedDraft, shortcutPrefix } from '../src/lib/web-share';
-import { beginWebLogin, takeWebLogin, webRedirect } from '../src/lib/web-auth';
+import { beginWebLogin, parseAuthorizationResult, takeWebLogin, webRedirect } from '../src/lib/web-auth';
+import { userErrorMessage } from '../src/lib/user-error';
 import { getCloudSetup, GOOGLE_SCOPES, DROPBOX_SCOPES } from '../src/lib/cloud-auth';
 import configured from '../truefav.config.json';
 
@@ -179,6 +180,27 @@ test('Web remoteStorage authorization is single-use and clears the fragment befo
   await beginWebLogin(info);
   here.href = callback;
   await assert.rejects(takeWebLogin()!(), /認証/);
+});
+
+test('Web版の認証に失敗しても戻り先や認証データを表示しない', () => {
+  const redirect = root + 'index.html';
+  for (const callback of [
+    root + 'wrong.html#access_token=private&state=nonce',
+    redirect + '#state=nonce',
+    redirect + '#access_token=private&access_token=other&state=nonce',
+    'invalid callback',
+  ]) {
+    assert.throws(
+      () => parseAuthorizationResult(callback, redirect, 'nonce'),
+      (error) => {
+        assert.equal(
+          userErrorMessage(error, ''),
+          '認証を確認できませんでした。同じブラウザでもう一度接続してください。',
+        );
+        return true;
+      },
+    );
+  }
 });
 
 test('Drive returns both official Web entry points to the registered index.html', async (t) => {

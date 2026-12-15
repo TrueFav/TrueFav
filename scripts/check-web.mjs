@@ -221,7 +221,18 @@ await open('', async (doc, win) => {
   doc.querySelector('#settings-tab-storage').click();
   doc.querySelector('#provider-tab-googledrive').click();
   assert.equal(doc.querySelector('#provider-panel button[type=submit]').disabled, !webClient);
-  assert.ok(doc.querySelector('#provider-panel .web-redirect').textContent.includes(win.location.href));
+  assert.doesNotMatch(
+    doc.querySelector('#provider-panel').textContent,
+    /認証期限|リダイレクト|クライアントID|https?:/,
+  );
+  if (webClient) assert.match(doc.querySelector('#provider-panel').textContent, /TrueFavが作成したファイル/);
+  else
+    assert.match(doc.querySelector('#provider-panel').textContent, /この版ではGoogle Driveに接続できません/);
+  doc.querySelector('#provider-tab-dropbox').click();
+  const dropbox = doc.querySelector('#provider-panel');
+  assert.doesNotMatch(dropbox.textContent, /登録|準備が必要|アプリキー|リダイレクト|https?:/);
+  if (dropbox.querySelector('button[type=submit]').disabled)
+    assert.match(dropbox.textContent, /この版ではDropboxに接続できません/);
 });
 await open('?demo=1', async (doc) => assert.equal(doc.querySelectorAll('.post-card').length, 24));
 await open(

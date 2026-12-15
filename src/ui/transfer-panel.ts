@@ -1,3 +1,4 @@
+import { UserError, userErrorMessage } from '../lib/user-error';
 import { attachmentSummary, hasDeferredImages } from '../lib/attachment-summary';
 import { listPosts } from '../lib/client';
 import { currentLanguage, uiText } from '../lib/i18n';
@@ -72,9 +73,10 @@ function transferError(error: unknown, operation: Operation) {
     );
   }
   // 途中まで復元できた件数や、MCPの上書きを防いだ場合の案内はそのまま残す。
-  return error instanceof Error && error.message
-    ? error.message
-    : uiText('バックアップを処理できませんでした。', 'Couldn’t process the backup.');
+  return userErrorMessage(
+    error,
+    uiText('バックアップを処理できませんでした。', 'Couldn’t process the backup.'),
+  );
 }
 
 async function importBackup(picked: File, progress: Progress) {
@@ -361,7 +363,7 @@ export function backupControls(panel: HTMLElement, { refresh }: LibraryView, tra
         // ファイル選択欄の絞り込みを外した場合も、未登録の形式は読み込まない。
         const format = transfer.formatForFile(name);
         if (picked.size > 100_000_000)
-          throw new Error(
+          throw new UserError(
             uiText(
               '大きなデータの移行には本文を含むJSONLを使ってください。',
               'For large libraries, use a JSONL backup with article text.',

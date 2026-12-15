@@ -31,17 +31,10 @@ export function browserManifest(chromeManifest, target) {
 
 export async function buildTargets() {
   const manifest = JSON.parse(await readFile('dist/manifest.json', 'utf8'));
-  // Google 未設定の Chrome 版も、ほかのブラウザ向けの版も oauth2 を持たない。
-  // Chrome 専用の接続ガイドをコピーしない版では、そのことを管理画面に伝える。
-  const html = await readFile('dist/index.html', 'utf8');
-  const withoutGuide = html.replace('<html ', '<html data-setup-guide="false" ');
-  if (withoutGuide === html) throw new Error('Missing html element in dist/index.html');
-
   for (const target of ['chromium', 'firefox', 'safari']) {
     const out = 'dist-' + target;
     const include = (path) => !/^setup(?:-en)?\.(html|css)$/.test(relative('dist', path));
     await cp('dist', out, { recursive: true, filter: include });
-    await writeFile(out + '/index.html', withoutGuide);
 
     for (const path of await readdir(out + '/assets')) {
       if (/^index-[\w-]+\.(js|css)$/.test(path) && !(await readdir('dist/assets')).includes(path))

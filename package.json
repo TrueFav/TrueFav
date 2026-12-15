@@ -1,6 +1,6 @@
 {
   "name": "truefav",
-  "version": "0.18.1",
+  "version": "0.18.2",
   "license": "MIT",
   "private": true,
   "type": "module",
@@ -31,6 +31,7 @@
     "build:pages": "node scripts/build-pages.mjs",
     "check:pages": "node --test tests/pages-build.test.ts tests/pages-drive.test.ts && node scripts/browser-pages-check.mjs",
     "check:web": "node scripts/check-web.mjs",
+    "check:sync-tabs": "node scripts/browser-sync-tabs-check.mjs",
     "check:browsers": "node --import tsx scripts/check-browsers.mjs",
     "build:example": "node scripts/build-module-example.mjs",
     "check:links": "node scripts/browser-link-check.mjs",

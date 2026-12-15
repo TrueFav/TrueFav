@@ -1,3 +1,4 @@
+import { UserError } from './user-error';
 import { transferFormats } from '../integrations/formats';
 import type { TransferFormat } from '../integrations/formats/format';
 import { uiText } from './i18n';
@@ -22,7 +23,7 @@ export function createTransfer(registry: readonly TransferFormat[]) {
   function findFormat(extension: string) {
     const format = formats.find((format) => format.extension === extension);
     if (!format)
-      throw new Error(uiText('このファイル形式には対応していません。', 'Unsupported file format.'));
+      throw new UserError(uiText('このファイル形式には対応していません。', 'Unsupported file format.'));
     return format;
   }
 
@@ -39,7 +40,7 @@ export function createTransfer(registry: readonly TransferFormat[]) {
   function parseImport(text: string, extension: string) {
     const format = findFormat(extension);
     if (text.length > IMPORT_CHAR_LIMIT)
-      throw new Error(
+      throw new UserError(
         uiText(
           '1回の取り込みは2,500万文字までです。大きなデータの移行にはJSONLをお使いください。',
           'Import up to 25 million characters at a time. Use JSONL for larger backups.',
@@ -48,7 +49,9 @@ export function createTransfer(registry: readonly TransferFormat[]) {
 
     const rows = format.decode(text);
     if (rows.length > IMPORT_ROW_LIMIT)
-      throw new Error(uiText('1回の取り込みは50,000件までです。', 'Import up to 50,000 items at a time.'));
+      throw new UserError(
+        uiText('1回の取り込みは50,000件までです。', 'Import up to 50,000 items at a time.'),
+      );
 
     // どの形式も同じ検査を行い、読み込めなかった件数をまとめる。
     let skipped = 0;

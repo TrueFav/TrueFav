@@ -396,6 +396,7 @@ test(
 
         await assert.rejects(syncNow(), { name: 'QuotaExceededError' });
         assert.equal(status.status, 'error');
+        assert.match(status.message ?? '', /空き容量/);
         assert.equal(status.lastSynced, previous);
         assert.equal(await getMeta('truefav:last-sync'), previous);
 
@@ -644,11 +645,12 @@ test(
               rs,
               'setRequestTimeout',
               () => {
-                throw new Error('初期化エラー');
+                throw new Error('Internal error at https://example.invalid/?secret=private');
               },
               { times: 1 },
             );
-            await assert.rejects(syncNow(), /初期化エラー/);
+            await assert.rejects(syncNow(), /同期できませんでした。接続状態を確認/);
+            assert.equal(status.message, '同期できませんでした。接続状態を確認してください。');
             const scheduled = timers.mock.calls.filter((call) => call.arguments[1] === 30_000).at(-1);
             assert.ok(scheduled);
             assert.ok(!cleared.mock.calls.some((call) => call.arguments[0] === scheduled.result));

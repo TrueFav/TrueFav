@@ -1,6 +1,7 @@
 // お気に入り一覧の入口。起動時の流れは末尾の init() からたどれる。
 // refresh() は端末のデータを読み直し、render() は画面全体、renderGrid() は検索結果と選択欄を更新する。
 
+import { userErrorMessage } from '../lib/user-error';
 import { articles } from '../integrations/articles';
 import { automations } from '../integrations/automation';
 import { createJobs } from '../integrations/automation/jobs';
@@ -54,6 +55,7 @@ import {
 import { pauseSharingIfNeeded } from './mcp-panel';
 import { discardMissingEdits } from './memo-editor';
 import { showSettings, type SettingsTab } from './settings';
+import { otherTabInfo } from './sync-status';
 import { editTags } from './tag-editor';
 import { addFileDialog } from './file-dialog';
 import { createTrashView } from './trash';
@@ -129,6 +131,12 @@ const syncPill = button(
   'check',
 );
 const statusPanel = el('div', 'sidebar-status');
+const tabNotice = el('button', 'sync-tab-notice');
+const tabNoticeText = el('span');
+tabNotice.type = 'button';
+tabNotice.hidden = true;
+tabNotice.append(icon('cloud'), tabNoticeText, icon('chevron'));
+tabNotice.addEventListener('click', () => openSettings('storage'));
 
 const filterRow = el('div', 'filter-row');
 const batchBar = el('div', 'batch-bar');
@@ -510,7 +518,16 @@ function buildLayout() {
   const topbar = buildTopbar();
 
   const content = el('div', 'content');
-  content.append(buildHeading(), buildSearchArea(), filterRow, buildToolbar(), grid, emptyArea, loadMoreArea);
+  content.append(
+    tabNotice,
+    buildHeading(),
+    buildSearchArea(),
+    filterRow,
+    buildToolbar(),
+    grid,
+    emptyArea,
+    loadMoreArea,
+  );
   content.append(buildFooter());
 
   main.append(topbar, content, batchBar);
@@ -646,6 +663,9 @@ function renderSidebar() {
 }
 
 function renderStatus() {
+  const other = otherTabInfo(library.sync);
+  const hasConflicts = !!library.sync.pendingMemoCount;
+  const needsAttention = library.sync.status === 'error' || hasConflicts || !!other?.attention;
   const labels: Record<SyncState['status'], string> = {
     local: uiText('この端末に保存', 'On this device'),
     connecting: uiText('接続しています…', 'Connecting…'),
@@ -654,18 +674,19 @@ function renderStatus() {
       ? uiText('{0}に接続済み', 'Connected to {0}', providerNames[library.sync.provider])
       : uiText('ストレージに接続済み', 'Connected'),
     error: uiText('同期を確認してください', 'Check sync'),
-    standby: uiText('別のタブで同期中', 'Syncing in another tab'),
+    standby: other?.label ?? uiText('接続状態を確認中…', 'Checking connection…'),
   };
 
-  syncPill.replaceChildren(
-    icon(library.sync.status === 'local' ? 'check' : 'cloud'),
-    el('span', '', isDemo ? uiText('デモライブラリ', 'Demo library') : labels[library.sync.status]),
-  );
-  const hasConflicts = !!library.sync.pendingMemoCount;
-  const needsAttention = library.sync.status === 'error' || hasConflicts;
   if (hasConflicts && library.sync.status === 'connected') {
     labels.connected = uiText('メモの確認が必要です', 'Review conflicting notes');
   }
+  tabNotice.hidden = !other || isDemo;
+  tabNotice.classList.toggle('sync-error', !!other?.attention);
+  tabNoticeText.textContent = other ? other.description + '\n' + other.hint : '';
+  syncPill.replaceChildren(
+    icon(library.sync.status === 'local' || library.sync.otherTab === 'local' ? 'check' : 'cloud'),
+    el('span', '', isDemo ? uiText('デモライブラリ', 'Demo library') : labels[library.sync.status]),
+  );
   syncPill.classList.toggle('sync-error', needsAttention);
 
   const local = library.sync.status === 'local';
@@ -690,11 +711,13 @@ function renderStatus() {
       '',
       isDemo
         ? uiText('架空のデータで試せます', 'Try it with sample data')
-        : needsAttention
-          ? uiText('クリックして接続を確認', 'Check connection')
-          : local
-            ? uiText('あなたのブラウザに保存します', 'Stored in this browser')
-            : uiText('この画面を開いている間に同期', 'Syncs while open'),
+        : other
+          ? other.description
+          : needsAttention
+            ? uiText('クリックして接続を確認', 'Check connection')
+            : local
+              ? uiText('あなたのブラウザに保存します', 'Stored in this browser')
+              : uiText('この画面を開いている間に同期', 'Syncs while open'),
     ),
   );
 
@@ -1098,9 +1121,7 @@ async function refresh() {
     library.loadFailed = true;
     render();
     toast(
-      error instanceof Error
-        ? error.message
-        : uiText('データを読み込めませんでした', 'Couldn’t load your library'),
+      userErrorMessage(error, uiText('データを読み込めませんでした', 'Couldn’t load your library')),
       true,
     );
   } finally {
@@ -1132,7 +1153,16 @@ function readShare() {
 
     openBookmark(undefined, [], draft);
   } catch (error) {
-    toast((error as Error).message, true);
+    toast(
+      userErrorMessage(
+        error,
+        uiText(
+          '共有するURLを1件選んでください。HTTPまたはHTTPSのリンクを保存できます。',
+          'Share one HTTP or HTTPS link at a time.',
+        ),
+      ),
+      true,
+    );
   }
 }
 
@@ -1225,8 +1255,7 @@ async function init() {
   } catch (error) {
     library.sync = {
       status: 'error',
-      message:
-        error instanceof Error ? error.message : uiText('同期を開始できませんでした', 'Couldn’t start sync'),
+      message: userErrorMessage(error, uiText('同期を開始できませんでした', 'Couldn’t start sync')),
     };
     renderStatus();
   }

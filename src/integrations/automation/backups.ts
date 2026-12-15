@@ -1,3 +1,4 @@
+import { UserError } from '../../lib/user-error';
 import {
   backupState,
   enableBackups,
@@ -128,7 +129,7 @@ export const automaticBackups: BackupJob = {
             run(async () => {
               const dir = await picker.call(window, { mode: 'readwrite' });
               if ((await dir.requestPermission({ mode: 'readwrite' })) !== 'granted')
-                throw new Error(uiText('書き込みが許可されませんでした。', 'Write access denied.'));
+                throw new UserError(uiText('書き込みが許可されませんでした。', 'Write access denied.'));
               await setBackupFolder(dir);
               if (!library.loadFailed) await autoBackup(true);
             }),

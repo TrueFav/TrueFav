@@ -1,3 +1,4 @@
+import { UserError } from '../../lib/user-error';
 import { uiText } from '../../lib/i18n';
 import type { TransferFormat } from './format';
 
@@ -14,7 +15,7 @@ export const exampleFormat: TransferFormat = {
   decode(text) {
     const data = JSON.parse(text);
     if (data?.format !== 'truefav-example' || data.version !== 1 || !Array.isArray(data.cards)) {
-      throw new Error(uiText('このファイル形式には対応していません。', 'Unsupported file format.'));
+      throw new UserError(uiText('このファイル形式には対応していません。', 'Unsupported file format.'));
     }
 
     // ここではファイルの構造だけ確認する。カードごとの検査は共通処理に任せる。

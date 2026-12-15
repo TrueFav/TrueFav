@@ -1,5 +1,6 @@
 import { hasPostAuthor } from '../lib/social';
 import { currentLanguage, uiText } from '../lib/i18n';
+import { UserError, userErrorMessage } from '../lib/user-error';
 import type { Annotations, Reviewable } from '../lib/types';
 import { bodyLabel, postAuthor, postText } from '../lib/post-details';
 import { domainTag, isSiteTag } from '../lib/domain-tags';
@@ -487,7 +488,12 @@ export class CapturePopover {
 
       try {
         if (!this.api.confirm)
-          throw new Error(uiText('拡張機能を再読み込みしてください。', 'Reload the extension.'));
+          throw new UserError(
+            uiText(
+              '保存できません。入力内容を控えてからページを開き直してください。',
+              'Couldn’t save. Copy your edits before reopening the page.',
+            ),
+          );
         await this.api.confirm(post, { ...pending, ...attachments?.changes() });
         close();
       } catch (error) {
@@ -495,10 +501,10 @@ export class CapturePopover {
         panel.inert = false;
         done.disabled = false;
         status.classList.add('error');
-        status.textContent =
-          error instanceof Error
-            ? error.message
-            : uiText('保存できませんでした。もう一度お試しください。', 'Couldn’t save. Try again.');
+        status.textContent = userErrorMessage(
+          error,
+          uiText('保存できませんでした。もう一度お試しください。', 'Couldn’t save. Try again.'),
+        );
       }
     });
     retry.addEventListener('click', flush);

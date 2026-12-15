@@ -149,43 +149,49 @@ try {
   await page.getByRole('tab', { name: '保存先と同期', exact: true }).click();
   const settingsDialog = page.getByRole('dialog');
   await settingsDialog.getByRole('tab', { name: /Google Drive/ }).click();
-  const guideLink = settingsDialog.getByRole('link', { name: '接続の準備を見る', exact: true });
 
-  async function checkProvider(name, key, configured) {
-    const label = configured ? `${name}に接続` : '接続の準備が必要です';
+  async function checkProvider(name, configured) {
+    const label = configured ? name + 'に接続' : '利用できません';
     const connect = settingsDialog.getByRole('button', { name: label, exact: true });
     await connect.waitFor();
     assert.equal(await connect.isEnabled(), configured, name + ' connection button');
     assert.equal(
       await settingsDialog.locator('.provider-card.active .provider-card-note').innerText(),
-      configured ? '接続できます' : '準備が必要',
+      configured ? '接続できます' : '利用できません',
     );
-    if (configured) assert.equal(await guideLink.count(), 0);
-    else assert.equal(await guideLink.getAttribute('href'), './setup.html#' + key);
+    const panel = settingsDialog.locator('#provider-panel');
+    assert.equal(await panel.locator('a').count(), 0);
+    assert.doesNotMatch(
+      await panel.innerText(),
+      /設定が必要|アプリを登録|chromiumapp|Redirect URI|接続の準備/,
+    );
+    if (!configured)
+      assert.ok((await panel.innerText()).includes('この版では' + name + 'に接続できません。'));
   }
 
-  await checkProvider('Google Drive', 'googledrive', Boolean(clientId));
+  await checkProvider('Google Drive', Boolean(clientId));
   assert.equal(await settingsDialog.locator('.provider-card.active').getAttribute('aria-selected'), 'true');
   assert.match(await settingsDialog.locator('.provider-card.active').innerText(), /Google Drive/);
-  assert.match(
-    await settingsDialog.locator('.provider-permission-note').innerText(),
-    /TrueFavが作成したファイル/,
-  );
-  assert.match(await settingsDialog.locator('.provider-description').innerText(), /remotestorage \/ truefav/);
-  if (clientId)
+  if (clientId) {
+    assert.match(
+      await settingsDialog.locator('.provider-permission-note').innerText(),
+      /TrueFavが作成したファイル/,
+    );
+    assert.ok(
+      (await settingsDialog.locator('.provider-description').innerText()).includes('remotestorage / truefav'),
+    );
     assert.deepEqual(await page.evaluate(() => chrome.runtime.getManifest().oauth2.scopes), [
       'https://www.googleapis.com/auth/drive.file',
     ]);
+  }
   assert.equal(
     await settingsDialog.locator('#storage-address').count(),
     0,
     'Google Drive does not ask for a remoteStorage address',
   );
   await page.screenshot({ path: 'test-results/cloud-settings.png', animations: 'disabled' });
-  const guidePage = clientId
-    ? await context.newPage()
-    : (await Promise.all([context.waitForEvent('page'), guideLink.click()]))[0];
-  if (clientId) await guidePage.goto(`chrome-extension://${id}/setup.html#googledrive`);
+  const guidePage = await context.newPage();
+  await guidePage.goto(`chrome-extension://${id}/setup.html#googledrive`);
   await guidePage.waitForLoadState('domcontentloaded');
   assert.equal(guidePage.url(), `chrome-extension://${id}/setup.html#googledrive`);
   assert.equal(
@@ -217,7 +223,7 @@ try {
   await guidePage.close();
   await settingsDialog.getByRole('tab', { name: /Dropbox/ }).click();
   const dropboxConfigured = Boolean(config.dropboxAppKey?.trim());
-  await checkProvider('Dropbox', 'dropbox', dropboxConfigured);
+  await checkProvider('Dropbox', dropboxConfigured);
   assert.equal(
     await settingsDialog.locator('.connection-status .connected-provider').count(),
     0,
@@ -267,7 +273,7 @@ try {
       'mobile provider cards do not overlap',
     );
   await settingsDialog.getByRole('tab', { name: /Dropbox/ }).click();
-  await checkProvider('Dropbox', 'dropbox', dropboxConfigured);
+  await checkProvider('Dropbox', dropboxConfigured);
   await settingsDialog.getByRole('button', { name: '閉じる', exact: true }).last().click();
   await page.setViewportSize({ width: 1440, height: 1000 });
   console.log(

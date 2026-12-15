@@ -4,6 +4,7 @@ import { installDrivePagination } from '../../lib/drive-pagination';
 import { installDriveFolderFix } from '../../lib/drive-folders';
 import { installDrivePutFix } from '../../lib/drive-upload';
 import { uiText } from '../../lib/i18n';
+import { UserError } from '../../lib/user-error';
 import type { Credentials } from '../../lib/web-auth';
 import { requireAccount, requireClient, type CloudAdapter } from './adapter';
 
@@ -26,7 +27,7 @@ export const googleDrive: CloudAdapter<'googledrive'> = {
 
     // Web版では期限が切れた後に改めて認証する。
     if (invalid || !account.expiresAt || account.expiresAt <= Date.now() + 15_000)
-      throw new Error(
+      throw new UserError(
         uiText(
           'Google Driveの認証が切れました。保存先と同期から再接続してください。',
           'Google Drive session expired. Reconnect under Storage & sync.',

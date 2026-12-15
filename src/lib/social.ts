@@ -1,3 +1,4 @@
+import { UserError } from './user-error';
 import { uiText } from './i18n';
 import { domainTag, isManualOnlyUrl } from './domain-tags';
 
@@ -219,7 +220,7 @@ export function networkForOrigin(origin: string, hint?: unknown): SocialNetwork 
 
 export function socialOrigin(input: string, hint?: SocialNetwork): string {
   if (!networkForOrigin(input, hint))
-    throw new Error(uiText('連携先を確認してください。', 'Check the connected site.'));
+    throw new UserError(uiText('連携先を確認してください。', 'Check the connected site.'));
   return input;
 }
 
