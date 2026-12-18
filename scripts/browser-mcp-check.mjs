@@ -37,17 +37,18 @@ try {
     };
   });
   const panel = page.locator('.mcp-export');
-  const openData = async () => {
+  const openAi = async () => {
     await page.locator('.post-card').first().waitFor();
     if (!(await page.locator('.settings-button').isVisible()))
       await page.locator('.breadcrumbs button').first().click();
     await page.locator('.settings-button').click();
-    await page.locator('#settings-tab-data').click();
+    await page.locator('#settings-tab-ai').click();
   };
   const open = async () => {
-    await openData();
+    await openAi();
     await panel.locator('#mcp-tag').waitFor({ state: 'attached' });
-    if (!(await panel.locator('#mcp-tag').isVisible())) await panel.locator('summary').click();
+    if (!(await panel.locator('#mcp-tag').isVisible())) await page.locator('#ai-setup-local').click();
+    await panel.locator('#mcp-tag').waitFor();
   };
   const verify = async (count, name = 'truefav-mcp.jsonl') => {
     let text;
@@ -93,6 +94,8 @@ try {
   await verify(0);
 
   // 通常のバックアップは非共有メモも含む。保存先を取り違えても共有先を上書きしない。
+  await page.locator('#settings-tab-data').click();
+  assert.equal(await panel.count(), 0);
   const backup = page.getByRole('button', { name: '本文を含めてバックアップ', exact: true });
   await page.evaluate(() => sessionStorage.setItem('testFile', 'truefav-mcp.jsonl'));
   await backup.click();
@@ -160,7 +163,7 @@ try {
   });
   await warning.waitFor();
   await page.reload();
-  await openData();
+  await openAi();
   await warning.waitFor();
   assert.equal(await panel.locator('#mcp-tag').count(), 0);
   await verify(1, 'unverified.jsonl');
@@ -171,7 +174,8 @@ try {
   // 自動更新に対応しない環境では、通常のバックアップの共有範囲を案内する。
   await page.evaluate(() => sessionStorage.setItem('manualOnly', '1'));
   await page.reload();
-  await openData();
+  await openAi();
+  assert.equal(await page.locator('#ai-setup-local').count(), 0);
   const manualWarning = panel.getByText(/非共有のメモや添付画像.*--tag.*--site.*--check/);
   await manualWarning.waitFor({ state: 'attached' });
   await panel.locator('summary').click();

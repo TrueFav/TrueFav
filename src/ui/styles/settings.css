@@ -1,0 +1,99 @@
+/* 長いタブ名も画面内に収め、選択中の場所を下線と太字で示す。 */
+.settings-dialog .settings-tabs {
+  justify-content: space-between;
+  gap: 12px;
+  overflow: visible;
+  margin-bottom: 16px;
+}
+.settings-dialog .settings-tab {
+  min-width: 0;
+  min-height: 44px;
+  justify-content: center;
+  white-space: normal;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+  color: #76634f;
+}
+.settings-dialog .settings-tab.active {
+  border-color: #aa6041;
+  color: #8a482b;
+  font-weight: 600;
+}
+
+.ai-setup {
+  margin-bottom: 16px;
+}
+.ai-setup summary {
+  padding: 8px 0;
+  color: #795437;
+  cursor: pointer;
+  font-weight: 600;
+}
+.ai-choices {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 10px;
+  margin-top: 5px;
+}
+.ai-choice {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-content: start;
+  align-items: center;
+  gap: 8px 6px;
+  padding: 12px;
+  border: 1px solid #e7d9ca;
+  border-radius: 10px;
+  background: #fffaf5;
+  color: #733f28;
+  font-weight: 600;
+  text-align: left;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.ai-choice:hover,
+.ai-choice:focus-visible {
+  background: #fff3e9;
+  border-color: #ae7456;
+}
+.ai-choice .icon {
+  width: 16px;
+  height: 16px;
+}
+.ai-choice small {
+  grid-column: 1 / -1;
+  font-size: 12px;
+  color: #695c4f;
+  font-weight: 400;
+}
+
+/* 1段目に基本・保存・同期、2段目にAIとバックアップを並べる。 */
+@media (max-width: 650px) {
+  .settings-dialog .settings-tabs {
+    display: grid;
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.25fr) minmax(0, 1.1fr);
+    gap: 0 6px;
+  }
+  .settings-dialog .settings-tab {
+    padding: 6px 0;
+    font-size: 12px;
+  }
+  .settings-dialog .settings-tab:last-child {
+    grid-column: span 2;
+  }
+  .settings-dialog .settings-tab .icon {
+    display: none;
+  }
+  .ai-choices {
+    grid-auto-flow: row;
+  }
+  .ai-choice {
+    gap: 3px 8px;
+    padding-block: 10px;
+  }
+  .ai-choice small {
+    grid-column: 2 / -1;
+  }
+}

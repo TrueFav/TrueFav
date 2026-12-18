@@ -1,4 +1,4 @@
-# TrueFav MCP 0.18.5
+# TrueFav MCP 0.19.0
 
 この手順はパソコンで動かすローカル版用です。Google DriveやDropboxを使ってAIと連携する方法は[公式ガイド](https://truefav.github.io/guide/#cloud-mcp)をご覧ください。自分でクラウド用サーバーを設置する場合は[サーバーの構築手順](https://github.com/TrueFav/TrueFav/blob/main/remote/README.md)を参照してください。ローカル版のZIPにサーバー用の認証情報は含まれません。
 
@@ -16,7 +16,7 @@ TrueFav MCPの独自コード、文書、オリジナルのデモ素材にはMIT
 
 Node.js 22.18以上が必要です。以降はPowerShellでの例です。
 
-**単体ZIPで始める場合**は `TrueFav-MCP-0.18.5.zip` を使います。TrueFav本体のZIPとは別です。必要に応じて `Get-FileHash .\TrueFav-MCP-0.18.5.zip -Algorithm SHA256` の結果を配布元の `TrueFav-MCP-0.18.5-SHA256.txt` と照合します。ZIPを展開し、`package.json` と `mcp` フォルダーがある場所で実行してください。ビルドや `npm install` は不要です。
+**単体ZIPで始める場合**は `TrueFav-MCP-0.19.0.zip` を使います。TrueFav本体のZIPとは別です。必要に応じて `Get-FileHash .\TrueFav-MCP-0.19.0.zip -Algorithm SHA256` の結果を配布元の `TrueFav-MCP-0.19.0-SHA256.txt` と照合します。ZIPを展開し、`package.json` と `mcp` フォルダーがある場所で実行してください。ビルドや `npm install` は不要です。
 
 ```powershell
 node mcp/server.mjs --demo --query "ネルドリップ"
@@ -30,23 +30,23 @@ node mcp/server.mjs --demo --query "ネルドリップ"
 
 自分のメモを使うには、自動更新で「メモ」を選び、サーバーの起動引数に `--memos` を加えます。AIは検索のたびに共有ファイルを参照できるので、別の会話でも同じ資料を手がかりにできます。
 
-**npmパッケージで試す場合**は、配布された `truefav-mcp-0.18.5.tgz` のあるフォルダーで次を実行します。サンプルが24件あれば成功です。
+**npmパッケージで試す場合**は、配布された `truefav-mcp-0.19.0.tgz` のあるフォルダーで次を実行します。サンプルが24件あれば成功です。
 
 ```powershell
-npx.cmd --offline --yes "--package=$PWD/truefav-mcp-0.18.5.tgz" truefav-mcp --demo --check
+npx.cmd --offline --yes "--package=$PWD/truefav-mcp-0.19.0.tgz" truefav-mcp --demo --check
 ```
 
 npmレジストリにこのバージョンが公開された後は、パッケージ名でも起動できます。初回の取得には通信が必要です。macOS・Linuxでは `npx.cmd` を `npx` に置き換えてください。
 
 ```powershell
-npx.cmd --yes truefav-mcp@0.18.5 --demo --query "ネルドリップ"
+npx.cmd --yes truefav-mcp@0.19.0 --demo --query "ネルドリップ"
 ```
 
 ## 2. AIクライアントに接続する
 
 単体ZIPの展開先で、利用するクライアントのコマンドを1つ実行します。`--config` は現在のPCに合わせた設定を表示します。ファイルは書き換えません。出力にはNode.jsとサーバーの絶対パスが入るため、展開先はそのまま残します。
 
-npmパッケージを使い続ける場合は、`.tgz` のあるフォルダーで `npm.cmd install --global --offline --ignore-scripts ./truefav-mcp-0.18.5.tgz` を実行し、以下の `node mcp/server.mjs` を `truefav-mcp.cmd` に置き換えます。macOS・Linuxでは `.cmd` を外してください。npxの一時キャッシュから生成した設定はキャッシュの削除で動かなくなることがあります。
+npmパッケージを使い続ける場合は、`.tgz` のあるフォルダーで `npm.cmd install --global --offline --ignore-scripts ./truefav-mcp-0.19.0.tgz` を実行し、以下の `node mcp/server.mjs` を `truefav-mcp.cmd` に置き換えます。macOS・Linuxでは `.cmd` を外してください。npxの一時キャッシュから生成した設定はキャッシュの削除で動かなくなることがあります。
 
 | クライアント | 設定を表示するコマンド | 追加先 |
 | --- | --- | --- |
@@ -75,9 +75,9 @@ JSONの設定ファイルを新しく作る場合は出力全体を貼り付け�
 
 ### A. 指定したマイタグのカードを自動で書き出す
 
-TrueFav 0.18.5の対応環境で使えます。初期設定はオフです。ファイルへの書き込みと排他制御に対応したブラウザ（File System Access APIとWeb Locks）が必要です。使えない場合は下の手動バックアップを利用してください。
+TrueFav 0.19.0では「設定とデータ管理」の「AI連携」に自動更新と受信箱があります。0.18.5では同じ設定とバックアップが「データ管理」にあります。初期設定はオフです。ファイルへの書き込みと排他制御に対応したブラウザ（File System Access APIとWeb Locks）が必要です。使えない場合は下の手動バックアップを利用してください。
 
-1. 「設定とデータ管理」→「データ管理」→「MCP用ファイルの自動更新」を開き、対象のマイタグを1つ指定します。初期値は「AI用」です。
+1. 「設定とデータ管理」→「AI連携」→「MCP用ファイルの自動更新」を開き、対象のマイタグを1つ指定します。初期値は「AI用」です。
 2. 必要に応じて「記事本文」「メモ」「共有を許可した添付画像」「ファイルカード」を選びます。
 3. 「新しいファイルを選んで開始」を押し、専用の `truefav-mcp.jsonl` を新しく作成します。共有用の一部のデータだけが入るので、復元用バックアップは別に保管してください。
 
@@ -94,7 +94,7 @@ node mcp/server.mjs --file $file --tag "AI用" --articles --follow --config --cl
 
 ### B. JSONLバックアップを手動で書き出す
 
-TrueFavの「設定とデータ管理」→「データ管理」→「本文を含めてバックアップ」でJSONLを書き出します。**バックアップには共有しないカード、ファイルの共有リンク、メモ、記事本文、添付画像も含まれます。** サーバーは検証のためにファイル全体を読みます。JSON・CSVの書き出しは使えません。
+TrueFavの「設定とデータ管理」→「バックアップとデータ管理」→「本文を含めてバックアップ」でJSONLを書き出します。**バックアップには共有しないカード、ファイルの共有リンク、メモ、記事本文、添付画像も含まれます。** サーバーは検証のためにファイル全体を読みます。JSON・CSVの書き出しは使えません。
 
 ```powershell
 $file = "$HOME\Downloads\truefav-2026-12-15.jsonl"
@@ -154,7 +154,7 @@ node mcp/server.mjs --file $file --tag "AI用" --files --follow --config --clien
 
 この機能には受信箱に対応したTrueFav本体とMCPサーバーの両方が必要です。公開済みの旧パッケージでは使えません。開発版のソースを使う場合は、Node.js 22.18以上でリポジトリのルートから以下を実行します。デモと従来の接続は読み取り専用です。
 
-1. 対応するPCブラウザで「設定とデータ管理」→「データ管理」を開きます。上の手順Aで「AI用」を指定して自動更新を始めます。URLなしのメモも次の会話で参照したい場合は、開始前に「メモ」を選びます。対象カードにすでに書いたメモも共有されます。
+1. 対応するPCブラウザで「設定とデータ管理」→「AI連携」を開きます。上の手順Aで「AI用」を指定して自動更新を始めます。URLなしのメモも次の会話で参照したい場合は、開始前に「メモ」を選びます。対象カードにすでに書いたメモも共有されます。
 2. 「AIの受信箱」を開き、許可したい操作を選びます。まず「URLを追加 / メモを追加」だけで試せます。「新しい受信箱を作る」を押し、自分だけが使う場所に新しい空の `truefav-inbox.jsonl` を作ります。読み取り用の `truefav-mcp.jsonl`、復元用バックアップ、受信箱は別々のファイルです。
 3. 以下は、新規作成を許可し、メモも共有する場合のPowerShellでの設定例です。2つのパスとマイタグを合わせてください。`--check` で件数と `writeTools` を確認し、`--config` の出力を使ってAIアプリの設定を更新し、MCPを再起動します。
 

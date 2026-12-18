@@ -1,4 +1,6 @@
 import { currentLanguage, uiText } from '../lib/i18n';
+import { shareDaysOptions, sharingExpiresAt, type ShareDays } from '../lib/mcp-duration';
+import { maxBytes, previewRemoteBytes } from '../lib/mcp-remote-index';
 import {
   approveRemoteBatch,
   connectRemoteLinks,
@@ -10,11 +12,12 @@ import {
   inviteRemote,
   pairRemote,
   inspectRemote,
+  UnsupportedSharingPeriod,
 } from '../lib/mcp-remote';
 import type { WriteOp } from '../lib/mcp-request';
 import { matchesRemoteCard } from '../lib/mcp-scope';
 import { action, panelUpdates } from './dialogs';
-import { button, el, guideLink } from './elements';
+import { button, el, guideLink, icon } from './elements';
 import { library, web } from './library-state';
 import { reviewRequests, label, conflict } from './mcp-review';
 
@@ -23,15 +26,16 @@ const officialServer = 'https://truefav-mcp.truefav.workers.dev';
 const storeOrigin = 'chrome-extension://fccbmenenimjnpoimmbdpjmdbelmikeo';
 const siteOrigin = 'https://truefav.github.io';
 const hint = (message: string) => el('p', 'field-hint', message);
-const interval = () =>
+const interval = (days: ShareDays = 7) =>
   uiText(
-    '一覧を開いたときと変更時に更新します。AIが読めるのは最後の更新から7日間です。更新に失敗すると以前の内容が残ります。',
-    'Updated when the library opens or changes. AI access expires 7 days after the last update. If an update fails, older data remains.',
+    '一覧を開いたときと変更時に更新を確認します。AIが検索できるのは最終更新から{0}日間です。AI側で再認証が必要になる場合があります。',
+    'Updates are checked when the library opens or changes. Search expires {0} days after the last update. Your AI app may need to reconnect sooner.',
+    days,
   );
 export const remoteWarning = () =>
   uiText(
-    'クラウドのMCP共有を更新できません。古い内容が残っている可能性があります。データ管理で確認してください。',
-    'Cloud MCP sharing could not update. Older content may still be available. Check Data management.',
+    'クラウドのMCP共有を更新できません。古い内容が残っている可能性があります。AI連携で確認してください。',
+    'Cloud MCP sharing could not update. Older content may still be available. Check AI settings.',
   );
 
 function field(title: string, id: string) {
@@ -41,6 +45,166 @@ function field(title: string, id: string) {
   input.autocomplete = 'off';
   input.spellcheck = false;
   return { label, input };
+}
+
+function inviteGuide() {
+  const guide = el('div', 'mcp-invite-guide');
+  const plugins = el('a', 'guide-link', uiText('ChatGPTのプラグインを開く', 'Open ChatGPT plugins'));
+  plugins.href = 'https://chatgpt.com/plugins';
+  plugins.target = '_blank';
+  plugins.rel = 'noopener noreferrer';
+  plugins.append(icon('external'));
+  guide.append(
+    plugins,
+    el('strong', '', uiText('初回接続', 'First connection')),
+    el(
+      'span',
+      '',
+      uiText(
+        '「追加」→「カスタム MCP サーバーを追加」。上のURLをOAuthで登録し、「TrueFav MCP に進む」を選びます。',
+        'Choose Add → Add a custom MCP server. Register the URL above with OAuth and continue to TrueFav MCP.',
+      ),
+    ),
+    el('strong', '', uiText('再接続', 'Reconnect')),
+    el(
+      'span',
+      '',
+      uiText(
+        '「TrueFav MCP」の設定を開き、接続するアカウントの「…」→「再接続」を選びます。',
+        'Open TrueFav MCP settings. Open the menu (…) for your account and choose Reconnect.',
+      ),
+    ),
+  );
+  return guide;
+}
+
+function inviteDestination() {
+  const destination = el('div', 'mcp-invite-destination');
+  destination.id = 'remote-invite-destination';
+  // 許可画面は日本語なので、どの表示言語でも実際の見出しと入力欄を示す。
+  destination.append(
+    el('strong', '', uiText('AI接続コードの貼り付け先', 'Where to paste the AI connection code')),
+    el(
+      'span',
+      '',
+      uiText(
+        'MCPの「{0}」画面で「{1}」欄に貼り付け、「{2}」を押します。',
+        'On the MCP consent page “{0}”, paste the code into “{1}” and select “{2}”.',
+        'AIに共有を許可しますか？',
+        'TrueFavで発行したAI接続コード',
+        '接続を許可',
+      ),
+    ),
+    el(
+      'strong',
+      '',
+      uiText(
+        'ChatGPTの場合は、認証の戻り先が chatgpt.com か確認してください。チャットには貼らないでください。',
+        'For ChatGPT, check that the return address is chatgpt.com. Never paste the code into chat.',
+      ),
+    ),
+  );
+  return destination;
+}
+
+function showInvite(container: HTMLElement, code: string) {
+  const { label, input } = field(
+    uiText('AI接続コード（10分間有効）', 'AI connection code (valid for 10 minutes)'),
+    'invite',
+  );
+  input.readOnly = true;
+  input.value = code;
+  input.setAttribute('aria-describedby', 'remote-invite-destination');
+  input.onclick = () => input.select();
+  const feedback = el('span');
+  feedback.setAttribute('role', 'status');
+  const copy = button(uiText('コードをコピー', 'Copy code'), 'button secondary small', async () => {
+    try {
+      await navigator.clipboard.writeText(input.value);
+      feedback.textContent = uiText('コピーしました', 'Code copied');
+    } catch {
+      input.focus();
+      input.select();
+      feedback.textContent = uiText(
+        '選択したコードを手動でコピーしてください。',
+        'Select the code and copy it manually.',
+      );
+    }
+  });
+  const row = el('div', 'mcp-invite-copy');
+  row.append(input, copy);
+  container.replaceChildren(label, row, feedback);
+}
+
+function capacity(bytes: number) {
+  return (
+    (bytes < 1024 * 1024 ? Math.ceil(bytes / 1024) + ' KiB' : (bytes / 1024 / 1024).toFixed(2) + ' MiB') +
+    ' / 4 MiB'
+  );
+}
+
+function renderStats(
+  summary: HTMLElement,
+  state?: Remote,
+  checked?: { key: string; count: number; time: number },
+) {
+  summary.replaceChildren();
+  summary.hidden = !state;
+  if (!state) return;
+  const expired = sharingExpiresAt(state) <= Date.now();
+  const warning = state.paused || state.problem || state.unverified || expired;
+  const title = state.paused
+    ? uiText('クラウド共有の解除待ち', 'Cloud disconnection pending')
+    : state.problem || state.unverified
+      ? uiText('共有の更新に失敗しました', 'Sharing update failed')
+      : expired
+        ? uiText('検索期限が切れました', 'Search expired')
+        : uiText('クラウドの検索データ', 'Cloud search data');
+  summary.classList.toggle('is-warning', warning);
+  const grid = el('dl');
+  const metric = (name: string, value: string) => {
+    const item = el('div');
+    item.append(el('dt', '', name), el('dd', '', value));
+    grid.append(item);
+    return item;
+  };
+  const date = (time: number) =>
+    new Date(time).toLocaleString(currentLanguage(), { dateStyle: 'short', timeStyle: 'short' });
+  const { sharedCount, totalCount, sharedBytes, updatedAt } = state;
+  metric(
+    uiText('前回の共有件数 / 全体', 'Last shared / total'),
+    sharedCount != null && totalCount != null ? sharedCount + ' / ' + totalCount : '—',
+  );
+  const size = metric(uiText('使用容量', 'Storage used'), sharedBytes != null ? capacity(sharedBytes) : '—');
+  if (sharedBytes != null) {
+    const meter = el('meter');
+    meter.max = maxBytes;
+    meter.high = maxBytes * 0.9;
+    meter.optimum = 0;
+    meter.value = sharedBytes;
+    meter.setAttribute('aria-label', uiText('使用容量', 'Storage used'));
+    size.append(meter);
+  }
+  metric(uiText('最終更新', 'Last shared'), updatedAt ? date(updatedAt) : '—');
+  metric(uiText('検索期限', 'Search until'), updatedAt ? date(sharingExpiresAt(state)) : '—');
+  summary.append(el('strong', '', title), grid);
+  if (state.allowed.length) {
+    summary.append(
+      hint(
+        checked?.key === state.key
+          ? uiText(
+              '承認待ち {0}件（{1} 確認・最大20件表示）',
+              'Pending: {0} (checked {1}, up to 20 shown)',
+              checked.count,
+              date(checked.time),
+            )
+          : uiText(
+              '承認待ちは未確認です。「依頼を確認」で取得できます。',
+              'Pending requests not checked yet. Select Check requests to load them.',
+            ),
+      ),
+    );
+  } else summary.append(hint(uiText('読み取り専用', 'Read-only access')));
 }
 
 export function remoteControls(panel: HTMLElement, enabled: boolean) {
@@ -66,11 +230,64 @@ export function remoteControls(panel: HTMLElement, enabled: boolean) {
     box.append(guide);
   }
   box.append(body);
-  panel.append(box);
+  const summary = el('section', 'mcp-cloud-stats');
+  summary.hidden = true;
+  summary.setAttribute('aria-live', 'polite');
+  panel.append(summary, box);
+  let checked: { key: string; count: number; time: number } | undefined;
+  let reviewNow: (() => Promise<void>) | undefined;
+  let rendered: Remote | undefined;
+  let disposeSetup: (() => void) | undefined;
+  let noteGoal = false;
+  let updateGoal: (() => void) | undefined;
+  for (const goal of ['search', 'note'])
+    box.addEventListener('truefav-setup-' + goal, () => {
+      noteGoal = goal === 'note';
+      updateGoal?.();
+      box.open = true;
+    });
+  function updateStats(entry?: Remote) {
+    box.toggleAttribute('data-configured', !!entry);
+    if (checked?.key !== entry?.key) checked = undefined;
+    renderStats(summary, entry, checked);
+    if (enabled && entry?.allowed.length && !summary.classList.contains('is-warning')) {
+      const quick = task(uiText('依頼を確認', 'Check requests'), async () => {
+        // 折りたたまれた状態からでも、利用者が押したときだけ依頼を読み込む。
+        if (!box.open || !reviewNow) {
+          box.open = true;
+          await draw();
+        }
+        await reviewNow?.();
+      });
+      quick.id = 'remote-quick-review';
+      summary.append(quick);
+    }
+  }
+  panelUpdates.remote = () => {
+    void remoteState()
+      .then((entry) => {
+        updateStats(entry);
+        if (!box.open || busy) return;
+        // 通常の更新中には入力・発行したコード・承認の選択を残す。
+        if (
+          entry?.key !== rendered?.key ||
+          entry?.paused !== rendered?.paused ||
+          entry?.problem !== rendered?.problem ||
+          entry?.unverified !== rendered?.unverified ||
+          (entry &&
+            rendered &&
+            sharingExpiresAt(rendered) <= Date.now() &&
+            sharingExpiresAt(entry) > Date.now())
+        )
+          run(draw);
+      })
+      .catch(() => tell(remoteWarning(), true));
+  };
   let busy = false;
   function tell(message: string, error = false) {
     status.textContent = message;
     status.className = error ? 'recovery-error' : 'field-hint';
+    if (error) status.scrollIntoView?.({ block: 'nearest' });
   }
 
   function run(work: () => Promise<void>) {
@@ -85,17 +302,23 @@ export function remoteControls(panel: HTMLElement, enabled: boolean) {
       } catch (error) {
         // 初回書き出しの失敗でも接続解除を表示する。コード入力前の失敗ならフォームを残す。
         const entry = await remoteState().catch(() => undefined);
+        updateStats(entry);
         if (entry) connected(entry);
         tell(
-          error instanceof RangeError
+          error instanceof UnsupportedSharingPeriod
             ? uiText(
-                '検索用データが4 MiBを超えたため、送信しませんでした。マイタグで対象を絞ってください。接続済みの場合は、接続を解除してから範囲を選び直せます。',
-                'Nothing was uploaded. The search index exceeds 4 MiB. Narrow the selection using a personal tag. If already connected, disconnect before choosing a new scope.',
+                'このサーバーでは選択した期間の対応を確認できません。7日間を選ぶか、接続先を確認してください。',
+                'Could not verify support for this period. Select 7 days or check the server.',
               )
-            : uiText(
-                'MCPサーバーとの接続を確認できません。設定と通信状況を確認してください。',
-                'Could not verify the MCP connection. Check the settings and network.',
-              ),
+            : error instanceof RangeError
+              ? uiText(
+                  '検索用データが4 MiBを超えたため、送信しませんでした。マイタグで対象を絞ってください。接続済みの場合は、接続を解除してから範囲を選び直せます。',
+                  'Nothing was uploaded. The search index exceeds 4 MiB. Narrow the selection using a personal tag. If already connected, disconnect before choosing a new scope.',
+                )
+              : uiText(
+                  'MCPサーバーとの接続を確認できません。設定と通信状況を確認してください。',
+                  'Could not verify the MCP connection. Check the settings and network.',
+                ),
           true,
         );
       } finally {
@@ -126,6 +349,40 @@ export function remoteControls(panel: HTMLElement, enabled: boolean) {
     const code = field(uiText('クラウド接続用のワンタイムコード', 'One-time cloud pairing code'), 'code');
     code.input.type = 'password';
     code.input.autocomplete = 'one-time-code';
+    const providerStep = el('div', 'inbox-body');
+    const scopeStep = el('div', 'inbox-body');
+    scopeStep.hidden = true;
+    const goalHint = hint('');
+    const noteHint = hint('');
+    goalHint.classList.add('mcp-goal');
+    noteHint.classList.add('mcp-goal');
+    updateGoal = () => {
+      goalHint.textContent = noteGoal
+        ? uiText('会話をメモに保存', 'Save a chat as a note')
+        : uiText('AIでカードを検索', 'Search cards with AI');
+      noteHint.hidden = !noteGoal;
+      noteHint.textContent = uiText(
+        '「メモを追加」をオンにすると、AIから保存を依頼できます。保存したメモをAIで検索するには「メモの抜粋と単独メモ」も選び、共有範囲に含めてください。',
+        'Enable Add note to receive requests. To search the saved notes, also select Note excerpts and standalone notes and include them in the shared scope.',
+      );
+    };
+    updateGoal();
+    const next = button(uiText('次へ', 'Next'), 'button primary small', () => {
+      providerStep.hidden = true;
+      scopeStep.hidden = false;
+      preview();
+      tell('');
+      choicesLabel.focus();
+      choicesLabel.scrollIntoView?.({ block: 'nearest' });
+    });
+    next.id = 'remote-next';
+    const back = button(uiText('戻る', 'Back'), 'button secondary small', () => {
+      scopeStep.hidden = true;
+      providerStep.hidden = false;
+      measuring?.abort();
+      tell('');
+      code.input.focus();
+    });
     const tag = field(uiText('共有するマイタグ', 'Personal tag to share'), 'tag');
     const choicesLabel = el(
       'strong',
@@ -133,6 +390,7 @@ export function remoteControls(panel: HTMLElement, enabled: boolean) {
       uiText('2. AIと共有する範囲を選ぶ', '2. Choose what to share with AI'),
     );
     choicesLabel.id = 'remote-scope-label';
+    choicesLabel.tabIndex = -1;
     const selection = el('div', 'inbox-options');
     selection.setAttribute('role', 'radiogroup');
     selection.setAttribute('aria-labelledby', choicesLabel.id);
@@ -195,8 +453,30 @@ export function remoteControls(panel: HTMLElement, enabled: boolean) {
     options.append(
       hint(uiText('メモの置き換えには「メモ」の共有が必要です。', 'Share notes to enable replacement.')),
     );
+    const periodLabel = el('label', 'field-label', uiText('検索できる期間', 'Search access period'));
+    const period = el('select', 'text-input');
+    period.id = periodLabel.htmlFor = 'remote-days';
+    for (const days of shareDaysOptions)
+      period.append(new Option(uiText('{0}日間', '{0} days', days), String(days)));
+    period.value = '7';
+    const days = () => Number(period.value) as ShareDays;
+    const windowHint = hint(interval());
+    period.onchange = () => {
+      windowHint.textContent = interval(days());
+    };
     const count = el('strong');
     count.setAttribute('aria-live', 'polite');
+    const usage = hint('');
+    usage.id = 'remote-usage';
+    usage.setAttribute('aria-live', 'polite');
+    let measuring: AbortController | undefined;
+    disposeSetup = () => {
+      measuring?.abort();
+      code.input.value = '';
+      updateGoal = undefined;
+    };
+    const allowedOps = () =>
+      [...choices].filter(([, checkbox]) => checkbox.checked && !checkbox.disabled).map(([op]) => op);
     function selectedScope(): Pick<Remote, 'tag' | 'all' | 'memos' | 'files'> {
       return {
         ...(all.checked ? { all: true as const, tag: '' } : { tag: tag.input.value.trim().normalize('NFC') }),
@@ -214,6 +494,17 @@ export function remoteControls(panel: HTMLElement, enabled: boolean) {
         if (library.loadFailed || library.transferring) return;
         const scope = selectedScope();
         if (
+          noteGoal &&
+          !choices.get('note')!.checked &&
+          !window.confirm(
+            uiText(
+              '「メモを追加」がオフのため、AIからメモの保存を依頼できません。このまま共有を開始しますか？',
+              'Add note is off. AI cannot request new notes. Start sharing anyway?',
+            ),
+          )
+        )
+          return;
+        if (
           scope.all &&
           !window.confirm(
             uiText(
@@ -224,13 +515,16 @@ export function remoteControls(panel: HTMLElement, enabled: boolean) {
           )
         )
           return;
-        const allowed = [...choices]
-          .filter(([, checkbox]) => checkbox.checked && !checkbox.disabled)
-          .map(([op]) => op);
-        await pairRemote(server.input.value, code.input.value, {
-          ...scope,
-          allowed,
-        });
+        const allowed = allowedOps();
+        await pairRemote(
+          server.input.value,
+          code.input.value,
+          {
+            ...scope,
+            allowed,
+          },
+          days(),
+        );
         await draw();
         // 短い接続済み画面に切り替わると、次の操作が表示範囲の上に隠れることがある。
         box.querySelector('summary')?.scrollIntoView?.({ block: 'nearest' });
@@ -244,12 +538,32 @@ export function remoteControls(panel: HTMLElement, enabled: boolean) {
       const replace = choices.get('replace')!;
       replace.disabled = !memos.checked;
       if (replace.disabled) replace.checked = false;
+      next.disabled = !links.querySelector('a') || !/^[\w-]{43}$/.test(code.input.value.trim());
+      if (scopeStep.hidden) return;
       start.disabled =
-        !links.querySelector('a') ||
-        !/^[\w-]{43}$/.test(code.input.value.trim()) ||
-        (!all.checked && (!tagged.checked || !tag.input.value.trim())) ||
-        library.loadFailed;
+        next.disabled || (!all.checked && (!tagged.checked || !tag.input.value.trim())) || library.loadFailed;
       count.textContent = uiText('共有対象は{0}件です。', '{0} cards to share.', selectedCount());
+      measuring?.abort();
+      usage.textContent = '';
+      if (start.disabled) return;
+      const { signal } = (measuring = new AbortController());
+      // 開始時には常に保存元から再計算し、プレビュー後に変更されたカードも検査する。
+      void previewRemoteBytes(library.posts, { ...selectedScope(), allowed: allowedOps() }, signal)
+        .then((bytes) => {
+          if (signal.aborted || bytes == null) return;
+          start.disabled = bytes > maxBytes;
+          usage.className = start.disabled ? 'recovery-error' : 'field-hint';
+          usage.textContent = start.disabled
+            ? uiText(
+                '4 MiBを超えています。共有するマイタグを絞るか、メモやファイルを外してください。',
+                'Over 4 MiB. Choose a narrower tag or exclude notes or files.',
+              )
+            : uiText('使用容量', 'Storage used') + '  ' + capacity(bytes);
+        })
+        .catch(() => {
+          // 見積もり不能時も、開始前の完全検査は省略しない。
+          if (!signal.aborted) usage.textContent = '';
+        });
     }
     // 接続ボタンの作成は端末内だけで行う。サーバーの変更時は前のコードを引き継がない。
     async function prepareLinks() {
@@ -286,7 +600,8 @@ export function remoteControls(panel: HTMLElement, enabled: boolean) {
     }
     server.input.oninput = prepareLinks;
     selection.onchange = options.onchange = tag.input.oninput = code.input.oninput = preview;
-    body.append(
+    providerStep.append(
+      goalHint,
       el('strong', '', uiText('1. 保存先に接続する', '1. Connect cloud storage')),
       hint(
         uiText(
@@ -306,6 +621,11 @@ export function remoteControls(panel: HTMLElement, enabled: boolean) {
       links,
       code.label,
       code.input,
+      next,
+    );
+    const navigation = el('div', 'recovery-actions');
+    navigation.append(back, start);
+    scopeStep.append(
       choicesLabel,
       hint(
         uiText(
@@ -324,17 +644,26 @@ export function remoteControls(panel: HTMLElement, enabled: boolean) {
       tag.label,
       tag.input,
       tags,
+      noteHint,
       options,
-      hint(interval()),
+      periodLabel,
+      period,
+      windowHint,
       count,
-      start,
+      usage,
+      navigation,
     );
+    body.append(providerStep, scopeStep);
     if (official) server.input.value = officialServer;
     void prepareLinks();
   }
 
   function connected(state: Remote) {
+    rendered = state;
     const { key } = state;
+    reviewNow = undefined;
+    const connectionExpired =
+      state.updatedAt > 0 && Date.now() >= sharingExpiresAt({ updatedAt: state.updatedAt, shareDays: 90 });
     body.replaceChildren(
       el('strong', '', uiText('AIに登録するMCPサーバーのURL', 'MCP server URL for your AI app')),
       el('code', 'mcp-endpoint', state.origin + '/mcp'),
@@ -368,91 +697,139 @@ export function remoteControls(panel: HTMLElement, enabled: boolean) {
       ]
         .filter(Boolean)
         .join(' · ');
-      body.append(hint(scope), hint(interval()));
-      if (state.updatedAt)
+      body.append(hint(scope), hint(interval(state.shareDays)));
+      if (connectionExpired)
         body.append(
-          hint(
+          el(
+            'p',
+            'recovery-error',
             uiText(
-              '最終更新 {0}',
-              'Last shared {0}',
-              new Date(state.updatedAt).toLocaleString(currentLanguage()),
+              '最終更新から90日が経過しました。接続を解除してから、もう一度接続してください。',
+              'It has been 90 days since the last update. Disconnect, then connect again.',
             ),
           ),
         );
-      if (state.problem || state.unverified) body.append(el('p', 'recovery-error', remoteWarning()));
-      else if (Date.now() >= state.updatedAt + 7 * 86400000)
+      else if (state.problem || state.unverified) body.append(el('p', 'recovery-error', remoteWarning()));
+      else if (Date.now() >= sharingExpiresAt(state))
         body.append(
           hint(uiText('共有を再開するには今すぐ更新してください。', 'Update now to resume sharing.')),
         );
       else {
-        body.append(
+        const panel = el('div', 'mcp-invite-panel');
+        const invite = el('div', 'mcp-invite-value');
+        invite.append(
           hint(
             uiText(
-              'AIアプリに上のURLをOAuthで登録します。許可画面を開いたら、ここでコードを発行してください。',
-              'Add the URL above to your AI app using OAuth. Generate a code here when the consent page opens.',
+              '許可画面が開いたら、ここでコードを発行してください。発行から10分間有効です。',
+              'Generate the code here once the consent page is open. It expires in 10 minutes.',
             ),
           ),
         );
-        const invite = el('div');
+        panel.append(inviteDestination(), invite);
+        const third = el('strong', '', uiText('3. AIアプリに接続する', '3. Connect your AI app'));
+        body.prepend(third);
         const requests = el('div', 'inbox-body');
+        // 保存はすでに完了している。共有の更新に失敗しても保存自体をやり直させない。
+        async function afterApproval(noteInScope?: boolean) {
+          try {
+            await refreshRemote(key, false);
+            tell(
+              noteInScope === false
+                ? uiText(
+                    'メモを端末に保存しました。共有範囲外のため、AIの検索データには含まれません。',
+                    'Note saved on this device. It is outside the shared scope and excluded from AI search.',
+                  )
+                : noteInScope
+                  ? uiText(
+                      'メモを保存し、AIの検索データに追加しました。',
+                      'Note saved and added to AI search data.',
+                    )
+                  : uiText(
+                      '端末に保存し、共有範囲内の検索データを更新しました。',
+                      'Saved on this device. Search data is up to date for the shared scope.',
+                    ),
+            );
+          } catch {
+            const current = await remoteState();
+            if (current) {
+              updateStats(current);
+              connected(current);
+            }
+            tell(
+              uiText(
+                '端末に保存しましたが、AIとの共有を更新できませんでした。「今すぐ更新」を押してください。',
+                'Saved on this device, but sharing failed. Select Update now.',
+              ),
+              true,
+            );
+            return;
+          }
+          status.scrollIntoView?.({ block: 'nearest' });
+          await review();
+        }
         const review = async () => {
           const rows = await inspectRemote(key);
+          checked = { key, count: rows.length, time: Date.now() };
+          panelUpdates.remote?.();
           requests.replaceChildren(
             hint(uiText('確認待ちの依頼 {0}件', 'Pending requests ({0})', rows.length)),
           );
           if (rows.length)
             requests.append(
               reviewRequests(rows, {
+                scope: state,
+                remote: true,
                 allowed: state.allowed,
                 task,
                 status,
-                decide: async (row, approve) => {
-                  const outcome = await decideRemote(key, row, approve);
+                decide: async (row, approve, shareTag) => {
+                  const outcome = await decideRemote(key, row, approve, shareTag);
+                  checked = undefined;
                   if (outcome === 'conflict') tell(conflict(), true);
                   panelUpdates.inbox?.();
-                  await review();
+                  if (outcome === 'applied' && approve)
+                    await afterApproval(
+                      row.op === 'note'
+                        ? state.memos && !!(state.all || shareTag || row.tags?.includes(state.tag))
+                        : undefined,
+                    );
+                  else await review();
                 },
-                apply: (selected, progress) => approveRemoteBatch(key, selected, progress),
+                apply: async (selected, progress, shareTags) => {
+                  const result = await approveRemoteBatch(key, selected, progress, shareTags);
+                  checked = undefined;
+                  saved = result.applied > 0;
+                  return result;
+                },
                 refresh: async () => {
                   panelUpdates.inbox?.();
-                  await review();
+                  if (saved) await afterApproval();
+                  else await review();
                 },
               }),
             );
         };
-        actions.append(
+        let saved = false;
+        const inviteActions = el('div', 'recovery-actions');
+        inviteActions.append(
           task(
             uiText('AI接続コードを発行', 'Get an AI connection code'),
             async () => {
-              const input = field(
-                uiText('AI接続コード（10分間有効）', 'AI connection code (valid for 10 minutes)'),
-                'invite',
-              );
-              input.input.readOnly = true;
-              input.input.value = await inviteRemote(key);
-              input.input.onclick = () => input.input.select();
-              invite.replaceChildren(
-                hint(
-                  uiText(
-                    'このコードはMCPサーバーの許可画面にだけ入力してください。チャットには貼らないでください。',
-                    'Enter this code only on the MCP consent page. Keep it out of chat.',
-                  ),
-                ),
-                input.label,
-                input.input,
-              );
+              showInvite(invite, await inviteRemote(key));
+              panelUpdates.remote?.();
+              panel.scrollIntoView?.({ block: 'nearest' });
             },
             true,
           ),
         );
-        if (state.allowed.length)
-          actions.append(
-            task(uiText('依頼を確認', 'Check requests'), async () => {
-              await review();
-              requests.firstElementChild?.scrollIntoView?.({ block: 'nearest' });
-            }),
-          );
-        body.append(actions, invite, requests);
+        if (state.allowed.length) {
+          reviewNow = async () => {
+            await review();
+            requests.firstElementChild?.scrollIntoView?.({ block: 'start' });
+          };
+          actions.append(task(uiText('依頼を確認', 'Check requests'), reviewNow));
+        }
+        body.append(actions, requests, inviteGuide(), panel, inviteActions);
       }
       const refresh = task(uiText('今すぐ更新', 'Update now'), async () => {
         if (library.loadFailed || library.transferring) return;
@@ -460,7 +837,7 @@ export function remoteControls(panel: HTMLElement, enabled: boolean) {
         await draw();
       });
       refresh.disabled = library.loadFailed;
-      actions.append(refresh);
+      if (!connectionExpired) actions.append(refresh);
     }
     if (!actions.parentNode) body.append(actions);
     const stop = task(uiText('接続を解除', 'Disconnect'), async () => {
@@ -508,19 +885,30 @@ export function remoteControls(panel: HTMLElement, enabled: boolean) {
 
   async function draw() {
     const entry = await remoteState();
+    updateStats(entry);
+    disposeSetup?.();
+    disposeSetup = undefined;
+    reviewNow = undefined;
+    rendered = undefined;
     body.replaceChildren();
     if (entry) connected(entry);
     else if (enabled) setup();
     else box.remove();
   }
   box.ontoggle = () => {
-    if (box.open) run(draw);
-    else if (!busy) body.replaceChildren();
+    if (box.open) {
+      if (!body.childElementCount) run(draw);
+    } else if (!busy) {
+      disposeSetup?.();
+      disposeSetup = undefined;
+      reviewNow = undefined;
+      body.replaceChildren();
+    }
   };
-  if (!enabled)
-    void remoteState()
-      .then((entry) => {
-        if (!entry) box.remove();
-      })
-      .catch(() => tell(remoteWarning(), true));
+  void remoteState()
+    .then((entry) => {
+      updateStats(entry);
+      if (!enabled && !entry) box.remove();
+    })
+    .catch(() => tell(remoteWarning(), true));
 }

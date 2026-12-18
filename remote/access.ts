@@ -1,6 +1,7 @@
 import type { OAuthHelpers } from '@cloudflare/workers-oauth-provider';
 import type { D1Database, KVNamespace, RateLimit } from '@cloudflare/workers-types';
 import { authorizeUrl, exchangeCode, openCloud, type Provider } from './cloud';
+import { shareDaysOptions, sharingExpiresAt, type ShareDays } from '../src/lib/mcp-duration';
 import { parseRemoteIndex } from '../src/lib/mcp-remote-index';
 
 export type Env = {
@@ -24,10 +25,12 @@ export type Connection = {
   provider: Provider;
   digest: string | null;
   published: number;
+  share_days: ShareDays;
 };
 
 const minute = 60_000;
-const lifetime = 90 * 86400_000;
+const day = 86_400_000;
+const lifetime = 90 * day;
 const cookie = '__Host-truefav-link';
 const encoder = new TextEncoder();
 const decoder = new TextDecoder('utf-8', { fatal: true });
@@ -143,24 +146,29 @@ export function cloud(env: Env, row: Connection) {
 }
 
 export async function consumeInvite(env: Env, invite: string) {
+  const fingerprint = await hash(secret(invite));
+  const now = Date.now();
   const row = await env.DB.prepare(
-    'UPDATE connections SET invite=NULL,invite_until=NULL WHERE invite=? AND invite_until>? AND digest IS NOT NULL AND published>? RETURNING id',
+    'UPDATE connections SET invite=NULL,invite_until=NULL WHERE invite=? AND invite_until>? AND active_until>? AND digest IS NOT NULL AND published + share_days * ? > ? RETURNING id',
   )
-    .bind(await hash(secret(invite)), Date.now(), cutoff())
+    .bind(fingerprint, now, now, day, now)
     .first<{ id: string }>();
   requireValid(row, 403);
   return row.id;
 }
 
-function cutoff() {
-  return Date.now() - 7 * 86400_000;
+function requireCurrent(row: Connection) {
+  requireValid(
+    row.digest && sharingExpiresAt({ updatedAt: row.published, shareDays: row.share_days }) > Date.now(),
+    409,
+  );
 }
 export async function lookup(env: Env, id: string) {
   const row = await env.DB.prepare('SELECT * FROM connections WHERE id=? AND active_until>?')
     .bind(id, Date.now())
     .first<Connection>();
   requireValid(row, 401);
-  requireValid(row.digest && row.published > cutoff(), 409);
+  requireCurrent(row);
   return row;
 }
 
@@ -175,22 +183,32 @@ export async function publisher(env: Env, request: Request, action: string) {
   requireValid(request.method === 'POST', 405);
   requireValid(request.headers.get('Content-Type')?.split(';')[0].trim() === 'application/json', 415);
   const body = await request.text();
-  if (action === 'pair') {
-    const { code, verifier } = JSON.parse(body);
+  if (action === 'capabilities') return Response.json({ shareDays: shareDaysOptions });
+  // 旧版はpairの未知のフィールドを無視するため、延長には別の経路を使う。
+  // 期間は接続時にのみ決め、再送やAIへの認可では変更しない。
+  if (action === 'pair' || action === 'pair-extended') {
+    const input = JSON.parse(body);
+    requireValid(input && typeof input === 'object' && !Array.isArray(input));
+    const { code, verifier, shareDays } = input;
+    const extended = action === 'pair-extended';
+    requireValid(
+      extended ? shareDays !== 7 && shareDaysOptions.includes(shareDays) : shareDays === undefined,
+    );
     const bearer = token();
     const paired = await env.DB.prepare(
-      'UPDATE connections SET publisher=?,pair=NULL,challenge=NULL,pair_until=NULL,active_until=? WHERE pair=? AND challenge=? AND pair_until>? RETURNING id',
+      'UPDATE connections SET publisher=?,pair=NULL,challenge=NULL,pair_until=NULL,active_until=?,share_days=? WHERE pair=? AND challenge=? AND pair_until>? RETURNING id',
     )
       .bind(
         await hash(bearer),
         Date.now() + lifetime,
+        extended ? shareDays : 7,
         await hash(secret(code)),
         await hash(secret(verifier)),
         Date.now(),
       )
       .first();
     requireValid(paired, 403);
-    return Response.json({ token: bearer });
+    return Response.json({ token: bearer, ...(extended && { shareDays }) });
   }
   const bearer = request.headers.get('Authorization')?.match(/^Bearer ([\w-]{43})$/)?.[1];
   requireValid(bearer, 401);
@@ -238,17 +256,18 @@ export async function publisher(env: Env, request: Request, action: string) {
     const target = await cloud(env, row);
     await target.write(body);
     const digest = await hash(body);
+    const published = Date.now();
     requireValid(
       await env.DB.prepare(
-        'UPDATE connections SET digest=?,published=?,active_until=?,upload=NULL WHERE id=? AND upload=? RETURNING id',
+        'UPDATE connections SET digest=?,published=?,active_until=?,upload=NULL WHERE id=? AND upload=? AND active_until>? RETURNING id',
       )
-        .bind(digest, Date.now(), Date.now() + lifetime, row.id, upload)
+        .bind(digest, published, published + lifetime, row.id, upload, published)
         .first(),
       409,
     );
     return Response.json({ ok: true });
   }
-  requireValid(row.digest && row.published > cutoff(), 409);
+  requireCurrent(row);
   if (action === 'invite') {
     const code = token();
     await env.DB.prepare('UPDATE connections SET invite=?,invite_until=? WHERE id=?')

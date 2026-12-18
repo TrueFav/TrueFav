@@ -1,6 +1,191 @@
 // 英語の画面文言をキーに、韓国語、簡体字、繁体字の順に訳文を並べる。
 // 利用者が保存したタイトル、メモ、タグは翻訳しない。
 export const translations: Readonly<Record<string, readonly [string, string, string]>> = {
+  'Local AI inbox and change history': [
+    'PC의 AI 받은 요청 및 변경 기록',
+    '本地 AI 收件箱与更改历史',
+    '本機 AI 收件匣與變更記錄',
+  ],
+  'It has been 90 days since the last update. Disconnect, then connect again.': [
+    '마지막 업데이트 후 90일이 지났습니다. 연결을 해제한 후 다시 연결하세요.',
+    '距上次更新已过 90 天。请断开连接后重新连接。',
+    '距上次更新已過 90 天。請中斷連線後再重新連接。',
+  ],
+  'Add note is off. AI cannot request new notes. Start sharing anyway?': [
+    '메모 추가가 꺼져 있어 AI가 새 메모를 요청할 수 없습니다. 그래도 공유를 시작할까요?',
+    '“添加笔记”已关闭，AI 无法请求新建笔记。仍要开始共享吗？',
+    '「新增筆記」已關閉，AI 無法要求新增筆記。仍要開始分享嗎？',
+  ],
+  'Note saved on this device. It is outside the shared scope and excluded from AI search.': [
+    '메모를 이 기기에 저장했습니다. 공유 범위 밖이라 AI 검색에 포함되지 않습니다.',
+    '笔记已保存到此设备。它不在共享范围内，AI 无法搜索到它。',
+    '筆記已儲存至此裝置。它不在分享範圍內，AI 無法搜尋到它。',
+  ],
+  'Note saved and added to AI search data.': [
+    '메모를 저장하고 AI 검색 데이터에 추가했습니다.',
+    '笔记已保存并加入 AI 搜索数据。',
+    '筆記已儲存並加入 AI 搜尋資料。',
+  ],
+  'These previews use the shared file settings. AI can only search data also allowed by your local MCP server.':
+    [
+      '여기에는 공유 파일 설정이 표시됩니다. AI는 로컬 MCP 서버에서도 허용한 정보만 검색할 수 있습니다.',
+      '此处按共享文件的设置预览。只有本地 MCP 服务器也允许访问的信息，AI 才能搜索。',
+      '此處依分享檔案的設定預覽。只有本機 MCP 伺服器也允許存取的資訊，AI 才能搜尋。',
+    ],
+  'Over 4 MiB. Choose a narrower tag or exclude notes or files.': [
+    '4 MiB를 초과했습니다. 태그 범위를 좁히거나 메모 또는 파일을 제외하세요.',
+    '超过 4 MiB。请选择范围更小的标签，或排除笔记或文件。',
+    '超過 4 MiB。請選擇範圍更小的標籤，或排除筆記或檔案。',
+  ],
+  'Save from phone': ['스마트폰에서 저장', '从手机保存', '從手機儲存'],
+  'AI integration': ['AI 연동', 'AI 连接', 'AI 連線'],
+  'Backups & data': ['백업 및 데이터 관리', '备份与数据管理', '備份與資料管理'],
+  'Connect AI in your own library to search saved cards and save notes from conversations.': [
+    '내 라이브러리에서 AI를 연결하면 저장한 카드를 검색하거나 대화를 메모로 남길 수 있습니다.',
+    '在自己的资料库中连接 AI，即可搜索已保存的卡片，或将对话保存为笔记。',
+    '在自己的資料庫中連接 AI，即可搜尋已儲存的卡片，或將對話儲存為筆記。',
+  ],
+  'New AI connections are unavailable here.': [
+    '이 환경에서는 새 AI 연결을 설정할 수 없습니다.',
+    '在当前环境中无法新建 AI 连接。',
+    '在目前的環境中無法建立新的 AI 連線。',
+  ],
+  'What would you like to do with AI?': [
+    'AI로 무엇을 하고 싶으세요?',
+    '想用 AI 做什么？',
+    '想用 AI 做什麼？',
+  ],
+  'Search cards with AI': ['AI로 카드 검색', '用 AI 搜索卡片', '用 AI 搜尋卡片'],
+  'Share selected cards with AI through Google Drive or Dropbox.': [
+    'Google Drive 또는 Dropbox를 통해 선택한 카드를 AI와 공유합니다.',
+    '通过 Google 云端硬盘或 Dropbox 与 AI 共享所选卡片。',
+    '透過 Google 雲端硬碟或 Dropbox 與 AI 分享所選卡片。',
+  ],
+  'Save a chat as a note': ['대화를 메모로 저장', '将对话保存为笔记', '將對話儲存為筆記'],
+  'Review and approve the AI’s request in TrueFav to save a note.': [
+    'TrueFav에서 AI의 메모 추가 요청을 검토하고 승인하면 메모가 저장됩니다.',
+    '在 TrueFav 中确认并批准 AI 的添加请求后，即可保存笔记。',
+    '在 TrueFav 中確認並核准 AI 的新增要求後，即可儲存筆記。',
+  ],
+  'Use a local MCP server': ['이 PC에서만 연동', '使用本机 MCP 服务器', '使用本機 MCP 伺服器'],
+  'Your MCP server reads a file on this PC. The connected AI can see what you share.': [
+    '이 PC의 MCP 서버가 파일을 읽습니다. 연결된 AI도 공유한 내용을 볼 수 있습니다.',
+    'MCP 服务器读取这台电脑上的文件。已连接的 AI 也能看到你共享的内容。',
+    'MCP 伺服器會讀取這台電腦上的檔案。已連線的 AI 也能看到你分享的內容。',
+  ],
+  '{0} AI requests pending. Open AI inbox in AI integration.': [
+    '대기 중인 AI 요청이 {0}건 있습니다. AI 연동에서 AI 받은 요청을 열어 보세요.',
+    '有 {0} 条 AI 请求待处理。请在 AI 连接中打开 AI 收件箱。',
+    '有 {0} 筆 AI 請求待處理。請在 AI 連線中開啟 AI 收件匣。',
+  ],
+  'All cards are shared. AI can search this card after the shared data updates.': [
+    '모든 카드를 공유하고 있습니다. 공유 데이터가 업데이트되면 AI가 이 카드를 검색할 수 있습니다.',
+    '已选择共享所有卡片。共享数据更新后，AI 就能搜索到这张卡片。',
+    '已選擇分享所有卡片。分享資料更新後，AI 就能搜尋到這張卡片。',
+  ],
+  'With the tag “{0}”, AI can search this card after the shared data updates.': [
+    '‘{0}’ 태그가 있어 공유 데이터가 업데이트되면 AI가 이 카드를 검색할 수 있습니다.',
+    '这张卡片带有“{0}”标签。共享数据更新后，AI 就能搜索到它。',
+    '這張卡片帶有「{0}」標籤。分享資料更新後，AI 就能搜尋到它。',
+  ],
+  'Site tags are excluded.': ['사이트 이름 태그는 제외됩니다.', '不含站点名称标签。', '不含網站名稱標籤。'],
+  'Note sharing is off. AI cannot search the appended text.': [
+    '메모 공유가 꺼져 있어 AI가 추가한 내용을 검색할 수 없습니다.',
+    '未开启笔记共享，AI 无法搜索追加的文字。',
+    '未開啟筆記分享，AI 無法搜尋附加的文字。',
+  ],
+  'Note sharing is off. The note is excluded.': [
+    '메모 공유가 꺼져 있어 메모는 제외됩니다.',
+    '未开启笔记共享，笔记内容不包含在内。',
+    '未開啟筆記分享，筆記內容不包含在內。',
+  ],
+  'Only the first 2,000 characters of a note are shared. AI cannot search this addition.': [
+    '메모는 처음 2,000자까지만 공유합니다. AI는 이번에 추가한 내용을 검색할 수 없습니다.',
+    '仅共享笔记的前 2,000 个字符。AI 无法搜索本次追加的内容。',
+    '僅分享筆記的前 2,000 個字元。AI 無法搜尋這次附加的內容。',
+  ],
+  'Only the first 2,000 characters of the note are shared.': [
+    '메모는 처음 2,000자까지만 공유합니다.',
+    '仅共享笔记的前 2,000 个字符。',
+    '僅分享筆記的前 2,000 個字元。',
+  ],
+  'Note sharing is off. AI cannot search this note.': [
+    '메모 공유가 꺼져 있어 AI가 이 메모를 검색할 수 없습니다.',
+    '未开启笔记共享，AI 无法搜索这条笔记。',
+    '未開啟筆記分享，AI 無法搜尋這則筆記。',
+  ],
+  'File sharing is off. AI cannot search this link.': [
+    '파일 공유가 꺼져 있어 AI가 이 링크를 검색할 수 없습니다.',
+    '未开启文件共享，AI 无法搜索此链接。',
+    '未開啟檔案分享，AI 無法搜尋此連結。',
+  ],
+  '“{0}” is the site name for this URL. It does not count as a sharing tag. AI cannot search this card.': [
+    '‘{0}’은 이 URL의 사이트 이름이므로 공유 태그로 쓸 수 없습니다. AI가 이 카드를 검색할 수 없습니다.',
+    '“{0}”是此网址的站点名称，不能用作共享标签。AI 无法搜索这张卡片。',
+    '「{0}」是此網址的網站名稱，不能用作分享標籤。AI 無法搜尋這張卡片。',
+  ],
+  'Without the tag “{0}”, AI cannot search this card.': [
+    '‘{0}’ 태그가 없으면 AI가 이 카드를 검색할 수 없습니다.',
+    '没有“{0}”标签，AI 就无法搜索这张卡片。',
+    '沒有「{0}」標籤，AI 就無法搜尋這張卡片。',
+  ],
+  'Add the sharing tag “{0}” when applying': [
+    '반영할 때 공유 태그 ‘{0}’ 추가',
+    '应用时添加共享标签“{0}”',
+    '套用時新增分享標籤「{0}」',
+  ],
+  'The sharing tag “{1}” will be added to {0} selected cards.': [
+    '선택한 카드 중 {0}개에 공유 태그 ‘{1}’을 추가합니다.',
+    '将为所选卡片中的 {0} 张添加共享标签“{1}”。',
+    '將為所選卡片中的 {0} 張新增分享標籤「{1}」。',
+  ],
+  'Cloud disconnection pending': [
+    '클라우드 연결 해제 대기 중',
+    '正在等待断开云端连接',
+    '正在等候中斷雲端連線',
+  ],
+  'Sharing update failed': ['공유 업데이트 실패', '共享更新失败', '分享更新失敗'],
+  'Search expired': ['검색 기간 만료', '搜索期限已过', '搜尋期限已過'],
+  'Cloud search data': ['클라우드 검색 데이터', '云端搜索数据', '雲端搜尋資料'],
+  'Last shared / total': ['최근 공유 / 전체', '上次共享 / 总计', '上次分享 / 總計'],
+  'Storage used': ['사용한 용량', '已用容量', '已用容量'],
+  'Last shared': ['마지막 업데이트', '上次更新', '上次更新'],
+  'Search until': ['검색 만료일', '搜索截止时间', '搜尋截止時間'],
+  'Pending: {0} (checked {1}, up to 20 shown)': [
+    '승인 대기 {0}건 ({1} 확인, 최대 20건 표시)',
+    '待批准 {0} 项（{1} 查看，最多显示 20 项）',
+    '待核准 {0} 項（{1} 查看，最多顯示 20 項）',
+  ],
+  'Pending requests not checked yet. Select Check requests to load them.': [
+    '아직 확인하지 않았습니다. 요청 확인을 눌러 불러오세요.',
+    '尚未检查待批准的请求。请选择“检查请求”加载。',
+    '尚未檢查待核准的要求。請選取「檢查要求」載入。',
+  ],
+  'Could not verify support for this period. Select 7 days or check the server.': [
+    '이 기간을 지원하는지 확인할 수 없습니다. 7일을 선택하거나 서버를 확인하세요.',
+    '无法确认服务器是否支持此期限。请选择 7 天或检查服务器。',
+    '無法確認伺服器是否支援此期限。請選擇 7 天或檢查伺服器。',
+  ],
+  'Enable Add note to receive requests. To search the saved notes, also select Note excerpts and standalone notes and include them in the shared scope.':
+    [
+      '요청을 받으려면 메모 추가를 켜세요. 저장한 메모를 검색하려면 메모 발췌와 단독 메모를 선택하고 공유 범위에도 포함하세요.',
+      '启用“添加笔记”即可接收请求。要搜索保存的笔记，还请选择“笔记摘录和独立笔记”并将其纳入共享范围。',
+      '啟用「新增筆記」即可接收要求。若要搜尋已儲存的筆記，也請選取「筆記摘錄與獨立筆記」並將其納入分享範圍。',
+    ],
+  Back: ['뒤로', '返回', '返回'],
+  'Search access period': ['검색 가능 기간', '可搜索期限', '可搜尋期限'],
+  '{0} days': ['{0}일', '{0} 天', '{0} 天'],
+  '3. Connect your AI app': ['3. AI 앱에 연결', '3. 连接 AI 应用', '3. 連接 AI 應用程式'],
+  'Saved on this device. Search data is up to date for the shared scope.': [
+    '이 기기에 저장했습니다. 공유 범위 내 검색 데이터가 최신 상태입니다.',
+    '已保存至此设备。共享范围内的搜索数据已更新。',
+    '已儲存至此裝置。分享範圍內的搜尋資料已更新。',
+  ],
+  'Saved on this device, but sharing failed. Select Update now.': [
+    '이 기기에 저장했지만 공유하지 못했습니다. 지금 업데이트를 누르세요.',
+    '已保存至此设备，但共享失败。请选择“立即更新”。',
+    '已儲存至此裝置，但分享失敗。請選取「立即更新」。',
+  ],
   'Select all displayed requests': ['표시된 요청 모두 선택', '全选当前显示的请求', '全選目前顯示的要求'],
   'Apply selected ({0})': ['선택한 요청 적용({0}건)', '应用所选请求（{0} 项）', '套用所選要求（{0} 項）'],
   'Apply {0} selected requests? Changed requests and duplicates will be skipped.': [
@@ -111,11 +296,11 @@ export const translations: Readonly<Record<string, readonly [string, string, str
   ],
   '{0} cards to share.': ['공유 대상은 {0}개입니다.', '将共享 {0} 张卡片。', '將共享 {0} 張卡片。'],
   'Start sharing': ['공유 시작', '开始共享', '開始共享'],
-  'Updated when the library opens or changes. AI access expires 7 days after the last update. If an update fails, older data remains.':
+  'Updates are checked when the library opens or changes. Search expires {0} days after the last update. Your AI app may need to reconnect sooner.':
     [
-      '목록을 열거나 변경할 때 업데이트합니다. 마지막 업데이트 후 7일 동안 AI가 읽을 수 있습니다. 업데이트 실패 시 이전 내용이 남습니다.',
-      '打开列表或更改内容时更新。AI 可在最后更新后 7 天内读取。若更新失败，旧数据仍会保留。',
-      '開啟清單或變更內容時更新。AI 可在最後更新後 7 天內讀取。若更新失敗，舊資料仍會保留。',
+      '목록을 열거나 변경할 때 업데이트를 확인합니다. 마지막 업데이트 후 {0}일 동안 검색할 수 있습니다. 그 전에 AI 앱을 다시 연결해야 할 수도 있습니다.',
+      '打开列表或更改内容时会检查更新。上次更新后可搜索 {0} 天。AI 应用可能需要提前重新连接。',
+      '開啟清單或變更內容時會檢查更新。上次更新後可搜尋 {0} 天。AI 應用程式可能需要提前重新連線。',
     ],
   'Get an AI connection code': ['AI 연결 코드 발급', '获取 AI 连接码', '取得 AI 連線碼'],
   'MCP server URL for your AI app': [
@@ -123,20 +308,50 @@ export const translations: Readonly<Record<string, readonly [string, string, str
     '在 AI 应用中注册的 MCP 服务器网址',
     '在 AI 應用程式中註冊的 MCP 伺服器網址',
   ],
-  'Add the URL above to your AI app using OAuth. Generate a code here when the consent page opens.': [
-    'OAuth로 위 URL을 AI 앱에 등록하세요. 승인 화면이 열리면 여기에서 코드를 발급하세요.',
-    '在 AI 应用中使用 OAuth 添加上方网址。打开授权页面后，在此生成连接码。',
-    '在 AI 應用程式中透過 OAuth 新增上方網址。開啟授權頁面後，在此產生連線碼。',
+  'Open ChatGPT plugins': ['ChatGPT 플러그인 열기', '打开 ChatGPT 插件', '開啟 ChatGPT 外掛程式'],
+  'First connection': ['처음 연결', '首次连接', '首次連線'],
+  'Choose Add → Add a custom MCP server. Register the URL above with OAuth and continue to TrueFav MCP.': [
+    '‘추가’ → ‘사용자 지정 MCP 서버 추가’를 선택하세요. OAuth로 위 URL을 등록한 뒤 TrueFav MCP로 이동하세요.',
+    '选择“添加”→“添加自定义 MCP 服务器”。使用 OAuth 注册上方网址，然后前往 TrueFav MCP。',
+    '選擇「新增」→「新增自訂 MCP 伺服器」。使用 OAuth 註冊上方網址，然後前往 TrueFav MCP。',
+  ],
+  Reconnect: ['다시 연결', '重新连接', '重新連線'],
+  'Open TrueFav MCP settings. Open the menu (…) for your account and choose Reconnect.': [
+    'TrueFav MCP 설정에서 계정 옆의 메뉴(…)를 열고 ‘다시 연결’을 선택하세요.',
+    '打开 TrueFav MCP 设置，点击账号旁的菜单（…），选择“重新连接”。',
+    '開啟 TrueFav MCP 設定，點選帳號旁的選單（…），選擇「重新連線」。',
+  ],
+  'Where to paste the AI connection code': [
+    'AI 연결 코드를 붙여 넣을 곳',
+    'AI 连接码粘贴位置',
+    'AI 連線碼貼上位置',
+  ],
+  'On the MCP consent page “{0}”, paste the code into “{1}” and select “{2}”.': [
+    'MCP 승인 화면 ‘{0}’에서 ‘{1}’ 입력란에 코드를 붙여 넣고 ‘{2}’ 버튼을 누르세요.',
+    '在 MCP 授权页面“{0}”中，将连接码粘贴到“{1}”输入框，然后点击“{2}”。',
+    '在 MCP 授權頁面「{0}」中，將連線碼貼到「{1}」欄位，然後點選「{2}」。',
+  ],
+  'For ChatGPT, check that the return address is chatgpt.com. Never paste the code into chat.': [
+    'ChatGPT에 연결할 때는 돌아갈 주소가 chatgpt.com인지 확인하세요. 코드를 채팅창에 붙여 넣지 마세요.',
+    '连接 ChatGPT 时，请确认返回地址为 chatgpt.com。切勿将连接码粘贴到聊天窗口。',
+    '連線至 ChatGPT 時，請確認返回網址為 chatgpt.com。切勿將連線碼貼到聊天視窗。',
+  ],
+  'Generate the code here once the consent page is open. It expires in 10 minutes.': [
+    '승인 화면이 열리면 여기에서 코드를 발급하세요. 코드는 10분간 유효합니다.',
+    '打开授权页面后，在此生成连接码。连接码在 10 分钟内有效。',
+    '開啟授權頁面後，在此產生連線碼。連線碼在 10 分鐘內有效。',
   ],
   'AI connection code (valid for 10 minutes)': [
     'AI 연결 코드(10분간 유효)',
     'AI 连接码（10 分钟内有效）',
     'AI 連線碼（10 分鐘內有效）',
   ],
-  'Enter this code only on the MCP consent page. Keep it out of chat.': [
-    'MCP 승인 화면에서만 이 코드를 입력하세요. 채팅에 붙여 넣지 마세요.',
-    '仅在 MCP 授权页面输入此代码，请勿粘贴到聊天中。',
-    '僅在 MCP 授權頁面輸入此代碼，請勿貼到聊天中。',
+  'Copy code': ['코드 복사', '复制连接码', '複製連線碼'],
+  'Code copied': ['코드를 복사했습니다', '已复制连接码', '已複製連線碼'],
+  'Select the code and copy it manually.': [
+    '코드를 선택한 뒤 직접 복사하세요.',
+    '请选中连接码并手动复制。',
+    '請選取連線碼並手動複製。',
   ],
   'Read-only access': ['읽기 전용', '只读访问', '唯讀存取'],
   'Last shared {0}': ['마지막 공유 {0}', '上次共享于 {0}', '上次共享於 {0}'],
@@ -178,10 +393,10 @@ export const translations: Readonly<Record<string, readonly [string, string, str
     '无法验证 MCP 连接，请检查设置和网络。',
     '無法驗證 MCP 連線，請檢查設定和網路。',
   ],
-  'Cloud MCP sharing could not update. Older content may still be available. Check Data management.': [
-    '클라우드 MCP 공유를 업데이트할 수 없습니다. 이전 내용이 남아 있을 수 있습니다. 데이터 관리를 확인하세요.',
-    '云端 MCP 共享更新失败，旧内容可能仍可访问。请查看数据管理。',
-    '雲端 MCP 共享更新失敗，舊內容可能仍可存取。請查看資料管理。',
+  'Cloud MCP sharing could not update. Older content may still be available. Check AI settings.': [
+    '클라우드 MCP 공유를 업데이트할 수 없습니다. 이전 내용이 남아 있을 수 있습니다. AI 연동을 확인하세요.',
+    '云端 MCP 共享更新失败，旧内容可能仍可访问。请查看 AI 连接。',
+    '雲端 MCP 共享更新失敗，舊內容可能仍可存取。請查看 AI 連線。',
   ],
   'Nothing was uploaded. The search index exceeds 4 MiB. Narrow the selection using a personal tag. If already connected, disconnect before choosing a new scope.':
     [
@@ -207,11 +422,6 @@ export const translations: Readonly<Record<string, readonly [string, string, str
     '받은 요청 파일과 접근 권한을 확인하세요.',
     '请检查收件箱文件及其访问权限。',
     '請檢查收件匣檔案及其存取權限。',
-  ],
-  '{0} AI requests pending. Open AI inbox in Data management.': [
-    '대기 중인 AI 요청이 {0}건 있습니다. 데이터 관리에서 AI 받은 요청을 열어 보세요.',
-    '有 {0} 条 AI 请求待处理。请在数据管理中打开 AI 收件箱。',
-    '有 {0} 筆 AI 請求待處理。請在資料管理中開啟 AI 收件匣。',
   ],
   'Applied {0} AI changes.': [
     'AI 변경 사항 {0}건을 반영했습니다.',
@@ -657,10 +867,10 @@ export const translations: Readonly<Record<string, readonly [string, string, str
     '維護政策與資料移轉（日文）',
   ],
   'Licenses (Japanese)': ['라이선스(일본어)', '许可协议（日语）', '授權條款（日文）'],
-  'MCP update failed. Older data may still be shared. Check Data management.': [
-    'MCP 파일을 업데이트하지 못했습니다. 이전 데이터가 계속 공유될 수 있습니다. 데이터 관리에서 확인하세요.',
-    'MCP 文件更新失败。旧数据可能仍在共享，请在「数据管理」中确认。',
-    'MCP 檔案更新失敗。舊資料可能仍在分享中，請到「資料管理」確認。',
+  'MCP update failed. Older data may still be shared. Check AI settings.': [
+    'MCP 파일을 업데이트하지 못했습니다. 이전 데이터가 계속 공유될 수 있습니다. AI 연동에서 확인하세요.',
+    'MCP 文件更新失败。旧数据可能仍在共享，请在「AI 连接」中确认。',
+    'MCP 檔案更新失敗。舊資料可能仍在分享中，請到「AI 連線」確認。',
   ],
   'Automatic MCP file updates': ['MCP 파일 자동 업데이트', '自动更新 MCP 文件', '自動更新 MCP 檔案'],
   'Choose a new empty .jsonl file and allow writing.': [

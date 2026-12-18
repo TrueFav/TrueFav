@@ -63,6 +63,7 @@ import { addFileDialog } from './file-dialog';
 import { createTrashView } from './trash';
 import { watchWebUpdates } from './web-update';
 import './style.css';
+import './styles/settings.css';
 
 document.documentElement.lang = currentLanguage();
 if (currentLanguage() !== 'ja') document.title = uiText('TrueFav — お気に入り一覧', 'TrueFav — Favorites');
@@ -394,7 +395,7 @@ function buildHeading() {
       )
     : web
       ? button(
-          uiText('共有の設定', 'Sharing setup'),
+          uiText('スマホから保存', 'Save from phone'),
           'button secondary',
           () => openSettings('social'),
           'link',

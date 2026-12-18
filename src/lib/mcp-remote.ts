@@ -1,5 +1,6 @@
 import { approveBatch, type BatchProgress } from './mcp-batch';
-import { buildRemoteIndex, type RemoteScope } from './mcp-remote-index';
+import { prepareRemoteIndex, type RemoteScope } from './mcp-remote-index';
+import { shareDaysOptions, sharingExpiresAt, type ShareDays } from './mcp-duration';
 import { parseMcpRequest, type McpRequest, type WriteOp } from './mcp-request';
 import { commitMcpRequest, getMeta, setMeta } from './repository';
 import { normalizeTags } from './validation';
@@ -14,6 +15,10 @@ export type RemotePublisher = {
   token: string;
   state: Omit<RemoteScope, 'allowed'> & {
     updatedAt: number;
+    shareDays?: ShareDays;
+    sharedCount?: number;
+    sharedBytes?: number;
+    totalCount?: number;
     digest: string;
     paused: boolean;
     problem: boolean;
@@ -130,30 +135,49 @@ async function requireEntry(id: string, active = true) {
       (entry.state.paused ||
         entry.state.problem ||
         entry.state.unverified ||
-        entry.state.updatedAt + 7 * day <= Date.now()))
+        sharingExpiresAt(entry.state) <= Date.now()))
   )
     throw new Error('MCP not active');
   return entry;
 }
 
-async function publish(entry: RemotePublisher, force: boolean, prepared?: string) {
+async function publish(
+  entry: RemotePublisher,
+  force: boolean,
+  prepared?: Awaited<ReturnType<typeof prepareRemoteIndex>>,
+) {
   const state = entry.state;
   if (state.paused) return;
   try {
-    const body = prepared ?? (await buildRemoteIndex(scope({ ...state, allowed: entry.inbox.allowed })));
-    const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(body));
+    const {
+      text: body,
+      count,
+      total,
+    } = prepared ?? (await prepareRemoteIndex(scope({ ...state, allowed: entry.inbox.allowed })));
+    const encoded = new TextEncoder().encode(body);
+    const stats = { sharedCount: count, totalCount: total, sharedBytes: encoded.byteLength };
+    const bytes = await crypto.subtle.digest('SHA-256', encoded);
     const digest = Array.from(new Uint8Array(bytes), (n) => n.toString(16).padStart(2, '0')).join('');
-    // 更新後7日で失効する。再訪時や編集時は、内容が同じなら6日間は再送しない。
+    // 内容が同じ場合、期限の前日までは通信せず、旧版の統計も同じダイジェストから補う。
     if (
       !force &&
       !state.problem &&
       !state.unverified &&
       digest === state.digest &&
-      Date.now() < state.updatedAt + 6 * day
-    )
+      Date.now() < sharingExpiresAt(state) - day
+    ) {
+      if (
+        state.totalCount !== total ||
+        state.sharedBytes !== stats.sharedBytes ||
+        state.sharedCount !== count
+      ) {
+        Object.assign(state, stats);
+        await setMeta(key, entry);
+      }
       return;
+    }
     await command(entry, 'publish', body);
-    Object.assign(state, { updatedAt: Date.now(), digest, problem: false, unverified: false });
+    Object.assign(state, { ...stats, updatedAt: Date.now(), digest, problem: false, unverified: false });
     await setMeta(key, entry);
   } catch (error) {
     state.problem = true;
@@ -165,19 +189,41 @@ async function publish(entry: RemotePublisher, force: boolean, prepared?: string
   }
 }
 
-export function pairRemote(server: string, code: string, input: RemoteScope) {
+export class UnsupportedSharingPeriod extends Error {}
+
+export function pairRemote(server: string, code: string, input: RemoteScope, shareDays: ShareDays = 7) {
   return exclusive(async () => {
     if (await getMeta(key)) throw new Error('MCP already connected');
     const origin = remoteOrigin(server);
     const storage = key + ':' + origin;
     const verifier = secret(sessionStorage.getItem(storage));
     const { allowed, ...options } = scope(input);
-    const body = await buildRemoteIndex({ ...options, allowed });
-    const response = await send(origin, 'pair', JSON.stringify({ code: secret(code.trim()), verifier }));
+    const body = await prepareRemoteIndex({ ...options, allowed });
+    const credentials = { code: secret(code.trim()), verifier };
+    if (!shareDaysOptions.includes(shareDays)) throw new UnsupportedSharingPeriod();
+    if (shareDays !== 7) {
+      // 対応の確認が取れるまで、コードや共有データを送らない。
+      const supported = await send(origin, 'capabilities', '{}').catch(() => undefined);
+      if (!Array.isArray(supported?.shareDays) || !supported.shareDays.includes(shareDays))
+        throw new UnsupportedSharingPeriod();
+    }
+    const response =
+      shareDays === 7
+        ? await send(origin, 'pair', JSON.stringify(credentials))
+        : await send(origin, 'pair-extended', JSON.stringify({ ...credentials, shareDays }));
+    if (shareDays !== 7 && response.shareDays !== shareDays) throw new UnsupportedSharingPeriod();
     const entry: RemotePublisher = {
       origin,
       token: secret(response.token),
-      state: { ...options, updatedAt: 0, digest: '', paused: false, problem: false, unverified: true },
+      state: {
+        ...options,
+        shareDays,
+        updatedAt: 0,
+        digest: '',
+        paused: false,
+        problem: false,
+        unverified: true,
+      },
       inbox: { key: crypto.randomUUID(), allowed, automatic: false, done: [] },
     };
     // 初回送信の結果が不明でも同じ接続を解除・更新できるよう、送信前に端末に記録する。
@@ -187,10 +233,11 @@ export function pairRemote(server: string, code: string, input: RemoteScope) {
   });
 }
 
-export function refreshRemote(id?: string) {
+export function refreshRemote(id?: string, force = !!id) {
   return exclusive(async () => {
     const entry = id ? await requireEntry(id, false) : await getMeta<RemotePublisher>(key);
-    if (entry) await publish(entry, !!id);
+    if (id && entry?.state.paused) throw new Error('MCP not active');
+    if (entry) await publish(entry, force);
   });
 }
 
@@ -233,28 +280,39 @@ export function inspectRemote(id: string) {
   });
 }
 
-export function decideRemote(id: string, shown: McpRequest, approve: boolean) {
+export function decideRemote(id: string, shown: McpRequest, approve: boolean, shareTag?: string) {
   return exclusive(async () => {
     const entry = await requireEntry(id);
     const row = (await pending(entry, shown.requestId)).find((item) => item.requestId === shown.requestId);
     if (!row || JSON.stringify(row) !== JSON.stringify(shown)) return 'conflict';
-    const result = await commitMcpRequest(id, row, approve ? 'approve' : 'dismiss', 'remote');
+    const result = await commitMcpRequest(id, row, approve ? 'approve' : 'dismiss', 'remote', shareTag);
     if (result !== 'conflict') await remove(entry, row.requestId);
     return result;
   });
 }
 
-export function approveRemoteBatch(id: string, rows: readonly McpRequest[], progress?: BatchProgress) {
-  return approveBatch(id, rows, 'remote', progress, (work) =>
-    exclusive(async () => {
-      const entry = await requireEntry(id);
-      // 一覧の取得範囲が変わっていても、選択した依頼だけを反映直前に読み直す。
-      await work({
-        read: async (requestId) =>
-          (await pending(entry, requestId)).find((row) => row.requestId === requestId),
-        remove: (requestId) => remove(entry, requestId),
-      });
-    }),
+export function approveRemoteBatch(
+  id: string,
+  rows: readonly McpRequest[],
+  progress?: BatchProgress,
+  shareTags?: ReadonlyMap<string, string>,
+) {
+  return approveBatch(
+    id,
+    rows,
+    'remote',
+    progress,
+    (work) =>
+      exclusive(async () => {
+        const entry = await requireEntry(id);
+        // 一覧の取得範囲が変わっていても、選択した依頼だけを反映直前に読み直す。
+        await work({
+          read: async (requestId) =>
+            (await pending(entry, requestId)).find((row) => row.requestId === requestId),
+          remove: (requestId) => remove(entry, requestId),
+        });
+      }),
+    shareTags,
   );
 }
 

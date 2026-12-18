@@ -1,6 +1,6 @@
 {
   "name": "truefav",
-  "version": "0.18.5",
+  "version": "0.19.0",
   "license": "MIT",
   "private": true,
   "type": "module",
@@ -30,6 +30,7 @@
     "check:page-image-review": "node scripts/browser-page-image-review-check.mjs",
     "check:web-update": "node scripts/browser-web-update-check.mjs",
     "check:mcp-ui": "node scripts/browser-mcp-check.mjs",
+    "check:ai": "node scripts/browser-ai-check.mjs",
     "check:notes": "node scripts/browser-notes-check.mjs",
     "check:mcp-write": "node scripts/browser-mcp-write-check.mjs",
     "mcp": "node mcp/server.mjs",

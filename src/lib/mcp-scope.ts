@@ -1,15 +1,19 @@
 import { domainTag, isSiteTag } from './domain-tags';
 import { fileLink, isFileService } from './file-links';
-import type { Favorite } from './types';
+import type { Bookmark, Favorite } from './types';
 import { isNoteUrl } from './note-url';
 
+// 承認前の新規カードも、保存済みカードと同じ項目で共有の可否を判定する。
+type ScopeCard = Pick<Favorite, 'kind' | 'url' | 'tags' | 'deletedAt' | 'trashedAt'> & Pick<Bookmark, 'file'>;
+export type SharingScope = { all?: true; tag: string; files?: boolean; memos?: boolean };
+
 // 以前のブックマークも URL で判断する。フォルダーや種類の分からない共有リンクも対象。
-export function requiresFilePermission(post: Favorite) {
+export function requiresFilePermission(post: ScopeCard) {
   return post.kind === 'bookmark' && (!!post.file || isFileService(post.url) || !!fileLink(post.url));
 }
 
 // 旧設定に files がなければ共有しない。
-export function canShareCard(post: Favorite, files?: boolean, memos?: boolean) {
+export function canShareCard(post: ScopeCard, files?: boolean, memos?: boolean) {
   if (post.deletedAt || post.trashedAt) return false;
   // 独立メモはタイトルやマイタグも含め、メモを許可した場合だけ対象にする。
   if (isNoteUrl(post.url)) return memos === true;
@@ -17,17 +21,21 @@ export function canShareCard(post: Favorite, files?: boolean, memos?: boolean) {
 }
 
 // 設定画面の件数と実際の書き出しで、同じマイタグとファイルの許可を確認する。
-export function matchesMcpTag(post: Favorite, tag: string, files?: boolean, memos?: boolean) {
+export function matchesMcpTag(post: ScopeCard, tag: string, files?: boolean, memos?: boolean) {
   return post.tags.includes(tag) && !isSiteTag(tag, domainTag(post.url)) && canShareCard(post, files, memos);
 }
 
 // タグが空、または旧設定に all がないだけでは全件共有にしない。
-export function matchesRemoteCard(
-  post: Favorite,
-  scope: { all?: true; tag: string; files?: boolean; memos?: boolean },
-) {
+export function matchesRemoteCard(post: ScopeCard, scope: SharingScope) {
   if (scope.all === true) return scope.tag === '' && canShareCard(post, scope.files, scope.memos);
   return scope.all === undefined && !!scope.tag && matchesMcpTag(post, scope.tag, scope.files, scope.memos);
+}
+
+// 本人が選んだタグで共有できる場合だけ追加する。メモやファイルの許可は変更しない。
+export function canAddMcpTag(post: ScopeCard, scope: SharingScope, tag: string) {
+  if (!tag || tag !== scope.tag || tag.length > 80 || tag !== tag.trim().normalize('NFC')) return false;
+  if (scope.all !== undefined || post.tags.length >= 32 || post.tags.includes(tag)) return false;
+  return matchesMcpTag({ ...post, tags: [...post.tags, tag] }, tag, scope.files, scope.memos);
 }
 
 // ファイルへの書き出しと MCP の検索で、同じ共有設定を使う。元のカードには変更を加えない。

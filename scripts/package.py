@@ -50,6 +50,7 @@ REMOTE_SOURCE = {
     'remote/access.ts', 'remote/cloud.ts', 'remote/consent.ts', 'remote/protocol.ts', 'remote/worker.ts',
     'remote/tsconfig.json', 'remote/README.md', 'remote/package.json', 'remote/package-lock.json',
     'remote/wrangler.jsonc', 'remote/migrations/0001_connections.sql',
+    'remote/migrations/0002_share_days.sql',
     'remote/test/flow.test.mjs', 'remote/test/runtime.mjs', 'remote/test/dropbox-fixture.ts',
     'remote/test/browser.mjs',
 }
@@ -184,6 +185,8 @@ def source_files():
         'scripts/browser-web-upgrade-check.mjs', 'scripts/browser-web-update-check.mjs',
         'tests/fediverse-live.test.ts', 'tests/tiktok-live.test.ts',
         'src/lib/mcp-remote-index.ts', 'src/lib/mcp-remote.ts', 'src/ui/mcp-remote-panel.ts',
+        'src/lib/mcp-duration.ts', 'src/ui/settings-ai.ts', 'src/ui/mcp-review-sharing.ts',
+        'src/ui/styles/mcp-cloud.css', 'scripts/browser-ai-check.mjs',
         'tests/remote-protocol.test.ts', 'tests/remote-cloud.test.ts', 'tests/remote-publisher.test.ts',
     }
     missing = SOURCE_ROOT.union(required, APP_GUIDES) - selected

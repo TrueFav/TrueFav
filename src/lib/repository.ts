@@ -70,7 +70,8 @@ import {
 import { backupState } from './auto-backup';
 import type { ExportRecord } from './mcp-export';
 import type { RemotePublisher } from './mcp-remote';
-import { matchesMcpTag, matchesRemoteCard } from './mcp-scope';
+import { sharingExpiresAt } from './mcp-duration';
+import { canAddMcpTag, matchesMcpTag, matchesRemoteCard } from './mcp-scope';
 import { parseMcpRequest, type McpRequest, type WriteOp } from './mcp-request';
 
 // posts はカード、pending は同期待ちの版、meta は記事本文や端末ごとの設定を持つ。
@@ -2035,6 +2036,7 @@ export async function commitMcpRequest(
   input: McpRequest,
   decision: 'approve' | 'auto' | 'dismiss',
   source: 'local' | 'remote' = 'local',
+  shareTag?: string,
 ) {
   const change = parseMcpRequest(input);
   const made =
@@ -2059,6 +2061,7 @@ export async function commitMcpRequest(
   await commitWrites(tx, async () => {
     // クラウドとローカルは同時に使える。表示元の受信箱の許可と処理済み番号だけを見る。
     if (source === 'remote' && decision === 'auto') return;
+    if (shareTag !== undefined && (decision !== 'approve' || !made)) return;
     const sourceKey = source === 'remote' ? 'truefav-mcp-remote' : 'truefav-mcp-export';
     const entry = await request<ExportRecord | RemotePublisher | undefined>(meta.get(sourceKey));
     const inbox = entry?.inbox;
@@ -2069,7 +2072,7 @@ export async function commitMcpRequest(
       entry.state.unverified ||
       entry.state.paused ||
       entry.state.problem ||
-      (source === 'remote' && entry.state.updatedAt + 7 * 86_400_000 <= Date.now())
+      (source === 'remote' && sharingExpiresAt(entry.state) <= Date.now())
     )
       return;
     if (inbox.done.includes(change.requestId)) {
@@ -2136,6 +2139,11 @@ export async function commitMcpRequest(
     } else {
       // 新規作成で既存のURLや削除記録を上書きしない。
       if (!made || current) return;
+      if (shareTag !== undefined) {
+        // 画面を開いた後に共有範囲が変わった場合、別のタグに読み替えず再確認を求める。
+        if (!canAddMcpTag(made, entry.state, shareTag)) return;
+        made.tags.push(shareTag);
+      }
       made.updatedAt = revision;
       if (await domainTagsEnabled(tx)) made.tags = withDomainTag(made.url, made.tags);
       await saveLocalChange(tx, made);

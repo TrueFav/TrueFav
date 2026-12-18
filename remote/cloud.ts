@@ -127,7 +127,7 @@ export function exchangeCode(provider: Provider, config: CloudConfig, code: stri
   });
 }
 
-type Entry = { name: string; id: string; rev?: string; parent?: string };
+type Entry = { name: string; id: string; rev?: string; parent?: string; mimeType?: string };
 type Directory = {
   list(name?: string): Promise<Entry[]>;
   read(file: Entry, limit: number): Promise<string>;
@@ -147,7 +147,8 @@ function requestId(name: string) {
 
 function driveStorage(authorization: string, folderName: string): Directory {
   const folderType = 'application/vnd.google-apps.folder';
-  const dataType = 'application/octet-stream';
+  const dataType = 'application/json';
+  const legacyType = 'application/octet-stream';
   const fields = 'id,name,mimeType,ownedByMe,shared,trashed,appProperties,parents';
   const headers = { authorization, 'Content-Type': 'application/json' };
   const appProperties = { truefavMcp: folderName };
@@ -162,13 +163,15 @@ function driveStorage(authorization: string, folderName: string): Directory {
         file.ownedByMe === true &&
         file.shared === false &&
         file.trashed === false &&
-        file.mimeType === (parent === 'root' ? folderType : dataType) &&
+        (parent === 'root'
+          ? file.mimeType === folderType
+          : file.mimeType === dataType || file.mimeType === legacyType) &&
         file.appProperties?.truefavMcp === folderName &&
         Array.isArray(file.parents) &&
         file.parents.length === 1 &&
         (parent === 'root' || file.parents[0] === parent),
     );
-    return { id: file.id, name: file.name, parent };
+    return { id: file.id, name: file.name, parent, mimeType: file.mimeType };
   }
 
   async function find(parent: string, name?: string) {
@@ -195,13 +198,25 @@ function driveStorage(authorization: string, folderName: string): Directory {
     }
   }
 
+  // 作成直後に一覧が空のときだけ、同じ検索を短時間待って再試行する。
+  // 作成は再送しない。重複・別ID・検証エラーは再試行せず拒否する。
+  async function confirmCreated(parent: string, created: Entry) {
+    let found = only(await find(parent, created.name));
+    for (const delay of [150, 450]) {
+      if (found) break;
+      await new Promise((resolve) => setTimeout(resolve, delay));
+      found = only(await find(parent, created.name));
+    }
+    check(found?.id === created.id);
+  }
+
   async function folder(create: boolean) {
     const existing = only(await find('root', folderName));
     if (existing || !create) return existing;
     const body = JSON.stringify({ name: folderName, mimeType: folderType, parents: ['root'], appProperties });
     const item = await json(await send(drive + '?fields=' + fields, { method: 'POST', headers, body }));
     const result = verify(item, 'root', folderName);
-    check(only(await find('root', folderName))?.id === result.id);
+    await confirmCreated('root', result);
     return result;
   }
 
@@ -222,7 +237,7 @@ function driveStorage(authorization: string, folderName: string): Directory {
         item = await json(
           await send(upload + '/' + existing.id + '?uploadType=media&fields=' + fields, {
             method: 'PATCH',
-            headers: { authorization, 'Content-Type': dataType },
+            headers: { authorization, 'Content-Type': existing.mimeType ?? dataType },
             body: text,
           }),
         );
@@ -250,9 +265,8 @@ function driveStorage(authorization: string, folderName: string): Directory {
           }),
         );
       }
-      verify(item, parent.id, name);
-      // Driveは同名ファイルを許すため、初回保存が競合した場合に一方を勝手に採用しない。
-      if (!existing) check(only(await find(parent.id, name))?.id === item.id);
+      const result = verify(item, parent.id, name);
+      if (!existing) await confirmCreated(parent.id, result);
     },
     async remove(file) {
       const response = await send(drive + '/' + file.id + '?fields=id,trashed', {

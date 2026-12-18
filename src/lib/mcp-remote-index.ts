@@ -28,8 +28,8 @@ export type RemoteItem = {
 };
 export type RemoteIndex = { version: 1; scope: RemoteScope; items: RemoteItem[] };
 
-const maxBytes = 4 * 1024 * 1024;
-const excerpt = 2000;
+export const maxBytes = 4 * 1024 * 1024;
+export const excerpt = 2000;
 const operations: WriteOp[] = ['bookmark', 'note', 'tags', 'append', 'replace'];
 
 function check(ok: unknown): asserts ok {
@@ -89,18 +89,50 @@ function project(post: Favorite, scope: RemoteScope): RemoteItem | undefined {
   };
 }
 
+// プレビューも送信と同じ投影を通す。全体を再構築せず、上限を超えたところで止める。
+export async function previewRemoteBytes(
+  posts: readonly Favorite[],
+  scope: RemoteScope,
+  signal: AbortSignal,
+) {
+  const encoder = new TextEncoder();
+  const size = (value: unknown) => encoder.encode(JSON.stringify(value)).byteLength;
+  let bytes = size({ version: 1, scope, items: [] });
+  let separator = 0;
+  let nextYield = performance.now() + 12;
+  for (const post of posts) {
+    if (performance.now() >= nextYield) {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      if (signal.aborted) return;
+      nextYield = performance.now() + 12;
+    }
+    const item = project(post, scope);
+    if (item) {
+      bytes += separator + size(item);
+      if (bytes > maxBytes) return bytes;
+      separator = 1;
+    }
+  }
+  return bytes;
+}
+
 // 同じ内容なら同じバイト列を生成する。カード以外の保存や別タグの更新で再送しない。
 export async function buildRemoteIndex(scope: RemoteScope): Promise<string> {
+  return (await prepareRemoteIndex(scope)).text;
+}
+
+export async function prepareRemoteIndex(scope: RemoteScope) {
   verifyScope(scope);
   const items: RemoteItem[] = [];
-  for (const post of await listLibraryPosts()) {
+  const posts = await listLibraryPosts();
+  for (const post of posts) {
     const item = project(post, scope);
     if (item) items.push(item);
   }
   items.sort((a, b) => (a.savedAt < b.savedAt ? 1 : a.savedAt > b.savedAt ? -1 : 0));
   const text = JSON.stringify({ version: 1, scope, items });
   parseRemoteIndex(text);
-  return text;
+  return { text, count: items.length, total: posts.length };
 }
 
 const itemFields = [

@@ -133,6 +133,7 @@ export const panelUpdates: {
   sync?: () => void;
   backups?: (state: BackupState) => void;
   mcp?: (state: McpState | undefined) => void;
+  remote?: () => void;
   inbox?: () => void;
 } = {};
 
@@ -140,5 +141,6 @@ export function clearPanelUpdates() {
   panelUpdates.sync = undefined;
   panelUpdates.backups = undefined;
   panelUpdates.mcp = undefined;
+  panelUpdates.remote = undefined;
   panelUpdates.inbox = undefined;
 }

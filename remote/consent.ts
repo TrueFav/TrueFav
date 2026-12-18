@@ -54,8 +54,9 @@ export async function consent(request: Request, env: Env) {
       <form method="post" action="/authorize" autocomplete="off">
       <input type="hidden" name="handle" value="${escape(handle)}">
       <label>TrueFavで発行したAI接続コード<input type="password" name="invite" required maxlength="43" minlength="43" autocomplete="off"></label>
+      <small>TrueFavの「AI連携」（旧版では「データ管理」）で「AI接続コードを発行」を押し、10分以内にここに貼り付けてください。チャットには貼らないでください。</small>
       <label><input type="checkbox" name="write" value="yes"> 書き込みの依頼も許可する</label>
-      <small>TrueFavで許可した操作に限ります。反映前に1件ずつ確認できます。接続はTrueFavのデータ管理で解除できます。</small>
+      <small>TrueFavで許可した操作に限ります。あなたが承認すると反映されます。接続はTrueFavでいつでも解除できます。</small>
       <button name="decision" value="approve">接続を許可</button>
       <button name="decision" value="deny" formnovalidate>キャンセル</button></form>`,
       headers,

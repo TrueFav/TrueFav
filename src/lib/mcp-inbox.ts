@@ -32,26 +32,37 @@ export function inspectInbox(prompt = false) {
   });
 }
 
-export function decideMcpRequest(key: string, shown: McpRequest, approve: boolean) {
+export function decideMcpRequest(key: string, shown: McpRequest, approve: boolean, shareTag?: string) {
   return withMcpExport(async (entry) => {
     const inbox = active(entry);
     if (!entry || !inbox || key !== inbox.key) return 'conflict';
     // 同じ番号で内容が差し替えられた場合も、画面にない依頼は承認しない。
     const row = (await pending(entry, inbox, false)).find((v) => v.requestId === shown.requestId);
     if (!row || JSON.stringify(row) !== JSON.stringify(shown)) return 'conflict';
-    return commitMcpRequest(key, row, approve ? 'approve' : 'dismiss');
+    return commitMcpRequest(key, row, approve ? 'approve' : 'dismiss', 'local', shareTag);
   });
 }
 
-export function approveInboxBatch(key: string, rows: readonly McpRequest[], progress?: BatchProgress) {
-  return approveBatch(key, rows, 'local', progress, (work) =>
-    withMcpExport(async (entry) => {
-      const inbox = active(entry);
-      if (!entry || !inbox || key !== inbox.key) throw new Error('MCP inbox not active');
-      // 共有ファイルの検証と受信箱全体の読み込みは選択件数にかかわらず一度だけ。
-      const current = new Map((await pending(entry, inbox, false)).map((row) => [row.requestId, row]));
-      await work({ read: (id) => current.get(id) });
-    }),
+export function approveInboxBatch(
+  key: string,
+  rows: readonly McpRequest[],
+  progress?: BatchProgress,
+  shareTags?: ReadonlyMap<string, string>,
+) {
+  return approveBatch(
+    key,
+    rows,
+    'local',
+    progress,
+    (work) =>
+      withMcpExport(async (entry) => {
+        const inbox = active(entry);
+        if (!entry || !inbox || key !== inbox.key) throw new Error('MCP inbox not active');
+        // 共有ファイルの検証と受信箱全体の読み込みは選択件数にかかわらず一度だけ。
+        const current = new Map((await pending(entry, inbox, false)).map((row) => [row.requestId, row]));
+        await work({ read: (id) => current.get(id) });
+      }),
+    shareTags,
   );
 }
 

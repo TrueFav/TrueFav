@@ -16,6 +16,7 @@ export async function approveBatch(
   source: 'local' | 'remote',
   progress: BatchProgress | undefined,
   withInbox: (work: (inbox: Inbox) => Promise<void>) => Promise<void>,
+  shareTags?: ReadonlyMap<string, string>,
 ): Promise<BatchResult> {
   const result = { applied: 0, skipped: 0, interrupted: false };
   if (!rows.length) return result;
@@ -23,6 +24,8 @@ export async function approveBatch(
     if (rows.length > (source === 'remote' ? 20 : 30)) throw new Error('Too many requests');
     // ロックを待つ間に選択やタグの配列が変わっても、承認時の内容を引き継ぐ。
     const selected = rows.map(parseMcpRequest);
+    // 本人が選んだ共有タグはAIの依頼と分け、照合時も依頼本文は変更しない。
+    const tags = new Map(shareTags);
     const seen = new Set<string>();
     await withInbox(async (inbox) => {
       for (const shown of selected) {
@@ -33,7 +36,7 @@ export async function approveBatch(
           row &&
           row.op !== 'replace' &&
           JSON.stringify(row) === JSON.stringify(shown) &&
-          (await commitMcpRequest(key, row, 'approve', source)) === 'applied'
+          (await commitMcpRequest(key, row, 'approve', source, tags.get(id))) === 'applied'
         ) {
           // 削除に失敗しても端末には反映済み。次回の依頼確認では削除だけを再試行する。
           result.applied++;

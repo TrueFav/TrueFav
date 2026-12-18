@@ -43,13 +43,15 @@ try {
   const save = modal.getByRole('button', { name: '保存する', exact: true });
   const backups = modal.locator('#automatic-backups');
   const history = modal.locator('.recovery-point');
+  const aiTab = modal.locator('#settings-tab-ai');
+  const dataTab = modal.locator('#settings-tab-data');
   const mcp = modal.locator('.mcp-export');
   const paused = mcp.getByText(/MCPの更新は休止中/);
   const stop = mcp.getByRole('button', { name: '自動更新を停止', exact: true });
 
-  async function dataSettings() {
+  async function openSettings(tab) {
     await page.locator('.settings-button').click();
-    await modal.locator('#settings-tab-data').click();
+    await tab.click();
   }
 
   async function readSharedFile() {
@@ -60,11 +62,11 @@ try {
     });
   }
 
-  async function switchTo(directory) {
+  async function switchTo(directory, tab) {
     build = directory;
     await page.reload();
     await page.locator('.post-card,.empty-state').first().waitFor();
-    await dataSettings();
+    await openSettings(tab);
   }
 
   // 標準版でカード1件の履歴と共有ファイルを作る。MCPにはマイタグを付けたカードだけを渡す。
@@ -75,9 +77,10 @@ try {
   await modal.getByLabel('追加するタグ名').fill('AI用');
   await save.click();
   await modal.waitFor({ state: 'hidden' });
-  await dataSettings();
+  await openSettings(dataTab);
   await backups.check();
   await history.waitFor();
+  await aiTab.click();
   await mcp.locator('#mcp-tag').waitFor({ state: 'attached' });
   await mcp.locator('summary').click();
   await mcp.getByText('新しいファイルを選んで開始').click();
@@ -87,10 +90,12 @@ try {
   assert.ok(!shared.includes(memo));
 
   // 作成機能がない版でも、履歴を残したまま自動保存を解除できる。
-  await switchTo(reduced);
+  await switchTo(reduced, aiTab);
   await paused.waitFor();
+  assert.equal(await modal.locator('.ai-setup').count(), 0);
   assert.equal(await mcp.locator('#mcp-tag').count(), 0);
   assert.equal(await readSharedFile(), shared);
+  await dataTab.click();
   const disable = modal.getByRole('button', { name: '自動バックアップを停止', exact: true });
   await disable.click();
   await disable.waitFor({ state: 'detached' });
@@ -123,7 +128,7 @@ try {
       database.close();
     }
   });
-  await switchTo(reduced);
+  await switchTo(reduced, dataTab);
   assert.equal(await card.count(), 0);
   page.once('dialog', (dialog) => dialog.accept());
   await history.getByRole('button', { name: '復元', exact: true }).click();
@@ -137,10 +142,11 @@ try {
   await modal.getByLabel('タイトル', { exact: true }).fill(privateTitle);
   await save.click();
   await card.getByText(privateTitle).waitFor();
-  await switchTo(standard);
-  await paused.waitFor();
-  assert.equal(await backups.isChecked(), false);
+  await switchTo(standard, dataTab);
   await history.waitFor();
+  assert.equal(await backups.isChecked(), false);
+  await aiTab.click();
+  await paused.waitFor();
   assert.equal(await mcp.getByText('今すぐ更新').count(), 0);
   // 一覧を開いてから1.5秒後の更新と、その書き込みロックの解放まで待つ。
   await page.waitForTimeout(2000);
@@ -149,7 +155,7 @@ try {
   await paused.waitFor();
 
   // 休止と停止を区別し、停止操作で初めてファイルの共有内容が空になることを確かめる。
-  await switchTo(reduced);
+  await switchTo(reduced, aiTab);
   await paused.waitFor();
   await stop.click();
   await mcp.getByText('自動更新を停止し、MCP用ファイルを空にしました。').waitFor();
@@ -160,7 +166,7 @@ try {
     .map((line) => JSON.parse(line));
   assert.equal(rows.length, 2);
   assert.equal(rows[1].count, 0);
-  await switchTo(standard);
+  await switchTo(standard, aiTab);
   await mcp.locator('#mcp-tag').waitFor({ state: 'attached' });
   assert.equal(await mcp.locator('#mcp-tag').isEnabled(), true);
   assert.equal(await stop.count(), 0);

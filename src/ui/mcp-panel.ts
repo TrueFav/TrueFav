@@ -12,8 +12,8 @@ import { button, el } from './elements';
 
 export const mcpWarning = () =>
   uiText(
-    'MCP用ファイルを更新できません。以前の内容が残っている可能性があります。データ管理で確認してください。',
-    'MCP update failed. Older data may still be shared. Check Data management.',
+    'MCP用ファイルを更新できません。以前の内容が残っている可能性があります。AI連携で確認してください。',
+    'MCP update failed. Older data may still be shared. Check AI settings.',
   );
 
 export const mcpPaused = () =>
@@ -81,6 +81,7 @@ export function mcpControls(panel: HTMLElement, job?: McpJob) {
   const show = (state?: McpState) => {
     if (!!state !== active) panelUpdates.inbox?.();
     active = !!state;
+    box.toggleAttribute('data-configured', active);
     controls.replaceChildren();
     tell('');
 
@@ -187,7 +188,7 @@ export function mcpControls(panel: HTMLElement, job?: McpJob) {
 
   void mcpState()
     .then((state) => {
-      box.open = !!state;
+      if (state) box.open = true;
       show(state);
     })
     .catch(() => tell(mcpWarning(), true));

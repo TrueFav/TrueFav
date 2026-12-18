@@ -246,7 +246,11 @@ async function testLibrary(root) {
   await until(hasMemo);
   await evaluate('document.querySelector("dialog")?.close()');
   await click('.settings-button');
-  assert.equal(await evaluate('document.querySelectorAll(".policy-links a").length'), 4);
+  const extension = root.startsWith('moz-extension:');
+  assert.equal(await evaluate('document.querySelectorAll(".policy-links a").length'), extension ? 4 : 5);
+  for (const href of ['./about/']) {
+    assert.equal(await evaluate('!!' + node('.policy-links a[href="' + href + '"]')), !extension);
+  }
   assert.equal(
     await evaluate('!!' + node('.policy-links a[href="https://github.com/TrueFav/TrueFav"]')),
     true,
@@ -259,13 +263,14 @@ async function testLibrary(root) {
   assert.match(syncNotice, /AIに共有しないメモや画像も含みます/);
   const provider = await evaluate(node('.provider-panel') + '.textContent');
   assert.equal(provider.includes('すべてのHTTPSサイト'), root.startsWith('moz-extension:'));
-  await click('#settings-tab-data');
-  await until(node('#automatic-backups'));
+  await click('#settings-tab-ai');
   await until(node('.mcp-export') + '?.textContent.includes("手動のJSONLバックアップ")');
   assert.match(
     await evaluate(node('.mcp-export') + '.textContent'),
     /非共有のメモや添付画像.*--tag.*--site.*--check/,
   );
+  await click('#settings-tab-data');
+  await until(node('#automatic-backups'));
   assert.equal(await evaluate(node('#automatic-backups') + '.checked'), false);
   await click('#automatic-backups');
   await until(node('.recovery-point'));

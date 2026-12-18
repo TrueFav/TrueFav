@@ -20,6 +20,9 @@ try {
   await mkdir('test-results', { recursive: true });
   await empty.getByRole('button', { name: '保存先と同期', exact: true }).click();
   await page.locator('dialog [role=tab][aria-selected=true]').filter({ hasText: '保存先と同期' }).waitFor();
+  await page.locator('#settings-tab-general').click();
+  await page.locator('.policy-links').waitFor();
+  assert.equal(await page.locator('.policy-links a[href$="#support"]').count(), 0);
   await page.keyboard.press('Escape');
   await page.locator('dialog').waitFor({ state: 'detached' });
 

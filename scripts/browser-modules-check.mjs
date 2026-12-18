@@ -133,8 +133,11 @@ try {
   await cards.getByText('手動で追加した記事', { exact: true }).waitFor();
 
   await page.locator('.settings-button').click();
+  await modal.locator('#settings-tab-ai').click();
+  await modal.getByText('この環境では新しいAI連携を設定できません。').waitFor();
+  await modal.locator('.mcp-export, .mcp-remote').first().waitFor({ state: 'detached' });
+  assert.equal(await modal.locator('.ai-setup, .mcp-inbox').count(), 0);
   await modal.locator('#settings-tab-data').click();
-  await modal.locator('.mcp-export').waitFor({ state: 'detached' });
   assert.equal(await modal.locator('#automatic-backups').count(), 0);
   assert.equal(await modal.getByText('記事の全文検索').count(), 0);
   assert.equal(await modal.getByText(/CSV/).count(), 0);

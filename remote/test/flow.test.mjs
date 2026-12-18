@@ -1,6 +1,141 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { setup, digest, random, app, origin } from './runtime.mjs';
+
+const day = 86_400_000;
+test('D1移行時に既存の共有期間を延長せず、期限切れの内容やコードは使えない', async (t) => {
+  const key = random(),
+    invite = random();
+  const { db, publish, authorize, close } = await setup({
+    beforeUpgrade: (db) =>
+      db
+        .prepare(
+          "INSERT INTO connections(id,provider,encrypted,publisher,invite,invite_until,digest,published,active_until) VALUES ('old','dropbox','mock',?,?,?,?,?,?)",
+        )
+        .bind(
+          digest(key),
+          digest(invite),
+          Date.now() + 60_000,
+          digest('mock'),
+          Date.now() - 8 * day,
+          Date.now() + day,
+        )
+        .run(),
+  });
+  t.after(close);
+  assert.equal((await db.prepare('SELECT share_days FROM connections').first()).share_days, 7);
+  assert.equal((await publish(key, 'invite')).status, 409);
+  await assert.rejects(
+    () => authorize(invite),
+    (e) => e.actual === 400 && e.expected === 302,
+  );
+  await db
+    .prepare('UPDATE connections SET published=?')
+    .bind(Date.now() - 6 * day)
+    .run();
+  assert.equal((await publish(key, 'invite')).status, 200);
+});
+
+test('延長対応の確認と、正しい期間、コード、端末が揃った場合だけのペアリング', async (t) => {
+  const { post, connect, publish, close } = await setup();
+  t.after(close);
+  assert.equal((await post('/publisher/capabilities', {})).status, 403);
+  assert.equal(
+    (await post('/publisher/pair-extended', {}, { Origin: 'https://invalid.example' })).status,
+    403,
+  );
+  assert.deepEqual(await (await publish(null, 'capabilities')).json(), { shareDays: [7, 30, 90] });
+  const verifier = random(),
+    code = await connect(digest(verifier));
+  const pair = (shareDays, proof = verifier) =>
+    publish(null, 'pair-extended', { code, verifier: proof, shareDays });
+  assert.equal((await publish(null, 'pair-extended', null)).status, 400);
+  for (const invalid of [undefined, null, 7, 0, '30', 30.5, 91, [90]])
+    assert.equal((await pair(invalid)).status, 400);
+  assert.equal((await publish(null, 'pair', { code, verifier, shareDays: 90 })).status, 400);
+  assert.equal((await pair(90, random())).status, 403);
+  assert.equal((await pair(30)).status, 200);
+  assert.equal((await pair(90)).status, 403);
+});
+
+test('更新中に90日の接続期限を過ぎた場合は、送信完了で再開しない', async (t) => {
+  const { db, connect, publish, cloud, close } = await setup();
+  t.after(close);
+  const verifier = random(),
+    code = await connect(digest(verifier));
+  const { token } = await (await publish(null, 'pair-extended', { code, verifier, shareDays: 90 })).json();
+  const data = { version: 1, scope: { tag: '資料', memos: false, files: false, allowed: [] }, items: [] };
+  const original = cloud.handle;
+  cloud.handle = async (request) => {
+    if (request.url.endsWith('/files/upload'))
+      await db.prepare('UPDATE connections SET active_until=1').run();
+    return original(request);
+  };
+  assert.equal((await publish(token, 'publish', data)).status, 409);
+  assert.equal((await db.prepare('SELECT digest FROM connections').first()).digest, null);
+  assert.equal((await publish(token, 'invite')).status, 401);
+  assert.equal((await publish(token, 'disconnect')).status, 200);
+});
+
+for (const days of [7, 30, 90]) {
+  test('最終送信から' + days + '日で共有を止め、AIの検索、書き込み依頼、追加認可を拒否する', async (t) => {
+    const { db, connect, publish, authorize, call, close } = await setup();
+    t.after(close);
+    const verifier = random(),
+      code = await connect(digest(verifier));
+    const paired = await (days === 7
+      ? publish(null, 'pair', { code, verifier })
+      : publish(null, 'pair-extended', { code, verifier, shareDays: days }));
+    const { token, shareDays } = await paired.json();
+    assert.equal(shareDays, days === 7 ? undefined : days);
+    const data = {
+      version: 1,
+      scope: { tag: '資料', memos: true, files: false, allowed: ['note'] },
+      items: [],
+    };
+    const update = () => publish(token, 'publish', data);
+    const invite = async () => (await (await publish(token, 'invite')).json()).code;
+    const age = (n) => {
+      const published = Date.now() - n * day;
+      return db
+        .prepare('UPDATE connections SET published=?, active_until=?')
+        .bind(published, published + 90 * day)
+        .run();
+    };
+    assert.equal((await update()).status, 200);
+    const active = await db.prepare('SELECT published, active_until, share_days FROM connections').first();
+    assert.equal(active.share_days, days);
+    assert.equal(active.active_until - active.published, 90 * day);
+    const writer = await authorize(await invite(), true);
+    const search = () => call(writer, 'tools/call', { name: 'search_bookmarks', arguments: {} });
+    await age(days - 1);
+    assert.equal((await search()).status, 200);
+    const beforeExpiry = await invite();
+    await age(days);
+    // 90日の場合は共有と同時に接続自体が失効し、更新でも復活できない。
+    const expired = days === 90 ? 401 : 409;
+    assert.equal((await search()).status, expired);
+    assert.equal(
+      (await call(writer, 'tools/call', { name: 'create_note', arguments: { memo: '期限後' } })).status,
+      expired,
+    );
+    for (const action of ['pending', 'invite', 'remove'])
+      assert.equal((await publish(token, action)).status, expired);
+    await assert.rejects(
+      () => authorize(beforeExpiry),
+      (e) => e.actual === 400 && e.expected === 302,
+    );
+    if (days === 90) {
+      assert.equal((await update()).status, 401);
+    } else {
+      assert.equal((await update()).status, 200);
+      assert.equal((await search()).status, 200);
+      assert.equal((await db.prepare('SELECT share_days FROM connections').first()).share_days, days);
+    }
+    assert.equal((await publish(token, 'disconnect')).status, 200);
+  });
+}
+
 test('Cloudflare Worker, プロバイダー認証、MCP OAuth、検索、承認待ち、停止を通す', async (t) => {
   const { db, send, post, connect, publish, authorize, call, cloud, close } = await setup();
   t.after(close);
@@ -204,12 +339,14 @@ test('共有範囲を全件に切り替え、別タグや新しいタグなし�
 });
 
 test('同じクラウドアカウントに複数の接続を作っても、依頼先、検索、解除は各接続に限定する', async (t) => {
-  const { publish, authorize, connect, call, close } = await setup();
+  const { db, publish, authorize, connect, call, close } = await setup();
   t.after(close);
-  async function pair() {
+  async function pair(shareDays) {
     const verifier = random(),
       code = await connect(digest(verifier));
-    const { token } = await (await publish(null, 'pair', { code, verifier })).json();
+    const { token } = await (
+      await publish(null, shareDays ? 'pair-extended' : 'pair', { code, verifier, shareDays })
+    ).json();
     const data = {
       version: 1,
       scope: { tag: '資料', memos: false, files: false, allowed: ['note'] },
@@ -221,7 +358,7 @@ test('同じクラウドアカウントに複数の接続を作っても、依�
     return { token, ai };
   }
   const a = await pair(),
-    b = await pair();
+    b = await pair(30);
   const w = await call(a.ai, 'tools/call', { name: 'create_note', arguments: { memo: '1台目だけ' } });
   assert.equal(w.status, 200);
   const { requestId } = (await w.json()).result.structuredContent;
@@ -229,6 +366,12 @@ test('同じクラウドアカウントに複数の接続を作っても、依�
   assert.deepEqual(await pending(b.token), []);
   assert.equal((await publish(b.token, 'remove', { id: requestId })).status, 200);
   assert.equal((await pending(a.token))[0].memo, '1台目だけ');
+  await db
+    .prepare('UPDATE connections SET published=?')
+    .bind(Date.now() - 9 * day)
+    .run();
+  assert.equal((await call(a.ai, 'tools/list')).status, 409);
+  assert.equal((await call(b.ai, 'tools/list')).status, 200);
   assert.equal((await publish(a.token, 'disconnect')).status, 200);
   assert.equal((await call(a.ai, 'tools/list')).status, 401);
   assert.equal((await call(b.ai, 'tools/list')).status, 200);

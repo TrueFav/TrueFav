@@ -10,7 +10,7 @@ const root = resolve(
 );
 const out = fileURLToPath(new URL('../../test-results/remote-mcp', import.meta.url));
 mkdirSync(out, { recursive: true });
-const { cloud, send, connect, authorize, call, close } = await setup();
+const { cloud, db, send, connect, authorize, call, close } = await setup();
 const cloudFiles = () => [...cloud.files.values()].filter((f) => f.metadata['.tag'] === 'file');
 const officialSite = 'https://truefav.github.io';
 const officialServer = 'https://truefav-mcp.truefav.workers.dev';
@@ -70,13 +70,14 @@ try {
     await tab.goto(site === officialSite ? site + '/' : site + '/index.html');
     return tab;
   }
-  async function openPanel(tab) {
+  async function openPanel(tab, goal) {
     if (!(await tab.locator('.settings-button').isVisible()))
       await tab.locator('.breadcrumbs button').first().click();
     await tab.locator('.settings-button').click();
-    await tab.locator('#settings-tab-data').click();
+    await tab.locator('#settings-tab-ai').click();
     const box = tab.locator('.mcp-remote');
-    await box.locator('summary').click();
+    if (goal) await tab.locator('#ai-setup-' + goal).click();
+    else await box.locator('summary').click();
     return { box, press: (name) => box.getByRole('button', { name, exact: true }).click() };
   }
   async function openLibraryWithNote() {
@@ -97,12 +98,18 @@ try {
   async function checkOfficialDefaults() {
     const tab = await openLibrary(officialSite);
     await tab.locator('.empty-state').waitFor();
-    const { box, press } = await openPanel(tab);
+    const { box, press } = await openPanel(tab, 'search');
     const server = box.locator('#remote-server');
     const code = box.locator('#remote-code');
+    const next = box.locator('#remote-next');
+    const scope = box.locator('#remote-tag');
+    const days = box.locator('#remote-days');
     async function checkLinks(expected) {
       assert.equal(await server.inputValue(), expected);
       assert.equal(await code.inputValue(), '');
+      assert.ok(await next.isDisabled());
+      assert.equal(await scope.isVisible(), false);
+      assert.equal(await days.isVisible(), false);
       assert.equal(await box.getByText('公式サーバーを使う').isVisible(), expected !== officialServer);
       for (const provider of ['google', 'dropbox']) {
         const href = await box.locator('#remote-' + provider).getAttribute('href');
@@ -112,6 +119,26 @@ try {
       }
     }
     await checkLinks(officialServer);
+    await code.fill('a'.repeat(42));
+    assert.ok(await next.isDisabled());
+    await code.fill('a'.repeat(43));
+    assert.ok(await next.isEnabled());
+    await server.fill(origin);
+    await checkLinks(origin);
+    await code.fill('b'.repeat(43));
+    await press('公式サーバーを使う');
+    await checkLinks(officialServer);
+    // 形式だけ満たす架空のコードで2画面目へ進む。共有開始までは通信しない。
+    await code.fill('c'.repeat(43));
+    await next.click();
+    await scope.waitFor();
+    assert.equal(await code.isVisible(), false);
+    assert.equal(await days.inputValue(), '7');
+    assert.deepEqual(await days.locator('option').evaluateAll((items) => items.map((o) => o.value)), [
+      '7',
+      '30',
+      '90',
+    ]);
     assert.equal(await box.locator('input[type="checkbox"]:checked').count(), 0);
     assert.ok(await box.locator('#remote-tagged').isChecked());
     assert.equal(await box.locator('#remote-all').isChecked(), false);
@@ -120,36 +147,47 @@ try {
     assert.ok(await box.locator('#remote-all-hint').isVisible());
     await box.locator('#remote-tagged').check();
     assert.equal(await box.locator('#remote-tag').isDisabled(), false);
-    assert.equal(await box.getByRole('button', { name: '共有を開始' }).isDisabled(), true);
-    await code.fill('a'.repeat(43));
+    await scope.fill('');
+    assert.ok(await box.getByRole('button', { name: '共有を開始' }).isDisabled());
+    assert.ok(await box.evaluate((el) => el.scrollWidth <= el.clientWidth + 2));
+    await press('戻る');
+    await code.waitFor();
     await server.fill(origin);
     await checkLinks(origin);
-    await code.fill('b'.repeat(43));
-    await press('公式サーバーを使う');
-    await checkLinks(officialServer);
-    assert.ok(await box.evaluate((el) => el.scrollWidth <= el.clientWidth + 2));
     await tab.close();
   }
   await checkOfficialDefaults();
   const page = await openLibrary();
   await page.locator('.empty-state').waitFor();
-  const { box, press } = await openPanel(page);
+  const { box, press } = await openPanel(page, 'note');
   assert.equal(await box.locator('#remote-server').inputValue(), '');
   assert.equal(await box.locator('#remote-google, #remote-dropbox').count(), 0);
   assert.equal(await box.getByText('公式サーバーを使う').count(), 0);
   await box.locator('#remote-server').fill(origin);
   const link = await box.locator('#remote-dropbox').getAttribute('href');
   assert.ok(link.startsWith(origin + '/connect/dropbox?challenge='));
+  await box.locator('#remote-code').fill(await connect(new URL(link).searchParams.get('challenge')));
+  await box.locator('#remote-next').click();
+  await box.locator('#remote-tag').waitFor();
+  // メモ保存を目的に選んでも、書き込み許可やメモの共有は利用者が明示的に選ぶ。
   assert.equal(await box.locator('input[type="checkbox"]:checked').count(), 0);
   assert.ok(await box.locator('#remote-tagged').isChecked());
   assert.equal(await box.locator('#remote-allow-replace').isDisabled(), true);
-  await box.locator('#remote-code').fill(await connect(new URL(link).searchParams.get('challenge')));
+  assert.equal(await box.locator('#remote-days').inputValue(), '7');
+  await box.locator('#remote-days').selectOption('30');
+  await box.getByText(/最終更新から30日間/).waitFor();
   await box.locator('#remote-tag').fill(tag);
   await box.locator('#remote-memos').check();
   await box.locator('#remote-allow-note').check();
   assert.ok(await box.evaluate((el) => el.scrollWidth <= el.clientWidth + 2));
   await page.screenshot({ path: resolve(out, 'settings-390.png') });
   await press('共有を開始');
+  await page.locator('.mcp-cloud-stats').waitFor();
+  await page.locator('.ai-setup:not([open])').waitFor();
+  // モックのDropboxを使った検査用WorkerのD1まで、画面で選んだ期間が届いたことを確認する。
+  assert.equal((await db.prepare('SELECT share_days FROM connections').first()).share_days, 30);
+  await box.getByText(/最終更新から30日間/).waitFor();
+  assert.equal(await box.locator('#remote-invite').count(), 0);
   await press('AI接続コードを発行');
   // 実際の同意画面を経由し、Cookie、フォーム、リダイレクトの組み合わせも確認する。
   const token = await authorize(
@@ -190,11 +228,26 @@ try {
       await popup.locator('input[name=invite]').fill(secret);
       if (write) await popup.locator('input[name=write]').check();
       await popup.screenshot({ path: resolve(out, 'consent-390.png') });
-      await popup.getByRole('button', { name: '接続を許可' }).click();
-      await popup.waitForURL('https://ai.example/oauth/return**').catch(() => {
+      // オフラインでは、302の転送先をPlaywrightが処理する前にブラウザが読み込みを止めることがある。
+      // 実際に転送されたナビゲーションを受け取り、模擬AI側の認証処理にそのURLを渡す。
+      const [request] = await Promise.all([
+        popup.waitForRequest((req) => {
+          const url = new URL(req.url());
+          return (
+            req.isNavigationRequest() &&
+            url.origin === 'https://ai.example' &&
+            url.pathname === '/oauth/return'
+          );
+        }),
+        popup.getByRole('button', { name: '接続を許可' }).click(),
+      ]).catch(() => {
         throw new Error('OAuth browser callback failed ' + problems.join(', '));
       });
-      const callback = new URL(popup.url());
+      assert.equal(request.method(), 'GET');
+      const consent = request.redirectedFrom();
+      assert.equal(consent?.method(), 'POST');
+      assert.equal((await consent.response())?.status(), 302);
+      const callback = new URL(request.url());
       await popup.close();
       return callback;
     },
@@ -208,10 +261,17 @@ try {
   };
   const query = () => tool('search_bookmarks', { query: '星空' });
   assert.equal((await query()).total, 0);
-  assert.equal((await tool('create_note', { memo, tags: [tag] })).status, 'queued');
+  // タグなしで届いたメモを検索対象にするか、承認する本人が1件ごとに選ぶ。
+  assert.equal((await tool('create_note', { memo })).status, 'queued');
   assert.equal(cloudFiles().length, 2);
   await press('依頼を確認');
   await box.locator('.inbox-card').getByText(memo).waitFor();
+  const addTag = box.locator('.inbox-card .inbox-add-share-tag');
+  const preview = box.locator('.inbox-card .inbox-sharing [role=status]');
+  assert.equal(await addTag.isChecked(), false);
+  assert.match(await preview.textContent(), /検索対象外/);
+  await addTag.check();
+  assert.match(await preview.textContent(), /検索対象になります/);
   assert.equal(await page.locator('.post-grid .note-card').count(), 0);
   assert.equal((await query()).total, 0);
   await page.setViewportSize({ width: 1180, height: 860 });
@@ -225,8 +285,9 @@ try {
   assert.equal(updated.items[0].excerpt, memo);
   assert.deepEqual(updated.items[0].tags, [tag]);
   assert.equal(cloudFiles().length, 1);
-  await tool('create_note', { memo: dismissed, tags: [tag] });
+  await tool('create_note', { memo: dismissed });
   await press('依頼を確認');
+  assert.equal(await addTag.isChecked(), false);
   await press('見送る');
   await box.getByText('確認待ちの依頼 0件').waitFor();
 
@@ -260,7 +321,7 @@ try {
     }
     assert.equal(messages.length, 1);
     assert.ok(messages[0].includes(count + '件'));
-    await box.getByText('AIの変更を' + count + '件反映しました。', { exact: true }).waitFor();
+    await box.getByText('AIの変更を' + count + '件反映しました。').waitFor();
     assert.equal(await requests.count(), pending);
     assert.equal(await requests.locator('.inbox-select:checked').count(), 0);
     assert.equal(cloudFiles().length, 1 + pending);
@@ -298,6 +359,7 @@ try {
   const remote = await openPanel(reopened);
   await remote.box.getByText(origin + '/mcp', { exact: true }).waitFor();
   await remote.box.getByText('#' + tag, { exact: true }).waitFor();
+  await remote.box.getByText(/最終更新から30日間/).waitFor();
   assert.deepEqual(
     cloudFiles().map((f) => f.metadata.name),
     ['snapshot.json'],
@@ -310,6 +372,7 @@ try {
     remote.press('今すぐ更新'),
   ]);
   assert.equal(publish.status(), 200);
+  assert.equal((await db.prepare('SELECT share_days FROM connections').first()).share_days, 30);
   assert.notEqual(cloudFiles()[0].metadata.rev, revision);
   assert.deepEqual(await query(), updated);
 

@@ -130,7 +130,7 @@ async function dispatch(input: Request, env: Env, ctx: ExecutionContext) {
     // 更新失敗後の休止と利用者による解除は、認証や連続した承認で枠を使い切っても通す。
     if (path === '/publisher/suspend' || path === '/publisher/disconnect') {
       requireValid((await env.AUTH_LIMIT.limit({ key: path + ':' + ip })).success, 429);
-    } else if (isPublisher && path !== '/publisher/pair') {
+    } else if (isPublisher && path !== '/publisher/pair' && path !== '/publisher/pair-extended') {
       requireValid((await env.TOOL_LIMIT.limit({ key: 'publisher:' + ip })).success, 429);
     } else {
       requireValid((await env.AUTH_LIMIT.limit({ key: 'auth:' + ip })).success, 429);
@@ -146,15 +146,15 @@ async function dispatch(input: Request, env: Env, ctx: ExecutionContext) {
     const { pair, cookie } = await callback(env, request, provider);
     return html(
       `<h1>TrueFavに戻って接続を完了</h1>
-      <p>${provider === 'google' ? 'Google Drive' : 'Dropbox'}に接続しました。次のコードを元のTrueFavの接続欄に貼り付けてください。</p>
+      <p>${provider === 'google' ? 'Google Drive' : 'Dropbox'}に接続しました。次のコードをコピーし、元のTrueFavのタブに戻って「クラウド接続用のワンタイムコード」欄に貼り付けてください。</p>
       <code>${pair}</code><p>有効期限は10分です。AIや第三者には渡さないでください。</p>
-      <small>TrueFavが共有を開始すると、選んだ項目をクラウドの専用フォルダーに保存します。AIとの接続には別のコードを使います。</small>`,
+      <small>共有範囲を確認して「共有を開始」を押すと、選んだ項目をクラウドの専用フォルダーに保存します。AIアプリの接続には別の「AI接続コード」を使います。</small>`,
       new Headers({ 'Set-Cookie': cookie }),
     );
   }
   if (path === '/')
     return html(
-      '<h1>TrueFav MCP</h1><p>TrueFavのデータ管理でクラウド共有を設定し、AIの接続先にこのサイトの /mcp を指定してください。</p>',
+      '<h1>TrueFav MCP</h1><p>TrueFavの「AI連携」（旧版では「データ管理」）でクラウド共有を設定し、AIの接続先にこのサイトの /mcp を指定してください。</p>',
     );
   if (path.startsWith('/mcp') && path !== '/mcp') throw new Fault(404);
   return mcp(env).fetch(request, env, ctx);

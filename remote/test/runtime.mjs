@@ -16,7 +16,7 @@ function cookie(response) {
     .map((h) => h.split(';')[0])
     .join('; ');
 }
-export async function setup({ authLimit = 20, toolLimit = 60 } = {}) {
+export async function setup({ authLimit = 20, toolLimit = 60, beforeUpgrade } = {}) {
   const cloud = dropboxFixture();
   const limits = {
     AUTH_LIMIT: { namespace_id: '4201', simple: { limit: authLimit, period: 60 } },
@@ -43,8 +43,13 @@ export async function setup({ authLimit = 20, toolLimit = 60 } = {}) {
   );
   try {
     const db = await mf.getD1Database('DB');
-    const sql = readFileSync(new URL('../migrations/0001_connections.sql', import.meta.url), 'utf8');
-    for (const s of sql.split(';')) if (s.trim()) await db.prepare(s).run();
+    async function migrate(name) {
+      const sql = readFileSync(new URL('../migrations/' + name, import.meta.url), 'utf8');
+      for (const s of sql.split(';')) if (s.trim()) await db.prepare(s).run();
+    }
+    await migrate('0001_connections.sql');
+    if (beforeUpgrade) await beforeUpgrade(db);
+    await migrate('0002_share_days.sql');
     const send = (path, init = {}) => mf.dispatchFetch(origin + path, { redirect: 'manual', ...init });
     const post = (path, value, headers = {}) =>
       send(path, {
@@ -63,7 +68,9 @@ export async function setup({ authLimit = 20, toolLimit = 60 } = {}) {
       assert.equal((await send(back)).status, 403);
       const end = await send(back, { headers: { Cookie: cookie(start) } });
       assert.equal(end.status, 200);
-      return (await end.text()).match(/<code>([\w-]{43})<\/code>/)[1];
+      const text = await end.text();
+      assert.ok(text.includes('クラウド接続用のワンタイムコード') && text.includes('別の「AI接続コード」'));
+      return text.match(/<code>([\w-]{43})<\/code>/)[1];
     }
     async function authorize(invite, write = false, viaBrowser) {
       const reg = await post('/register', {
@@ -95,6 +102,7 @@ export async function setup({ authLimit = 20, toolLimit = 60 } = {}) {
         assert.equal(page.status, 200);
         const text = await page.text();
         assert.ok(!text.includes('Example <AI>') && text.includes('ai.example'));
+        assert.ok(text.includes('AI接続コードを発行') && text.includes('チャットには貼らないでください'));
         const handle = text.match(/name="handle" value="([^"]+)"/)[1];
         const granted = await send('/authorize', {
           method: 'POST',

@@ -216,6 +216,11 @@ async function checkApp(browser, width) {
   await page.locator('#truefav-mcp a[href="../guide/#cloud-mcp"]').click();
   await page.waitForURL(guide + '#cloud-mcp');
   const cloud = page.locator('#cloud-mcp');
+  const setup = await cloud.locator('ol.steps').first().innerText();
+  assert.match(setup, /AI連携.*AIでカードを検索.*会話をメモに保存/);
+  assert.match(setup, /クラウド接続用のワンタイムコード.*次へ/);
+  assert.match(setup, /検索できる期間.*7日/);
+  assert.match(await page.locator('#mcp').innerText(), /AI連携.*このPCだけで連携/);
   await cloud.locator('a[href="https://chatgpt.com/plugins"]').waitFor();
   await cloud.locator('a[href="#mcp"]').click();
   await page.waitForURL(guide + '#mcp');

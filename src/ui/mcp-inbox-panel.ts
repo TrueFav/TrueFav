@@ -10,6 +10,7 @@ import { conflict, label, reviewRequests } from './mcp-review';
 
 let checking = false;
 let notice = '';
+let localWaiting = 0;
 const errorText = () =>
   uiText(
     '受信箱を確認できません。ファイルとアクセス許可を確認してください。',
@@ -17,8 +18,8 @@ const errorText = () =>
   );
 const waitingText = (n: number) =>
   uiText(
-    'AIの依頼が{0}件あります。データ管理の「AIの受信箱」で確認できます。',
-    '{0} AI requests pending. Open AI inbox in Data management.',
+    'AIの依頼が{0}件あります。「AI連携」の「AIの受信箱」で確認できます。',
+    '{0} AI requests pending. Open AI inbox in AI integration.',
     n,
   );
 
@@ -27,6 +28,7 @@ export async function pollInbox() {
   checking = true;
   try {
     const report = await receiveMcpRequests();
+    localWaiting = report?.waiting ?? 0;
     const next = report?.waiting ? waitingText(report.waiting) : '';
     if (report?.applied)
       toast(uiText('AIの変更を{0}件反映しました。', 'Applied {0} AI changes.', report.applied));
@@ -34,6 +36,10 @@ export async function pollInbox() {
     if (next !== notice || report?.applied) panelUpdates.inbox?.();
     notice = next;
   } catch {
+    if (localWaiting) {
+      localWaiting = 0;
+      panelUpdates.inbox?.();
+    }
     if (notice !== errorText()) toast(errorText(), true);
     notice = errorText();
   } finally {
@@ -51,7 +57,19 @@ const flags: [WriteOp[], string][] = [
 
 export function mcpInboxControls(panel: HTMLElement) {
   const box = el('details', 'recovery-panel mcp-inbox');
-  const summary = el('summary', 'panel-title', uiText('AIの受信箱', 'AI inbox'));
+  const summary = el(
+    'summary',
+    'panel-title',
+    uiText('AIの受信箱（PC）と変更履歴', 'Local AI inbox and change history'),
+  );
+  const badge = el('span');
+  summary.append(badge);
+  const updateBadge = () => {
+    badge.textContent = localWaiting
+      ? ' · ' + uiText('確認待ちの依頼 {0}件', 'Pending requests ({0})', localWaiting)
+      : '';
+  };
+  updateBadge();
   const status = hint('');
   status.setAttribute('role', 'status');
   const body = el('div', 'inbox-body');
@@ -176,6 +194,10 @@ export function mcpInboxControls(panel: HTMLElement) {
     const history = await mcpHistory();
     body.replaceChildren();
     const inbox = source?.inbox;
+    if (!inbox) {
+      localWaiting = 0;
+      updateBadge();
+    }
     if (!source || source.state.paused || source.state.problem || source.state.unverified) {
       body.append(
         hint(
@@ -229,19 +251,29 @@ export function mcpInboxControls(panel: HTMLElement) {
       body.append(buttons);
       try {
         const rows = await inspectInbox(prompt);
+        localWaiting = rows.length;
+        updateBadge();
         if (rows.length) {
-          body.append(hint(uiText('確認待ちの依頼 {0}件', 'Pending requests ({0})', rows.length)));
           body.append(
+            hint(uiText('確認待ちの依頼 {0}件', 'Pending requests ({0})', rows.length)),
+            hint(
+              uiText(
+                'ここでは共有用ファイルの設定を表示します。AIが検索できるのは、PC側のMCPでも許可した情報だけです。',
+                'These previews use the shared file settings. AI can only search data also allowed by your local MCP server.',
+              ),
+            ),
             reviewRequests(rows.slice(0, 30), {
+              scope: source.state,
+              remote: false,
               allowed: inbox.allowed,
               task,
               status,
-              decide: async (row, approve) => {
-                const outcome = await decideMcpRequest(inbox.key, row, approve);
+              decide: async (row, approve, shareTag) => {
+                const outcome = await decideMcpRequest(inbox.key, row, approve, shareTag);
                 await draw();
                 if (outcome === 'conflict') status.textContent = conflict();
               },
-              apply: (rows, progress) => approveInboxBatch(inbox.key, rows, progress),
+              apply: (rows, progress, shareTags) => approveInboxBatch(inbox.key, rows, progress, shareTags),
               refresh: draw,
             }),
           );
@@ -261,8 +293,9 @@ export function mcpInboxControls(panel: HTMLElement) {
     showHistory(history);
   }
   panelUpdates.inbox = () => {
+    updateBadge();
     // 定期確認で新着があっても、選択中の一覧を勝手に入れ替えない。
-    if (box.open && box.isConnected && !busy && !body.querySelector('.inbox-select:checked')) run(draw);
+    if (box.open && box.isConnected && !busy && !body.querySelector('.inbox-review input:checked')) run(draw);
   };
   box.ontoggle = () => {
     if (box.open) run(draw);

@@ -314,9 +314,13 @@ await open('', async (doc, win) => {
   input.value = 'テスト用メモ';
   input.dispatchEvent(new win.Event('input'));
   await until(() => doc.querySelector('.post-card'));
-  doc.querySelector('.settings-button').click();
+  doc.querySelector('.heading-actions button[aria-label="スマホから保存"]').click();
   await until(() => doc.querySelector('#settings-tab-social'));
-  doc.querySelector('#settings-tab-social').click();
+  assert.equal(doc.querySelector('#settings-tab-social').getAttribute('aria-selected'), 'true');
+  assert.deepEqual(
+    [...doc.querySelectorAll('.settings-tabs [role=tab]')].map((tab) => tab.textContent.trim()),
+    ['基本設定', 'スマホから保存', '保存先と同期', 'AI連携', 'バックアップとデータ管理'],
+  );
   assert.equal(doc.querySelector('.social-site'), null);
   assert.equal(
     doc.querySelector('.sharing-guide input').value,
@@ -345,6 +349,10 @@ await open('', async (doc, win) => {
 await open('?demo=1', async (doc) => {
   assert.equal(doc.querySelectorAll('.post-card').length, 24);
   assert.equal(doc.querySelector('.guide-link'), null);
+  doc.querySelector('.settings-button').click();
+  doc.querySelector('#settings-tab-ai').click();
+  assert.match(doc.querySelector('#settings-panel').textContent, /自分のライブラリでAI連携/);
+  assert.equal(doc.querySelector('.ai-setup, .mcp-remote, .mcp-export, .mcp-inbox'), null);
 });
 await open(
   '',
@@ -355,6 +363,9 @@ await open(
     await until(() => doc.querySelector('#truefav-language'));
     assert.equal(doc.querySelector('#truefav-language').value, 'en');
     assert.equal(doc.querySelector('#settings-tab-general').textContent.trim(), 'General');
+    assert.equal(doc.querySelector('#settings-tab-social').textContent.trim(), 'Save from phone');
+    assert.equal(doc.querySelector('#settings-tab-ai').textContent.trim(), 'AI integration');
+    assert.equal(doc.querySelector('#settings-tab-data').textContent.trim(), 'Backups & data');
     doc.querySelector('dialog[open]').close();
     const remove = doc.querySelector('.post-card [aria-label="Move bookmark to trash"]');
     remove.click();
@@ -382,10 +393,10 @@ await open('?demo=1&lang=en', async (doc) => {
   assert.equal(doc.documentElement.lang, 'en');
   assert.equal(doc.querySelectorAll('.post-card').length, 24);
 });
-for (const [language, trash, dataTab] of [
-  ['ko', '휴지통', '데이터 관리'],
-  ['zh-CN', '回收站', '数据管理'],
-  ['zh-TW', '資源回收筒', '資料管理'],
+for (const [language, trash, aiTab, dataTab] of [
+  ['ko', '휴지통', 'AI 연동', '백업 및 데이터 관리'],
+  ['zh-CN', '回收站', 'AI 连接', '备份与数据管理'],
+  ['zh-TW', '資源回收筒', 'AI 連線', '備份與資料管理'],
 ]) {
   await open(
     '',
@@ -397,6 +408,7 @@ for (const [language, trash, dataTab] of [
       await until(() => doc.querySelector('#settings-tab-data'));
       assert.equal(doc.querySelector('#truefav-language').options.length, 5);
       assert.equal(doc.querySelector('#truefav-language').value, language);
+      assert.equal(doc.querySelector('#settings-tab-ai').textContent.trim(), aiTab);
       assert.equal(doc.querySelector('#settings-tab-data').textContent.trim(), dataTab);
     },
     language,

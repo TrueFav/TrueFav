@@ -83,7 +83,10 @@ function driveFixture() {
       const boundary = req.headers.get('content-type')!.split('boundary=')[1];
       const [, first, second] = (await req.text()).split('--' + boundary);
       const value = (part: string) => part.slice(part.indexOf('\r\n\r\n') + 4, -2);
-      return add(JSON.parse(value(first)), value(second));
+      const metadata = JSON.parse(value(first));
+      assert.equal(metadata.mimeType, 'application/json');
+      assert.ok(second.startsWith('\r\nContent-Type: application/json\r\n\r\n'));
+      return add(metadata, value(second));
     }
     const item = files.get(id)!;
     if (req.method === 'GET') {
@@ -91,8 +94,10 @@ function driveFixture() {
       return new Response(item.data);
     }
     assert.equal(req.method, 'PATCH');
-    if (searchParams.get('uploadType') === 'media') item.data = await req.text();
-    else {
+    if (searchParams.get('uploadType') === 'media') {
+      assert.equal(req.headers.get('content-type'), item.metadata.mimeType);
+      item.data = await req.text();
+    } else {
       assert.deepEqual(await req.json(), { trashed: true });
       item.metadata.trashed = true;
     }
@@ -151,6 +156,78 @@ for (const provider of ['google', 'dropbox'] as const) {
     assert.equal(await other.read(), '別の接続');
   });
 }
+
+test('Drive は旧形式の JSON も同じ ID のまま更新し、他の MIME 型は拒否する', async (t) => {
+  const { handle, files } = driveFixture();
+  intercept(t, handle);
+  const store = await openCloud('google', config, 'cloud-refresh', crypto.randomUUID());
+  await store.write('original');
+  const [folder, snapshot] = [...files.values()];
+  const id = snapshot.metadata.id;
+  snapshot.metadata.mimeType = 'application/octet-stream';
+  assert.equal(await store.read(), 'original');
+  await store.write('updated');
+  assert.equal(files.size, 2);
+  assert.equal(files.get(id)?.data, 'updated');
+  for (const type of ['text/plain', 'application/vnd.google-apps.shortcut', undefined]) {
+    snapshot.metadata.mimeType = type;
+    await assert.rejects(store.read());
+    await assert.rejects(store.write('unsafe'));
+    await assert.rejects(store.clear());
+  }
+  snapshot.metadata.mimeType = 'application/json';
+  folder.metadata.mimeType = 'application/json';
+  await assert.rejects(store.read());
+  assert.equal(snapshot.data, 'updated');
+  assert.equal(snapshot.metadata.trashed, false);
+});
+
+test('Drive の作成直後に検索結果が一度空でも、フォルダーやファイルを再作成しない', async (t) => {
+  const { handle, files } = driveFixture();
+  let creates = 0;
+  const hidden = new Set<string>();
+  intercept(t, async (req) => {
+    const response = await handle(req);
+    if (req.method === 'POST' && req.url.startsWith('https://www.googleapis.com/')) creates++;
+    if (req.method !== 'GET' || !new URL(req.url).searchParams.has('q')) return response;
+    const data = await response.json();
+    const id = data.files[0]?.id;
+    if (id && !hidden.has(id)) {
+      hidden.add(id);
+      return Response.json({ files: [] });
+    }
+    return Response.json(data);
+  });
+  const store = await openCloud('google', config, 'cloud-refresh', crypto.randomUUID());
+  await store.write('saved');
+  assert.equal(hidden.size, 2);
+  assert.equal(creates, 2);
+  assert.equal(files.size, 2);
+  assert.equal(await store.read(), 'saved');
+});
+
+test('Drive の作成後の照合は空でも打ち切り、別 ID や重複なら直ちに止まる', async (t) => {
+  const { handle, files } = driveFixture();
+  let attempts = 0;
+  let mode = 'empty';
+  intercept(t, async (req) => {
+    const response = await handle(req);
+    if (req.method !== 'GET' || !files.size) return response;
+    attempts++;
+    const { files: found } = await response.json();
+    if (mode === 'empty') return Response.json({ files: [] });
+    const other = { ...found[0], id: crypto.randomUUID() };
+    return Response.json({ files: mode === 'duplicate' ? [...found, other] : [other] });
+  });
+  for (mode of ['empty', 'different', 'duplicate']) {
+    files.clear();
+    attempts = 0;
+    const store = await openCloud('google', config, 'cloud-refresh', crypto.randomUUID());
+    await assert.rejects(store.write('unsafe'));
+    assert.equal(attempts, mode === 'empty' ? 3 : 1);
+    assert.equal(files.size, 1);
+  }
+});
 
 test('Drive は共有された親や重複ファイルを信用せず、変更も削除もしない', async (t) => {
   const { handle, files } = driveFixture();

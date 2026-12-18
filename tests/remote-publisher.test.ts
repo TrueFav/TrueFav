@@ -14,12 +14,15 @@ import {
   refreshRemote,
   remoteOrigin,
   remoteState,
+  UnsupportedSharingPeriod,
   type RemotePublisher,
 } from '../src/lib/mcp-remote';
+import { maxBytes, previewRemoteBytes } from '../src/lib/mcp-remote-index';
 import { parseMcpRequest, type McpRequest } from '../src/lib/mcp-request';
 import {
   commitMcpRequest,
   getMeta,
+  listLibraryPosts,
   listPosts,
   mcpHistory,
   removePosts,
@@ -49,6 +52,7 @@ async function mockRemote(t: TestContext) {
   });
   const mock = {
     fail: '',
+    supported: [7, 30, 90],
     rows: [] as McpRequest[],
     published: [] as string[],
     calls: [] as string[],
@@ -72,12 +76,24 @@ async function mockRemote(t: TestContext) {
     const action = url.pathname.replace(/^\/publisher\//, '');
     mock.calls.push(action);
     assert.equal(headers.get('Content-Type'), 'application/json');
-    assert.equal(headers.get('Authorization'), action === 'pair' ? null : 'Bearer ' + token);
+    assert.equal(
+      headers.get('Authorization'),
+      ['pair', 'pair-extended', 'capabilities'].includes(action) ? null : 'Bearer ' + token,
+    );
     const body = JSON.parse(String(init.body));
     if (mock.fail === action) return new Response('DO NOT EXPOSE SERVER TEXT', { status: 502 });
-    if (action === 'pair') {
+    if (action === 'capabilities') {
+      assert.deepEqual(body, {});
+      return Response.json({ shareDays: mock.supported });
+    }
+    if (action === 'pair' || action === 'pair-extended') {
       assert.equal(body.code, code);
       assert.equal(createHash('sha256').update(body.verifier).digest('base64url'), mock.challenge);
+      if (action === 'pair-extended') {
+        assert.ok([30, 90].includes(body.shareDays));
+        return Response.json({ token, shareDays: body.shareDays });
+      }
+      assert.equal(body.shareDays, undefined);
       return Response.json({ token });
     }
     if (action === 'publish') mock.published.push(String(init.body));
@@ -128,6 +144,14 @@ test('MCPクラウド共有は明示したHTTPS接続先とタブの検証値を
   assert.ok(state);
   assert.equal('token' in state, false);
   assert.deepEqual(mock.calls, ['pair', 'publish']);
+  assert.equal(state.shareDays, 7);
+  assert.equal(state.sharedCount, 1);
+  assert.equal(state.sharedBytes, Buffer.byteLength(mock.published[0]));
+  assert.equal(
+    state.sharedBytes,
+    await previewRemoteBytes(await listLibraryPosts(), scope, new AbortController().signal),
+  );
+  assert.equal(state.totalCount, (await listLibraryPosts()).length);
   assert.match(mock.published[0], /共有する概要/);
   assert.doesNotMatch(mock.published[0], /個人的なメモ|token|challenge|verifier/);
   await assert.rejects(pairRemote(server, code, scope));
@@ -139,6 +163,7 @@ test('MCPクラウド共有は明示したHTTPS接続先とタブの検証値を
   await Promise.all([refreshRemote(), refreshRemote()]);
   assert.equal(mock.published.length, 2);
   assert.deepEqual(JSON.parse(mock.published[1]).items, []);
+  assert.equal((await remoteState())?.sharedCount, 0);
   await updateAnnotations(card.id, { text: '非共有になった後の編集' });
   await refreshRemote();
   assert.equal(mock.published.length, 2);
@@ -262,6 +287,74 @@ test('クラウド一括承認の途中で削除に失敗しても、反映済�
   ]);
   assert.deepEqual(await inspectRemote(id), []);
   assert.equal((await notes()).length, 2);
+});
+
+test('プレビューはUTF-8の抜粋で4 MiB超を判定し、メモを除くと対象容量が減る', async (t) => {
+  const card = await saveBookmark({
+    title: '日本語の容量試験',
+    url: 'https://preview.remote.example/',
+    text: '短い紹介',
+    memo: '日'.repeat(4000),
+  });
+  t.after(() => removePosts([card.id]));
+  const posts = Array.from({ length: 720 }, () => ({ ...card, tags: [scope.tag] }));
+  const signal = new AbortController().signal;
+  const withMemo = await previewRemoteBytes(posts, { ...scope, memos: true }, signal);
+  const withoutMemo = await previewRemoteBytes(posts, scope, signal);
+  assert.ok(withMemo && withMemo > maxBytes);
+  assert.ok(withoutMemo && withoutMemo < maxBytes);
+});
+
+test('延長非対応のサーバーにコード・検証値・カードを送らず、自動で7日間に切り替えない', async (t) => {
+  const mock = await mockRemote(t);
+  mock.supported = [7];
+  await assert.rejects(pairRemote(server, code, scope, 90), UnsupportedSharingPeriod);
+  mock.fail = 'capabilities';
+  await assert.rejects(pairRemote(server, code, scope, 30), UnsupportedSharingPeriod);
+  assert.deepEqual(mock.calls, ['capabilities', 'capabilities']);
+  assert.equal(await remoteState(), undefined);
+  await pairRemote(server, code, scope, 7);
+  assert.deepEqual(mock.calls.slice(-2), ['pair', 'publish']);
+});
+
+for (const days of [30, 90] as const)
+  test('検索期限を明示した接続のみ延長する ' + days, async (t) => {
+    const mock = await mockRemote(t);
+    await pairRemote(server, code, scope, days);
+    assert.deepEqual(mock.calls, ['capabilities', 'pair-extended', 'publish']);
+    assert.equal(JSON.parse(mock.published[0]).scope.shareDays, undefined);
+    const entry = (await getMeta<RemotePublisher>(key))!;
+    assert.equal(entry.state.shareDays, days);
+    entry.state.updatedAt -= (days - 2) * 86400000;
+    await setMeta(key, entry);
+    await refreshRemote();
+    assert.equal(mock.published.length, 1);
+    await inspectRemote(entry.inbox.key);
+    entry.state.updatedAt -= 2 * 86400000;
+    await setMeta(key, entry);
+    await assert.rejects(inspectRemote(entry.inbox.key));
+    await refreshRemote();
+    assert.equal(mock.published.length, 2);
+  });
+
+test('旧版の共有データは送信せずに統計を補い、失敗時に前回の実績を保持する', async (t) => {
+  const mock = await mockRemote(t);
+  await pairRemote(server, code, scope);
+  const entry = (await getMeta<RemotePublisher>(key))!;
+  delete entry.state.shareDays;
+  delete entry.state.sharedCount;
+  delete entry.state.totalCount;
+  delete entry.state.sharedBytes;
+  await setMeta(key, entry);
+  await refreshRemote();
+  const before = (await remoteState())!;
+  assert.equal(before.sharedBytes, Buffer.byteLength(mock.published[0]));
+  assert.equal(mock.published.length, 1);
+  mock.fail = 'publish';
+  await assert.rejects(refreshRemote(before.key));
+  const after = (await remoteState())!;
+  assert.equal(after.sharedBytes, before.sharedBytes);
+  assert.ok(after.problem);
 });
 
 test('有効期限切れ・更新失敗・解除失敗後はコードを発行せず、解除中は再送しない', async (t) => {
@@ -432,6 +525,42 @@ test('共有先エラー中はコードを発行せず、解除を確認でき�
   click('今すぐ更新');
   await wait('AI接続コードを発行');
   assert.match(box.textContent!, /依頼を確認/);
+  const guide = box.querySelector('.mcp-invite-guide')!;
+  assert.match(guide.textContent!, /初回接続.*カスタム MCP サーバーを追加/);
+  assert.match(guide.textContent!, /再接続.*アカウント.*「再接続」/);
+  const plugins = guide.querySelector('a')!;
+  assert.equal(plugins.href, 'https://chatgpt.com/plugins');
+  assert.equal(plugins.target, '_blank');
+  assert.match(plugins.rel, /noreferrer/);
+  assert.ok(!mock.calls.includes('invite'));
+  const destination = box.querySelector('#remote-invite-destination')!;
+  assert.match(
+    destination.textContent!,
+    /AIに共有を許可しますか？.*TrueFavで発行したAI接続コード.*接続を許可/,
+  );
+  assert.match(destination.textContent!, /チャットには貼らない/);
+  click('AI接続コードを発行');
+  await wait('コードをコピー');
+  const issued = box.querySelector<HTMLInputElement>('#remote-invite')!;
+  assert.equal(issued.value, invite);
+  assert.ok(issued.readOnly);
+  assert.equal(issued.getAttribute('aria-describedby'), destination.id);
+  assert.ok(box.contains(destination) && box.contains(guide));
+  assert.ok(!box.textContent?.includes(invite));
+  assert.equal(plugins.href, 'https://chatgpt.com/plugins');
+  click('コードをコピー');
+  await wait('手動でコピー');
+  assert.equal(issued.selectionStart, 0);
+  assert.equal(issued.selectionEnd, invite.length);
+  const writeText = t.mock.fn(async (_value: string) => {});
+  Object.assign(navigator, { clipboard: { writeText } });
+  click('コードをコピー');
+  await wait('コピーしました');
+  assert.deepEqual(
+    writeText.mock.calls.map((call) => call.arguments),
+    [[invite]],
+  );
+  assert.equal(mock.calls.filter((name) => name === 'invite').length, 1);
   mock.fail = 'disconnect';
   Object.assign(window, { confirm: () => true });
   click('接続を解除');

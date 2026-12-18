@@ -1,0 +1,60 @@
+.mcp-remote [hidden],
+.mcp-cloud-stats[hidden] {
+  display: none;
+}
+.mcp-cloud-stats {
+  padding: 14px 16px;
+  font-size: 14px;
+  background: #f6faf6;
+  border: 1px solid #c8dfcf;
+  border-radius: 14px;
+  color: #275e43;
+  overflow-wrap: anywhere;
+}
+.mcp-cloud-stats.is-warning {
+  background: #fff6ef;
+  border-color: #efc3ad;
+  color: #933c22;
+}
+.mcp-cloud-stats dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(178px, 100%), 1fr));
+  gap: 12px;
+  margin: 12px 0;
+}
+.mcp-cloud-stats dt {
+  font-size: 12px;
+}
+.mcp-cloud-stats dd {
+  margin: 3px 0 0;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.mcp-cloud-stats meter {
+  display: block;
+  width: 100%;
+}
+.mcp-cloud-stats:has(+ .mcp-remote[open]) #remote-quick-review {
+  display: none;
+}
+#remote-quick-review {
+  margin-top: 9px;
+}
+.mcp-cloud-stats + .mcp-remote {
+  margin-top: 12px;
+}
+@media (max-width: 520px) {
+  .mcp-cloud-stats dl {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 8px;
+  }
+  .mcp-cloud-stats dd {
+    font-size: 12px;
+  }
+}
+.mcp-remote .mcp-goal {
+  border-inline-start: 3px solid #bb7750;
+  padding: 5px 10px;
+  background: #fff6ef;
+  color: #814529;
+}

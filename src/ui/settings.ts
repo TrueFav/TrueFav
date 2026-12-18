@@ -8,15 +8,13 @@ import { recoveryControls } from './backup-panel';
 import { action, clearPanelUpdates, dialog, toast } from './dialogs';
 import { button, el, sampleLink } from './elements';
 import { isDemo, library, sampleBodies, web, type LibraryView } from './library-state';
-import { mcpControls } from './mcp-panel';
-import { mcpInboxControls } from './mcp-inbox-panel';
-import { remoteControls } from './mcp-remote-panel';
 import { languageSelector, policyLinks } from './preferences';
+import { showAiSettings } from './settings-ai';
 import { socialSettings, switchRow, webSharing } from './social-panel';
 import { createStoragePanel } from './storage-panel';
 import { backupControls } from './transfer-panel';
 
-export type SettingsTab = 'general' | 'social' | 'storage' | 'data';
+export type SettingsTab = 'general' | 'social' | 'storage' | 'ai' | 'data';
 
 export function showSettings(view: LibraryView, tab: SettingsTab) {
   const { refresh, render, renderGrid } = view;
@@ -30,51 +28,68 @@ export function showSettings(view: LibraryView, tab: SettingsTab) {
 
   const tabs = el('div', 'settings-tabs');
   tabs.setAttribute('role', 'tablist');
+  tabs.setAttribute('aria-labelledby', 'dialog-title');
   const panel = el('div', 'settings-panel');
+  panel.id = 'settings-panel';
+  panel.setAttribute('role', 'tabpanel');
+  panel.tabIndex = 0;
 
-  function renderTab(active: typeof tab) {
+  const options = [
+    ['general', uiText('基本設定', 'General'), 'heart'],
+    ['social', web ? uiText('スマホから保存', 'Save from phone') : uiText('SNS連携', 'Social sites'), 'link'],
+    ['storage', uiText('保存先と同期', 'Storage & sync'), 'cloud'],
+    ['ai', uiText('AI連携', 'AI integration'), 'sparkle'],
+    ['data', uiText('バックアップとデータ管理', 'Backups & data'), 'download'],
+  ] as const;
+
+  // 選択中のタブを押し直しても、入力や確認中の内容を消さない。
+  function select(index: number) {
+    if (buttons[index].tabIndex === -1) renderTab(options[index][0]);
+    buttons[index].focus();
+  }
+
+  const buttons = options.map(([id, label, name], index) => {
+    const btn = button(label, 'settings-tab', () => select(index), name);
+    btn.id = `settings-tab-${id}`;
+    btn.setAttribute('role', 'tab');
+    btn.setAttribute('aria-controls', panel.id);
+    btn.addEventListener('keydown', (event) => {
+      if (event.altKey || event.ctrlKey || event.metaKey) return;
+      const count = options.length;
+      let next: number;
+      switch (event.key) {
+        case 'ArrowRight':
+          next = (index + 1) % count;
+          break;
+        case 'ArrowLeft':
+          next = (index + count - 1) % count;
+          break;
+        case 'Home':
+          next = 0;
+          break;
+        case 'End':
+          next = count - 1;
+          break;
+        default:
+          return;
+      }
+      event.preventDefault();
+      select(next);
+    });
+    return btn;
+  });
+  tabs.append(...buttons);
+
+  function renderTab(active: SettingsTab) {
     // 前のタブに届く同期やバックアップの通知を外してから、表示を入れ替える。
     clearPanelUpdates();
-    tabs.replaceChildren();
     panel.replaceChildren();
-
-    (
-      [
-        ['general', uiText('使いかた', 'General'), 'heart'],
-        ['social', web ? uiText('共有と保存', 'Sharing') : uiText('SNS連携', 'Social sites'), 'link'],
-        ['storage', uiText('保存先と同期', 'Storage & sync'), 'cloud'],
-        ['data', uiText('データ管理', 'Data'), 'download'],
-      ] as const
-    ).forEach(([id, label, name]) => {
-      const btn = button(label, `settings-tab${active === id ? ' active' : ''}`, () => renderTab(id), name);
-      btn.setAttribute('role', 'tab');
-      btn.setAttribute('aria-selected', String(active === id));
-      btn.id = `settings-tab-${id}`;
-      btn.setAttribute('aria-controls', 'settings-panel');
-      btn.tabIndex = active === id ? 0 : -1;
-
-      btn.addEventListener('keydown', (event) => {
-        if (['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(event.key)) {
-          event.preventDefault();
-          const options: (typeof tab)[] = ['general', 'social', 'storage', 'data'];
-          const nextIndex =
-            event.key === 'Home'
-              ? 0
-              : event.key === 'End'
-                ? options.length - 1
-                : (options.indexOf(active) + (event.key === 'ArrowRight' ? 1 : options.length - 1)) %
-                  options.length;
-
-          // タブを作り直した後のボタンにキーボードのフォーカスを移す。
-          renderTab(options[nextIndex]);
-          document.getElementById(`settings-tab-${options[nextIndex]}`)?.focus();
-        }
-      });
-      tabs.append(btn);
+    buttons.forEach((btn, index) => {
+      const selected = options[index][0] === active;
+      btn.classList.toggle('active', selected);
+      btn.setAttribute('aria-selected', String(selected));
+      btn.tabIndex = selected ? 0 : -1;
     });
-
-    panel.id = 'settings-panel';
-    panel.setAttribute('role', 'tabpanel');
     panel.setAttribute('aria-labelledby', `settings-tab-${active}`);
 
     if (isDemo)
@@ -98,6 +113,9 @@ export function showSettings(view: LibraryView, tab: SettingsTab) {
         break;
       case 'storage':
         showStorage(panel);
+        break;
+      case 'ai':
+        showAiSettings(panel);
         break;
       case 'data':
         showData();
@@ -248,10 +266,10 @@ export function showSettings(view: LibraryView, tab: SettingsTab) {
     panel.append(
       button(
         web
-          ? uiText('共有からの保存方法を見る', 'Learn how to share links')
+          ? uiText('スマホから保存', 'Save from phone')
           : uiText('SNSの連携を設定する', 'Set up social sites'),
         'button secondary small',
-        () => renderTab('social'),
+        () => select(options.findIndex(([id]) => id === 'social')),
         'link',
       ),
     );
@@ -344,12 +362,7 @@ export function showSettings(view: LibraryView, tab: SettingsTab) {
   function showData() {
     // 取得や検索を外しても、保存済みの本文は確認・削除できる。
     if (articles.search || articles.capture || library.indexes.size) showSavedArticles();
-    if (!isDemo) {
-      recoveryControls(panel, view, automations.backups);
-      mcpControls(panel, automations.mcp);
-      if (automations.mcp) mcpInboxControls(panel);
-      if (navigator.locks) remoteControls(panel, !!automations.mcp);
-    }
+    if (!isDemo) recoveryControls(panel, view, automations.backups);
     backupControls(panel, view);
   }
 

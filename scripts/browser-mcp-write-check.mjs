@@ -42,7 +42,7 @@ try {
   await page.locator('.empty-state').waitFor();
   await page.locator('.breadcrumbs button').first().click();
   await page.locator('.settings-button').click();
-  await page.locator('#settings-tab-data').click();
+  await page.locator('#settings-tab-ai').click();
   const share = page.locator('.mcp-export');
   const inbox = page.locator('.mcp-inbox');
   const review = inbox.locator('.inbox-review > .inbox-card');
@@ -215,6 +215,8 @@ try {
     assert.ok(await batch.isDisabled());
     await all.check();
     assert.equal(await selected.count(), 3);
+    assert.equal(await review.locator('input.inbox-add-share-tag').count(), 3);
+    assert.equal(await review.locator('input.inbox-add-share-tag:checked').count(), 0);
     await all.uncheck();
     assert.equal(await selected.count(), 0);
     assert.ok(await batch.isDisabled());

@@ -24,6 +24,8 @@ async function updateRemote() {
   } catch {
     if (!remoteReported) toast(remoteWarning(), true);
     remoteReported = true;
+  } finally {
+    panelUpdates.remote?.();
   }
 }
 

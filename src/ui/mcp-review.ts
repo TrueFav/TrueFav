@@ -1,17 +1,25 @@
 import { uiText } from '../lib/i18n';
 import type { BatchProgress, BatchResult } from '../lib/mcp-batch';
 import type { McpRequest, WriteOp } from '../lib/mcp-request';
+import type { SharingScope } from '../lib/mcp-scope';
 import { toast } from './dialogs';
 import { el } from './elements';
 import { library } from './library-state';
+import { reviewSharing } from './mcp-review-sharing';
 
 type Task = (title: string, work: () => Promise<void>, primary?: boolean) => HTMLButtonElement;
 type Review = {
+  scope: SharingScope;
+  remote: boolean;
   allowed: WriteOp[];
   task: Task;
   status: HTMLElement;
-  decide: (row: McpRequest, approve: boolean) => Promise<void>;
-  apply: (selected: McpRequest[], progress: BatchProgress) => Promise<BatchResult>;
+  decide: (row: McpRequest, approve: boolean, shareTag?: string) => Promise<void>;
+  apply: (
+    selected: McpRequest[],
+    progress: BatchProgress,
+    shareTags: ReadonlyMap<string, string>,
+  ) => Promise<BatchResult>;
   refresh: () => Promise<void>;
 };
 
@@ -36,12 +44,8 @@ export const conflict = () =>
     'Check the scope, latest card and duplicates.',
   );
 
-function reviewRequest(
-  row: McpRequest,
-  allowed: WriteOp[],
-  task: Task,
-  decide: (approve: boolean) => Promise<void>,
-) {
+function reviewRequest(row: McpRequest, review: Review) {
+  const { allowed, task, decide, scope, remote } = review;
   const card = el('article', 'inbox-card');
   const target = 'id' in row ? library.posts.find((p) => p.id === row.id) : undefined;
   const title = el('strong', '', label(row.op));
@@ -59,6 +63,36 @@ function reviewRequest(
   if ('memo' in row && row.memo) card.append(el('pre', '', row.memo));
   if ('tags' in row && row.tags?.length)
     card.append(el('div', '', row.tags.map((tag) => '#' + tag).join(' ')));
+  const preview = allowed.includes(row.op) && reviewSharing(row, scope, remote, target);
+  let shareTag: string | undefined;
+  if (preview) {
+    const info = el('div', 'inbox-sharing');
+    const message = el('div', '', preview.message);
+    message.setAttribute('role', 'status');
+    info.append(message);
+    const { withTag } = preview;
+    if (withTag) {
+      const option = el('label', 'inbox-choice');
+      const input = el('input', 'inbox-add-share-tag');
+      input.type = 'checkbox';
+      input.autocomplete = 'off';
+      const tag = scope.tag;
+      input.onchange = () => {
+        shareTag = input.checked ? tag : undefined;
+        message.textContent = input.checked ? withTag : preview.message;
+      };
+      option.append(
+        input,
+        el(
+          'span',
+          '',
+          uiText('反映時に共有用マイタグ「{0}」を追加する', 'Add the sharing tag “{0}” when applying', tag),
+        ),
+      );
+      info.append(option);
+    }
+    card.append(info);
+  } else card.append(hint(conflict()));
   const actions = el('div', 'recovery-actions');
   const approve = task(
     uiText('反映する', 'Apply request'),
@@ -70,18 +104,17 @@ function reviewRequest(
         )
       )
         return;
-      await decide(true);
+      await decide(row, true, shareTag);
     },
     true,
   );
-  approve.disabled = !allowed.includes(row.op) || ('id' in row && target?.updatedAt !== row.base);
-  if (approve.disabled) card.append(hint(conflict()));
+  approve.disabled = !preview;
   actions.append(
     approve,
-    task(uiText('見送る', 'Dismiss request'), () => decide(false)),
+    task(uiText('見送る', 'Dismiss request'), () => decide(row, false)),
   );
   card.append(actions);
-  return { card, title, selectable: row.op !== 'replace' && !approve.disabled };
+  return { card, title, selectable: row.op !== 'replace' && !approve.disabled, shareTag: () => shareTag };
 }
 
 function resultText(result: BatchResult, total: number) {
@@ -106,13 +139,11 @@ function resultText(result: BatchResult, total: number) {
 
 // 画面に出した依頼とチェック欄をひも付ける。再取得した新着を全選択に含めない。
 export function reviewRequests(rows: McpRequest[], review: Review) {
-  const { task, allowed, status } = review;
+  const { task, status } = review;
   const list = el('div', 'inbox-body inbox-review');
-  const choices = new Map<HTMLInputElement, McpRequest>();
+  const choices = new Map<HTMLInputElement, { row: McpRequest; shareTag: () => string | undefined }>();
   for (const [index, row] of rows.entries()) {
-    const { card, title, selectable } = reviewRequest(row, allowed, task, (approve) =>
-      review.decide(row, approve),
-    );
+    const { card, title, selectable, shareTag } = reviewRequest(row, review);
     if (rows.length > 1 && selectable) {
       const input = el('input', 'inbox-select');
       input.type = 'checkbox';
@@ -122,7 +153,7 @@ export function reviewRequests(rows: McpRequest[], review: Review) {
       const option = el('label', 'inbox-choice');
       title.replaceWith(option);
       option.append(input, title);
-      choices.set(input, row);
+      choices.set(input, { row, shareTag });
     }
     list.append(card);
   }
@@ -132,23 +163,34 @@ export function reviewRequests(rows: McpRequest[], review: Review) {
   all.type = 'checkbox';
   const toggle = el('label', 'inbox-choice');
   toggle.append(all, el('span', '', uiText('表示中の依頼をすべて選択', 'Select all displayed requests')));
-  const selected = () => [...choices].filter(([input]) => input.checked).map(([, row]) => row);
+  const selected = () => [...choices].filter(([input]) => input.checked).map(([, choice]) => choice);
   const caption = (n: number) => uiText('選択した依頼を反映（{0}件）', 'Apply selected ({0})', n);
   const apply = task(
     caption(0),
     async () => {
-      const pending = selected();
+      const requests = selected();
+      const pending = requests.map(({ row }) => row);
       if (!pending.length || library.loadFailed || library.transferring) return;
-      if (
-        !window.confirm(
+      const shareTags = new Map<string, string>();
+      for (const { row, shareTag } of requests) {
+        const tag = shareTag();
+        if (tag) shareTags.set(row.requestId, tag);
+      }
+      let question = uiText(
+        '選択した{0}件を反映しますか？ 変更済みの依頼や重複はスキップします。',
+        'Apply {0} selected requests? Changed requests and duplicates will be skipped.',
+        pending.length,
+      );
+      if (shareTags.size)
+        question +=
+          '\n' +
           uiText(
-            '選択した{0}件を反映しますか？ 変更済みの依頼や重複はスキップします。',
-            'Apply {0} selected requests? Changed requests and duplicates will be skipped.',
-            pending.length,
-          ),
-        )
-      )
-        return;
+            '選択したうち{0}件に共有用マイタグ「{1}」を追加します。',
+            'The sharing tag “{1}” will be added to {0} selected cards.',
+            shareTags.size,
+            review.scope.tag,
+          );
+      if (!window.confirm(question)) return;
       const progress: BatchProgress = (done, total) => {
         status.textContent = uiText(
           '依頼を反映中（{0} / {1}件）',
@@ -159,7 +201,7 @@ export function reviewRequests(rows: McpRequest[], review: Review) {
       };
       progress(0, pending.length);
       status.scrollIntoView?.({ block: 'nearest' });
-      const result = await review.apply(pending, progress);
+      const result = await review.apply(pending, progress, shareTags);
       const message = resultText(result, pending.length);
       // 反映後の再取得だけが失敗しても、すでに保存できた件数は伝える。
       status.textContent = message;
