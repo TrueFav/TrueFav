@@ -90,7 +90,7 @@ Chrome拡張の登録手順はビルド後の `dist/setup.html`（本体ZIPで�
 - Google DriveにはChrome拡張用のクライアントIDを作成し、権限は `drive.file` だけにします。テスト中は対象アカウントも登録します。
 - DropboxはApp Folderで登録します。標準のChrome拡張の戻り先は `https://chjbmbmflcfhjdnaanlibjfdmbakmbbj.chromiumapp.org/dropbox` です。拡張IDが異なる場合は対象の拡張で `identity.getRedirectURL('dropbox')` の値を確認します。
 - `npm run setup:config` で用意した `truefav.config.json` の `googleClientId` と `dropboxAppKey` に公開IDだけを設定してビルドします。パスワードやクライアントシークレット、アクセストークンは記入しません。
-- Web版は[配信者向けの認証設定](phase-2.md#配信者向けの認証設定)を参照してください。公式Web版ではDropboxの戻り先を登録しておらず、App keyも空欄にしています。
+- Web版は[配信者向けの認証設定](phase-2.md#配信者向けの認証設定)を参照してください。公式Web版は拡張版と同じDropboxアプリを使い、戻り先は `https://truefav.github.io/index.html` です。
 
 ## Dropboxの実機試験で確認すること
 

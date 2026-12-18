@@ -1,6 +1,7 @@
 import { UserError } from '../../lib/user-error';
 import Papa from 'papaparse';
 import { uiText } from '../../lib/i18n';
+import { noteKey, noteUrl } from '../../lib/note-url';
 import type { TransferFormat } from './format';
 
 export const csvFormat: TransferFormat = {
@@ -11,6 +12,7 @@ export const csvFormat: TransferFormat = {
   encode(posts) {
     const rows = posts.map((p) => {
       const page = p.kind === 'bookmark';
+      const key = noteKey(p.url);
       return {
         tweet_id: page ? '' : p.id,
         user_screen_name: page ? '' : p.author.handle,
@@ -33,8 +35,10 @@ export const csvFormat: TransferFormat = {
 
         kind: p.kind,
         bookmark_id: page ? p.id : '',
-        page_url: page ? p.url : '',
+        page_url: page && !key ? p.url : '',
+        note_key: key ?? '',
         page_title: page ? p.title : '',
+        page_image_json: page && p.pageImage !== undefined ? JSON.stringify(p.pageImage) : '',
 
         memo_json: p.memo ? JSON.stringify(p.memo) : '',
         attachments_json: p.attachments ? JSON.stringify(p.attachments) : '',
@@ -51,6 +55,7 @@ export const csvFormat: TransferFormat = {
         nico_author_json: page && p.nicoAuthor ? JSON.stringify(p.nicoAuthor) : '',
         nico_tags_json: page && p.nicoTags ? JSON.stringify(p.nicoTags) : '',
         instagram_json: page && p.instagram ? JSON.stringify(p.instagram) : '',
+        youtube_channel_json: page && p.youtubeChannel !== undefined ? JSON.stringify(p.youtubeChannel) : '',
         // 本体や読み取り権限は端末内に残し、再登録に必要な情報だけを書き出す。
         file_json: page && p.file ? JSON.stringify(p.file) : '',
         file_cloud_url: page ? (p.fileCloudUrl ?? '') : '',
@@ -94,11 +99,13 @@ export const csvFormat: TransferFormat = {
           attachments: row.attachments_json ? JSON.parse(row.attachments_json) : undefined,
         };
 
+        if (row.note_key && row.page_url) return;
         if (row.kind === 'bookmark')
           return {
             kind: 'bookmark',
             id: row.bookmark_id,
-            url: row.page_url,
+            url: row.note_key ? noteUrl(row.note_key) : row.page_url,
+            pageImage: row.page_image_json ? JSON.parse(row.page_image_json) : undefined,
             title: row.page_title.replace(/^'(?=[=+@\-\t\r])/, ''),
             memo,
             ...edits,
@@ -108,6 +115,7 @@ export const csvFormat: TransferFormat = {
             nicoAuthor: row.nico_author_json ? JSON.parse(row.nico_author_json) : undefined,
             nicoTags: row.nico_tags_json ? JSON.parse(row.nico_tags_json) : undefined,
             instagram: row.instagram_json ? JSON.parse(row.instagram_json) : undefined,
+            youtubeChannel: row.youtube_channel_json ? JSON.parse(row.youtube_channel_json) : undefined,
             file: row.file_json ? JSON.parse(row.file_json) : undefined,
             fileCloudUrl: row.file_cloud_url || undefined,
             social: {

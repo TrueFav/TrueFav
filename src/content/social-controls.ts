@@ -44,8 +44,18 @@ export function toggled(el: Element) {
     return true;
 }
 
-const notices =
-  '[role="status"],[role="alert"],[aria-live="polite"],[aria-live="assertive"],[class*="toast" i],[class*="snackbar" i],.notifyjs-wrapper';
+const notices = [
+  '[role="status"]',
+  '[role="alert"]',
+  '[aria-live="polite"]',
+  '[aria-live="assertive"]',
+  '[class*="toast" i]',
+  '[class*="snackbar" i]',
+  '.notifyjs-wrapper',
+  'ytd-notification-action-renderer',
+  'yt-toast-view-model',
+  'tp-yt-paper-toast',
+].join(',');
 
 // 前の操作の通知を拾わないよう、クリック後に追加・更新された表示だけを調べる。
 export function successNotice(records: MutationRecord[], pattern: RegExp) {

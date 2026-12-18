@@ -1,0 +1,114 @@
+# TrueFav クラウド参照型MCP
+
+外出先で、家のPCを閉じたまま「この前集めた撮影のヒントを、撮影場所ごとに整理して」とAIに頼めます。TrueFavで選んだカードをGoogle DriveかDropboxにまとめておき、AIから問い合わせがあったときだけサーバーが読みます。会話の要点は、URLのないメモとしてTrueFavに保存するよう依頼できます。
+
+[公式Web版](https://truefav.github.io/)からChatGPTに接続できます。公式サーバーを使う場合は、Cloudflareのアカウントは不要です。[画面ごとの接続手順](https://truefav.github.io/guide/#cloud-mcp)を確認してください。[ローカル版](../mcp/README.md)も引き続き使えます。
+
+公式サーバーは、公式Web版とChromeウェブストア版からの共有を受け付けます。ソースからビルドした拡張や自分のサイトで動かすWeb版で試す場合は、[手元のテスト環境](#手元で試す)を利用するか、自分でサーバーを設置して接続元を指定してください。
+
+## 利用者の手順
+
+1. TrueFavの「設定とデータ管理」→「データ管理」→「クラウドでAIと共有（MCP）」を開きます。初期状態では接続しません。Web Locksに対応したブラウザで利用できます。
+2. 公式Web版とChromeウェブストア版0.18.5では `https://truefav-mcp.truefav.workers.dev` が入力済みです。自分で配信する場合は、接続元が許可されたサーバーのURLを末尾の `/mcp` を除いて入力します。Google DriveまたはDropboxを開き、普段の同期とは別にMCP専用の接続を許可します。
+3. 表示されたコードを10分以内に元のTrueFavのタブへ貼り付けます。初期設定の「指定したマイタグのカード」でタグを1つ指定するか、「すべてのカード」を選びます。メモ・ファイルカード・書き込み依頼は個別に許可します。対象件数を確認して「共有を開始」を押します。**「すべてのカード」は今後の保存分も含む**ため、確認画面で共有範囲を確かめてから「OK」を押します。
+4. AIアプリでリモートMCPサーバーの追加を選び、表示された `https://ホスト名/mcp` を登録します。Streamable HTTP、OAuth、動的クライアント登録（DCR）、S256のPKCEに対応し、管理者がそのアプリの認証の戻り先を登録している必要があります。
+5. TrueFavの「AI接続コードを発行」を押し、10分以内にサーバーの同意画面でアプリ名と戻り先を確認し、コードを入力します。**どちらのコードもAIとのチャットには貼り付けません。** 再発行すると前の未使用のAI接続コードは失効します。
+6. まず「TrueFavで、共有しているタグを調べて」と頼んでください。書き込みには、TrueFavで操作を選んだうえで同意画面の「書き込みの依頼も許可する」をオンにします。「依頼を確認」で内容を読み、「反映する」か「見送る」を選びます。自動では反映しません。
+
+### 保存依頼をまとめて承認する
+
+共有を設定した端末で「クラウドでAIと共有（MCP）」→「依頼を確認」を開きます。依頼が複数並んだら、反映したいものにチェックを入れます。たとえば2件を選ぶと「選択した依頼を反映（2件）」と表示されます。ボタンを押して一度確認すると、選んだ依頼だけが順に処理されます。
+
+「表示中の依頼をすべて選択」の対象は、表示中の最大20件のうち許可した追加・追記です。メモの置き換えは1件ずつ確認します。すでに保存したURLの追加や、依頼後に編集したカードへの変更は反映しません。通信が途切れた場合は「依頼を確認」を開き直し、反映済みのカードと残った依頼を確認してください。
+
+### ChatGPTのWeb版で試す
+
+1. TrueFavで、まず架空のカードだけに試験用のマイタグを付けて共有します。メモを検索する場合はメモの共有も選びます。本物の情報を送る前に、共有範囲と接続先を確認してください。
+2. [ChatGPTのプラグイン](https://chatgpt.com/plugins)を開き、「追加」→「カスタム MCP サーバーを追加」を選びます。アカウントやワークスペースによってはこの操作ができません。
+3. 名前は「TrueFav MCP」、接続タイプは「サーバーURL」、URLはTrueFavに表示された末尾が `/mcp` の接続先、認証は「OAuth」です。OAuthの詳細設定は「動的クライアント登録（DCR）」を使います。GoogleやDropboxの認証情報を入力する必要はありません。
+4. リスクと接続先を確認して「プラグインとして作成」→「TrueFav MCP に進む」を選びます。TrueFavの「AI接続コードを発行」を押し、同意画面で戻り先がChatGPTであることを確認してから、10分以内にコードを入力します。**コードはチャットに貼らないでください。** メモ作成の依頼を受け取るには、TrueFavでメモの追加を許可し、同意画面でも「書き込みの依頼も許可する」を選びます。
+5. プラグイン詳細の「チャットで試す」から、共有したカードのタイトルを指定し、メモに書いた内容を尋ねます。実際に読めているか確かめるには、自分だけが知っている確認用の文字列をメモに入れ、質問にはその文字列を含めずに答え合わせをします。
+6. メモ作成を許可した場合は「TrueFavに『青い栞を持参』というURLなしメモを追加して」と頼めます。共有した端末で内容を確認します。次回の検索にも含めたい場合はメモの共有を許可し、タグで絞っている場合はそのマイタグも付けます。TrueFav側で接続を解除すると、ChatGPTにプラグインが残っていても以前の接続では読めません。
+
+[OpenAIの接続手順](https://developers.openai.com/plugins/deploy/connect-chatgpt)も参照してください。運営者は[認証仕様](https://developers.openai.com/plugins/build/auth#redirect-url)と管理画面で実際の戻り先を確認します。発行元を明示するこのサーバーの実機試験では、`CLIENT_REDIRECTS` に `https://chatgpt.com/connector_platform_oauth_redirect` の1件を設定しました。他のURLを一括で許可する必要はありません。
+
+### どこまで共有されるか
+
+- 既存の接続は指定したマイタグのままです。「指定したマイタグのカード」では後から同じタグを付けたカードも対象になります。「すべてのカード」ではタグのないカードも今後保存するカードも対象になります。タグを外しても共有は続きます。どちらもゴミ箱のカードは除きます。接続したAIは共有したカードをすべて検索・取得できます。
+- 対象のカードのID、日時、タイトル、URL、投稿者、マイタグ、投稿文や概要を含みます。投稿文・概要と許可したメモはそれぞれ先頭最大2,000文字（UTF-16単位）です。どちらの範囲でも、メモの抜粋と単独メモ、共有リンクを含むファイルカードはそれぞれ許可した場合だけ対象です。共有URLにはアクセスに必要な文字列を含む場合があります。
+- 検索用の記事本文、添付画像、ファイルの原本、ローカルファイルの保存場所は含みません。検索用ファイルが4 MiBを超えると送信できません。「指定したマイタグのカード」を選び、対象を絞ってください。接続済みの場合、共有範囲の変更には再接続が必要です。大量のカードでは運営環境の処理時間の上限に先に達することがあります。
+- 設定した端末で一覧を開いたときとカードの変更後に更新します。同じ内容の再送は6日間省略します。待機中の定期的な問い合わせはありません。別端末の編集は、設定した端末に同期されてから共有されます。AIが読めるのは最後に送信できた内容で、**7日経過すると更新するまで参照できません**。「今すぐ更新」で手動で送り直せます。
+- 書き込みの返答 `queued` は依頼の受付です。未処理の依頼は1回20件まで表示し、それ以上の場合は約1分ごとに取得範囲を変えます。承認時に依頼の内容、対象の版と共有設定を再確認します。タグで絞っている場合、新規カードを次の検索にも出すには依頼に共有タグを含めます。
+- 接続を止めるときはAI側の連携を解除し、TrueFavの「接続を解除」を押します。同じ共有先に接続したすべてのAIからの利用が止まります。サーバーは先に接続情報を削除し、検索用ファイルの削除を試みます。クラウド上の未処理の依頼、ごみ箱、履歴、AI側の履歴は別に管理してください。共有条件の変更には再接続が必要です。
+- 通信が途切れて更新・解除が届かなければ、期限まで以前の内容が見える場合があります。再試行できないときはクラウド側でMCP用アプリの許可を取り消し、専用フォルダーを確認します。端末の設定だけを消してもサーバー側では解除されません。
+
+| MCPツール | 内容 |
+| --- | --- |
+| `search_bookmarks` / `get_bookmark` | 検索と詳細表示。検索は初期5件、最大20件。続きを `offset` で取得 |
+| `list_tags` / `list_sources` / `get_statistics` | 共有したカードのタグ、保存元、件数の集計 |
+| `create_bookmark` / `create_note` | URL付きカード、URLなしメモの追加依頼 |
+| `add_tags` / `append_memo` / `replace_memo` | タグ追加、メモ追記、全文置換の依頼。抜粋しか共有していないメモの置換は不可 |
+
+## サーバーを設置する人へ
+
+### 手元で試す
+
+Node.js 22.19以降を用意し、TrueFavのリポジトリのルートで次のコマンドを実行します。Workerはルートの `src/lib` とTypeScriptの設定を参照するため、`remote` と本体の両方が必要です。検証は別の作業用コピーを推奨します。
+
+```sh
+npm ci
+npm run setup:config
+npm ci --prefix remote
+npm run check --prefix remote
+npm test
+npm test --prefix remote
+```
+
+`npm test --prefix remote` はWranglerのdry-runで作ったWorkerをMiniflareで実行します。クラウドは架空のAPI、D1とKVはローカルの一時領域を使用します。テストにCloudflareへのログインや `wrangler.local.jsonc` の作成は不要です。UIも試すにはChromiumを用意し、ルートで次を実行します。ブラウザの場所は環境変数 `TRUEFAV_CHROME` でも指定できます。
+
+```sh
+npm run build:web
+npm run test:browser --prefix remote
+```
+
+### Cloudflareとクラウド側の準備
+
+初回はテスト用のプロジェクトと架空のカードで接続を確かめます。以下は運営者が公開する場合の手順です。通常のWeb版と拡張の同期用アプリを流用すると、MCPの認証情報で同期データにまでアクセスできる可能性があります。
+
+1. `remote` へ移動し、`wrangler.jsonc` を `wrangler.local.jsonc` にコピーします。配布用のひな形には無効なホスト名と仮のIDを入れています。運用設定や秘密情報はコミットしません。
+2. CloudflareでWorkers用のホスト名を決めてください。テストには利用可能な `workers.dev` サブドメインを使えます。Wranglerでログインし、認可情報のKVと接続情報のD1を作ります。
+
+```sh
+npx wrangler login
+npx wrangler kv namespace create OAUTH_KV --config wrangler.local.jsonc
+npx wrangler d1 create truefav-mcp --config wrangler.local.jsonc
+```
+
+3. 設定コピーのKVとD1に発行されたIDを入れます。`ORIGIN` は末尾にスラッシュを付けないサーバー自身のHTTPSオリジンです。`PUBLISHER_ORIGINS` は利用を許可するTrueFavのオリジン、`CLIENT_REDIRECTS` は対応AIアプリの正確なOAuthリダイレクトURIをそれぞれ空白で区切ります。ワイルドカードは使えません。公式Web版以外を使う場合は、そのWeb版や拡張のオリジンを明示してください。AIの認証の戻り先はHTTPS、または開発中のlocalhost・127.0.0.1のHTTPに限ります。
+4. 接続したいサービスだけ、以下の専用アプリを用意します。コールバックには `ORIGIN` に下表のパスを付けたURLを登録します。
+
+| サービス | 設定 | パス | Workerのシークレット |
+| --- | --- | --- | --- |
+| Google Drive | MCP専用のGoogle CloudプロジェクトでDrive APIを有効化。ウェブアプリケーションのOAuthクライアント。[drive.file](https://developers.google.com/workspace/drive/api/guides/api-specific-auth) のみ | `/callback/google` | `GOOGLE_ID`, `GOOGLE_SECRET` |
+| Dropbox | 専用の[App Folder](https://docs.dropboxapi.com/dropbox-api/docs/oauth)とPKCE。files.content.read、files.content.write、files.metadata.readを許可 | `/callback/dropbox` | `DROPBOX_ID`（アプリキー） |
+
+5. `WRAPPING_KEY` には暗号学的乱数32バイトを16進64文字にした値を用意し、安全に管理します。接続記録を復号する鍵です。紛失・変更すると再接続が必要です。D1の初期化後、Workerにこの鍵と上表の必要な値を[シークレット](https://developers.cloudflare.com/workers/configuration/secrets/)として設定します。値をソース、コマンド引数、チャットに書かないでください。下記はGoogle Driveを有効にする例です。リモートのデータベース作成、シークレット登録やデプロイはCloudflare環境を変更します。
+
+```sh
+npx wrangler d1 migrations apply truefav-mcp --remote --config wrangler.local.jsonc
+npx wrangler secret put WRAPPING_KEY --config wrangler.local.jsonc
+npx wrangler secret put GOOGLE_ID --config wrangler.local.jsonc
+npx wrangler secret put GOOGLE_SECRET --config wrangler.local.jsonc
+npx wrangler deploy --config wrangler.local.jsonc
+```
+
+6. AIの接続先は `ORIGIN/mcp` です。未認証で401、`/.well-known/oauth-protected-resource/mcp` と `/.well-known/oauth-authorization-server` で正しいHTTPSホストが返ることを確認します。実際のAIクライアントで同意と拒否、検索、承認前後の更新、接続解除後の拒否を確認してください。
+
+### 情報の取り扱いと運用
+
+- OAuthにはCloudflareの[Workers OAuth Provider](https://github.com/cloudflare/workers-oauth-provider)を使い、クライアント登録、同意、アクセストークンと更新トークンを扱います。AIアプリからストレージのトークンを直接受け取る仕組みはありません。接続元とAIアプリを別の資格情報で識別します。
+- お気に入りと依頼は接続ごとの `truefav-mcp-<UUID>` フォルダーに、`snapshot.json` と `request-<UUID>.json` として置きます。Driveではマイドライブの直下、Dropboxでは専用アプリフォルダーの中です。ほかの人と共有しないでください。保存データは平文です。Workerは共有内容や依頼を処理できるため、信頼する運営者を選んでください。
+- D1にはAES-GCMで暗号化したクラウド更新用トークン、識別子、認証用の照合値、期限、検索ファイルのSHA-256などを保存します。利用者のカード本文、検索語、結果、書き込み依頼をD1やKVに保存しません。ペアリングされない接続は10分後、連携済みの接続は最後の送信から90日後に失効し、毎時の処理で破棄します。KVで管理するAIクライアントの認可は別に期限があり、接続情報を削除すると以前の認可では検索できません。
+- 本文、認証ヘッダー、Cookie、コールバックURLをログに残さないでください。運用環境の通信ログや監視設定も確認してください。共有の取り扱いは[プライバシーポリシー](../docs/privacy.md)に記載しています。
+- 初期設定では、送信元IPごとに認証・ペアリングは1分20回、共有の更新や受信箱の管理は1分60回までです。管理操作が上限に達しても停止できるよう、休止と接続解除にはそれぞれ別に1分20回の枠を設けています。MCPの呼び出しは接続ごとに1分60回までです。これは[拠点単位の制限](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/)です。利用料金の上限にはなりません。
+- 無料枠は[Workers](https://developers.cloudflare.com/workers/platform/pricing/)のリクエストとCPU時間、[KV](https://developers.cloudflare.com/kv/platform/pricing/)の読み書き、[D1](https://developers.cloudflare.com/d1/platform/pricing/)の行数を別々に確認します。ツール一覧とツール実行ではその都度クラウドの共有ファイルを読みます。実運用では少数のタグ付きカードから始め、認証集中時のKV書き込みと大きな検索ファイルのCPU使用量を測定してください。

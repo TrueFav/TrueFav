@@ -12,6 +12,7 @@ export {
   TRASH_TTL,
   listPosts,
   saveBookmark,
+  saveNote,
   loadLocalFile,
   discardLegacyFile,
   loadFileCache,

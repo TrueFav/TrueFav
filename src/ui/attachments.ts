@@ -1,3 +1,4 @@
+import { encode } from '@stacksjs/ts-webp';
 import { canvasWebP } from '../lib/canvas-webp';
 import { uiText } from '../lib/i18n';
 import { UserError, userErrorMessage } from '../lib/user-error';
@@ -37,12 +38,49 @@ export async function avatarFromFile(file: File): Promise<string> {
   return validateAvatarImage(imageSrc(image));
 }
 
+function conversionError() {
+  return new UserError(
+    uiText(
+      'このブラウザで画像を変換できませんでした。編集中の内容を保存し、ページを開き直してお試しください。',
+      'Couldn’t convert the image in this browser. Save your edits and reload the page to try again.',
+    ),
+  );
+}
+
+async function nativeWebP(canvas: HTMLCanvasElement, quality: number) {
+  if (typeof canvas.toBlob !== 'function') return;
+  try {
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, 'image/webp', quality / 100),
+    );
+    if (blob?.type === 'image/webp' && blob.size) return canvasWebP(new Uint8Array(await blob.arrayBuffer()));
+  } catch (error) {
+    // 変換形式のエラーだけ再試行する。ブラウザが画素へのアクセスを拒否した場合は終了する。
+    if (!(error instanceof DOMException && ['NotSupportedError', 'EncodingError'].includes(error.name)))
+      throw conversionError();
+  }
+}
+
+// WebPを表示できても、Canvasからの書き出しはPNGになるブラウザがある。
+// 同期・復元で使う形式は変えず、描き直した画素だけを端末内でWebPに変換する。
+function encodePixels(ctx: CanvasRenderingContext2D, quality: number) {
+  const { width, height } = ctx.canvas;
+  try {
+    const pixels = ctx.getImageData(0, 0, width, height).data;
+    const data = new Uint8Array(pixels.buffer, pixels.byteOffset, pixels.byteLength);
+    return encode({ width, height, data }, { lossless: false, quality });
+  } catch {
+    throw conversionError();
+  }
+}
+
 // 静止画として描き直し、撮影情報（EXIF）や元のファイル名は保存しない。
 async function convertImage(file: File, purpose: 'attachment' | 'avatar'): Promise<AttachedImage> {
   if (!formats.includes(file.type)) throw formatError();
   if (file.size > 20 * 1024 * 1024)
     throw new UserError(uiText('1枚20MB以下のファイルを選んでください。', 'Choose an image up to 20 MB.'));
 
+  const canvas = document.createElement('canvas');
   const bitmap = await createImageBitmap(file).catch(() => {
     throw formatError();
   });
@@ -65,23 +103,20 @@ async function convertImage(file: File, purpose: 'attachment' | 'avatar'): Promi
     const maxEdge = avatar ? MAX_AVATAR_EDGE : MAX_EDGE;
     const maxBytes = avatar ? MAX_AVATAR_BYTES : MAX_BYTES;
     let scale = Math.min(1, maxEdge / Math.max(cropWidth, cropHeight));
-    const canvas = document.createElement('canvas');
-
+    let native = true;
     for (let attempt = 0; attempt < 8; ++attempt) {
       canvas.width = Math.max(1, Math.round(cropWidth * scale));
       canvas.height = Math.max(1, Math.round(cropHeight * scale));
       const ctx = canvas.getContext('2d', { colorSpace: 'srgb' });
-      if (!ctx) break;
+      if (!ctx) throw conversionError();
       ctx.imageSmoothingQuality = 'high';
       ctx.drawImage(bitmap, left, top, cropWidth, cropHeight, 0, 0, canvas.width, canvas.height);
 
-      const blob = await new Promise<Blob | null>((resolve) =>
-        canvas.toBlob(resolve, 'image/webp', attempt === 0 ? 0.87 : 0.78),
-      );
-      if (!blob || blob.type !== 'image/webp') break;
-
-      if (blob.size <= maxBytes) {
-        const bytes = canvasWebP(new Uint8Array(await blob.arrayBuffer()));
+      const quality = attempt === 0 ? 87 : 78;
+      const encoded = native ? await nativeWebP(canvas, quality) : undefined;
+      if (!encoded) native = false;
+      const bytes = encoded ?? encodePixels(ctx, quality);
+      if (bytes.length <= maxBytes) {
         let raw = '';
         // 大きな画像で関数の引数の上限を超えないように、少しずつ文字列に直す。
         for (let i = 0; i < bytes.length; i += 8192)
@@ -90,17 +125,19 @@ async function convertImage(file: File, purpose: 'attachment' | 'avatar'): Promi
       }
 
       // 容量が上限を超えたら、縦横の比率を保ったまま縮小して再試行する。
-      scale *= Math.min(0.9, Math.sqrt(maxBytes / blob.size));
+      scale *= Math.min(0.9, Math.sqrt(maxBytes / bytes.length));
     }
 
     throw new UserError(
       uiText(
-        '画像を圧縮できませんでした。別の画像をお試しください。',
-        'Couldn’t compress this image. Try another one.',
+        '変換後の画像が保存上限を超えています。画像の縦横を小さくしてお試しください。',
+        'The converted image is still too large. Reduce its dimensions and try again.',
       ),
     );
   } finally {
     bitmap.close();
+    // 連続して添付しても、前の画像の描画領域を抱え込まない。
+    canvas.width = canvas.height = 0;
   }
 }
 
@@ -183,6 +220,7 @@ export function attachmentEditor(
 
   // キャンセルで元に戻せるよう、共有のチェックも含めて画像ごとにコピーして編集する。
   const images = initial?.images.map((img) => ({ ...img })) ?? [];
+  let onChange: (() => void) | undefined;
   let cover = initial?.cover;
   let busy = false,
     changed = false;
@@ -261,6 +299,7 @@ export function attachmentEditor(
       row.append(thumb, controls);
       list.append(row);
     }
+    onChange?.();
   }
 
   async function add(files: File[]) {
@@ -331,7 +370,15 @@ export function attachmentEditor(
 
   return {
     panel,
+    hasImages: () => images.length > 0,
+    onImagesChange(listener: () => void) {
+      onChange = listener;
+    },
     add,
+    focusCover() {
+      (list.querySelector<HTMLButtonElement>('.tf-cover') ?? drop).focus();
+      panel.scrollIntoView({ block: 'center' });
+    },
     // 変更なしなら項目を省き、全画像を削除したときは空の配列を渡す。
     changes: () => (changed ? { attachments: { images, ...(cover !== undefined && { cover }) } } : {}),
   };

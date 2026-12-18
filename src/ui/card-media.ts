@@ -2,7 +2,8 @@ import { uiText } from '../lib/i18n';
 import { imageSrc, type Attachments } from '../lib/attachments';
 import { loadAttachments } from '../lib/client';
 import { instagramEmbed } from '../lib/instagram';
-import { bookmarkCardTitle } from '../lib/pixiv';
+import { normalizePageImage } from '../lib/page-image';
+import { bookmarkCardTitle, pixivPreviewUrls } from '../lib/pixiv';
 import { authorProfile, postAuthor, postAvatar, postText } from '../lib/post-details';
 import { fold, searchTerms, workTagGroup } from '../lib/query';
 import { pixivArtworkId, socialInfo } from '../lib/social';
@@ -401,26 +402,71 @@ export function createCardMedia(filterByWorkTag: (tag: NonNullable<Query['workTa
     return open;
   }
 
-  function pixivPreview(post: Bookmark, artworkId: string, sample: boolean, title: string) {
-    const frame = sample ? el('button', 'pixiv-preview') : el('a', 'pixiv-preview');
-    if (frame instanceof HTMLAnchorElement) {
-      frame.href = safeUrl(post.url);
-      frame.target = '_blank';
-      frame.rel = 'noopener noreferrer';
-    } else {
-      frame.type = 'button';
-      frame.addEventListener('click', () => showSample(post));
-    }
+  // 一覧の再描画ですぐに同じ失敗を繰り返さない。タブを閉じると記録も消える。
+  const failedPreviews = new Set<string>();
+
+  function pixivPreview(post: Bookmark, artwork: string, title: string, choose?: () => HTMLElement) {
+    // メタ画像が開けなければ共有画像を一度だけ試す。
+    const urls = pixivPreviewUrls(artwork, post.pixiv?.previewUrl);
+    return previewLink(post, title, 'pixiv-preview', urls, choose);
+  }
+
+  function pageImagePreview(post: Bookmark, title: string) {
+    const src = normalizePageImage(post.url, post.pageImage);
+    if (src) return previewLink(post, title, 'page-image-preview', [src]);
+  }
+
+  function previewLink(
+    post: Bookmark,
+    title: string,
+    className: string,
+    urls: string[],
+    choose?: () => HTMLElement,
+  ) {
+    const frame = el('a', className);
+    frame.href = safeUrl(post.url);
+    frame.target = '_blank';
+    frame.rel = 'noopener noreferrer';
 
     const img = el('img');
-    img.alt = title === post.url ? uiText('pixivの作品 ', 'pixiv work ') + artworkId : title;
+    img.alt = title;
     img.loading = 'lazy';
     img.decoding = 'async';
     img.referrerPolicy = 'no-referrer';
 
-    // 画像を取得できなくても、カードのタイトルと元ページへのリンクは残す。
-    img.addEventListener('error', () => frame.remove(), { once: true });
-    img.src = sample ? demoPixivArt() : 'https://embed.pixiv.net/artwork.php?illust_id=' + artworkId;
+    function showNext() {
+      if (!frame.isConnected) return;
+      // 各候補はこのカードで一度だけ試す。通信に時間がかかっても前の候補には戻らない。
+      let src = urls.shift();
+      while (src && failedPreviews.has(src)) src = urls.shift();
+      if (!src) {
+        if (choose) frame.replaceWith(choose());
+        else frame.remove();
+        return;
+      }
+
+      img.onerror = () => {
+        failedPreviews.add(src);
+        setTimeout(() => failedPreviews.delete(src), 15_000);
+        showNext();
+      };
+      img.src = src;
+    }
+    frame.append(img);
+    requestAnimationFrame(showNext);
+    return frame;
+  }
+
+  function pixivSample(post: Bookmark, title: string) {
+    const frame = el('button', 'pixiv-preview');
+    frame.type = 'button';
+    frame.addEventListener('click', () => showSample(post));
+
+    const img = el('img');
+    img.alt = title;
+    img.loading = 'lazy';
+    img.decoding = 'async';
+    img.src = demoPixivArt();
     frame.append(img);
     return frame;
   }
@@ -478,7 +524,9 @@ export function createCardMedia(filterByWorkTag: (tag: NonNullable<Query['workTa
     authorLabel,
     postHeader,
     attachedPreview,
+    pageImagePreview,
     pixivPreview,
+    pixivSample,
     showSample,
     instagramPreview,
     workTags,

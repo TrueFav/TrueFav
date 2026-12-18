@@ -30,6 +30,11 @@ export interface SocialIntent {
   notice?: RegExp;
   active(): boolean;
   current?(): boolean;
+  // 項目が描き直されるメニューでは、選択状態を読み直せる範囲を監視する。
+  watchRoot?: Element;
+  // 選択時にボタン自体が描き直される場合だけ、同じ親の同じ位置で操作を再判定する。
+  followReplacement?: boolean;
+  // メニューを開いた段階では、次の選択にURLだけ引き継ぐ。
   menu?: boolean;
   wait?: number;
 }

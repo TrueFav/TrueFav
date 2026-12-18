@@ -7,6 +7,7 @@ import { action, dialog, toast } from './dialogs';
 import { button, el } from './elements';
 import { fileInput, fileSummary, withFile } from './file-data';
 import type { LibraryView } from './library-state';
+import { tagField } from './tag-editor';
 
 type Picker = (options: { multiple: false }) => Promise<FileSystemFileHandle[]>;
 
@@ -152,6 +153,7 @@ export function addFileDialog(view: LibraryView) {
     form.append(tabs);
   }
   form.append(linkRow, destination, input, choose, picked);
+  const myTags = tagField();
   for (const [label, field] of [
     [uiText('タイトル', 'Title'), title],
     [uiText('自分のメモ', 'My note'), memo],
@@ -159,6 +161,7 @@ export function addFileDialog(view: LibraryView) {
     const row = el('label', 'bookmark-field', label);
     row.append(field);
     form.append(row);
+    if (field === title) form.append(myTags.element);
   }
   if (!access)
     form.append(
@@ -187,10 +190,13 @@ export function addFileDialog(view: LibraryView) {
   form.addEventListener('submit', (event) => {
     event.preventDefault();
     if (save.disabled || form.inert) return;
+    // タグの入力に誤りがあるうちはDriveへの送信も始めない。
+    const tags = myTags.read();
+    if (!tags) return;
     const file = selection;
     const sending = upload;
     let url = link.value.trim();
-    const draft = { title: title.value, memo: memo.value, text: '' };
+    const draft = { title: title.value, memo: memo.value, text: '', tags };
     save.disabled = form.inert = true;
     status.textContent = sending
       ? uiText('Driveに保存中…', 'Saving to Drive…')

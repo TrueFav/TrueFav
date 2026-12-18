@@ -1,4 +1,5 @@
 import type { Favorite } from './types';
+import { noteHost } from './note-url';
 
 const nicoVideo = 'nicovideo.jp';
 const nicoArt = 'seiga.nicovideo.jp';
@@ -63,7 +64,7 @@ const aliases = new Map([
 // まとめるのは表示名だけ。元の URL、カードの ID、サイトへのアクセス権は変えない。
 export function siteName(value: string) {
   const host = hostname(value);
-  if (host === 'files.truefav.invalid') return '';
+  if (host === 'files.truefav.invalid' || host === noteHost) return '';
   const canonical = aliases.get(host);
   if (canonical) return canonical;
   if (host === 'youtu.be' || host === 'youtube-nocookie.com' || /^(?:[a-z0-9-]+\.)*youtube\.com$/.test(host))
@@ -74,6 +75,7 @@ export function siteName(value: string) {
 }
 
 export function domainTag(url: string) {
+  if (!url) return '';
   const page = new URL(url);
   if (hostname(page.hostname) === 'nico.ms' && /^\/(?:seiga\/)?im[1-9]\d*\/?$/.test(page.pathname))
     return nicoArt;

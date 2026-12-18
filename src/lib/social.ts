@@ -252,6 +252,7 @@ export function pixivArtworkId(href: string): string | undefined {
 }
 
 function youtubeWatchId(url: URL): string | undefined {
+  if (url.pathname === '/watch' && url.searchParams.getAll('v').length !== 1) return;
   const id =
     url.pathname === '/watch'
       ? url.searchParams.get('v')
@@ -429,7 +430,9 @@ export function socialSource(
 ): SocialSource | undefined {
   if (!Array.isArray(actions)) return;
   const link = resolveSocialLink(url, undefined, source?.network);
-  if (!link || link.url !== url) return;
+  // 手動保存したYouTubeの視聴ページには、元のURLのまま操作履歴を追加できる。
+  // 新規の自動取得は引き続き標準URLに限定する。
+  if (!link || (link.url !== url && !(link.network === 'youtube' && source?.network === 'youtube'))) return;
 
   const selected = supportedActions(link.network).filter((a) => actions.includes(a));
   if (!selected.length) return;

@@ -8,6 +8,8 @@ import { action, clearPanelUpdates, dialog, toast } from './dialogs';
 import { button, el, sampleLink } from './elements';
 import { isDemo, library, sampleBodies, web, type LibraryView } from './library-state';
 import { mcpControls } from './mcp-panel';
+import { mcpInboxControls } from './mcp-inbox-panel';
+import { remoteControls } from './mcp-remote-panel';
 import { languageSelector, policyLinks } from './preferences';
 import { socialSettings, switchRow, webSharing } from './social-panel';
 import { createStoragePanel } from './storage-panel';
@@ -344,6 +346,8 @@ export function showSettings(view: LibraryView, tab: SettingsTab) {
     if (!isDemo) {
       recoveryControls(panel, view, automations.backups);
       mcpControls(panel, automations.mcp);
+      if (automations.mcp) mcpInboxControls(panel);
+      if (navigator.locks) remoteControls(panel, !!automations.mcp);
     }
     backupControls(panel, view);
   }

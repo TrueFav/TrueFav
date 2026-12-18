@@ -3,6 +3,7 @@ import type { Bookmark, Favorite } from './types';
 import { isPixivWorkBookmark } from './pixiv';
 import { blueskyPost, clipPost, mastodonStatus, socialLink, socialOrigins, youtubeVideoId } from './social';
 import { isManualOnlyUrl } from './domain-tags';
+import { youtubeChannelUrl, youtubeNameLink } from './youtube';
 
 // 取得時のURLは残しておき、手動設定を解除したら元のアイコンに戻す。
 export function postAvatar(item: Favorite): string | undefined {
@@ -112,12 +113,11 @@ export function authorProfile(item: Favorite): string | undefined {
       return 'https://www.facebook.com/' + user;
   }
 
-  // YouTube では利用者が入力したハンドルだけを使い、チャンネルの検索や情報取得はしない。
-  if (
-    youtubeVideoId(item.url) &&
-    /^@[\p{L}\p{N}._-][\p{L}\p{N}\p{M}._-]{0,29}$/u.test(item.authorOverride ?? '')
-  )
-    return socialOrigins.youtube + '/' + item.authorOverride;
+  // 未設定のカードでは従来の @ハンドルも使う。空文字で解除したリンクは復活させない。
+  if (youtubeVideoId(item.url)) {
+    if (item.youtubeChannel !== undefined) return youtubeChannelUrl(item.youtubeChannel);
+    return youtubeNameLink(item.authorOverride ?? '');
+  }
 }
 
 export function postText(item: Favorite): string {

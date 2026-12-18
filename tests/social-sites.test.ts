@@ -1,0 +1,165 @@
+import assert from 'node:assert/strict';
+import test, { type TestContext } from 'node:test';
+import {
+  dropRevokedSocialSites,
+  enabledNetwork,
+  restoreSocialSites,
+  setSocialSite,
+} from '../src/lib/social-sites';
+import { socialOrigins } from '../src/lib/social';
+
+const key = 'truefav-social-sites';
+const pixiv = { origin: socialOrigins.pixiv, network: 'pixiv' };
+const youtube = { origin: socialOrigins.youtube, network: 'youtube' };
+const pixivId = 'truefav-social-www.pixiv.net';
+const youtubeId = 'truefav-social-www.youtube.com';
+type Script = chrome.scripting.RegisteredContentScript;
+
+function fixture(t: TestContext) {
+  const storage: Record<string, unknown> = {};
+  const scripts = new Map<string, Script>();
+  const denied = new Set<string>();
+  const failing = new Set<string>();
+  const injected: number[] = [];
+  const contains = async ({ origins }: { origins: string[] }) => origins.every((o) => !denied.has(o));
+  const request = t.mock.fn(contains);
+  const fetch = t.mock.method(globalThis, 'fetch', async () => assert.fail('復元時の外部通信'));
+  const api = {
+    storage: {
+      local: {
+        get: async () => structuredClone(storage),
+        async set(values: Record<string, unknown>) {
+          Object.assign(storage, structuredClone(values));
+        },
+      },
+    },
+    permissions: { contains, request },
+    scripting: {
+      async getRegisteredContentScripts({ ids }: { ids?: string[] } = {}) {
+        return [...scripts.values()].filter((s) => !ids || ids.includes(s.id));
+      },
+      async registerContentScripts(entries: Script[]) {
+        if (entries.some((s) => failing.has(s.id) || scripts.has(s.id))) throw Error('登録失敗');
+        for (const script of entries) scripts.set(script.id, script);
+      },
+      async unregisterContentScripts({ ids }: { ids: string[] }) {
+        for (const id of ids) scripts.delete(id);
+      },
+      async executeScript({ target }: { target: { tabId: number } }) {
+        injected.push(target.tabId);
+      },
+    },
+    tabs: {
+      query: async () => [{ id: 1 }, { id: 2, incognito: true }],
+      sendMessage: async () => {},
+    },
+  };
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'chrome');
+  t.after(() => {
+    if (original) Object.defineProperty(globalThis, 'chrome', original);
+    else Reflect.deleteProperty(globalThis, 'chrome');
+    assert.equal(fetch.mock.callCount(), 0);
+  });
+  Object.defineProperty(globalThis, 'chrome', { configurable: true, value: api });
+  return { storage, scripts, denied, failing, injected, request };
+}
+
+test('連携を更新後に権限の再要求なしで復元し、明示的なオフを維持する', async (t) => {
+  const { scripts, storage, request, injected } = fixture(t);
+  await setSocialSite(pixiv.origin, true);
+  assert.deepEqual(storage[key], [pixiv]);
+  assert.ok(scripts.has(pixivId));
+  const requests = request.mock.callCount();
+  scripts.clear();
+  injected.length = 0;
+  await restoreSocialSites(true);
+  assert.deepEqual(scripts.get(pixivId)?.matches, [pixiv.origin + '/*']);
+  assert.deepEqual(scripts.get(pixivId)?.js, ['content.js']);
+  assert.deepEqual(injected, [1], 'シークレットタブは除外する');
+  await setSocialSite(pixiv.origin, false);
+  await restoreSocialSites();
+  assert.deepEqual(storage[key], []);
+  assert.equal(scripts.size, 0);
+  assert.equal(request.mock.callCount(), requests);
+});
+
+test('初回だけ旧版の有効な登録を引き継ぎ、保存済みの空一覧を尊重する', async (t) => {
+  const { scripts, storage, denied } = fixture(t);
+  const old = { id: pixivId, matches: [pixiv.origin + '/*'], js: ['content.js'] };
+  scripts.set(pixivId, old);
+  scripts.set(youtubeId, { ...old, id: youtubeId, matches: [youtube.origin + '/*'] });
+  denied.add(youtube.origin + '/*');
+  await restoreSocialSites();
+  assert.deepEqual(storage[key], [pixiv]);
+  storage[key] = [];
+  scripts.set(pixivId, old);
+  await restoreSocialSites();
+  assert.deepEqual(storage[key], []);
+  assert.equal(scripts.has(pixivId), false);
+});
+
+test('登録が消えた後に権限を取り消すと、再許可しても連携は復活しない', async (t) => {
+  const { storage, scripts, denied, request } = fixture(t);
+  storage[key] = [pixiv];
+  denied.add(pixiv.origin + '/*');
+  await dropRevokedSocialSites();
+  denied.clear();
+  await restoreSocialSites();
+  assert.deepEqual(storage[key], []);
+  assert.equal(scripts.size, 0);
+  assert.equal(request.mock.callCount(), 0);
+});
+
+test('独自サーバーの種別を維持し、手動専用サイトや不正な保存値を除外する', async (t) => {
+  const { storage, scripts, request } = fixture(t);
+  storage[key] = [
+    { origin: 'https://mine.example', network: 'misskey' },
+    { origin: 'https://other.example', network: 'mastodon' },
+    { origin: socialOrigins.instagram, network: 'instagram' },
+    { origin: socialOrigins.youtube, network: 'pixiv' },
+    { origin: 'http://plain.example', network: 'mastodon' },
+    { origin: 'https://invalid.example/path', network: 'misskey' },
+    { origin: 'broken', network: 'misskey' },
+    null,
+  ];
+  await restoreSocialSites();
+  assert.deepEqual([...scripts.keys()].sort(), [
+    'truefav-social-instance-mine.example',
+    'truefav-social-mastodon-other.example',
+  ]);
+  assert.equal(request.mock.callCount(), 0);
+});
+
+test('一件の復元に失敗しても他サイトを登録し、次回に再試行する', async (t) => {
+  const { storage, scripts, failing } = fixture(t);
+  storage[key] = [pixiv, youtube];
+  failing.add(pixivId);
+  await restoreSocialSites();
+  assert.deepEqual([...scripts.keys()], [youtubeId]);
+  failing.clear();
+  await restoreSocialSites();
+  assert.deepEqual([...scripts.keys()].sort(), [pixivId, youtubeId]);
+});
+
+test('設定画面と更新処理が重なっても、別サイトを消さず最後のオフを反映する', async (t) => {
+  const { storage, scripts } = fixture(t);
+  await Promise.all([setSocialSite(pixiv.origin, true), setSocialSite(youtube.origin, true)]);
+  assert.equal(scripts.size, 2);
+  scripts.clear();
+  await Promise.all([restoreSocialSites(true), setSocialSite(pixiv.origin, false), restoreSocialSites()]);
+  assert.deepEqual(storage[key], [youtube]);
+  assert.deepEqual([...scripts.keys()], [youtubeId]);
+  assert.equal(await enabledNetwork(youtube.origin), 'youtube');
+});
+
+test('オフのまま残った古い登録や、取り消し直後の再許可からは保存しない', async (t) => {
+  const { storage, scripts } = fixture(t);
+  await setSocialSite(pixiv.origin, true);
+  storage[key] = [];
+  assert.equal(await enabledNetwork(pixiv.origin), undefined);
+  storage[key] = [pixiv];
+  await dropRevokedSocialSites({ origins: [pixiv.origin + '/*'] });
+  await restoreSocialSites();
+  assert.deepEqual(storage[key], []);
+  assert.equal(scripts.size, 0);
+});

@@ -16,6 +16,8 @@ import { postAuthor, postText } from '../src/lib/post-details';
 import { bookmarkCardTitle } from '../src/lib/pixiv';
 import { MAX_IMAGES } from '../src/lib/attachments';
 import { canShareCard, requiresFilePermission, sharedCard } from '../src/lib/mcp-scope';
+import { parseMcpRequest } from '../src/lib/mcp-request';
+import { isNoteUrl } from '../src/lib/note-url';
 import {
   bookmarkKind,
   canSearchArticleBody,
@@ -29,6 +31,7 @@ import { QUERY_KINDS, type Bookmark, type Favorite, type Query } from '../src/li
 import { demoArticles, demoPosts } from '../src/ui/demo';
 
 export { siteName };
+export { parseInbox, MAX_INBOX_BYTES, MAX_REQUEST_BYTES } from '../src/lib/mcp-request';
 
 export type Options = {
   file?: string;
@@ -38,6 +41,11 @@ export type Options = {
   articles: boolean;
   images: boolean;
   files?: boolean;
+  inbox?: string;
+  allowCreate?: boolean;
+  allowTags?: boolean;
+  allowAppend?: boolean;
+  allowReplace?: boolean;
 };
 // validate で各ツールの定義と照合した後の引数。
 type Args = {
@@ -54,9 +62,14 @@ type Args = {
   sort?: Query['sort'];
   saved_from?: string;
   saved_to?: string;
+  url?: string;
+  title?: string;
+  memo?: string;
+  tags?: string[];
 };
 type Field =
   | { type: 'string'; description: string; minLength: 1; maxLength: number; enum?: string[] }
+  | { type: 'array'; description: string; minItems: number; maxItems: number; items: Field }
   | { type: 'integer'; description: string; minimum: number; maximum: number };
 type Tool = {
   name: string;
@@ -67,7 +80,7 @@ type Tool = {
     required: string[];
     additionalProperties: false;
   };
-  annotations: { readOnlyHint: true; destructiveHint: false; openWorldHint: false };
+  annotations: { readOnlyHint: boolean; destructiveHint: boolean; openWorldHint: false };
 };
 
 export class ToolError extends Error {}
@@ -103,6 +116,58 @@ const tool = (
   inputSchema: { type: 'object', properties, required, additionalProperties: false },
   annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
 });
+
+// ツールを許可する単位は起動引数で指定。AIからファイル名や変更前の版は受け取らない。
+const operations = {
+  create_bookmark: 'bookmark',
+  create_note: 'note',
+  add_tags: 'tags',
+  append_memo: 'append',
+  replace_memo: 'replace',
+} as const;
+
+function writeTools(options: Options): Tool[] {
+  if (!options.inbox || !options.file || options.tags.length !== 1) return [];
+  const available: Tool[] = [];
+  function add(
+    name: keyof typeof operations,
+    description: string,
+    fields: Record<string, Field>,
+    required: string[],
+  ) {
+    const entry = tool(name, description + 'TrueFavでの反映前は未確定です。', fields, required);
+    entry.annotations.readOnlyHint = false;
+    entry.annotations.destructiveHint = name === 'replace_memo';
+    available.push(entry);
+  }
+
+  const url = stringField('登録するページのHTTPまたはHTTPSのURL。', 8192);
+  const title = stringField('タイトル。', 2048);
+  const memo = stringField('保存したいメモの本文。', 20000);
+  const tags: Field = {
+    type: 'array',
+    description: '付けるマイタグの一覧。共有用のタグを付けるとAIの検索対象になり得ます。',
+    items: stringField('マイタグ名。', 80),
+    minItems: 1,
+    maxItems: 32,
+  };
+  if (options.allowCreate) {
+    add('create_bookmark', 'URLを新規カードに登録する依頼を送ります。', { url, title, memo, tags }, ['url']);
+    add('create_note', 'URLなしで新しいメモを保存する依頼を送ります。', { title, memo, tags }, ['memo']);
+  }
+  if (options.allowTags)
+    add('add_tags', '共有中のカードにマイタグを追加する依頼を送ります。', { id, tags }, ['id', 'tags']);
+  if (options.allowAppend)
+    add('append_memo', '共有中のカードにメモを追記する依頼を送ります。', { id, memo }, ['id', 'memo']);
+  if (options.allowReplace && options.memos)
+    add(
+      'replace_memo',
+      '既存のメモの全文を置き換える提案を送ります。必ず利用者の承認が必要です。',
+      { id, memo },
+      ['id', 'memo'],
+    );
+  return available;
+}
 
 export function tools(options: Options): Tool[] {
   const available = [
@@ -189,10 +254,18 @@ export function tools(options: Options): Tool[] {
     tool('get_statistics', '共有対象内の保存件数、保存期間、タグ数などを返します。'),
   );
 
-  return available;
+  return [...available, ...writeTools(options)];
 }
 
 function validField(field: Field, value: unknown): boolean {
+  if (field.type === 'array') {
+    return (
+      Array.isArray(value) &&
+      value.length >= field.minItems &&
+      value.length <= field.maxItems &&
+      value.every((item) => validField(field.items, item))
+    );
+  }
   if (field.type === 'integer') {
     return (
       typeof value === 'number' &&
@@ -317,7 +390,7 @@ async function loadSharedData(options: Options): Promise<SharedData> {
 
   // サイトとマイタグの両方を指定した場合、両方の条件を満たすカードだけを通す。
   function allowed(post: Favorite) {
-    if (!canShareCard(post, options.files)) return false;
+    if (!canShareCard(post, options.files, options.memos)) return false;
     if (sites.size && !sites.has(domainTag(post.url))) return false;
     return !tags.size || personalTags(post).some((tag) => tags.has(tag));
   }
@@ -329,7 +402,7 @@ async function loadSharedData(options: Options): Promise<SharedData> {
     posts.push(card);
 
     // 通常のバックアップを直接指定しても、端末ファイルには本文検索や本文の取得を提供しない。
-    if (article && options.articles && fileLink(card.url)?.provider !== 'local') {
+    if (article && options.articles && !isNoteUrl(card.url) && fileLink(card.url)?.provider !== 'local') {
       indexes.set(post.id, article.index);
       bodies.set(post.id, article.body);
     }
@@ -379,9 +452,14 @@ function mediaTypes(post: Favorite, indexes: Map<string, ArticleIndex>) {
 }
 
 function summary(post: Favorite, data: SharedData, detail = false) {
+  const note = isNoteUrl(post.url);
   const file = post.kind === 'bookmark' ? describeFile(post) : undefined;
   const title =
-    file?.title ?? (post.kind === 'bookmark' ? bookmarkCardTitle(post) : postAuthor(post) + ' の投稿');
+    post.kind === 'post'
+      ? postAuthor(post) + ' の投稿'
+      : note
+        ? post.title
+        : (file?.title ?? bookmarkCardTitle(post));
   const local = post.kind === 'bookmark' ? post.file : undefined;
 
   return {
@@ -393,7 +471,8 @@ function summary(post: Favorite, data: SharedData, detail = false) {
       thumbnailIndex: post.attachments?.cover === undefined ? null : post.attachments.cover + 1,
     }),
     // 端末内の照合に使う内部URLを、開けるリンクとしてAIに渡さない。
-    ...(!file?.local && { url: post.url, site: domainTag(post.url) }),
+    ...(note && { note: true }),
+    ...(!note && !file?.local && { url: post.url, site: domainTag(post.url) }),
     ...(file && {
       file: {
         provider: file.provider,
@@ -496,7 +575,7 @@ export async function openLibrary(options: Options) {
   const personal = countLabels(posts, personalTags);
   const work = countLabels(posts, workTags);
   const sources = countLabels(posts, (post) => {
-    const domain = domainTag(post.url);
+    const domain = isNoteUrl(post.url) ? '' : domainTag(post.url);
     return domain ? [domain] : [];
   });
 
@@ -519,6 +598,27 @@ export async function openLibrary(options: Options) {
 
   // 一覧や集計はカードの指定がいらないので、ID を調べる前に返す。
   return async function runTool(name: string, args: Args) {
+    if (Object.hasOwn(operations, name)) {
+      const entry = writeTools(options).find((tool) => tool.name === name);
+      if (!entry) throw new ToolError('この設定では使えない操作です。');
+      const op = operations[name as keyof typeof operations];
+      const target = args.id && byId.get(args.id);
+      if (op !== 'bookmark' && op !== 'note' && !target)
+        throw new ToolError('指定のカードは共有範囲内にありません。');
+
+      // 入力・権限を検証して依頼だけを準備する。共有ファイルが変わっていないかは追記前に再確認する。
+      try {
+        return parseMcpRequest({
+          ...args,
+          requestId: crypto.randomUUID(),
+          createdAt: new Date().toISOString(),
+          op,
+          ...(target && { base: target.updatedAt }),
+        });
+      } catch {
+        throw new ToolError('変更内容を確認してください。');
+      }
+    }
     switch (name) {
       case 'search_bookmarks':
         return search(data, args);

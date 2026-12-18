@@ -1,6 +1,6 @@
 ## TrueFav MCP {{version}}
 
-TrueFavに保存した投稿や記事を、CodexやClaude Desktopなどから検索できます。PCで動く読み取り専用のMCPサーバーです。Node.js 22.18以上を用意してください。
+TrueFavに保存した投稿や記事を、CodexやClaude Desktopなどから検索できます。PCで動作し、初期設定は読み取り専用です。対応する開発版では「AIの受信箱」から保存や追記も依頼できます。Node.js 22.18以上を用意してください。
 
 ### 主な機能と共有範囲
 

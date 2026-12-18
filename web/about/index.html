@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="referrer" content="no-referrer" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#faf7f0" />
+    <meta
+      name="description"
+      content="TrueFavは、SNSの投稿や作品、Web記事、クラウドのファイルへのリンクをまとめて整理できるアプリです。メモや記事の一節から検索。MCPでAIとつなぐと、自分で選んだ作品や情報源をもとに相談できます。"
+    />
+    <title>TrueFavとは｜SNSの投稿・Web記事・クラウドのファイルをまとめて整理</title>
+    <link rel="icon" href="../icons/192.png" />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="./" lang="en"
+        ><img width="34" height="34" src="../icons/192.png" alt="" />TrueFav<span>.</span></a
+      >
+      <nav aria-label="ページ内とアプリへのリンク">
+        <a href="#features">できること</a><a href="../guide/">使い方</a><a href="#faq">よくある質問</a>
+        <a href="#developers">開発者の方へ</a>
+        <a class="open" href="../">Web版を開く <span aria-hidden="true">↗</span></a>
+      </nav>
+    </header>
+    <main>
+      <section class="hero" aria-labelledby="intro">
+        <div class="lead">
+          <p class="label" lang="en">Your little collection</p>
+          <h1 id="intro">あの<em>「好き」</em>を、<br />もう一度。</h1>
+          <p class="summary">
+            SNSで見つけた作品も、旅先の記事も。<br />クラウドの資料と一緒に整理して、<br />メモや記事の一節から探せます。
+            <br /><a href="#mcp">集めた「好き」を、AIとの相談にも。</a>
+          </p>
+          <div class="actions">
+            <a class="primary" href="../index.html?demo=1">デモを試す <span aria-hidden="true">→</span></a>
+            <a href="../">Web版を開く</a>
+          </div>
+          <small>登録不要。デモでは架空の24件を使います。</small>
+        </div>
+        <div class="album" aria-hidden="true">
+          <div class="paper"></div>
+          <div class="photo">
+            <svg viewBox="0 0 460 328" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <linearGradient id="sky" x2="0" y2="1">
+                  <stop stop-color="#92b8ca" />
+                  <stop offset=".54" stop-color="#f2c0a7" />
+                  <stop offset="1" stop-color="#ffde9b" />
+                </linearGradient>
+                <linearGradient id="water" x2="0" y2="1">
+                  <stop stop-color="#f6d9af" />
+                  <stop offset="1" stop-color="#558c99" />
+                </linearGradient>
+                <path
+                  id="tree"
+                  d="M0 0 -9 30 -5 29 -16 54 -10 53 -21 76 -3 74 -3 88 3 88 3 74 21 76 10 53 16 54 5 29 9 30Z"
+                />
+              </defs>
+              <path d="M0 0H460V227H0Z" fill="url(#sky)" />
+              <circle cx="296" cy="112" r="48" fill="#fff5cf" />
+              <path
+                fill="#bd8282"
+                d="M0 117 68 100 121 140 166 128 205 139 248 134 304 157 373 126 400 139 460 89V223H0Z"
+              />
+              <path
+                fill="#7e7f97"
+                d="M0 101 51 132 76 129 130 154 176 143 253 169 333 151 381 149 427 121 460 128V225H0Z"
+              />
+              <path fill="url(#water)" d="M0 178H460V328H0Z" />
+              <path
+                fill="#466c78"
+                d="M0 114 56 144 81 143 139 172 200 183H0ZM460 131 414 160 385 161 352 182H460Z"
+              />
+              <g stroke-linecap="round" fill="none">
+                <path
+                  stroke="#fff0c8"
+                  stroke-width="3.4"
+                  d="M273 185h44m-50 9h29m-5 8h40m-60 9h31m-20 9h43m-67 12h40m-16 14h26m-17 15h29m-47 18h21"
+                />
+                <path
+                  stroke="#e5e1c6"
+                  stroke-width="2"
+                  d="M71 200h36m37 33h45m-28 9h23m191-47h35m-52 30h22"
+                />
+                <path
+                  stroke="#37515b"
+                  stroke-width="2.6"
+                  d="M106 67q10 -2 17 7 4 -10 16 -14m17 -12q7 0 12 5 3 -8 11 -10"
+                />
+              </g>
+              <g fill="#2a4e53">
+                <path d="M0 190Q50 208 114 271L242 328H0ZM460 213 418 236 390 270 266 328H460Z" />
+                <use href="#tree" x="34" y="143" />
+                <use href="#tree" x="76" y="179" />
+                <use href="#tree" x="424" y="166" />
+                <use href="#tree" x="392" y="202" />
+              </g>
+            </svg>
+            <p>湖畔で見つけた夕焼け <span>♡</span></p>
+          </div>
+          <div class="note"><b>旅のメモ</b><br />次はあの湖まで、<br />電車で行こう。</div>
+          <div class="search">
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+            >
+              <circle cx="10" cy="10" r="7" />
+              <path d="m15 15 6 6" /></svg
+            >夕焼け<span>1 件</span>
+          </div>
+        </div>
+      </section>
+      <section id="features" aria-labelledby="steps">
+        <p class="label" lang="en">How it works</p>
+        <h2 id="steps">覚えている言葉が、<span>手がかりに。</span></h2>
+        <ol>
+          <li>
+            <h3>リンクを保存</h3>
+            <p>
+              SNSの投稿や記事、Google
+              Drive・Dropbox・OneDriveにあるファイルのリンクを貼り付けて、ひとつの一覧に。拡張版では右クリックでも保存できます。
+            </p>
+          </li>
+          <li>
+            <h3>自分の言葉を添える</h3>
+            <p>
+              保存するときに「旅」「喫茶店」とタグを付けて、気に入った理由をひと言。サイトをまたいで整理できます。
+            </p>
+          </li>
+          <li>
+            <h3>一節から探す</h3>
+            <p>
+              店の名前を忘れても、保存した記事の本文に「ネルドリップ」とあれば検索できます。デモで試してみてください。
+            </p>
+          </li>
+        </ol>
+        <a class="guide-link" href="../guide/"
+          >画面で見る、TrueFavの使い方 <span aria-hidden="true">→</span></a
+        >
+      </section>
+      <div id="mcp">
+        <section class="mcp-intro" aria-labelledby="memory">
+          <div>
+            <p class="label" lang="en">TrueFav MCP</p>
+            <h2 id="memory">好みを、ひと言で<br />言えなくても。</h2>
+            <p>
+              「どんな旅が好き？」と聞かれると、少し迷う。でも、行ってみたいと思って保存した場所なら、いくつもある。
+            </p>
+            <p>
+              TrueFavを<strong>AIの外部記憶</strong>として使うと、新しい会話でも、そんなお気に入りから相談を始められます。いつも頼りにしている書き手の記事も、まとめて探してもらえます。
+            </p>
+            <p>
+              行き先が決まったら、旅の計画をAIにまとめてもらって、URLのないメモとして保存。メモも共有すれば、次はその続きから相談できます。
+            </p>
+          </div>
+          <figure>
+            <figcaption>「旅」のマイタグを付けたら、こんな相談を</figcaption>
+            <blockquote>
+              「旅」に集めた投稿を見て。私が行きたくなる場所に、どんな共通点がある？
+              そう思った理由を、元の投稿のリンクと一緒に教えて。
+            </blockquote>
+            <p>
+              共有するカードはマイタグで選べます。初期設定は読み取り専用。メモを見せるか、AIから保存の依頼を受け取るかは、それぞれ自分で決められます。
+            </p>
+          </figure>
+        </section>
+        <section id="truefav-mcp" aria-labelledby="cloud-memory">
+          <h2 id="cloud-memory">TrueFav MCPのつなぎ方</h2>
+          <div class="guides">
+            <article>
+              <h3>ChatGPTとクラウドでつなぐ</h3>
+              <p>
+                「旅」のマイタグを付けたカードだけで相談することも、<strong>「すべてのカード」</strong>を選んで、これから保存する分も含めて探してもらうこともできます。メモとファイルカードはそれぞれ許可したときだけ共有します。
+              </p>
+              <p>
+                検索用のファイルは通常の同期とは別に、自分のGoogle
+                DriveかDropboxに保存します。PCを閉じたあとも、許可したAIが検索すると、TrueFavのサーバーがファイルを読んで結果を返します。
+              </p>
+              <p>AIからの保存依頼はTrueFavで内容を確認し、選んで承認したものだけを反映します。</p>
+              <a href="../guide/#cloud-mcp">Web版のChatGPTとつなぐ手順 <span aria-hidden="true">→</span></a>
+            </article>
+            <article>
+              <h3>PCのファイルでつなぐ</h3>
+              <p>
+                PCにTrueFav MCPを用意すると、CodexやClaude
+                Desktopから、そのPCに書き出したカードを検索できます。記事本文も共有できるので、保存した記事を読み比べたいときにも使えます。
+              </p>
+              <a href="../guide/#mcp">PCでローカル版を設定する手順 <span aria-hidden="true">→</span></a>
+            </article>
+          </div>
+          <p>
+            どちらの方法でも、検索結果は接続先のAIサービスに送られる場合があります。
+            <a href="#mcp-terms">TrueFav MCPの利用条件</a>と<a href="../privacy.html#privacy"
+              >プライバシーポリシー</a
+            >をご確認ください。
+          </p>
+          <h3 id="mcp-terms">TrueFav MCPの利用条件</h3>
+          <p>
+            共有する権利のある情報だけを選び、接続するAIの利用条件やデータの扱いを確認してください。AIからの変更は内容を確認し、必要なものだけを承認してください。利用はいつでも接続解除で停止できます。
+          </p>
+        </section>
+      </div>
+      <section id="faq" aria-labelledby="questions">
+        <h2 id="questions">よくある質問</h2>
+        <div>
+          <details open>
+            <summary>お気に入りはどこに保存されますか？</summary>
+            <p>
+              使っているブラウザに保存されます。TrueFavへの会員登録は不要です。ブラウザのデータを消す前に「データ管理」からバックアップを書き出してください。
+            </p>
+            <p>
+              Google
+              DriveやDropboxに接続すると、リンクやメモを端末間で同期できます。接続は任意です。ファイルの原本は同期されません。手元の原本をGoogle
+              Driveに送るのは、「Driveにアップロード」でファイルを選び、「Driveに保存して登録」を押したときだけです。
+            </p>
+          </details>
+          <details>
+            <summary>スマホや別のパソコンでも使えますか？</summary>
+            <p>
+              スマホでもWeb版を使えます。保存先は端末やブラウザごとに異なり、同じブラウザでもWeb版と拡張版で別です。バックアップで移すか、両方で使えるクラウドに接続して同期できます。
+            </p>
+          </details>
+          <details>
+            <summary>ファイルのリンクを登録すると、原本も読み込みますか？</summary>
+            <p>
+              リンクを貼り付けるだけでは原本を読み込みません。DropboxやOneDriveのファイルも、TrueFavにアカウントを接続せずにリンクを整理できます。
+            </p>
+            <p>
+              Google
+              Driveに接続して「Driveから作成」を選ぶと、TrueFavにアクセスを許可したファイルを読み込み、表紙や検索情報を作れます。表紙と検索情報はそのブラウザにだけ保存されます。
+            </p>
+          </details>
+          <details>
+            <summary>外部のサイトに情報が送られますか？</summary>
+            <p>
+              クラウド同期は初期設定でオフです。同期を使わなくても、画像の表示や投稿情報の取得、リンク確認などで外部サイトに接続する場合があります。詳しくは<a
+                href="../privacy.html#privacy"
+                >プライバシーポリシー</a
+              >をご覧ください。
+            </p>
+          </details>
+          <details>
+            <summary>デモを開くと自分のデータが変わりますか？</summary>
+            <p>
+              デモは架空のデータだけを使います。デモで試した変更は再読み込みで元に戻ります。自分のページを保存するときは<a
+                href="../"
+                >Web版</a
+              >を開いてください。
+            </p>
+          </details>
+        </div>
+      </section>
+      <section id="developers" aria-labelledby="dev">
+        <p class="label" lang="en">Open source</p>
+        <h2 id="dev">開発者の方へ</h2>
+        <p>
+          普段使っているSNSに対応させたい。保存したカードを自分なりに集計したい。TrueFavでは、こうした機能をプラグインとして作れます。ソースにモジュールを登録し、本体と一緒にビルドする方式です。インストール後に外部のコードを読み込む仕組みはありません。
+        </p>
+        <div class="guides">
+          <article>
+            <h3>SNSを追加する</h3>
+            <p>
+              投稿URLの規則と、いいねや保存を見分ける処理を作ります。架空のSNSを使った例から始められます。
+            </p>
+            <a href="https://github.com/TrueFav/TrueFav/blob/main/docs/integrations.md">連携の手順</a>
+            <a href="https://github.com/TrueFav/TrueFav/blob/main/src/integrations/example/capture.ts"
+              >操作検出のひな形</a
+            >
+          </article>
+          <article>
+            <h3>一覧に機能を追加する</h3>
+            <p>サイドバーに新しい操作を追加できます。例では、選んだカードを保存元のサイト別に集計します。</p>
+            <a href="https://github.com/TrueFav/TrueFav/blob/main/docs/features.md">追加の手順</a>
+            <a href="https://github.com/TrueFav/TrueFav/blob/main/src/integrations/features/example.ts"
+              >集計機能のひな形</a
+            >
+          </article>
+        </div>
+        <h3>開発におけるAIの利用</h3>
+        <p>
+          TrueFavは生成AIと対話しながら設計や実装を進め、自動テストやブラウザで動作を確認しています。開発のために、あなたのお気に入りやメモをAIに送ることはありません。利用者が自分で設定する<a
+            href="../privacy.html#privacy"
+            >AI連携（MCP）</a
+          >は初期設定でオフです。
+        </p>
+        <p>
+          TrueFavのソースコードはGitHubで公開しています。配布版と公開中のコードで、更新の時期が異なる場合があります。
+        </p>
+        <div class="resources">
+          <a href="https://github.com/TrueFav/TrueFav">GitHubでソースを見る ↗</a>
+          <a href="https://github.com/TrueFav/TrueFav/blob/main/docs/development.md">開発環境の準備</a>
+          <a href="https://github.com/TrueFav/TrueFav/blob/main/docs/internal-modules.md"
+            >同梱する機能の選び方</a
+          >
+        </div>
+      </section>
+    </main>
+    <footer>
+      <strong>TrueFav.</strong><a href="../guide/">使い方</a><a href="#developers">開発者の方へ</a
+      ><a href="../privacy.html#privacy">プライバシーポリシー</a
+      ><a href="../privacy.html#license">ライセンス</a><a href="../">Web版を開く ↗</a>
+    </footer>
+  </body>
+</html>

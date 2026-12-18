@@ -7,6 +7,7 @@ import { domainTag, isSiteTag } from '../lib/domain-tags';
 import type { AuthorChoice } from '../lib/author-history';
 import { authorEditor } from '../ui/author-editor';
 import { attachmentEditor } from '../ui/attachments';
+import { pageImageChoice } from '../ui/page-image-choice';
 import { popoverStyle } from './popover-style';
 
 interface PopoverAPI {
@@ -131,11 +132,23 @@ function appendEditor(panel: HTMLElement, post: Reviewable, close: () => void, a
   const done = element('button', 'done', review ? uiText('保存する', 'Save') : uiText('完了', 'Done'));
   done.type = 'button';
 
+  const image =
+    api.standalone && post.kind === 'bookmark' && post.review?.pageImageCandidate
+      ? pageImageChoice(post.url, post.review.pageImageCandidate)
+      : undefined;
+  if (image) panel.append(image.element);
   panel.append(authorLabel, profile.element, textLabel, memoLabel, selected, input, suggestions);
 
   // カードへの画像添付は拡張機能の確認画面だけで行う。
   const attachments = api.standalone && review ? attachmentEditor(panel, post.attachments, done) : undefined;
   if (attachments) panel.append(attachments.panel);
+  if (image && attachments) {
+    const update = () => {
+      image.element.hidden = attachments.hasImages();
+    };
+    update();
+    attachments.onImagesChange(update);
+  }
 
   if (review) {
     const cancel = element('button', 'cancel', uiText('キャンセル', 'Cancel'));
@@ -156,6 +169,7 @@ function appendEditor(panel: HTMLElement, post: Reviewable, close: () => void, a
     retry,
     done,
     attachments,
+    image,
   };
 }
 
@@ -343,7 +357,7 @@ export class CapturePopover {
       return;
     }
 
-    const { author, profile, text, memo, tagFields, status, retry, done, attachments } = appendEditor(
+    const { author, profile, text, memo, tagFields, status, retry, done, attachments, image } = appendEditor(
       panel,
       post,
       close,
@@ -465,6 +479,10 @@ export class CapturePopover {
 
       // 上限に達して追加できないタグが残った場合は、確認画面を閉じずに修正を待つ。
       if (tagFields.input.value.trim()) return;
+      if (profile.channel?.valid() === false) return;
+      const channel = profile.channel?.change();
+      if (channel !== undefined) pending.youtubeChannel = channel;
+      else delete pending.youtubeChannel;
 
       // 未確定の日本語入力も含めて、確定ボタンを押した時点の内容を読み直す。
       for (const [key, field, original] of [
@@ -494,7 +512,11 @@ export class CapturePopover {
               'Couldn’t save. Copy your edits before reopening the page.',
             ),
           );
-        await this.api.confirm(post, { ...pending, ...attachments?.changes() });
+        const draft =
+          image && post.kind === 'bookmark'
+            ? { ...post, pageImage: image.element.hidden ? '' : image.value() }
+            : post;
+        await this.api.confirm(draft, { ...pending, ...attachments?.changes() });
         close();
       } catch (error) {
         saving = false;

@@ -10,18 +10,25 @@ import {
   readPixivWork,
 } from '../src/lib/pixiv';
 import { createBookmark } from '../src/lib/bookmark';
+import { authorProfile } from '../src/lib/post-details';
 import {
+  commitReview,
   fillSavedPixiv,
   listArticleIndexes,
   listPending,
   listPosts,
+  listRecords,
+  markSynced,
   mergeRemote,
   removePosts,
   revisitTarget,
   saveBookmark,
   setRevisitSite,
+  updateAnnotations,
   updateTags,
+  updateTrash,
 } from '../src/lib/repository';
+import { attached } from './image-fixture';
 import { filterPosts, tagGroups } from '../src/lib/query';
 import { normalizePost } from '../src/lib/validation';
 import { exportCSV, exportJSON, parseImport } from '../src/lib/transfer';
@@ -52,6 +59,58 @@ test('one pixiv work only, keeping the original tags and skipping translations, 
     win.happyDOM.setURL(origin + '/artworks/889003');
     assert.equal(readPixivWork(art, doc), undefined);
     assert.equal(readPixivWork(origin + '/artworks/889003', doc), undefined);
+  } finally {
+    await win.happyDOM.close();
+  }
+});
+
+test('作者のアイコンが先にある場合と、見出しのない作者欄でもプロフィールを特定する', async () => {
+  const win = new Window({ url: art });
+  const doc = win.document as unknown as Document;
+  try {
+    const main = '<main><h1>雨あがり</h1></main>';
+    const links =
+      '<a href="/users/123"><img alt="プロフィール画像"></a><a href="/en/users/123/?from=work"><span>水と光</span></a>';
+    doc.body.innerHTML = main + '<aside><h2>' + links + '</h2></aside>';
+    assert.deepEqual(extract(art, doc), { title: work.title, author: work.author, authorId: '123' });
+
+    doc.head.innerHTML = '<meta property="og:title" content="雨あがり - 水と光のイラスト - pixiv">';
+    doc.body.innerHTML = main + '<div></div><aside>' + links + '<a href="/users/123">水と光</a></aside>';
+    const pixiv = extract(art, doc);
+    assert.equal(pixiv?.authorId, '123');
+    const card = await createBookmark({ url: art, title: '自分の題名', text: '', pixiv });
+    assert.equal(authorProfile(card), origin + '/users/123');
+
+    doc.body.innerHTML = main + '<aside><a href="/users/123"><img alt="水と光"></a></aside>';
+    assert.equal(extract(art, doc)?.authorId, '123');
+    doc.head.innerHTML = '';
+    assert.equal(extract(art, doc)?.authorId, undefined);
+  } finally {
+    await win.happyDOM.close();
+  }
+});
+
+test('同名の複数IDや本文・コメント・別作品から作者を決めない', async () => {
+  const win = new Window({ url: art });
+  const doc = win.document as unknown as Document;
+  try {
+    doc.head.innerHTML = '<meta name="author" content="水と光">';
+    const link = '<a href="/users/567">水と光</a>';
+    const main = '<main><h1>雨あがり</h1><p>' + link + '</p><article>' + link + '</article></main>';
+    doc.body.innerHTML =
+      main +
+      `<aside><nav>${link}</nav><div id="comments">${link}</div>
+      <div hidden>${link}</div><div data-illust-id="555">${link}</div>
+      <a href="https://www.pixiv.net.invalid/users/456">水と光</a>
+      <a href="https://bad@www.pixiv.net/users/456">水と光</a>
+      <a href="/users/456/bookmarks/artworks">水と光</a>
+      <a href="/users/456">別の人</a></aside>`;
+    assert.deepEqual(extract(art, doc), { title: work.title, author: work.author });
+    doc.body.innerHTML =
+      main + '<aside><h2><a href="/users/123">水と光</a></h2><h2>' + link + '</h2></aside>';
+    assert.deepEqual(extract(art, doc), { title: work.title, author: work.author });
+    doc.head.innerHTML = '';
+    assert.deepEqual(extract(art, doc), { title: work.title, author: work.author });
   } finally {
     await win.happyDOM.close();
   }
@@ -326,4 +385,146 @@ test('opening a pixiv link only fills gaps, queues the update once and cannot re
     (await listPosts()).some((p) => p.id === manual.id),
     false,
   );
+});
+
+const metaPreview = (id: number, endpoint = 'decorate') => ({
+  previewUrl: 'https://embed.pixiv.net/' + endpoint + '.php?illust_id=' + id,
+});
+
+async function savedWork(id: string) {
+  const saved = (await listPosts()).find((post) => post.id === id);
+  assert.ok(saved?.kind === 'bookmark');
+  return saved;
+}
+
+test('作品情報が揃ったpixivカードでもメタ画像URLの変更だけを同期し、画像本体は保存しない', async (t) => {
+  const url = origin + '/artworks/889011';
+  const draft = { url, title: '資料', text: '', memo: '手書き', pixiv: { ...work, authorId: '567' } };
+  const first = await saveBookmark(draft, 'capture', undefined, 'bookmark');
+  t.after(() => removePosts([first.id]));
+  await markSynced(first.id, first.updatedAt);
+  await fillSavedPixiv(origin + '/en/artworks/889011?ref=share', async (canonical) => {
+    assert.equal(canonical, url);
+    return metaPreview(889011);
+  });
+  const saved = await savedWork(first.id);
+  assert.ok(saved.updatedAt > first.updatedAt);
+  assert.deepEqual(saved, {
+    ...first,
+    updatedAt: saved.updatedAt,
+    pixiv: { ...draft.pixiv, ...metaPreview(889011) },
+  });
+  assert.deepEqual(
+    (await listPending()).find((p) => p.id === saved.id),
+    saved,
+  );
+  assert.deepEqual(parseImport(exportJSON([saved]), 'json').posts, [saved]);
+  assert.deepEqual(parseImport(exportCSV([saved]), 'csv').posts, [saved]);
+
+  await markSynced(saved.id, saved.updatedAt);
+  await fillSavedPixiv(url, async () => ({ title: '新しい見出し', ...metaPreview(889011) }));
+  await fillSavedPixiv(url, async () => metaPreview(889099));
+  await fillSavedPixiv(url, async () => undefined);
+  assert.deepEqual(await savedWork(saved.id), saved);
+  assert.equal(
+    (await listPending()).some((p) => p.id === saved.id),
+    false,
+  );
+
+  await fillSavedPixiv(url, async () => metaPreview(889011, 'artwork'));
+  const updated = await savedWork(first.id);
+  assert.ok(updated.updatedAt > saved.updatedAt);
+  assert.deepEqual(updated.pixiv, { ...draft.pixiv, ...metaPreview(889011, 'artwork') });
+  assert.equal(updated.attachments, undefined);
+  assert.deepEqual(
+    (await listPending()).find((p) => p.id === first.id),
+    updated,
+  );
+});
+
+test('pixivの手動添付を優先し、表紙を外したカードでは作品情報だけを補う', async (t) => {
+  const draft = { url: origin + '/artworks/889012', title: '絵', text: '' };
+  const first = await saveBookmark({ ...draft, attachments: attached() });
+  t.after(() => removePosts([first.id]));
+  const read = async () => ({ ...work, authorId: '567', ...metaPreview(889012) });
+  await fillSavedPixiv(first.url, read);
+  const saved = await savedWork(first.id);
+  assert.deepEqual(saved.attachments, attached());
+  assert.deepEqual(saved.pixiv, { ...work, authorId: '567' });
+  const skip = t.mock.fn(read);
+  await fillSavedPixiv(first.url, skip);
+
+  const images = attached().images;
+  const unselected = await saveBookmark({ ...draft, attachments: { images } }, 'edit');
+  assert.equal(unselected.pixiv?.coverCleared, true);
+  assert.deepEqual(unselected.attachments, { images });
+  await fillSavedPixiv(first.url, skip);
+  const removed = await saveBookmark({ ...draft, attachments: { images: [] } }, 'edit');
+  assert.equal(removed.attachments, undefined);
+  await fillSavedPixiv(first.url, skip);
+  assert.equal(skip.mock.callCount(), 0);
+  const recaptured = await saveBookmark({ ...draft, pixiv: await read() }, 'capture', undefined, 'bookmark');
+  assert.deepEqual(recaptured.pixiv, { ...work, authorId: '567', coverCleared: true });
+  assert.deepEqual(parseImport(exportCSV([recaptured]), 'csv').posts, [recaptured]);
+});
+
+test('確認画面・注釈編集での表紙削除と、手動での再選択を尊重する', async (t) => {
+  const draft = { url: origin + '/artworks/889013', title: '朝', text: '' };
+  const review = await saveBookmark(
+    { ...draft, attachments: attached() },
+    'capture',
+    undefined,
+    undefined,
+    undefined,
+    true,
+  );
+  t.after(() => removePosts([review.id]));
+  await commitReview(review, { attachments: { images: [] } });
+  await fillSavedPixiv(draft.url, async () => metaPreview(889013));
+  const cleared = await savedWork(review.id);
+  assert.deepEqual(cleared.pixiv, { coverCleared: true });
+  assert.equal(cleared.attachments, undefined);
+
+  await updateAnnotations(review.id, { attachments: attached() });
+  const chosen = await savedWork(review.id);
+  assert.deepEqual(chosen.attachments, attached());
+  assert.equal(chosen.pixiv?.coverCleared, undefined);
+  await updateAnnotations(review.id, { attachments: { images: [] } });
+  await fillSavedPixiv(draft.url, async () => ({ ...work, ...metaPreview(889013) }));
+  assert.deepEqual((await savedWork(review.id)).pixiv, { ...work, coverCleared: true });
+});
+
+test('再訪の読み取り中に中断・編集・ゴミ箱移動があっても、古いプレビューを書き込まない', async (t) => {
+  const url = origin + '/artworks/889014';
+  const read = t.mock.fn(async () => metaPreview(889014));
+  await fillSavedPixiv(url, read);
+  const first = await saveBookmark({ url, title: '絵', text: '' });
+  t.after(() => removePosts([first.id]));
+  const controller = new AbortController();
+  await fillSavedPixiv(
+    url,
+    async () => {
+      controller.abort();
+      return metaPreview(889014);
+    },
+    controller.signal,
+  );
+  assert.deepEqual(await savedWork(first.id), first);
+  await fillSavedPixiv(url, async () => {
+    await updateAnnotations(first.id, { memo: '別タブで追記' });
+    return metaPreview(889014);
+  });
+  const edited = await savedWork(first.id);
+  assert.equal(edited.memo, '別タブで追記');
+  assert.equal(edited.pixiv, undefined);
+  await fillSavedPixiv(url, async () => {
+    await updateTrash([edited], 'move');
+    return metaPreview(889014);
+  });
+  await fillSavedPixiv(url, read);
+  const trashed = (await listRecords()).find((p) => p.id === first.id);
+  assert.ok(trashed?.kind === 'bookmark' && trashed.trashedAt && !trashed.pixiv);
+  await removePosts([first.id]);
+  await fillSavedPixiv(url, read);
+  assert.equal(read.mock.callCount(), 0);
 });

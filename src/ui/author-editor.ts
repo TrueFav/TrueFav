@@ -1,10 +1,12 @@
 import { uiText } from '../lib/i18n';
+import { youtubeVideoId } from '../lib/social';
 import { userErrorMessage } from '../lib/user-error';
 import { AUTHOR_PAGE_SIZE, type AuthorChoice } from '../lib/author-history';
-import type { Favorite } from '../lib/types';
+import type { Reviewable } from '../lib/types';
 import { avatarFromFile } from './attachments';
 import { el, button } from './elements';
 import { authorEditorStyle } from './author-editor-style';
+import { channelEditor } from './youtube-channel';
 
 type History = (query: string, offset: number) => Promise<AuthorChoice[]>;
 
@@ -31,7 +33,7 @@ function portrait(src: string | undefined, name: string, insideWebsite: boolean)
 
 export function authorEditor(
   author: HTMLInputElement,
-  post: Favorite | undefined,
+  post: Reviewable | undefined,
   history?: History,
   insideWebsite = false,
 ) {
@@ -41,6 +43,11 @@ export function authorEditor(
   const preview = el('span', 'tf-author-preview');
   const status = el('div', 'tf-author-status');
   status.setAttribute('role', 'status');
+  // 保存後の自動保存パネルには、明示的な確認を必要とするチャンネル欄を置かない。
+  const channel =
+    (insideWebsite && !post?.review) || (post && !youtubeVideoId(post.url))
+      ? undefined
+      : channelEditor(author, post);
 
   // undefined は編集していない状態、空文字は手動設定を解除する操作。
   const original = post?.kind === 'post' ? post.author.avatarUrl : undefined;
@@ -154,6 +161,7 @@ export function authorEditor(
 
   function useChoice(choice: AuthorChoice, useName: boolean, useIcon: boolean) {
     // 相手の情報が欠けている場合も、入力済みの名前や画像を空にしない。
+    if (useName) channel?.fromHistory(choice.name, useIcon ? choice.youtubeChannel : undefined);
     if (useName && choice.name) {
       author.value = choice.name;
       author.dispatchEvent(new Event('input', { bubbles: true }));
@@ -169,19 +177,30 @@ export function authorEditor(
     const details = el('span', 'tf-history-details');
     details.append(
       el('strong', '', choice.name || uiText('投稿者名なし', 'No author name')),
-      el('small', '', [choice.handle && '@' + choice.handle, choice.site].filter(Boolean).join(' · ')),
+      el(
+        'small',
+        '',
+        choice.youtubeChannel ||
+          [choice.handle && '@' + choice.handle, choice.site].filter(Boolean).join(' · '),
+      ),
     );
     if (choice.avatar?.startsWith('https://'))
       details.append(el('small', '', uiText('外部のアイコン', 'Linked icon')));
     full.replaceChildren(portrait(choice.avatar, choice.name, insideWebsite), details);
     row.append(full);
 
-    if (choice.name && choice.avatar) {
+    if ((choice.name && choice.avatar) || (choice.youtubeChannel && (choice.name || choice.avatar))) {
       const actions = el('div', 'tf-history-actions');
-      actions.append(
-        button(uiText('名前だけ', 'Name only'), 'tf-history-name', () => useChoice(choice, true, false)),
-        button(uiText('アイコンだけ', 'Icon only'), 'tf-history-icon', () => useChoice(choice, false, true)),
-      );
+      if (choice.name)
+        actions.append(
+          button(uiText('名前だけ', 'Name only'), 'tf-history-name', () => useChoice(choice, true, false)),
+        );
+      if (choice.avatar)
+        actions.append(
+          button(uiText('アイコンだけ', 'Icon only'), 'tf-history-icon', () =>
+            useChoice(choice, false, true),
+          ),
+        );
       row.append(actions);
     }
     return row;
@@ -202,7 +221,12 @@ export function authorEditor(
       more.hidden = choices.length < AUTHOR_PAGE_SIZE;
       if (offset && rows.length) rows[0].querySelector('button')?.focus();
       message.textContent = list.childElementCount
-        ? uiText('行を選ぶと名前とアイコンを使えます。', 'Select a row to use the name and icon.')
+        ? channel && !channel.element.hidden
+          ? uiText(
+              '行を選ぶと、登録済みのチャンネルも候補に入ります。',
+              'Select a row to include its saved channel for review.',
+            )
+          : uiText('行を選ぶと名前とアイコンを使えます。', 'Select a row to use the name and icon.')
         : uiText('該当する投稿者がいません。', 'No matching authors.');
     } catch {
       if (generation === request)
@@ -256,6 +280,7 @@ export function authorEditor(
 
   toolbar.append(preview, picker, choose, toggle, clear);
   element.append(style, toolbar, status, panel);
+  if (channel) element.append(channel.element);
   drawPreview();
-  return { element, change: () => change, busy: () => busy };
+  return { element, channel, change: () => change, busy: () => busy };
 }

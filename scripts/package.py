@@ -40,11 +40,26 @@ EXTENSION = {
     'icons/16.png', 'icons/48.png', 'icons/128.png',
     *(f'_locales/{lang}/messages.json' for lang in ('ja', 'en', 'ko', 'zh_CN', 'zh_TW')),
 }
-WEB_FILES = {'manifest.webmanifest', 'sw.js', 'icons/180.png', 'icons/192.png', 'icons/512.png'}
+WEB_FILES = {
+    'manifest.webmanifest', 'sw.js', 'icons/180.png', 'icons/192.png', 'icons/512.png',
+    'about/index.html', 'about/style.css', 'about/preview.png',
+    'guide/index.html', 'guide/style.css', 'guide/save.png', 'guide/search.png', 'guide/sync.png',
+}
+# Worker の開発用フォルダーには接続情報やローカルDBも入る。拡張子で選ばず、配布対象を列挙する。
+REMOTE_SOURCE = {
+    'remote/access.ts', 'remote/cloud.ts', 'remote/consent.ts', 'remote/protocol.ts', 'remote/worker.ts',
+    'remote/tsconfig.json', 'remote/README.md', 'remote/package.json', 'remote/package-lock.json',
+    'remote/wrangler.jsonc', 'remote/migrations/0001_connections.sql',
+    'remote/test/flow.test.mjs', 'remote/test/runtime.mjs', 'remote/test/dropbox-fixture.ts',
+    'remote/test/browser.mjs',
+}
 # 手元の実サービス試験や過去の履歴を記した HANDOFF.md は配布しない。
 SOURCE_ROOT = {
+    *REMOTE_SOURCE,
     'README.md', 'CHANGELOG.md', 'MAINTENANCE.md', 'LICENSE.txt', 'ASSETS.md', '.nvmrc', '.gitignore',
     '.github/workflows/pages.yml', 'web/pages/index.html', 'web/pages/style.css',
+    'web/about/index.html', 'web/about/style.css', 'web/about/preview.png',
+    'web/guide/index.html', 'web/guide/style.css', 'web/guide/save.png', 'web/guide/search.png', 'web/guide/sync.png',
     '.gitattributes', '.prettierrc.json', '.prettierignore', 'index.html',
     'package.json', 'package-lock.json', 'tsconfig.json', 'truefav.config.example.json',
 }
@@ -61,6 +76,26 @@ SOURCE_TYPES = {
 
 def read_json(path):
     return json.loads(path.read_text(encoding='utf-8'))
+
+
+def check_remote_source(name, data):
+    """ファイル名が同じでも、配布用の設定例を運用中の設定で置き換えた状態では配布しない。"""
+    if name not in REMOTE_SOURCE:
+        raise ValueError(f'Unexpected Worker file: {name}')
+    if name == 'remote/wrangler.jsonc':
+        # .invalid の接続先、ゼロ埋めしたKVとD1のIDのみを含む確認済みの雛形。
+        # コメント、重複キー、別環境の設定への書き足しも防ぐため、改行を除き全文を照合する。
+        template = '67c252b2f0c3589e6fa8fabd201809c7df982114d7452961ce3c3456c77b7138'
+        if hashlib.sha256(data.replace(b'\r\n', b'\n')).hexdigest() != template:
+            raise ValueError('Restore the reviewed placeholder remote/wrangler.jsonc before packaging')
+    if name == 'remote/package-lock.json':
+        # ローカル依存や認証情報を埋め込んだ取得先は同梱しない。値はログにも残さない。
+        for dependency in json.loads(data)['packages'].values():
+            resolved = dependency.get('resolved')
+            if resolved is not None and not re.fullmatch(
+                r'https://registry\.npmjs\.org/[@A-Za-z0-9._+/-]+\.tgz', resolved
+            ):
+                raise ValueError('Unexpected Worker dependency source')
 
 
 def check_build(version):
@@ -125,9 +160,16 @@ def source_files():
         path = ROOT / name
         if not path.is_file() or path.resolve() != path:
             raise ValueError(f'Missing or linked source: {name}')
+        if name in REMOTE_SOURCE:
+            check_remote_source(name, path.read_bytes())
         selected.add(name)
 
     required = {
+        'scripts/browser-about-check.mjs', 'scripts/browser-guide-check.mjs', 'scripts/web-metadata.mjs',
+        'scripts/browser-attachment-check.mjs', 'scripts/browser-dialog-check.mjs',
+        'scripts/browser-page-image-check.mjs', 'src/lib/page-image.ts', 'src/ui/page-image-choice.ts',
+        'src/ui/page-image-editor.ts', 'tests/page-image.test.ts', 'tests/page-image-storage.test.ts',
+        'tests/page-image-capture.test.ts', 'scripts/browser-page-image-review-check.mjs',
         'scripts/package.py', 'docs/start.md', 'docs/release.md', 'scripts/make-demo-video.py',
         'public/instagram-demo.mp4', 'src/ui/demo-cover.ts',
         'docs/pages.md', 'scripts/build-pages.mjs', 'scripts/browser-pages-check.mjs',
@@ -135,6 +177,13 @@ def source_files():
         'web/pages/editor.js', 'web/pages/memo.js',
         'tests/pages-build.test.ts', 'tests/pages-drive.test.ts', 'src/lib/drive-creation.ts',
         'src/ui/memo-conflict.ts', 'tests/pending-memo.test.ts', 'scripts/browser-drive-pair-check.mjs',
+        'src/ui/youtube-channel.ts', 'tests/youtube-channel.test.ts', 'tests/youtube-context.test.ts',
+        'tests/youtube-storage.test.ts', 'scripts/browser-public-posts-check.mjs',
+        'scripts/browser-youtube-channel-check.mjs', 'scripts/browser-drive-reconnect-check.mjs',
+        'scripts/browser-web-upgrade-check.mjs', 'scripts/browser-web-update-check.mjs',
+        'tests/fediverse-live.test.ts', 'tests/tiktok-live.test.ts',
+        'src/lib/mcp-remote-index.ts', 'src/lib/mcp-remote.ts', 'src/ui/mcp-remote-panel.ts',
+        'tests/remote-protocol.test.ts', 'tests/remote-cloud.test.ts', 'tests/remote-publisher.test.ts',
     }
     missing = SOURCE_ROOT.union(required, APP_GUIDES) - selected
     if missing:
@@ -241,6 +290,8 @@ def check_zip(path):
                 '.key', '.pem', '.jsonl', '.log', '.map',
             }:
                 raise ValueError(f'Unexpected file in {path.name}: {name}')
+            if item.parts[0] == 'remote':
+                check_remote_source(name, archive.read(name))
 
             if item.suffix.lower() in {'.png', '.mp4'}:
                 continue

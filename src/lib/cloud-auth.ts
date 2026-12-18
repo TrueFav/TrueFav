@@ -37,6 +37,9 @@ const TIMEOUT = 20_000;
 // 認証情報を破棄する判断に使う。通信断や権限不足とは区別する。
 export class CloudUnauthorized extends UserError {}
 
+// 認証の失効が確定していない。画面を開かずにもう一度確認できる。
+export class CloudCheckUnavailable extends UserError {}
+
 // Google のクライアント ID は、拡張版ではマニフェスト、Web 版では配信ページから読む。
 export function getCloudSetup() {
   const inExtension = typeof webext() !== 'undefined' && Boolean(webext().runtime?.id);
@@ -102,7 +105,7 @@ function expiry(value: unknown): number {
 }
 
 function storageUnavailable() {
-  return new UserError(
+  return new CloudCheckUnavailable(
     uiText(
       '保存先と通信できませんでした。通信状態を確認して再試行してください。',
       'Unable to reach storage. Check your connection and try again.',
@@ -366,13 +369,18 @@ export async function authorizeGoogle(
       enableGranularPermissions: true,
     });
   } catch {
+    if (!interactive)
+      throw new CloudCheckUnavailable(
+        uiText(
+          'Google Driveの認証を確認できませんでした。自動で再試行します。繰り返す場合は再接続してください。',
+          'Couldn’t check Google Drive access. Retrying automatically. Reconnect if this continues.',
+        ),
+      );
     throw new UserError(
-      interactive
-        ? uiText(
-            'Google Driveへの接続が完了しませんでした。Chromeへのログインとアクセス許可を確認してください。',
-            'Check that you are signed in to Chrome and have granted Drive access.',
-          )
-        : uiText('Google Driveにもう一度接続してください。', 'Reconnect to Google Drive.'),
+      uiText(
+        'Google Driveへの接続が完了しませんでした。Chromeへのログインとアクセス許可を確認してください。',
+        'Check that you are signed in to Chrome and have granted Drive access.',
+      ),
     );
   }
 

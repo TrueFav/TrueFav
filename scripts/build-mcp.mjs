@@ -97,7 +97,7 @@ emit(
       type: 'module',
       engines,
       license,
-      description: 'Read-only local MCP server for TrueFav bookmarks and articles over stdio.',
+      description: 'Local TrueFav MCP server over stdio with read-only defaults and optional queued edits.',
       bin: { 'truefav-mcp': bin },
       files: ['mcp', 'src', 'docs', 'README.md', 'LICENSE.txt', 'ASSETS.md'],
     },

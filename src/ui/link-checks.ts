@@ -82,14 +82,24 @@ export function createLinkChecks(options: FeatureContext): LibraryFeature {
   async function reload() {
     try {
       const loaded = await loadChecks(active);
+      let badgesChanged = false;
 
       // 読み込みを待つ間に確認が始まっていたら、進行中の結果は書き換えない。
       if (!controller) {
+        // 一覧に影響するのはリンク切れの印だけ。変化がなければ画像を読み込み直さない。
+        for (const [id, result] of results) {
+          if (result.verdict === 'broken' && loaded.get(id)?.verdict !== 'broken') badgesChanged = true;
+        }
+        for (const [id, result] of loaded) {
+          if (active.has(id) && result.verdict === 'broken' && results.get(id)?.verdict !== 'broken')
+            badgesChanged = true;
+        }
         results.clear();
         for (const [id, r] of loaded) if (active.has(id)) results.set(id, r);
       }
       ready = true;
-      update();
+      repaint?.();
+      if (badgesChanged) options.refresh();
     } catch {
       options.error(failed());
     }
@@ -355,8 +365,9 @@ export function createLinkChecks(options: FeatureContext): LibraryFeature {
         .items()
         .filter(
           (item) =>
-            scope.value === 'all' ||
-            (scope.value === 'picked' ? pick.has(item.id) : originOf(item) === scope.value),
+            item.url &&
+            (scope.value === 'all' ||
+              (scope.value === 'picked' ? pick.has(item.id) : originOf(item) === scope.value)),
         );
     const filtered = () => scoped().filter((item) => filter === 'all' || state(item) === filter);
 

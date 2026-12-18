@@ -11,6 +11,7 @@ import {
   getSettings,
   getCaptureActions,
   listLibraryPosts,
+  reviewYoutubeChannel,
   saveBookmark,
   savePost,
   updateAnnotations,
@@ -20,6 +21,7 @@ import {
   fillSavedPublication,
 } from './lib/repository';
 import { readPageMetadata } from './lib/bookmark';
+import { normalizePageImage, pageImageTarget, readPageImage } from './lib/page-image';
 import { tagSuggestions } from './lib/query';
 import { authorHistory } from './lib/author-history';
 import type { ArticleText } from './lib/article';
@@ -50,17 +52,26 @@ import {
 } from './lib/social';
 import { hasPublicReader, readPublicPost } from './lib/social-api';
 import { isPixivWorkBookmark, pixivWorkFromPage, readPixivWork } from './lib/pixiv';
-import { youtubeDescriptionDraft, youtubeTabTitle } from './lib/youtube';
-import { dropRevokedSocialSites, enabledNetwork, removeInactiveRegistrations } from './lib/social-sites';
+
+import { youtubeChannelDraft, youtubeDescriptionDraft, youtubeTabTitle } from './lib/youtube';
+import { dropRevokedSocialSites, enabledNetwork, restoreSocialSites } from './lib/social-sites';
 
 // 拡張機能の起動時に各リスナーを登録する。言語の読み込みは表示が必要な時点で待つ。
-webext().permissions?.onRemoved?.addListener(() => {
-  void dropRevokedSocialSites();
+function reportSocialFailure() {
+  console.warn('TrueFav: SNS連携の設定を確認できませんでした。');
+}
+
+webext().permissions?.onRemoved?.addListener((removed) => {
+  void dropRevokedSocialSites(removed).catch(reportSocialFailure);
+});
+webext().runtime.onStartup?.addListener(() => {
+  void restoreSocialSites().catch(reportSocialFailure);
 });
 
 const bookmarkCommand = 'save-bookmark';
 const manualLinkCommand = 'save-manual-link';
 const descriptionCommand = 'save-youtube-description';
+const channelCommand = 'save-youtube-channel';
 const captionCommand = 'save-social-caption';
 
 const languageReady = webext().storage?.local?.get
@@ -70,8 +81,8 @@ const languageReady = webext().storage?.local?.get
       .catch(() => {})
   : Promise.resolve();
 
-webext().runtime.onInstalled.addListener(() => {
-  void removeInactiveRegistrations();
+webext().runtime.onInstalled.addListener((details) => {
+  void restoreSocialSites(details?.reason === 'update').catch(reportSocialFailure);
   void languageReady.then(installMenus);
 });
 
@@ -100,11 +111,22 @@ function installMenus() {
       targetUrlPatterns: manualOnlyDomains.map((host) => '*://*.' + host + '/*'),
     });
 
+    const videoPages = ['/watch?*', '/shorts/*', '/live/*'].map((path) => socialOrigins.youtube + path);
     webext().contextMenus.create({
       id: descriptionCommand,
       title: uiText('選択した文章を動画の説明に追加', 'Add selection to video description'),
       contexts: ['selection'],
-      documentUrlPatterns: ['/watch?*', '/shorts/*', '/live/*'].map((path) => socialOrigins.youtube + path),
+      documentUrlPatterns: videoPages,
+    });
+
+    webext().contextMenus.create({
+      id: channelCommand,
+      title: uiText('このチャンネルを動画の投稿者に登録', 'Set this channel as the video creator'),
+      contexts: ['link'],
+      documentUrlPatterns: videoPages,
+      targetUrlPatterns: [socialOrigins.youtube, 'https://youtube.com', 'https://m.youtube.com'].flatMap(
+        (origin) => [origin + '/@*', origin + '/channel/*'],
+      ),
     });
 
     webext().contextMenus.create({
@@ -302,7 +324,15 @@ async function readPage(tabId: number, tab: chrome.tabs.Tab, pageUrl: string, in
   const body = articleFrame?.result;
   const sameDocument = articleFrame?.documentId === metadataFrame?.documentId;
   const article = body?.url === pageUrl && sameDocument ? body : undefined;
-  return { draft, social, article };
+  let imageCandidate: string | undefined;
+  if (!social && !pixivWork && data?.url === pageUrl && pageImageTarget(pageUrl)) {
+    const [frame] = await webext()
+      .scripting.executeScript({ target: { tabId }, func: readPageImage, args: [null, pageUrl] })
+      .catch(() => []);
+    if (frame && frame.documentId === metadataFrame?.documentId)
+      imageCandidate = normalizePageImage(pageUrl, frame.result);
+  }
+  return { draft, social, article, imageCandidate };
 }
 
 async function savePageWithArticle(draft: BookmarkDraft, article?: ArticleText) {
@@ -318,6 +348,44 @@ async function savePageWithArticle(draft: BookmarkDraft, article?: ArticleText) 
   }
 }
 
+// 通常のページとクラウドファイルは、どちらの保存操作でも同じ設定でマイタグを確認する。
+async function submitPage(
+  tabId: number,
+  draft: BookmarkDraft,
+  confirmBeforeSave: boolean,
+  article?: ArticleText,
+  imageCandidate?: string,
+) {
+  if (confirmBeforeSave || imageCandidate) {
+    const preview = await saveBookmark(draft, 'capture', undefined, undefined, undefined, true);
+    if (!preview.review) return showBadge(tabId, '!');
+
+    // 既存のサムネイル・画像なしの指定・手動添付は再保存でも優先する。
+    const offerImage =
+      imageCandidate && preview.pageImage === undefined && !preview.attachments?.images.length;
+    if (confirmBeforeSave || offerImage) {
+      try {
+        await openReview({
+          ...preview,
+          review: {
+            ...preview.review,
+            ...(offerImage && { pageImageCandidate: imageCandidate }),
+            ...(article && { article: { text: article.text, truncated: article.truncated } }),
+          },
+        });
+        return;
+      } catch (error) {
+        // 確認が必須なら、画面を開けないときも未保存のままにする。
+        // 即時保存の設定で画像候補だけを確認する場合は、候補を使わずに保存できる。
+        if (confirmBeforeSave) throw error;
+      }
+    }
+  }
+
+  const badge = await savePageWithArticle(draft, article);
+  await showBadge(tabId, badge);
+}
+
 // 右クリックのメニューとキーボードショートカットからの保存をここで振り分ける。
 async function capturePage(
   tab: chrome.tabs.Tab,
@@ -331,6 +399,18 @@ async function capturePage(
     if (!pageUrl || !safeUrl(pageUrl))
       throw new UserError(uiText('このページは保存できません。', 'This page can’t be saved.'));
 
+    // コメント欄など別の人のリンクも選べるため、候補は保存済みの投稿者と分けて必ず確認する。
+    if (selection?.menuItemId === channelCommand) {
+      const candidate = youtubeChannelDraft(selection, tab);
+      if (!candidate) return showBadge(tabId, '!');
+
+      const { youtubeChannel, ...video } = candidate;
+      const draft = await reviewYoutubeChannel(video, pageUrl);
+      if (!draft.review) return showBadge(tabId, '!');
+      await openReview({ ...draft, review: { ...draft.review, youtubeChannel } });
+      return;
+    }
+
     const manualOnly = isManualOnlyUrl(pageUrl);
     const { confirmBeforeSave, indexArticles } = await getSettings();
 
@@ -338,7 +418,9 @@ async function capturePage(
     const submitPost = async (draft: BookmarkDraft) => {
       const mode = selection ? 'append-description' : 'capture';
       const preview = manualOnly || confirmBeforeSave;
-      const result = await saveBookmark(draft, mode, undefined, undefined, undefined, preview);
+      const source =
+        selection?.menuItemId === descriptionCommand ? { network: 'youtube' as const, pageUrl } : undefined;
+      const result = await saveBookmark(draft, mode, undefined, undefined, source, preview);
       if (result.review) await openReview(result);
       else await showBadge(tabId, '✓');
     };
@@ -353,8 +435,7 @@ async function capturePage(
     if (isFileService(pageUrl)) {
       // 別のページで右クリックしたリンクには、そのページのタブ名を流用しない。
       const title = cloudFileTitle(pageUrl, tab.url === pageUrl ? tab.title : undefined);
-      const badge = await savePageWithArticle({ url: pageUrl, title, text: '' });
-      await showBadge(tabId, badge);
+      await submitPage(tabId, { url: pageUrl, title, text: '' }, confirmBeforeSave);
       return;
     }
 
@@ -371,14 +452,13 @@ async function capturePage(
       return;
     }
 
-    const { draft, social, article } = await readPage(tabId, tab, pageUrl, indexArticles);
+    const { draft, social, article, imageCandidate } = await readPage(tabId, tab, pageUrl, indexArticles);
     if (social) {
       await submitPost(draft);
       return;
     }
 
-    const badge = await savePageWithArticle(draft, article);
-    await showBadge(tabId, badge);
+    await submitPage(tabId, draft, confirmBeforeSave, article, imageCandidate);
   } catch {
     await showBadge(tabId, '!');
   }
@@ -389,7 +469,11 @@ webext().contextMenus?.onClicked.addListener((info, tab) => {
   if (info.menuItemId === bookmarkCommand) void capturePage(tab, info.pageUrl);
   if (info.menuItemId === manualLinkCommand && info.linkUrl && isManualOnlyUrl(info.linkUrl))
     void capturePage(tab, info.linkUrl);
-  if (info.menuItemId === descriptionCommand || info.menuItemId === captionCommand)
+  if (
+    info.menuItemId === descriptionCommand ||
+    info.menuItemId === channelCommand ||
+    info.menuItemId === captionCommand
+  )
     void capturePage(tab, info.pageUrl, info);
 });
 
@@ -444,7 +528,13 @@ async function refreshSocialItem(tabId: number, url: string, signal: AbortSignal
       async (workUrl) => {
         await wait();
         if (!(await enabled())) return;
-        const work = await pixivInTab(tabId, workUrl);
+        let work = await pixivInTab(tabId, workUrl);
+        // 作品名の後に作者欄が表示されることがある。再訪時だけ少し待ち、同じ作品を再確認する。
+        if (!work?.authorId) {
+          await new Promise((resolve) => setTimeout(resolve, 1500));
+          if (signal.aborted || !(await enabled())) return;
+          work = await pixivInTab(tabId, workUrl);
+        }
         if (work && (await enabled())) return work;
       },
       signal,
@@ -600,7 +690,8 @@ async function captureSocialPost(
     nicoAuthor: info?.nicoAuthor,
     postedAt,
   };
-  return saveBookmark(draft, 'capture', undefined, action, undefined, preview);
+  const source = network === 'youtube' ? { network, pageUrl } : undefined;
+  return saveBookmark(draft, 'capture', undefined, action, source, preview);
 }
 
 async function confirmCapture(draft: Reviewable, changes: Annotations, { origin, service }: CaptureContext) {
@@ -615,7 +706,9 @@ async function confirmCapture(draft: Reviewable, changes: Annotations, { origin,
       : draft.kind === 'bookmark' &&
         draft.social?.network === service &&
         draft.social.actions.includes(action) &&
-        socialLink(origin, draft.url, service) === draft.url;
+        (socialLink(origin, draft.url, service) === draft.url ||
+          // 既存の手動カードは元のURLと版をcommitReviewでも照合する。
+          (service === 'youtube' && !!draft.review?.base && !!socialLink(origin, draft.url, service)));
   if (!valid)
     throw new UserError(
       uiText('保存元または連携の設定を確認してください。', 'Check the source and integration settings.'),
@@ -668,7 +761,8 @@ async function handleRequest(
         return [];
       if (!Number.isSafeInteger(offset) || offset < 0) return [];
 
-      return authorHistory(await panelHistory(context), query, excludeId, offset);
+      const includeChannels = service === 'youtube' && (await getSettings()).confirmBeforeSave;
+      return authorHistory(await panelHistory(context), query, excludeId, offset, includeChannels);
     }
 
     case 'CAPTURE':

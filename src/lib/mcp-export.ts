@@ -5,6 +5,7 @@ import { matchesMcpTag, sharedCard } from './mcp-scope';
 import { getMeta, setMeta } from './repository';
 import type { Favorite } from './types';
 import { normalizeTags } from './validation';
+import type { WriteOp } from './mcp-request';
 
 export type McpScope = { tag: string; articles: boolean; memos: boolean; images: boolean; files?: boolean };
 export type McpState = McpScope & {
@@ -22,8 +23,17 @@ type Target = FileSystemFileHandle & {
 };
 
 // content は共有内容に変更があるか、digest は保存したファイルが書き換わっていないかの判定に使う。
-type ExportRecord = {
+export type Inbox = {
+  key: string;
+  handle: FileSystemFileHandle;
+  allowed: WriteOp[];
+  automatic: boolean;
+  done: string[];
+};
+
+export type ExportRecord = {
   handle: Target;
+  inbox?: Inbox;
   state: McpState;
   content: string;
   digest: string;
@@ -88,7 +98,9 @@ export function writeOutsideMcpFile<T>(
       // 休止中や初回出力を確認できない場合にも、接続先のAIが読める可能性がある。
       let separate = false;
       try {
-        separate = (await file.isSameEntry(entry.handle)) === false;
+        separate =
+          (await file.isSameEntry(entry.handle)) === false &&
+          (!entry.inbox || (await file.isSameEntry(entry.inbox.handle)) === false);
       } catch {
         // 照合できた場合だけ書き込む。名前の一致だけでは同じファイルか分からない。
       }
@@ -115,7 +127,7 @@ export function writeOutsideMcpFile<T>(
 
 // 共有の指定にはマイタグだけを使う。保存元サイトの自動タグでは共有しない。
 function project(post: Favorite, scope: McpScope): Favorite | undefined {
-  if (!matchesMcpTag(post, scope.tag, scope.files)) return;
+  if (!matchesMcpTag(post, scope.tag, scope.files, scope.memos)) return;
   return sharedCard(post, scope);
 }
 
@@ -221,6 +233,48 @@ export function startMcpExport(file: FileSystemFileHandle, scope: McpScope): Pro
       // 内容を確認できないファイルは消去も更新もせず、利用者に確認を求める。
       return pending;
     }
+  });
+}
+
+// 受信箱は現在の共有設定にだけ紐付ける。共有の停止・再開で以前の権限は引き継がない。
+export function withMcpExport<T>(work: (entry: ExportRecord | undefined) => Promise<T>) {
+  return exclusive(async () => work(await current()));
+}
+
+export function verifyMcpSource(entry: ExportRecord) {
+  return checkTarget(entry.handle, entry);
+}
+
+export function setupInbox(file: FileSystemFileHandle, allowed: WriteOp[], automatic: boolean) {
+  return withMcpExport(async (entry) => {
+    if (
+      !entry ||
+      entry.inbox ||
+      entry.state.paused ||
+      entry.state.unverified ||
+      entry.state.problem ||
+      !allowed.length ||
+      (allowed.includes('replace') && !entry.state.memos) ||
+      !/\.jsonl$/i.test(file.name) ||
+      (await file.isSameEntry(entry.handle))
+    )
+      throw new Error('Invalid inbox');
+    await checkTarget(entry.handle, entry);
+    const target = file as Target;
+    await checkTarget(target);
+    const id = crypto.randomUUID();
+    const header = { format: 'truefav-inbox', version: 1, key: id, tag: entry.state.tag };
+    await replace(target, new Blob([JSON.stringify(header) + '\n']));
+    entry.inbox = { key: id, handle: file, allowed: [...allowed], automatic, done: [] };
+    await setMeta(key, entry);
+  });
+}
+
+export function stopInbox(id: string) {
+  return withMcpExport(async (entry) => {
+    if (entry?.inbox?.key !== id) return;
+    delete entry.inbox;
+    await setMeta(key, entry);
   });
 }
 

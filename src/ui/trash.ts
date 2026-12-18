@@ -1,4 +1,5 @@
 import { currentLanguage, uiText } from '../lib/i18n';
+import { isNoteUrl } from '../lib/note';
 import { TRASH_TTL, updateTrash } from '../lib/client';
 import { postAuthor } from '../lib/post-details';
 import type { Favorite } from '../lib/types';
@@ -147,19 +148,17 @@ export function createTrashView({ refresh, render }: LibraryView, sidebar: HTMLE
         );
 
         const details = el('div', 'trash-details');
+        const url = isNoteUrl(item.url) ? '' : item.url;
         details.append(
           el('strong', '', label),
           el(
             'p',
             '',
-            (item.text || item.memo || (item.kind === 'bookmark' && item.file?.name) || item.url).slice(
-              0,
-              160,
-            ),
+            (item.text || item.memo || (item.kind === 'bookmark' && item.file?.name) || url).slice(0, 160),
           ),
           el('small', '', uiText('{0} に完全削除', 'Permanently deleted on {0}', expires)),
         );
-        details.title = item.kind === 'bookmark' && item.file ? item.file.name : item.url;
+        details.title = item.kind === 'bookmark' && item.file ? item.file.name : url;
 
         const controls = el('div', 'trash-controls');
         controls.append(

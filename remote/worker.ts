@@ -1,0 +1,193 @@
+import { OAuthProvider } from '@cloudflare/workers-oauth-provider';
+import type { ExecutionContext, ScheduledController } from '@cloudflare/workers-types';
+import {
+  callback,
+  cloud,
+  connect,
+  currentSnapshot,
+  Fault,
+  lookup,
+  publisher,
+  requireValid,
+  type Env,
+} from './access';
+import { authorizationFailure, consent, html, redirects } from './consent';
+import { handleMcp } from './protocol';
+
+const minute = 60;
+function mcp(env: Env) {
+  return new OAuthProvider<Env>({
+    apiRoute: '/mcp',
+    resourceMetadata: {
+      resource: env.ORIGIN + '/mcp',
+      authorization_servers: [env.ORIGIN],
+      resource_name: 'TrueFav',
+    },
+    authorizeEndpoint: '/authorize',
+    tokenEndpoint: '/token',
+    clientRegistrationEndpoint: '/register',
+    accessTokenTTL: 30 * minute,
+    refreshTokenTTL: 30 * 86400,
+    clientRegistrationTTL: 90 * 86400,
+    allowTokenExchangeGrant: false,
+    clientIdMetadataDocumentEnabled: false,
+    scopesSupported: ['mcp'],
+    requiredScopes: ['mcp'],
+    onError: () => {},
+    // DCRは管理者が登録した完全一致の戻り先に限定。任意のURLを問い合わせない。
+    clientRegistrationCallback: ({ clientMetadata }) => {
+      const targets = clientMetadata.redirect_uris;
+      if (
+        !Array.isArray(targets) ||
+        !targets.length ||
+        !targets.every((target) => redirects(env).includes(target))
+      )
+        return { code: 'invalid_redirect_uri', description: 'Redirect URI not enabled on this server' };
+    },
+    apiHandler: {
+      async fetch(request: Request, env: Env, ctx: ExecutionContext) {
+        const grant = ctx.props as { id: string; write: boolean };
+        requireValid(grant && typeof grant.id === 'string', 401);
+        requireValid((await env.TOOL_LIMIT.limit({ key: grant.id })).success, 429);
+        const row = await lookup(env, grant.id);
+        // 接続確認やpingでクラウドにアクセスしない。1回の呼び出し内だけトークンを再利用。
+        let client: ReturnType<typeof cloud> | undefined;
+        const get = () => (client ??= cloud(env, row));
+        return handleMcp(
+          request,
+          {
+            verified: true,
+            read: async () => currentSnapshot(env, row, await (await get()).read()),
+            enqueue: async (change) => {
+              requireValid(grant.write === true && (await lookup(env, row.id)).digest === row.digest, 403);
+              await (await get()).enqueue(change);
+            },
+          },
+          grant.write === true,
+        );
+      },
+    },
+    defaultHandler: {
+      async fetch(request: Request, env: Env) {
+        if (new URL(request.url).pathname === '/authorize')
+          return consent(request, env).catch(authorizationFailure);
+        return new Response(null, { status: 404 });
+      },
+    },
+  });
+}
+
+async function limited(request: Request, max: number) {
+  if (!request.body) return request;
+  requireValid(Number(request.headers.get('Content-Length') ?? 0) <= max, 413);
+  const reader = request.body.getReader(),
+    chunks: Uint8Array[] = [];
+  let length = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    length += value.byteLength;
+    if (length > max) {
+      void reader.cancel();
+      throw new Fault(413);
+    }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(length);
+  let pos = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, pos);
+    pos += chunk.length;
+  }
+  return new Request(request.url, { method: request.method, headers: request.headers, body: bytes });
+}
+
+async function dispatch(input: Request, env: Env, ctx: ExecutionContext) {
+  const url = new URL(input.url),
+    path = url.pathname;
+  requireValid(
+    url.origin === env.ORIGIN && url.protocol === 'https:' && !url.hostname.endsWith('.invalid'),
+    403,
+  );
+  const origin = input.headers.get('Origin');
+  const isPublisher = path.startsWith('/publisher/');
+  // AIクライアントのサーバー間通信はOriginなし。ブラウザからは許可した接続先のみ。
+  if (isPublisher) requireValid(origin && env.PUBLISHER_ORIGINS.split(/\s+/).includes(origin), 403);
+  if (path === '/mcp' && origin)
+    requireValid(origin === env.ORIGIN || redirects(env).some((r) => new URL(r).origin === origin), 403);
+  if (isPublisher && input.method === 'OPTIONS') {
+    return new Response(null, {
+      status: 204,
+      headers: {
+        'Access-Control-Allow-Headers': 'Authorization, Content-Type',
+        'Access-Control-Allow-Methods': 'POST',
+        'Access-Control-Max-Age': '600',
+      },
+    });
+  }
+  if (path !== '/mcp' && !path.startsWith('/.well-known/') && input.method !== 'OPTIONS') {
+    const ip = input.headers.get('CF-Connecting-IP') ?? 'local';
+    // 更新失敗後の休止と利用者による解除は、認証や連続した承認で枠を使い切っても通す。
+    if (path === '/publisher/suspend' || path === '/publisher/disconnect') {
+      requireValid((await env.AUTH_LIMIT.limit({ key: path + ':' + ip })).success, 429);
+    } else if (isPublisher && path !== '/publisher/pair') {
+      requireValid((await env.TOOL_LIMIT.limit({ key: 'publisher:' + ip })).success, 429);
+    } else {
+      requireValid((await env.AUTH_LIMIT.limit({ key: 'auth:' + ip })).success, 429);
+    }
+  }
+  const request = await limited(input, path === '/publisher/publish' ? 4 * 1024 * 1024 : 128 * 1024);
+  if (isPublisher) return publisher(env, request, path.slice('/publisher/'.length));
+  const link = path.match(/^\/(connect|callback)\/(google|dropbox)$/);
+  if (link) {
+    requireValid(request.method === 'GET', 405);
+    const provider = link[2] === 'google' ? 'google' : 'dropbox';
+    if (link[1] === 'connect') return connect(env, url, provider);
+    const { pair, cookie } = await callback(env, request, provider);
+    return html(
+      `<h1>TrueFavに戻って接続を完了</h1>
+      <p>${provider === 'google' ? 'Google Drive' : 'Dropbox'}に接続しました。次のコードを元のTrueFavの接続欄に貼り付けてください。</p>
+      <code>${pair}</code><p>有効期限は10分です。AIや第三者には渡さないでください。</p>
+      <small>TrueFavが共有を開始すると、選んだ項目をクラウドの専用フォルダーに保存します。AIとの接続には別のコードを使います。</small>`,
+      new Headers({ 'Set-Cookie': cookie }),
+    );
+  }
+  if (path === '/')
+    return html(
+      '<h1>TrueFav MCP</h1><p>TrueFavのデータ管理でクラウド共有を設定し、AIの接続先にこのサイトの /mcp を指定してください。</p>',
+    );
+  if (path.startsWith('/mcp') && path !== '/mcp') throw new Fault(404);
+  return mcp(env).fetch(request, env, ctx);
+}
+
+export default {
+  async fetch(request: Request, env: Env, ctx: ExecutionContext) {
+    const url = new URL(request.url);
+    const res = await dispatch(request, env, ctx).catch((error: unknown) => {
+      const status = error instanceof Fault ? error.status : error instanceof SyntaxError ? 400 : 503;
+      if (/^\/(connect|callback)\//.test(url.pathname))
+        return html(
+          '<h1>クラウドに接続できませんでした</h1><p>サーバーの設定と認証の有効期限を確認し、TrueFavから接続し直してください。</p>',
+          new Headers(),
+          status,
+        );
+      return Response.json({ error: 'Request unavailable' }, { status });
+    });
+    const headers = new Headers(res.headers);
+    headers.set('Cache-Control', 'no-store');
+    // 同意フォームでは同一サイトのPOSTにOriginを残す。外のアプリには参照元を送らない。
+    headers.set('Referrer-Policy', url.pathname === '/authorize' ? 'same-origin' : 'no-referrer');
+    headers.set('X-Content-Type-Options', 'nosniff');
+    headers.set('X-Frame-Options', 'DENY');
+    if (url.pathname.startsWith('/publisher/')) {
+      headers.set('Vary', 'Origin');
+      const origin = request.headers.get('Origin');
+      if (origin && env.PUBLISHER_ORIGINS?.split(/\s+/).includes(origin))
+        headers.set('Access-Control-Allow-Origin', origin);
+    }
+    return new Response(res.body, { status: res.status, headers });
+  },
+  async scheduled(_event: ScheduledController, env: Env) {
+    await env.DB.prepare('DELETE FROM connections WHERE active_until<=?').bind(Date.now()).run();
+  },
+};

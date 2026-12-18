@@ -51,6 +51,82 @@ test('attachments only accept bounded still WebPs, valid covers and explicit con
   assert.throws(() => normalizeAttachments({ images: [{ data: huge.toString('base64') }] }));
 });
 
+test('WebPを書き出せないときも縮小と上限を守り、アクセス拒否時には編集内容を残す', async (t) => {
+  const win = new Window();
+  const doc = win.document as unknown as Document;
+  const host = doc.createElement('section');
+  const save = doc.createElement('button');
+  let calls = 0,
+    reads = 0,
+    closed = 0;
+  let failure = 'NotSupportedError';
+  const sizes: number[] = [];
+  const canvas = {
+    width: 0,
+    height: 0,
+    getContext() {
+      return {
+        canvas,
+        drawImage() {},
+        getImageData() {
+          ++reads;
+          sizes.push(canvas.width);
+          const data = new Uint8ClampedArray(canvas.width * canvas.height * 4);
+          let seed = 41;
+          for (let i = 0; i < data.length; ++i) {
+            seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+            data[i] = i % 4 === 3 ? 255 : seed >>> 24;
+          }
+          return { data };
+        },
+      };
+    },
+    toBlob() {
+      ++calls;
+      throw new DOMException('private browser diagnostic', failure);
+    },
+  };
+  const create = doc.createElement.bind(doc);
+  const document = { createElement: (tag: string) => (tag === 'canvas' ? canvas : create(tag)) };
+  const createImageBitmap = async () => ({
+    width: 640,
+    height: 640,
+    close() {
+      ++closed;
+    },
+  });
+  for (const [name, value] of Object.entries({ document, createImageBitmap })) {
+    const original = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { configurable: true, value });
+    t.after(() => {
+      if (original) Object.defineProperty(globalThis, name, original);
+      else Reflect.deleteProperty(globalThis, name);
+    });
+  }
+  t.after(() => win.happyDOM.close());
+  const editor = attachmentEditor(host, attached(), save);
+  host.append(editor.panel);
+  const file = new File(['image'], 'sample.png', { type: 'image/png' });
+  await editor.add([file]);
+  const pending = structuredClone(editor.changes());
+  assert.equal(pending.attachments?.images.length, 3);
+  assert.ok(atob(pending.attachments!.images[2].data).length <= MAX_BYTES);
+  assert.ok(reads > 1 && sizes[1] < sizes[0]);
+  assert.equal(calls, 1, '縮小のたびにブラウザの非対応形式を試さない');
+  assert.equal(canvas.width, 0);
+
+  failure = 'SecurityError';
+  const before = reads;
+  await editor.add([file]);
+  assert.equal(reads, before);
+  assert.equal(closed, 2);
+  assert.equal(save.disabled, false);
+  assert.deepEqual(editor.changes(), pending);
+  const message = host.querySelector('.tf-message')!.textContent!;
+  assert.match(message, /画像を変換できません/);
+  assert.doesNotMatch(message, /private browser diagnostic/);
+});
+
 test('manual attachments survive captures and review, round-trip on both card types, and are removed with the card', async () => {
   const raw: CapturedPost = {
     kind: 'post',

@@ -16,6 +16,7 @@ context.on('page', (page) =>
 );
 let revision = 1;
 let providerRequests = 0;
+let holdResponse;
 const files = new Map();
 const postId = '1900000000000000701';
 const post = {
@@ -50,6 +51,7 @@ try {
       if (method === 'OPTIONS') return respond(204);
       providerRequests++;
       assert.equal(headers.authorization, 'Bearer fixture-token');
+      if (holdResponse) await holdResponse;
       const file = files.get(path);
       if (method === 'PUT') {
         if (
@@ -187,15 +189,38 @@ try {
   phase = 'standby tab';
   const standby = await context.newPage();
   await standby.goto(appURL);
-  await standby.getByRole('button', { name: '別のタブで同期中' }).waitFor();
+  const connectedElsewhere = standby.getByRole('button', { name: '別のタブで接続済み', exact: true });
+  await connectedElsewhere.waitFor();
+  await standby.locator('.sync-tab-notice').waitFor();
+
+  // 「同期中」は転送中だけ表示される。担当タブの通信を保留して通知を確かめ、完了まで待つ。
+  await page.getByRole('button', { name: 'remoteStorageに接続済み' }).click();
+  const pause = Promise.withResolvers();
+  holdResponse = pause.promise;
+  try {
+    await page.getByRole('button', { name: '今すぐ同期', exact: true }).click();
+    await standby.getByRole('button', { name: '別のタブで同期中', exact: true }).waitFor();
+  } finally {
+    holdResponse = undefined;
+    pause.resolve();
+  }
+  await connectedElsewhere.waitFor();
+
   phase = 'owner handoff';
+  const beforeHandoff = providerRequests;
   await page.close();
   await standby.getByRole('button', { name: 'remoteStorageに接続済み' }).waitFor({ timeout: 30_000 });
+  assert.ok(providerRequests > beforeHandoff, '引き継いだタブが保存先を確認する');
+  assert.ok(await standby.locator('.sync-tab-notice').isHidden());
   await standby.getByRole('button', { name: 'remoteStorageに接続済み' }).click();
   phase = 'disconnect';
   await standby.getByRole('button', { name: '接続を解除', exact: true }).click();
-  await standby.getByRole('button', { name: 'この端末に保存', exact: true }).waitFor();
+  await standby
+    .locator('dialog .connection-status')
+    .filter({ hasText: '現在はこの端末だけに保存' })
+    .waitFor();
   await standby.keyboard.press('Escape');
+  await standby.getByRole('button', { name: 'この端末に保存', exact: true }).waitFor();
   await standby.getByText(post.text, { exact: true }).waitFor();
   assert.deepEqual(errors, []);
   console.log(

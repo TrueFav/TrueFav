@@ -81,7 +81,9 @@ for (const target of ['chrome', 'chromium', 'firefox', 'safari']) {
       dir + ' ' + asset,
     );
   }
-  assert.ok((await read(dir + '/THIRD_PARTY_LICENSES.txt')).includes('pdfjs-dist '));
+  const notices = await read(dir + '/THIRD_PARTY_LICENSES.txt');
+  assert.ok(notices.includes('pdfjs-dist '));
+  assert.ok(notices.includes('@stacksjs/ts-webp ') && notices.includes('Chris Breuer'));
 
   // Chrome 向けの手動設定資料は、通常の設定画面から切り離して同梱する。
   const hasGuide = target === 'chrome';

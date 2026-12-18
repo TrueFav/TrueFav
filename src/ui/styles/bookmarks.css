@@ -165,6 +165,38 @@
 }
 
 /* pixivとInstagramのプレビュー */
+/* 画像の角を切り落とさず、添付枚数も絵の上に重ねない。 */
+.attached-preview.artwork-cover {
+  flex-direction: column;
+  border-radius: 0;
+}
+.attached-preview.artwork-cover:not(.compact) .attached-badge {
+  position: static;
+  color: #80553f;
+  background: none;
+}
+.pixiv-choose-cover {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 10px;
+  margin-bottom: 10px;
+  border: 1px dashed #d8c7b6;
+  border-radius: 8px;
+  color: #80553f;
+  background: #fffaf3;
+  cursor: pointer;
+  font-size: 12px;
+  justify-self: start;
+}
+.pixiv-choose-cover:hover {
+  background: #faf0e7;
+}
+.pixiv-choose-cover .icon {
+  width: 15px;
+  height: 15px;
+}
+.page-image-preview,
 .pixiv-preview {
   display: block;
   width: 100%;
@@ -172,10 +204,9 @@
   margin: 0 0 12px;
   background: #f5f1e9;
   border: 0;
-  border-radius: 8px;
-  overflow: hidden;
   cursor: pointer;
 }
+.page-image-preview img,
 .pixiv-preview img,
 .pixiv-sample {
   display: block;
@@ -185,6 +216,7 @@
   object-fit: contain;
   max-height: 360px;
 }
+.page-image-preview:hover,
 .pixiv-preview:hover {
   box-shadow: 0 0 0 2px #ddcfbf;
 }

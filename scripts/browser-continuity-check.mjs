@@ -63,6 +63,9 @@ async function withProfile(run) {
 async function settings(page) {
   await page.locator('.settings-button').click();
   await page.locator('.policy-links').waitFor();
+  const source = page.locator('.policy-links a[href="https://github.com/TrueFav/TrueFav"]');
+  assert.match(await source.innerText(), /GitHub/);
+  assert.equal(await source.getAttribute('rel'), 'noopener noreferrer');
 }
 
 async function openGuide(page, id) {

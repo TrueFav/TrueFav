@@ -4,7 +4,7 @@ import type { McpState } from '../../lib/mcp-export';
 // 一覧の読み込みに成功した後にだけ、新しい処理を予約する。
 // 定期確認の間隔と、短時間の変更をどうまとめるかは各機能で決める。
 export interface Job {
-  schedule(): void | Promise<void>;
+  schedule(periodic?: boolean): void | Promise<void>;
   intervalMs?: number;
 }
 

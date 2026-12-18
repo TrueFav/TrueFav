@@ -1,7 +1,8 @@
 import type { Bookmark, BookmarkDraft, Favorite } from './types';
-import { normalizeBookmark } from './validation';
+import { normalizeBookmark, normalizeTags } from './validation';
 import { fileLink } from './file-links';
 import { clipPost } from './social';
+import { isNoteUrl } from './note-url';
 
 interface PageMetadata extends BookmarkDraft {
   publicationDates?: string[];
@@ -286,6 +287,9 @@ export function readPageMetadata(
       );
 
     if (nico && /^\/(?:seiga\/im|watch\/(?:sm|so|nm)?)\d+$/.test(page)) {
+      const preview =
+        hostname === 'seiga.nicovideo.jp' && workPage && doc.querySelector('#login_im #illust_area');
+      if (preview) single('#login_im #illust_area .lg_txt_date');
       single(
         '[data-anchor="video-publish-date"],[data-anchor="video-upload-date"],[data-anchor="video-posted-at"],.VideoDescription-publishedAt,.VideoDescriptionHeader-postedAt,.illust_time,#illust_date,.illust_info .date',
       );
@@ -308,11 +312,29 @@ export function readPageMetadata(
 
         const owners = new Map<string, string>();
         const fallback = new Map<string, string>();
+
+        // 未ログインの静画では、作品欄に投稿者名だけがあり、作品一覧へのリンクは
+        // パンくずにある。同じクラスの説明文や、別の人のリンクを投稿者に使わない。
+        if (preview) {
+          const labels = [...preview.querySelectorAll('.lg_txt_illust > strong')].filter(
+            (node) => own(node) && /^投稿者[：:]$/.test(node.previousSibling?.textContent?.trim() ?? ''),
+          );
+          if (labels.length === 1) nicoAuthor ??= byline(labels[0].textContent);
+        }
+
         for (const a of doc.querySelectorAll<HTMLAnchorElement>(
           'a[href*="/user/"],a[href*="ch.nicovideo.jp/"]',
         )) {
           const id = profileId(a.href);
           if (!id || !own(a, true) || a.closest(unrelated)) continue;
+
+          if (preview && a.closest('ul.sg_pankuzu')) {
+            const title = a.textContent?.trim().replace(/\s+/g, ' ');
+            if (nicoAuthor && a.hostname === hostname && title === nicoAuthor.name + ' さんのイラスト')
+              owners.set(id, nicoAuthor.name);
+            continue;
+          }
+          if (preview && a.closest('.lg_txt_illust')) continue;
 
           const marked = a.closest(scoped) || a.querySelector(scoped);
           if (
@@ -447,6 +469,7 @@ export function sitePermission(url: string) {
 
 export async function createBookmark(input: BookmarkDraft, preserveUrl = false): Promise<Bookmark> {
   const data = normalizeBookmark(input);
+  const tags = normalizeTags(input.tags ?? []);
   if (!input.title?.trim()) data.title = fileLink(data.url)?.name ?? data.title;
   if (!preserveUrl) {
     const media = clipPost(data.url);
@@ -461,7 +484,7 @@ export async function createBookmark(input: BookmarkDraft, preserveUrl = false):
     kind: 'bookmark',
     id: await bookmarkId(data.url),
     ...data,
-    tags: [],
+    tags,
     savedAt: now,
     updatedAt: now,
   };
@@ -494,7 +517,7 @@ export function relatedItems(items: Favorite[]): Map<string, Favorite[]> {
 
   // 保存済みのページを先に URL ごとにまとめ、投稿に含まれるリンクから引けるようにする。
   for (const item of items) {
-    if (item.kind === 'bookmark' && !item.deletedAt && !item.trashedAt)
+    if (item.kind === 'bookmark' && !item.deletedAt && !item.trashedAt && !isNoteUrl(item.url))
       add(pages, relationKey(item.url), item);
   }
   if (!pages.size) return links;

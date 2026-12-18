@@ -1,10 +1,145 @@
 /* Web版とホーム画面からの起動 */
+.page-image-editor:not([hidden]) {
+  display: flex;
+  gap: 7px 12px;
+  align-items: center;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.page-image-editor > div:not(:empty) {
+  flex-basis: 100%;
+  min-width: 0;
+}
+.page-image-editor > div:empty,
+.page-image-editor [hidden] {
+  display: none;
+}
+.page-image-auto {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #64584f;
+  font-size: 12px;
+  cursor: pointer;
+}
+.page-image-auto input {
+  margin: 0;
+  width: 16px;
+  height: 16px;
+  accent-color: #a55432;
+}
 .web-app .sidebar-veil {
   display: none;
 }
 .offline-label {
   font-size: 11px;
   color: #925933;
+}
+
+.web-update {
+  position: sticky;
+  top: env(safe-area-inset-top, 0px);
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 12px 24px;
+  background: #fff2e7;
+  color: #75442e;
+  border-bottom: 1px solid #efcfb9;
+}
+.web-update > .icon {
+  color: #a55432;
+  width: 24px;
+  height: 24px;
+}
+.web-update-message {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  align-items: baseline;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.web-update-message strong {
+  font-size: 14px;
+}
+.web-update .button.primary {
+  min-width: 80px;
+  min-height: 40px;
+  background: #9a4c2e;
+  font-size: 14px;
+  font-weight: 600;
+}
+.web-update .button.primary:hover {
+  background: #813e25;
+}
+.web-update .icon-button {
+  min-width: 40px;
+  min-height: 40px;
+  color: inherit;
+}
+.web-update[aria-busy='true'] .button {
+  cursor: progress;
+}
+@media (max-width: 720px) {
+  .web-update {
+    padding: 11px 6px 11px 16px;
+    gap: 6px;
+  }
+  .web-update > .icon {
+    display: none;
+  }
+  .web-update-message {
+    flex: 1;
+    font-size: 12px;
+    line-height: 1.55;
+  }
+  .web-update .button.primary {
+    min-width: 60px;
+    padding: 8px 12px;
+    min-height: 44px;
+  }
+}
+@media (max-width: 359px) {
+  .web-update {
+    padding-inline: 10px 4px;
+    gap: 3px;
+  }
+  .web-update-message strong {
+    font-size: 13px;
+  }
+}
+
+.guide-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  font-size: 13px;
+  color: #8a4b30;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.guide-link .icon {
+  width: 13px;
+  height: 13px;
+}
+
+/* ヒントの余白を使い、低い画面でも同期状態と設定を押し下げない。 */
+.sidebar-bottom:has(.guide-link) {
+  padding-top: 19px;
+}
+.sidebar-tip:has(.guide-link) {
+  padding-block: 10px 4px;
+  margin-bottom: 11px;
+}
+.sidebar-tip .guide-link {
+  display: flex;
+  width: fit-content;
+  font-size: 12px;
+  letter-spacing: normal;
 }
 
 .sharing-guide {

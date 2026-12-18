@@ -65,6 +65,22 @@
   display: flex;
   gap: 8px;
 }
+.tag-input-row .button {
+  flex-shrink: 0;
+}
+.draft-tags .edit-tags,
+.draft-tags .field-hint {
+  margin: 0;
+}
+.draft-tags .edit-tags:empty,
+.draft-tags .tag-suggestions:empty,
+.tag-fields .field-label[hidden] {
+  display: none;
+}
+.draft-tags .tag-pill {
+  min-height: 30px;
+  font-weight: 500;
+}
 .edit-tags {
   display: flex;
   flex-wrap: wrap;
@@ -73,6 +89,8 @@
 }
 .editable-tag {
   display: flex;
+  max-width: 100%;
+  overflow-wrap: anywhere;
   align-items: center;
   gap: 6px;
   font-size: 11px;
@@ -82,6 +100,7 @@
   color: #a07b57;
 }
 .editable-tag .icon {
+  flex-shrink: 0;
   width: 11px;
   height: 11px;
 }

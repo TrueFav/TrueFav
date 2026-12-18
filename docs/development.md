@@ -75,9 +75,13 @@ python3 scripts/make-demo-video.py
 | `npm run check`、`npm test` | 型検査と自動テスト。検索なら `tests/bookmark.test.ts`、翻訳なら `tests/i18n.test.ts` から確認 |
 | `npm run build:web` | 各ブラウザ向け拡張とWeb版を生成 |
 | `npm run check:web`、`npm run check:browsers` | Webの処理と拡張の設定・ファイルを検査。下の実ブラウザ試験も別に行う |
+| `npm run check:page-image` | Web版のPC幅とスマホ幅で、貼り付け時の画像取得、取得拒否時のURL保存、候補の選択・解除、手動添付の優先と自動取得オフを模擬サイトで確認 |
+| `npm run check:page-image-review` | 拡張のテスト用コピーで右クリック操作を模擬し、確認画面でのキャンセル・採用・棄却と再読み込み後の表示を確認 |
 | `npm run prepare:media`、`npm run check:backup` | [大きなJSONLの復元試験](release.md)で破損時の拒否、中断、再試行、再出力の一致を確認 |
 | `npm run prepare:media`、`npm run check:media` | 記事の試験データを用意し、ビルド済みWeb版の画像表示と本文検索を確認 |
 | `npm run check:cloud-files` | ビルド済みWeb版を空のChromeで開き、架空のDrive応答でアップロードと検索情報の再作成を検査する。実アカウントは使わない |
+| `node scripts/browser-drive-reconnect-check.mjs` | ビルド済みWeb版でGoogleの認証画面とDriveの応答を模擬する。ブラウザの時刻を進め、一覧からの再接続、別アカウントの拒否、他タブへの引き継ぎと接続解除、下書きの保持を検査する |
+| `node scripts/browser-web-upgrade-check.mjs 旧版のフォルダー` | 旧版から `web-dist` または `TRUEFAV_WEB_BUILD` で指定した更新候補に切り替え、オフラインでも未送信のメモと接続設定が残ること、回線が戻っても認証が勝手に始まらないことを確認する |
 | `node scripts/browser-drive-pair-check.mjs` | `npm run build:web` の後、PC幅とスマホ幅の独立したブラウザ環境で、同じ模擬Driveを使ってカードが自動表示されるか確認する。手動同期や再読み込みをせずに待つ |
 | `node scripts/browser-drive-pair-check.mjs --concurrent` | 同じリンクの同時初回登録を再現する。画面上は1件でも模擬Drive上のカードJSONが重複すれば終了コード1を返す |
 | `node scripts/browser-drive-pair-check.mjs --recovery` | 通常版を独立した2画面で開く。模擬Driveの保存後に応答が届かなくても自動同期が再開し、同じメモを二度送らず両端末に反映されるか確認する |
@@ -87,8 +91,11 @@ python3 scripts/make-demo-video.py
 | `npm run check:files` | ビルド済みChrome拡張を一時プロファイルに読み込み、通信を遮断してファイルカードを検査する。実サービスを使う試験は[配布前の確認手順](release.md#ファイルカードと原本の確認)で分けて扱う |
 | `node scripts/browser-media-export-check.mjs` | 添付2枚、表紙、画像ごとの共有許可を編集して再読み込みし、JSONとCSVで照合 |
 | `npm run check:welcome`、`npm run check:performance` | ビルド後の初回画面と[大きな一覧の動作](performance.md)を別々に確認 |
+| `npm run check:dialogs` | Web版と拡張の「URLを追加」で、枠をまたぐドラッグ後も入力が残り、背景クリック・Esc・閉じるボタンで閉じることを確認。スマホ幅では背景タップも試す |
 | `npm run check:codex` | MCPのZIPをインストール済みのCodexで検索。準備と[共有範囲の確認](data-review.md)は[配布手順](release.md)を参照 |
 | `npm run build:mcp`、`npm run check:mcp` | MCPのZIPとnpmパッケージの中身、起動と通信を検査 |
+| `npm run check:notes` | URLなしメモの追加、編集、検索、タグ、ゴミ箱からの復元をWeb版と拡張で確認 |
+| `npm run check:mcp-write` | 共有用ファイル・受信箱を隔離し、MCPサーバーへの依頼から確認、反映、一括取消までを検査。`npm run check:mcp-write -- --auto` は自動反映も確認 |
 | `npm run verify` | 書式検査、自動テスト、ビルド、Web・拡張・MCPの検査をまとめて実行 |
 | `python3 scripts/package.py` | 本体ZIP、ソースZIP、単体デモ、SHA-256一覧を生成。`--check` を付けると再検査のみ |
 
@@ -104,12 +111,18 @@ node scripts/browser-bookmark-check.mjs
 node scripts/browser-media-export-check.mjs
 node scripts/browser-author-check.mjs
 node scripts/browser-social-check.mjs
+node scripts/browser-youtube-channel-check.mjs
+node scripts/browser-public-posts-check.mjs
+node scripts/browser-social-reload-check.mjs
 node scripts/browser-link-check.mjs
 node scripts/browser-sync-check.mjs
 node scripts/browser-recovery-check.mjs
 node scripts/browser-mcp-check.mjs
 ```
 
+- `browser-youtube-channel-check.mjs` は拡張の一時コピーで右クリックの通知を模擬します。即時保存の設定でも、投稿者を確認するまでカードを作らないこと、Shortsでキャンセルしてもリンクを保つこと、ライブで候補を変更すると再確認が必要になることを調べます。架空のShortsでは、手動保存したカードに投稿者と高評価がまとまることも確認します。実サイトのメニュー表示は別に確認します。
+- `browser-public-posts-check.mjs` は外部通信を止めて、架空のBluesky・Misskey・Mastodon・TikTokの投稿で保存を試します。公開APIに送る情報、本文、投稿者リンク、再読み込み後の枚数を確認します。Blueskyでは投稿者と投稿の表示制限を別々に試します。Mastodonは個別投稿での「いいね」と「投稿を保存」が同じカードに残ること、TikTokは日本語の操作名が切り替わるとセーブされることも確認します。
+- `browser-social-reload-check.mjs` は一時コピーを2回読み込み直し、オンにした連携だけが復元されることと、開いているタブで保存確認が重複しないことを調べます。
 - 最初の `browser-check.mjs` はChrome用の認証設定も照合します。Edge・Braveでは `TRUEFAV_CHROME` を各実行ファイル、`TRUEFAV_BUILD` を `dist-chromium` に変え、ブックマーク、投稿者、SNS、リンク確認、同期の5本を実行します。
 - FirefoxのWeb版と一時読み込み拡張は `node scripts/browser-firefox-check.mjs` で検査します。標準のインストール先と異なる場合は `TRUEFAV_FIREFOX` に実行ファイルを指定します。
 - 配布用ZIPの復元試験は `node scripts/browser-continuity-check.mjs "現行版の展開先" "旧版の展開先"` を実行します。旧版は省略できます。[配布前の確認と復元試験](release.md)に手順をまとめています。

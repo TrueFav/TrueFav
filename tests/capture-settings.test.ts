@@ -79,7 +79,7 @@ test('X bookmarks keep the original save time and edits across repeated captures
   }
 });
 
-test('YouTube can record only Watch Later even if playlist capture is disabled', async () => {
+function youtubePage(enabled = (_key: string) => true) {
   const url = captureOrigins.youtube + '/watch?v=demo1234567';
   const win = new Window({ url });
   const doc = win.document as unknown as Document;
@@ -93,8 +93,9 @@ test('YouTube can record only Watch Later even if playlist capture is disabled',
   } as unknown as Document;
   const actions: string[] = [];
   const stop = startSocialCapture(stub, {
-    enabled: (key) => key === 'later',
+    enabled,
     async save(link, key) {
+      assert.equal(link, url);
       actions.push(key);
       return createBookmark({ url: link, title: '', text: '' });
     },
@@ -103,12 +104,28 @@ test('YouTube can record only Watch Later even if playlist capture is disabled',
       throw error;
     },
   });
+  return {
+    url,
+    doc,
+    actions,
+    click: (target: Element) => click({ isTrusted: true, button: 0, target }),
+    navigate: () => win.happyDOM.setURL(captureOrigins.youtube + '/watch?v=other123456'),
+    async close() {
+      stop();
+      await win.happyDOM.close();
+    },
+  };
+}
+
+test('YouTube can record only Watch Later even if playlist capture is disabled', async () => {
+  const { doc, url, click, actions, close } = youtubePage((key) => key === 'later');
   try {
     doc.body.innerHTML =
       '<ytd-watch-metadata><button aria-label="高評価" aria-pressed="false"></button><button aria-label="保存"></button></ytd-watch-metadata>' +
-      '<ytd-add-to-playlist-renderer><button role="checkbox" aria-checked="false">音楽</button><button role="checkbox" aria-checked="false">後で見る</button></ytd-add-to-playlist-renderer>';
-    for (const target of doc.querySelectorAll('button')) {
-      click({ isTrusted: true, button: 0, target });
+      '<ytd-add-to-playlist-renderer><button role="checkbox" aria-checked="false">音楽</button>' +
+      '<ytd-playlist-add-to-option-renderer><tp-yt-paper-checkbox role="checkbox" aria-checked="false">後で見る</tp-yt-paper-checkbox></ytd-playlist-add-to-option-renderer></ytd-add-to-playlist-renderer>';
+    for (const target of doc.querySelectorAll('button,tp-yt-paper-checkbox')) {
+      click(target);
       if (target.hasAttribute('aria-checked')) target.setAttribute('aria-checked', 'true');
       if (target.hasAttribute('aria-pressed')) target.setAttribute('aria-pressed', 'true');
     }
@@ -120,7 +137,162 @@ test('YouTube can record only Watch Later even if playlist capture is disabled',
       'ニコニコ動画 · マイリスト・あとで見る',
     );
   } finally {
-    stop();
-    await win.happyDOM.close();
+    await close();
+  }
+});
+
+// 新しい保存先のメニューは、チェックボックスの代わりに項目名の末尾で状態を伝える。
+function playlistMenu(enabled?: (key: string) => boolean) {
+  const page = youtubePage(enabled);
+  page.doc.body.innerHTML = `
+    <ytd-watch-metadata>
+      <button id="more" aria-label="その他の操作"></button>
+      <button id="save" aria-label="再生リストに保存" aria-pressed="false"></button>
+    </ytd-watch-metadata>
+    <yt-sheet-view-model><div role="menuitem" id="save-in-menu">保存</div></yt-sheet-view-model>
+    <div role="group" aria-label="動画の保存先...">
+      <h2>保存先...</h2>
+      <div role="menu">
+        <div id="later" role="menuitem" aria-label="Watch later, 非公開, 選択されていません"><span>後で見る</span></div>
+        <yt-list-item-view-model><div id="list" role="menuitem" aria-label="工作, 限定公開, 選択されていません"><span>工作</span></div></yt-list-item-view-model>
+        <div id="existing" role="menuitem" aria-label="既存, 公開, 選択されています"></div>
+      </div>
+      <button>新しい再生リストを作成</button>
+    </div>`;
+  const find = (selector: string) => page.doc.querySelector(selector)!;
+  return { ...page, find, press: (selector: string) => page.click(find(selector)) };
+}
+
+const settle = () => new Promise((resolve) => setTimeout(resolve, 850));
+
+test('YouTube reads the menu item state and distinguishes Watch later in a Japanese menu', async () => {
+  const { press, find, actions, close } = playlistMenu();
+  try {
+    press('#save');
+    press('#later span');
+    find('#later').setAttribute('aria-label', 'Watch later, 非公開, 選択されています');
+    press('#list span');
+    await Promise.resolve();
+    find('#list').setAttribute('aria-label', '工作, 限定公開, 選択されています');
+    await settle();
+    assert.deepEqual(actions, ['later', 'bookmark']);
+  } finally {
+    await close();
+  }
+});
+
+test('YouTube follows a replacement in the save menu opened via more actions', async () => {
+  const { press, find, actions, close } = playlistMenu();
+  try {
+    press('#more');
+    press('#save-in-menu');
+    press('#list span');
+    find('#list').outerHTML = '<div role="menuitem" aria-label="工作, 限定公開, 選択されています"></div>';
+    await settle();
+    assert.deepEqual(actions, ['bookmark']);
+  } finally {
+    await close();
+  }
+});
+
+test('YouTube ignores opening, removal, an unrelated toast and a rolled-back selection', async () => {
+  const { doc, press, find, actions, close } = playlistMenu();
+  try {
+    press('#save');
+    find('#save').setAttribute('aria-pressed', 'true');
+    press('#existing');
+    find('#existing').setAttribute('aria-label', '既存, 公開, 選択されていません');
+    press('#list');
+    find('#list').setAttribute('aria-label', '工作, 限定公開, 選択されています');
+    await Promise.resolve();
+    find('#list').setAttribute('aria-label', '工作, 限定公開, 選択されていません');
+    doc.body.insertAdjacentHTML('beforeend', '<div role="status">「別のリスト」に保存しました</div>');
+    await settle();
+    assert.deepEqual(actions, []);
+  } finally {
+    await close();
+  }
+});
+
+test('YouTube accepts a fresh success message after the menu closes, even with only Watch Later enabled', async () => {
+  const { doc, press, find, actions, close } = playlistMenu((key) => key === 'later');
+  try {
+    press('#save');
+    press('#later');
+    find('[role="group"]').remove();
+    doc.body.insertAdjacentHTML(
+      'beforeend',
+      '<ytd-notification-action-renderer>「後で見る」に保存しました</ytd-notification-action-renderer>',
+    );
+    await settle();
+    assert.deepEqual(actions, ['later']);
+  } finally {
+    await close();
+  }
+});
+
+test('YouTube requires a matching video and ignores selection after navigating away', async () => {
+  const { press, find, actions, navigate, close } = playlistMenu();
+  try {
+    press('#later');
+    find('#later').setAttribute('aria-label', 'Watch later, 非公開, 選択されています');
+    press('#save');
+    press('#list');
+    find('#list').setAttribute('aria-label', '工作, 限定公開, 選択されています');
+    await Promise.resolve();
+    navigate();
+    await settle();
+    assert.deepEqual(actions, []);
+  } finally {
+    await close();
+  }
+});
+
+test('YouTube checks a direct Watch Later action belongs to this player, not a related video', async () => {
+  const { doc, press, actions, close } = playlistMenu();
+  try {
+    doc.body.insertAdjacentHTML(
+      'beforeend',
+      `
+      <ytd-compact-video-renderer><button id="related" aria-label="その他の操作"></button></ytd-compact-video-renderer>
+      <div role="menu"><div id="direct" role="menuitem">後で見るに保存</div></div>`,
+    );
+    press('#related');
+    press('#direct');
+    doc.body.insertAdjacentHTML('beforeend', '<div role="status">後で見るに保存しました</div>');
+    await settle();
+    assert.deepEqual(actions, []);
+
+    press('#more');
+    press('#direct');
+    doc.body.insertAdjacentHTML('beforeend', '<div role="status">Saved to Watch later 2</div>');
+    await settle();
+    assert.deepEqual(actions, []);
+    doc.body.insertAdjacentHTML(
+      'beforeend',
+      '<div role="status">Saved to Watch later<button>Undo</button></div>',
+    );
+    await settle();
+    assert.deepEqual(actions, ['later']);
+  } finally {
+    await close();
+  }
+});
+
+test('YouTube observes aria-selected, honors a disabled action and ignores a similar list name', async () => {
+  const { press, find, actions, close } = playlistMenu((key) => key === 'bookmark');
+  try {
+    press('#save');
+    press('#later');
+    find('#later').setAttribute('aria-label', 'Watch later, 非公開, 選択されています');
+    find('#list').outerHTML =
+      '<div id="similar" role="option" aria-label="Watch later 2" aria-selected="false"></div>';
+    press('#similar');
+    await Promise.resolve();
+    find('#similar').setAttribute('aria-selected', 'true');
+    await settle();
+    assert.deepEqual(actions, ['bookmark']);
+  } finally {
+    await close();
   }
 });

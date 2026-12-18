@@ -246,7 +246,11 @@ async function testLibrary(root) {
   await until(hasMemo);
   await evaluate('document.querySelector("dialog")?.close()');
   await click('.settings-button');
-  assert.equal(await evaluate('document.querySelectorAll(".policy-links a").length'), 3);
+  assert.equal(await evaluate('document.querySelectorAll(".policy-links a").length'), 4);
+  assert.equal(
+    await evaluate('!!' + node('.policy-links a[href="https://github.com/TrueFav/TrueFav"]')),
+    true,
+  );
   await click('#settings-tab-social');
   await until(node('#settings-panel[aria-labelledby="settings-tab-social"]'));
   await click('#settings-tab-storage');

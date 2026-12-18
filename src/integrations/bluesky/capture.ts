@@ -9,29 +9,38 @@ function blueskyUrl(item: Element) {
   const id = item.getAttribute('data-testid') ?? '';
   const handle = id.replace(/^(feedItem|postThreadItem)-by-/, '').toLowerCase();
 
-  // カード全体に href がない場合は、日時部分にある固定リンクを探す。
-  // 日付には aria-label しか付かないことがある。
-  const anchor = item.matches('a[href]')
-    ? item
-    : Array.from(item.querySelectorAll('a[href*="/post/"]:is([aria-label],[title])')).find(
-        (a) => a.closest(blueskyItem) === item && !a.closest(blueskyContent),
-      );
-  const href = anchor?.getAttribute('href');
+  // 展開された投稿だけは自身へのリンクがない。返信やフィードにページURLを代用しない。
+  const expanded = id.startsWith('postThreadItem-by-') && !item.matches('[role="link"],a[href]');
+  const page = expanded ? socialLink(socialOrigins.bluesky, doc.location.href) : undefined;
+  const anchors = item.matches('a[href]')
+    ? [item]
+    : item.querySelectorAll('a[href*="/post/"]:is([aria-label],[title])');
 
-  let link: string | undefined;
-  if (href) {
+  let url: string | undefined;
+  for (const anchor of anchors) {
+    if (anchor.closest(blueskyItem) !== item || anchor.closest(blueskyContent)) continue;
+    const href = anchor.getAttribute('href')?.trim();
+    if (!href) return;
+    let link: URL;
     try {
-      link = new URL(href, doc.location.href).href;
+      link = new URL(href, doc.location.href);
     } catch {
       return;
     }
-  } else if (id.startsWith('postThreadItem-by-') && !item.matches('[role="link"]')) {
-    // 展開された投稿だけは自身へのリンクがない。
-    link = doc.location.href;
-  }
-  if (!link) return;
 
-  const url = socialLink(socialOrigins.bluesky, link);
+    // 日時の固定リンクと同様に、反応の一覧にも aria-label がある。
+    // 画面遷移中に別の投稿を保存しないよう、一覧が指す投稿もすべて照合する。
+    let candidate = socialLink(socialOrigins.bluesky, link.href);
+    if (!candidate && page) {
+      link.pathname = link.pathname.replace(/\/(?:reposted-by|quotes|liked-by)\/?$/, '');
+      if (socialLink(socialOrigins.bluesky, link.href) !== page) return;
+      candidate = page;
+    }
+    if (!candidate || (url && url !== candidate)) return;
+    url = candidate;
+  }
+
+  url ??= page;
   const actor = url?.split('/')[4];
   if (actor === handle || actor?.startsWith('did:')) return url;
 }
@@ -54,8 +63,10 @@ function blueskyState(button: Element, action: SocialAction) {
 
 function blueskyTarget(target: Element): SocialIntent | undefined {
   const button = target.closest('[data-testid="likeBtn"],[data-testid="postBookmarkBtn"]');
-  const item = button?.closest(blueskyItem);
-  if (!button || !item) return;
+  if (!button) return;
+  const owner = () => !button.closest('[data-testid="quotePost"]') && button.closest(blueskyItem);
+  const item = owner();
+  if (!item) return;
 
   const action = button.getAttribute('data-testid') === 'likeBtn' ? 'like' : 'bookmark';
   const url = blueskyUrl(item);
@@ -66,7 +77,7 @@ function blueskyTarget(target: Element): SocialIntent | undefined {
     action,
     element: button,
     active: () => blueskyState(button, action) === true,
-    current: () => button.closest(blueskyItem) === item && blueskyUrl(item) === url,
+    current: () => owner() === item && blueskyUrl(item) === url,
   };
 }
 

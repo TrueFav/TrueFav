@@ -104,6 +104,19 @@ const notices = await Promise.all(
   }),
 );
 
+// ts-webp 0.1.7 は npm 配布物に MIT の本文を含まないため、同じ MIT 原文に作者を明記する。
+const codec = JSON.parse(await readFile('node_modules/@stacksjs/ts-webp/package.json', 'utf8'));
+if (codec.version !== '0.1.7' || codec.license !== 'MIT' || !codec.author.startsWith('Chris Breuer'))
+  throw new Error('Review the ts-webp license before packaging.');
+const [mit] = (await readFile('LICENSE.txt', 'utf8')).split(/\r?\n----\r?\n/);
+notices.push(
+  `${codec.name} ${codec.version} (https://github.com/stacksjs/ts-webp)\n` +
+    '='.repeat(60) +
+    '\n' +
+    mit.trimEnd().replace(/^Copyright .*$/m, 'Copyright (c) Chris Breuer and ts-webp contributors') +
+    '\n',
+);
+
 await writeFile('dist/THIRD_PARTY_LICENSES.txt', notices.join('\n\n'));
 console.log(`TrueFav extension ID: ${extensionId}`);
 console.log(

@@ -21,6 +21,9 @@ function trueFavJson(text: string) {
     return false;
   }
   if (!data || typeof data !== 'object' || Array.isArray(data)) return false;
+  // 受信ファイルは改名やコピーをしても、承認前の依頼やメモを含んでいる。
+  if (data.format === 'truefav-inbox' && data.version === 1)
+    return typeof data.key === 'string' && typeof data.tag === 'string';
   if (data.app === 'TrueFav' && data.version === 1)
     return data.format === 'library' || Array.isArray(data.posts);
 

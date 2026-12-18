@@ -4,9 +4,9 @@ import type { Job } from './contract';
 export function createJobs(jobs: Job[], onError: () => void) {
   const timers: ReturnType<typeof setInterval>[] = [];
 
-  async function schedule(job: Job) {
+  async function schedule(job: Job, periodic = false) {
     try {
-      await job.schedule();
+      await job.schedule(periodic);
     } catch {
       onError();
     }
@@ -20,7 +20,7 @@ export function createJobs(jobs: Job[], onError: () => void) {
       if (timers.length) return;
       for (const job of jobs) {
         if (job.intervalMs && job.intervalMs > 0)
-          timers.push(setInterval(() => void schedule(job), job.intervalMs));
+          timers.push(setInterval(() => void schedule(job, true), job.intervalMs));
       }
     },
     stop() {

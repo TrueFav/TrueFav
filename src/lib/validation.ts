@@ -3,11 +3,14 @@ import { uiText } from './i18n';
 import { publicationDate } from './publication';
 export { publicationDate } from './publication';
 import type { BookmarkDraft, Favorite, CapturedPost, MediaItem, TextLink } from './types';
-import { mediaPost, readSavedSocial } from './social';
+import { mediaPost, readSavedSocial, youtubeVideoId } from './social';
+import { youtubeChannelUrl } from './youtube';
 import { normalizePixivWork } from './pixiv';
 import { normalizeInstagram } from './instagram';
 import { normalizeAttachments, validateAvatarImage } from './attachments';
 import { fileLink } from './file-links';
+import { normalizePageImage } from './page-image';
+import { isNoteUrl, noteHost } from './note-url';
 
 const record = (v: unknown): Record<string, unknown> => {
   if (!v || typeof v !== 'object' || Array.isArray(v))
@@ -28,6 +31,7 @@ export function safeUrl(v: unknown, httpsOnly = false): string {
   if (typeof v !== 'string' || v.length > 8192) return '';
   try {
     const u = new URL(v);
+    if (u.hostname.replace(/\.$/, '') === noteHost) return '';
     return (u.protocol === 'https:' || (!httpsOnly && u.protocol === 'http:')) && !u.username && !u.password
       ? u.href
       : '';
@@ -138,10 +142,33 @@ export function normalizeMemo(value: unknown): string | undefined {
   return str(value, 100000).trim() || undefined;
 }
 
+// 本文は通常のメモと同じ共有設定・競合判定の対象。タイトルや概要には複製しない。
+export function normalizeNoteFields(input: { title?: unknown; memo?: unknown }) {
+  const memo = normalizeMemo(input.memo);
+  if (!memo) throw new UserError(uiText('メモの本文を入力してください。', 'Enter the note text.'));
+  return { title: str(input.title, 2048).trim() || uiText('メモ', 'My note'), text: '', memo };
+}
+
 export function normalizeAuthorName(value: unknown): string {
   if (typeof value !== 'string' || /[\u0000-\u001f]/.test(value))
     throw new UserError(uiText('投稿者名の形式が正しくありません。', 'Invalid author name.'));
   return str(value, 300).trim();
+}
+
+export function normalizeYoutubeChannel(url: string, value: unknown) {
+  if (value === undefined) return;
+  if (youtubeVideoId(url)) {
+    // 未設定と解除済みの違いを復元・同期後も残す。
+    if (value === '') return '';
+    const channel = youtubeChannelUrl(value);
+    if (channel) return channel;
+  }
+  throw new UserError(
+    uiText(
+      'YouTubeのチャンネルURLまたは@ハンドルを確認してください。',
+      'Check the YouTube channel URL or @handle.',
+    ),
+  );
 }
 
 // 過去のカードの HTTPS URL か、自分で選んだ画像から作った WebP のどちらかを保存する。
@@ -244,16 +271,19 @@ export function normalizeBookmark(input: unknown): BookmarkDraft {
 
   const postedAt = publicationDate(v.postedAt);
   const file = localFileInfo(url, v.file);
+  const pageImage = v.deletedAt || file ? undefined : normalizePageImage(url, v.pageImage);
   const fileCloudUrl = normalizeFileCloudUrl(file, v.fileCloudUrl);
   const pixiv = normalizePixivWork(url, v.pixiv);
   const instagram = normalizeInstagram(url, v.instagram);
   const nicoTags = normalizeNicoTags(url, v.nicoTags);
   const nicoAuthor = normalizeNicoAuthor(url, v.nicoAuthor);
+  const youtubeChannel = v.deletedAt ? undefined : normalizeYoutubeChannel(url, v.youtubeChannel);
   const memo = normalizeMemo(v.memo);
 
   return {
     url,
     title: str(v.title, 2048).trim() || file?.name || pixiv?.title || new URL(url).hostname,
+    ...(pageImage !== undefined && { pageImage }),
     ...(file && { file }),
     ...(fileCloudUrl && { fileCloudUrl }),
     text: str(v.text, 100000).trim(),
@@ -264,6 +294,7 @@ export function normalizeBookmark(input: unknown): BookmarkDraft {
     ...(nicoAuthor && { nicoAuthor }),
     ...(nicoTags ? { nicoTags } : {}),
     ...(instagram ? { instagram } : {}),
+    ...(youtubeChannel !== undefined && { youtubeChannel }),
   };
 }
 
@@ -315,8 +346,20 @@ export function normalizePost(input: unknown): Favorite {
       throw new UserError(
         uiText('ブックマークの内容を確認できませんでした。', 'Couldn’t verify the bookmark.'),
       );
+    // 内部キーを受け取れるのは保存したカードを復元するときだけ。
+    if (typeof v.url === 'string' && isNoteUrl(v.url)) {
+      return {
+        kind: 'bookmark',
+        id,
+        url: v.url,
+        ...normalizeNoteFields(v),
+        tags: normalizeTags(v.tags ?? []),
+        ...dates,
+      };
+    }
     const page = normalizeBookmark(input);
     const social = readSavedSocial(page.url, v.social);
+    if (social) delete page.pageImage;
 
     return {
       kind: 'bookmark',

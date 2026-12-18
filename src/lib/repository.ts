@@ -15,19 +15,23 @@ import type {
   Settings,
 } from './types';
 import { bookmarkId, createBookmark } from './bookmark';
+import { createNote, isNoteUrl, type NoteInput } from './note';
 import { prepareArticle, type ArticleBody, type ArticleIndex, type PreparedArticle } from './article-search';
 import type { ArticleText } from './article';
 import { DEFAULT_SETTINGS } from './types';
 import { isManualOnlyUrl, withDomainTag } from './domain-tags';
 import { isFileService } from './file-links';
+import { normalizePageImage } from './page-image';
 import {
   actionSettingsKey,
   captureActions,
   type CaptureService,
   mediaPost,
+  pixivArtworkId,
   socialLink,
   socialOrigins,
   socialSource,
+  youtubeVideoId,
   type SocialAction,
   type SocialSource,
 } from './social';
@@ -40,9 +44,11 @@ import {
   normalizeCapture,
   normalizeFileCloudUrl,
   normalizeMemo,
+  normalizeNoteFields,
   normalizeNicoAuthor,
   normalizePost,
   normalizeTags,
+  normalizeYoutubeChannel,
   publicationDate,
 } from './validation';
 import { editPostText } from './text-links';
@@ -62,6 +68,10 @@ import {
   putFileCache,
 } from './local-file-index';
 import { backupState } from './auto-backup';
+import type { ExportRecord } from './mcp-export';
+import type { RemotePublisher } from './mcp-remote';
+import { matchesMcpTag, matchesRemoteCard } from './mcp-scope';
+import { parseMcpRequest, type McpRequest, type WriteOp } from './mcp-request';
 
 // posts はカード、pending は同期待ちの版、meta は記事本文や端末ごとの設定を持つ。
 // 変更通知は同じ画面の購読者と、別タブの購読者にそれぞれ一度だけ届ける。
@@ -134,7 +144,11 @@ function db() {
 const nextDate = (previous?: string) =>
   new Date(Math.max(Date.now(), previous ? Date.parse(previous) + 1 : 0)).toISOString();
 
-interface MemoBase {
+// 旧版では未指定、利用者が外したときは空文字になる欄をメモとは独立して比較する。
+const bookmarkChoices = ['youtubeChannel', 'pageImage'] as const;
+type BookmarkChoice = (typeof bookmarkChoices)[number];
+
+interface MemoBase extends Pick<Bookmark, BookmarkChoice> {
   memo: string;
   updatedAt: string;
 }
@@ -147,7 +161,11 @@ interface PendingChange {
 }
 
 function memoBase(item: Favorite): MemoBase {
-  return { memo: item.memo ?? '', updatedAt: item.updatedAt };
+  const base: MemoBase = { memo: item.memo ?? '', updatedAt: item.updatedAt };
+  if (item.kind === 'bookmark') {
+    for (const field of bookmarkChoices) if (item[field] !== undefined) base[field] = item[field];
+  }
+  return base;
 }
 
 // 送信前に何度編集しても、比較するのは最初の編集前のメモ。比較元は端末内にだけ残す。
@@ -189,8 +207,9 @@ const localFileUrl = 'https://files.truefav.invalid/';
 
 // 初回出力前の空ファイルは内容で判別できない。同名の別ファイルは許可する。
 export async function isAutomaticOutput(handle: FileSystemFileHandle) {
-  const target = await getMeta<{ handle: FileSystemFileHandle }>('truefav-mcp-export');
+  const target = await getMeta<ExportRecord>('truefav-mcp-export');
   if (target?.handle && (await handle.isSameEntry(target.handle))) return true;
+  if (target?.inbox && (await handle.isSameEntry(target.inbox.handle))) return true;
   if (!/^truefav-[a-f0-9-]{36}\.jsonl$/i.test(handle.name)) return false;
 
   const { folder, mirrors } = await backupState();
@@ -518,7 +537,12 @@ export async function readBackupBatch(after?: string, projection?: BackupProject
 
   const entries = await Promise.all(
     selected.map(async (post) => {
-      if (post.kind !== 'bookmark' || post.url.startsWith(localFileUrl) || projection?.articles === false)
+      if (
+        post.kind !== 'bookmark' ||
+        post.url.startsWith(localFileUrl) ||
+        isNoteUrl(post.url) ||
+        projection?.articles === false
+      )
         return { post };
       const [version, index, body]: [ArticleVersion?, ArticleIndex?, ArticleBody?] = await Promise.all([
         request(store.get(versionPrefix + post.id)),
@@ -533,7 +557,12 @@ export async function readBackupBatch(after?: string, projection?: BackupProject
 }
 
 export function supportsArticle(page: Favorite): page is Bookmark {
-  return page.kind === 'bookmark' && !page.url.startsWith(localFileUrl) && !isSocialBookmark(page);
+  return (
+    page.kind === 'bookmark' &&
+    !page.url.startsWith(localFileUrl) &&
+    !isNoteUrl(page.url) &&
+    !isSocialBookmark(page)
+  );
 }
 
 export type RestoreEntry = {
@@ -606,6 +635,7 @@ export async function commitArticleSync(
     current?.digest !== before?.digest ||
     page?.kind !== 'bookmark' ||
     page.url.startsWith(localFileUrl) ||
+    isNoteUrl(page.url) ||
     (page.deletedAt && next.digest)
   ) {
     return false;
@@ -750,6 +780,44 @@ export async function clearArticleIndex(): Promise<void> {
   notify();
 }
 
+async function savedBookmarks(urls: string[]) {
+  const keys = [...new Set(urls)].filter((url) => !isNoteUrl(url));
+  const ids = await Promise.all(keys.map(bookmarkId));
+  const posts = (await db()).transaction('posts').objectStore('posts');
+  const rows = await Promise.all(ids.map((id) => request<Favorite | undefined>(posts.get(id))));
+  return rows.filter(
+    (p, i): p is Bookmark => p?.kind === 'bookmark' && p.url === keys[i] && !p.deletedAt && !p.trashedAt,
+  );
+}
+
+// URLごとに別のIDがある。開いているURL、標準URL、Shortsとライブの順で照合する。
+// 一覧や添付画像を毎回読み込まず、候補のハッシュは書き込み開始前に計算する。
+async function youtubeKeys(page: Bookmark, pageUrl?: string) {
+  const origin = socialOrigins.youtube;
+  if (!page.url.startsWith(origin + '/watch?') || socialLink(origin, page.url) !== page.url) return;
+  const id = new URL(page.url).searchParams.get('v');
+  const urls = new Set<string>();
+  if (pageUrl && socialLink(origin, pageUrl) === page.url) urls.add(pageUrl);
+  urls.add(page.url);
+  urls.add(origin + '/shorts/' + id);
+  urls.add(origin + '/live/' + id);
+  return Promise.all([...urls].map((url) => (url === page.url ? page.id : bookmarkId(url))));
+}
+
+async function youtubeBookmark(store: IDBObjectStore, keys: string[], canonicalId: string) {
+  const cards = await Promise.all(keys.map((id) => request<Bookmark | undefined>(store.get(id))));
+  // ほかの形式でゴミ箱にある場合も、新規カードで復活させない。
+  return (
+    cards.find((p) => p && !p.deletedAt && !p.trashedAt) ??
+    cards.find((p) => p?.trashedAt) ??
+    cards.find((p) => p?.id === canonicalId)
+  );
+}
+
+export async function reviewYoutubeChannel(video: BookmarkDraft, pageUrl: string) {
+  return saveBookmark(video, 'youtube-channel', undefined, undefined, { network: 'youtube', pageUrl });
+}
+
 // 再訪時は既存カードの不足分だけを補う。対象URLが複数あってもタブの読み取りは一度。
 // その間にカードが変わっていないか、同期に回す直前に確認する。
 async function fillSavedDetails<T>(
@@ -761,22 +829,14 @@ async function fillSavedDetails<T>(
 ) {
   if (signal?.aborted) return;
 
-  const keys = [...new Set(urls)];
-  const ids = await Promise.all(keys.map(bookmarkId));
-  const d = await db();
-  const posts = d.transaction('posts').objectStore('posts');
-  const rows = await Promise.all(ids.map((id) => request<Favorite | undefined>(posts.get(id))));
-  const targets = rows.filter(
-    (p, i): p is Bookmark =>
-      p?.kind === 'bookmark' && p.url === keys[i] && !p.deletedAt && !p.trashedAt && needs(p),
-  );
+  const targets = (await savedBookmarks(urls)).filter(needs);
   if (!targets.length || signal?.aborted) return;
 
   // 補完するカードがあるときだけ、開いているページから情報を取得する。
   const value = await read();
   if (value === undefined || signal?.aborted) return;
 
-  const tx = d.transaction(['posts', 'pending'], 'readwrite');
+  const tx = (await db()).transaction(['posts', 'pending'], 'readwrite');
   const store = tx.objectStore('posts');
   let changed = false;
 
@@ -804,6 +864,10 @@ async function fillSavedDetails<T>(
   if (changed) notify();
 }
 
+function canRefreshPixivPreview(page: Bookmark) {
+  return !page.attachments && !page.pixiv?.coverCleared && !!pixivArtworkId(page.url);
+}
+
 export async function fillSavedPixiv(
   url: string,
   read: (canonical: string) => Promise<PixivWork | undefined>,
@@ -815,10 +879,17 @@ export async function fillSavedPixiv(
   return fillSavedDetails(
     [url, canonical],
     (page) =>
+      canRefreshPixivPreview(page) ||
       !(page.pixiv?.title && page.pixiv.tags?.length && (page.pixiv.authorId || page.authorOverride === '')),
     async () => normalizePixivWork(canonical, await read(canonical)),
     (page, work) => {
-      const merged = normalizePixivWork(page.url, { ...work, ...page.pixiv });
+      // 作品情報は不足分だけを補う。プレビューは同じ作品の新しいURLがあれば更新する。
+      const merged = normalizePixivWork(page.url, {
+        ...work,
+        ...page.pixiv,
+        previewUrl: (canRefreshPixivPreview(page) && work.previewUrl) || page.pixiv?.previewUrl,
+        coverCleared: page.pixiv?.coverCleared,
+      });
       if (merged && page.pixiv?.author && !page.pixiv.authorId && page.pixiv.author !== work.author)
         delete merged.authorId;
       if (JSON.stringify(page.pixiv) === JSON.stringify(merged)) return;
@@ -896,7 +967,7 @@ export function fillSavedPublication(
   );
 }
 
-type BookmarkMode = 'capture' | 'new' | 'edit' | 'append-description';
+type BookmarkMode = 'capture' | 'new' | 'edit' | 'append-description' | 'youtube-channel';
 
 export class MemoConflictError extends UserError {
   readonly currentMemo: string;
@@ -928,10 +999,11 @@ function memoForEdit(current: string | undefined, input: string | undefined, bas
 
 // 作品情報を再取得できなかった場合は、前回の作者や作品タグを残す。
 function mergeWorkDetails(page: Bookmark, old: Bookmark, input: BookmarkDraft, editing: boolean) {
-  if (old.pixiv) {
+  if (old.pixiv || page.pixiv?.previewUrl) {
     const merged = { ...old.pixiv, ...page.pixiv };
+    if (editing || !canRefreshPixivPreview(old)) merged.previewUrl = old.pixiv?.previewUrl;
     // 作者名が変わったときに、前の作者のIDを使い回さない。
-    if (!page.pixiv?.authorId && old.pixiv.author !== merged.author) delete merged.authorId;
+    if (!page.pixiv?.authorId && old.pixiv?.author !== merged.author) delete merged.authorId;
     page.pixiv = normalizePixivWork(page.url, merged);
   }
 
@@ -959,6 +1031,29 @@ function mergePublicationDate(page: Bookmark, old: Bookmark, input: BookmarkDraf
   }
 }
 
+// 表紙の指定を外したときと、最後の添付を消したときは自動補完を止める。
+function rememberCoverChoice(item: Favorite, previous?: Attachments) {
+  if (item.kind !== 'bookmark') return;
+  const cleared = previous && (!item.attachments || previous.cover !== undefined);
+  if (!pixivArtworkId(item.url)) {
+    if (
+      cleared &&
+      item.attachments?.cover === undefined &&
+      !item.social &&
+      !item.file &&
+      normalizePageImage(item.url, '') === ''
+    )
+      item.pageImage = '';
+    return;
+  }
+  if (item.attachments?.cover !== undefined) {
+    if (item.pixiv?.coverCleared)
+      item.pixiv = normalizePixivWork(item.url, { ...item.pixiv, coverCleared: undefined });
+  } else if (cleared) {
+    item.pixiv = { ...item.pixiv, coverCleared: true };
+  }
+}
+
 function mergeBookmark(page: Bookmark, old: Bookmark, input: BookmarkDraft, mode: BookmarkMode) {
   const editing = mode === 'edit';
 
@@ -973,11 +1068,18 @@ function mergeBookmark(page: Bookmark, old: Bookmark, input: BookmarkDraft, mode
 
   if (old.attachments && (!editing || input.attachments === undefined)) page.attachments = old.attachments;
   if (old.social) page.social = old.social;
+  // 再取得した候補で利用者が選んだ画像や「画像なし」の指定を置き換えない。
+  if (old.url === page.url && old.pageImage !== undefined && (!editing || page.pageImage === undefined))
+    page.pageImage = old.pageImage;
   if (old.authorOverride !== undefined && (!editing || input.authorOverride === undefined)) {
     page.authorOverride = old.authorOverride;
   }
   if (old.avatarOverride && (!editing || input.avatarOverride === undefined)) {
     page.avatarOverride = old.avatarOverride;
+  }
+  if (!editing || input.youtubeChannel === undefined) {
+    if (old.youtubeChannel !== undefined) page.youtubeChannel = old.youtubeChannel;
+    else delete page.youtubeChannel;
   }
 
   if (old.textEdited || (editing && page.text !== old.text && isSocialBookmark(old))) page.textEdited = true;
@@ -985,7 +1087,12 @@ function mergeBookmark(page: Bookmark, old: Bookmark, input: BookmarkDraft, mode
 
   mergeWorkDetails(page, old, input, editing);
   mergePublicationDate(page, old, input, editing);
-  if (editing) return;
+  if (editing) {
+    // 最後の添付を外したうえでページ画像を選び直した場合は、新しい指定を残す。
+    if (input.attachments !== undefined && (page.attachments || !input.pageImage || !page.pageImage))
+      rememberCoverChoice(page, old.attachments);
+    return;
+  }
 
   // 自動取得で補えるのは初期タイトルと空欄。入力済みの内容は利用者のものを優先する。
   const defaultTitle = old.title === new URL(old.url).hostname || old.title === old.pixiv?.title;
@@ -1003,12 +1110,14 @@ function mergeBookmark(page: Bookmark, old: Bookmark, input: BookmarkDraft, mode
 function sameBookmarkContent(page: Bookmark, old: Bookmark): boolean {
   return (
     page.title === old.title &&
+    page.pageImage === old.pageImage &&
     page.text === old.text &&
     JSON.stringify(page.file) === JSON.stringify(old.file) &&
     page.fileCloudUrl === old.fileCloudUrl &&
     page.memo === old.memo &&
     page.authorOverride === old.authorOverride &&
     page.avatarOverride === old.avatarOverride &&
+    page.youtubeChannel === old.youtubeChannel &&
     page.textEdited === old.textEdited &&
     (page.attachments === old.attachments ||
       JSON.stringify(page.attachments) === JSON.stringify(old.attachments)) &&
@@ -1027,19 +1136,31 @@ export async function saveBookmark(
   mode: BookmarkMode = 'capture',
   article?: ArticleText | null,
   action?: SocialAction,
-  source?: Pick<SocialSource, 'network' | 'author'>,
+  source?: Pick<SocialSource, 'network' | 'author'> & { pageUrl?: string },
   preview = false,
   baseMemo?: string,
 ): Promise<Reviewable<Bookmark>> {
   // URLと本文のハッシュ計算は、書き込みトランザクションを開く前に済ませる。
+  // マイタグは手動の新規登録だけで受け取り、ページから取得した情報では指定させない。
+  const draft = { ...input };
+  if (mode !== 'new') delete draft.tags;
   // 編集時は保存済みのファイル情報を使って、後で副リンクを検証する。
-  const draft = mode === 'edit' ? { ...input, fileCloudUrl: undefined } : input;
+  if (mode === 'edit') delete draft.fileCloudUrl;
   const page = await createBookmark(draft, mode === 'edit');
+  // 右クリックの候補は即時保存の設定にかかわらず、確定操作まで読み取り専用。
+  if (mode === 'youtube-channel') preview = true;
   const prepared =
     !preview && article?.text && supportsArticle(page) ? await prepareArticle(page.id, article) : undefined;
 
+  const keys =
+    (mode === 'capture' && action) || mode === 'youtube-channel' || mode === 'append-description'
+      ? await youtubeKeys(page, source?.pageUrl)
+      : undefined;
   const tx = (await db()).transaction(['posts', 'pending', 'meta'], preview ? 'readonly' : 'readwrite');
-  const prior = await request<Bookmark | undefined>(tx.objectStore('posts').get(page.id));
+  const store = tx.objectStore('posts');
+  const prior = keys
+    ? await youtubeBookmark(store, keys, page.id)
+    : await request<Bookmark | undefined>(store.get(page.id));
 
   if (prior?.trashedAt)
     throw new UserError(
@@ -1052,6 +1173,12 @@ export async function saveBookmark(
   // 完全削除したURLは新規保存できる。古い削除記録の日時は、最後に版を進めるときに使う。
   const old = prior?.deletedAt ? undefined : prior;
   if (old) {
+    // 投稿者の登録だけなら既存のタイトルや本文を取得し直さない。
+    if (mode === 'youtube-channel') return { ...old, review: { base: old.updatedAt } };
+    if (keys) {
+      page.id = old.id;
+      page.url = old.url;
+    }
     if (mode === 'new') {
       throw new UserError(
         uiText(
@@ -1084,11 +1211,12 @@ export async function saveBookmark(
 
   if (action) {
     page.social = socialSource(page.url, [...(page.social?.actions ?? []), action], {
-      network: source?.network ?? page.social?.network,
+      network: keys ? 'youtube' : (source?.network ?? page.social?.network),
       author: source?.author ?? page.social?.author,
     });
   }
 
+  if (page.social || page.file) delete page.pageImage;
   // 確認が済むまでは記事本文もカードも書き込まない。
   if (preview) return { ...page, review: { base: prior?.updatedAt ?? null, action } };
 
@@ -1108,6 +1236,49 @@ export async function saveBookmark(
 
   notify();
   return unchanged ?? page;
+}
+
+// 独立メモは外部ページの再取得・同じURLとの統合を行わない。編集した版を
+// 保存直前に照合し、他のタブや同期で変わったメモやタグを上書きしない。
+export async function saveNote(input: NoteInput, current?: Bookmark): Promise<Bookmark> {
+  // 内部キーのハッシュ計算だけは、トランザクションが始まる前に終えておく。
+  const target = current ?? (await createNote(input));
+  const tx = (await db()).transaction(['posts', 'pending'], 'readwrite');
+  const old = await request<Favorite | undefined>(tx.objectStore('posts').get(target.id));
+  let saved = target;
+  if (current) {
+    if (
+      !old ||
+      old.kind !== 'bookmark' ||
+      !isNoteUrl(old.url) ||
+      old.url !== current.url ||
+      old.trashedAt ||
+      old.deletedAt ||
+      old.updatedAt !== current.updatedAt
+    ) {
+      throw new UserError(
+        uiText(
+          '確認中に記録が変更されました。開き直してください。',
+          'The item changed during review. Reopen it to try again.',
+        ),
+      );
+    }
+    const fields = normalizeNoteFields({ title: input.title ?? old.title, memo: input.memo });
+    const tags = normalizeTags(input.tags ?? old.tags);
+    if (
+      old.memo === fields.memo &&
+      old.title === fields.title &&
+      JSON.stringify(old.tags) === JSON.stringify(tags)
+    )
+      return old;
+    saved = { ...old, ...fields, tags, updatedAt: nextDate(old.updatedAt) };
+  } else if (old) {
+    throw new UserError(uiText('保存できませんでした。', 'Couldn’t save.'));
+  }
+
+  await commitWrites(tx, () => saveLocalChange(tx, saved, old && memoBase(old)));
+  notify();
+  return saved;
 }
 
 export async function addDomainTags(): Promise<number> {
@@ -1140,6 +1311,11 @@ export function updateMemo(id: string, memo: string, baseMemo?: string) {
 }
 
 function applyAnnotations(item: Favorite, changes: Annotations, baseMemo?: string): boolean {
+  if (isNoteUrl(item.url)) {
+    if (Object.keys(changes).some((key) => key !== 'memo' && key !== 'tags'))
+      throw new UserError(uiText('メモの形式が正しくありません。', 'Invalid note format.'));
+    if (changes.memo !== undefined) normalizeNoteFields(changes);
+  }
   if (changes.memo !== undefined && typeof changes.memo !== 'string')
     throw new UserError(uiText('メモの形式が正しくありません。', 'Invalid note format.'));
   if (changes.text !== undefined && (typeof changes.text !== 'string' || changes.text.length > 100000))
@@ -1150,6 +1326,7 @@ function applyAnnotations(item: Favorite, changes: Annotations, baseMemo?: strin
   const author =
     changes.authorOverride === undefined ? undefined : normalizeAuthorName(changes.authorOverride);
   const avatar = normalizeAvatarOverride(changes.avatarOverride);
+  const youtubeChannel = normalizeYoutubeChannel(item.url, changes.youtubeChannel);
   const memo = memoForEdit(item.memo, changes.memo, baseMemo);
   const tags = changes.tags === undefined ? undefined : normalizeTags(changes.tags);
 
@@ -1159,12 +1336,22 @@ function applyAnnotations(item: Favorite, changes: Annotations, baseMemo?: strin
     tags && (item.tags.length !== tags.length || tags.some((tag, i) => tag !== item.tags[i]));
   const changeAuthor = author !== undefined && postAuthor(item) !== author;
   const changeAvatar = changes.avatarOverride !== undefined && item.avatarOverride !== avatar;
+  const changeChannel =
+    youtubeChannel !== undefined && item.kind === 'bookmark' && item.youtubeChannel !== youtubeChannel;
   const text = item.kind === 'bookmark' ? changes.text?.trim() : changes.text;
   const changeText = text !== undefined && postText(item) !== text;
   const attachments = normalizeAttachments(changes.attachments);
   const changeImages =
     changes.attachments !== undefined && JSON.stringify(item.attachments) !== JSON.stringify(attachments);
-  if (!changeMemo && !changeTags && !changeAuthor && !changeAvatar && !changeText && !changeImages)
+  if (
+    !changeMemo &&
+    !changeTags &&
+    !changeAuthor &&
+    !changeAvatar &&
+    !changeChannel &&
+    !changeText &&
+    !changeImages
+  )
     return false;
 
   if (changeImages) {
@@ -1172,6 +1359,7 @@ function applyAnnotations(item: Favorite, changes: Annotations, baseMemo?: strin
     else delete item.attachments;
   }
   if (changeAuthor) item.authorOverride = author;
+  if (changeChannel) item.youtubeChannel = youtubeChannel;
   if (changeAvatar) {
     if (avatar) item.avatarOverride = avatar;
     else delete item.avatarOverride;
@@ -1193,12 +1381,19 @@ function applyAnnotations(item: Favorite, changes: Annotations, baseMemo?: strin
 
 // 確認画面の下書きをそのまま検証して編集内容を反映する。元サイトからの再取得や、
 // 編集前のカードをいったん保存する処理は挟まない。
-export async function commitReview(draft: Reviewable, changes: Annotations): Promise<void> {
-  if (!draft.review || draft.deletedAt || draft.trashedAt)
+export async function commitReview(
+  draft: Reviewable,
+  changes: Annotations,
+  article?: ArticleText,
+): Promise<void> {
+  if (!draft.review || draft.deletedAt || draft.trashedAt || isNoteUrl(draft.url))
     throw new UserError(uiText('下書きを確認できませんでした。', 'Invalid draft.'));
 
   const item = await validatedRecord(draft);
+  const reviewedImages = item.attachments;
   applyAnnotations(item, changes);
+  const prepared =
+    article?.text && supportsArticle(item) ? await prepareArticle(item.id, article) : undefined;
 
   const tx = (await db()).transaction(['posts', 'pending', 'meta'], 'readwrite');
   const store = tx.objectStore('posts');
@@ -1219,10 +1414,30 @@ export async function commitReview(draft: Reviewable, changes: Annotations): Pro
 
   // サイト上の確認画面には添付画像を渡さないため、ここで保存済みの画像を引き継ぐ。
   if (changes.attachments === undefined && old?.attachments) item.attachments = old.attachments;
+  // 右クリックで初めて保存する場合も、下書きの表紙を外した操作を尊重する。
+  if (changes.attachments !== undefined) rememberCoverChoice(item, reviewedImages ?? old?.attachments);
+  if (
+    item.kind === 'bookmark' &&
+    !item.social &&
+    !item.file &&
+    item.pageImage === undefined &&
+    old?.kind === 'bookmark' &&
+    !old.deletedAt &&
+    item.url === old.url &&
+    old.pageImage !== undefined
+  )
+    item.pageImage = old.pageImage;
   if (changes.avatarOverride === undefined && old?.avatarOverride) item.avatarOverride = old.avatarOverride;
+  // 確認した変更だけを採用する。右クリックの候補や下書きの値で登録先を上書きしない。
+  if (item.kind === 'bookmark' && changes.youtubeChannel === undefined) {
+    if (old?.kind === 'bookmark' && !old.deletedAt && old.youtubeChannel !== undefined)
+      item.youtubeChannel = old.youtubeChannel;
+    else delete item.youtubeChannel;
+  }
   if (item.kind === 'bookmark' && old?.kind === 'bookmark' && old.file) item.file = old.file;
 
   await commitWrites(tx, async () => {
+    if (prepared) await changeArticle(tx, item.id, prepared);
     await saveLocalChange(tx, item, old && !old.deletedAt ? memoBase(old) : undefined);
     indexFileCard(tx, item, old);
   });
@@ -1244,7 +1459,9 @@ export async function updateAnnotations(
   }
 
   const before = memoBase(item);
+  const previousImages = item.attachments;
   if (!applyAnnotations(item, changes, baseMemo)) return;
+  if (changes.attachments !== undefined) rememberCoverChoice(item, previousImages);
   const previous = item.updatedAt;
   item.updatedAt = nextDate(previous);
   await commitWrites(tx, () => saveLocalChange(tx, item, before));
@@ -1304,6 +1521,16 @@ function canChangeTrash(item: Favorite, action: TrashAction | 'delete', now: num
   }
 }
 
+// ゴミ箱から完全に削除するときは、取り消し用に控えた変更前の本文やタグも残さない。
+async function dropMcpHistory(tx: IDBTransaction, removed: ReadonlySet<string>) {
+  if (!removed.size) return;
+  const meta = tx.objectStore('meta');
+  const history = await request<McpChange[] | undefined>(meta.get(historyKey));
+  if (!history?.length) return;
+  const keep = history.filter((row) => !removed.has(row.id));
+  if (keep.length !== history.length) meta.put(keep, historyKey);
+}
+
 async function changeTrash(
   ids: string[],
   action: TrashAction | 'delete',
@@ -1312,6 +1539,7 @@ async function changeTrash(
 ) {
   const tx = (await db()).transaction(['posts', 'pending', 'meta'], 'readwrite');
   const store = tx.objectStore('posts');
+  const removed = new Set<string>();
   let changed = 0;
 
   await commitWrites(tx, async () => {
@@ -1331,13 +1559,16 @@ async function changeTrash(
           // 他の端末にも削除を伝えるため、内容を含まない削除記録だけ残す。
           if (item.kind === 'bookmark') {
             dropLocalFile(tx, id);
-            if (!item.url.startsWith(localFileUrl)) await changeArticle(tx, id, undefined, updatedAt);
+            if (!item.url.startsWith(localFileUrl) && !isNoteUrl(item.url))
+              await changeArticle(tx, id, undefined, updatedAt);
           }
           saveLocalChange(tx, deletionMarker(item.kind, id, updatedAt));
+          removed.add(id);
         }
         changed++;
       }),
     );
+    await dropMcpHistory(tx, removed);
   });
 
   if (changed) notify();
@@ -1367,12 +1598,33 @@ function preferRemote(remote: Favorite, local?: Favorite): boolean {
   return JSON.stringify(remote) > JSON.stringify(normalizePost(local));
 }
 
+// 旧版で編集したカードから抜けた指定だけを補う。空文字は利用者による解除なので補わない。
+// 完全削除後に同じURLを保存し直すとIDは同じになるため、初回保存日時も照合する。
+function retainBookmarkChoices(item: Favorite, other: Favorite): Favorite {
+  if (
+    item.kind !== 'bookmark' ||
+    other.kind !== 'bookmark' ||
+    item.deletedAt ||
+    other.deletedAt ||
+    item.url !== other.url ||
+    item.savedAt !== other.savedAt
+  )
+    return item;
+  for (const field of bookmarkChoices) {
+    if (field === 'pageImage' && (item.social || item.file)) continue;
+    if (item[field] === undefined && other[field] !== undefined) return { ...item, [field]: other[field] };
+  }
+  return item;
+}
+
 export interface PendingMemoConflict {
   id: string;
   localMemo: string;
   remoteMemo: string;
   localUpdatedAt: string;
   remoteUpdatedAt: string;
+  remoteYoutubeChannel?: string;
+  remotePageImage?: string;
 }
 
 interface MergeOptions {
@@ -1395,13 +1647,41 @@ export async function rememberOutgoingMemos(posts: Favorite[]): Promise<void> {
   });
 }
 
+// メモをどちらから取るかと投稿者・共有画像の変更は別々に判定する。
+function mergedChoice(field: BookmarkChoice, local: Bookmark, remote: MemoBase, base: MemoBase) {
+  const here = local[field];
+  const there = remote[field];
+  if (there === undefined || here === there) return here;
+  if (here === undefined || here === base[field]) return there;
+  if (there === base[field]) return here;
+
+  // 両端で別々に変更した場合は新しい指定を優先し、同時刻なら端末によらず同じ値にそろえる。
+  if (local.updatedAt === remote.updatedAt) return here < there ? here : there;
+  return local.updatedAt > remote.updatedAt ? here : there;
+}
+
 // 統合や明示的な選択が済んだら、次に照合するのは今回受信した版。
 // 端末にあるメモを選んだ場合も、新しい更新として相手に届ける。
-function saveMergedMemo(tx: IDBTransaction, item: Favorite, memo: string, local: Favorite, remote: MemoBase) {
+function saveMergedMemo(
+  tx: IDBTransaction,
+  item: Favorite,
+  memo: string,
+  local: Favorite,
+  remote: MemoBase,
+  base?: MemoBase,
+) {
   const latest = local.updatedAt > remote.updatedAt ? local.updatedAt : remote.updatedAt;
   const merged = { ...item, updatedAt: nextDate(latest) };
   if (memo) merged.memo = memo;
   else delete merged.memo;
+
+  if (base && local.kind === 'bookmark' && merged.kind === 'bookmark' && merged.url === local.url) {
+    for (const field of bookmarkChoices) {
+      if (field === 'pageImage' && (merged.social || merged.file)) continue;
+      const choice = mergedChoice(field, local, remote, base);
+      if (choice !== undefined) merged[field] = choice;
+    }
+  }
 
   tx.objectStore('posts').put(merged);
   tx.objectStore('pending').put({ id: merged.id, updatedAt: merged.updatedAt, memoBase: remote });
@@ -1433,9 +1713,13 @@ export async function resolveMemoConflict(
     );
   }
 
-  const remote = { memo: conflict.remoteMemo, updatedAt: conflict.remoteUpdatedAt };
+  const remote: MemoBase = { memo: conflict.remoteMemo, updatedAt: conflict.remoteUpdatedAt };
+  if (local.kind === 'bookmark' && conflict.remoteYoutubeChannel !== undefined)
+    remote.youtubeChannel = normalizeYoutubeChannel(local.url, conflict.remoteYoutubeChannel);
+  if (local.kind === 'bookmark' && conflict.remotePageImage !== undefined)
+    remote.pageImage = normalizePageImage(local.url, conflict.remotePageImage);
   const selected = choice === 'local' ? conflict.localMemo : conflict.remoteMemo;
-  await commitWrites(tx, () => saveMergedMemo(tx, local, selected, local, remote));
+  await commitWrites(tx, () => saveMergedMemo(tx, local, selected, local, remote, edit.memoBase));
   notify();
 }
 
@@ -1448,6 +1732,15 @@ async function mergePendingMemo(
   { onConflict, onUnverified }: MergeOptions,
 ): Promise<boolean | undefined> {
   if (!onConflict || local.deletedAt || local.trashedAt || remote.deletedAt || remote.trashedAt) return;
+  // 完全削除後に保存し直した同じURLへ、以前の投稿者や画像の指定を移さない。
+  if (
+    local.kind === 'bookmark' &&
+    local.savedAt !== remote.savedAt &&
+    (youtubeVideoId(local.url) ||
+      local.pageImage !== undefined ||
+      (remote.kind === 'bookmark' && remote.pageImage !== undefined))
+  )
+    return;
   const pending = tx.objectStore('pending');
   const edit = await request<PendingChange | undefined>(pending.get(local.id));
   if (!edit?.memoBase || edit.updatedAt !== local.updatedAt) return;
@@ -1456,7 +1749,12 @@ async function mergePendingMemo(
   // キャッシュが送信内容と一致しても、保存先には別の版が届いている可能性がある。
   // 直接確認するまでは編集前のメモを残し、通信が切れても自分の送信分だけは識別する。
   const unverified = edit.unverifiedMemo;
-  if (unverified?.updatedAt === remote.updatedAt && unverified.memo === (remote.memo ?? '')) {
+  const received = memoBase(remote);
+  if (
+    unverified?.updatedAt === remote.updatedAt &&
+    unverified.memo === received.memo &&
+    bookmarkChoices.every((field) => unverified[field] === received[field])
+  ) {
     // 送信後に追記していたら、次の送信で手がかりを置き換える前に前回分を確認する。
     if (local.updatedAt > remote.updatedAt) {
       onUnverified?.(remote);
@@ -1465,8 +1763,20 @@ async function mergePendingMemo(
     return;
   }
   const localMemo = local.memo ?? '';
-  const remoteMemo = remote.memo ?? '';
-  if (localMemo === remoteMemo) return;
+  const remoteMemo = received.memo;
+  if (localMemo === remoteMemo) {
+    // 一方で画像やチャンネルを変更し、もう一方でタグを変更している場合がある。
+    if (local.kind !== 'bookmark' || remote.updatedAt <= base.updatedAt) return;
+    const field = bookmarkChoices.find((key) => local[key] !== received[key]);
+    if (!field) return;
+    const changedHere = local[field] !== undefined && local[field] !== base[field];
+    const changedThere = received[field] !== undefined && received[field] !== base[field];
+    if (changedHere === changedThere) return;
+    const item = changedHere ? remote : local;
+    await commitWrites(tx, () => saveMergedMemo(tx, item, localMemo, local, received, base));
+    notify();
+    return true;
+  }
   if (localMemo !== base.memo && remoteMemo !== base.memo) {
     onConflict({
       id: local.id,
@@ -1474,12 +1784,18 @@ async function mergePendingMemo(
       remoteMemo,
       localUpdatedAt: local.updatedAt,
       remoteUpdatedAt: remote.updatedAt,
+      ...(received.youtubeChannel !== undefined && { remoteYoutubeChannel: received.youtubeChannel }),
+      ...(received.pageImage !== undefined && { remotePageImage: received.pageImage }),
     });
     return false;
   }
 
   // 保存先が編集前のままなら、この端末の変更をそのまま送れる。
-  if (remoteMemo === base.memo && remote.updatedAt <= base.updatedAt) return false;
+  if (remoteMemo === base.memo && remote.updatedAt <= base.updatedAt) {
+    // 編集前と同じ版でも、旧版の端末が読み落とした指定は照合する。
+    if (remote.updatedAt === base.updatedAt && retainBookmarkChoices(local, remote) !== local) return;
+    return false;
+  }
 
   // 例えば手元でタイトル、別端末でメモを編集したときは両方を残す。
   const keepLocalMemo = localMemo !== base.memo;
@@ -1495,7 +1811,7 @@ async function mergePendingMemo(
   )
     item.file = local.file;
 
-  await commitWrites(tx, () => saveMergedMemo(tx, item, memo, local, memoBase(remote)));
+  await commitWrites(tx, () => saveMergedMemo(tx, item, memo, local, received, base));
   notify();
   return true;
 }
@@ -1510,7 +1826,20 @@ export async function mergeRemote(input: Favorite, options: MergeOptions = {}): 
     const merged = await mergePendingMemo(tx, local, remote, options);
     if (merged !== undefined) return merged;
   }
-  if (!preferRemote(remote, local)) return false;
+  const useRemote = preferRemote(remote, local);
+  if (local) {
+    // 手元の旧版を更新した直後は、同期先にだけ登録や解除の指定が残ることもある。
+    const preferred = useRemote ? remote : local;
+    const repaired = retainBookmarkChoices(preferred, useRemote ? local : remote);
+    if (repaired !== preferred) {
+      await commitWrites(tx, () =>
+        saveMergedMemo(tx, repaired, repaired.memo ?? '', local, memoBase(remote)),
+      );
+      notify();
+      return true;
+    }
+  }
+  if (!useRemote) return false;
 
   await commitWrites(tx, async () => {
     // 旧版でメモなどを編集するとファイル情報だけが抜ける。補ったカードは
@@ -1532,9 +1861,10 @@ export async function mergeRemote(input: Favorite, options: MergeOptions = {}): 
       return;
     }
 
+    if (remote.deletedAt && local) await dropMcpHistory(tx, new Set([remote.id]));
     if (remote.kind === 'bookmark' && remote.deletedAt) {
       dropLocalFile(tx, remote.id);
-      if (!local?.url.startsWith(localFileUrl))
+      if (!local || (!local.url.startsWith(localFileUrl) && !isNoteUrl(local.url)))
         await changeArticle(tx, remote.id, undefined, remote.deletedAt);
     }
     posts.put(remote);
@@ -1637,4 +1967,178 @@ export async function updateSettings(partial: Partial<Settings>): Promise<Settin
 
   notify();
   return settings;
+}
+
+// AIの依頼を識別する番号と取消に必要な差分は、この端末内にだけ残す。
+const historyKey = 'truefav-mcp-history';
+export interface McpChange {
+  op: WriteOp;
+  id: string;
+  requestId: string;
+  applied: string;
+  revision: string;
+  before?: string;
+  tags?: string[];
+  memo?: string;
+  length?: number;
+}
+export async function mcpHistory() {
+  return (await getMeta<McpChange[]>(historyKey)) ?? [];
+}
+
+// 呼び出し元は共有設定のロックを保持。別タブの処理済み記録とカードの版も同じ取引で再確認する。
+export async function commitMcpRequest(
+  key: string,
+  input: McpRequest,
+  decision: 'approve' | 'auto' | 'dismiss',
+  source: 'local' | 'remote' = 'local',
+) {
+  const change = parseMcpRequest(input);
+  const made =
+    decision === 'dismiss'
+      ? undefined
+      : change.op === 'note'
+        ? await createNote({ title: change.title, memo: change.memo, tags: change.tags })
+        : change.op === 'bookmark'
+          ? await createBookmark({
+              url: change.url,
+              title: change.title ?? '',
+              text: '',
+              memo: change.memo,
+              tags: change.tags,
+            })
+          : undefined;
+  const tx = (await db()).transaction(['posts', 'meta', 'pending'], 'readwrite');
+  const store = tx.objectStore('posts');
+  const meta = tx.objectStore('meta');
+  const reply: { result: 'applied' | 'conflict' | 'dismissed' | 'done' } = { result: 'conflict' };
+
+  await commitWrites(tx, async () => {
+    // クラウドとローカルは同時に使える。表示元の受信箱の許可と処理済み番号だけを見る。
+    if (source === 'remote' && decision === 'auto') return;
+    const sourceKey = source === 'remote' ? 'truefav-mcp-remote' : 'truefav-mcp-export';
+    const entry = await request<ExportRecord | RemotePublisher | undefined>(meta.get(sourceKey));
+    const inbox = entry?.inbox;
+    if (
+      !entry ||
+      !inbox ||
+      inbox.key !== key ||
+      entry.state.unverified ||
+      entry.state.paused ||
+      entry.state.problem ||
+      (source === 'remote' && entry.state.updatedAt + 7 * 86_400_000 <= Date.now())
+    )
+      return;
+    if (inbox.done.includes(change.requestId)) {
+      reply.result = 'done';
+      return;
+    }
+    const record = () => {
+      inbox.done.push(change.requestId);
+      meta.put(entry, sourceKey);
+    };
+    if (decision === 'dismiss') {
+      record();
+      reply.result = 'dismissed';
+      return;
+    }
+    if (
+      !inbox.allowed.includes(change.op) ||
+      (decision === 'auto' && (!inbox.automatic || change.op === 'replace'))
+    )
+      return;
+    const id = 'id' in change ? change.id : made!.id;
+    const current = await request<Favorite | undefined>(store.get(id));
+    const history = (await request<McpChange[] | undefined>(meta.get(historyKey))) ?? [];
+    if (history.some((row) => row.requestId === change.requestId)) return;
+    const revision = nextDate(current?.updatedAt);
+    const log: McpChange = {
+      id,
+      op: change.op,
+      requestId: change.requestId,
+      revision,
+      applied: new Date().toISOString(),
+    };
+    if ('id' in change) {
+      // 元の共有タグを外した、ゴミ箱に入れた、利用者が書き直した、といった変更を必ず優先する。
+      const scope = entry.state;
+      if (
+        !current ||
+        current.updatedAt !== change.base ||
+        !(source === 'remote'
+          ? matchesRemoteCard(current, scope)
+          : matchesMcpTag(current, scope.tag, scope.files, scope.memos))
+      )
+        return;
+      const next = { ...current, updatedAt: revision };
+      log.before = current.updatedAt;
+      if (change.op === 'tags') {
+        log.tags = current.tags;
+        const tags = [...new Set([...current.tags, ...change.tags])];
+        if (tags.length > 32) return;
+        next.tags = normalizeTags(tags);
+      } else if (change.op === 'append') {
+        log.length = current.memo?.length ?? 0;
+        const memo = current.memo ? current.memo + '\n\n' + change.memo : change.memo;
+        if (memo.length > 100000) return;
+        next.memo = memo;
+      } else {
+        if (!scope.memos || decision !== 'approve') return;
+        // クラウドで抜粋しか共有していない長いメモを、依頼で全文置換しない。
+        if (source === 'remote' && (current.memo?.length ?? 0) > 2000) return;
+        log.memo = current.memo;
+        next.memo = change.memo;
+      }
+      await saveLocalChange(tx, next, memoBase(current));
+    } else {
+      // 新規作成で既存のURLや削除記録を上書きしない。
+      if (!made || current) return;
+      made.updatedAt = revision;
+      if (await domainTagsEnabled(tx)) made.tags = withDomainTag(made.url, made.tags);
+      await saveLocalChange(tx, made);
+    }
+    record();
+    meta.put([log, ...history].slice(0, 100), historyKey);
+    reply.result = 'applied';
+  });
+  if (reply.result === 'applied') notify();
+  return reply.result;
+}
+
+// 直前までAIが変更した版だけを新しい順に戻す。作成の取消は通常のゴミ箱へ移す。
+export async function undoMcpChanges(ids: string[]) {
+  const selected = new Set(ids);
+  const tx = (await db()).transaction(['posts', 'meta', 'pending'], 'readwrite');
+  const meta = tx.objectStore('meta');
+  const store = tx.objectStore('posts');
+  let count = 0;
+  await commitWrites(tx, async () => {
+    const history = (await request<McpChange[] | undefined>(meta.get(historyKey))) ?? [];
+    const keep: McpChange[] = [];
+    for (const edit of history) {
+      if (!selected.has(edit.requestId)) {
+        keep.push(edit);
+        continue;
+      }
+      const post = await request<Favorite | undefined>(store.get(edit.id));
+      if (!post || post.deletedAt || post.trashedAt || post.updatedAt !== edit.revision) {
+        keep.push(edit);
+        continue;
+      }
+      const next = { ...post, updatedAt: nextDate(post.updatedAt) };
+      if (edit.op === 'tags') next.tags = edit.tags!;
+      else if (edit.op === 'append' || edit.op === 'replace') {
+        const restored = edit.op === 'append' ? post.memo?.slice(0, edit.length) : edit.memo;
+        if (restored) next.memo = restored;
+        else delete next.memo;
+      } else next.trashedAt = new Date().toISOString();
+      await saveLocalChange(tx, next, memoBase(post));
+      const previous = history.find((row) => row.id === post.id && row.revision === edit.before);
+      if (previous) previous.revision = next.updatedAt;
+      count++;
+    }
+    meta.put(keep, historyKey);
+  });
+  if (count) notify();
+  return count;
 }

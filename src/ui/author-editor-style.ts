@@ -53,6 +53,22 @@ export const authorEditorStyle = /* CSS */ `
   .tf-author :focus-visible { outline: 2px solid #bd573a; outline-offset: 1px; }
   .tf-author-status { font-size: 12px; color: #785f50; margin-top: 5px; }
   .tf-author-status:empty { display: none; }
+  .tf-channel { margin-top: 10px; overflow-wrap: anywhere; }
+  .tf-channel .tf-channel-confirm {
+    display: flex;
+    align-items: flex-start;
+    gap: 7px;
+    margin-top: 6px;
+    cursor: pointer;
+  }
+  .tf-channel-confirm input[type=checkbox] {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    margin: 2px 0 0;
+    accent-color: #a54c36;
+  }
+  .tf-channel input[aria-invalid=true] { border-color: #ad382c; }
   .tf-history {
     margin-top: 9px;
     padding: 10px;

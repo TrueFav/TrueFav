@@ -16,6 +16,7 @@ try {
   await page.goto(new URL('index.html', worker.url()).href);
   const empty = page.locator('.empty-state');
   await empty.waitFor();
+  assert.equal(await page.locator('.guide-link').count(), 0, '拡張にWeb版専用のリンクを表示しない');
   await mkdir('test-results', { recursive: true });
 
   for (const width of [desktop.width, 390, 320]) {

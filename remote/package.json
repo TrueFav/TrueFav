@@ -1,0 +1,25 @@
+{
+  "name": "truefav-cloud-mcp",
+  "version": "0.1.0",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "scripts": {
+    "check": "node ../node_modules/typescript/bin/tsc -p tsconfig.json",
+    "test": "npm run bundle && node --test test/*.test.mjs",
+    "test:browser": "npm run bundle && node test/browser.mjs",
+    "bundle": "wrangler deploy --dry-run --outdir dist",
+    "dev": "wrangler dev --local"
+  },
+  "dependencies": {
+    "@cloudflare/workers-oauth-provider": "1.5.0"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261216.1",
+    "miniflare": "5.20261216.0",
+    "wrangler": "4.176.0"
+  }
+}

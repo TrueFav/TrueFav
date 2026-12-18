@@ -5,11 +5,9 @@ import { normalizeMemo } from '../lib/validation';
 import { cardText, releaseCardText } from './card-text';
 import { action, toast } from './dialogs';
 import { button, el, iconButton } from './elements';
-import { isDemo, library, query, type LibraryView } from './library-state';
+import { isDemo, library, memoEditors, query, type LibraryView } from './library-state';
 import { trackMemo } from './memo-conflict';
 
-// タグ変更や同期で一覧を描き直しても、編集中のフォームを使い回して下書きを残す。
-const memoEditors = new Map<string, HTMLFormElement>();
 // 同じカードが一覧と関連カードの両方に表示されても、下書きは混ぜない。
 const memoKey = (id: string, preview: boolean) => (preview ? 'preview-memo-' : 'memo-') + id;
 

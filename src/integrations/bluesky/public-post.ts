@@ -1,7 +1,18 @@
+import { publicationDate } from '../../lib/publication';
 import { blueskyDid, blueskyPost } from '../../lib/social';
 import { api, field, type PublicPost } from '../public-api';
 
 const xrpc = 'https://public.api.bsky.app/xrpc/';
+
+// 取り消し済みか期限切れと確認できるまで、非ログイン時の表示を控える指定を尊重する。
+function hiddenFromVisitors(labels: unknown): boolean {
+  if (!Array.isArray(labels)) return false;
+  return labels.some((label) => {
+    if (label?.val !== '!no-unauthenticated' || label.neg === true) return false;
+    const expires = publicationDate(label.exp);
+    return !expires?.endsWith('Z') || Date.parse(expires) > Date.now();
+  });
+}
 
 export async function readBluesky(url: URL, signal: AbortSignal): Promise<PublicPost | undefined> {
   const post = blueskyPost(url.pathname);
@@ -20,6 +31,8 @@ export async function readBluesky(url: URL, signal: AbortSignal): Promise<Public
   const result = await api(xrpc + 'app.bsky.feed.getPosts?uris=' + encodeURIComponent(uri), signal);
   const view = result?.posts?.[0];
   if (view?.uri !== uri || view.author?.did !== did || view.record?.$type !== 'app.bsky.feed.post') return;
+  if (hiddenFromVisitors(view.author.labels) || hiddenFromVisitors(view.labels)) return;
+
   const handle = field(view.author.handle, 253);
   if (!handle || (!byDid && handle.toLowerCase() !== actor)) return;
 

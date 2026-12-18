@@ -41,6 +41,21 @@ function mastodonUrl(button: Element) {
   );
 }
 
+// 件数だけがボタンに入り、操作名は別の要素にある表示に対応する。
+// 返信や引用の操作名を拾わないよう、同じ投稿のフッターだけで照合する。
+function footerAction(button: Element): SocialAction | undefined {
+  if (!button.hasAttribute('aria-pressed')) return;
+  const footer = button.closest('footer');
+  if (!footer || !footer.closest('article[data-id]')) return;
+  const id = button.getAttribute('aria-labelledby');
+  const label = id ? button.ownerDocument.getElementById(id) : button;
+  if (!label || label.closest('footer') !== footer) return;
+
+  const name = buttonName(label);
+  if (/^(?:いいね|like)$/i.test(name)) return 'like';
+  if (/^(?:投稿を保存|save post)$/i.test(name)) return 'bookmark';
+}
+
 function mastodonTarget(target: Element): SocialIntent | undefined {
   const button = target.closest(buttons);
   if (
@@ -50,7 +65,7 @@ function mastodonTarget(target: Element): SocialIntent | undefined {
     return;
 
   const label = buttonName(button);
-  let action: SocialAction;
+  let action: SocialAction | undefined;
   if (
     /^(?:un)?favou?rite(?:d)?$|^お気に入り(?:に追加|登録|済み|を解除|から削除)?$/i.test(label) ||
     button.matches('.status__action-bar__favourite,.detailed-status__button-favourite')
@@ -61,7 +76,8 @@ function mastodonTarget(target: Element): SocialIntent | undefined {
     button.matches('.status__action-bar__bookmark,.detailed-status__button-bookmark')
   )
     action = 'bookmark';
-  else return;
+  else action = footerAction(button);
+  if (!action) return;
 
   const url = mastodonUrl(button);
   if (!url) return;

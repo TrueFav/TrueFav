@@ -1,0 +1,441 @@
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import test, { type TestContext } from 'node:test';
+import 'fake-indexeddb/auto';
+import {
+  approveRemoteBatch,
+  connectRemoteLinks,
+  decideRemote,
+  disconnectRemote,
+  forgetRemote,
+  inspectRemote,
+  inviteRemote,
+  pairRemote,
+  refreshRemote,
+  remoteOrigin,
+  remoteState,
+  type RemotePublisher,
+} from '../src/lib/mcp-remote';
+import { parseMcpRequest, type McpRequest } from '../src/lib/mcp-request';
+import {
+  commitMcpRequest,
+  getMeta,
+  listPosts,
+  mcpHistory,
+  removePosts,
+  saveBookmark,
+  setMeta,
+  updateAnnotations,
+  updateTags,
+} from '../src/lib/repository';
+
+const server = 'https://mcp.remote.example';
+const key = 'truefav-mcp-remote';
+const code = 'a'.repeat(43);
+const token = 'b'.repeat(43);
+const invite = 'c'.repeat(43);
+const scope = { tag: 'AI用-クラウド試験', files: false, memos: false, allowed: [] };
+
+async function mockRemote(t: TestContext) {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage');
+  const session = new Map<string, string>();
+  Object.defineProperty(globalThis, 'sessionStorage', {
+    configurable: true,
+    value: {
+      getItem: (name: string) => session.get(name) ?? null,
+      setItem: (name: string, value: string) => session.set(name, value),
+      removeItem: (name: string) => session.delete(name),
+    },
+  });
+  const mock = {
+    fail: '',
+    rows: [] as McpRequest[],
+    published: [] as string[],
+    calls: [] as string[],
+    checks: [] as string[],
+    challenge: '',
+  };
+  t.after(async () => {
+    if (previous) Object.defineProperty(globalThis, 'sessionStorage', previous);
+    else Reflect.deleteProperty(globalThis, 'sessionStorage');
+    await setMeta(key, undefined);
+  });
+  t.mock.method(globalThis, 'fetch', async (input: RequestInfo | URL, init: RequestInit) => {
+    const url = new URL(String(input));
+    assert.equal(url.origin, server);
+    assert.equal(url.search, '');
+    assert.equal(init.credentials, 'omit');
+    assert.equal(init.referrerPolicy, 'no-referrer');
+    assert.equal(init.redirect, 'error');
+    assert.equal(init.method, 'POST');
+    const headers = new Headers(init.headers);
+    const action = url.pathname.replace(/^\/publisher\//, '');
+    mock.calls.push(action);
+    assert.equal(headers.get('Content-Type'), 'application/json');
+    assert.equal(headers.get('Authorization'), action === 'pair' ? null : 'Bearer ' + token);
+    const body = JSON.parse(String(init.body));
+    if (mock.fail === action) return new Response('DO NOT EXPOSE SERVER TEXT', { status: 502 });
+    if (action === 'pair') {
+      assert.equal(body.code, code);
+      assert.equal(createHash('sha256').update(body.verifier).digest('base64url'), mock.challenge);
+      return Response.json({ token });
+    }
+    if (action === 'publish') mock.published.push(String(init.body));
+    if (action === 'invite') return Response.json({ code: invite });
+    if (action === 'pending') {
+      if (body.id) mock.checks.push(body.id);
+      return Response.json({ rows: mock.rows.filter((row) => !body.id || row.requestId === body.id) });
+    }
+    if (action === 'remove') mock.rows = mock.rows.filter((row) => row.requestId !== body.id);
+    return Response.json({ ok: true, cleared: true });
+  });
+
+  const links = await connectRemoteLinks(server + '/');
+  assert.deepEqual(await connectRemoteLinks(server), links);
+  mock.challenge = new URL(links.google).searchParams.get('challenge')!;
+  assert.match(mock.challenge, /^[\w-]{43}$/);
+  assert.equal(links.dropbox, server + '/connect/dropbox?challenge=' + mock.challenge);
+  assert.notEqual((await connectRemoteLinks('https://other.example')).google.split('=')[1], mock.challenge);
+  return mock;
+}
+
+test('MCPクラウド共有は明示したHTTPS接続先とタブの検証値を使う。対象外の編集では再送しない', async (t) => {
+  const mock = await mockRemote(t);
+  for (const origin of [
+    'http://mcp.example',
+    'https://s@host',
+    'https://mcp.example/path',
+    'https://mcp.example?code=x',
+    'https://mcp.example#hash',
+    'javascript:foo',
+    'https://one.example\\@mcp.example',
+  ])
+    assert.throws(() => remoteOrigin(origin));
+  await assert.rejects(pairRemote('https://other-tab.example', code, scope));
+  await assert.rejects(pairRemote(server, code, { ...scope, allowed: ['replace'] }));
+  await refreshRemote();
+  assert.deepEqual(mock.calls, []);
+  const card = await saveBookmark({
+    title: '旅行計画',
+    url: 'https://trip.remote.example/',
+    text: '共有する概要',
+    memo: '個人的なメモ',
+  });
+  t.after(() => removePosts([card.id]));
+  await updateTags([card.id], [scope.tag]);
+  await pairRemote(server, code, scope);
+  const state = await remoteState();
+  assert.ok(state);
+  assert.equal('token' in state, false);
+  assert.deepEqual(mock.calls, ['pair', 'publish']);
+  assert.match(mock.published[0], /共有する概要/);
+  assert.doesNotMatch(mock.published[0], /個人的なメモ|token|challenge|verifier/);
+  await assert.rejects(pairRemote(server, code, scope));
+  await assert.rejects(inviteRemote('wrong connection'));
+  await Promise.all([refreshRemote(), refreshRemote()]);
+  assert.equal(await inviteRemote(state.key), invite);
+  assert.deepEqual(mock.calls, ['pair', 'publish', 'invite']);
+  await updateTags([card.id], []);
+  await Promise.all([refreshRemote(), refreshRemote()]);
+  assert.equal(mock.published.length, 2);
+  assert.deepEqual(JSON.parse(mock.published[1]).items, []);
+  await updateAnnotations(card.id, { text: '非共有になった後の編集' });
+  await refreshRemote();
+  assert.equal(mock.published.length, 2);
+  await refreshRemote(state.key);
+  assert.equal(mock.published.length, 3);
+  assert.equal(await disconnectRemote(state.key), true);
+  assert.equal(await remoteState(), undefined);
+  await assert.rejects(pairRemote(server, code, scope));
+});
+
+test('クラウドで承認した依頼は再送されても適用は一度。内容の差し替え・自動反映・許可外を拒否', async (t) => {
+  const mock = await mockRemote(t);
+  await pairRemote(server, code, { ...scope, allowed: ['note'] });
+  const { key: id } = (await remoteState())!;
+  const offer = (data: object) =>
+    parseMcpRequest({ requestId: crypto.randomUUID(), createdAt: new Date().toISOString(), ...data });
+  const note = offer({ op: 'note', memo: 'リモート受信確認用メモ' });
+  const url = offer({ op: 'bookmark', url: 'https://unapproved.remote.example/' });
+  mock.rows = [note, url];
+  const [shown] = await inspectRemote(id);
+  assert.equal(await commitMcpRequest(id, note, 'auto', 'remote'), 'conflict');
+  assert.equal(await commitMcpRequest(id, note, 'approve'), 'conflict');
+  assert.equal(await decideRemote(id, url, true), 'conflict');
+  assert.equal(await decideRemote(id, url, false), 'dismissed');
+  mock.rows = [{ ...note, createdAt: '2026-07-01T00:00:00Z' }];
+  assert.equal(await decideRemote(id, shown, true), 'conflict');
+  assert.equal(
+    (await listPosts()).some((row) => row.memo === 'リモート受信確認用メモ'),
+    false,
+  );
+  mock.rows = [note];
+  mock.fail = 'remove';
+  await assert.rejects(decideRemote(id, shown, true));
+  const cards = async () => (await listPosts()).filter((row) => row.memo === 'リモート受信確認用メモ');
+  t.after(async () => {
+    await removePosts((await cards()).map((row) => row.id));
+  });
+  assert.equal((await cards()).length, 1);
+  mock.fail = '';
+  assert.deepEqual(await inspectRemote(id), []);
+  assert.deepEqual(mock.rows, []);
+  mock.rows = [note];
+  assert.equal(await decideRemote(id, shown, true), 'done');
+  assert.equal((await cards()).length, 1);
+  assert.equal((await mcpHistory()).filter((log) => log.requestId === shown.requestId).length, 1);
+  assert.deepEqual(mock.checks, [
+    url.requestId,
+    url.requestId,
+    note.requestId,
+    note.requestId,
+    note.requestId,
+  ]);
+});
+
+test('クラウド一括承認は選択したIDを再照合し、置換・差し替え・重複・未選択を反映しない', async (t) => {
+  const mock = await mockRemote(t);
+  const card = await saveBookmark({
+    title: '一括承認',
+    url: 'https://batch.remote.example/',
+    text: '',
+    memo: '元',
+  });
+  const notes = async () => (await listPosts()).filter((post) => post.memo?.startsWith('一括共有試験用'));
+  t.after(async () => removePosts([card.id, ...(await notes()).map((post) => post.id)]));
+  await updateTags([card.id], [scope.tag]);
+  await pairRemote(server, code, { ...scope, memos: true, allowed: ['note', 'replace'] });
+  const { key: id } = (await remoteState())!;
+  const offer = (fields: object) =>
+    parseMcpRequest({ requestId: crypto.randomUUID(), createdAt: new Date().toISOString(), ...fields });
+  const current = async () => (await listPosts()).find((post) => post.id === card.id)!;
+  const replace = offer({ op: 'replace', id: card.id, base: (await current()).updatedAt, memo: '置換' });
+  const note = (memo: string) => offer({ op: 'note', memo: '一括共有試験用' + memo });
+  const first = note('1'),
+    second = note('2'),
+    third = note('3'),
+    other = note('4');
+  mock.rows = [replace, first, second, third, other];
+  const shown = (await inspectRemote(id)).slice(0, 4);
+  const altered = { ...second, memo: '一括共有試験用差し替え' };
+  mock.rows = [other, altered, first, third, replace];
+  const result = await approveRemoteBatch(id, [...shown, first]);
+  assert.deepEqual(result, { applied: 2, skipped: 3, interrupted: false });
+  assert.deepEqual(mock.checks, [first.requestId, second.requestId, third.requestId]);
+  assert.deepEqual(mock.rows, [other, altered, replace]);
+  assert.equal((await current()).memo, '元');
+  assert.deepEqual((await notes()).map((post) => post.memo).sort(), ['一括共有試験用1', '一括共有試験用3']);
+  await disconnectRemote(id);
+  assert.deepEqual(await approveRemoteBatch(id, [other]), { applied: 0, skipped: 0, interrupted: true });
+});
+
+test('クラウド一括承認の途中で削除に失敗しても、反映済みの件数を返し再試行で二重登録しない', async (t) => {
+  const mock = await mockRemote(t);
+  await pairRemote(server, code, { ...scope, allowed: ['note'] });
+  const { key: id } = (await remoteState())!;
+  const notes = async () => (await listPosts()).filter((post) => post.memo?.startsWith('一括中断試験用'));
+  t.after(async () => removePosts((await notes()).map((post) => post.id)));
+  const rows = ['一括中断試験用1', '一括中断試験用2'].map((memo) =>
+    parseMcpRequest({
+      op: 'note',
+      requestId: crypto.randomUUID(),
+      createdAt: new Date().toISOString(),
+      memo,
+    }),
+  );
+  mock.rows = rows;
+  const interrupted = { applied: 0, skipped: 0, interrupted: true };
+  assert.deepEqual(await approveRemoteBatch(id, Array(21).fill(rows[0])), interrupted);
+  mock.fail = 'pending';
+  assert.deepEqual(await approveRemoteBatch(id, rows), interrupted);
+  assert.equal((await notes()).length, 0);
+  mock.fail = 'remove';
+  assert.deepEqual(await approveRemoteBatch(id, rows), { ...interrupted, applied: 1 });
+  assert.equal((await notes()).length, 1);
+  assert.deepEqual(mock.checks, [rows[0].requestId]);
+  mock.fail = '';
+  assert.deepEqual(await inspectRemote(id), [rows[1]]);
+  const results = await Promise.all([approveRemoteBatch(id, rows), approveRemoteBatch(id, rows)]);
+  assert.deepEqual(results, [
+    { applied: 1, skipped: 1, interrupted: false },
+    { applied: 0, skipped: 2, interrupted: false },
+  ]);
+  assert.deepEqual(await inspectRemote(id), []);
+  assert.equal((await notes()).length, 2);
+});
+
+test('有効期限切れ・更新失敗・解除失敗後はコードを発行せず、解除中は再送しない', async (t) => {
+  const mock = await mockRemote(t);
+  mock.fail = 'publish';
+  await assert.rejects(pairRemote(server, code, scope), /MCP connection failed/);
+  const state = (await remoteState())!;
+  assert.ok(state.unverified && state.problem);
+  await assert.rejects(inviteRemote(state.key));
+  mock.fail = '';
+  await refreshRemote(state.key);
+  const record = (await getMeta<RemotePublisher>(key))!;
+  record.state.updatedAt -= 8 * 86400000;
+  await setMeta(key, record);
+  await assert.rejects(inviteRemote(state.key));
+  await assert.rejects(inspectRemote(state.key));
+  await refreshRemote();
+  assert.equal(mock.published.length, 2);
+  mock.fail = 'publish';
+  await assert.rejects(refreshRemote(state.key));
+  assert.equal(mock.calls.at(-1), 'suspend');
+  await assert.rejects(inviteRemote(state.key));
+  await assert.rejects(forgetRemote(state.key));
+  mock.fail = 'disconnect';
+  await assert.rejects(disconnectRemote(state.key));
+  assert.ok((await remoteState())?.paused);
+  const calls = mock.calls.length;
+  await refreshRemote();
+  await assert.rejects(inviteRemote(state.key));
+  await assert.rejects(inspectRemote(state.key));
+  assert.equal(mock.calls.length, calls);
+  mock.fail = '';
+  assert.equal(await disconnectRemote(state.key), true);
+  assert.equal(await remoteState(), undefined);
+});
+
+test('明示した全件共有のみ新規・タグなしのカードを含め、承認も同じ範囲に限る', async (t) => {
+  const mock = await mockRemote(t);
+  await assert.rejects(pairRemote(server, code, { ...scope, tag: '' }));
+  await assert.rejects(pairRemote(server, code, { ...scope, all: true }));
+  assert.deepEqual(mock.calls, []);
+  const ids: string[] = [];
+  t.after(() => removePosts(ids));
+  const card = await saveBookmark({ title: 'タグなし', url: 'https://scope.example/a', text: '' });
+  ids.push(card.id);
+  await pairRemote(server, code, { ...scope, tag: '', all: true, allowed: ['tags'] });
+  const state = (await remoteState())!;
+  assert.equal(state.all, true);
+  assert.equal(JSON.parse(mock.published[0]).scope.all, true);
+  const next = await saveBookmark({
+    title: '今後の保存',
+    url: 'https://scope.example/b',
+    text: '',
+    tags: ['別'],
+  });
+  const file = await saveBookmark({
+    title: '非共有の資料',
+    url: 'https://drive.google.com/drive/folders/id',
+    text: '',
+  });
+  ids.push(next.id, file.id);
+  await refreshRemote();
+  const published = mock.published.at(-1)!;
+  assert.match(published, /タグなし/);
+  assert.match(published, /今後の保存/);
+  assert.doesNotMatch(published, /非共有の資料/);
+  const rows = [card, file].map((post) =>
+    parseMcpRequest({
+      op: 'tags',
+      requestId: crypto.randomUUID(),
+      createdAt: new Date().toISOString(),
+      id: post.id,
+      base: post.updatedAt,
+      tags: ['確認済み'],
+    }),
+  );
+  mock.rows = rows;
+  assert.deepEqual(await approveRemoteBatch(state.key, rows), { applied: 1, skipped: 1, interrupted: false });
+  const stored = await listPosts();
+  assert.ok(stored.find((row) => row.id === card.id)?.tags.includes('確認済み'));
+  assert.ok(!stored.find((row) => row.id === file.id)?.tags.includes('確認済み'));
+  assert.equal(await disconnectRemote(state.key), true);
+});
+
+test('対象の版が変わったときと長いメモの抜粋だけを渡したときは全文置換を拒否する', async (t) => {
+  const mock = await mockRemote(t);
+  const card = await saveBookmark({
+    title: '置換テスト',
+    url: 'https://replace.remote.example/',
+    text: '',
+    memo: '長'.repeat(2001),
+  });
+  t.after(() => removePosts([card.id]));
+  await updateTags([card.id], [scope.tag]);
+  await pairRemote(server, code, { ...scope, memos: true, allowed: ['replace'] });
+  const state = (await remoteState())!;
+  const current = async () => (await listPosts()).find((row) => row.id === card.id)!;
+  const make = async () =>
+    parseMcpRequest({
+      createdAt: new Date().toISOString(),
+      requestId: crypto.randomUUID(),
+      op: 'replace',
+      id: card.id,
+      base: (await current()).updatedAt,
+      memo: '新しいメモ',
+    });
+  const long = await make();
+  mock.rows = [long];
+  assert.equal(await decideRemote(state.key, long, true), 'conflict');
+  await updateAnnotations(card.id, { memo: '修正中' });
+  const stale = await make();
+  await updateAnnotations(card.id, { memo: '修正済み' });
+  mock.rows = [stale];
+  assert.equal(await decideRemote(state.key, stale, true), 'conflict');
+  assert.equal((await current()).memo, '修正済み');
+  const valid = await make();
+  mock.rows = [valid];
+  assert.equal(await decideRemote(state.key, valid, true), 'applied');
+  assert.equal((await current()).memo, '新しいメモ');
+});
+
+test('共有先エラー中はコードを発行せず、解除を確認できなければ設定を残して停止する', async (t) => {
+  const { Window } = await import('happy-dom');
+  const { currentLanguage, setLanguage } = await import('../src/lib/i18n');
+  const mock = await mockRemote(t);
+  const window = new Window();
+  for (const [name, value] of Object.entries({
+    window,
+    document: window.document,
+    location: window.location,
+    navigator: { locks: { request: <T>(_name: string, task: () => Promise<T>) => task() } },
+    BroadcastChannel: undefined,
+  })) {
+    const previous = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { configurable: true, value });
+    t.after(() => {
+      if (previous) Object.defineProperty(globalThis, name, previous);
+      else Reflect.deleteProperty(globalThis, name);
+    });
+  }
+  const { remoteControls } = await import('../src/ui/mcp-remote-panel');
+  const language = currentLanguage();
+  setLanguage('ja');
+  t.after(() => {
+    setLanguage(language);
+    return window.happyDOM.close();
+  });
+  mock.fail = 'publish';
+  await assert.rejects(pairRemote(server, code, { ...scope, allowed: ['note'] }));
+  remoteControls(document.body, true);
+  const box = document.querySelector<HTMLDetailsElement>('.mcp-remote')!;
+  const wait = async (text: string) => {
+    for (let i = 0; i < 150; i++) {
+      if (box.textContent?.includes(text) && !box.querySelector('[aria-busy]')) return;
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+    assert.fail(box.textContent!);
+  };
+  const click = (title: string) =>
+    Array.from(box.querySelectorAll('button'))
+      .find((node) => node.textContent === title)!
+      .click();
+  box.open = true;
+  box.dispatchEvent(new window.Event('toggle') as unknown as Event);
+  await wait('今すぐ更新');
+  assert.doesNotMatch(box.textContent!, /AI接続コード|依頼を確認|DO NOT EXPOSE/);
+  mock.fail = '';
+  click('今すぐ更新');
+  await wait('AI接続コードを発行');
+  assert.match(box.textContent!, /依頼を確認/);
+  mock.fail = 'disconnect';
+  Object.assign(window, { confirm: () => true });
+  click('接続を解除');
+  await wait('この端末からの更新を停止しました');
+  assert.doesNotMatch(box.textContent!, /AI接続コード|依頼を確認|DO NOT EXPOSE/);
+  assert.ok((await remoteState())?.paused);
+});

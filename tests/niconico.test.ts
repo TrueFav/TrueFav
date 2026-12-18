@@ -4,6 +4,7 @@ import 'fake-indexeddb/auto';
 import { Window } from 'happy-dom';
 import { createBookmark } from '../src/lib/bookmark';
 import { isolatedMetadata } from './isolated-metadata';
+import { firstPublication } from '../src/lib/publication';
 import { filterPosts, tagSuggestions } from '../src/lib/query';
 import {
   commitReview,
@@ -73,6 +74,34 @@ test('Nico bylines only use the current work and a verified account link', async
   );
   assert.deepEqual(illust.nicoAuthor, { name: '水彩の人', id: '345' });
   assert.equal(authorProfile(await createBookmark(illust)), 'https://seiga.nicovideo.jp/user/illust/345');
+});
+
+test('静画のログイン前の作品欄から投稿日時を読み、投稿者と一致した作品一覧だけをリンクする', async () => {
+  const crumb = (id: string, name = '水彩の人') =>
+    `<ul class="sg_pankuzu"><li><a href="/user/illust/${id}">${name}&nbsp;さんのイラスト</a></li></ul>`;
+  const fields = `<div id="login_im"><table id="illust_area"><tr><td>
+      <div class="lg_txt_illust">投稿者：<strong>水彩の人</strong>&nbsp;さん</div>
+      <div class="lg_txt_illust">説明：<strong>別の人</strong><a href="/user/illust/222">協力者</a></div>
+      <div class="lg_txt_date">2021年11月30日 15:44:11 投稿</div>
+    </td></tr></table></div>`;
+  const body = crumb('123') + fields + crumb('123');
+  const result = await capture(drawing, body);
+  assert.deepEqual(result.nicoAuthor, { name: '水彩の人', id: '123' });
+  assert.equal(firstPublication(result.publicationDates), '2021-11-30T15:44:11');
+  assert.equal(result.text, '');
+  assert.equal((await capture(drawing, body, '', false)).nicoAuthor, undefined);
+  assert.equal((await capture(drawing, crumb('123'))).nicoAuthor, undefined);
+  for (const extra of [
+    crumb('1', '別の人'),
+    crumb('1') + crumb('2'),
+    crumb('1').replace('/user/', 'https://example.org/user/'),
+  ])
+    assert.deepEqual((await capture(drawing, fields + extra)).nicoAuthor, { name: '水彩の人' });
+  const stale = await capture(drawing, body, '<link rel="canonical" href="/seiga/im222">');
+  assert.equal(stale.nicoAuthor, undefined);
+  assert.equal(stale.publicationDates, undefined);
+  assert.equal((await capture(movie, body)).nicoAuthor, undefined);
+  assert.equal((await capture(movie, body)).publicationDates, undefined);
 });
 
 test('Nico accepts an unambiguous work author without collecting descriptions or arbitrary URLs', async () => {

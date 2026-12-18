@@ -1,4 +1,8 @@
 node_modules/
+.wrangler/
+.dev.vars
+.dev.vars.*
+remote/wrangler.local.jsonc
 .agents/
 .aws/
 .codex/

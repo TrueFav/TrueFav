@@ -19,7 +19,9 @@ function labelState(raw: string): [SocialAction, boolean] | undefined {
     .replace(/[「」『』!！]/g, '')
     .replace(/\s+/g, ' ')
     .replace(/[.,、。\s]+[\d,.]+.*$/, '')
-    .replace(/[.。]$/, '');
+    .replace(/[.。]$/, '')
+    // 日本語の個別投稿では「お気に入りに追加します。669人が…」のように案内される。
+    .replace(/^(お気に入りに追加|お気に入りから削除)します$/, '$1');
 
   if (/^(?:like(?: (?:this )?(?:video|post|photo|reel))?|(?:動画に)?いいね(?:する)?)$/.test(label))
     return ['like', false];

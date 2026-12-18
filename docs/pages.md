@@ -22,9 +22,25 @@ node --test tests/pages-build.test.ts tests/pages-drive.test.ts
 | 用途 | 公開先 | 更新元 |
 | --- | --- | --- |
 | 通常Web版 | [https://truefav.github.io/](https://truefav.github.io/) | [TrueFav/truefav.github.io](https://github.com/TrueFav/truefav.github.io) の `main` 直下 |
+| 紹介・開発者向け案内 | `https://truefav.github.io/about/` | 通常Web版と同じリポジトリの `about/` |
+| 画像付きの使い方 | [https://truefav.github.io/guide/](https://truefav.github.io/guide/) | 通常Web版と同じリポジトリの `guide/` |
 | スマホでの受信・編集試験 | [https://truefav.github.io/TrueFav/](https://truefav.github.io/TrueFav/) | [TrueFav/TrueFav](https://github.com/TrueFav/TrueFav) の手動ワークフロー |
 
-通常Web版の更新には、[Web版のビルド手順](phase-2.md#公式サイト向けの-google-設定)を使います。空の設定例とWeb用のGoogleクライアントIDでビルドします。公式サイトには検査済みの `web-dist` の中身だけを反映し、`.nojekyll` を残します。
+通常Web版の更新には、[Web版のビルド手順](phase-2.md#公式サイト向けの-google-設定)を使います。Web用のGoogleクライアントIDとDropboxの公開App keyでビルドします。公式サイトには検査済みの `web-dist` の中身だけを反映し、`.nojekyll` を残します。
+
+### アプリ・紹介ページ・使い方ガイド
+
+普段の入口は `/`、PWAの起動先とGoogle・Dropbox認証の戻り先は `/index.html` です。どちらも同じアプリを開きます。紹介ページへはWeb版の設定の「TrueFavについて」からも移れます。使い方ガイドは初回画面の「使い方を見る」、サイドバーの「ヘルプ・使い方」、紹介ページの「使い方」から開けます。
+
+`/about/` と `/guide/` は静的なHTMLとCSSで表示し、アプリのスクリプトや認証を起動しません。どちらも画像を含め、アプリのオフライン準備の対象外です。ガイドの画像は架空のデータを使い、個人の保存内容やアカウント情報が写らないようにします。
+
+公式サイト用には `TRUEFAV_WEB_PUBLIC_URL=https://truefav.github.io/` を、Web用GoogleクライアントIDと同じシェルに設定してからビルド・検査します。配信先は末尾が `/` のHTTPSのURLで、サブディレクトリにも対応します。アプリ・紹介ページ・ガイドにはそれぞれの正規URL、タイトル、説明、Open GraphとXのカード用メタタグを出力します。設定が空の場合、配信先を固定するタグは出力しません。
+
+1. `npm run build:web`、`npm run check:web`、`node scripts/browser-about-check.mjs`、`node scripts/browser-guide-check.mjs` を実行。画面の記録は `test-results/about/` と `test-results/guide/` にあります。紹介ページの見出しや挿絵を変えたら、ビルド前に日本語フォントを使える環境で `node scripts/browser-about-check.mjs --preview` を実行し、`web/about/preview.png` を確認します。
+2. `npm run preview:web` を起動し、表示されたURLとその下の `about/`、`guide/`、デモ、プライバシーポリシーを確認します。`npm run check:web-update` で通知、更新ボタン、別タブの下書き保護を確認します。アップデート時は `node scripts/browser-web-upgrade-check.mjs <旧版の配信ディレクトリ>` でオフライン起動・未送信メモの保持も調べます。
+3. 更新先の最新コミットと更新前の控えを照合します。公開の承認後、HTML、ワーカー、CSS、JS、紹介ページとガイドの画像を含む変更をまとめて反映します。公開後に3つの正規URL、共有画像、Google認証の戻り先とアプリ起動を確認します。不具合時は直前の公開コミットの内容に戻し、利用者のブラウザの保存領域は消しません。
+
+### スマホの試験ページ
 
 [通常Web版のサンプル](https://truefav.github.io/index.html?demo=1)は架空の24件です。以下の手動ワークフローは `/TrueFav/` の試験ページだけを更新します。試験を終えたら、試験ページをGoogleに接続しないデモに戻します。
 

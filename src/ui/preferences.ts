@@ -64,9 +64,9 @@ export function policyLinks(privacyOnly = false) {
     );
   }
 
-  const add = (section: string, label: string) => {
+  const add = (section: string, label: string, url?: string) => {
     const link = el('a', '', label);
-    link.href = (embeddedPolicyUrl ?? './privacy.html') + '#' + section;
+    link.href = url ?? (embeddedPolicyUrl ?? './privacy.html') + '#' + section;
     link.target = '_blank';
     link.rel = 'noopener noreferrer';
     link.hreflang = 'ja';
@@ -76,8 +76,14 @@ export function policyLinks(privacyOnly = false) {
 
   add('privacy', uiText('プライバシーポリシー', 'Privacy policy (Japanese)'));
   if (!privacyOnly) {
+    if (web) add('about', uiText('TrueFavについて', 'About TrueFav (Japanese)'), './about/');
     add('continuity', uiText('保守方針とデータ移行', 'Maintenance and data migration (Japanese)'));
     add('license', uiText('ライセンス', 'Licenses (Japanese)'));
+    add(
+      'source',
+      uiText('GitHubでソースコードを公開中', 'Public source code on GitHub'),
+      'https://github.com/TrueFav/TrueFav',
+    );
   }
   return links;
 }

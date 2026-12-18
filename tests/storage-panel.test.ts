@@ -1,24 +1,17 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test, type TestContext } from 'node:test';
 import { Window } from 'happy-dom';
 import config from '../truefav.config.json';
 import { currentLanguage, setLanguage } from '../src/lib/i18n';
 
-test('利用者の接続画面には、開発者用の設定や登録先を表示しない', async (t) => {
-  const window = new Window();
-  const chrome = {
-    runtime: { id: 'test', getManifest: () => ({}) },
-    identity: {
-      getAuthToken: () => assert.fail('認証を開始しない'),
-      launchWebAuthFlow: () => assert.fail('認証を開始しない'),
-      getRedirectURL: (name: string) => 'https://test.chromiumapp.org/' + name,
-    },
-  };
+async function storageDialog(t: TestContext, window: Window, chrome?: unknown) {
   for (const [name, value] of Object.entries({
     window,
     document: window.document,
     location: window.location,
     chrome,
+    // この試験だけを実行したときもタブ間通信用のチャンネルを開かない。
+    BroadcastChannel: undefined,
   })) {
     const previous = Object.getOwnPropertyDescriptor(globalThis, name);
     Object.defineProperty(globalThis, name, { configurable: true, value });
@@ -33,12 +26,10 @@ test('利用者の接続画面には、開発者用の設定や登録先を表�
   const { library } = await import('../src/ui/library-state');
   const oldState = library.sync;
   const previousSync = panelUpdates.sync;
-  const previousKey = config.dropboxAppKey;
   const language = currentLanguage();
   t.after(() => {
     library.sync = oldState;
     panelUpdates.sync = previousSync;
-    config.dropboxAppKey = previousKey;
     setLanguage(language);
     return window.happyDOM.close();
   });
@@ -51,6 +42,22 @@ test('利用者の接続画面には、開発者用の設定や登録先を表�
     return box;
   }
 
+  return { show, library, panelUpdates };
+}
+
+test('利用者の接続画面には、開発者用の設定や登録先を表示しない', async (t) => {
+  const { show, library, panelUpdates } = await storageDialog(t, new Window(), {
+    runtime: { id: 'test', getManifest: () => ({}) },
+    identity: {
+      getAuthToken: () => assert.fail('認証を開始しない'),
+      launchWebAuthFlow: () => assert.fail('認証を開始しない'),
+      getRedirectURL: (name: string) => 'https://test.chromiumapp.org/' + name,
+    },
+  });
+  const previousKey = config.dropboxAppKey;
+  t.after(() => {
+    config.dropboxAppKey = previousKey;
+  });
   config.dropboxAppKey = '';
   for (const language of ['ja', 'en', 'ko', 'zh-CN', 'zh-TW'] as const) {
     setLanguage(language);
@@ -80,10 +87,26 @@ test('利用者の接続画面には、開発者用の設定や登録先を表�
   assert.equal(submit.hidden || submit.disabled, false);
 
   // 他のタブの接続状況が変わっても、待機中のタブからは接続を始めない。
-  for (const otherTab of ['unknown', 'local', 'connected', 'syncing', 'error', 'review'] as const) {
+  for (const otherTab of [
+    'unknown',
+    'local',
+    'connecting',
+    'connected',
+    'syncing',
+    'error',
+    'review',
+  ] as const) {
     library.sync = { status: 'standby', otherTab };
     panelUpdates.sync!();
     const status = ready.querySelector('.connection-status')!;
+    assert.match(
+      status.querySelector('strong.sync-tab-action')!.textContent!,
+      /ほかのTrueFavタブをすべて閉じ/,
+    );
+    assert.match(
+      status.querySelector('.sync-tab-action + .sync-tab-detail')!.textContent!,
+      /このタブが自動で引き継ぎ/,
+    );
     assert.match(status.textContent!, /先に開いたTrueFav/);
     assert.match(status.textContent!, /このタブが自動で引き継ぎます/);
     assert.match(ready.querySelector('#provider-tab-dropbox')!.textContent!, /別タブで操作/);
@@ -95,8 +118,109 @@ test('利用者の接続画面には、開発者用の設定や登録先を表�
     assert.equal(status.classList.contains('has-error'), otherTab === 'error' || otherTab === 'review');
     assert.equal(submit.disabled, true);
   }
+  library.sync = { status: 'standby', otherTab: 'local', loginPending: true };
+  panelUpdates.sync!();
+  const notice = ready.querySelector('.connection-status')!;
+  assert.match(
+    notice.querySelector('strong.sync-tab-action')!.textContent!,
+    /このタブは再読み込みせず、ほかのTrueFavタブをすべて閉じ/,
+  );
+  assert.match(notice.querySelector('.sync-tab-detail')!.textContent!, /閉じる前に保存/);
+  assert.equal(submit.disabled, true);
   library.sync = { status: 'local' };
   panelUpdates.sync!();
+  assert.equal(ready.querySelector('.sync-tab-action'), null);
   assert.doesNotMatch(ready.textContent!, /先に開いたTrueFav/);
   assert.equal(submit.disabled, false);
+});
+
+test('Web版のDriveで認証が切れたら再接続、通信エラーなら再同期を案内する', async (t) => {
+  const window = new Window({ url: 'https://fixture.example/index.html' });
+  const client = window.document.createElement('meta');
+  client.name = 'truefav-google-client';
+  client.content = 'fixture.apps.googleusercontent.com';
+  window.document.head.append(client);
+  const { show, library, panelUpdates } = await storageDialog(t, window);
+  setLanguage('ja');
+
+  library.sync = { status: 'error', provider: 'googledrive', needsReconnect: true };
+  const box = show('googledrive');
+  const submit = box.querySelector<HTMLButtonElement>('#provider-panel button[type=submit]')!;
+  function available(label: string) {
+    const button = Array.from(box.querySelectorAll<HTMLButtonElement>('.storage-actions button')).find(
+      (item) => item.textContent === label,
+    );
+    return !!button && !button.disabled && !button.closest('[hidden]');
+  }
+
+  assert.equal(submit.textContent, 'Google Driveに再接続');
+  assert.equal(submit.hidden || submit.disabled, false);
+  assert.equal(available('今すぐ同期'), false);
+  assert.equal(available('接続を解除'), true);
+
+  library.sync = { status: 'error', provider: 'googledrive', message: '通信エラー' };
+  panelUpdates.sync!();
+  assert.equal(available('今すぐ同期'), true);
+
+  // Googleから戻ったタブは、同期を引き継ぐまで認証結果を保持している。
+  const status = box.querySelector('.connection-status')!;
+  library.sync = { status: 'standby', otherTab: 'error', loginPending: true };
+  panelUpdates.sync!();
+  assert.match(status.textContent!, /再読み込み/);
+  assert.equal(submit.disabled, true);
+  assert.equal(available('今すぐ同期'), false);
+  assert.equal(available('接続を解除'), false);
+
+  library.sync = { status: 'connected', provider: 'googledrive' };
+  panelUpdates.sync!();
+  assert.doesNotMatch(status.textContent!, /再読み込み/);
+  assert.equal(submit.hidden, true);
+  assert.equal(available('今すぐ同期'), true);
+});
+
+test('Driveの認証期限の目安は最終同期と別の行に表示し、担当を離れたら消す', async (t) => {
+  const { show, library, panelUpdates } = await storageDialog(
+    t,
+    new Window({ url: 'https://fixture.example/index.html' }),
+  );
+  setLanguage('ja');
+  const current = {
+    status: 'connected',
+    provider: 'googledrive',
+    lastSynced: '2026-12-16T01:30:00Z',
+    driveExpiresAt: Date.parse('2026-12-16T02:24:00Z'),
+    token: 'private-fixture-token',
+  } as const;
+  library.sync = current;
+  const summary = show('googledrive').querySelector('.connection-status')!;
+  const lines = () => Array.from(summary.querySelectorAll('small'), (node) => node.textContent);
+  const expiry = new Date(current.driveExpiresAt);
+  assert.deepEqual(lines(), [
+    '最終同期：' + new Date(current.lastSynced).toLocaleString('ja'),
+    '認証期限の目安：' + expiry.toLocaleString('ja'),
+  ]);
+  assert.ok(!summary.innerHTML.includes(current.token));
+  assert.ok(!summary.innerHTML.includes(String(current.driveExpiresAt)));
+
+  setLanguage('en');
+  library.sync = {
+    ...current,
+    status: 'error',
+    driveRejected: true,
+    needsReconnect: true,
+    message: 'Google Drive rejected access before the expected expiry.',
+  };
+  panelUpdates.sync!();
+  assert.equal(lines().at(-1), 'Estimated authorization expiry: ' + expiry.toLocaleString('en'));
+  assert.match(summary.textContent!, /rejected access before the expected expiry/);
+
+  library.sync = { status: 'standby', otherTab: 'connected' };
+  panelUpdates.sync!();
+  assert.deepEqual(lines(), []);
+  assert.ok(!summary.textContent!.includes(expiry.toLocaleString('en')));
+
+  library.sync = { ...current, driveExpiresAt: Number.NaN };
+  panelUpdates.sync!();
+  assert.equal(lines().length, 1);
+  assert.doesNotMatch(summary.textContent!, /Invalid Date|expiry/);
 });

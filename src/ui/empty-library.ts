@@ -1,5 +1,5 @@
 import { currentLanguage, uiText } from '../lib/i18n';
-import { button, el, icon, sampleLink } from './elements';
+import { button, el, guideLink, icon, sampleLink } from './elements';
 
 interface EmptyLibraryOptions {
   web: boolean;
@@ -14,6 +14,7 @@ export function emptyLibrary(options: EmptyLibraryOptions) {
   const { web, loadFailed, trashCount, addBookmark, openTrash, openSettings } = options;
   const empty = el('div', 'empty-state');
   const actions = el('div', 'empty-actions');
+  const guide = web && guideLink(uiText('使い方を見る', 'View guide (Japanese)'));
 
   // 読み込み失敗を初回起動と区別し、再試行と別に保存された復元履歴へ案内する。
   if (loadFailed) {
@@ -32,6 +33,7 @@ export function emptyLibrary(options: EmptyLibraryOptions) {
       ),
       actions,
     );
+    if (guide) empty.append(guide);
     return empty;
   }
 
@@ -78,6 +80,7 @@ export function emptyLibrary(options: EmptyLibraryOptions) {
     );
   }
 
+  if (guide) empty.append(guide);
   actions.append(
     button(
       uiText('URLを貼り付ける', 'Paste a URL'),

@@ -1,0 +1,75 @@
+.note-card .page-icon {
+  color: #946033;
+  background: #ffefcd;
+}
+.note-card .page-title:hover {
+  text-decoration: none;
+}
+.note-form textarea[name='memo'] {
+  min-height: 9em;
+}
+.note-form .field-label:first-child {
+  margin-top: 0;
+}
+
+/* 候補が増えた場合も、本文を見ながら保存できるようにする。 */
+@media (min-height: 480px) {
+  .dialog[open]:has(.note-form) {
+    display: flex;
+    flex-direction: column;
+  }
+  .dialog:has(.note-form) > .dialog-body {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+
+/* サイドバーが見える狭い画面では、4つの操作に見出しが押し出されないようにする。 */
+@media (min-width: 801px) and (max-width: 1080px) {
+  .heading-actions:has(.add-note):has(.add-file) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    max-width: 65%;
+    padding-top: 0;
+  }
+  .heading-actions:has(.add-note):has(.add-file) .button {
+    white-space: normal;
+    padding-inline: 10px;
+  }
+}
+
+/* 4つの操作が並ぶスマホでは2列。ファイルを追加できないデモは3つを横に並べる。 */
+@media (max-width: 600px) {
+  .web-app .heading-actions:has(.add-note) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .web-app .heading-actions:has(.add-note):has(.add-file) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .web-app .heading-actions:has(.add-note):has(.add-file) .button {
+    flex-direction: row;
+  }
+}
+@media (max-width: 480px) {
+  .heading-actions:has(.add-note) {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%;
+  }
+  .heading-actions:has(.add-note):has(.add-file) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .heading-actions:has(.add-note) .button {
+    min-width: 0;
+    padding-inline: 4px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+@media (max-width: 600px) {
+  .heading-actions:has(.add-note):not(:has(.add-file)) .button {
+    flex-direction: column;
+    text-wrap: balance;
+  }
+}

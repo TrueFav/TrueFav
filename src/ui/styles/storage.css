@@ -19,9 +19,43 @@
   color: #804723;
   border-color: #efdbc1;
 }
-.sync-tab-notice span {
-  white-space: pre-line;
+.sync-tab-notice > span {
+  min-width: 0;
+}
+.sync-tab-notice .sync-tab-action,
+.connection-status .sync-tab-action {
+  display: block;
+  color: #30482d;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.55;
   text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.connection-status .sync-tab-action {
+  margin-top: 6px;
+}
+.sidebar-status .sync-tab-action {
+  color: #485940;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.6;
+}
+.sync-tab-detail {
+  display: block;
+  color: #485940;
+  font-size: 13px;
+  line-height: 1.6;
+  margin-top: 5px;
+  overflow-wrap: anywhere;
+}
+.sync-tab-notice.sync-error .sync-tab-action,
+.connection-status.has-error .sync-tab-action {
+  color: #733710;
+}
+.sync-tab-notice.sync-error .sync-tab-detail,
+.connection-status.has-error .sync-tab-detail {
+  color: #804723;
 }
 .sync-tab-notice .icon {
   flex: none;
@@ -31,6 +65,15 @@
 }
 .sync-tab-notice:hover {
   border-color: currentColor;
+}
+@media (max-width: 480px) {
+  .sync-tab-notice {
+    gap: 5px;
+    padding: 12px;
+  }
+  .sync-tab-notice .icon:first-child {
+    display: none;
+  }
 }
 
 /* クラウドの接続設定 */

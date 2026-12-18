@@ -6,6 +6,7 @@ import { chromium } from 'playwright';
 const origin = 'https://truefav.test';
 const desktop = { width: 1366, height: 900 };
 const phone = { width: 390, height: 844 };
+const narrow = { width: 320, height: 640 };
 const local = 'この端末に保存';
 const errors = [];
 
@@ -48,23 +49,57 @@ try {
     return page;
   }
 
+  async function checkAction(container, view) {
+    const page = container.page();
+    const width = page.viewportSize().width;
+    const label = width + 'px ' + view;
+    const action = container.locator('strong.sync-tab-action');
+    await action.waitFor();
+    assert.match(await action.innerText(), /ほかのTrueFavタブをすべて閉じてください/, label);
+    await action.scrollIntoViewIfNeeded();
+
+    // 要素の種類だけでなく、説明文と操作案内が実際に別の行に描画されることを確かめる。
+    const layout = await container.evaluate((box) => {
+      const action = box.querySelector('strong.sync-tab-action');
+      const texts = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
+      let body;
+      while ((body = texts.nextNode())) {
+        if (body.textContent.includes('先に開いたTrueFav')) break;
+      }
+      if (!body) throw new Error('同期を担当するタブの説明がありません');
+      const range = document.createRange();
+      range.selectNodeContents(body);
+      const description = range.getBoundingClientRect();
+      range.selectNodeContents(action);
+      const instruction = range.getBoundingClientRect();
+      const { left, right } = box.getBoundingClientRect();
+      return {
+        bodyWeight: Number(getComputedStyle(body.parentElement).fontWeight),
+        actionWeight: Number(getComputedStyle(action).fontWeight),
+        separate: instruction.top >= description.bottom || instruction.bottom <= description.top,
+        fits: left >= 0 && right <= innerWidth + 1 && box.scrollWidth <= box.clientWidth + 1,
+      };
+    });
+    assert.ok(layout.actionWeight > layout.bodyWeight, label + 'で対処法が本文より太くありません');
+    assert.ok(layout.separate, label + 'で対処法が独立した行になっていません');
+    assert.ok(layout.fits, label + 'でタブの案内がはみ出しています');
+    const out = process.env.TRUEFAV_TAB_SHOTS;
+    if (out)
+      await page.screenshot({ path: resolve(out, view + '-' + width + '.png'), animations: 'disabled' });
+  }
+
   async function checkNotice(page) {
     const notice = page.locator('button.sync-tab-notice');
     await notice.filter({ hasText: '先に開いたTrueFav' }).waitFor();
     await page.locator('.sync-pill').filter({ hasText: local }).waitFor();
     assert.equal(await page.locator('.sync-pill').innerText(), local);
-    assert.match(await notice.innerText(), /ほかのTrueFav.*閉じ/);
-    const fits = await notice.evaluate((button) => {
-      const { left, right } = button.getBoundingClientRect();
-      return left >= 0 && right <= innerWidth + 1 && button.scrollWidth <= button.clientWidth + 1;
-    });
-    assert.ok(fits, page.viewportSize().width + 'pxでタブの案内がはみ出しています');
+    await checkAction(notice, 'notice');
 
     await notice.click();
     const status = page.locator('dialog .connection-status');
     await status.waitFor();
     assert.match(await status.innerText(), /先に開いたTrueFav/);
-    assert.match(await status.innerText(), /ほかのTrueFav.*閉じ/);
+    await checkAction(status, 'settings');
 
     // Google用IDを設定していないビルドでも、同じ接続ボタンの状態を検査する。
     await page.locator('#provider-tab-remotestorage').click();
@@ -76,10 +111,12 @@ try {
     await page.locator('#provider-panel button[type=submit]:enabled').waitFor();
     assert.match(await page.locator('.connection-status').innerText(), /この端末だけに保存/);
     assert.doesNotMatch(await page.locator('.connection-status').innerText(), /先に開いた|ほかのTrueFav/);
+    assert.equal(await page.locator('dialog .sync-tab-action').count(), 0);
     await page.keyboard.press('Escape');
     await page.locator('dialog').waitFor({ state: 'hidden' });
     assert.equal(await page.locator('.sync-pill').innerText(), local);
     assert.ok(await page.locator('.sync-tab-notice').isHidden());
+    assert.ok(await page.locator('.sync-tab-notice .sync-tab-action').isHidden());
   }
 
   const first = await open(desktop);
@@ -99,12 +136,16 @@ try {
   await checkOwner(second);
   assert.ok(await demo.locator('.sync-tab-notice').isHidden());
 
-  const third = await open(desktop);
-  await checkNotice(third);
-  await second.close();
-  await checkOwner(third);
+  let owner = second;
+  for (const viewport of [desktop, narrow]) {
+    const next = await open(viewport);
+    await checkNotice(next);
+    await owner.close();
+    await checkOwner(next);
+    owner = next;
+  }
   assert.deepEqual(errors, []);
-  console.log('OK 同期のタブ案内と自動引き継ぎ、PC幅・スマホ幅、未接続時とデモの表示');
+  console.log('OK 一覧・設定のタブ案内の強調と自動引き継ぎ、320・390・1366px幅、未接続時とデモの表示');
 } finally {
   await browser.close();
 }

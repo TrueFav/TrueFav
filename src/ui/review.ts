@@ -5,6 +5,7 @@ import { CapturePopover } from '../content/popover';
 import { commitReview, listLibraryPosts } from '../lib/repository';
 import { tagSuggestions } from '../lib/query';
 import { authorHistory } from '../lib/author-history';
+import { youtubeVideoId } from '../lib/social';
 import type { Bookmark, Reviewable } from '../lib/types';
 
 document.documentElement.lang = currentLanguage();
@@ -26,8 +27,8 @@ async function start() {
     standalone: true,
     tags: async () => tagSuggestions(await listLibraryPosts()).slice(0, 100),
     authors: async (query, excludeId, offset) =>
-      authorHistory(await listLibraryPosts(), query, excludeId, offset),
-    confirm: commitReview,
+      authorHistory(await listLibraryPosts(), query, excludeId, offset, !!youtubeVideoId(draft.url)),
+    confirm: (post, changes) => commitReview(post, changes, draft.review?.article),
     save: async () => {
       throw new UserError(uiText('保存前に内容を確認してください。', 'Review the item before saving.'));
     },

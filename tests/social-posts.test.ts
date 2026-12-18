@@ -167,6 +167,62 @@ test('Bluesky feed uses the accessible timestamp for likes and saves, never a li
   }
 });
 
+test('Blueskyの展開した投稿ではリポスト・引用・いいねの一覧リンクを投稿の固定リンクと区別する', async () => {
+  const win = new Window({ url: post + '?ref=thread' });
+  try {
+    const doc = win.document as unknown as Document;
+    const path = new URL(post).pathname;
+    doc.body.innerHTML = `
+      <div data-testid="postThreadItem-by-alice.example">
+        <div data-testid="quotePost"><a title="引用" href="${path}other"></a></div>
+        <a aria-label="リポスト" href="${path}/reposted-by"></a>
+        <a aria-label="引用" href="${path}/quotes"></a>
+        <a aria-label="いいね" href="${path}/liked-by"></a>
+        <button data-testid="likeBtn" aria-label="いいねする（1,245件のいいね）"></button>
+        <button data-testid="postBookmarkBtn" aria-label="保存済投稿へ追加"></button>
+      </div>`;
+    const button = doc.querySelector('[data-testid="postBookmarkBtn"]')!;
+    const save = socialTarget(button);
+    assert.equal(save?.url, post);
+    assert.equal(save.action, 'bookmark');
+    assert.equal(socialTarget(doc.querySelector('[data-testid="likeBtn"]')!)?.url, post);
+    button.setAttribute('aria-label', '保存済投稿から削除');
+    assert.equal(save.active(), true);
+    assert.equal(save.current?.(), true);
+
+    const item = doc.querySelector('div')!;
+    doc.querySelector('[data-testid="quotePost"]')!.append(button);
+    assert.equal(socialTarget(button), undefined);
+    assert.equal(save.current?.(), false);
+    item.append(button);
+
+    // 同じ投稿者の次の投稿に遷移しても、前の投稿のボタンを使わない。
+    win.happyDOM.setURL(post + 'next');
+    assert.equal(save.current?.(), false);
+    assert.equal(socialTarget(button), undefined);
+    win.happyDOM.setURL(post);
+    const link = doc.querySelector('a[aria-label="引用"]')!;
+    for (const href of [
+      path + 'other/quotes',
+      'https://other.example' + path + '/quotes',
+      path + '/unknown',
+    ]) {
+      link.setAttribute('href', href);
+      assert.equal(socialTarget(button), undefined, href);
+    }
+
+    // 返信やフィードのカードには、開いている投稿のURLを代用しない。
+    link.setAttribute('href', path + '/quotes');
+    item.setAttribute('role', 'link');
+    assert.equal(socialTarget(button), undefined);
+    item.removeAttribute('role');
+    item.setAttribute('data-testid', 'feedItem-by-alice.example');
+    assert.equal(socialTarget(button), undefined);
+  } finally {
+    await win.happyDOM.close();
+  }
+});
+
 const noteHtml =
   '<article><div><header><a href="/notes/9npABC123">time</a></header><a href="/notes/other">quote</a>' +
   '<div><button class="_button"><span>1</span></button></div><footer><button><i class="ti ti-plus"></i></button>' +
@@ -302,6 +358,92 @@ test('Misskey Favorites require an explicit note menu and a fresh, successful cr
   } finally {
     await win.happyDOM.close();
   }
+});
+
+test('Blueskyの匿名取得では投稿者と対象の投稿の非ログイン表示設定を尊重する', async (t) => {
+  const link = post.replace('alice.example', did);
+  const uri = 'at://' + did + '/app.bsky.feed.post/3abcxy2';
+  const label = { src: did, uri: did, val: '!no-unauthenticated', cts: createdAt };
+  const view = {
+    uri,
+    author: { did, handle: 'alice.example', displayName: 'ありす', labels: [label] as unknown[] },
+    record: { $type: 'app.bsky.feed.post', text: '対象の投稿', createdAt },
+    labels: [] as unknown[],
+    embed: { record: { author: { labels: [label] }, value: { text: '引用先' } } },
+  };
+  t.mock.method(globalThis, 'fetch', async () => Response.json({ posts: [view] }));
+
+  assert.equal(await readPublicPost(link, 'bluesky'), undefined);
+  view.author.labels = [{ val: 'example' }, { ...label, exp: '2999-01-01T00:00:00Z' }];
+  assert.equal(await readPublicPost(link, 'bluesky'), undefined);
+  view.author.labels = [{ ...label, exp: '0' }];
+  assert.equal(await readPublicPost(link, 'bluesky'), undefined);
+  view.author.labels = [];
+  view.labels = [{ ...label, uri }];
+  assert.equal(await readPublicPost(link, 'bluesky'), undefined);
+
+  // 引用先の指定は親の投稿には適用せず、引用先の本文も取り込まない。
+  view.labels = [];
+  for (const labels of [
+    [],
+    [{ val: 'example' }],
+    [{ ...label, neg: true }],
+    [{ ...label, exp: '2000-01-01T00:00:00Z' }],
+  ]) {
+    view.author.labels = labels;
+    assert.deepEqual(await readPublicPost(link, 'bluesky'), {
+      author: { name: 'ありす', handle: 'alice.example' },
+      text: '対象の投稿',
+      postedAt: createdAt,
+    });
+  }
+});
+
+test('Blueskyの表示制限後の再保存は、以前の本文と手入力を残して操作履歴だけを追加する', async (t) => {
+  const url = bluesky + '/profile/alice.example/post/3changed';
+  const uri = 'at://' + did + '/app.bsky.feed.post/3changed';
+  const view = {
+    uri,
+    author: { did, handle: 'alice.example', displayName: '公開時の投稿者' },
+    record: { $type: 'app.bsky.feed.post', text: '公開時の本文', createdAt },
+    labels: [] as { val: string; uri: string }[],
+  };
+  const calls: string[] = [];
+  t.mock.method(globalThis, 'fetch', async (input: string) => {
+    const params = new URL(input).searchParams;
+    calls.push(params.toString());
+    return Response.json(params.has('handle') ? { did } : { posts: [view] });
+  });
+  const capture = async (action: 'like' | 'bookmark') => {
+    const result = await readPublicPost(url, 'bluesky');
+    return saveBookmark(
+      { url, title: '', text: result?.text ?? '', postedAt: result?.postedAt },
+      'capture',
+      undefined,
+      action,
+      { network: 'bluesky', author: result?.author },
+    );
+  };
+  const first = await capture('like');
+  t.after(() => removePosts([first.id]));
+  assert.equal(first.text, '公開時の本文');
+  assert.equal(first.social?.author?.name, '公開時の投稿者');
+  assert.equal(first.postedAt, createdAt);
+  const edited = await saveBookmark({ ...first, authorOverride: '手入力の名前', memo: '自分のメモ' }, 'edit');
+
+  // APIが別の内容を返しても、対象の投稿に表示制限が付いた後は補完しない。
+  view.labels.push({ val: '!no-unauthenticated', uri });
+  view.author.displayName = '制限後の名前';
+  view.record.text = '制限後の本文';
+  view.record.createdAt = '2026-12-01T10:00:00.000Z';
+  const again = await capture('bookmark');
+  const lookup = ['handle=alice.example', 'uris=' + encodeURIComponent(uri)];
+  assert.deepEqual(calls, [...lookup, ...lookup]);
+  assert.deepEqual(again, {
+    ...edited,
+    updatedAt: again.updatedAt,
+    social: { ...first.social, actions: ['like', 'bookmark'] },
+  });
 });
 
 test('Bluesky reads only one matching public post without credentials and tolerates unavailable metadata', async (t) => {

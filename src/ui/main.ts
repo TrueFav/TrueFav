@@ -33,12 +33,13 @@ import { takeWebLogin } from '../lib/web-auth';
 import { sharedDraft } from '../lib/web-share';
 
 import { editBookmark } from './bookmark-editor';
+import { editNote } from './note-editor';
 import { releaseCardImages } from './card-media';
 import { releaseCardText } from './card-text';
 import { createCards } from './cards';
 import { demoArticles, demoPosts } from './demo';
-import { currentDialog, dialog, panelUpdates, toast, toastNode } from './dialogs';
-import { button, el, icon, iconButton, type IconName } from './elements';
+import { action, currentDialog, dialog, panelUpdates, toast, toastNode } from './dialogs';
+import { button, el, guideLink, icon, iconButton, type IconName } from './elements';
 import { emptyLibrary } from './empty-library';
 import {
   isDemo,
@@ -55,10 +56,12 @@ import {
 import { pauseSharingIfNeeded } from './mcp-panel';
 import { discardMissingEdits } from './memo-editor';
 import { showSettings, type SettingsTab } from './settings';
-import { otherTabInfo } from './sync-status';
+import { connectFromLibrary } from './storage-panel';
+import { otherTabInfo, reconnectLabel, tabGuidance } from './sync-status';
 import { editTags } from './tag-editor';
 import { addFileDialog } from './file-dialog';
 import { createTrashView } from './trash';
+import { watchWebUpdates } from './web-update';
 import './style.css';
 
 document.documentElement.lang = currentLanguage();
@@ -127,7 +130,14 @@ const subTitle = el(
 const syncPill = button(
   uiText('この端末に保存', 'On this device'),
   'sync-pill',
-  () => openSettings('storage'),
+  () => {
+    // 再接続と明示したときだけGoogleへ移動する。通常の接続状態や別タブの案内は設定を開く。
+    if (web && !isDemo && library.sync.needsReconnect && library.sync.provider === 'googledrive') {
+      void action(() => connectFromLibrary('googledrive'));
+      return;
+    }
+    openSettings('storage');
+  },
   'check',
 );
 const statusPanel = el('div', 'sidebar-status');
@@ -284,7 +294,9 @@ function buildSidebar() {
 
   const sideBottom = el('div', 'sidebar-bottom');
   const tip = el('div', 'sidebar-tip');
-  tip.append(icon('sparkle'), el('p', '', sidebarTip()));
+  const tipText = el('p', '', sidebarTip());
+  if (web && !isDemo) tipText.append(guideLink(uiText('ヘルプ・使い方', 'Help (Japanese)')));
+  tip.append(icon('sparkle'), tipText);
 
   sideBottom.append(
     tip,
@@ -406,7 +418,10 @@ function buildHeading() {
     );
     actions.push(addFile);
   }
-  actions.push(addPage);
+  actions.push(
+    button(uiText('メモを追加', 'Add note'), 'button secondary add-note', () => editNote(view), 'memo'),
+    addPage,
+  );
 
   for (const btn of actions) {
     btn.title = btn.textContent!;
@@ -673,7 +688,7 @@ function renderStatus() {
     connected: library.sync.provider
       ? uiText('{0}に接続済み', 'Connected to {0}', providerNames[library.sync.provider])
       : uiText('ストレージに接続済み', 'Connected'),
-    error: uiText('同期を確認してください', 'Check sync'),
+    error: library.sync.needsReconnect ? reconnectLabel() : uiText('同期を確認してください', 'Check sync'),
     standby: other?.label ?? uiText('接続状態を確認中…', 'Checking connection…'),
   };
 
@@ -682,7 +697,7 @@ function renderStatus() {
   }
   tabNotice.hidden = !other || isDemo;
   tabNotice.classList.toggle('sync-error', !!other?.attention);
-  tabNoticeText.textContent = other ? other.description + '\n' + other.hint : '';
+  tabNoticeText.replaceChildren(...(other && !isDemo ? tabGuidance(other) : []));
   syncPill.replaceChildren(
     icon(library.sync.status === 'local' || library.sync.otherTab === 'local' ? 'check' : 'cloud'),
     el('span', '', isDemo ? uiText('デモライブラリ', 'Demo library') : labels[library.sync.status]),
@@ -708,11 +723,11 @@ function renderStatus() {
     row,
     el(
       'p',
-      '',
+      other && !isDemo ? 'sync-tab-action' : '',
       isDemo
         ? uiText('架空のデータで試せます', 'Try it with sample data')
         : other
-          ? other.description
+          ? other.action
           : needsAttention
             ? uiText('クリックして接続を確認', 'Check connection')
             : local
@@ -1217,19 +1232,20 @@ async function init() {
   const login = web && !isDemo ? takeWebLogin() : undefined;
   buildLayout();
 
-  if (web && navigator.serviceWorker && document.querySelector('link[rel=manifest]')) {
-    void navigator.serviceWorker
-      .register('./sw.js', { scope: './', updateViaCache: 'none' })
-      .catch(() =>
-        toast(
-          uiText(
-            'オフライン起動の準備ができませんでした。オンラインで再読み込みしてください。',
-            'Offline setup failed. Reload while online.',
-          ),
-          true,
-        ),
-      );
-  }
+  const registration =
+    web && navigator.serviceWorker && document.querySelector('link[rel=manifest]')
+      ? navigator.serviceWorker
+          .register('./sw.js', { scope: './', updateViaCache: 'none' })
+          .catch(() =>
+            toast(
+              uiText(
+                'オフライン起動の準備ができませんでした。オンラインで再読み込みしてください。',
+                'Offline setup failed. Reload while online.',
+              ),
+              true,
+            ),
+          )
+      : undefined;
 
   // デモはサンプルだけで完結する。端末のライブラリを開く前に処理を終える。
   if (isDemo) return loadDemo();
@@ -1259,6 +1275,11 @@ async function init() {
     };
     renderStatus();
   }
+
+  // 認証の戻り先と共有データを処理する前には、再読み込みの操作を出さない。
+  void registration?.then((worker) => {
+    if (worker) watchWebUpdates(worker, main, !!login);
+  });
 }
 
 void init();

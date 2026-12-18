@@ -38,7 +38,7 @@ try {
   });
   const panel = page.locator('.mcp-export');
   const openData = async () => {
-    await page.locator('.post-card').waitFor();
+    await page.locator('.post-card').first().waitFor();
     if (!(await page.locator('.settings-button').isVisible()))
       await page.locator('.breadcrumbs button').first().click();
     await page.locator('.settings-button').click();
@@ -70,8 +70,8 @@ try {
     assert.equal(JSON.parse(result).total, count);
   };
   const card = page.locator('.post-card');
-  const tag = async (add) => {
-    await card.locator('.add-tag').click();
+  const tag = async (add, target = card) => {
+    await target.locator('.add-tag').click();
     if (add) await page.getByLabel('追加するタグ名').fill('AI用');
     else await page.locator('.editable-tag').getByText('AI用').click();
     await page.getByRole('dialog').getByRole('button', { name: '保存する', exact: true }).click();
@@ -122,6 +122,21 @@ try {
   await verify(0);
   await tag(true);
   await verify(1);
+  // 自動更新中に共有タグを付けた新規カードは、保存を確定してから検索できる。
+  await page.getByRole('button', { name: 'URLを追加', exact: true }).click();
+  const form = page.locator('#bookmark-form');
+  await form.locator('input[type=url]').fill('https://bookmark.example/lake');
+  await form.getByLabel('タイトル', { exact: true }).fill('旅行の候補地');
+  await form.locator('.draft-tags .tag-pill').filter({ hasText: 'AI用' }).click();
+  await form.locator('[name=memo]').fill('非共有メモ');
+  await verify(1);
+  await page.getByRole('dialog').getByRole('button', { name: '保存する', exact: true }).click();
+  const lake = card.filter({ hasText: '旅行の候補地' });
+  await lake.waitFor();
+  await verify(2);
+  await tag(false, lake);
+  await verify(1);
+  console.log('PASS: a tag chosen at save controls MCP inclusion, private notes stay out.');
   await open();
   assert.equal(await panel.locator('#mcp-tag').isDisabled(), true);
   await panel.getByText('自動更新を停止').click();

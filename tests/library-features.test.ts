@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 import { Window } from 'happy-dom';
+import 'fake-indexeddb/auto';
+import { clearChecks, loadChecks, writeChecks } from '../src/lib/link-check';
 import { createSourceSummary } from '../src/integrations/features/example';
 import {
   createLibraryFeatures,
@@ -74,6 +76,35 @@ test('登録を空にした場合は本体の操作だけを残し、追加機�
   assert.equal(read.mock.callCount(), 0);
   assert.equal(nav.textContent, '本体');
   assert.equal(bar.childElementCount + card.childElementCount, 0);
+  assert.deepEqual(errors, []);
+});
+
+test('リンク切れの印が変わったときだけ一覧の画像を読み込み直す', async (t) => {
+  const { context, items, errors } = fixture(t);
+  const refresh = t.mock.fn();
+  const checks = createLinkChecks({ ...context, refresh });
+  const ids = new Set(items.map((item) => item.id));
+  // 同じDBの次のトランザクションまで待ち、時間に依存せず再描画の回数を調べる。
+  const readAgain = async () => {
+    document.dispatchEvent(new document.defaultView!.Event('visibilitychange'));
+    await loadChecks(ids);
+  };
+  checks.track!(items);
+  checks.start!();
+  await loadChecks(ids);
+  assert.equal(refresh.mock.callCount(), 0);
+
+  await writeChecks(['a'], { verdict: 'broken', code: 404, at: Date.now() });
+  await readAgain();
+  assert.ok(checks.badge!(items[0]));
+  assert.equal(refresh.mock.callCount(), 1);
+  await readAgain();
+  assert.equal(refresh.mock.callCount(), 1);
+
+  await clearChecks();
+  await readAgain();
+  assert.equal(checks.badge!(items[0]), undefined);
+  assert.equal(refresh.mock.callCount(), 2);
   assert.deepEqual(errors, []);
 });
 

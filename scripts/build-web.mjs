@@ -2,8 +2,10 @@
 
 import { mkdir, readFile, readdir, writeFile, rm } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
+import { publicBase, withMetadata } from './web-metadata.mjs';
 
 const out = new URL('../web-dist/', import.meta.url);
+const site = publicBase(process.env.TRUEFAV_WEB_PUBLIC_URL);
 const webClient = (process.env.TRUEFAV_WEB_GOOGLE_CLIENT_ID || '').trim();
 if (webClient && !/^[a-zA-Z0-9_-]+\.apps\.googleusercontent\.com$/.test(webClient))
   throw Error('Web用GoogleクライアントIDの形式が正しくありません。');
@@ -15,7 +17,7 @@ if (webClient && webClient === manifest.oauth2?.client_id)
 // オフラインで起動できるよう、画面と読み込み先のファイルを一緒に集める。
 const shell = new Map();
 const worker = await readFile('web/sw.js', 'utf8');
-const html = (await readFile('dist/index.html', 'utf8'))
+const app = (await readFile('dist/index.html', 'utf8'))
   .replace(
     '<head>',
     '<head>\n    ' +
@@ -28,7 +30,9 @@ const html = (await readFile('dist/index.html', 'utf8'))
         '<link rel="icon" href="./icons/192.png">',
       ].join('\n    '),
   )
-  .replace('initial-scale=1.0', 'initial-scale=1.0, viewport-fit=cover');
+  .replace('initial-scale=1.0', 'initial-scale=1.0, viewport-fit=cover')
+  .replace(/<title>[^<]+<\/title>/, '<title>TrueFav｜お気に入りの保存・検索・整理（Web版）</title>');
+const html = withMetadata(app, site, '');
 shell.set('index.html', html);
 
 for (const name of await readdir('dist/assets')) {
@@ -56,6 +60,18 @@ const sw = worker
 
 await mkdir(new URL('assets/', out), { recursive: true });
 await mkdir(new URL('icons/', out), { recursive: true });
+// 紹介と使い方は静的ページ。アプリの起動時には画像を読み込まない。
+for (const [dir, images] of Object.entries({
+  'about/': ['preview.png'],
+  'guide/': ['save.png', 'search.png', 'sync.png'],
+})) {
+  await mkdir(new URL(dir, out), { recursive: true });
+  const page = await readFile('web/' + dir + 'index.html', 'utf8');
+  await writeFile(new URL(dir + 'index.html', out), withMetadata(page, site, dir));
+  for (const file of ['style.css', ...images]) {
+    await writeFile(new URL(dir + file, out), await readFile('web/' + dir + file));
+  }
+}
 for (const [name, data] of shell) await writeFile(new URL(name, out), data);
 for (const name of ['LICENSE.txt', 'ASSETS.md', 'THIRD_PARTY_LICENSES.txt', 'instagram-demo.mp4']) {
   await writeFile(new URL(name, out), await readFile('dist/' + name));

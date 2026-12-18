@@ -47,6 +47,9 @@ export function resetQuery() {
 
 export const selected = new Set<string>();
 
+// 再描画や絞り込みで画面から外れたフォームも、編集中は保持して認証画面への移動を防ぐ。
+export const memoEditors = new Map<string, HTMLFormElement>();
+
 // デモ用の本文は、利用者の保存データと混ざらないようにメモリ内だけに置く。
 export const sampleBodies = new Map<string, ArticleBody>();
 

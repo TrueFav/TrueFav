@@ -27,7 +27,11 @@ export function toast(message: string, error = false) {
   }, 4200);
 }
 
+// ダイアログを先に閉じても、進行中の保存をWeb版の更新で中断しない。
+export let pendingActions = 0;
+
 export async function action(fn: () => Promise<void>) {
+  ++pendingActions;
   try {
     await fn();
   } catch (error) {
@@ -38,6 +42,8 @@ export async function action(fn: () => Promise<void>) {
       ),
       true,
     );
+  } finally {
+    --pendingActions;
   }
 }
 
@@ -66,18 +72,39 @@ export function dialog(
   box.append(head, body, footer);
   box.setAttribute('aria-labelledby', 'dialog-title');
 
-  // 背景とダイアログの余白は同じ要素にクリックが届く。枠の外側を押したときだけ閉じる。
+  // 背景とダイアログの余白はどちらも box がイベントの対象になる。
+  function onBackdrop(event: MouseEvent) {
+    if (event.target !== box) return false;
+    const rect = box.getBoundingClientRect();
+    return (
+      event.clientX < rect.left ||
+      event.clientX > rect.right ||
+      event.clientY < rect.top ||
+      event.clientY > rect.bottom
+    );
+  }
+
+  // 文字選択などで内側から外へドラッグしても、離した位置に click が届く。
+  // 子要素がイベントを止める前に押した場所を記録し、両端が背景のときだけ閉じる。
+  let pressedOutside = false;
+  box.addEventListener(
+    'pointerdown',
+    (event) => {
+      pressedOutside = event.isPrimary && event.button === 0 && onBackdrop(event);
+    },
+    true,
+  );
+  box.addEventListener(
+    'pointercancel',
+    () => {
+      pressedOutside = false;
+    },
+    true,
+  );
   box.addEventListener('click', (event) => {
-    if (event.target === box) {
-      const rect = box.getBoundingClientRect();
-      if (
-        event.clientX < rect.left ||
-        event.clientX > rect.right ||
-        event.clientY < rect.top ||
-        event.clientY > rect.bottom
-      )
-        close();
-    }
+    const dismiss = pressedOutside && onBackdrop(event);
+    pressedOutside = false;
+    if (dismiss) close();
   });
 
   box.addEventListener('close', () => {
@@ -106,10 +133,12 @@ export const panelUpdates: {
   sync?: () => void;
   backups?: (state: BackupState) => void;
   mcp?: (state: McpState | undefined) => void;
+  inbox?: () => void;
 } = {};
 
 export function clearPanelUpdates() {
   panelUpdates.sync = undefined;
   panelUpdates.backups = undefined;
   panelUpdates.mcp = undefined;
+  panelUpdates.inbox = undefined;
 }

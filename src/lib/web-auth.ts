@@ -28,13 +28,16 @@ export interface RemoteCredentials extends StorageInfo {
 export type Credentials = RemoteCredentials | CloudCredentials;
 // 認証画面を開いている間に配布版が変わる場合がある。
 // 保存先が外れた後はコードの交換やアカウント照会も始めない。
-export type WebLogin = (registered?: (provider: unknown) => boolean) => Promise<Credentials>;
+export type WebLogin = (
+  registered?: (provider: unknown) => boolean,
+  currentProvider?: Credentials['provider'],
+) => Promise<Credentials>;
 
 // 認証画面から戻ったときに必要な情報だけを、接続先ごとに持つ。
 type ProviderState =
   | { provider: 'remotestorage'; info: StorageInfo }
   | { provider: 'dropbox'; clientId: string; verifier: string }
-  | { provider: 'googledrive'; clientId: string };
+  | { provider: 'googledrive'; clientId: string; reconnect?: boolean };
 
 type Pending = ProviderState & { redirect: string; state: string; created: number };
 
@@ -57,6 +60,11 @@ export function webRedirect(page = location.href) {
   return new URL('./index.html', page).href;
 }
 
+// Web版のDriveは更新用トークンを持たない。転送開始直前の失効も避ける。
+export function driveWebLoginRequired(expiresAt: number | undefined, invalid = false) {
+  return invalid || !expiresAt || !Number.isFinite(expiresAt) || expiresAt <= Date.now() + 15_000;
+}
+
 export function remoteAuthorizationURL(info: StorageInfo, redirect: string, state: string) {
   const url = new URL(info.authURL);
   const params = {
@@ -75,6 +83,7 @@ export function parseAuthorizationResult(
   callback: string,
   redirect: string,
   expectedState: string,
+  receivedAt = Date.now(),
 ): { token: string; expiresAt?: number } {
   if (!URL.canParse(callback) || !URL.canParse(redirect)) throw retryAuthorization();
   const result = new URL(callback);
@@ -94,11 +103,14 @@ export function parseAuthorizationResult(
   const expiry = Number(params.get('expires_in'));
   return {
     token,
-    ...(Number.isFinite(expiry) && expiry > 0 ? { expiresAt: Date.now() + expiry * 1000 } : {}),
+    ...(Number.isFinite(expiry) && expiry > 0 ? { expiresAt: receivedAt + expiry * 1000 } : {}),
   };
 }
 
-export async function beginWebLogin(target: StorageInfo | 'googledrive' | 'dropbox') {
+export async function beginWebLogin(
+  target: StorageInfo | 'googledrive' | 'dropbox',
+  reconnect?: 'choose' | 'resume',
+) {
   if (!window.isSecureContext)
     throw new UserError(
       uiText('同期するにはTrueFavをHTTPSで開いてください。', 'Open TrueFav over HTTPS to sync.'),
@@ -114,7 +126,7 @@ export async function beginWebLogin(target: StorageInfo | 'googledrive' | 'dropb
     pending = { provider: target, clientId: dropboxAppKey, verifier: pkce.verifier };
     destination = dropboxAuthorizationURL(dropboxAppKey, redirect, pkce);
   } else if (target === 'googledrive') {
-    pending = { provider: target, clientId: googleClientId };
+    pending = { provider: target, clientId: googleClientId, reconnect: !!reconnect };
     const query = new URLSearchParams({
       client_id: googleClientId,
       redirect_uri: redirect,
@@ -122,8 +134,9 @@ export async function beginWebLogin(target: StorageInfo | 'googledrive' | 'dropb
       scope: GOOGLE_SCOPES.join(' '),
       state: pkce.state,
       include_granted_scopes: 'false',
-      prompt: 'select_account',
     });
+    // 再接続ではGoogle側の既存セッションを利用できる。メールアドレスはURLに含めない。
+    if (reconnect !== 'resume') query.set('prompt', 'select_account');
     destination = 'https://accounts.google.com/o/oauth2/v2/auth?' + query;
   } else {
     pending = { provider: 'remotestorage', info: target };
@@ -154,6 +167,7 @@ export function takeWebLogin(): WebLogin | undefined {
   )
     return;
 
+  const receivedAt = Date.now();
   history.replaceState(null, '', callback.pathname);
 
   // 戻り先を再読み込みしても、同じ認証情報を二度使わないようにする。
@@ -167,7 +181,7 @@ export function takeWebLogin(): WebLogin | undefined {
   }
 
   // 同期を担当するタブが決まってから、この関数で認証を完了する。
-  return async (registered) => {
+  return async (registered, currentProvider) => {
     if (
       !pending ||
       (registered && !registered(pending.provider)) ||
@@ -186,14 +200,17 @@ export function takeWebLogin(): WebLogin | undefined {
     }
 
     // Google Drive と remoteStorage は URL の # 以降にトークンが返る。
-    const token = parseAuthorizationResult(callback.href, redirect, state);
+    // 他のタブが同期を担当していた時間を、有効期限に足さない。
+    const token = parseAuthorizationResult(callback.href, redirect, state, receivedAt);
     if (pending.provider === 'remotestorage') return { ...pending.info, provider: 'remotestorage', ...token };
 
     // Google Drive では、要求したファイル単位の権限だけが許可されたことも確かめる。
     if (pending.provider !== 'googledrive' || getCloudSetup().googleClientId !== pending.clientId)
       throw retryAuthorization();
+    // 別タブで解除した接続を認証画面からの復帰で復活させない。本人の一致は保存前にも確認する。
+    if (pending.reconnect && currentProvider !== 'googledrive') throw retryAuthorization();
+    if (driveWebLoginRequired(token.expiresAt)) throw retryAuthorization();
     if (
-      !token.expiresAt ||
       fragment.getAll('scope').length !== 1 ||
       fragment.get('scope') !== GOOGLE_SCOPES[0] ||
       fragment.get('token_type')?.toLowerCase() !== 'bearer'

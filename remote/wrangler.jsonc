@@ -1,0 +1,25 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "truefav-mcp",
+  "main": "worker.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["global_fetch_strictly_public"],
+  "preview_urls": false,
+  "observability": { "enabled": false },
+  "vars": {
+    "ORIGIN": "https://mcp.example.invalid",
+    "PUBLISHER_ORIGINS": "https://truefav.github.io",
+    "CLIENT_REDIRECTS": "https://client.example.invalid/callback"
+  },
+  "kv_namespaces": [{ "binding": "OAUTH_KV", "id": "00000000000000000000000000000000" }],
+  "d1_databases": [{
+    "binding": "DB",
+    "database_name": "truefav-mcp",
+    "database_id": "00000000-0000-0000-0000-000000000000"
+  }],
+  "ratelimits": [
+    { "name": "AUTH_LIMIT", "namespace_id": "4201", "simple": { "limit": 20, "period": 60 } },
+    { "name": "TOOL_LIMIT", "namespace_id": "4202", "simple": { "limit": 60, "period": 60 } }
+  ],
+  "triggers": { "crons": ["17 * * * *"] }
+}

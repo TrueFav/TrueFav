@@ -10,30 +10,39 @@ export type AuthorChoice = {
   name: string;
   avatar?: string;
   handle?: string;
+  youtubeChannel?: string;
   site: string;
 };
 
-function account(item: Favorite) {
+function account(item: Favorite, profile?: string) {
   const handle = item.kind === 'post' ? item.author.handle : item.social?.author?.handle;
   if (handle) return handle.replace(/^@/, '');
 
   // 貼り付けたリンクには、投稿者名と別にアカウントや作者 ID が残っていることがある。
   // カードのプロフィールリンクと同じ基準で確認できたものだけを使う。
-  const profile = authorProfile(item);
   if (!profile) return;
   const id = new URL(profile).pathname.split('/').filter(Boolean).at(-1);
   if (id) return decodeURIComponent(id).replace(/^@/, '');
 }
 
-function candidate(item: Favorite): AuthorChoice | undefined {
+function candidate(item: Favorite, includeChannels: boolean): AuthorChoice | undefined {
   try {
     const name = postAuthor(item).trim();
     const avatar = postAvatar(item);
-    if (!name && !avatar) return;
+    const profile = authorProfile(item);
+    const youtubeChannel =
+      includeChannels && item.kind === 'bookmark' && item.youtubeChannel ? profile : undefined;
+    if (!name && !avatar && !youtubeChannel) return;
 
     const site = domainTag(item.url);
-    const handle = account(item);
-    return { name, site, ...(handle && { handle }), ...(avatar && { avatar }) };
+    const handle = account(item, profile);
+    return {
+      name,
+      site,
+      ...(handle && { handle }),
+      ...(avatar && { avatar }),
+      ...(youtubeChannel && { youtubeChannel }),
+    };
   } catch (error) {
     // 古いカードの URL やパーセント符号化が壊れていても、ほかの候補は表示する。
     if (!(error instanceof TypeError || error instanceof URIError)) throw error;
@@ -45,6 +54,7 @@ export function authorHistory(
   query: string,
   excludeId?: string,
   offset = 0,
+  includeChannels = false,
 ): AuthorChoice[] {
   if (!Number.isSafeInteger(offset) || offset < 0 || offset >= posts.length) return [];
 
@@ -60,15 +70,15 @@ export function authorHistory(
   active.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 
   for (const item of active) {
-    const choice = candidate(item);
+    const choice = candidate(item, includeChannels);
     if (!choice) continue;
 
-    const { name, avatar, site, handle } = choice;
-    const search = fold([name, handle ? '@' + handle : '', site].join(' '));
+    const { name, avatar, site, handle, youtubeChannel } = choice;
+    const search = fold([name, youtubeChannel || (handle ? '@' + handle : ''), site].join(' '));
     if (!terms.every((term) => search.includes(term))) continue;
 
     // 同名の別アカウントや、以前使っていた別のアイコンは選べるように残す。
-    const key = JSON.stringify([site, handle?.toLowerCase(), name]);
+    const key = JSON.stringify([site, youtubeChannel ?? handle?.toLowerCase(), name]);
     const avatars = seen.get(key);
     if (avatars && (!avatar || avatars.has(avatar))) continue;
     if (avatars) avatars.add(avatar);

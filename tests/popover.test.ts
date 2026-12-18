@@ -6,6 +6,7 @@ import { UserError } from '../src/lib/user-error';
 import type { Annotations, Reviewable } from '../src/lib/types';
 import type { AuthorChoice } from '../src/lib/author-history';
 import { demoPosts } from '../src/ui/demo';
+import { authorEditor } from '../src/ui/author-editor';
 import { attached, red } from './image-fixture';
 
 function editor(
@@ -68,6 +69,170 @@ const posts = demoPosts();
 const reel = posts.find((p) => p.url.includes('instagram.com/reel/'))!;
 const tweet = posts.find((p) => p.kind === 'post')!;
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+test('動画と右クリックしたチャンネルを表示し、候補変更後は確認し直してから保存する', async (t) => {
+  const video = posts.find((p) => p.kind === 'bookmark' && p.url.includes('youtube.com'))!;
+  assert.ok(video.kind === 'bookmark');
+  const saved = 'https://www.youtube.com/@first';
+  const next = 'https://www.youtube.com/@next';
+  const draft = {
+    ...video,
+    authorOverride: '木工',
+    youtubeChannel: saved,
+    review: { base: video.updatedAt, youtubeChannel: next },
+  };
+  const writes: Annotations[] = [];
+  const { open } = editor(
+    t,
+    async () => assert.fail('unexpected autosave'),
+    [],
+    async (_, changes) => {
+      writes.push(changes);
+    },
+    true,
+  );
+  const root = open(draft);
+  const channel = root.querySelector<HTMLInputElement>('[name=youtubeChannel]')!;
+  const check = root.querySelector<HTMLInputElement>('.tf-channel-confirm input')!;
+  const save = root.querySelector<HTMLButtonElement>('.done')!;
+  assert.equal(channel.value, next);
+  assert.equal(root.querySelector<HTMLInputElement>('[name=author]')!.value, '木工');
+  const preview = root.querySelector('.tf-channel .tf-author-status')!.textContent!;
+  for (const text of [saved, next, 'demo1234567']) assert.ok(preview.includes(text));
+  assert.equal(check.checked, false);
+  save.click();
+  assert.deepEqual(writes, []);
+  check.click();
+  channel.value = 'https://example.net/@wrong';
+  channel.dispatchEvent(new Event('input'));
+  save.click();
+  assert.deepEqual(writes, []);
+  channel.value = '@second';
+  channel.dispatchEvent(new Event('input'));
+  assert.equal(check.checked, false);
+  check.click();
+  save.click();
+  await tick();
+  assert.deepEqual(writes, [{ youtubeChannel: 'https://www.youtube.com/@second' }]);
+});
+
+test('YouTubeの履歴は確認用の候補として使い、キャンセル・解除や即時保存と区別する', async (t) => {
+  const video = posts.find((p) => p.kind === 'bookmark' && p.url.includes('youtube.com'))!;
+  assert.ok(video.kind === 'bookmark');
+  const youtubeChannel = 'https://www.youtube.com/@window';
+  const choice = { name: '窓辺', site: 'youtube.com', youtubeChannel };
+  const writes: Annotations[] = [];
+  const { open } = editor(
+    t,
+    async () => assert.fail('unexpected autosave'),
+    [],
+    async (_, changes) => {
+      writes.push(changes);
+    },
+    false,
+    async () => [choice],
+  );
+  assert.equal(open(video).querySelector('.tf-channel'), null);
+  const draft = { ...video, review: { base: null } };
+  const root = open(draft);
+  root.querySelector<HTMLButtonElement>('.tf-history-toggle')!.click();
+  await tick();
+  root.querySelector<HTMLButtonElement>('.tf-history-pair')!.click();
+  assert.equal(root.querySelector<HTMLInputElement>('[name=youtubeChannel]')!.value, youtubeChannel);
+  root.querySelector<HTMLButtonElement>('.cancel')!.click();
+  await tick();
+  assert.deepEqual(writes, []);
+  const edit = open({ ...draft, youtubeChannel });
+  const field = edit.querySelector<HTMLInputElement>('[name=youtubeChannel]')!;
+  field.value = '';
+  field.dispatchEvent(new Event('input'));
+  edit.querySelector<HTMLButtonElement>('.done')!.click();
+  await tick();
+  assert.deepEqual(writes, [{ youtubeChannel: '' }]);
+});
+
+test('履歴の表示名がハンドルでも「名前だけ」ではリンクを付けず、行全体なら確認して独立して登録する', async (t) => {
+  const video = posts.find((p) => p.kind === 'bookmark' && p.url.includes('youtube.com'))!;
+  const youtubeChannel = 'https://www.youtube.com/@window';
+  const choice = { name: '@window', site: 'youtube.com', youtubeChannel };
+  const writes: Annotations[] = [];
+  const { open } = editor(
+    t,
+    async () => assert.fail('unexpected autosave'),
+    [],
+    async (_, changes) => {
+      writes.push(changes);
+    },
+    false,
+    async () => [choice],
+  );
+  for (const pick of ['name', 'pair']) {
+    const root = open({ ...video, review: { base: null } });
+    root.querySelector<HTMLButtonElement>('.tf-history-toggle')!.click();
+    await tick();
+    root.querySelector<HTMLButtonElement>('.tf-history-' + pick)!.click();
+    const check = root.querySelector<HTMLInputElement>('.tf-channel-confirm input')!;
+    assert.equal(check.required, pick === 'pair');
+    if (check.required) check.click();
+    root.querySelector<HTMLButtonElement>('.done')!.click();
+    await tick();
+  }
+  assert.deepEqual(writes, [
+    { authorOverride: '@window', youtubeChannel: '' },
+    { authorOverride: '@window', youtubeChannel },
+  ]);
+});
+
+test('URL追加で動画を替えても履歴の表示名や解除したリンクを登録しない', async (t) => {
+  const { doc } = editor(t, async () => assert.fail('unexpected autosave'));
+  const site = 'https://www.youtube.com';
+  const first = site + '/shorts/sample00001';
+  const next = site + '/shorts/sample00002';
+  const youtubeChannel = site + '/channel/UCabcdefghijklmnopqrstuv';
+  const author = doc.createElement('input');
+  const profile = authorEditor(author, undefined, async () => [
+    { name: '@display', site: 'youtube.com', youtubeChannel },
+  ]);
+  doc.body.append(author, profile.element);
+  const channel = profile.channel!;
+  const field = channel.element.querySelector<HTMLInputElement>('[name=youtubeChannel]')!;
+  const check = channel.element.querySelector<HTMLInputElement>('[type=checkbox]')!;
+
+  for (const pick of ['pair', 'name']) {
+    channel.setVideo(first);
+    profile.element.querySelector<HTMLButtonElement>('.tf-history-toggle')!.click();
+    await tick();
+    profile.element.querySelector<HTMLButtonElement>('.tf-history-' + pick)!.click();
+    assert.equal(author.value, '@display');
+    if (pick === 'pair') {
+      assert.equal(field.value, youtubeChannel);
+      assert.equal(channel.valid(), false);
+      check.click();
+      channel.setVideo(site + '/watch?v=sample00001');
+      assert.equal(check.checked, true);
+      assert.equal(channel.change(), youtubeChannel);
+    } else channel.setVideo('');
+
+    channel.setVideo(next);
+    assert.equal(check.checked, false);
+    assert.equal(field.value, '');
+    assert.equal(channel.change(), '');
+    assert.equal(channel.valid(), true);
+  }
+
+  // 履歴から選んだ表示名を手入力で置き換えたら、従来のハンドルからリンクを作れる。
+  author.value = '@typed';
+  author.dispatchEvent(new Event('input'));
+  assert.equal(field.value, site + '/@typed');
+  assert.equal(channel.change(), undefined);
+
+  field.value = '';
+  field.dispatchEvent(new Event('input'));
+  channel.setVideo('');
+  channel.setVideo(first);
+  assert.equal(field.value, '');
+  assert.equal(channel.change(), '');
+});
 
 test('履歴を開いて古い投稿者を選び、外部サイトに画像を読み込まず確認後だけ保存する', async (t) => {
   const lookups: [string, string, number][] = [];

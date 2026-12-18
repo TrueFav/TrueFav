@@ -1,0 +1,101 @@
+import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
+import test from 'node:test';
+import { setImmediate } from 'node:timers/promises';
+import { Script } from 'node:vm';
+import { buildSync } from 'esbuild';
+
+// 配布時と同じ入口をタブごとに隔離して実行する。ほかのテストの globalThis は変更しない。
+const content = new Script(
+  buildSync({
+    entryPoints: ['src/content/index.ts'],
+    bundle: true,
+    write: false,
+    format: 'iife',
+    target: ['chrome116', 'firefox140', 'safari17'],
+  }).outputFiles[0].text,
+);
+
+async function openTab(updateDuringSettings = false) {
+  const location = new URL('https://x.com/home');
+  const page = new EventEmitter();
+  const window = {
+    location,
+    addEventListener(name: string, fn: () => void, options?: AddEventListenerOptions) {
+      if (options?.once) page.once(name, fn);
+      else page.on(name, fn);
+    },
+    removeEventListener: page.off.bind(page),
+  };
+  const document = { ...window, defaultView: window, getElementById: () => null };
+  const event = (name: string) => ({
+    addListener: (fn: () => void) => page.on(name, fn),
+    removeListener: (fn: () => void) => page.off(name, fn),
+  });
+
+  let requests = 0;
+  const chrome = {
+    storage: { local: { get: async () => ({}) }, onChanged: event('onChanged') },
+    runtime: {
+      id: 'truefav',
+      onMessage: event('onMessage'),
+      async sendMessage() {
+        requests++;
+        if (updateDuringSettings) invalidate();
+        return { ok: true, data: { captureEnabled: true, actions: ['like'] } };
+      },
+    },
+  };
+  function invalidate() {
+    // 拡張を更新すると、以前から開いていたページだけが古いスクリプトを持ち続ける。
+    Object.assign(chrome, { storage: undefined, runtime: undefined });
+  }
+
+  const tab = { chrome, window, document, location, URL };
+  content.runInNewContext(tab);
+  await setImmediate();
+  assert.equal(requests, 1);
+  return {
+    invalidate,
+    hide: () => page.emit('pagehide'),
+    async restore() {
+      page.emit('pageshow', { persisted: true });
+      await setImmediate();
+    },
+    check(count: number) {
+      for (const name of ['click', 'onChanged', 'onMessage', 'pagehide'])
+        assert.equal(page.listenerCount(name), count, name);
+    },
+    checkStopped() {
+      assert.equal(page.listenerCount('click'), 0);
+      assert.equal('truefavStop' in tab, false);
+    },
+  };
+}
+
+test('X のタブを離れると監視を解除し、戻ると一度だけ再開する', async () => {
+  const tab = await openTab();
+  tab.check(1);
+  tab.hide();
+  tab.check(0);
+  await tab.restore();
+  tab.check(1);
+  tab.hide();
+  tab.check(0);
+});
+
+test('拡張の更新後に古い X のタブを離れても、消えた API に触れず監視を終了する', async () => {
+  const tab = await openTab();
+  tab.check(1);
+  tab.invalidate();
+  tab.hide();
+  tab.checkStopped();
+  await tab.restore();
+  tab.checkStopped();
+});
+
+test('設定の返信を待つ間に拡張が更新されたら、古いタブで監視を始めない', async () => {
+  const tab = await openTab(true);
+  tab.check(0);
+  tab.checkStopped();
+});

@@ -8,11 +8,15 @@ import {
   pauseMcpExport,
   refreshMcpExport,
   startMcpExport,
+  setupInbox,
+  stopInbox,
   stopMcpExport,
   writeOutsideMcpFile,
 } from '../src/lib/mcp-export';
 import {
   getMeta,
+  mcpHistory,
+  undoMcpChanges,
   listPosts,
   removePosts,
   saveBookmark,
@@ -22,6 +26,8 @@ import {
   updateTrash,
 } from '../src/lib/repository';
 import { attached, blue, red } from './image-fixture';
+import { approveInboxBatch, decideMcpRequest, inspectInbox, receiveMcpRequests } from '../src/lib/mcp-inbox';
+import { parseMcpRequest } from '../src/lib/mcp-request';
 
 class Destination {
   name = '共有用.jsonl';
@@ -73,7 +79,11 @@ function mockHandles(t: TestContext) {
   const clone = globalThis.structuredClone;
   t.mock.method(globalThis, 'structuredClone', (value: any) =>
     value?.handle instanceof Destination
-      ? { ...clone({ ...value, handle: undefined }), handle: value.handle }
+      ? {
+          ...clone({ ...value, handle: undefined }),
+          handle: value.handle,
+          ...(value.inbox && { inbox: { ...clone(value.inbox), handle: value.inbox.handle } }),
+        }
       : clone(value),
   );
   t.after(async () => {
@@ -411,4 +421,140 @@ test('lost permission or external edits never overwrite a file, even during a re
   assert.equal(await mcpState(), undefined);
   assert.equal(target.commits, 2);
   assert.equal(target.file, modified);
+});
+
+test('AI受信箱は共有元・手動バックアップと分離し、追加と追記の許可、置換の承認、再実行防止と一括取消を守る', async (t) => {
+  mockHandles(t);
+  const source = new Destination(),
+    box = new Destination();
+  box.name = 'truefav-inbox.jsonl';
+  const url = 'https://inbox-fixture.example/new';
+  await startMcpExport(source.handle, { ...scope, memos: true });
+  const allowed = ['bookmark', 'note', 'tags', 'append', 'replace'] as const;
+  await assert.rejects(setupInbox(source.handle, [...allowed], true));
+  await setupInbox(box.handle, [...allowed], true);
+  await assert.rejects(
+    writeOutsideMcpFile(box.handle, async () => assert.fail('受信箱にバックアップしない')),
+    /MCP/,
+  );
+  const head = JSON.parse(await box.file.text());
+  function offer(data: object) {
+    const row = parseMcpRequest({
+      requestId: crypto.randomUUID(),
+      createdAt: new Date().toISOString(),
+      ...data,
+    });
+    box.file = new File([box.file, JSON.stringify(row) + '\n'], box.name);
+    return row;
+  }
+  const created = offer({ op: 'bookmark', url, title: '確認用', memo: '最初', tags: [scope.tag] });
+  assert.deepEqual(await receiveMcpRequests(), { applied: 1, waiting: 0 });
+  const card = async () => (await listPosts()).find((p) => p.url === url)!;
+  const { id } = await card();
+  t.after(() => removePosts([id]));
+  const tag = offer({ op: 'tags', id, base: (await card()).updatedAt, tags: ['旅'] });
+  assert.equal((await receiveMcpRequests())?.applied, 1);
+  assert.ok((await card()).tags.includes('旅'));
+  const append = offer({ op: 'append', id, base: (await card()).updatedAt, memo: '続き' });
+  const replies = await Promise.all([receiveMcpRequests(), receiveMcpRequests()]);
+  assert.equal(replies[0]!.applied + replies[1]!.applied, 1);
+  assert.equal((await card()).memo, '最初\n\n続き');
+  const replace = offer({ op: 'replace', id, base: (await card()).updatedAt, memo: '書き直し' });
+  assert.deepEqual(await receiveMcpRequests(), { applied: 0, waiting: 1 });
+  assert.equal(
+    await decideMcpRequest(head.key, { ...replace, createdAt: '2020-01-01T00:00:00Z' }, true),
+    'conflict',
+  );
+  assert.equal((await card()).memo, '最初\n\n続き');
+  assert.equal(await decideMcpRequest(head.key, replace, true), 'applied');
+  assert.equal((await card()).memo, '書き直し');
+  assert.equal(await undoMcpChanges([replace, append, tag].map((v) => v.requestId)), 3);
+  assert.equal((await card()).memo, '最初');
+  assert.ok(!(await card()).tags.includes('旅'));
+  assert.deepEqual(await inspectInbox(), []);
+  await updateAnnotations(id, { memo: '手で編集' });
+  assert.equal(await undoMcpChanges([created.requestId]), 0);
+  assert.equal((await card()).memo, '手で編集');
+  assert.ok((await mcpHistory()).some((row) => row.requestId === created.requestId));
+  await stopInbox(head.key);
+  assert.equal(await receiveMcpRequests(), undefined);
+});
+
+test('AI受信箱は失効した依頼、共有していないカード、重複URL、権限外の操作を反映しない', async (t) => {
+  mockHandles(t);
+  const source = new Destination(),
+    box = new Destination();
+  const card = await saveBookmark({ ...draft, url: 'https://inbox-fixture.example/hidden' });
+  t.after(() => removePosts([card.id]));
+  await startMcpExport(source.handle, scope);
+  await assert.rejects(setupInbox(box.handle, ['replace'], true));
+  await setupInbox(box.handle, ['append', 'bookmark'], true);
+  const head = JSON.parse(await box.file.text());
+  const edits = [
+    { op: 'append', id: card.id, base: card.updatedAt, memo: '共有範囲外' },
+    { op: 'bookmark', url: card.url, title: '重複' },
+    { op: 'note', memo: '許可していない操作' },
+  ].map((row) =>
+    parseMcpRequest({ requestId: crypto.randomUUID(), createdAt: new Date().toISOString(), ...row }),
+  );
+  box.file = new File([box.file, ...edits.map((v) => JSON.stringify(v) + '\n')], box.name);
+  assert.deepEqual(await receiveMcpRequests(), { applied: 0, waiting: 3 });
+  await updateTags([card.id], [scope.tag]);
+  for (const row of edits) {
+    assert.equal(await decideMcpRequest(head.key, row, true), 'conflict');
+    assert.equal(await decideMcpRequest(head.key, row, false), 'dismissed');
+  }
+  assert.deepEqual(await inspectInbox(), []);
+  assert.equal((await listPosts()).find((v) => v.id === card.id)?.memo, draft.memo);
+  await stopMcpExport();
+  assert.equal(await decideMcpRequest(head.key, edits[0], true), 'conflict');
+});
+
+test('受信箱の一括承認は選択した追加・追記だけを反映し、置換、競合、差し替えは残す', async (t) => {
+  mockHandles(t);
+  const source = new Destination();
+  const box = new Destination();
+  const { id } = await saveBookmark({ ...draft, url: 'https://inbox-fixture.example/batch' });
+  const current = async () => (await listPosts()).find((row) => row.id === id)!;
+  const notes = async () => (await listPosts()).filter((post) => post.memo?.startsWith('一括試験用'));
+  t.after(async () => removePosts([id, ...(await notes()).map((post) => post.id)]));
+  await updateTags([id], [scope.tag]);
+  const base = (await current()).updatedAt;
+  await startMcpExport(source.handle, { ...scope, memos: true });
+  await setupInbox(box.handle, ['note', 'tags', 'append', 'replace'], false);
+  const header = await box.file.text();
+  const { key } = JSON.parse(header);
+  const offer = (fields: object) =>
+    parseMcpRequest({ requestId: crypto.randomUUID(), createdAt: new Date().toISOString(), ...fields });
+  const replace = offer({ op: 'replace', id, base, memo: '置換は個別確認' });
+  const append = offer({ op: 'append', id, base, memo: '追記' });
+  const tags = offer({ op: 'tags', id, base, tags: ['追記で版が変わる'] });
+  const changed = offer({ op: 'note', memo: '一括試験用の差し替え前' });
+  const denied = offer({ op: 'bookmark', url: 'https://inbox-fixture.example/denied' });
+  const note = offer({ op: 'note', memo: '一括試験用の新しいメモ' });
+  const unselected = offer({ op: 'note', memo: '一括試験用の未選択メモ' });
+  const file = (rows: object[]) => new File([header, ...rows.map((v) => JSON.stringify(v) + '\n')], box.name);
+  box.file = file([replace, append, tags, changed, denied, note, unselected]);
+  const shown = (await inspectInbox()).slice(0, 6);
+  const newer = { ...changed, memo: '一括試験用の差し替え後' };
+  box.file = file([replace, append, tags, newer, denied, note, unselected]);
+  const read = t.mock.method(box, 'getFile');
+  const progress: number[] = [];
+  const action = approveInboxBatch(key, shown, (done, total) => progress.push(total - done));
+  shown.push(unselected);
+  assert.deepEqual(await action, { applied: 2, skipped: 4, interrupted: false });
+  assert.equal(read.mock.callCount(), 1);
+  assert.deepEqual(progress, [5, 4, 3, 2, 1, 0]);
+  assert.equal((await current()).memo, draft.memo + '\n\n追記');
+  assert.deepEqual(
+    (await notes()).map((post) => post.memo),
+    ['一括試験用の新しいメモ'],
+  );
+  assert.deepEqual(await inspectInbox(), [replace, tags, newer, denied, unselected]);
+  const interrupted = { applied: 0, skipped: 0, interrupted: true };
+  assert.deepEqual(await approveInboxBatch('旧受信箱', [unselected]), interrupted);
+  assert.deepEqual(await approveInboxBatch(key, Array(31).fill(unselected)), interrupted);
+  source.granted = false;
+  assert.deepEqual(await approveInboxBatch(key, [unselected]), interrupted);
+  assert.equal((await notes()).length, 1);
 });

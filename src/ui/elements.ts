@@ -135,3 +135,14 @@ export function sampleLink() {
   link.append(icon('arrow'));
   return link;
 }
+
+// 操作中の一覧や検索条件を残したまま、別タブで日本語の手順を読めるようにする。
+export function guideLink(label: string) {
+  const link = el('a', 'guide-link', label);
+  link.href = './guide/';
+  link.target = '_blank';
+  link.rel = 'noopener noreferrer';
+  link.hreflang = 'ja';
+  link.append(icon('external'));
+  return link;
+}

@@ -1,5 +1,6 @@
 import { uiText } from '../../lib/i18n';
 import type { Favorite } from '../../lib/types';
+import { isNoteUrl } from '../../lib/note-url';
 import type { dialog } from '../../ui/dialogs';
 import { button, el, iconButton, type IconName } from '../../ui/elements';
 
@@ -32,7 +33,8 @@ export type FeatureList = Readonly<Record<string, (context: FeatureContext) => L
 // 必要な項目だけをコピーし、追加機能が元のカードや現在の選択を直接編集しないようにする。
 function featureCard(item: LibraryCard): LibraryCard {
   const { id, kind, url, text, title } = item;
-  return { id, kind, url, text, ...(title !== undefined && { title }) };
+  // 独立メモの内部キーやメモ本文は追加機能へ渡さない。
+  return { id, kind, url: isNoteUrl(url) ? '' : url, text, ...(title !== undefined && { title }) };
 }
 
 export function createLibraryFeatures(registry: FeatureList, source: FeatureContext) {

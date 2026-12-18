@@ -1,15 +1,31 @@
 import { currentLanguage, uiText } from '../../lib/i18n';
 import { refreshMcpExport, startMcpExport } from '../../lib/mcp-export';
+import { refreshRemote } from '../../lib/mcp-remote';
 import { matchesMcpTag } from '../../lib/mcp-scope';
 import { panelUpdates, toast } from '../../ui/dialogs';
 import { button, el } from '../../ui/elements';
 import { isDemo, library } from '../../ui/library-state';
 import { mcpPaused, mcpWarning } from '../../ui/mcp-panel';
+import { pollInbox } from '../../ui/mcp-inbox-panel';
+import { remoteWarning } from '../../ui/mcp-remote-panel';
 import type { McpJob } from './contract';
 
 let mcpTimer: ReturnType<typeof setTimeout> | undefined;
 let mcpWriting = false,
-  mcpReported = false;
+  mcpReported = false,
+  remoteReported = false;
+
+// ローカルのファイルや受信箱がなくても、設定済みのクラウド共有は更新する。
+// 受信箱の定期確認からは呼ばず、一覧を開いたときと変更時にだけ実行する。
+async function updateRemote() {
+  try {
+    await refreshRemote();
+    remoteReported = false;
+  } catch {
+    if (!remoteReported) toast(remoteWarning(), true);
+    remoteReported = true;
+  }
+}
 
 function scheduleMcpExport() {
   if (isDemo || !navigator.locks || mcpTimer) return;
@@ -22,6 +38,7 @@ function scheduleMcpExport() {
     if (library.transferring || mcpWriting) return scheduleMcpExport();
 
     mcpWriting = true;
+    void updateRemote();
     try {
       const state = await refreshMcpExport();
       panelUpdates.mcp?.(state);
@@ -40,7 +57,12 @@ function scheduleMcpExport() {
 }
 
 export const mcpUpdates: McpJob = {
-  schedule: scheduleMcpExport,
+  // 受信箱の確認だけで、全カードの書き出しを繰り返さない。
+  intervalMs: 15000,
+  schedule(periodic) {
+    if (periodic) return pollInbox();
+    scheduleMcpExport();
+  },
 
   showSettings({ controls, actions, state, run, show, tell }) {
     const active = !!state;
@@ -54,8 +76,8 @@ export const mcpUpdates: McpJob = {
     if (!state && (!mcpPicker || !navigator.locks)) {
       tell(
         uiText(
-          'この環境では自動更新を使えません。手動のJSONLバックアップには、非共有のメモや添付画像、記事本文も含まれます。MCPで --tag や --site を指定しないとファイルカード以外の全カードが検索対象になります。接続前に --check で件数を確認してください。',
-          'Automatic updates are unavailable here. Manual JSONL backups include private notes, attachments and article text. Without --tag or --site, MCP can search all cards except file cards. Check the count with --check before connecting.',
+          'この環境では自動更新を使えません。手動のJSONLバックアップには、非共有のメモや添付画像、記事本文も含まれます。--tag や --site で絞らないと全投稿と通常のブックマークが検索対象です。--memos で独立メモ、--files でファイルカードも対象になります。接続前に --check で件数を確認してください。',
+          'Automatic updates are unavailable here. Manual JSONL backups include private notes, attachments and article text. Without --tag or --site, all posts and regular bookmarks are searchable. --memos includes standalone notes and --files includes file cards. Check the count with --check before connecting.',
         ),
       );
       return;
@@ -140,7 +162,9 @@ export const mcpUpdates: McpJob = {
         const name = tag.value.normalize('NFC').trim();
         start.disabled = !name || library.loadFailed;
         fileHint.hidden = !files.checked;
-        const count = library.posts.filter((p) => matchesMcpTag(p, name, files.checked)).length;
+        const count = library.posts.filter((p) =>
+          matchesMcpTag(p, name, files.checked, memos.checked),
+        ).length;
         tell(
           uiText(
             '現在の対象は{0}件です。既存のバックアップとは別の新しいファイルを選んでください。',
@@ -152,6 +176,7 @@ export const mcpUpdates: McpJob = {
 
       tag.oninput = preview;
       files.onchange = preview;
+      memos.onchange = preview;
       preview();
       controls.append(start);
       return;

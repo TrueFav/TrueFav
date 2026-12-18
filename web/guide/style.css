@@ -1,0 +1,519 @@
+* {
+  box-sizing: border-box;
+}
+:root {
+  --ink: #382f2b;
+  --accent: #ab3e24;
+  --line: #ded6c8;
+  --muted: #6a5e53;
+  --paper: #faf7f0;
+  --serif: 'Yu Mincho', 'Hiragino Mincho ProN', 'Noto Serif CJK JP', serif;
+}
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font:
+    16px/1.9 'Hiragino Sans',
+    'Yu Gothic UI',
+    Meiryo,
+    sans-serif;
+  overflow-wrap: anywhere;
+}
+header,
+main,
+footer {
+  width: min(1100px, 88%);
+  margin-inline: auto;
+}
+h1,
+h2,
+h3,
+p,
+figure,
+ol,
+ul {
+  margin: 0;
+}
+a {
+  color: var(--accent);
+  text-underline-offset: 4px;
+  text-decoration-thickness: 1px;
+}
+a:hover {
+  text-decoration-thickness: 2px;
+}
+a:focus-visible,
+summary:focus-visible {
+  outline: 3px solid #356b79;
+  outline-offset: 4px;
+}
+header,
+header nav,
+.brand,
+footer,
+.intro,
+.finish,
+.label,
+.open,
+.demo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+header,
+.intro {
+  border-bottom: 1px solid var(--line);
+}
+header {
+  padding-block: 24px;
+}
+.brand,
+footer strong {
+  font:
+    bold 32px Georgia,
+    serif;
+  letter-spacing: -1.4px;
+}
+.brand img {
+  margin-right: 10px;
+}
+.brand span {
+  color: #e9775a;
+}
+header nav,
+footer {
+  gap: 26px;
+  font-size: 14px;
+  font-weight: 600;
+}
+header a,
+footer a,
+#contents a {
+  color: var(--ink);
+  text-decoration: none;
+}
+header nav a:hover,
+footer a:hover,
+#contents a:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+.open {
+  padding: 7px 17px;
+  gap: 12px;
+  border: 1px solid #a89c8c;
+  border-radius: 8px;
+  text-decoration: none;
+  white-space: nowrap;
+  color: var(--ink);
+}
+.intro {
+  padding: 42px 4% 44px 0;
+  gap: 24px;
+}
+.book {
+  width: min(36%, 340px);
+  flex: none;
+}
+.label {
+  font:
+    bold 12px Arial,
+    sans-serif;
+  justify-content: start;
+  text-transform: uppercase;
+  color: var(--accent);
+  letter-spacing: 0.2em;
+  gap: 12px;
+}
+.label::before {
+  content: '';
+  width: 32px;
+  height: 2px;
+  background: #de795d;
+}
+h1,
+h2 {
+  font-family: var(--serif);
+  line-height: 1.4;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+h1 {
+  font-size: clamp(36px, 4.6vw, 58px);
+  margin: 14px 0 10px;
+}
+.demo {
+  display: inline-flex;
+  gap: 18px;
+  margin-top: 20px;
+  padding: 8px 18px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: white;
+  font-size: 15px;
+  font-weight: bold;
+  text-decoration: none;
+}
+.demo:hover {
+  background: #85351e;
+}
+.demo span {
+  font-size: 19px;
+}
+.layout {
+  display: grid;
+  grid-template-columns: 208px minmax(0, 1fr);
+  align-items: start;
+  gap: 6%;
+  padding-top: 44px;
+}
+#contents {
+  position: sticky;
+  top: 30px;
+  scroll-margin-top: 30px;
+}
+#contents p {
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  font-size: 14px;
+  padding-bottom: 12px;
+}
+#contents ol {
+  list-style: none;
+  counter-reset: chapter;
+  padding: 8px 0;
+  border-block: 1px solid var(--line);
+}
+#contents li {
+  counter-increment: chapter;
+}
+#contents a {
+  display: flex;
+  align-items: baseline;
+  gap: 13px;
+  padding: 8px 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+#contents a::before,
+h2::before {
+  content: counter(chapter, decimal-leading-zero);
+  font:
+    italic 17px Georgia,
+    serif;
+  color: var(--accent);
+}
+.chapters {
+  counter-reset: chapter;
+}
+section {
+  counter-increment: chapter;
+  scroll-margin-top: 20px;
+  padding-bottom: 48px;
+}
+section + section {
+  padding-top: 44px;
+  border-top: 1px solid var(--line);
+}
+h2 {
+  font-size: clamp(25px, 2.5vw, 32px);
+  margin-bottom: 24px;
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+}
+h2::before {
+  font-size: 0.92em;
+}
+section:target h2 {
+  color: var(--accent);
+}
+h3 {
+  font-size: 18px;
+  margin: 26px 0 7px;
+}
+p + p,
+p + ul,
+ul li + li,
+.steps li + li,
+.steps + p {
+  margin-top: 14px;
+}
+section p,
+li {
+  color: #50473e;
+}
+strong {
+  color: var(--ink);
+}
+ul {
+  padding-left: 1.2em;
+}
+ul li::marker {
+  color: var(--accent);
+}
+.steps {
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+.steps li {
+  counter-increment: step;
+  padding-left: 37px;
+  position: relative;
+}
+.steps li::before {
+  content: counter(step);
+  position: absolute;
+  left: 0;
+  top: 0.15em;
+  text-align: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  color: #943a24;
+  background: #f4e3d7;
+  font:
+    bold 14px/24px Georgia,
+    serif;
+}
+.pair {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr;
+  gap: 6%;
+  align-items: start;
+}
+#save .pair {
+  grid-template-columns: 1.4fr 1fr;
+}
+#save figure {
+  max-width: 286px;
+  justify-self: center;
+}
+aside {
+  margin-top: 24px;
+  background: #f0efe5;
+  padding: 15px 19px;
+  font-size: 15px;
+  border-left: 3px solid #829674;
+}
+aside p {
+  margin-top: 4px;
+}
+figure a:has(img) {
+  display: block;
+  cursor: zoom-in;
+}
+figure img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 12px;
+  box-shadow:
+    0 5px 18px #53371d10,
+    0 0 0 1px #5d493323;
+}
+figcaption {
+  margin-top: 12px;
+  color: var(--muted);
+  text-align: center;
+  font-size: 13px;
+}
+.wide {
+  width: min(100%, 620px);
+  margin: 26px auto;
+}
+details {
+  margin-top: 22px;
+  border-top: 1px solid var(--line);
+  padding: 14px 0;
+}
+details + details {
+  margin-top: 0;
+}
+details:last-child {
+  padding-bottom: 0;
+}
+summary {
+  cursor: pointer;
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+  font-weight: bold;
+  color: var(--accent);
+  list-style: none;
+}
+summary::-webkit-details-marker {
+  display: none;
+}
+summary::after {
+  content: '+';
+  font-size: 22px;
+  line-height: 1.4;
+}
+details[open] summary::after {
+  content: '−';
+}
+details p,
+details .steps {
+  margin-top: 14px;
+}
+code {
+  padding: 2px 5px;
+  background: #f1e8dc;
+}
+#sync .pair {
+  margin-block: 26px;
+}
+.finish {
+  margin: 0 0 48px;
+  font-size: 14px;
+  font-weight: 600;
+}
+footer {
+  padding: 30px 0;
+  border-top: 1px solid var(--line);
+  flex-wrap: wrap;
+  justify-content: flex-start;
+}
+footer strong {
+  margin-right: auto;
+  font-size: 25px;
+}
+@media (max-height: 510px) {
+  #contents {
+    position: static;
+  }
+}
+@media (max-width: 1000px) {
+  .layout {
+    grid-template-columns: 185px minmax(0, 1fr);
+    gap: 4%;
+  }
+  #contents a {
+    font-size: 14px;
+    gap: 8px;
+  }
+  #save .pair,
+  .pair {
+    grid-template-columns: 1fr;
+    gap: 24px;
+  }
+  .pair figure {
+    width: min(100%, 420px);
+    margin-inline: auto;
+  }
+}
+@media (max-width: 800px) {
+  .layout {
+    display: block;
+    padding-top: 24px;
+  }
+  #contents {
+    position: static;
+    margin-bottom: 36px;
+  }
+  #contents ol {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0 10px;
+  }
+  .book {
+    width: 30%;
+  }
+  .intro {
+    padding: 32px 0;
+  }
+  section {
+    padding-bottom: 34px;
+  }
+  section + section {
+    padding-top: 32px;
+  }
+  header {
+    padding: 18px 0;
+  }
+  .brand {
+    font-size: 26px;
+  }
+  .brand img {
+    width: 28px;
+    height: 28px;
+    margin-right: 6px;
+  }
+  footer {
+    gap: 14px 18px;
+  }
+  footer strong {
+    width: 100%;
+  }
+}
+@media (max-width: 640px) {
+  body {
+    font-size: 15px;
+  }
+  header,
+  main,
+  footer {
+    width: 90%;
+  }
+  .intro {
+    position: relative;
+    display: block;
+  }
+  .book {
+    position: absolute;
+    width: 92px;
+    right: 0;
+    top: 25px;
+  }
+  h1 {
+    font-size: clamp(27px, 6.8vw, 36px);
+    margin-bottom: 16px;
+  }
+  #contents ol {
+    grid-template-columns: 1fr 1.1fr;
+  }
+  #contents a {
+    font-size: clamp(12px, 3.45vw, 15px);
+    gap: 6px;
+    padding-block: 10px;
+  }
+  #contents a::before {
+    font-size: 14px;
+  }
+  header nav {
+    gap: 14px;
+  }
+  header nav,
+  footer {
+    font-size: 13px;
+  }
+  .open {
+    padding: 6px 11px;
+    gap: 7px;
+  }
+  h2 {
+    gap: 10px;
+    margin-bottom: 18px;
+  }
+  .steps li {
+    padding-left: 32px;
+  }
+  aside {
+    font-size: 14px;
+  }
+}
+@media (max-width: 440px) {
+  header nav a:first-child {
+    display: none;
+  }
+  .book {
+    width: 21%;
+    top: 28px;
+  }
+  .finish {
+    font-size: 13px;
+  }
+}

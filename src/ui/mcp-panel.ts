@@ -79,6 +79,7 @@ export function mcpControls(panel: HTMLElement, job?: McpJob) {
   };
 
   const show = (state?: McpState) => {
+    if (!!state !== active) panelUpdates.inbox?.();
     active = !!state;
     controls.replaceChildren();
     tell('');

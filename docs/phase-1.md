@@ -10,9 +10,9 @@
 |---|---|---|
 | X | 初期設定でいいねに反応し、表示中の投稿から本文・投稿者・画像URLなどを抽出する | [X利用規約](https://x.com/ja/tos) はスクレイピングを原則として書面による明示的許可の対象とする。画面からの単発抽出についても許諾は未確認。公開時は許可のある方法に絞り、解決しなければURLの手動保存と自分のメモに限定する案を推奨。 |
 | Instagram・Threads・Facebook | URLと明示的な入力・選択を扱う。保存一覧取得、操作検知、本文抽出、再訪補完をしない。Instagramの再生時は外部の埋め込みを利用する | [Metaが提出した規約集の付録A〜C](https://oag.ca.gov/sites/default/files/Meta%20California%20AB%20587%20Terms%20of%20Service%20Report%20-%20H1%202026.pdf/Meta%20California%20AB%20587%20Terms%20of%20Service%20Report%20-%20H1%202026.pdf) と[日本語の説明](https://about.fb.com/ja/news/2021/04/how-we-combat-scraping/)を参照。自動収集は引き続き避ける。Threadsの第三者による抽出・複製や同目的の手作業の扱いにも注意し、選択文の転記を無条件に許可済みと扱わない。日本向け最新版と埋め込み条件を再確認する。 |
-| YouTube | 高評価・再生リスト等の操作とURL、タブの題名、取れる公開日を扱う。説明は明示的な選択から追加。チャンネル情報は収集しない | [日本向け規約の権限・制限](https://www.youtube.com/t/terms?gl=JP&hl=en)に自動アクセス制限がある。タブ情報、ページ内の日時取得、操作検知を個別に確認。APIキーの有無は許可の根拠にならない。 |
+| YouTube | 高評価・再生リスト等の操作とURL、タブの題名、取れる公開日を扱う。説明とチャンネルのリンクは利用者が選んで追加 | [日本向け規約の権限・制限](https://www.youtube.com/t/terms?gl=JP&hl=en)に自動アクセス制限がある。タブ情報、ページ内の日時取得、操作検知を個別に確認。APIキーの有無は許可の根拠にならない。 |
 | Reddit | 0.5.39からURLと手入力・明示的な選択のみ。Upvote・保存の検知、タイトル・公開日の取得、再訪補完を停止 | [2026年7月1日発効の利用規約](https://redditinc.com/ja-jp/policies/user-agreement-july-1-2026)はデータ収集手段を制限し、スクレイピングには事前の書面同意を求める。選択した文章の利用範囲は公開前に再確認する。 |
-| pixiv | 開いた作品ページの作品名、作者、タグ、公開日などを読み、不足情報を再訪時に補う。プレビューは外部URLを参照する | [改定告知](https://booth.pm/announcements/949)を確認。[共通利用規約・個別規約](https://policies.pixiv.net/)の現行本文は未確認。取得、再訪、画像参照、商用拡張での利用を分けて確認する。 |
+| pixiv | 開いた作品ページの作品名、作者、タグ、公開日などを読み、不足情報を再訪時に補う。メタタグの画像URLを同期し、表紙は配信元から直接表示する | [改定告知](https://booth.pm/announcements/949)を確認。[共通利用規約・個別規約](https://policies.pixiv.net/)の現行本文は未確認。取得、再訪、画像の直接表示・URL同期、商用拡張での利用を分けて確認する。 |
 | ニコニコ動画・静画 | 操作や明示的な保存に合わせ、開いた個別ページのタグ等を検索用に記録する | [ドワンゴの案内](https://dwango.co.jp/news/4911307618186177835/)から[規約の所在](https://account.nicovideo.jp/rules/account)を確認。現行本文と動画・静画それぞれの適用条件は未確認。タグと公開日の取得を個別に確認する。 |
 | TikTok | いいねやセーブを検知する。投稿の説明を加えるには手動操作が必要 | [日本向け規約の参照先](https://www.tiktok.com/legal/page/row/terms-of-service/ja)の現行本文は未確認。米国版を日本で使える根拠にしない。操作検知と日時の読み取りも確認する。 |
 | Bluesky | 公開AppViewでハンドルを解決し、指定ポストのみを取得する | [API仕様](https://docs.bsky.app/docs/api/app-bsky-feed-get-posts)と[規約](https://bsky.social/about/support/tos)を参照。公開APIの利用条件、削除済み投稿、保存期間と商用配布時の扱いを引き続き確認する。 |
@@ -21,6 +21,17 @@
 | noteなどのWeb記事 | 保存操作時に記事部分を最大5万字まで検索用に記録。再訪更新は許可したサイトのみ。本文は利用者が選んだ同期先とJSONLに含まれる | [文化庁のFAQ](https://www.bunka.go.jp/seisaku/bunka_gyosei/kibankyoka/faq/index.html)を参照。私的利用、業務利用、他者への再配布は区別する。記事サイトの契約、限定公開・有料記事、クラウドへの複製を個別に確認する。 |
 
 **未解決の扱い**　0.5.35は試作版で、表中の連携をまとめて無効化する変更はしていない。ストア公開前に各連携の採否を決める。確認先には、保存の契機・読み取る項目・ユーザーの保存先・再訪時の動作・有料機能の有無を伝える。問い合わせの送信や公開申請は未実施。
+
+### 追記　0.18.2の投稿者情報と公開範囲（2026年12月16日）
+
+次の4サービスは実装と公式資料を照合し、架空データで検査した。以下は開発上の判断で、サービス運営者への問い合わせは行っていない。
+
+- **YouTube**　開発版では貼り付けか[右クリックで選んだリンク](https://developer.chrome.com/docs/extensions/reference/api/contextMenus#type-OnClickData)から、[ハンドルかチャンネルID](https://support.google.com/youtube/answer/6180214?hl=ja)を読み取る。コメントの投稿者を選ぶ可能性もあるので、動画とリンクを見せて登録前に確認する。履歴・同期・復元で表示名とリンクを別々に保持する。投稿者欄の `@ハンドル` は専用欄での登録・解除がない場合に従来どおりリンクにする。チャンネルの検索や[公開API](https://developers.google.com/youtube/terms/developer-policies#handling-youtube-data-and-content)による自動取得は行わない。
+- **Bluesky**　[公開用の接続先](https://bsky.network/docs/rate-limits/)に匿名で問い合わせる。開発版では投稿者か投稿に[非ログイン時の表示設定](https://bsky.network/docs/about-bluesky-content/visibility-preferences/)を示す `!no-unauthenticated` があれば、応答から投稿者・本文・投稿日時を採用しない。取り消し・期限切れを確認できた指定は除く。既存カードには後日の設定変更が反映されない。[開発者指針](https://bsky.network/docs/developer-guidelines/)の連合サービス向け要件が本アプリにも適用されるかは要確認。
+- **Misskey**　[ホーム](https://misskey-hub.net/ja/docs/for-users/features/note/)は掲載先を制限する。匿名で読めた場合に限り取得する。[Misskey.ioの利用規約](https://support.misskey.io/ja/articles/14193143-%E5%88%A9%E7%94%A8%E8%A6%8F%E7%B4%84)の年間500件以上の事前連絡条件は設定画面に表示している。件数の自動集計・停止はない。再取得分や利用者ごとの数え方は未確認。
+- **Mastodon**　[単一投稿の取得](https://docs.joinmastodon.org/methods/statuses/#get)で、公開・[未収載](https://docs.joinmastodon.org/entities/Status/#visibility)のうち認証不要の投稿を扱う。[標準の呼出上限](https://docs.joinmastodon.org/api/rate-limits/)はIP・アカウントのそれぞれで5分300回。各サーバーの条件を確認する。[mastodon.socialの規約](https://mastodon.social/terms-of-service)を他のサーバーに適用しない。
+
+3サービスとも、元の投稿が削除されても手元の本文は自動では消えない。MisskeyとMastodonでの再訪補完は、連携経由で保存し、取得した投稿者と本文がどちらもなく、本文を手動編集していない場合に限る。
 
 ## 2. 検証の範囲
 

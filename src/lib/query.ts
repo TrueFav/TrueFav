@@ -7,6 +7,7 @@ import { domainTag, isSiteTag, siteName, sourceSite, unorganized } from './domai
 import { postAuthor, postText } from './post-details';
 import { fileLink } from './file-links';
 import { describeFile } from './file-card';
+import { isNoteUrl } from './note-url';
 
 export const fold = (s: string) => s.normalize('NFKC').toLocaleLowerCase('ja');
 
@@ -42,6 +43,7 @@ export function workTagGroup(p: Bookmark) {
 }
 
 export function bookmarkSearchText(p: Bookmark) {
+  if (isNoteUrl(p.url)) return fold([p.title, p.memo].join(' '));
   const file = describeFile(p);
   return fold(
     [
@@ -52,7 +54,7 @@ export function bookmarkSearchText(p: Bookmark) {
       ...(file ? [file.name, file.label, file.source, file.format] : []),
       p.social ? socialLabel(p.social) : '',
       postAuthor(p),
-      p.social?.author ? '@' + p.social.author.handle : '',
+      p.social?.author ? '@' + p.social.author.handle : (p.youtubeChannel ?? ''),
       p.pixiv?.title ?? '',
       ...(p.pixiv?.tags ?? p.nicoTags ?? []).map((tag) => '#' + tag),
       clipPost(p.url)?.title ?? '',
@@ -64,6 +66,7 @@ export function bookmarkSearchText(p: Bookmark) {
 type ArticleIndexLookup = Pick<ReadonlyMap<string, unknown>, 'has'>;
 
 export function bookmarkKind(page: Bookmark, indexes?: ArticleIndexLookup) {
+  if (isNoteUrl(page.url)) return 'text';
   if (fileLink(page.url)) return 'files';
   if (pixivArtworkId(page.url)) return 'image';
   if (youtubeVideoId(page.url)) return 'video';

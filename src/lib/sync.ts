@@ -24,12 +24,13 @@ import { articleDigest } from './article-search';
 import { canUploadOriginal, canReadOriginal, uploadOriginal, readOriginal } from './cloud-original';
 import {
   assertCloudConfigured,
+  CloudCheckUnavailable,
   CloudUnauthorized,
   sameCloudAccount,
   type CloudCredentials,
   type CloudProvider,
 } from './cloud-auth';
-import { beginWebLogin, isWebApp, type Credentials, type WebLogin } from './web-auth';
+import { beginWebLogin, driveWebLoginRequired, isWebApp, type Credentials, type WebLogin } from './web-auth';
 import { cloudAdapter, isRegisteredProvider } from '../integrations/cloud';
 import { deadline, NETWORK_TIMEOUT, requireAccount } from '../integrations/cloud/adapter';
 
@@ -40,6 +41,10 @@ export { parseStorageInfo, requireHttps } from '../integrations/cloud/remotestor
 export interface SyncState {
   status: 'local' | 'connecting' | 'syncing' | 'connected' | 'error' | 'standby';
   otherTab?: OtherTabStatus;
+  loginPending?: boolean;
+  needsReconnect?: boolean;
+  driveExpiresAt?: number;
+  driveRejected?: boolean;
   address?: string;
   provider?: CloudProvider;
   message?: string;
@@ -92,6 +97,13 @@ function requireSameStorage(current: Credentials | undefined, next: Credentials)
     if (current.address === next.address && current.href === next.href) return;
   } else if (current.provider !== 'remotestorage' && next.provider === current.provider) {
     if (sameCloudAccount(current, next.address, next.accountId)) return;
+    if (current.provider === 'googledrive' && !extensionAvailable())
+      throw new UserError(
+        uiText(
+          '前回と同じGoogleアカウントを確認できませんでした。もう一度接続して、前回のアカウントを選んでください。',
+          'Couldn’t verify the previous Google account. Connect again and choose the account you used before.',
+        ),
+      );
   }
 
   throw new UserError(
@@ -132,6 +144,7 @@ class SyncOwner {
   private rejectRead?: (error: Error) => void;
   private lastSynced?: string;
   private authInvalid = false;
+  private webReconnect?: 'resume' | 'choose';
   private attached = false;
   // メモの内容は同期を担当する画面だけで保持し、状態通知には件数だけを含める。
   readonly memoConflicts = new Map<string, PendingMemoConflict>();
@@ -153,7 +166,7 @@ class SyncOwner {
 
       // Web版では認証画面から戻ったときに接続を再開する。
       if (login) {
-        const next = await login(isRegisteredProvider);
+        const next = await login(isRegisteredProvider, this.credentials?.provider);
         this.alive();
         // 認証中に配布版が変わった場合も、同梱されていない接続先の設定を書き込まない。
         cloudAdapter(next.provider);
@@ -173,16 +186,35 @@ class SyncOwner {
       this.attached = true;
       await this.synchronize();
     } catch (error) {
-      this.fail(error);
+      this.fail(error, !!login);
+      // 起動時はまだ定期同期が始まっていない。Chromeの非対話認証だけを再試行する。
+      if (
+        !login &&
+        !this.stopped &&
+        !this.reconnecting &&
+        !this.attached &&
+        this.credentials?.provider === 'googledrive' &&
+        extensionAvailable() &&
+        (error instanceof CloudCheckUnavailable || error instanceof CloudUnauthorized)
+      )
+        this.scheduleRetry(30_000);
     } finally {
       this.changingConnection = false;
     }
   }
 
-  private show(status: SyncState['status'], message?: string) {
+  private show(status: SyncState['status'], message?: string, driveRejected = false) {
+    // 期限は担当タブでの表示専用。タブ間通知には従来どおり状態だけを渡す。
+    const expiresAt =
+      this.credentials?.provider === 'googledrive' && !extensionAvailable()
+        ? this.credentials.expiresAt
+        : undefined;
     if (!this.stopped)
       publish({
         status,
+        ...(status === 'error' && this.webReconnect ? { needsReconnect: true } : {}),
+        ...(expiresAt && Number.isFinite(new Date(expiresAt).getTime()) ? { driveExpiresAt: expiresAt } : {}),
+        ...(driveRejected ? { driveRejected: true } : {}),
         address: this.credentials?.address,
         provider: this.credentials?.provider,
         lastSynced: this.lastSynced,
@@ -191,9 +223,29 @@ class SyncOwner {
       });
   }
 
-  private fail(error: unknown) {
+  private fail(error: unknown, loginFailed = false) {
     this.rs?.stopSync();
-    this.show('error', errorMessage(error));
+    let driveRejected = false;
+    // 再認証が必要な間は編集しても自動で画面遷移しない。認証に失敗した次は選択し直せる。
+    if (
+      this.credentials?.provider === 'googledrive' &&
+      !extensionAvailable() &&
+      driveWebLoginRequired(this.credentials.expiresAt, this.authInvalid)
+    ) {
+      clearTimeout(this.timer);
+      this.webReconnect = loginFailed ? 'choose' : 'resume';
+      driveRejected = this.authInvalid && !driveWebLoginRequired(this.credentials.expiresAt);
+    }
+    this.show(
+      'error',
+      driveRejected
+        ? uiText(
+            '認証期限の前にGoogle Driveがアクセスを拒否しました。',
+            'Google Drive rejected access before the expected expiry.',
+          )
+        : errorMessage(error),
+      driveRejected,
+    );
   }
 
   private alive() {
@@ -242,10 +294,19 @@ class SyncOwner {
         current.provider !== target.provider ||
         current.address !== target.address ||
         current.clientId !== target.clientId ||
-        current.accountId !== target.accountId ||
-        (current.expiresAt && current.expiresAt <= Date.now() + 15_000)
+        current.accountId !== target.accountId
       )
         throw expiredSession();
+      // スリープからの復帰直後は、定期同期より原本の取得の方が先になることがある。
+      if (current.expiresAt && current.expiresAt <= Date.now() + 15_000) {
+        const error = expiredSession();
+        if (current.provider === 'googledrive' && !extensionAvailable()) {
+          this.authInvalid = true;
+          this.stopFileTransfers();
+          this.fail(error);
+        }
+        throw error;
+      }
       return current;
     };
 
@@ -402,6 +463,7 @@ class SyncOwner {
     await setMeta(CREDENTIALS_KEY, next);
     this.credentials = next;
     this.authInvalid = false;
+    this.webReconnect = undefined;
   }
 
   private async refreshCredentials() {
@@ -410,13 +472,16 @@ class SyncOwner {
 
     const adapter = cloudAdapter(credentials.provider);
     assertCloudConfigured(credentials.provider);
+    const invalid = this.authInvalid;
     const next = await adapter.refresh(credentials, {
       inExtension: extensionAvailable(),
-      invalid: this.authInvalid,
+      invalid,
     });
     this.alive();
     requireAccount(next, credentials.provider);
     requireSameStorage(credentials, next);
+    // 認証の確認中に原本の転送が401になったら、同じトークンを有効に戻さない。
+    if (!invalid && this.authInvalid && next.token === credentials.token) throw expiredSession();
     if (next === credentials) {
       this.authInvalid = false;
       return;
@@ -594,6 +659,7 @@ class SyncOwner {
       );
     if (!this.credentials || this.stopped) return;
     if (this.busy) return this.busy;
+    if (this.webReconnect) throw expiredSession();
     if (this.attached) return this.synchronize();
 
     // オフラインでの起動や読み込み失敗の後は、接続先の準備からやり直す。
@@ -791,6 +857,8 @@ class SyncOwner {
       !current ||
       current.localUpdatedAt !== conflict.localUpdatedAt ||
       current.remoteUpdatedAt !== conflict.remoteUpdatedAt ||
+      current.remoteYoutubeChannel !== conflict.remoteYoutubeChannel ||
+      current.remotePageImage !== conflict.remotePageImage ||
       current.localMemo !== conflict.localMemo ||
       current.remoteMemo !== conflict.remoteMemo
     ) {
@@ -843,6 +911,7 @@ class SyncOwner {
 
   private scheduleRetry(delay: number) {
     clearTimeout(this.timer);
+    if (this.webReconnect) return;
     this.timer = setTimeout(() => {
       void this.retry().catch(() => {});
     }, delay);
@@ -880,7 +949,10 @@ class SyncOwner {
       if (!extensionAvailable()) {
         const target = await adapter.webTarget(address);
         this.alive();
-        await beginWebLogin(target);
+        // 通信エラーからの再接続でも、認証中に別タブで解除した保存先を復活させない。
+        const mode =
+          this.credentials?.provider === 'googledrive' ? (this.webReconnect ?? 'choose') : undefined;
+        await beginWebLogin(target, mode);
         return;
       }
 
@@ -919,6 +991,8 @@ class SyncOwner {
       // キャッシュの消去に失敗しても次回起動時に再接続しないよう、先に認証情報を消す。
       await setMeta(CREDENTIALS_KEY, null);
       this.credentials = undefined;
+      this.webReconnect = undefined;
+      this.authInvalid = false;
       this.memoConflicts.clear();
       this.attached = false;
 
@@ -985,7 +1059,8 @@ function requestSyncOwnership(login?: WebLogin) {
   lockAbort = new AbortController();
   publish({ status: 'standby' });
   tabs = watchSyncTab((otherTab) => {
-    if (generation === session && state.status === 'standby') publish({ status: 'standby', otherTab });
+    if (generation === session && state.status === 'standby')
+      publish({ status: 'standby', otherTab, ...(login ? { loginPending: true } : {}) });
   });
 
   void navigator.locks

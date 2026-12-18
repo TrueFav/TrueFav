@@ -18,11 +18,15 @@ import {
   savePost,
   setMeta,
   subscribe,
+  updateAnnotations,
   updateMemo,
   updateTags,
 } from '../src/lib/repository';
 import { searchArticles, unpack } from '../src/lib/article-search';
-import { attached } from './image-fixture';
+import { attached, red } from './image-fixture';
+import { authorProfile } from '../src/lib/post-details';
+import { sharedCard } from '../src/lib/mcp-scope';
+import { exportCSV, exportJSON, parseImport } from '../src/lib/transfer';
 
 // Switch to a fresh in-memory database, never a browser profile.
 async function fresh() {
@@ -171,6 +175,92 @@ test('portable backup restores cards, independent article revisions, truncated t
   const hits = await searchArticles([p], index, '珈琲豆', readArticleBodies, new AbortController().signal);
   assert.ok(hits.has(p.id));
   assert.equal(await unpack((await readArticleBodies([p.id]))[0]!), article.text);
+  await fresh();
+});
+
+test('手動の投稿者情報とSNSの操作履歴が再保存・別端末・バックアップ復元で一致する', async () => {
+  await fresh();
+  const avatarOverride = 'data:image/webp;base64,' + red;
+  const examples = [
+    ['youtube', 'https://www.youtube.com/watch?v=test1234567', '', 'https://www.youtube.com/@sample'],
+    [
+      'bluesky',
+      'https://bsky.app/profile/sample.example/post/3abcxy2',
+      'sample.example',
+      'https://bsky.app/profile/sample.example',
+    ],
+    [
+      'misskey',
+      'https://misskey.io/notes/abc123',
+      'sample@remote.example',
+      'https://misskey.io/@sample@remote.example',
+    ],
+    [
+      'mastodon',
+      'https://mastodon.social/@sample/1234567',
+      'sample@mastodon.social',
+      'https://mastodon.social/@sample',
+    ],
+  ] as const;
+
+  for (const [network, url, handle, profile] of examples) {
+    const author = handle ? { name: '取得した名前', handle } : undefined;
+    const input = { url, title: network, text: handle ? '公開本文' : '' };
+    const first = await saveBookmark(input, 'capture', undefined, 'like', { network, author });
+    const authorOverride = handle ? '手入力の名前' : '@sample';
+    await updateAnnotations(first.id, {
+      authorOverride,
+      avatarOverride,
+      memo: '自分だけのメモ',
+      tags: ['資料'],
+    });
+
+    // 同じ投稿を別の操作で再保存。今回はAPIから本文も名前も取れなかった場合。
+    const again = await saveBookmark({ url, title: '', text: '' }, 'capture', undefined, 'bookmark', {
+      network,
+    });
+    assert.equal(again.id, first.id);
+    assert.equal(again.savedAt, first.savedAt);
+    assert.equal(again.text, input.text);
+    assert.equal(again.authorOverride, authorOverride);
+    assert.equal(again.avatarOverride, avatarOverride);
+    assert.equal(again.memo, '自分だけのメモ');
+    assert.deepEqual(again.tags, ['資料']);
+    assert.deepEqual(again.social?.actions, ['like', 'bookmark']);
+    assert.deepEqual(again.social?.author, author);
+    assert.equal(authorProfile(again), profile);
+
+    const shared = sharedCard(again, { memos: false, images: true });
+    assert.ok(shared);
+    assert.equal(shared.avatarOverride, undefined);
+    assert.equal(shared.memo, undefined);
+  }
+
+  // 同期の送信待ちを通信時のJSONに通し、空の端末で2回受け取る。
+  const before = await listPosts();
+  const queue = await listPending();
+  assert.equal(before.length, examples.length);
+  assert.equal(queue.length, examples.length);
+  for (const format of ['json', 'csv'] as const) {
+    const data = format === 'json' ? exportJSON(before) : exportCSV(before);
+    assert.deepEqual(parseImport(data, format).posts, before);
+  }
+  const { file } = await snapshot();
+  await fresh();
+  for (const record of queue) {
+    const remote = JSON.parse(JSON.stringify(record));
+    assert.equal(await mergeRemote(remote), true);
+    assert.equal(await mergeRemote(remote), false);
+  }
+  assert.deepEqual(await listPosts(), before);
+  assert.deepEqual(await listPending(), []);
+
+  // さらに別の空の端末へJSONLから復元し、2度目の復元で増えないことを確認する。
+  await fresh();
+  assert.equal((await restoreBackup(file))?.imported, examples.length);
+  assert.equal((await restoreBackup(file))?.imported, 0);
+  assert.deepEqual(await listPosts(), before);
+  assert.equal((await listPending()).length, examples.length);
   await fresh();
 });
 

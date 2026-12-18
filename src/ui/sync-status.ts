@@ -1,11 +1,32 @@
 import { uiText } from '../lib/i18n';
 import type { SyncState } from '../lib/sync';
+import { el } from './elements';
+
+export function reconnectLabel() {
+  return uiText('Google Driveに再接続', 'Reconnect to Google Drive');
+}
 
 // 待機中でも、担当タブでクラウドを使っているとは限らない。
 // 一覧と設定で同じ状態を伝え、担当が移ったら案内を外す。
 export function otherTabInfo(sync: SyncState) {
   const status = sync.otherTab;
   if (sync.status !== 'standby' || !status) return;
+
+  // 認証結果はURLから消去済みで、戻ってきたタブのメモリだけにある。
+  if (sync.loginPending)
+    return {
+      label: uiText('接続の完了を待っています', 'Waiting to finish connecting'),
+      action: uiText(
+        'このタブは再読み込みせず、ほかのTrueFavタブをすべて閉じてください。',
+        'Keep this tab open without reloading it. Close all other TrueFav tabs.',
+      ),
+      description: uiText(
+        '編集中の内容は、タブを閉じる前に保存してください。',
+        'Save any edits before closing those tabs.',
+      ),
+      hint: uiText('このタブで認証の確認を続けます。', 'Authorization will continue in this tab.'),
+      attention: true,
+    };
 
   const labels = {
     local: uiText('この端末に保存', 'On this device'),
@@ -34,10 +55,22 @@ export function otherTabInfo(sync: SyncState) {
       'The first TrueFav tab also syncs changes you save here.',
     );
   }
+  const action = uiText(
+    'このタブで同期を管理するには、ほかのTrueFavタブをすべて閉じてください。',
+    'To manage sync here, close all other TrueFav tabs.',
+  );
   const hint = uiText(
-    'ほかのTrueFavタブをすべて閉じると、このタブが自動で引き継ぎます。',
-    'Close all other TrueFav tabs and this tab will take over automatically.',
+    '閉じると、このタブが自動で引き継ぎます。',
+    'This tab will then take over automatically.',
   );
 
-  return { label: labels[status], description, hint, attention };
+  return { label: labels[status], action, description, hint, attention };
+}
+
+// 一覧と設定で、対処法を説明の前に独立した行で表示する。
+export function tabGuidance(other: NonNullable<ReturnType<typeof otherTabInfo>>) {
+  return [
+    el('strong', 'sync-tab-action', other.action),
+    el('span', 'sync-tab-detail', other.description + ' ' + other.hint),
+  ];
 }

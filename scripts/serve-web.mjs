@@ -25,10 +25,21 @@ createServer(async (req, res) => {
   try {
     if (req.headers.host !== '127.0.0.1:' + port || !['GET', 'HEAD'].includes(req.method)) throw Error();
 
-    // 配信対象は web-dist 直下と assets、icons の決められた形式のファイルに限る。
-    const path = new URL(req.url, origin).pathname.slice(1) || 'index.html';
+    // 公開サイトと同じディレクトリURLで開けるようにし、配信するファイルを明示する。
+    const name = new URL(req.url, origin).pathname.slice(1);
+    const path = name.endsWith('/') ? name + 'index.html' : name || 'index.html';
+    const page = [
+      'about/index.html',
+      'about/style.css',
+      'about/preview.png',
+      'guide/index.html',
+      'guide/style.css',
+      'guide/save.png',
+      'guide/search.png',
+      'guide/sync.png',
+    ].includes(path);
     const type = mime[extname(path)];
-    if (!type || !/^(?:(?:assets|icons)\/)?[\w-]+\.[\w]+$/.test(path)) throw Error();
+    if (!type || (!page && !/^(?:(?:assets|icons)\/)?[\w-]+\.[\w]+$/.test(path))) throw Error();
 
     const body = await readFile(new URL(path, root));
     res.writeHead(200, {

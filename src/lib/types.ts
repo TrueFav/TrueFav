@@ -64,6 +64,8 @@ export interface LocalFileInfo {
 export interface Bookmark extends SavedItem {
   kind: 'bookmark';
   title: string;
+  /** 通常のWebページの共有画像URL。空文字は利用者が画像を外したことを表す。 */
+  pageImage?: string;
   file?: LocalFileInfo;
   /** 端末ファイルに手動で関連付けたクラウドのリンク。MCPには共有しない。 */
   fileCloudUrl?: string;
@@ -75,6 +77,8 @@ export interface Bookmark extends SavedItem {
   /** 保存時に作品に付いていたタグ。利用者が付けたマイタグとは別に扱う。 */
   nicoTags?: string[];
   instagram?: InstagramInfo;
+  /** 手動で登録したチャンネルのURL。空文字は投稿者名の @ハンドル もリンクにしない。 */
+  youtubeChannel?: string;
 
   /** 公開日時。時刻が分からないときは日付だけを残す。 */
   postedAt?: string;
@@ -86,17 +90,29 @@ export type Favorite = Post | Bookmark;
 
 // 確認画面を開いている間に別のタブで編集・削除されたかを判定するため、編集前の版を渡す。
 export type Reviewable<T extends Favorite = Favorite> = T & {
-  review?: { base: string | null; action?: SocialAction };
+  review?: {
+    base: string | null;
+    action?: SocialAction;
+    /** 右クリックで選んだ候補。確認して保存するまではカードの登録先と区別する。 */
+    youtubeChannel?: string;
+    /** 拡張の確認画面に一度だけ渡す。未選択の画像や記事本文をカードに含めない。 */
+    pageImageCandidate?: string;
+    article?: import('./article').ArticleText;
+  };
 };
 
 export type Annotations = Partial<
-  Pick<SavedItem, 'tags' | 'memo' | 'authorOverride' | 'avatarOverride' | 'text' | 'attachments'>
+  Pick<
+    Bookmark,
+    'tags' | 'memo' | 'authorOverride' | 'avatarOverride' | 'youtubeChannel' | 'text' | 'attachments'
+  >
 >;
 
 export type BookmarkDraft = Pick<
   Bookmark,
   | 'url'
   | 'title'
+  | 'pageImage'
   | 'file'
   | 'fileCloudUrl'
   | 'text'
@@ -106,11 +122,12 @@ export type BookmarkDraft = Pick<
   | 'nicoAuthor'
   | 'nicoTags'
   | 'instagram'
+  | 'youtubeChannel'
   | 'authorOverride'
   | 'avatarOverride'
   | 'textEdited'
   | 'attachments'
->;
+> & { tags?: string[] };
 
 export type CapturedPost = Omit<
   Post,

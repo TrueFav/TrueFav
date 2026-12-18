@@ -1,0 +1,222 @@
+// Web版と使い方ガイドを、個人のブラウザや公開サイトを使わずに検査する。
+import assert from 'node:assert/strict';
+import { mkdir } from 'node:fs/promises';
+import { resolve } from 'node:path';
+import { chromium } from 'playwright';
+
+const root = resolve(process.env.TRUEFAV_WEB_BUILD || 'web-dist');
+const output = resolve('test-results/guide');
+const base = 'https://example.invalid/sub/';
+const guide = base + 'guide/';
+const sections = ['save', 'search', 'social', 'files', 'mobile', 'cloud-mcp', 'mcp', 'sync', 'backup'];
+const viewport = (width) => ({ width, height: 900 });
+const errors = [];
+
+// サブパスから外れる参照や、意図しない外部への通信は失敗として記録する。
+async function serve(route) {
+  const request = route.request();
+  const url = new URL(request.url());
+  const path = url.pathname.slice('/sub/'.length);
+  if (request.method() === 'GET' && url.href.startsWith(base)) {
+    const file = path === '' || path.endsWith('/') ? path + 'index.html' : path;
+    if (/^(?:(?:about|guide|assets|icons)\/)?[\w-][\w.-]*$/.test(file)) {
+      try {
+        return await route.fulfill({ path: resolve(root, file) });
+      } catch {
+        errors.push('配信物を読み込めません ' + file);
+        return route.abort();
+      }
+    }
+  }
+  errors.push('配信対象外へのリクエスト ' + url.origin + url.pathname);
+  return route.abort();
+}
+
+async function checkWidth(page, width) {
+  const overflow = await page.evaluate(async () => {
+    await document.fonts.ready;
+    const nodes = document.querySelectorAll(
+      'html, header, main, nav, section, footer, .empty-state, .guide-link',
+    );
+    return [...nodes]
+      .filter((node) => node.clientWidth && node.scrollWidth > node.clientWidth + 1)
+      .map((node) => node.id || node.className || node.tagName);
+  });
+  assert.deepEqual(overflow, [], width + 'pxで画面からはみ出しています');
+}
+
+async function capture(page, name, width) {
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.mouse.move(1, 1);
+  await page.screenshot({ path: resolve(output, name + '-' + width + '.png'), animations: 'disabled' });
+}
+
+// 遅延読み込みの画像もスクロールして検査する。リンク切れや代替テキストだけの表示を見逃さない。
+async function checkGuide(page, width) {
+  await page.locator('h1').waitFor();
+  assert.equal(await page.locator('html').getAttribute('lang'), 'ja');
+  for (const size of width === 390 ? [390, 320] : [1280, 768, 1024, 1440]) {
+    await page.setViewportSize(viewport(size));
+    await checkWidth(page, size);
+    for (const image of await page.locator('img').all()) {
+      await image.scrollIntoViewIfNeeded();
+      await image.evaluate((img) => img.decode());
+      const box = await image.boundingBox();
+      assert.ok(
+        box && box.x >= -1 && box.x + box.width <= size + 1,
+        size + 'pxで画像の表示を確認してください',
+      );
+    }
+    if (size === width) await capture(page, 'guide', width);
+  }
+  await page.setViewportSize(viewport(width));
+  for (const name of ['save', 'search', 'sync']) {
+    const image = page.locator(`img[src="./${name}.png"]`);
+    assert.ok(await image.evaluate((img) => img.naturalWidth > 0 && img.alt.trim().length > 0));
+  }
+
+  const links = await page
+    .locator('a[href]')
+    .evaluateAll((anchors) => anchors.map((anchor) => anchor.getAttribute('href')));
+  for (const href of links) {
+    assert.ok(href && new URL(href, guide).protocol === 'https:', '無効なリンク ' + href);
+    if (href.startsWith('#')) {
+      assert.ok(await page.evaluate((hash) => !!document.getElementById(hash.slice(1)), href), href);
+    }
+  }
+  for (const id of sections) {
+    const hash = '#' + id;
+    const target = page.locator(hash);
+    assert.equal(await target.count(), 1, hash);
+    await page.locator(`a[href="${hash}"]:visible`).first().click();
+    await page.waitForURL(guide + hash);
+    await page.waitForFunction((id) => {
+      const box = document.getElementById(id).getBoundingClientRect();
+      return box.top >= -1 && box.top < innerHeight && box.height > 0;
+    }, id);
+  }
+
+  // 遷移先のURLに加え、通常版とデモで異なる内容が表示されることも確かめる。
+  for (const [href, selector] of [
+    ['../index.html?demo=1', '.post-grid .post-card'],
+    ['../', '.empty-state'],
+    ['../about/', 'header a[href="../guide/"]'],
+  ]) {
+    await page.goto(guide);
+    const link = page.locator(`a[href="${href}"]:visible`).first();
+    const blank = (await link.getAttribute('target')) === '_blank';
+    const nextPage = blank ? page.context().waitForEvent('page') : Promise.resolve(page);
+    await link.click();
+    const next = await nextPage;
+    await next.waitForURL(new URL(href, guide).href);
+    await next.locator(selector).last().waitFor();
+    if (href.includes('demo=1')) {
+      await next.locator(selector).nth(23).waitFor();
+      assert.equal(await next.locator(selector).count(), 24);
+    }
+    if (blank) await next.close();
+  }
+}
+
+async function openGuide(page, selector) {
+  const link = page.locator(selector + ' .guide-link');
+  assert.equal(await link.getAttribute('href'), './guide/');
+  assert.equal(await link.getAttribute('target'), '_blank');
+  const [tab] = await Promise.all([page.context().waitForEvent('page'), link.click()]);
+  await tab.waitForURL(guide);
+  await tab.locator('h1').waitFor();
+  assert.equal(page.url(), base);
+  assert.ok(await tab.evaluate(() => window.opener === null));
+  return tab;
+}
+
+async function checkSidebar(page, mobile) {
+  if (mobile) {
+    await page.getByRole('button', { name: 'メニューを開く', exact: true }).click();
+    await page.locator('.sidebar.open').waitFor();
+  }
+  const tab = await openGuide(page, '.sidebar-bottom');
+  await tab.close();
+  if (mobile) {
+    await page.keyboard.press('Escape');
+    await page.locator('.sidebar').waitFor({ state: 'hidden' });
+  }
+}
+
+async function checkApp(browser, width) {
+  const mobile = width === 390;
+  const context = await browser.newContext({
+    viewport: viewport(width),
+    locale: 'ja-JP',
+    timezoneId: 'Asia/Tokyo',
+    isMobile: mobile,
+    hasTouch: mobile,
+    reducedMotion: 'reduce',
+    serviceWorkers: 'block',
+    offline: true,
+  });
+  context.setDefaultTimeout(8000);
+  context.on('weberror', (error) => errors.push(error.error().message));
+  context.on('console', (message) => {
+    if (message.type() === 'error') errors.push(message.text());
+  });
+  await context.route('**/*', serve);
+  const page = await context.newPage();
+  await page.goto(base);
+  const empty = page.locator('.empty-state');
+  await empty.waitFor();
+  await checkWidth(page, width);
+  await capture(page, 'app', width);
+  const tab = await openGuide(page, '.empty-state');
+  await checkGuide(tab, width);
+  await tab.close();
+  await checkSidebar(page, mobile);
+
+  await empty.getByRole('button', { name: 'URLを貼り付ける' }).click();
+  const form = page.locator('#bookmark-form');
+  await form.locator('input[type=url]').fill('https://example.com/');
+  await form.getByLabel('タイトル', { exact: true }).fill('週末の喫茶店めぐり');
+  await page.getByRole('button', { name: '保存する', exact: true }).click();
+  const card = page.locator('.post-card').filter({ hasText: '週末の喫茶店めぐり' });
+  await card.waitFor();
+  await empty.waitFor({ state: 'hidden' });
+  await checkSidebar(page, mobile);
+  await card.waitFor();
+
+  await page.goto(base + 'about/');
+  await page.locator('.hero a[href="#mcp"]').click();
+  await page.locator('#mcp a[href="../guide/#mcp"]').click();
+  await page.waitForURL(guide + '#mcp');
+  await page.locator('#mcp a[href="https://github.com/TrueFav/TrueFav/blob/main/mcp/README.md"]').waitFor();
+  await page.goto(base + 'about/#truefav-mcp');
+  await page.locator('#truefav-mcp a[href="../guide/#cloud-mcp"]').click();
+  await page.waitForURL(guide + '#cloud-mcp');
+  const cloud = page.locator('#cloud-mcp');
+  await cloud.locator('a[href="https://chatgpt.com/plugins"]').waitFor();
+  await cloud.locator('a[href="#mcp"]').click();
+  await page.waitForURL(guide + '#mcp');
+  await page.locator('#mcp a[href="#cloud-mcp"]').click();
+  await page.waitForURL(guide + '#cloud-mcp');
+  await page.goto(base + 'about/');
+  await page.locator('header a[href="../guide/"]').click();
+  await page.waitForURL(guide);
+  await page.locator('h1').waitFor();
+  await context.close();
+  assert.deepEqual(errors, []);
+}
+
+await mkdir(output, { recursive: true });
+const browser = await chromium.launch({
+  executablePath: process.env.TRUEFAV_CHROME || undefined,
+  headless: true,
+  proxy: { server: 'http://127.0.0.1:1' },
+  args: ['--disable-background-networking', '--host-resolver-rules=MAP * ~NOTFOUND'],
+});
+try {
+  for (const width of [1280, 390]) await checkApp(browser, width);
+  console.log(
+    'PASS: guide links, mobile menu, first save, cloud and local MCP, nine sections, images and layouts at 320–1440px.',
+  );
+} finally {
+  await browser.close();
+}

@@ -37,7 +37,7 @@
   border-radius: 8px;
 }
 .post-grid[data-layout='compact'] .attached-cover,
-.post-grid[data-layout='compact'] :is(.pixiv-preview, .media-frame) img,
+.post-grid[data-layout='compact'] :is(.page-image-preview, .pixiv-preview, .media-frame) img,
 .post-grid[data-layout='compact'] .pixiv-sample {
   max-height: 130px;
 }
@@ -78,7 +78,7 @@
 
   .post-grid[data-layout='compact']
     > .post-card
-    > :is(.attached-preview:not(.compact), .pixiv-preview, .card-media) {
+    > :is(.attached-preview:not(.compact), .page-image-preview, .pixiv-preview, .card-media) {
     grid-column: 3;
     grid-row: 1 / span 2;
     width: 140px;

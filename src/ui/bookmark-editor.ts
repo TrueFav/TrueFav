@@ -1,4 +1,5 @@
 import { UserError } from '../lib/user-error';
+import { pageImageEditor } from './page-image-editor';
 import { articles } from '../integrations/articles';
 import { webext } from '../lib/extension';
 import { uiText } from '../lib/i18n';
@@ -12,7 +13,7 @@ import { isManualOnlyUrl, withDomainTag } from '../lib/domain-tags';
 import { instagramItem } from '../lib/instagram';
 import { isPixivWorkBookmark } from '../lib/pixiv';
 import { bodyLabel, isSocialBookmark, postAuthor, postText } from '../lib/post-details';
-import { clipPost } from '../lib/social';
+import { clipPost, youtubeVideoId } from '../lib/social';
 import { editPostText } from '../lib/text-links';
 import type { Favorite } from '../lib/types';
 import { normalizeMemo, safeUrl } from '../lib/validation';
@@ -24,8 +25,14 @@ import { action, currentDialog, dialog, toast } from './dialogs';
 import { button, el } from './elements';
 import { isDemo, library, sampleBodies, web, type LibraryView } from './library-state';
 import { trackMemo } from './memo-conflict';
+import { tagField } from './tag-editor';
 
-export function editBookmark(view: LibraryView, item?: Favorite, dropped: File[] = [], shared?: SharedDraft) {
+export function editBookmark(
+  view: LibraryView,
+  item?: Favorite,
+  dropped: File[] | 'cover' = [],
+  shared?: SharedDraft,
+) {
   if (!item || !hasDeferredImages(item)) return showEditor(view, item, dropped, shared);
 
   // 画像がそろう前に編集できると、空のまま保存してしまう。版が変わったときは開かない。
@@ -39,7 +46,7 @@ export function editBookmark(view: LibraryView, item?: Favorite, dropped: File[]
 function showEditor(
   { refresh, render }: LibraryView,
   item?: Favorite,
-  dropped: File[] = [],
+  dropped: File[] | 'cover' = [],
   shared?: SharedDraft,
 ) {
   // URLの追加、共有からの保存、保存済みカードの編集に同じフォームを使う。
@@ -57,8 +64,8 @@ function showEditor(
           'The URL is enough. You can add a title and notes later.',
         )
       : uiText(
-          '記事本文を検索するには、記事を開いて右クリックから保存してください。pixivの作品は保存後にサムネイルを読み込みます。',
-          'To search the article text, right-click the original page and save it. pixiv previews load after saving.',
+          '記事本文を検索するには、記事を開いて右クリックから保存してください。',
+          'To search the article text, right-click the original page and save it.',
         );
 
   const modal = dialog(
@@ -151,7 +158,7 @@ function showEditor(
   creatorLabel.append(creator);
   const authorFields = el('div', 'bookmark-author');
   const profile = authorEditor(creator, item, async (keyword, offset) =>
-    authorHistory(library.posts, keyword, item?.id, offset),
+    authorHistory(library.posts, keyword, item?.id, offset, !!youtubeVideoId(url.value.trim())),
   );
   authorFields.append(creatorLabel, profile.element);
 
@@ -214,6 +221,9 @@ function showEditor(
     }
   }
 
+  const myTags = item ? undefined : tagField();
+  if (myTags) title.parentElement!.after(myTags.element);
+
   const fileHint = el('div', 'file-link-hint');
   fileHint.setAttribute('role', 'status');
   if (!tweet) {
@@ -250,6 +260,7 @@ function showEditor(
     const instagram = instagramItem(href);
     // 判別できないサイトの投稿でも、URLが分かれば名前とアイコンを補える。
     creator.disabled = !href;
+    profile.channel?.setVideo(href);
     if (href) (tweet ? desc : title).parentElement!.before(authorFields);
     else authorFields.remove();
 
@@ -377,10 +388,17 @@ function showEditor(
   const memoDraft = trackMemo(memo, save, item?.memo);
   const attachments = attachmentEditor(modal.box, item?.attachments, save);
   memo.parentElement!.after(attachments.panel);
+  const image =
+    !isDemo && !tweet && !file && !socialPost && !media && !pixivWork && (web || current?.pageImage)
+      ? pageImageEditor(url, current, modal.box, attachments, web)
+      : undefined;
+  if (image) fileHint.after(image.element);
 
   form.addEventListener('submit', (event) => {
     event.preventDefault();
-    if (save.disabled || profile.busy()) return;
+    if (save.disabled || profile.busy() || profile.channel?.valid() === false) return;
+    const tags = myTags?.read();
+    if (myTags && !tags) return;
     save.disabled = true;
 
     void action(async () => {
@@ -451,7 +469,9 @@ function showEditor(
           input === original ? current?.postedAt : time.value ? new Date(input).toISOString() : input;
 
         const draft = {
+          ...(tags?.length ? { tags } : {}),
           attachments: changes.attachments,
+          pageImage: image?.value(),
           avatarOverride: changes.avatarOverride,
           url: url.value.trim(),
           file: current?.file,
@@ -461,6 +481,7 @@ function showEditor(
           memo: memoDraft.value,
           postedAt,
           authorOverride: changes.authorOverride ?? current?.authorOverride,
+          youtubeChannel: profile.channel?.change(),
           textEdited:
             current?.textEdited ||
             (isSocialBookmark(current ?? { url: safeUrl(url.value.trim()) }) && changes.text !== undefined
@@ -492,6 +513,7 @@ function showEditor(
                       memo: page.memo,
                       postedAt: page.postedAt,
                       authorOverride: page.authorOverride,
+                      youtubeChannel: page.youtubeChannel ?? current.youtubeChannel,
                       avatarOverride:
                         changes.avatarOverride === undefined ? current.avatarOverride : page.avatarOverride,
                       textEdited: page.textEdited,
@@ -533,7 +555,9 @@ function showEditor(
   if (shared) modal.box.querySelector<HTMLElement>('.dialog-heading .icon-button')?.focus();
   else (tweet ? creator : current ? title : url).focus();
 
-  if (dropped.length) {
+  if (dropped === 'cover') {
+    attachments.focusCover();
+  } else if (dropped.length) {
     void attachments.add(dropped);
     attachments.panel.scrollIntoView({ block: 'center' });
   }

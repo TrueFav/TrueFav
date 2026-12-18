@@ -1,6 +1,7 @@
 import { UserError } from '../lib/user-error';
 import { articles } from '../integrations/articles';
 import { hasCaptureAdapter } from '../integrations/available';
+
 import { webext } from '../lib/extension';
 import { uiText } from '../lib/i18n';
 import { getCaptureActions, setCaptureActions, updateSettings } from '../lib/client';
@@ -15,7 +16,7 @@ import {
   type InstanceNetwork,
   type SocialAction,
 } from '../lib/social';
-import { listSocialSites, setSocialSite, socialEnabled } from '../lib/social-sites';
+import { restoreSocialSites, setSocialSite } from '../lib/social-sites';
 import type { Settings } from '../lib/types';
 import { shortcutPrefix } from '../lib/web-share';
 import { action, toast } from './dialogs';
@@ -71,16 +72,16 @@ const socialDescriptions: Record<CaptureService, string> = {
     'Save text, author and image URLs from the visible post.',
   ),
   pixiv: uiText(
-    '作品の個別ページから投稿者名、作品名、タグを保存します。開き直すと不足分を補います。',
-    'Save creator, title and tags from the artwork page. Reopen it to fill in missing details.',
+    '作品名、作者、タグを保存します。サムネイルはpixivから直接表示します。',
+    'Save the title, creator and tags. Previews load directly from pixiv.',
   ),
   youtube: uiText(
-    '動画のURLとタイトルを保存します。説明欄は文章を選んで右クリックから追加できます。',
-    'Save the video URL and title. Select text and right-click to add a description.',
+    '動画のURLとタイトルを保存します。再生ページでチャンネルのリンクを右クリックすると、投稿者を登録できます。',
+    'Save the video URL and title. Right-click a channel link on the video page to set the creator.',
   ),
   bluesky: uiText(
-    'Blueskyの公開情報から投稿の本文、投稿者、投稿日時を取得します。',
-    'Get the text, author and date from public Bluesky posts.',
+    'ログインなしで表示できるBlueskyの投稿から本文、投稿者、投稿日時を取得します。',
+    'Get text, author and date from Bluesky posts visible without signing in.',
   ),
   misskey: uiText(
     '「パブリック」「ホーム」でログインなしに読めるノートの本文、投稿者、投稿日時を取得します。',
@@ -227,8 +228,8 @@ export function socialSettings(panel: HTMLElement) {
   const confirm = switchRow(
     uiText('保存前に内容を確認', 'Review before saving'),
     uiText(
-      '「保存する」を押すまで端末に記録せず、同期もしません。閉じると下書きを破棄します。オフにすると連携した操作で即時保存します。',
-      'Nothing is saved or synced until you click Save. Closing discards the draft. Turn this off to save immediately.',
+      'SNS連携、右クリック、ショートカットで保存する前に、マイタグやメモを付けられます。「保存する」を押すまで記録・同期しません。オフでも画像候補があるときなどは確認画面が開きます。',
+      'Add tags or notes before saving from social actions, the context menu or a shortcut. Nothing is saved or synced until you click Save. Even when off, some saves still ask for confirmation, for example when a thumbnail is available.',
     ),
     'confirmBeforeSave',
   );
@@ -256,8 +257,8 @@ export function socialSettings(panel: HTMLElement) {
       'p',
       'panel-description',
       uiText(
-        '操作を選び、使うサービスの連携をオンにしてください。保存の確認前に、ページやサービスの公開情報から入力候補を取得します。過去の一覧は読み込みません。',
-        'Choose actions and enable the sites you use. TrueFav may read the page and public information from the service before you confirm. It won’t import past activity.',
+        '使うサービスと操作を端末ごとに選べます。保存の確認前に、ページやサービスの公開情報から入力候補を取得します。過去の一覧は読み込みません。',
+        'Choose sites and actions for this device. TrueFav may read the page and public information from the service before you confirm. It won’t import past activity.',
       ),
     ),
     el(
@@ -276,9 +277,8 @@ export function socialSettings(panel: HTMLElement) {
   const registrations =
     isDemo || typeof webext() === 'undefined' || !webext().runtime?.id
       ? Promise.resolve([])
-      : listSocialSites();
-  const connected = async (origin: string) =>
-    (await registrations).some((site) => site.origin === origin) && socialEnabled(origin);
+      : restoreSocialSites();
+  const connected = async (origin: string) => (await registrations).some((site) => site.origin === origin);
 
   function addSite(network: CaptureService, origin: string, newlyConnected = false) {
     const { labels } = socialInfo[network];

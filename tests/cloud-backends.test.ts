@@ -7,7 +7,14 @@ import { installDrivePagination } from '../src/lib/drive-pagination';
 import { installDriveFolderFix } from '../src/lib/drive-folders';
 import { installDrivePutFix } from '../src/lib/drive-upload';
 import { installDropboxPutFix } from '../src/lib/dropbox-compat';
-import { cloudFileAccess, startSync, syncNow, disconnectStorage, type SyncState } from '../src/lib/sync';
+import {
+  cloudFileAccess,
+  connectProvider,
+  startSync,
+  syncNow,
+  disconnectStorage,
+  type SyncState,
+} from '../src/lib/sync';
 import type { CloudCredentials } from '../src/lib/cloud-auth';
 import {
   saveBookmark,
@@ -395,13 +402,56 @@ async function checkExpiredSession(
     return serve(input, options);
   });
 
+  const webDrive = !!reopen && before.provider === 'googledrive';
+  const timers = webDrive ? context.mock.method(globalThis, 'setTimeout') : undefined;
   await updateMemo(id, '認証切れで同期待ち');
+  timers?.mock.resetCalls();
   await assert.rejects(syncNow(), /認証|接続/);
   assert.equal(state().status, 'error');
+  assert.equal(!!state().needsReconnect, webDrive);
   assert.equal(state().lastSynced, previousSync);
   assert.equal(rejectedRefreshes, before.provider === 'dropbox' ? 1 : 0);
   assert.equal(await pendingMemo(), '認証切れで同期待ち');
   await updateMemo(id, '再接続前の追記');
+
+  // 同じアカウントで復旧できる場合だけ、Googleのアカウント選択を省略できる。
+  async function reconnectPrompt() {
+    const redirects: URL[] = [];
+    // rs.jsの終了処理には影響しないよう、認証画面への移動中だけブラウザを模擬する。
+    const env = {
+      window: { isSecureContext: true },
+      sessionStorage: { setItem: () => {} },
+      location: {
+        href: location.href,
+        protocol: 'https:',
+        assign: (url: string) => redirects.push(new URL(url)),
+      },
+    };
+    const originals = Object.keys(env).map(
+      (name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)] as const,
+    );
+    try {
+      for (const [name, value] of Object.entries(env))
+        Object.defineProperty(globalThis, name, { configurable: true, value });
+      await connectProvider('googledrive');
+      assert.equal(redirects.length, 1);
+      return redirects[0].searchParams.get('prompt');
+    } finally {
+      for (const [name, original] of originals) {
+        if (original) Object.defineProperty(globalThis, name, original);
+        else Reflect.deleteProperty(globalThis, name);
+      }
+    }
+  }
+  if (timers) {
+    await assert.rejects(syncNow(), /認証/);
+    assert.equal(
+      timers.mock.calls.some(({ arguments: args }) => args[1] === 30_000 || args[1] === 1500),
+      false,
+    );
+    timers.mock.restore();
+    assert.equal(await reconnectPrompt(), null);
+  }
 
   if (reopen) {
     // サインイン結果が同じメールアドレスでも、元のアカウントを確認できなければ停止する。
@@ -414,6 +464,12 @@ async function checkExpiredSession(
       assert.equal(state().status, 'error');
       assert.deepEqual(await getMeta(key), before);
       assert.equal(await pendingMemo(), '再接続前の追記');
+      if (webDrive) {
+        assert.equal(state().needsReconnect, true);
+        assert.match(state().message ?? '', /前回のアカウントを選んで/);
+        assert.doesNotMatch(state().message ?? '', /接続を解除/);
+        assert.equal(await reconnectPrompt(), 'select_account');
+      }
     }
   }
   assert.equal(prematureTransfers, 0);
@@ -426,6 +482,7 @@ async function checkExpiredSession(
     await reopen({ ...before, expiresAt: Date.now() + 3_600_000 });
   } else await syncNow();
   assert.equal(state().status, 'connected');
+  assert.ok(!state().needsReconnect);
   assert.equal(readUploaded(id)?.memo, '再接続前の追記');
   assert.equal(remoteVersion(), version + 1);
   assert.deepEqual(writes, ['再接続前の追記']);
@@ -588,15 +645,16 @@ async function runSyncLifecycle(
       : undefined,
   );
   try {
-    const waitFor = async (condition: () => boolean) => {
+    const waitFor = async (condition: () => boolean, previousError?: SyncState) => {
       for (let attempt = 0; attempt < 1000 && !condition(); attempt++) {
-        if (state.status === 'error') throw new Error(JSON.stringify(state));
+        if (state.status === 'error' && state !== previousError) throw new Error(JSON.stringify(state));
         await new Promise((resolve) => setTimeout(resolve, 5));
       }
       assert.ok(condition(), JSON.stringify(state));
     };
     await waitFor(() => state.status === 'connected');
     assert.equal(state.provider, provider);
+    assert.equal(!!state.driveExpiresAt, provider === 'googledrive' && web);
     assert.equal(
       (await getMeta<{ token: string }>('truefav:sync-credentials'))?.token,
       'fixture-token',
@@ -641,6 +699,149 @@ async function runSyncLifecycle(
       await context.test('原本の401は現在のトークンだけを無効にし、次の同期で更新する', (t) =>
         checkDriveFileRejection(t, () => state, removedTokens),
       );
+
+      await context.test(
+        'Chromeの認証確認中に原本が401になったら、同じ値が返っても転送を止める',
+        async (t) => {
+          const access = cloudFileAccess();
+          assert.ok(access);
+          const last = state.lastSynced;
+          const removed = removedTokens.length;
+          const serve = globalThis.fetch;
+          const requests = t.mock.method(
+            globalThis,
+            'fetch',
+            async (input: RequestInfo | URL, options?: RequestInit) => {
+              if (new URL(String(input)).pathname === '/drive/v3/files/example')
+                return new Response(null, { status: 401 });
+              return serve(input, options);
+            },
+          );
+
+          // 先に同期を始め、Chromeからの応答を原本の401が届いた後に返す。
+          let resume!: () => void;
+          const waiting = new Promise<void>((resolve) => (resume = resolve));
+          const auth = t.mock.method(
+            chrome.identity,
+            'getAuthToken',
+            async ({ scopes }: { scopes: string[] }) => {
+              await waiting;
+              return { token: 'fixture-token', grantedScopes: scopes };
+            },
+          );
+          const syncing = syncNow();
+          try {
+            assert.equal(auth.mock.callCount(), 1);
+            await assert.rejects(
+              access.read('https://drive.google.com/file/d/example/view', new AbortController().signal),
+              /接続/,
+            );
+          } finally {
+            resume();
+          }
+          await assert.rejects(syncing, /認証|接続/);
+          assert.equal(requests.mock.callCount(), 1, '拒否された認証情報で同期を再開しない');
+          assert.equal(state.status, 'error');
+          assert.equal(state.lastSynced, last);
+
+          await syncNow();
+          assert.deepEqual(removedTokens.slice(removed), ['fixture-token']);
+          assert.equal(state.status, 'connected');
+        },
+      );
+
+      for (const failure of ['Chromeの一時エラー', '本人確認の401', '本人確認の503']) {
+        await context.test(`起動時の${failure}から操作なしで再試行する`, async (t) => {
+          const key = 'truefav:sync-credentials';
+          const account = await getMeta<CloudCredentials>(key);
+          assert.ok(account?.accountId);
+          const previous = { ...account, token: 'expired-fixture-token' };
+          await setMeta(key, previous);
+          const timers = t.mock.method(globalThis, 'setTimeout');
+          const cleared = t.mock.method(globalThis, 'clearTimeout');
+          const requests = t.mock.method(globalThis, 'fetch');
+          const auth = t.mock.method(chrome.identity, 'getAuthToken');
+          const removed = removedTokens.length;
+          const failedAtChrome = failure === 'Chromeの一時エラー';
+          if (failedAtChrome)
+            auth.mock.mockImplementationOnce(async () => {
+              throw new Error('offline');
+            });
+          else
+            requests.mock.mockImplementationOnce(
+              async () => new Response(null, { status: failure === '本人確認の401' ? 401 : 503 }),
+            );
+
+          await reopen();
+          assert.equal(state.status, 'error');
+          assert.deepEqual(await getMeta(key), previous);
+          assert.equal(requests.mock.callCount(), failedAtChrome ? 0 : 1);
+          assert.deepEqual(
+            removedTokens.slice(removed),
+            failure === '本人確認の401' ? ['fixture-token'] : [],
+          );
+          assert.equal(auth.mock.callCount(), 1);
+
+          // 30秒待つ代わりに、予約されている再試行だけを実行する。
+          const scheduled = timers.mock.calls.filter(
+            (call) =>
+              call.arguments[1] === 30_000 &&
+              !cleared.mock.calls.some((item) => item.arguments[0] === call.result),
+          );
+          assert.equal(scheduled.length, 1);
+          const offline = state;
+          clearTimeout(scheduled[0].result);
+          scheduled[0].arguments[0]();
+          await waitFor(() => state.status === 'connected', offline);
+          assert.ok(auth.mock.callCount() > 1);
+          for (const call of auth.mock.calls) {
+            const details: unknown = call.arguments[0];
+            assert.ok(details && typeof details === 'object' && 'interactive' in details);
+            assert.equal(details.interactive, false);
+          }
+          assert.equal(new URL(String(requests.mock.calls[0].arguments[0])).pathname, '/drive/v2/about');
+          if (!failedAtChrome)
+            assert.equal(new URL(String(requests.mock.calls[1].arguments[0])).pathname, '/drive/v2/about');
+          assert.deepEqual(await getMeta(key), account);
+        });
+      }
+    }
+    if (provider === 'googledrive' && web) {
+      for (const expired of [false, true]) {
+        await context.test(
+          `Web版の原本取得時に${expired ? '期限切れ' : '401'}なら同期を止め、再接続まで送信しない`,
+          async (t) => {
+            const account = await getMeta<CloudCredentials>('truefav:sync-credentials');
+            assert.ok(account?.expiresAt && account.expiresAt > Date.now() + 60_000);
+            assert.equal(state.driveExpiresAt, account.expiresAt);
+            const access = cloudFileAccess();
+            assert.ok(access);
+            const clock = expired ? t.mock.method(Date, 'now', () => account.expiresAt! - 10_000) : undefined;
+            const refused = t.mock.method(
+              globalThis,
+              'fetch',
+              async () => new Response(null, { status: 401 }),
+            );
+            await assert.rejects(
+              access.read('https://drive.google.com/file/d/example/view', new AbortController().signal),
+              /接続/,
+            );
+            assert.equal(state.needsReconnect, true);
+            assert.equal(!!state.driveRejected, !expired);
+            assert.equal(state.driveExpiresAt, account.expiresAt);
+            if (expired) assert.match(state.message ?? '', /認証が切れ/);
+            else assert.match(state.message ?? '', /認証期限の前に/);
+            await assert.rejects(syncNow(), /認証/);
+            assert.equal(refused.mock.callCount(), expired ? 0 : 1);
+            clock?.mock.restore();
+            refused.mock.restore();
+            await reopen(account);
+            assert.equal(state.status, 'connected');
+            assert.ok(!state.needsReconnect);
+            assert.ok(!state.driveRejected);
+          },
+        );
+      }
     }
     if (provider === 'dropbox') {
       await context.test(

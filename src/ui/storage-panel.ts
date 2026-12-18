@@ -1,6 +1,7 @@
 import { webext } from '../lib/extension';
 import { currentLanguage, uiText } from '../lib/i18n';
 import { getCloudSetup, type CloudProvider } from '../lib/cloud-auth';
+import { UserError } from '../lib/user-error';
 import { cloudAdapter, isRegisteredProvider, providerOptions } from '../integrations/cloud';
 import {
   choosePendingMemo,
@@ -13,9 +14,25 @@ import {
 } from '../lib/sync';
 import { action, panelUpdates, toast } from './dialogs';
 import { button, el, icon } from './elements';
-import { isDemo, library, providerNames, web } from './library-state';
+import { isDemo, library, memoEditors, providerNames, web } from './library-state';
 import { policyLinks } from './preferences';
-import { otherTabInfo } from './sync-status';
+import { otherTabInfo, reconnectLabel, tabGuidance } from './sync-status';
+
+// Web版の認証は同じタブから移動する。設定と一覧のどちらから始めても下書きを残す。
+export async function connectFromLibrary(provider: CloudProvider, address?: string) {
+  if (web && memoEditors.size)
+    throw new UserError(
+      uiText(
+        '編集中のメモを保存するか、編集をキャンセルしてから接続してください。',
+        'Save or cancel your note edits before connecting.',
+      ),
+    );
+  if (web && library.transferring)
+    throw new UserError(
+      uiText('バックアップの処理が終わるまでお待ちください。', 'Wait for the backup to finish.'),
+    );
+  await connectProvider(provider, address);
+}
 
 function unavailableNotice() {
   return el(
@@ -32,6 +49,8 @@ function unavailableNotice() {
 function sameNotes(a: PendingMemoConflict, b: PendingMemoConflict) {
   return (
     a.id === b.id &&
+    a.remoteYoutubeChannel === b.remoteYoutubeChannel &&
+    a.remotePageImage === b.remotePageImage &&
     a.localMemo === b.localMemo &&
     a.remoteMemo === b.remoteMemo &&
     a.localUpdatedAt === b.localUpdatedAt &&
@@ -264,7 +283,11 @@ export function createStoragePanel(box: HTMLDialogElement, reloadStorage: () => 
       const connected = current === selectedProvider && (status === 'connected' || status === 'syncing');
 
       const canDisconnect = !isDemo && !submitting && status !== 'standby' && status !== 'connecting';
-      const canSync = canDisconnect && status !== 'syncing' && isRegisteredProvider(current);
+      const canSync =
+        canDisconnect &&
+        status !== 'syncing' &&
+        !library.sync.needsReconnect &&
+        isRegisteredProvider(current);
       const canConnect =
         canDisconnect &&
         status !== 'syncing' &&
@@ -346,13 +369,25 @@ export function createStoragePanel(box: HTMLDialogElement, reloadStorage: () => 
       const other = otherTabInfo(library.sync);
       status.classList.toggle('has-error', library.sync.status === 'error' || !!other?.attention);
       status.replaceChildren(el('strong', '', other?.label ?? statusLabels[library.sync.status]));
-      if (other) status.append(el('p', '', other.description), el('p', '', other.hint));
+      if (other) status.append(...tabGuidance(other));
       if (current)
         status.append(
           el('p', 'connected-provider', uiText('保存先：{0}', 'Storage: {0}', providerNames[current])),
         );
       if (library.sync.address) status.append(el('p', '', library.sync.address));
       if (library.sync.message) status.append(el('p', '', library.sync.message));
+      if (library.sync.needsReconnect) {
+        status.append(
+          el(
+            'p',
+            '',
+            uiText(
+              '変更はこの端末に保存されます。同期を再開するには、同じアカウントで再接続してください。',
+              'Changes are saved on this device. Reconnect with the same account to resume sync.',
+            ),
+          ),
+        );
+      }
 
       if (library.sync.lastSynced)
         status.append(
@@ -363,6 +398,23 @@ export function createStoragePanel(box: HTMLDialogElement, reloadStorage: () => 
               '最終同期：{0}',
               'Last sync: {0}',
               new Date(library.sync.lastSynced).toLocaleString(currentLanguage()),
+            ),
+          ),
+        );
+
+      // Web版の同期担当だけがGoogleから通知された期限を持つ。期限前に失効することもある。
+      const { driveExpiresAt } = library.sync;
+      if (current !== 'googledrive' || library.sync.status === 'standby' || !driveExpiresAt) return;
+      const expiry = new Date(driveExpiresAt);
+      if (expiry.getTime() > 0)
+        status.append(
+          el(
+            'small',
+            '',
+            uiText(
+              '認証期限の目安：{0}',
+              'Estimated authorization expiry: {0}',
+              expiry.toLocaleString(currentLanguage()),
             ),
           ),
         );
@@ -402,6 +454,7 @@ export function createStoragePanel(box: HTMLDialogElement, reloadStorage: () => 
 
       // 同梱されていない保存先への再送は止め、利用者による接続解除は残す。
       buttons.hidden = !current;
+      syncBtn.hidden = !!library.sync.needsReconnect;
       syncBtn.disabled = !canSync;
       disconnectBtn.disabled = !canDisconnect;
       if (!providerOptions.length) return;
@@ -423,7 +476,9 @@ export function createStoragePanel(box: HTMLDialogElement, reloadStorage: () => 
       const label = connecting
         ? uiText('接続しています…', 'Connecting…')
         : configured(selectedProvider)
-          ? uiText('{0}に接続', 'Connect to {0}', providerNames[selectedProvider])
+          ? library.sync.needsReconnect && current === selectedProvider
+            ? reconnectLabel()
+            : uiText('{0}に接続', 'Connect to {0}', providerNames[selectedProvider])
           : uiText('利用できません', 'Unavailable');
       connect.replaceChildren(icon('cloud'), el('span', '', label));
     }
@@ -548,7 +603,7 @@ export function createStoragePanel(box: HTMLDialogElement, reloadStorage: () => 
 
         void action(async () => {
           try {
-            await connectProvider(provider, address);
+            await connectFromLibrary(provider, address);
             if (!web) toast(uiText('{0}に接続しました', 'Connected to {0}', providerNames[provider]));
           } finally {
             submitting = false;

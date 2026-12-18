@@ -16,6 +16,16 @@ self.addEventListener('install', (event) =>
   ),
 );
 
+// 初回インストールや更新の検出だけでは、開いている画面の版を切り替えない。
+// 同じホストにある別のサイトからのメッセージでも更新を開始しない。
+self.addEventListener('message', (event) => {
+  if (event.data !== 'truefav:apply-update' || event.source?.type !== 'window') return;
+  const page = new URL(event.source.url);
+  page.search = page.hash = '';
+  if (page.href !== scope && page.href !== index) return;
+  event.waitUntil(self.skipWaiting());
+});
+
 // 新しい版の準備ができてから、このアプリの古いキャッシュだけを削除する。
 self.addEventListener('activate', (event) =>
   event.waitUntil(

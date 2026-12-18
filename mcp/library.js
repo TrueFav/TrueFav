@@ -18,4 +18,13 @@ async function loadSource() {
   }
 }
 
-export const { openLibrary, tools, validate, ToolError, siteName } = await loadSource();
+export const {
+  openLibrary,
+  tools,
+  validate,
+  ToolError,
+  siteName,
+  parseInbox,
+  MAX_INBOX_BYTES,
+  MAX_REQUEST_BYTES,
+} = await loadSource();

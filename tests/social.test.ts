@@ -4,7 +4,7 @@ import 'fake-indexeddb/auto';
 import { Window } from 'happy-dom';
 import { pixivArtworkId, socialLink, socialOrigins, socialOrigin } from '../src/lib/social';
 import { createBookmark } from '../src/lib/bookmark';
-import { socialTarget } from '../src/content/social';
+import { socialTarget, startSocialCapture } from '../src/content/social';
 import { domainTag, withDomainTag, unorganized } from '../src/lib/domain-tags';
 import { youtubeDescriptionDraft, youtubeTabTitle } from '../src/lib/youtube';
 import { filterPosts, tagGroups, tagSuggestions } from '../src/lib/query';
@@ -383,6 +383,162 @@ test('selectors exclude reactions on comments, unrelated works, dislikes, and in
     assert.equal(select('aside button'), undefined);
   } finally {
     await window.happyDOM.close();
+  }
+});
+
+test('Shortsで操作欄がプレーヤーの外にあるときは同じ動画のタイトルリンクを照合する', async () => {
+  const win = new Window({ url: youtube + '/shorts/demo1234567?si=test' });
+  try {
+    const doc = win.document as unknown as Document;
+    doc.body.innerHTML = `
+      <ytd-reel-video-renderer>
+        <div id="shorts-player"><a class="ytp-title-link" href="/shorts/demo1234567"></a></div>
+        <reel-action-bar-view-model>
+          <like-button-view-model><button aria-pressed="false" aria-label="他 1.7万 人もこの動画を高く評価しました"></button></like-button-view-model>
+          <button aria-label="保存"></button>
+        </reel-action-bar-view-model>
+      </ytd-reel-video-renderer>
+      <ytd-reel-video-renderer><button aria-pressed="false" aria-label="高評価"></button></ytd-reel-video-renderer>`;
+    const [like, menu, next] = doc.querySelectorAll('button');
+    assert.equal(socialTarget(like)?.url, video);
+    assert.equal(socialTarget(like)?.action, 'like');
+    assert.equal(socialTarget(menu)?.menu, true);
+    assert.equal(socialTarget(next), undefined);
+
+    const title = doc.querySelector('a')!;
+    for (const href of ['/shorts/other000001', 'https://other.example/shorts/demo1234567', '/shorts/']) {
+      title.href = href;
+      assert.equal(socialTarget(like), undefined);
+      assert.equal(socialTarget(menu), undefined);
+    }
+    title.remove();
+    assert.equal(socialTarget(like), undefined);
+  } finally {
+    await win.happyDOM.close();
+  }
+});
+
+test('pixiv reads the bookmark icon but respects explicit state and excludes other works', async () => {
+  const win = new Window({ url: pixiv + '/artworks/101' });
+  const doc = win.document as unknown as Document;
+  try {
+    doc.body.innerHTML = `<main>
+      <div class="gtm-main-bookmark"><button><svg><path fill="#ff4060"/></svg></button></div>
+      <button data-tooltip="ブックマークを解除"></button>
+      <button data-click-label="bookmark"><svg class="hover:text-[#ff4060]"></svg></button>
+      <button id="unnamed" aria-pressed="false"><svg fill="#ff4060"></svg></button>
+      <button class="gtm-main-bookmark" aria-label="ブックマークを解除しました"><svg fill="#ff4060"></svg></button>
+      <button aria-label="シェア"><svg fill="#ff4060"></svg></button>
+      <a href="/artworks/102"><button><svg fill="#ff4060"></svg></button></a>
+      <div data-illust-id="102"><button aria-label="ブックマーク"></button></div>
+      <div data-comment-id="3"><button class="gtm-main-bookmark"></button></div>
+      <li><button aria-label="ブックマーク"></button></li>
+    </main>`;
+    const select = (selector: string) => socialTarget(doc.querySelector(selector)!);
+    const heart = select('path')!;
+    assert.equal(heart.action, 'bookmark');
+    assert.equal(heart.active(), true);
+    heart.element.setAttribute('aria-pressed', 'false');
+    assert.equal(heart.active(), false);
+    heart.element.removeAttribute('aria-pressed');
+    heart.element.setAttribute('data-bookmarked', 'false');
+    assert.equal(heart.active(), false);
+    assert.equal(select('[data-tooltip]')?.active(), true);
+    assert.equal(select('[data-click-label]')?.active(), false);
+    assert.equal(select('[aria-label="ブックマークを解除しました"]')?.active(), false);
+    const unnamed = select('#unnamed')!;
+    assert.equal(unnamed.active(), false);
+    unnamed.element.removeAttribute('aria-pressed');
+    assert.equal(unnamed.active(), true);
+    for (const selector of [
+      '[aria-label="シェア"] svg',
+      'a button',
+      '[data-illust-id] button',
+      '[data-comment-id] button',
+      'li button',
+    ])
+      assert.equal(select(selector), undefined, selector);
+  } finally {
+    await win.happyDOM.close();
+  }
+});
+
+test('pixiv の赤いハートは表示中のイラストに対応する編集リンクだけを認める', async () => {
+  const url = pixiv + '/artworks/101';
+  const win = new Window({ url });
+  const doc = win.document as unknown as Document;
+  try {
+    doc.body.innerHTML = `<main><div><a href="/bookmark_add.php?type=illust&amp;illust_id=101">
+      <svg class="fill-current text-[#ff4060]"><g><path class="fill-[#ff4060]"/></g></svg>
+    </a></div></main>`;
+    const link = doc.querySelector('a')!;
+    const heart = () => socialTarget(doc.querySelector('path')!);
+    assert.equal(heart()?.action, 'bookmark');
+    assert.equal(heart()?.url, url);
+    assert.equal(heart()?.element, link);
+    assert.equal(heart()?.active(), true);
+    for (const href of [
+      '/bookmark_add.php?type=illust&illust_id=102',
+      '/bookmark_add.php?type=novel&illust_id=101',
+      '/bookmark_add.php?type=illust&illust_id=101&illust_id=102',
+      'https://example.org/bookmark_add.php?type=illust&illust_id=101',
+    ]) {
+      link.href = href;
+      assert.equal(heart(), undefined, href);
+    }
+  } finally {
+    await win.happyDOM.close();
+  }
+});
+
+test('pixiv follows a replaced heart only for the same work and anchors the review to the new button', async () => {
+  const url = pixiv + '/artworks/101';
+  const win = new Window({ url });
+  const doc = win.document as unknown as Document;
+  const actions: string[] = [];
+  const anchors: Element[] = [];
+  let click!: (event: unknown) => void;
+  const stub = {
+    defaultView: win,
+    addEventListener(name: string, fn: typeof click) {
+      if (name === 'click') click = fn;
+    },
+    removeEventListener() {},
+  } as unknown as Document;
+  const stop = startSocialCapture(stub, {
+    async save(link, action) {
+      actions.push(action + ' ' + link);
+      return createBookmark({ url: link, title: '', text: '' });
+    },
+    saved(page, anchor) {
+      anchors.push(anchor);
+    },
+    failed(error) {
+      throw error;
+    },
+  });
+  try {
+    doc.body.innerHTML =
+      '<main>' +
+      '<div><i></i><button aria-label="ブックマーク"></button><span></span></div>'.repeat(5) +
+      '</main>';
+    const [heart, other, like, reused, undo] = doc.querySelectorAll('button');
+    const fire = (target: Element) => click({ isTrusted: true, button: 0, target });
+    for (const target of [heart, other, like, reused, undo]) fire(target);
+    heart.outerHTML = '<button id="new" aria-label="ブックマークを解除"></button>';
+    other.outerHTML = '<button data-illust-id="102" aria-label="ブックマークを解除"></button>';
+    like.outerHTML = '<button aria-label="いいね！" disabled></button>';
+    reused.setAttribute('data-illust-id', '102');
+    reused.setAttribute('aria-pressed', 'true');
+    undo.outerHTML = '<button id="undo" aria-label="ブックマークを解除"></button>';
+    fire(doc.getElementById('undo')!);
+    await new Promise((resolve) => setTimeout(resolve, 900));
+    assert.deepEqual(actions, ['bookmark ' + url]);
+    assert.equal(anchors.length, 1);
+    assert.equal(anchors[0], doc.getElementById('new'));
+  } finally {
+    stop();
+    await win.happyDOM.close();
   }
 });
 

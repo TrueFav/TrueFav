@@ -33,7 +33,7 @@ const active = globalThis as typeof globalThis & { truefavStop?: () => void };
 const onX = ['x.com', 'twitter.com'].includes(location.hostname);
 
 async function main() {
-  if (active.truefavStop || isManualOnlyUrl(location.href)) return;
+  if (active.truefavStop || isManualOnlyUrl(location.href) || !webext()?.runtime?.id) return;
 
   try {
     setLanguage((await webext().storage.local.get(languageKey))[languageKey]);
@@ -48,8 +48,10 @@ async function main() {
     return;
   }
 
-  // 設定を待つ間に、別のスクリプトが先に監視を始めていないか確かめる。
-  if (active.truefavStop) return;
+  // 設定の返信を待つ間に拡張が更新されたり、別のスクリプトが先に起動したりする。
+  const api = webext();
+  if (active.truefavStop || !api?.runtime?.id || !api.storage?.onChanged || !api.runtime.onMessage) return;
+
   const popover = new CapturePopover({
     tags: () => request<string[]>({ type: 'GET_TAGS' }),
     authors: (query, excludeId, offset) =>
@@ -69,7 +71,8 @@ async function main() {
     : startSocialCapture(
         document,
         {
-          enabled: (action) => settings.actions.includes(action),
+          // 更新前から開いているタブで、新旧の監視が同じクリックに反応するのを防ぐ。
+          enabled: (action) => !!webext()?.runtime?.id && settings.actions.includes(action),
           save: (url, action, postedAt) =>
             request<Reviewable<Bookmark>>({ type: 'SOCIAL_SAVE', url, action, postedAt }),
           saved: (page, anchor) => popover.showCapture(page, anchor, settings.tagPromptEnabled),
@@ -99,7 +102,6 @@ async function main() {
       })
       .catch(() => {});
   };
-  webext().storage.onChanged.addListener(settingsChanged);
 
   const disable = (message: { type?: string }) => {
     if (!onX && message?.type === 'STOP_SOCIAL') cleanup();
@@ -108,14 +110,19 @@ async function main() {
   const cleanup = () => {
     stop();
     popover.close();
-    webext().storage.onChanged.removeListener(settingsChanged);
-    webext().runtime.onMessage.removeListener(disable);
     window.removeEventListener('pagehide', cleanup);
     delete active.truefavStop;
+
+    // 更新前のタブでも pagehide は届く。失効した拡張 API に解除を依頼しない。
+    const current = webext();
+    if (!current?.runtime?.id) return;
+    current.storage?.onChanged?.removeListener(settingsChanged);
+    current.runtime.onMessage?.removeListener(disable);
   };
 
   active.truefavStop = cleanup;
-  webext().runtime.onMessage.addListener(disable);
+  api.storage.onChanged.addListener(settingsChanged);
+  api.runtime.onMessage.addListener(disable);
   window.addEventListener('pagehide', cleanup, { once: true });
 }
 

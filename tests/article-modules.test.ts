@@ -18,6 +18,7 @@ import {
   readArticleForSync,
   saveBookmark,
   setRevisitSite,
+  updateSettings,
 } from '../src/lib/repository';
 
 const draft = { url: 'https://guide.example/walk', title: '散歩道', text: '本屋の紹介' };
@@ -90,6 +91,8 @@ test('記事機能を外してもページの概要は取得でき、既存の�
   const worker = '../src/background.ts?articles';
   await import(worker);
   articles.capture = articleCapture;
+  // 即時保存で記事取得の有無を検証する。確認を伴う保存は別の試験で扱う。
+  await updateSettings({ confirmBeforeSave: false });
   // クラウド文書の保存は、記事取得が有効でもタブ内でのスクリプト実行を必要としない。
   const fileUrl = 'https://docs.google.com/document/d/fixture/edit';
   assert.equal(await capture(fileUrl), '✓');
@@ -99,6 +102,7 @@ test('記事機能を外してもページの概要は取得でき、既存の�
   assert.equal(file.text, '');
   assert.equal(await readArticleForSync(file.id), undefined);
   await fresh();
+  await updateSettings({ confirmBeforeSave: false });
 
   documentId = 'reloaded';
   assert.equal(await capture(), '✓');

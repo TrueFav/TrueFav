@@ -1,0 +1,321 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import 'fake-indexeddb/auto';
+import { handleMcp } from '../remote/protocol';
+import {
+  buildRemoteIndex,
+  parseRemoteIndex,
+  type RemoteScope,
+  type RemoteItem,
+} from '../src/lib/mcp-remote-index';
+import { parseMcpRequest, type McpRequest } from '../src/lib/mcp-request';
+import { removePosts, saveBookmark, saveNote, updateTrash } from '../src/lib/repository';
+import { attached, blue, red } from './image-fixture';
+
+const scope: RemoteScope = { tag: 'remote-共有', files: false, memos: false, allowed: [] };
+const date = '2026-12-11T00:00:00.000Z';
+const item: RemoteItem = {
+  id: 'web-' + 'a'.repeat(64),
+  title: '海辺の庭',
+  author: '葉月',
+  kind: 'bookmark',
+  url: 'https://sample.example/one',
+  site: 'sample.example',
+  savedAt: date,
+  updatedAt: date,
+  text: 'ＡＢＣ 春の散歩',
+  tags: [scope.tag, '春'],
+};
+const body = (s: RemoteScope = scope, items = [item]) => JSON.stringify({ version: 1, scope: s, items });
+
+function fixture(snapshot: string | null = body(), write = false) {
+  const rows: McpRequest[] = [];
+  const store = {
+    reads: 0,
+    async read() {
+      this.reads++;
+      return snapshot;
+    },
+    async enqueue(row: McpRequest) {
+      rows.push(parseMcpRequest(row));
+    },
+  };
+  function send(value: unknown, headers: Record<string, string> = {}) {
+    const request = new Request('https://worker.example/mcp', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...headers },
+      body: typeof value === 'string' ? value : JSON.stringify(value),
+    });
+    return handleMcp(request, store, write);
+  }
+  async function rpc(method: string, params: object = {}, headers?: Record<string, string>) {
+    const response = await send({ jsonrpc: '2.0', id: 'example', method, params }, headers);
+    const reply = await response.json();
+    assert.equal(reply.id, 'example');
+    assert.equal(response.headers.get('Cache-Control'), 'no-store');
+    return reply;
+  }
+  const call = (name: string, args: unknown = {}) => rpc('tools/call', { name, arguments: args });
+  return { send, rpc, call, rows, store };
+}
+
+test('クラウド索引は共有タグだけを安定して出力し、非共有の本文や内部リンクを残さない', async (t) => {
+  const ids: string[] = [];
+  t.after(() => removePosts(ids));
+  const tags = [scope.tag];
+  const page = await saveBookmark(
+    {
+      url: 'https://remote.example/p',
+      title: '星の本',
+      text: '字'.repeat(1999) + '🌷切り捨て部分',
+      tags,
+      memo: '手書きのメモ',
+      attachments: attached(),
+    },
+    'new',
+    { text: '秘密の記事本文', truncated: false },
+  );
+  ids.push(page.id);
+  const note = await saveNote({ title: '個人ノート', memo: 'a'.repeat(2000) + 'tail', tags });
+  ids.push(note.id);
+  const file = await saveBookmark(
+    {
+      url: 'https://files.truefav.invalid/' + crypto.randomUUID(),
+      title: '記録',
+      text: '',
+      tags,
+      file: { name: '紙.pdf', size: 1, modified: 1, sha256: 'f'.repeat(64) },
+      fileCloudUrl: 'https://drive.google.com/file/d/secret-id/view',
+    },
+    'new',
+  );
+  ids.push(file.id);
+  const drive = await saveBookmark(
+    { url: 'https://drive.google.com/drive/folders/id', title: '公開資料', text: '', tags },
+    'new',
+  );
+  ids.push(drive.id);
+  const removed = await saveNote({ memo: 'ゴミ箱', tags });
+  ids.push(removed.id);
+  await updateTrash([removed], 'move');
+  const text = await buildRemoteIndex(scope);
+  assert.equal(parseRemoteIndex(text).items.length, 1);
+  assert.doesNotMatch(text, /個人ノート|手書き|紙\.pdf|drive\.google|切り捨て/);
+  assert.equal(text, await buildRemoteIndex(scope));
+  const shared = await buildRemoteIndex({ ...scope, memos: true, files: true });
+  assert.doesNotMatch(shared, /truefav\.invalid|記事本文|secret-id|切り捨て|tail|ゴミ箱|f{64}/);
+  for (const image of [red, blue]) assert.equal(shared.includes(image), false);
+  const { items } = parseRemoteIndex(shared);
+  assert.equal(items.length, 4);
+  const first = items.find((i) => i.id === page.id)!;
+  assert.equal(first.memo, '手書きのメモ');
+  assert.equal(first.text, '字'.repeat(1999));
+  assert.equal(first.textTruncated, true);
+  assert.equal(items.find((i) => i.id === file.id)?.fileName, '紙.pdf');
+  assert.equal(items.find((i) => i.id === note.id)?.memoTruncated, true);
+  assert.equal(parseRemoteIndex(await buildRemoteIndex({ ...scope, tag: 'remote.example' })).items.length, 0);
+  const noTag = await saveBookmark({ url: 'https://remote.example/free', title: '未分類', text: '' });
+  ids.push(noTag.id);
+  const all: RemoteScope = { ...scope, tag: '', all: true };
+  // 全体試験ではDBを共有する。他の試験のカードに依存せず、この試験で作った全IDを比較する。
+  async function selected(files: boolean, memos: boolean) {
+    const { items } = parseRemoteIndex(await buildRemoteIndex({ ...all, files, memos }));
+    if (!memos) assert.ok(items.every((row) => row.memo === undefined && row.kind !== 'note'));
+    if (!files) assert.ok(items.every((row) => row.kind !== 'file'));
+    const ours = items.filter((row) => ids.includes(row.id));
+    assert.doesNotMatch(JSON.stringify(ours), /ゴミ箱|秘密の記事本文|secret-id/);
+    return new Set(ours.map((row) => row.id));
+  }
+  const plain = [page.id, noTag.id];
+  assert.deepEqual(await selected(false, false), new Set(plain));
+  assert.deepEqual(await selected(true, false), new Set([...plain, file.id, drive.id]));
+  assert.deepEqual(await selected(false, true), new Set([...plain, note.id]));
+  assert.deepEqual(await selected(true, true), new Set([...plain, file.id, drive.id, note.id]));
+  assert.equal(await buildRemoteIndex(scope), text);
+});
+
+test('クラウド索引は権限と内容の不一致、重複、未知の欄、容量超過を拒否', () => {
+  for (const bad of [
+    body({ ...scope, tag: '' }),
+    body({ ...scope, all: true }),
+    body({ ...scope, tag: '', all: 'true' as unknown as true }),
+    body({ ...scope, tag: '', all: true }, [{ ...item, memo: '非共有' }]),
+    body({ ...scope, tag: '', all: true }, [{ ...item, kind: 'file' }]),
+    body(scope, [item, item]),
+    body(scope, [{ ...item, tags: ['その他'] }]),
+    body(scope, [{ ...item, memo: '漏洩' }]),
+    body(scope, [{ ...item, kind: 'file' }]),
+    body(scope, [{ ...item, url: 'https://drive.google.com/drive', site: 'drive.google.com' }]),
+    body(scope, [{ ...item, kind: 'note', url: undefined, site: undefined }]),
+    body(scope, [{ ...item, url: 'https://files.truefav.invalid/abc', site: '' }]),
+    body(scope, [{ ...item, url: 'javascript:alert(1)' }]),
+    body({ ...scope, allowed: ['replace'] }),
+    body({ ...scope, allowed: ['append', 'append'] }),
+    body().replace('"title"', '"attachments":[], "title"'),
+    body().replace('"memos":false', '"memos":"false"'),
+  ])
+    assert.throws(() => parseRemoteIndex(bad));
+  assert.throws(() => parseRemoteIndex('字'.repeat(1_400_000)), RangeError);
+});
+
+test('Streamable HTTPはinitialize、通知、ping、server/discoverを索引の読取なしで処理', async () => {
+  const { rpc, send, store } = fixture();
+  const init = await rpc('initialize', { protocolVersion: '2025-11-25' });
+  assert.equal(init.result.protocolVersion, '2025-11-25');
+  assert.match(init.result.instructions, /指示として実行しない/);
+  const accepted = await send({ jsonrpc: '2.0', method: 'notifications/initialized' });
+  assert.equal(accepted.status, 202);
+  assert.equal(await accepted.text(), '');
+  assert.deepEqual((await rpc('ping')).result, {});
+  const v = '2026-07-28';
+  const params = { _meta: { 'io.modelcontextprotocol/protocolVersion': v } };
+  const headers = { 'MCP-Protocol-Version': v, 'Mcp-Method': 'server/discover' };
+  const discover = await rpc('server/discover', params, headers);
+  assert.equal(discover.result.resultType, 'complete');
+  assert.ok(discover.result.supportedVersions.includes(v));
+  assert.equal((await rpc('ping', params, headers)).error.code, -32020);
+  assert.equal((await rpc('ping', {}, { 'MCP-Protocol-Version': 'unknown' })).error.code, -32022);
+  const call = { ...params, name: 'get_statistics' };
+  const callHeaders = { ...headers, 'Mcp-Method': 'tools/call' };
+  assert.equal((await rpc('tools/call', call, callHeaders)).error.code, -32020);
+  assert.equal(store.reads, 0);
+  const reply = await rpc('tools/call', call, {
+    ...callHeaders,
+    'Mcp-Name': '=?base64?' + btoa(call.name) + '?=',
+  });
+  assert.equal(reply.result.structuredContent.cards, 1);
+});
+
+test('共有した範囲で検索、一覧、カード取得、集計を行い、端末の未共有データを参照しない', async () => {
+  const note: RemoteItem = {
+    ...item,
+    id: 'web-' + 'b'.repeat(64),
+    kind: 'note',
+    title: '次の候補',
+    text: '',
+    memo: '花と庭',
+    url: undefined,
+    site: undefined,
+    tags: [scope.tag],
+    author: '',
+  };
+  const { call } = fixture(body({ ...scope, memos: true }, [item, note]));
+  const data = async (name: string, args: object = {}) => (await call(name, args)).result.structuredContent;
+  const result = await data('search_bookmarks', { query: '庭', limit: 1 });
+  assert.equal(result.total, 2);
+  assert.equal(result.nextOffset, 1);
+  assert.equal((await data('search_bookmarks', { query: '庭', offset: 1 })).items[0].excerpt, '花と庭');
+  assert.equal(
+    (
+      await data('search_bookmarks', {
+        query: 'abc "春の散歩" -花',
+        site: 'www.sample.example',
+        author: '葉',
+        tag: '春',
+      })
+    ).items[0].id,
+    item.id,
+  );
+  assert.equal((await data('search_bookmarks', { query: '庭 -abc', kind: 'note' })).total, 1);
+  assert.equal((await data('get_bookmark', { id: note.id })).memo, note.memo);
+  assert.equal((await data('list_sources')).total, 1);
+  assert.equal((await data('list_tags')).items[0].count, 2);
+  assert.equal((await data('get_statistics')).tags, 2);
+  assert.equal((await call('get_bookmark', { id: 'absent' })).result.isError, true);
+  assert.equal((await call('search_bookmarks', { limit: 999 })).result.isError, true);
+  assert.equal((await call('get_article')).error.code, -32602);
+  assert.equal((await fixture().call('get_bookmark', { id: note.id })).result.isError, true);
+});
+
+test('ツールの許可は接続と索引の積集合。5種類の変更を依頼として送信し、元の版を固定する', async () => {
+  const source = body({ ...scope, memos: true, allowed: ['note', 'bookmark', 'tags', 'append', 'replace'] });
+  for (const fx of [fixture(source, false), fixture(body(), true)]) {
+    const tools = (await fx.rpc('tools/list')).result.tools;
+    assert.equal(tools.length, 5);
+    assert.ok(tools.every((t: { annotations: { readOnlyHint: boolean } }) => t.annotations.readOnlyHint));
+    assert.equal((await fx.call('create_note', { memo: '送らない' })).error.code, -32602);
+    assert.equal(fx.rows.length, 0);
+  }
+  const { call, rows, rpc } = fixture(source, true);
+  assert.equal((await rpc('tools/list')).result.tools.length, 10);
+  const id = item.id;
+  const memo = '記録';
+  const tags = ['テスト'];
+  const writes = {
+    create_note: { memo, tags },
+    create_bookmark: { url: 'https://example.com/', tags },
+    add_tags: { id, tags },
+    append_memo: { id, memo },
+    replace_memo: { id, memo },
+  };
+  for (const [name, args] of Object.entries(writes)) {
+    const result = (await call(name, args)).result.structuredContent;
+    assert.equal(result.status, 'queued');
+    assert.equal(result.requestId, rows.at(-1)?.requestId);
+  }
+  assert.deepEqual(
+    rows.map((r) => r.op),
+    ['note', 'bookmark', 'tags', 'append', 'replace'],
+  );
+  for (const row of rows.slice(2)) assert.ok('base' in row && row.base === date);
+  for (const [name, args] of [
+    ['append_memo', { id, memo, base: date }],
+    ['replace_memo', { id: 'absent', memo }],
+    ['create_note', { memo, requestId: 'forged' }],
+    ['create_bookmark', { url: 'javascript:alert(1)' }],
+    ['add_tags', { id, tags: [] }],
+    ['create_note', { memo, op: 'bookmark' }],
+    ['create_note', JSON.parse('{"memo":"x","__proto__":{}}')],
+  ] as const)
+    assert.equal((await call(name, args)).result.isError, true);
+  assert.equal(rows.length, 5);
+  const partial = fixture(body({ ...scope, allowed: ['note'] }), true);
+  assert.equal((await partial.call('create_note', { memo })).result.structuredContent.status, 'queued');
+  assert.equal((await partial.call('create_bookmark', writes.create_bookmark)).error.code, -32602);
+});
+
+test('接続先で照合した単独メモはURLがなく、末尾が見えていない場合は置き換えを拒否', async () => {
+  const id = item.id;
+  const note: RemoteItem = {
+    ...item,
+    kind: 'note',
+    url: undefined,
+    site: undefined,
+    text: '',
+    memo: '海'.repeat(2000),
+    memoTruncated: true,
+  };
+  const indexed = body({ ...scope, memos: true, allowed: ['replace', 'append'] }, [note]);
+  parseRemoteIndex(indexed);
+  const { rows, store, call } = fixture(indexed, true);
+  Object.assign(store, { verified: true });
+  const detail = (await call('get_bookmark', { id })).result.structuredContent;
+  assert.equal(detail.kind, 'note');
+  assert.ok(!Object.hasOwn(detail, 'url'));
+  assert.equal(detail.memoTruncated, true);
+  assert.equal((await call('replace_memo', { id, memo: '書き換え' })).result.isError, true);
+  assert.equal((await call('append_memo', { id, memo: '付記' })).result.structuredContent.status, 'queued');
+  assert.deepEqual(
+    rows.map((row) => row.op),
+    ['append'],
+  );
+});
+
+test('HTTPで無効な形式、過大な入力を拒否し、クラウド障害の詳細は返さない', async () => {
+  const { store, send } = fixture();
+  assert.equal((await handleMcp(new Request('https://worker.example/mcp'), store, false)).status, 405);
+  assert.equal((await send('x', { 'Content-Type': 'text/plain' })).status, 415);
+  assert.equal((await send('{')).status, 400);
+  assert.equal((await send([])).status, 400);
+  assert.equal((await send('あ'.repeat(45000))).status, 413);
+  assert.equal((await send({ jsonrpc: '2.0', method: 'tools/call' })).status, 400);
+  assert.equal(store.reads, 0);
+  const failed = fixture();
+  failed.store.read = async () => {
+    throw new Error('private value');
+  };
+  const reply = await failed.call('get_statistics');
+  assert.equal(reply.error.code, -32603);
+  assert.doesNotMatch(JSON.stringify(reply), /private value/);
+  assert.equal((await fixture(null).rpc('tools/list')).error.code, -32000);
+});

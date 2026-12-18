@@ -5,7 +5,7 @@ import { startSync, disconnectStorage, type SyncState } from '../src/lib/sync';
 import assert from 'node:assert/strict';
 import { cloudAdapter, isRegisteredProvider, providerOptions } from '../src/integrations/cloud';
 import type { CloudProvider } from '../src/lib/cloud-auth';
-import type { Credentials } from '../src/lib/web-auth';
+import { beginWebLogin, takeWebLogin, webRedirect, type Credentials } from '../src/lib/web-auth';
 
 const setup = {
   googleClientId: '',
@@ -67,6 +67,99 @@ test('remoteStorageでは有効な認証情報を変更せずに再利用し、�
   assert.equal(await provider.refresh(current, context), current);
   await assert.rejects(provider.refresh({ ...current, expiresAt: Date.now() - 1 }, context), /認証/);
 });
+
+test(
+  'Driveの再認証から戻ったタブは担当を待ち、待機中に解除した接続を復活させない',
+  { timeout: 5000 },
+  async (t) => {
+    const key = 'truefav:sync-credentials';
+    const old = await getMeta(key);
+    const clientId = '123-web.apps.googleusercontent.com';
+    const fetch = t.mock.method(globalThis, 'fetch', async () => assert.fail('解除後に照会しない'));
+    const page = new URL('https://app.example/index.html');
+    let destination = new URL(page);
+    const session = new Map<string, string>();
+    let release!: () => void;
+    let lock: Promise<void> | undefined;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const locks = {
+      request: (_name: string, _options: unknown, run: () => Promise<void>) => (lock = held.then(run)),
+    };
+    const globals = {
+      navigator: { locks },
+      chrome: undefined,
+      BroadcastChannel: undefined,
+      window: Object.assign(new EventTarget(), { isSecureContext: true }),
+      document: { querySelector: () => ({ content: clientId }) },
+      sessionStorage: {
+        getItem: (k: string) => session.get(k),
+        setItem: (k: string, v: string) => session.set(k, v),
+        removeItem: (k: string) => session.delete(k),
+      },
+      location: Object.assign(page, { assign: (url: string) => (destination = new URL(url)) }),
+      history: {
+        replaceState: (_state: unknown, _title: string, path: string) => {
+          page.href = new URL(path, page).href;
+        },
+      },
+    };
+    for (const [name, value] of Object.entries(globals)) {
+      const before = Object.getOwnPropertyDescriptor(globalThis, name);
+      Object.defineProperty(globalThis, name, { configurable: true, value });
+      t.after(() => {
+        if (before) Object.defineProperty(globalThis, name, before);
+        else Reflect.deleteProperty(globalThis, name);
+      });
+    }
+
+    let stop: (() => void) | undefined;
+    try {
+      await setMeta(key, { ...fixture, provider: 'googledrive', clientId, expiresAt: Date.now() - 1 });
+      await beginWebLogin('googledrive', 'resume');
+      page.href =
+        webRedirect() +
+        '#' +
+        new URLSearchParams({
+          state: destination.searchParams.get('state')!,
+          scope: destination.searchParams.get('scope')!,
+          token_type: 'Bearer',
+          access_token: 'fixture',
+          expires_in: '3600',
+        });
+      const login = takeWebLogin();
+      assert.ok(login);
+      assert.equal(page.hash, '');
+      assert.equal(session.size, 0);
+
+      let waiting!: () => void;
+      const pending = new Promise<void>((resolve) => (waiting = resolve));
+      const result = new Promise<SyncState>((resolve) => {
+        let returning = false;
+        stop = startSync((status) => {
+          if (status.status === 'standby' && status.loginPending) {
+            returning = true;
+            waiting();
+          }
+          if (returning && status.status === 'error') resolve(status);
+        }, login);
+      });
+      await pending;
+      assert.equal(fetch.mock.callCount(), 0);
+      await setMeta(key, null);
+      release();
+      const status = await result;
+      assert.match(status.message ?? '', /認証/);
+      assert.ok(!status.loginPending && !status.needsReconnect);
+      assert.equal(fetch.mock.callCount(), 0);
+      assert.equal(await getMeta(key), null);
+    } finally {
+      release();
+      stop?.();
+      await lock;
+      await setMeta(key, old ?? null);
+    }
+  },
+);
 
 test('配布版から外れた保存先へ送信せず、端末のカードを残したまま切断できる', { timeout: 5000 }, async (t) => {
   const fetch = t.mock.method(globalThis, 'fetch', async () => assert.fail('通信は不要'));

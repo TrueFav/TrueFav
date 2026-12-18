@@ -1,6 +1,6 @@
 {
   "name": "truefav",
-  "version": "0.18.2",
+  "version": "0.18.5",
   "license": "MIT",
   "private": true,
   "type": "module",
@@ -23,7 +23,15 @@
     "check:cloud-files": "node scripts/browser-cloud-files-check.mjs",
     "check:performance": "node scripts/browser-performance-check.mjs",
     "check:welcome": "node scripts/browser-welcome-check.mjs",
+    "check:dialogs": "node scripts/browser-dialog-check.mjs",
+    "check:add-tags": "node scripts/browser-add-tags-check.mjs",
+    "check:attachments": "node scripts/browser-attachment-check.mjs",
+    "check:page-image": "node scripts/browser-page-image-check.mjs",
+    "check:page-image-review": "node scripts/browser-page-image-review-check.mjs",
+    "check:web-update": "node scripts/browser-web-update-check.mjs",
     "check:mcp-ui": "node scripts/browser-mcp-check.mjs",
+    "check:notes": "node scripts/browser-notes-check.mjs",
+    "check:mcp-write": "node scripts/browser-mcp-write-check.mjs",
     "mcp": "node mcp/server.mjs",
     "dev": "vite --host 127.0.0.1",
     "build": "tsc --noEmit && node --import tsx scripts/build.mjs",
@@ -42,6 +50,7 @@
     "preview": "vite preview --host 127.0.0.1"
   },
   "dependencies": {
+    "@stacksjs/ts-webp": "0.1.7",
     "papaparse": "^5.5.3",
     "pdfjs-dist": "6.5.438",
     "remotestoragejs": "2.0.0-beta.10"

@@ -1,6 +1,351 @@
 // 英語の画面文言をキーに、韓国語、簡体字、繁体字の順に訳文を並べる。
 // 利用者が保存したタイトル、メモ、タグは翻訳しない。
 export const translations: Readonly<Record<string, readonly [string, string, string]>> = {
+  'Select all displayed requests': ['표시된 요청 모두 선택', '全选当前显示的请求', '全選目前顯示的要求'],
+  'Apply selected ({0})': ['선택한 요청 적용({0}건)', '应用所选请求（{0} 项）', '套用所選要求（{0} 項）'],
+  'Apply {0} selected requests? Changed requests and duplicates will be skipped.': [
+    '선택한 요청 {0}건을 적용할까요? 변경되거나 중복된 요청은 건너뜁니다.',
+    '要应用选中的 {0} 项请求吗？将跳过已更改或重复的请求。',
+    '要套用選取的 {0} 項要求嗎？將略過已變更或重複的要求。',
+  ],
+  'Applying requests ({0} / {1})': [
+    '요청 적용 중({0} / {1})',
+    '正在应用请求（{0} / {1}）',
+    '正在套用要求（{0} / {1}）',
+  ],
+  'Applied {0}. Skipped {1} due to changes, duplicates or conflicts.': [
+    '{0}건을 적용했습니다. 변경, 중복 또는 충돌로 {1}건을 건너뛰었습니다.',
+    '已应用 {0} 项。因内容已更改、重复或冲突，跳过了 {1} 项。',
+    '已套用 {0} 項。因內容已變更、重複或衝突，略過了 {1} 項。',
+  ],
+  'Stopped. Applied {0}, skipped {1}, unprocessed {2}. Check requests again.': [
+    '처리가 중단되었습니다. 적용 {0}건, 건너뜀 {1}건, 미처리 {2}건입니다. 요청을 다시 확인하세요.',
+    '操作已中断。已应用 {0} 项，跳过 {1} 项，未处理 {2} 项。请再次检查请求。',
+    '操作已中斷。已套用 {0} 項，略過 {1} 項，未處理 {2} 項。請再次檢查要求。',
+  ],
+  'Share with AI via cloud storage (MCP)': [
+    '클라우드로 AI와 공유(MCP)',
+    '通过云端与 AI 共享（MCP）',
+    '透過雲端與 AI 共享（MCP）',
+  ],
+  'ChatGPT setup guide (Japanese)': [
+    'ChatGPT 연결 방법(일본어)',
+    'ChatGPT 连接指南（日语）',
+    'ChatGPT 連線指南（日文）',
+  ],
+  'Use official server': ['공식 서버 사용', '使用官方服务器', '使用官方伺服器'],
+  '1. Connect cloud storage': ['1. 클라우드 저장소 연결', '1. 连接云存储', '1. 連線到雲端儲存空間'],
+  '2. Choose what to share with AI': [
+    '2. AI와 공유할 내용 선택',
+    '2. 选择与 AI 共享的内容',
+    '2. 選擇與 AI 共享的內容',
+  ],
+  'This connection is separate from sync. Use only a trusted server. It receives the shared content and cloud credentials.':
+    [
+      '신뢰할 수 있는 서버 URL을 입력하고 동기화와 별도로 클라우드 액세스를 허용하세요. 서버에 공유 내용과 클라우드 인증 정보가 전달됩니다.',
+      '输入可信任的服务器网址，单独授权云端访问。服务器会收到共享内容和云端凭据。',
+      '輸入可信任的伺服器網址，單獨授權雲端存取。伺服器會收到共享內容和雲端憑證。',
+    ],
+  'MCP server URL': ['MCP 서버 URL', 'MCP 服务器网址', 'MCP 伺服器網址'],
+  'Choose a provider and authorize access. Paste the code back into this tab within 10 minutes.': [
+    '저장할 서비스를 선택하고 연결을 허용하세요. 표시된 코드를 10분 안에 이 탭에 붙여 넣으세요.',
+    '选择云存储服务并授权访问。请在 10 分钟内将显示的代码粘贴回此标签页。',
+    '選擇雲端儲存服務並授權存取。請在 10 分鐘內將顯示的代碼貼回此分頁。',
+  ],
+  'One-time cloud pairing code': ['클라우드 연결용 일회용 코드', '云端一次性配对码', '雲端一次性配對碼'],
+  'Public source code on GitHub': [
+    'GitHub에 공개된 소스 코드',
+    '源代码已在 GitHub 上公开',
+    '原始碼已在 GitHub 上公開',
+  ],
+  'Cards with a specific personal tag': [
+    '지정한 내 태그가 있는 카드',
+    '带指定个人标签的卡片',
+    '含指定個人標籤的卡片',
+  ],
+  'All cards': ['모든 카드', '所有卡片', '所有卡片'],
+  'All cards, including future saves': [
+    '앞으로 저장할 카드를 포함한 모든 카드',
+    '所有卡片（含以后保存的卡片）',
+    '所有卡片（含日後儲存的卡片）',
+  ],
+  'Includes untagged cards and future saves. Trash is excluded. Notes and file cards are shared only if selected below.':
+    [
+      '태그가 없는 카드와 앞으로 저장할 카드도 포함합니다. 휴지통은 제외됩니다. 메모와 파일 카드는 아래에서 선택한 경우에만 공유합니다.',
+      '包括无标签的卡片和以后保存的卡片，不含回收站中的卡片。仅在下方勾选后才会共享笔记和文件卡片。',
+      '包含未加標籤的卡片和日後儲存的卡片，不含垃圾桶中的卡片。僅在下方勾選後才會分享筆記和檔案卡片。',
+    ],
+  'Share all {0} eligible cards and future saves, regardless of tags? Connected AI apps can retrieve every shared card. Notes and file cards are included only if selected.':
+    [
+      '태그와 관계없이 현재 대상 카드 {0}개와 앞으로 저장할 카드를 공유할까요? 연결한 AI는 공유한 카드를 모두 가져올 수 있습니다. 메모와 파일 카드는 선택한 경우에만 포함됩니다.',
+      '要共享当前符合条件的全部 {0} 张卡片和以后保存的卡片，不限标签吗？已连接的 AI 可以获取所有共享卡片。笔记和文件卡片仅在勾选后才会包含在内。',
+      '要分享目前符合條件的全部 {0} 張卡片和日後儲存的卡片，不限標籤嗎？已連接的 AI 可以取得所有分享的卡片。筆記和檔案卡片僅在勾選後才會包含在內。',
+    ],
+  'Connected AI apps can search and retrieve every shared card. Retrieved information may remain in their history after you disconnect.':
+    [
+      '연결한 AI는 공유한 모든 카드를 검색하고 가져올 수 있습니다. 연결을 해제해도 가져간 정보는 AI 서비스 기록에 남을 수 있습니다.',
+      '已连接的 AI 可搜索并获取所有共享卡片。断开连接后，已获取的信息仍可能保留在 AI 服务的历史记录中。',
+      '已連接的 AI 可搜尋並取得所有分享的卡片。中斷連線後，已取得的資訊仍可能保留在 AI 服務的歷史紀錄中。',
+    ],
+  'Your cloud stores URLs, titles, authors, personal tags and excerpts for the selected cards (up to 4 MiB). Article text, attachments and original files are excluded.':
+    [
+      '선택한 카드의 URL, 제목, 작성자, 내 태그, 발췌문을 내 클라우드에 저장합니다(최대 4 MiB). 기사 본문, 첨부 이미지, 원본 파일은 제외됩니다.',
+      '将所选卡片的网址、标题、作者、个人标签和摘录保存到自己的云端（上限 4 MiB）。不发送文章正文、附件和原始文件。',
+      '將所選卡片的網址、標題、作者、個人標籤和摘錄儲存至自己的雲端（上限 4 MiB）。不傳送文章內文、附件和原始檔案。',
+    ],
+  'Note excerpts and standalone notes': [
+    '메모 발췌문 및 독립 메모',
+    '笔记摘录和独立笔记',
+    '筆記摘錄和獨立筆記',
+  ],
+  'File cards including shared links': [
+    '공유 링크를 포함한 파일 카드',
+    '含共享链接的文件卡片',
+    '含共享連結的檔案卡片',
+  ],
+  'Allowed write requests': ['허용할 쓰기 요청', '允许的写入请求', '允許的寫入請求'],
+  'Leave all off for read-only access. Even allowed requests require your approval on this device.': [
+    '모두 끄면 읽기 전용입니다. 허용한 요청도 이 기기에서 승인해야 반영됩니다.',
+    '全部关闭即为只读。允许的请求也须在此设备上批准。',
+    '全部關閉即為唯讀。允許的請求也須在此裝置上核准。',
+  ],
+  '{0} cards to share.': ['공유 대상은 {0}개입니다.', '将共享 {0} 张卡片。', '將共享 {0} 張卡片。'],
+  'Start sharing': ['공유 시작', '开始共享', '開始共享'],
+  'Updated when the library opens or changes. AI access expires 7 days after the last update. If an update fails, older data remains.':
+    [
+      '목록을 열거나 변경할 때 업데이트합니다. 마지막 업데이트 후 7일 동안 AI가 읽을 수 있습니다. 업데이트 실패 시 이전 내용이 남습니다.',
+      '打开列表或更改内容时更新。AI 可在最后更新后 7 天内读取。若更新失败，旧数据仍会保留。',
+      '開啟清單或變更內容時更新。AI 可在最後更新後 7 天內讀取。若更新失敗，舊資料仍會保留。',
+    ],
+  'Get an AI connection code': ['AI 연결 코드 발급', '获取 AI 连接码', '取得 AI 連線碼'],
+  'MCP server URL for your AI app': [
+    'AI 앱에 등록할 MCP 서버 URL',
+    '在 AI 应用中注册的 MCP 服务器网址',
+    '在 AI 應用程式中註冊的 MCP 伺服器網址',
+  ],
+  'Add the URL above to your AI app using OAuth. Generate a code here when the consent page opens.': [
+    'OAuth로 위 URL을 AI 앱에 등록하세요. 승인 화면이 열리면 여기에서 코드를 발급하세요.',
+    '在 AI 应用中使用 OAuth 添加上方网址。打开授权页面后，在此生成连接码。',
+    '在 AI 應用程式中透過 OAuth 新增上方網址。開啟授權頁面後，在此產生連線碼。',
+  ],
+  'AI connection code (valid for 10 minutes)': [
+    'AI 연결 코드(10분간 유효)',
+    'AI 连接码（10 分钟内有效）',
+    'AI 連線碼（10 分鐘內有效）',
+  ],
+  'Enter this code only on the MCP consent page. Keep it out of chat.': [
+    'MCP 승인 화면에서만 이 코드를 입력하세요. 채팅에 붙여 넣지 마세요.',
+    '仅在 MCP 授权页面输入此代码，请勿粘贴到聊天中。',
+    '僅在 MCP 授權頁面輸入此代碼，請勿貼到聊天中。',
+  ],
+  'Read-only access': ['읽기 전용', '只读访问', '唯讀存取'],
+  'Last shared {0}': ['마지막 공유 {0}', '上次共享于 {0}', '上次共享於 {0}'],
+  'Update now to resume sharing.': [
+    '공유를 재개하려면 지금 업데이트하세요.',
+    '请立即更新以恢复共享。',
+    '請立即更新以恢復共享。',
+  ],
+  'Stop sharing with this server and remove the search index from the cloud? Pending requests will remain in cloud storage.':
+    [
+      '이 서버와의 공유를 중지하고 클라우드 검색 색인을 삭제할까요? 처리되지 않은 요청은 클라우드에 남습니다.',
+      '停止与此服务器共享并从云端删除搜索索引？待处理请求将保留在云端。',
+      '停止與此伺服器共享並從雲端刪除搜尋索引？待處理請求將保留在雲端。',
+    ],
+  'Disconnected. Remove any remaining cloud search data manually.': [
+    '연결을 해제했습니다. 클라우드에 남아 있는 검색 데이터를 직접 삭제하세요.',
+    '已断开连接。请手动删除云端剩余的搜索数据。',
+    '已斷開連線。請手動刪除雲端剩餘的搜尋資料。',
+  ],
+  'Updates on this device are paused. Previous data may still be shared by the server. Retry disconnecting.':
+    [
+      '이 기기의 업데이트가 일시 중지되었습니다. 서버에서 이전 데이터가 계속 공유될 수 있습니다. 연결 해제를 다시 시도하세요.',
+      '此设备已暂停更新。服务器可能仍在共享旧数据。请重试断开连接。',
+      '此裝置已暫停更新。伺服器可能仍在共享舊資料。請重試中斷連線。',
+    ],
+  'Forget on this device only': [
+    '이 기기의 연결 설정만 삭제',
+    '仅清除此设备的连接设置',
+    '僅清除此裝置的連線設定',
+  ],
+  'You will lose the option to disconnect here. Have you revoked MCP access and removed shared content in your cloud storage?':
+    [
+      '여기서 다시 연결을 해제할 수 없게 됩니다. 클라우드에서 MCP 접근 권한을 취소하고 공유 내용을 삭제하셨나요?',
+      '此处将无法再次断开连接。您是否已在云端撤销 MCP 访问权限并删除共享内容？',
+      '此處將無法再次中斷連線。您是否已在雲端撤銷 MCP 存取權限並刪除共享內容？',
+    ],
+  'Could not verify the MCP connection. Check the settings and network.': [
+    'MCP 연결을 확인할 수 없습니다. 설정과 네트워크를 확인하세요.',
+    '无法验证 MCP 连接，请检查设置和网络。',
+    '無法驗證 MCP 連線，請檢查設定和網路。',
+  ],
+  'Cloud MCP sharing could not update. Older content may still be available. Check Data management.': [
+    '클라우드 MCP 공유를 업데이트할 수 없습니다. 이전 내용이 남아 있을 수 있습니다. 데이터 관리를 확인하세요.',
+    '云端 MCP 共享更新失败，旧内容可能仍可访问。请查看数据管理。',
+    '雲端 MCP 共享更新失敗，舊內容可能仍可存取。請查看資料管理。',
+  ],
+  'Nothing was uploaded. The search index exceeds 4 MiB. Narrow the selection using a personal tag. If already connected, disconnect before choosing a new scope.':
+    [
+      '검색 데이터가 4 MiB를 초과해 전송하지 않았습니다. 내 태그로 범위를 좁히세요. 이미 연결한 경우 연결을 해제한 후 다시 선택하세요.',
+      '搜索数据超过 4 MiB，未上传。请使用个人标签缩小范围。如果已连接，请先断开连接再重新选择范围。',
+      '搜尋資料超過 4 MiB，未上傳。請使用個人標籤縮小範圍。如果已連線，請先中斷連線再重新選擇範圍。',
+    ],
+  'Enter an HTTPS server URL without a path.': [
+    '경로 없는 HTTPS 서버 URL을 입력하세요.',
+    '请输入不含路径的 HTTPS 服务器网址。',
+    '請輸入不含路徑的 HTTPS 伺服器網址。',
+  ],
+  'Pending requests ({0})': ['대기 중인 요청 ({0})', '待处理的请求（{0}）', '待處理的請求（{0}）'],
+  'Add note': ['메모 추가', '添加笔记', '新增筆記'],
+  'Save an idea or research note without a URL.': [
+    'URL 없이 아이디어나 조사 내용을 메모로 남겨 보세요.',
+    '无需网址即可保存想法或研究笔记。',
+    '無須網址即可儲存想法或研究筆記。',
+  ],
+  'Move note to trash': ['메모를 휴지통으로 이동', '将笔记移到回收站', '將筆記移到垃圾桶'],
+  'Enter the note text.': ['메모 내용을 입력하세요.', '请输入笔记内容。', '請輸入筆記內容。'],
+  'Check the inbox file and its permissions.': [
+    '받은 요청 파일과 접근 권한을 확인하세요.',
+    '请检查收件箱文件及其访问权限。',
+    '請檢查收件匣檔案及其存取權限。',
+  ],
+  '{0} AI requests pending. Open AI inbox in Data management.': [
+    '대기 중인 AI 요청이 {0}건 있습니다. 데이터 관리에서 AI 받은 요청을 열어 보세요.',
+    '有 {0} 条 AI 请求待处理。请在数据管理中打开 AI 收件箱。',
+    '有 {0} 筆 AI 請求待處理。請在資料管理中開啟 AI 收件匣。',
+  ],
+  'Applied {0} AI changes.': [
+    'AI 변경 사항 {0}건을 반영했습니다.',
+    '已应用 {0} 项 AI 更改。',
+    '已套用 {0} 項 AI 變更。',
+  ],
+  'Append to note': ['메모에 덧붙이기', '追加笔记内容', '附加筆記內容'],
+  'Replace note (always ask)': ['메모 바꾸기(항상 확인)', '替换笔记（每次询问）', '取代筆記（每次詢問）'],
+  'Check the scope, latest card and duplicates.': [
+    '공유 범위와 최신 카드, 중복 여부를 확인하세요.',
+    '请检查共享范围、卡片最新内容和重复项。',
+    '請檢查分享範圍、最新卡片內容和重複項目。',
+  ],
+  'AI inbox': ['AI 받은 요청', 'AI 收件箱', 'AI 收件匣'],
+  'Share notes to enable replacement.': [
+    '메모를 공유해야 바꿀 수 있습니다.',
+    '要替换笔记，请先允许共享笔记。',
+    '要取代筆記，請先允許分享筆記。',
+  ],
+  'Apply additions and appends without asking': [
+    '추가 및 덧붙이기를 확인 없이 반영',
+    '自动应用新增和追加的内容',
+    '自動套用新增和附加的內容',
+  ],
+  'Create an inbox': ['새 받은 요청 파일 만들기', '新建收件箱', '建立收件匣'],
+  'Choose permissions and create a separate empty .jsonl file. Any app with write access can submit requests.':
+    [
+      '권한을 선택하고 별도의 빈 .jsonl 파일을 만드세요. 이 파일에 쓸 수 있는 모든 앱이 요청을 보낼 수 있습니다.',
+      '请选择权限并单独创建空的 .jsonl 文件。有写入权限的任何应用都可以提交请求。',
+      '請選擇權限並另外建立空白的 .jsonl 檔案。有寫入權限的任何應用程式都可提交請求。',
+    ],
+  'Current note': ['현재 메모', '当前笔记', '目前的筆記'],
+  After: ['변경 후', '更改后', '變更後'],
+  'Apply request': ['요청 반영', '应用请求', '套用請求'],
+  'Replace this note with the displayed text?': [
+    '표시된 내용으로 메모를 바꿀까요?',
+    '要将笔记替换为显示的内容吗？',
+    '要以顯示的內容取代筆記嗎？',
+  ],
+  'Dismiss request': ['요청 무시', '忽略请求', '略過請求'],
+  'Undo {0} AI changes? New cards go to trash. Later edits are kept.': [
+    'AI 변경 사항 {0}건을 취소할까요? 새 카드는 휴지통으로 이동하고 이후 편집한 카드는 유지합니다.',
+    '撤销 {0} 项 AI 更改？新卡片将移到回收站，之后编辑过的卡片将保留。',
+    '復原 {0} 項 AI 變更？新卡片將移到垃圾桶，之後編輯過的卡片將保留。',
+  ],
+  'Undid {0} changes.': ['변경 사항 {0}건을 취소했습니다.', '已撤销 {0} 项更改。', '已復原 {0} 項變更。'],
+  'Recent changes on this device (up to 100)': [
+    '이 기기의 최근 변경 사항(최대 100건)',
+    '此设备上的最近更改（最多 100 项）',
+    '此裝置上的最近變更（最多 100 項）',
+  ],
+  'Undo all listed changes': ['목록의 변경 사항 모두 취소', '撤销列出的所有更改', '復原列出的所有變更'],
+  'Undo change': ['변경 취소', '撤销更改', '復原變更'],
+  'First start automatic MCP file updates and select a tag to share.': [
+    '먼저 MCP 파일 자동 업데이트를 시작하고 공유할 태그를 선택하세요.',
+    '请先启用 MCP 文件自动更新并选择要共享的标签。',
+    '請先啟用 MCP 檔案自動更新並選擇要分享的標籤。',
+  ],
+  'Add the inbox path and permissions to your MCP arguments.': [
+    'MCP 실행 인수에 받은 요청 파일 경로와 권한을 추가하세요.',
+    '请将收件箱路径和权限添加到 MCP 启动参数中。',
+    '請將收件匣路徑和權限加到 MCP 啟動參數中。',
+  ],
+  'Check requests': ['요청 확인', '查看请求', '檢查請求'],
+  'Stop receiving': ['수신 중지', '停止接收', '停止接收'],
+  'Restart MCP without --inbox and write permissions. Delete the old inbox if no longer needed.': [
+    '--inbox와 쓰기 권한을 제거하고 MCP를 다시 시작하세요. 이전 파일이 불필요하면 삭제하세요.',
+    '移除 --inbox 和写入权限后重启 MCP。不再需要的旧收件箱请手动删除。',
+    '移除 --inbox 和寫入權限後重新啟動 MCP。不再需要的舊收件匣請手動刪除。',
+  ],
+  'The unencrypted inbox remains after stopping. Applied cards follow your sync and sharing settings.': [
+    '수신을 중지해도 암호화되지 않은 파일은 남습니다. 반영한 카드는 동기화 및 공유 설정을 따릅니다.',
+    '停止接收后仍会保留未加密的收件箱。已应用的卡片遵循同步与共享设置。',
+    '停止接收後仍會保留未加密的收件匣。已套用的卡片遵循同步與分享設定。',
+  ],
+  'Find a page image': ['페이지 이미지 찾기', '查找网页图片', '尋找網頁圖片'],
+  'Look for an image when pasting a URL': [
+    'URL을 붙여넣으면 페이지 이미지 찾기',
+    '粘贴网址时查找网页图片',
+    '貼上網址時尋找網頁圖片',
+  ],
+  'This browser can’t save this preference.': [
+    '이 브라우저에 설정을 저장할 수 없습니다.',
+    '此浏览器无法保存该设置。',
+    '此瀏覽器無法儲存這項設定。',
+  ],
+  'This contacts the linked site directly.': [
+    '링크된 사이트에 직접 접속합니다.',
+    '将直接访问链接指向的网站。',
+    '將直接連線到連結指向的網站。',
+  ],
+  'Looking for an image…': ['이미지를 찾는 중…', '正在查找图片…', '正在尋找圖片…'],
+  'No image found. You can still save the link.': [
+    '이미지를 가져오지 못했습니다. 링크만 저장할 수 있습니다.',
+    '未能获取图片。仍可只保存链接。',
+    '無法取得圖片。仍可只儲存連結。',
+  ],
+  'Page image preview': ['페이지 이미지 미리보기', '网页图片预览', '網頁圖片預覽'],
+  'Use this image as the thumbnail': ['이 이미지를 썸네일로 사용', '设为缩略图', '設為縮圖'],
+  'Loading image…': ['이미지 불러오는 중…', '正在加载图片…', '正在載入圖片…'],
+  'Only the image URL is saved.': ['이미지 URL만 저장합니다.', '仅保存图片网址。', '只儲存圖片網址。'],
+  'Image unavailable. You can still save the link.': [
+    '이미지를 표시할 수 없습니다. 링크만 저장할 수 있습니다.',
+    '无法显示图片。仍可只保存链接。',
+    '無法顯示圖片。仍可只儲存連結。',
+  ],
+  'A new version is available.': ['새 버전이 있습니다.', '有新版本可用。', '有新版本可用。'],
+  'Select Update to reload this tab.': [
+    '업데이트를 누르면 이 탭이 새로고침됩니다.',
+    '点击“更新”重新加载此标签页。',
+    '按「更新」重新載入此分頁。',
+  ],
+  Update: ['업데이트', '更新', '更新'],
+  'Reload this tab to update.': [
+    '이 탭을 새로고침하여 업데이트합니다.',
+    '重新加载此标签页以更新。',
+    '重新載入此分頁以更新。',
+  ],
+  'Update later': ['나중에 업데이트', '稍后更新', '稍後更新'],
+  'Save or cancel your edits before updating.': [
+    '업데이트하기 전에 편집 내용을 저장하거나 취소하세요.',
+    '更新前请先保存或取消编辑。',
+    '更新前請先儲存或取消編輯。',
+  ],
+  'Wait for the current operation to finish, then select Update again.': [
+    '진행 중인 작업이 끝나면 업데이트를 다시 누르세요.',
+    '请等待当前操作完成，然后再次点击“更新”。',
+    '請等候目前的操作完成，再按一次「更新」。',
+  ],
+  'Couldn’t update. Try again.': [
+    '업데이트할 수 없습니다. 다시 시도하세요.',
+    '无法更新，请重试。',
+    '無法更新，請再試一次。',
+  ],
   'Couldn’t save. Check the available storage space.': [
     '저장할 수 없습니다. 여유 공간을 확인하세요.',
     '无法保存。请检查剩余存储空间。',
@@ -218,11 +563,11 @@ export const translations: Readonly<Record<string, readonly [string, string, str
     'AI 也能看到共享链接。本地文件的内容和路径不会共享。请同时在 MCP 中指定 --files。',
     'AI 也能看到分享連結。本機檔案的內容和路徑不會分享。請同時在 MCP 中指定 --files。',
   ],
-  'Automatic updates are unavailable here. Manual JSONL backups include private notes, attachments and article text. Without --tag or --site, MCP can search all cards except file cards. Check the count with --check before connecting.':
+  'Automatic updates are unavailable here. Manual JSONL backups include private notes, attachments and article text. Without --tag or --site, all posts and regular bookmarks are searchable. --memos includes standalone notes and --files includes file cards. Check the count with --check before connecting.':
     [
-      '이 환경에서는 자동 업데이트를 사용할 수 없습니다. 수동 JSONL 백업에는 비공개 메모와 첨부 이미지, 기사 본문도 포함됩니다. --tag 또는 --site를 지정하지 않으면 MCP가 파일 카드를 제외한 모든 카드를 검색할 수 있습니다. 연결 전에 --check로 개수를 확인하세요.',
-      '当前环境不支持自动更新。手动导出的 JSONL 备份也包含未共享的笔记、附图和文章正文。如果不指定 --tag 或 --site，MCP 可以搜索除文件卡片外的所有卡片。连接前请用 --check 确认卡片数量。',
-      '目前環境不支援自動更新。手動匯出的 JSONL 備份也包含未分享的筆記、附圖和文章正文。如果不指定 --tag 或 --site，MCP 可以搜尋檔案卡片以外的所有卡片。連線前請用 --check 確認卡片數量。',
+      '이 환경에서는 자동 업데이트를 사용할 수 없습니다. 수동 JSONL 백업에는 비공개 메모와 첨부 이미지, 기사 본문도 포함됩니다. --tag 또는 --site로 제한하지 않으면 모든 게시물과 일반 북마크가 검색됩니다. --memos를 지정하면 독립 메모가, --files를 지정하면 파일 카드가 추가됩니다. 연결 전에 --check로 개수를 확인하세요.',
+      '当前环境不支持自动更新。手动导出的 JSONL 备份也包含未共享的笔记、附图和文章正文。如果不使用 --tag 或 --site 筛选，所有帖子和普通书签都可搜索。指定 --memos 还会包含独立笔记，指定 --files 还会包含文件卡片。连接前请用 --check 确认卡片数量。',
+      '目前環境不支援自動更新。手動匯出的 JSONL 備份也包含未分享的筆記、附圖和文章正文。如果不使用 --tag 或 --site 篩選，所有貼文和一般書籤都可搜尋。指定 --memos 還會包含獨立筆記，指定 --files 還會包含檔案卡片。連線前請用 --check 確認卡片數量。',
     ],
   'This build skips automatic backups. They resume when you return to a supported build.': [
     '이 버전에서는 자동 백업을 만들지 않습니다. 지원되는 버전으로 돌아가면 재개됩니다.',
@@ -303,6 +648,9 @@ export const translations: Readonly<Record<string, readonly [string, string, str
   ],
   'Linked icon': ['링크된 아이콘', '外部头像', '外部頭像'],
   'Privacy policy (Japanese)': ['개인정보 처리방침(일본어)', '隐私政策（日语）', '隱私權政策（日文）'],
+  'About TrueFav (Japanese)': ['TrueFav 소개(일본어)', '关于 TrueFav（日语）', '關於 TrueFav（日文）'],
+  'View guide (Japanese)': ['사용 방법 보기(일본어)', '查看使用指南（日语）', '查看使用指南（日文）'],
+  'Help (Japanese)': ['도움말(일본어)', '使用帮助（日语）', '使用說明（日文）'],
   'Maintenance and data migration (Japanese)': [
     '유지보수 방침 및 데이터 이전(일본어)',
     '维护政策与数据迁移（日语）',
@@ -572,6 +920,22 @@ export const translations: Readonly<Record<string, readonly [string, string, str
   Connected: ['연결됨', '已连接', '已連接'],
   'Check sync': ['동기화 확인', '查看同步状态', '查看同步狀態'],
   'Checking connection…': ['연결 확인 중…', '正在检查连接…', '正在檢查連線…'],
+  'Waiting to finish connecting': ['연결 완료 대기 중', '正在等待完成连接', '正在等候完成連線'],
+  'Keep this tab open without reloading it. Close all other TrueFav tabs.': [
+    '이 탭은 새로고침하지 말고 다른 TrueFav 탭을 모두 닫으세요.',
+    '请保持此标签页打开，不要刷新。请关闭其他所有 TrueFav 标签页。',
+    '請保持此分頁開啟，不要重新載入。請關閉其他所有 TrueFav 分頁。',
+  ],
+  'Save any edits before closing those tabs.': [
+    '탭을 닫기 전에 편집 중인 내용을 저장하세요.',
+    '关闭前请保存正在编辑的内容。',
+    '關閉前請儲存正在編輯的內容。',
+  ],
+  'Authorization will continue in this tab.': [
+    '이 탭에서 인증을 계속합니다.',
+    '将在此标签页中继续验证身份。',
+    '將在此分頁中繼續驗證身分。',
+  ],
   'Use first tab': ['첫 탭에서 설정', '在首个标签页操作', '在首個分頁操作'],
   'The first TrueFav tab also syncs changes you save here.': [
     '이 탭에서 저장한 변경 사항도 먼저 연 TrueFav 탭에서 동기화합니다.',
@@ -606,10 +970,15 @@ export const translations: Readonly<Record<string, readonly [string, string, str
     '最先打开的 TrueFav 标签页负责同步。',
     '最先開啟的 TrueFav 分頁負責同步。',
   ],
-  'Close all other TrueFav tabs and this tab will take over automatically.': [
-    '다른 TrueFav 탭을 모두 닫으면 이 탭이 자동으로 이어받습니다.',
-    '关闭其他所有 TrueFav 标签页后，此标签页会自动接管同步。',
-    '關閉其他所有 TrueFav 分頁後，此分頁會自動接手同步。',
+  'To manage sync here, close all other TrueFav tabs.': [
+    '이 탭에서 동기화를 관리하려면 다른 TrueFav 탭을 모두 닫으세요.',
+    '要在此标签页中管理同步，请关闭其他所有 TrueFav 标签页。',
+    '若要在此分頁管理同步，請關閉其他所有 TrueFav 分頁。',
+  ],
+  'This tab will then take over automatically.': [
+    '그러면 이 탭이 자동으로 이어받습니다.',
+    '此标签页会自动接管同步。',
+    '此分頁會自動接手同步。',
   ],
   'Syncing in another tab': ['다른 탭에서 동기화 중', '正在其他标签页同步', '正在其他分頁同步'],
   'Demo library': ['데모 라이브러리', '示例收藏库', '範例收藏庫'],
@@ -795,7 +1164,6 @@ export const translations: Readonly<Record<string, readonly [string, string, str
     '从 Instagram 加载帖子和说明',
     '從 Instagram 載入貼文和說明',
   ],
-  'pixiv work ': ['pixiv 작품 ', 'pixiv 作品 ', 'pixiv 作品 '],
   ' work tags': [' 작품 태그', ' 作品标签', ' 作品標籤'],
   ' tags': [' 태그', ' 标签', ' 標籤'],
   '“': ['‘', '「', '「'],
@@ -843,12 +1211,12 @@ export const translations: Readonly<Record<string, readonly [string, string, str
     '只需填入网址，之后可以添加标题和笔记。',
     '只需填入網址，之後可以新增標題和筆記。',
   ],
-  'To search the article text, right-click the original page and save it. pixiv previews load after saving.':
-    [
-      '본문을 검색하려면 원본 페이지를 우클릭해 저장하세요. pixiv 미리보기는 저장 후 불러옵니다.',
-      '在原文页面右键保存后即可搜索正文。pixiv 预览在保存后加载。',
-      '在原文頁面右鍵儲存後即可搜尋正文。pixiv 預覽在儲存後載入。',
-    ],
+  'Choose cover': ['표지 선택', '选择封面', '選擇封面'],
+  'To search the article text, right-click the original page and save it.': [
+    '본문을 검색하려면 원본 페이지를 우클릭해 저장하세요.',
+    '在原文页面右键保存后即可搜索正文。',
+    '在原文頁面右鍵儲存後即可搜尋正文。',
+  ],
   'Save shared link': ['공유 링크 저장', '保存分享的链接', '儲存分享的連結'],
   'Edit the copy in TrueFav. Your changes won’t affect the original post on X.': [
     'TrueFav 사본만 편집하며 X 원문은 변경되지 않습니다.',
@@ -1018,20 +1386,48 @@ export const translations: Readonly<Record<string, readonly [string, string, str
     '保存当前帖子的正文、作者及图片网址。',
     '儲存目前貼文的正文、作者及圖片網址。',
   ],
-  'Save creator, title and tags from the artwork page. Reopen it to fill in missing details.': [
-    '작품 페이지에서 작가, 제목, 태그를 저장하고 다시 열 때 누락된 정보를 채웁니다.',
-    '从作品页保存作者、标题和标签。再次打开时补全信息。',
-    '從作品頁儲存作者、標題和標籤。再次打開時補全資訊。',
+  'Save the title, creator and tags. Previews load directly from pixiv.': [
+    '작품 제목, 작가, 태그를 저장합니다. 미리보기 이미지는 pixiv에서 직접 불러옵니다.',
+    '保存作品标题、作者和标签。缩略图直接从 pixiv 加载。',
+    '儲存作品標題、作者和標籤。縮圖直接從 pixiv 載入。',
   ],
-  'Save the video URL and title. Select text and right-click to add a description.': [
-    '동영상 URL과 제목을 저장합니다. 텍스트를 선택해 우클릭하면 설명을 추가할 수 있습니다.',
-    '保存视频网址和标题。选择文字后右键即可添加说明。',
-    '儲存影片網址和標題。選擇文字後右鍵即可新增說明。',
+  'Set this channel as the video creator': [
+    '이 채널을 동영상 게시자로 등록',
+    '将此频道设为视频发布者',
+    '將這個頻道設為影片發布者',
   ],
-  'Get the text, author and date from public Bluesky posts.': [
-    'Bluesky 공개 게시물에서 본문, 작성자, 날짜를 가져옵니다.',
-    '从 Bluesky 公开动态中获取正文、作者和日期。',
-    '從 Bluesky 公開貼文中取得內文、作者和日期。',
+  'YouTube channel': ['YouTube 채널', 'YouTube 频道', 'YouTube 頻道'],
+  'Channel URL or @handle': ['채널 URL 또는 @핸들', '频道网址或 @标识名', '頻道網址或 @帳號代碼'],
+  'Check the YouTube channel URL or @handle.': [
+    'YouTube 채널 URL 또는 @핸들을 확인하세요.',
+    '请检查 YouTube 频道网址或 @标识名。',
+    '請確認 YouTube 頻道網址或 @帳號代碼。',
+  ],
+  'I confirmed this channel posted the video': [
+    '이 채널에서 동영상을 게시한 것을 확인했습니다',
+    '我已确认此视频由该频道发布',
+    '我已確認這部影片由該頻道發布',
+  ],
+  'Currently saved · {0}': ['현재 등록된 채널 · {0}', '当前已保存 · {0}', '目前已儲存 · {0}'],
+  'Saving will remove the channel link.': [
+    '저장하면 채널 링크가 삭제됩니다.',
+    '保存后将移除频道链接。',
+    '儲存後會移除頻道連結。',
+  ],
+  'Select a row to include its saved channel for review.': [
+    '행을 선택하면 등록된 채널도 확인할 수 있습니다.',
+    '选择一行即可同时确认已保存的频道。',
+    '選取一列即可一併確認已儲存的頻道。',
+  ],
+  'Save the video URL and title. Right-click a channel link on the video page to set the creator.': [
+    '동영상 URL과 제목을 저장합니다. 동영상 페이지에서 채널 링크를 우클릭해 게시자를 등록할 수 있습니다.',
+    '保存视频网址和标题。在播放页面右键点击频道链接即可设置发布者。',
+    '儲存影片網址和標題。在播放頁面以滑鼠右鍵點選頻道連結即可設定發布者。',
+  ],
+  'Get text, author and date from Bluesky posts visible without signing in.': [
+    '로그인 없이 볼 수 있는 Bluesky 게시물에서 본문, 작성자, 날짜를 가져옵니다.',
+    '从无需登录即可查看的 Bluesky 动态中获取正文、作者和日期。',
+    '從無需登入即可查看的 Bluesky 貼文中取得內文、作者和日期。',
   ],
   'Get text, author and date from Public and Home notes available without signing in.': [
     '로그인 없이 볼 수 있는 공개 및 홈 노트에서 본문, 작성자, 날짜를 가져옵니다.',
@@ -1116,11 +1512,11 @@ export const translations: Readonly<Record<string, readonly [string, string, str
     '請使用 Chrome 擴充功能捕獲社交操作和文章正文。',
   ],
   'Review before saving': ['저장 전 확인', '保存前确认', '儲存前確認'],
-  'Nothing is saved or synced until you click Save. Closing discards the draft. Turn this off to save immediately.':
+  'Add tags or notes before saving from social actions, the context menu or a shortcut. Nothing is saved or synced until you click Save. Even when off, some saves still ask for confirmation, for example when a thumbnail is available.':
     [
-      '저장을 눌러야 저장 및 동기화됩니다. 닫으면 초안이 삭제됩니다. 이 기능을 끄면 즉시 저장합니다.',
-      '点击「保存」后才会保存并同步。关闭会丢弃草稿。关闭此选项可立即保存。',
-      '點選「儲存」後才會儲存并同步。關閉會丟棄草稿。關閉此選項可立即儲存。',
+      'SNS 연동, 오른쪽 클릭 메뉴 또는 단축키로 저장하기 전에 태그와 메모를 추가할 수 있습니다. 저장을 눌러야 저장 및 동기화됩니다. 이 옵션을 꺼도 썸네일 후보가 있는 경우 등에는 확인 화면이 열립니다.',
+      '通过社交平台操作、右键菜单或快捷键保存时，可以先添加标签和备注。点击「保存」后才会保存并同步。即使关闭此选项，有候选缩略图等情况时仍会要求确认。',
+      '透過社群平台操作、右鍵選單或快速鍵儲存時，可以先加入標籤和備註。點選「儲存」後才會儲存並同步。即使關閉此選項，有候選縮圖等情況時仍會要求確認。',
     ],
   'Show editor after saving': ['저장 후 편집창 표시', '保存后显示编辑框', '儲存後顯示編輯欄'],
   'Changes to author, text, notes and tags are saved automatically.': [
@@ -1129,11 +1525,11 @@ export const translations: Readonly<Record<string, readonly [string, string, str
     '對作者、正文、筆記和標籤的更改會自動儲存。',
   ],
   'Actions that save items': ['저장할 동작', '触发保存的操作', '觸發儲存的操作'],
-  'Choose actions and enable the sites you use. TrueFav may read the page and public information from the service before you confirm. It won’t import past activity.':
+  'Choose sites and actions for this device. TrueFav may read the page and public information from the service before you confirm. It won’t import past activity.':
     [
-      '동작을 선택하고 사용할 사이트를 켜세요. 확인 전에 페이지와 서비스의 공개 정보를 읽을 수 있습니다. 과거 활동은 가져오지 않습니다.',
-      '请选择操作并启用常用网站。确认保存前，TrueFav 可能会读取页面和服务的公开信息。不会导入历史活动。',
-      '請選擇操作並啟用常用網站。確認儲存前，TrueFav 可能會讀取頁面和服務的公開資訊。不會匯入過去的活動。',
+      '기기별로 사이트와 동작을 선택하세요. 확인 전에 페이지와 서비스의 공개 정보를 읽을 수 있습니다. 과거 활동은 가져오지 않습니다.',
+      '请为这台设备选择网站和操作。确认保存前，TrueFav 可能会读取页面和服务的公开信息。不会导入历史活动。',
+      '請為這台裝置選擇網站和操作。確認儲存前，TrueFav 可能會讀取頁面和服務的公開資訊。不會匯入過去的活動。',
     ],
   'Sites with stricter data collection terms have fewer automatic fields. For example, TrueFav skips author names and post text on Instagram and Reddit. You can fill them in manually.':
     [
@@ -1515,6 +1911,11 @@ export const translations: Readonly<Record<string, readonly [string, string, str
   Disconnected: ['연결 해제됨', '已断开', '已斷開'],
   'Storage: {0}': ['저장소: {0}', '存储位置：{0}', '儲存位置：{0}'],
   'Last sync: {0}': ['마지막 동기화: {0}', '上次同步：{0}', '上次同步：{0}'],
+  'Estimated authorization expiry: {0}': [
+    '예상 인증 만료 시간: {0}',
+    '预计授权到期时间：{0}',
+    '預計授權到期時間：{0}',
+  ],
   'Disconnect {0} before switching to {1}.': [
     '{1} 전환 전에 {0} 연결을 해제하세요.',
     '切换到 {1} 前请先断开 {0}。',
@@ -1784,6 +2185,32 @@ export const translations: Readonly<Record<string, readonly [string, string, str
     'Chrome 로그인과 Drive 접근 권한을 확인하세요.',
     '请确认已登录 Chrome 并授予 Drive 访问权限。',
     '請確認已登入 Chrome 并授予 Drive 存取權限。',
+  ],
+  'Reconnect to Google Drive': ['Google Drive 다시 연결', '重新连接 Google Drive', '重新連接 Google Drive'],
+  'Save or cancel your note edits before connecting.': [
+    '연결하기 전에 편집 중인 메모를 저장하거나 편집을 취소하세요.',
+    '请先保存或取消正在编辑的备注，然后再连接。',
+    '請先儲存或取消正在編輯的備註，然後再連接。',
+  ],
+  'Google Drive rejected access before the expected expiry.': [
+    '예상 인증 만료 시간 전에 Google Drive에서 접근을 거부했습니다.',
+    'Google Drive 在预计授权到期时间之前拒绝了访问。',
+    'Google Drive 在預計授權到期時間之前拒絕了存取。',
+  ],
+  'Couldn’t verify the previous Google account. Connect again and choose the account you used before.': [
+    '이전에 사용한 Google 계정을 확인할 수 없습니다. 다시 연결하여 이전 계정을 선택하세요.',
+    '无法确认之前使用的 Google 账号。请重新连接并选择之前使用的账号。',
+    '無法確認先前使用的 Google 帳號。請重新連接並選擇先前使用的帳號。',
+  ],
+  'Changes are saved on this device. Reconnect with the same account to resume sync.': [
+    '변경 사항은 이 기기에 저장됩니다. 동기화를 재개하려면 같은 계정으로 다시 연결하세요.',
+    '更改会保存在此设备上。请使用同一账号重新连接以恢复同步。',
+    '變更會儲存在此裝置上。請使用同一帳號重新連接以繼續同步。',
+  ],
+  'Couldn’t check Google Drive access. Retrying automatically. Reconnect if this continues.': [
+    'Google Drive 접근 권한을 확인할 수 없습니다. 자동으로 다시 시도합니다. 문제가 계속되면 다시 연결하세요.',
+    '无法确认 Google Drive 的访问权限。将自动重试。如果问题持续，请重新连接。',
+    '無法確認 Google Drive 的存取權限。將自動重試。如果問題持續，請重新連接。',
   ],
   'Reconnect to Google Drive.': [
     'Google Drive를 다시 연결하세요.',
@@ -2172,6 +2599,11 @@ export const translations: Readonly<Record<string, readonly [string, string, str
     '貼文長度或格式無效。',
   ],
 
+  'Use up to 80 characters per tag.': [
+    '태그 하나당 최대 80자까지 입력할 수 있습니다.',
+    '每个标签最多可输入 80 个字符。',
+    '每個標籤最多可輸入 80 個字元。',
+  ],
   'Up to 32 tags per item.': [
     '항목당 최대 32개의 태그를 사용할 수 있습니다.',
     '每项最多 32 个标签。',
@@ -2228,10 +2660,15 @@ export const translations: Readonly<Record<string, readonly [string, string, str
     '图片过大，请缩小后重试。',
     '圖片過大，請縮小後再試一次。',
   ],
-  'Couldn’t compress this image. Try another one.': [
-    '압축할 수 없습니다. 다른 이미지를 사용하세요.',
-    '无法压缩此图片，请更换图片。',
-    '無法壓縮此圖片，請更換圖片。',
+  'Couldn’t convert the image in this browser. Save your edits and reload the page to try again.': [
+    '이 브라우저에서 이미지를 변환할 수 없습니다. 편집 내용을 저장하고 페이지를 새로고침한 후 다시 시도하세요.',
+    '此浏览器无法转换图片。请保存编辑内容，刷新页面后重试。',
+    '此瀏覽器無法轉換圖片。請儲存編輯內容，重新載入頁面後再試。',
+  ],
+  'The converted image is still too large. Reduce its dimensions and try again.': [
+    '변환된 이미지가 여전히 너무 큽니다. 가로와 세로 크기를 줄인 후 다시 시도하세요.',
+    '转换后的图片仍超过大小限制。请减小图片尺寸后重试。',
+    '轉換後的圖片仍超過大小限制。請縮小圖片尺寸後再試。',
   ],
   Attachments: ['첨부 파일', '附件', '附件'],
   '＋ Choose images': ['＋ 이미지 선택', '＋ 选择图片', '＋ 選擇圖片'],

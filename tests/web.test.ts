@@ -96,6 +96,8 @@ test('the scoped service worker serves a cached shell offline and turns POST int
   for (const url of [
     link,
     root + 'private.json',
+    root + 'about/',
+    root + 'about/index.html',
     root + 'assets/app.js?secret=token',
     'https://app.example/other/index.html',
   ]) {
@@ -212,7 +214,50 @@ test('Drive returns both official Web entry points to the registered index.html'
     here.href = entry;
     await beginWebLogin('googledrive');
     assert.equal(outgoing().searchParams.get('redirect_uri'), redirect);
+    assert.equal(outgoing().searchParams.get('prompt'), 'select_account');
   }
+});
+
+test('Web版Driveの再接続ではアカウント選択を強制せず、認証結果の待機時間も有効期限に含める', async (t) => {
+  const { here, outgoing } = site(t);
+  const receivedAt = Date.now();
+  let now = receivedAt;
+  t.mock.method(Date, 'now', () => now);
+  const request = t.mock.method(globalThis, 'fetch', async () =>
+    Response.json({ user: { emailAddress: 'me@example.org', permissionId: 'owner' } }),
+  );
+  async function callback() {
+    await beginWebLogin('googledrive', 'resume');
+    const params = outgoing().searchParams;
+    assert.equal(params.has('prompt'), false);
+    assert.equal(params.has('login_hint'), false);
+    assert.equal(params.get('scope'), GOOGLE_SCOPES[0]);
+    assert.ok(params.get('state'));
+    here.href =
+      webRedirect() +
+      '#' +
+      new URLSearchParams({
+        state: params.get('state')!,
+        access_token: 'fixture',
+        scope: GOOGLE_SCOPES[0],
+        token_type: 'Bearer',
+        expires_in: '120',
+      });
+    return takeWebLogin()!;
+  }
+
+  const resume = await callback();
+  assert.equal(here.hash, '');
+  now += 60_000;
+  assert.equal((await resume(undefined, 'googledrive')).expiresAt, receivedAt + 120_000);
+  const disconnected = await callback();
+  await assert.rejects(disconnected(), /認証/);
+  const switched = await callback();
+  await assert.rejects(switched(undefined, 'dropbox'), /認証/);
+  const delayed = await callback();
+  now += 121_000;
+  await assert.rejects(delayed(undefined, 'googledrive'), /認証/);
+  assert.equal(request.mock.callCount(), 1, '待機中に失効した情報で本人確認をしない');
 });
 
 test('Drive uses a Web client, rejects extra scopes, and carries expiry without Chrome identity', async (t) => {

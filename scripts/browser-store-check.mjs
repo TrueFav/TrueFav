@@ -3,32 +3,51 @@ import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { chromium } from 'playwright';
+import { launchFixture } from './extension-fixture.mjs';
 
-const origin = 'https://truefav-store.example';
-const entry = origin + '/index.html?demo=1';
-const folder = resolve('test-results/store-ja');
-const browser = await chromium.launch({ headless: true, executablePath: process.env.TRUEFAV_CHROME });
+const extension = process.argv.includes('--extension');
+const folder = resolve(extension ? 'test-results/store-extension-ja' : 'test-results/store-ja');
+const viewport = { width: 1280, height: 800 };
+// 空のプロファイル名を渡すと、Playwrightが一時フォルダーを作り、終了時に片付ける。
+const fixture = extension
+  ? await launchFixture('', resolve(process.env.TRUEFAV_BUILD || 'dist'), viewport)
+  : null;
+const browser = fixture
+  ? null
+  : await chromium.launch({ headless: true, executablePath: process.env.TRUEFAV_CHROME });
 try {
-  const context = await browser.newContext({
-    locale: 'ja-JP',
-    timezoneId: 'Asia/Tokyo',
-    viewport: { width: 1280, height: 800 },
-    deviceScaleFactor: 1,
-    serviceWorkers: 'block',
-    offline: true,
-    reducedMotion: 'reduce',
-  });
+  const context =
+    fixture ??
+    (await browser.newContext({
+      locale: 'ja-JP',
+      timezoneId: 'Asia/Tokyo',
+      viewport,
+      deviceScaleFactor: 1,
+      serviceWorkers: 'block',
+      offline: true,
+      reducedMotion: 'reduce',
+    }));
+  let origin = 'https://truefav-store.example';
+  if (fixture) {
+    await context.setOffline(true);
+    const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'));
+    origin = 'chrome-extension://' + new URL(worker.url()).host;
+  }
+  const entry = origin + '/index.html?demo=1';
 
   const errors = [];
   await context.route('**/*', (route) => {
-    const { origin: site, pathname } = new URL(route.request().url());
-    if (site !== origin || !/^\/(?:index\.html|(?:icons|assets)\/[\w.-]+)$/.test(pathname)) {
+    const url = route.request().url();
+    if (fixture && url.startsWith(origin + '/')) return route.continue();
+    const { origin: site, pathname } = new URL(url);
+    if (fixture || site !== origin || !/^\/(?:index\.html|(?:icons|assets)\/[\w.-]+)$/.test(pathname)) {
       errors.push('同梱ファイル以外へのリクエストがありました。');
       return route.abort();
     }
     return route.fulfill({ path: resolve('web-dist', pathname.slice(1)) });
   });
-  const page = await context.newPage();
+  const page = context.pages()[0] ?? (await context.newPage());
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   page.setDefaultTimeout(10000);
   page.on('pageerror', (error) => errors.push(error.message));
   await mkdir(folder, { recursive: true });
@@ -62,7 +81,7 @@ try {
   await grid.getByText('旅のスケッチに使いたい配色', { exact: true }).first().waitFor();
   await page
     .locator('.filter-row')
-    .evaluate((row) => window.scrollBy(0, row.getBoundingClientRect().top - 24));
+    .evaluate((row) => window.scrollBy(0, row.getBoundingClientRect().top - 15));
   await grid.locator('img').first().waitFor();
   await grid.locator('.attached-preview img').first().waitFor();
   await capture('01-gallery');
@@ -93,7 +112,7 @@ try {
     .evaluate((field) => window.scrollBy(0, field.getBoundingClientRect().top - 32));
   await capture('04-memo');
   assert.deepEqual(errors, []);
-  console.log('PASS: 4 Japanese demo screenshots in test-results/store-ja, 1280 × 800, offline.');
+  console.log(`PASS: 4 Japanese demo screenshots in ${folder}, 1280 × 800, offline.`);
 } finally {
-  await browser.close();
+  await (fixture ?? browser).close();
 }

@@ -275,11 +275,22 @@ try {
     const box = await send.boundingBox();
     assert.ok(box && box.y >= 0 && box.y + box.height <= height && box.x + box.width <= width);
   }
+  // 原本を送信する前にタグを検査し、入力を直すだけで同じファイルを登録できる。
+  const tags = modal.locator('.draft-tags input[name=tags]');
+  const excessive = 'あ'.repeat(81);
+  await tags.fill(excessive);
+  await send.click();
+  await modal.locator('.toast.error').filter({ hasText: '80文字' }).waitFor();
+  assert.equal(originalCalls, 0);
+  assert.equal(await tags.inputValue(), excessive);
+  assert.ok(await modal.locator('.picked-file .file-details').isVisible());
+  await tags.fill('観測記録');
   await send.click();
   await modal.waitFor({ state: 'hidden' });
   const card = page.locator('.post-card').filter({ hasText: name });
   await card.waitFor();
   assert.equal(await card.locator('.page-title').getAttribute('href'), link);
+  assert.deepEqual(await card.locator('.card-tags .tag-pill').allTextContents(), ['観測記録']);
   assert.equal(uploads, 1);
   assert.equal(downloads, 0);
   await card.locator('.file-data-open').click();
