@@ -41,6 +41,7 @@ import { demoArticles, demoPosts } from './demo';
 import { action, currentDialog, dialog, panelUpdates, toast, toastNode } from './dialogs';
 import { button, el, guideLink, icon, iconButton, type IconName } from './elements';
 import { emptyLibrary } from './empty-library';
+import { chooseStartupLibrary, showLauncherFallback } from './library-launcher';
 import { handoffPage, handoffButton } from './web-handoff';
 import {
   isDemo,
@@ -1233,8 +1234,11 @@ function watchLibrary() {
 
 async function init() {
   if (web && !isDemo && handoffPage(app)) return;
+  // 認証の戻り先や共有リンクはURLを消す前に区別し、そのままWeb版で処理する。
+  const unavailable = web && !isDemo && (await chooseStartupLibrary(app));
   const login = web && !isDemo ? takeWebLogin() : undefined;
   buildLayout();
+  if (unavailable) showLauncherFallback(main);
 
   const registration =
     web && navigator.serviceWorker && document.querySelector('link[rel=manifest]')
@@ -1264,6 +1268,11 @@ async function init() {
     readShare();
     window.addEventListener('hashchange', readShare);
     if (login) openSettings('storage');
+    else if (location.hash === '#phone-setup' && !currentDialog?.open) {
+      // 使い方ガイドから設定画面に直接案内する。再読込時には一覧に戻す。
+      history.replaceState(null, '', location.pathname + location.search);
+      openSettings('social');
+    }
   }
 
   // 同期が始められなくても、先に読み込んだ端末内のカードは使える。

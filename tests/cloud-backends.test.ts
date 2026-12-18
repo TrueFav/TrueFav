@@ -1003,6 +1003,102 @@ async function runSyncLifecycle(
     await new Promise((resolve) => setTimeout(resolve, 5));
     await syncNow();
     assert.deepEqual((await listRecords()).find((record) => record.id === id)?.tags, ['remote']);
+
+    function duringArticleSync(t: TestContext, edit: () => Promise<void>) {
+      const remote = scope.mock.calls.at(-1)?.result?.storage.remote;
+      assert.ok(remote);
+      const get = remote.get.bind(remote);
+      let edited = false;
+      t.mock.method(remote, 'get', async (...args: Parameters<typeof get>) => {
+        const response = await get(...args);
+        if (!edited && args[0] === '/truefav/articles/') {
+          edited = true;
+          await edit();
+        }
+        return response;
+      });
+    }
+
+    if (provider === 'googledrive' && web) {
+      await context.test('本文照合中の編集後に認証が切れた場合、再接続まで送信しない', async (t) => {
+        const account = await getMeta<CloudCredentials>('truefav:sync-credentials');
+        assert.ok(account?.expiresAt);
+        const previous = state.lastSynced;
+        const before = remoteVersion();
+        let expired = false;
+        const now = Date.now;
+        const clock = t.mock.method(Date, 'now', () => (expired ? account.expiresAt! + 1000 : now()));
+        duringArticleSync(t, async () => {
+          await updateMemo(id, '期限切れ直前の変更');
+          expired = true;
+        });
+        await assert.rejects(syncNow(), /認証|接続/);
+        assert.equal(state.needsReconnect, true);
+        assert.equal(state.lastSynced, previous);
+        assert.equal(await getMeta('truefav:last-sync'), previous);
+        assert.equal((await listPending()).find((row) => row.id === id)?.memo, '期限切れ直前の変更');
+        await updateMemo(id, '再接続前の追記');
+        await assert.rejects(syncNow(), /認証/);
+        assert.equal(remoteVersion(), before);
+        clock.mock.restore();
+        await reopen(account);
+        assert.equal(state.status, 'connected');
+        assert.equal(readUploaded(id)?.memo, '再接続前の追記');
+        assert.deepEqual(await listPending(), []);
+      });
+    }
+    if (web) {
+      await context.test(`${provider} の本文照合中に届いたメモ競合と削除を同じ同期で確認する`, async (t) => {
+        const previous = state.lastSynced;
+        const note = (await listRecords()).find((row) => isNoteUrl(row.url));
+        assert.ok(note?.kind === 'bookmark');
+        duringArticleSync(t, async () => {
+          // カードの確認が済んだ直後に別のタブでメモを変更し、別の端末も同じメモを変更。
+          const local = await saveNote({ memo: '本文照合中の追記' }, note);
+          editRemote(note.id, { ...note, memo: 'もう一台で修正', updatedAt: local.updatedAt });
+          // 別のカードで同時刻に完全削除と編集が起きた場合は、削除記録を優先する。
+          await removePosts([id]);
+          const removed = (await listPending()).find((row) => row.id === id);
+          assert.ok(removed?.deletedAt);
+          editRemote(id, { ...incoming, memo: '削除と同時の編集', updatedAt: removed.updatedAt });
+        });
+        await syncNow();
+        assert.equal(state.lastSynced, previous);
+        assert.equal(await getMeta('truefav:last-sync'), previous);
+        assert.equal(state.pendingMemoCount, 1);
+        const [conflict] = pendingMemoConflicts();
+        assert.equal(conflict.localMemo, '本文照合中の追記');
+        assert.equal(conflict.remoteMemo, 'もう一台で修正');
+        assert.deepEqual(
+          (await listPending()).map((row) => row.id),
+          [note.id],
+        );
+        assert.ok(readUploaded(id)?.deletedAt);
+        assert.equal(readUploaded(id)?.memo, undefined);
+        assert.equal(readUploaded(note.id)?.memo, conflict.remoteMemo);
+
+        // 送信待ち件数が変わらない場合も、前の競合画面から古い内容を確定できないようにする。
+        duringArticleSync(t, async () => {
+          const current = (await listRecords()).find((row) => row.id === note.id);
+          assert.ok(current?.kind === 'bookmark');
+          await saveNote({ memo: '競合を確認しながら追記' }, current);
+        });
+        await syncNow();
+        const [latest] = pendingMemoConflicts();
+        assert.equal(latest.localMemo, '競合を確認しながら追記');
+        assert.equal(latest.remoteMemo, conflict.remoteMemo);
+        assert.equal(state.lastSynced, previous);
+        await assert.rejects(choosePendingMemo(conflict, 'local'), /メモの状態が変わりました/);
+        await choosePendingMemo(latest, 'local');
+        await syncNow();
+        assert.equal(readUploaded(note.id)?.memo, latest.localMemo);
+        assert.notEqual(state.lastSynced, previous);
+        await reopen();
+        assert.equal(state.status, 'connected');
+        assert.deepEqual(await listPending(), []);
+        assert.ok((await listRecords()).find((row) => row.id === id)?.deletedAt);
+      });
+    }
     await disconnectStorage();
     assert.equal(state.status, 'local');
     assert.equal(await getMeta('truefav:sync-credentials'), null, 'disconnect clears saved credentials');

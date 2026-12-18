@@ -2,7 +2,7 @@ import test, { type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import 'fake-indexeddb/auto';
 import { forceCloseDatabase, indexedDB as memory } from 'fake-indexeddb';
-import { restoreBackup, verifyBackup, writeBackup } from '../src/lib/backup';
+import { InterruptedRestore, restoreBackup, verifyBackup, writeBackup } from '../src/lib/backup';
 import { syncArticles } from '../src/lib/article-sync';
 import type { Remote } from 'remotestoragejs/release/types/remote';
 import {
@@ -429,7 +429,13 @@ test('an interrupted restore keeps only complete batches and respects edits on r
 
   // 最初の32件の確定後、次のまとまりの途中で停止する。
   failPendingWrite(t, 35, 'abort');
-  await assert.rejects(restoreBackup(file), /32.*32/);
+  await assert.rejects(restoreBackup(file), (error) => {
+    assert.ok(error instanceof InterruptedRestore);
+    assert.match(error.message, /32.*32/);
+    assert.equal(error.imported, 32);
+    assert.equal(error.restored, 32);
+    return true;
+  });
   const committed = original.slice(0, 32);
   assert.deepEqual(await listPosts(), committed);
   assert.deepEqual(await listPending(), committed);

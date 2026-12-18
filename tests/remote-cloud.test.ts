@@ -123,6 +123,89 @@ function driveFixture() {
 }
 
 for (const provider of ['google', 'dropbox'] as const) {
+  test(provider + ' は作成と更新の応答が消えても、同じファイルを再送せずIDと内容を再照合する', async (t) => {
+    const fixture = provider === 'google' ? driveFixture() : dropboxFixture();
+    const writes: string[] = [];
+    const checkpoints: string[] = [];
+    let hidden = 0;
+    let marker: unknown;
+    let stale = false;
+    intercept(t, async (request) => {
+      const response = await fixture.handle(request);
+      if (request.url.includes('/upload')) {
+        const saved = await response.json();
+        writes.push(saved.id);
+        if (writes.length === 1) marker = saved;
+        if (writes.length === 2) throw new Error('模擬回線切断');
+        return new Response(null, { status: 503 });
+      }
+      if (writes.length === 1 && !hidden && response.ok) {
+        const data = await response.clone().json();
+        if (data.files?.[0]?.name === 'index-0.json') {
+          hidden++;
+          return Response.json({ files: [] });
+        }
+        if (data.name === 'index-0.json') {
+          hidden++;
+          return Response.json({ error: { '.tag': 'path', path: { '.tag': 'not_found' } } }, { status: 409 });
+        }
+      }
+      if (writes.length === 2 && !stale && response.ok) {
+        const data = await response.clone().json();
+        if ((data.files?.[0] ?? data).name === 'index-0.json') {
+          stale = true;
+          return Response.json(data.files ? { files: [marker] } : marker);
+        }
+      }
+      return response;
+    });
+    const store = await openCloud(provider, config, 'cloud-refresh', crypto.randomUUID());
+    async function checkpoint(owner: string) {
+      const file = [...fixture.files.values()].find((f) => f.metadata.name === 'index-0.json')!;
+      assert.match(file.data, /^\{"reservation":"[a-f0-9-]+"\}$/);
+      assert.equal(createHash('sha256').update(file.metadata.id).digest('hex'), owner);
+      checkpoints.push(owner);
+    }
+    const { owner } = await store.writePart(8, '初回本文', undefined, checkpoint);
+    assert.equal(hidden, 1);
+    assert.equal(stale, true);
+    assert.equal(await store.readPart(8, owner), '初回本文');
+    assert.equal((await store.writePart(8, '更新本文', owner, checkpoint)).owner, owner);
+    assert.equal(await store.readPart(8, owner), '更新本文');
+    assert.deepEqual(checkpoints, [owner]);
+    assert.equal(writes.length, 3);
+    assert.equal(new Set(writes).size, 1);
+  });
+
+  test(provider + ' は作成応答を失っても、同名で確認印の異なるファイルを引き取らない', async (t) => {
+    const fixture = provider === 'google' ? driveFixture() : dropboxFixture();
+    let writes = 0,
+      downloads = 0,
+      checkpoints = 0;
+    intercept(t, async (request) => {
+      if (request.url.includes('/download') || request.url.includes('alt=media')) downloads++;
+      const response = await fixture.handle(request);
+      if (!request.url.includes('/upload')) return response;
+      writes++;
+      const file = [...fixture.files.values()].find((f) => f.metadata.name === 'snapshot.json')!;
+      file.data = '無関係なデータ';
+      Object.assign(file.metadata, { sha256Checksum: '0'.repeat(64), content_hash: '0'.repeat(64) });
+      return new Response(null, { status: 503 });
+    });
+    const store = await openCloud(provider, config, 'cloud-refresh', crypto.randomUUID());
+    const save = () =>
+      store.write('共有本文', '', async () => {
+        checkpoints++;
+      });
+    await assert.rejects(save());
+    await assert.rejects(save());
+    assert.deepEqual([writes, downloads, checkpoints], [1, 0, 0]);
+    assert.equal(
+      [...fixture.files.values()].find((f) => f.metadata.name === 'snapshot.json')!.data,
+      '無関係なデータ',
+    );
+  });
+
   test(provider + ' は詳細を番号別に検証し、別接続・同名の別ファイル・受信箱に干渉しない', async (t) => {
     const fixture = provider === 'google' ? driveFixture() : dropboxFixture(1);
     const calls = intercept(t, fixture.handle);

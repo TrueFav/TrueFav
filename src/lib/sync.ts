@@ -10,6 +10,8 @@ import {
   listPending,
   markSynced,
   markAllPending,
+  commitSyncResult,
+  LAST_SYNC_KEY,
   rememberOutgoingMemos,
   mergeRemote,
   resolveMemoConflict,
@@ -59,7 +61,6 @@ export async function savedSyncProvider() {
   return isRegisteredProvider(credentials?.provider) ? credentials.provider : undefined;
 }
 
-const LAST_SYNC_KEY = 'truefav:last-sync';
 const LOCK_NAME = 'truefav:remote-storage-owner';
 const CYCLE_TIMEOUT = 90_000;
 
@@ -129,6 +130,15 @@ function expiredSession() {
     uiText(
       'ストレージの認証が切れました。もう一度接続してください。',
       'Session expired. Reconnect to storage.',
+    ),
+  );
+}
+
+function ongoingChanges() {
+  return new UserError(
+    uiText(
+      '同期中に変更が続いています。少し待って再同期してください。',
+      'Changes are still being made. Wait a moment and sync again.',
     ),
   );
 }
@@ -703,17 +713,17 @@ class SyncOwner {
 
   // 同期の全体の流れ。カードと本文の両方が揃ってから最終同期日時を更新する。
   private async runSync() {
-    this.alive();
     this.show('syncing');
-    await this.refreshCredentials();
-
-    const posts = await this.reconcilePosts();
-
-    // 記事本文は、カードの更新や削除が両端で一致してから同期する。
-    await this.syncArticleBodies(posts);
-    this.checkTransfer();
-
-    await this.saveSyncResult();
+    // 本文の転送中にカードが編集されたときも、今回の同期内で照合し直す。
+    for (let attempt = 0; attempt < MAX_MERGE_ATTEMPTS; attempt++) {
+      this.alive();
+      await this.refreshCredentials();
+      const posts = await this.reconcilePosts();
+      await this.syncArticleBodies(posts);
+      this.checkTransfer();
+      if (await this.saveSyncResult()) return;
+    }
+    throw ongoingChanges();
   }
 
   private async reconcilePosts(): Promise<Favorite[]> {
@@ -757,12 +767,7 @@ class SyncOwner {
       if (current.every((post) => samePost(remote.get(post.id), post))) return current;
     }
 
-    throw new UserError(
-      uiText(
-        '別の端末で変更が続いています。少し待って再同期してください。',
-        'Another device is still updating. Wait a moment and sync again.',
-      ),
-    );
+    throw ongoingChanges();
   }
 
   private async verifyPendingPosts(pending: Favorite[], remote: Map<string, Favorite>) {
@@ -896,17 +901,19 @@ class SyncOwner {
       await this.saveCredentials(next);
     }
 
-    // 未確定のメモが残るときは、すべて同期できた日時を進めない。
-    if (this.memoConflicts.size) return this.showConflicts();
-
     // 空き容量不足で記録できなかった場合は、画面にも前回の成功日時を残す。
     const completedAt = new Date().toISOString();
-    await setMeta(LAST_SYNC_KEY, completedAt);
+    if (!(await commitSyncResult(completedAt, this.memoConflicts))) return false;
+    if (this.memoConflicts.size) {
+      this.showConflicts();
+      return true;
+    }
     this.lastSynced = completedAt;
     this.show(
       'connected',
       uiText('管理画面を開いている間に同期します。', 'Sync runs while this library is open.'),
     );
+    return true;
   }
 
   // 連続した編集は最後の変更から少し待って、まとめて送る。

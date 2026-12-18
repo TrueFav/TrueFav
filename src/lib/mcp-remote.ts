@@ -198,7 +198,16 @@ async function publishParts(entry: RemotePublisher, result: PreparedSplit) {
   for (const { slot, text, hash } of files) {
     hashes[slot] = hash;
     if (skip.has(slot) && hash === reusableParts?.[slot]) continue;
-    await command(entry, 'split-part/' + slot, text, proof);
+    // 応答を受け取れなかった番号だけを、同じ転送コードで1回再試行する。
+    // HTTPエラー・容量不足・時間切れや、開始・確定の操作は自動再送しない。
+    const sendPart = () => command(entry, 'split-part/' + slot, text, proof);
+    try {
+      await sendPart();
+    } catch (error) {
+      if (!(error instanceof TypeError)) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      await sendPart();
+    }
   }
   await command(entry, 'split-finish', '{}', proof);
   if (reusableParts) entry.reusableParts = hashes;

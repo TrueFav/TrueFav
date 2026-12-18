@@ -112,25 +112,18 @@ const socialDescriptions: Record<CaptureService, string> = {
 const demoSites = new Map<string, boolean>();
 const demoActions = new Map<string, SocialAction[]>();
 
-// 共有データは配信元へ送らないよう、URLの # 以降へエンコードして付ける。
-function shortcutAddress(withText: boolean) {
-  const prefix = shortcutPrefix(location.href, withText);
+// リンクだけでも文章付きでも同じ手順で受け取る。現在のページのクエリや共有内容はコピーしない。
+function shortcutAddress() {
+  const prefix = shortcutPrefix(location.href, true);
   const address = el('input', 'text-input');
   address.readOnly = true;
   address.value = prefix;
-  address.setAttribute(
-    'aria-label',
-    withText
-      ? uiText('文章を受け取るショートカット用のURL', 'Shortcut URL for shared text')
-      : uiText('ショートカット用のURL', 'Shortcut URL'),
-  );
+  address.setAttribute('aria-label', uiText('ショートカット用のURL', 'Shortcut URL'));
   address.addEventListener('focus', () => address.select());
 
   const copy = button(
-    withText
-      ? uiText('文章付きのURLをコピー', 'Copy URL for shared text')
-      : uiText('URLをコピー', 'Copy URL'),
-    'button secondary small',
+    uiText('設定用URLをコピー', 'Copy setup URL'),
+    'button primary small',
     async () => {
       try {
         await navigator.clipboard.writeText(prefix);
@@ -141,8 +134,9 @@ function shortcutAddress(withText: boolean) {
         toast(uiText('選択したURLをコピーしてください', 'Copy the selected URL'));
       }
     },
+    'link',
   );
-  return [address, copy];
+  return { address, copy };
 }
 
 export function webSharing(panel: HTMLElement) {
@@ -188,7 +182,33 @@ export function webSharing(panel: HTMLElement) {
     android.append(install);
   }
 
-  const ios = el('section', 'sharing-guide');
+  // iPadのデスクトップ表示も考慮する。判別できない環境にも手動の作成手順は表示する。
+  const appleMobile =
+    /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const ios = el('section', 'sharing-guide shortcut-guide');
+  const { address, copy } = shortcutAddress();
+  const controls = el('div', 'shortcut-actions');
+  controls.append(copy);
+  if (appleMobile && !isDemo) {
+    const create = el('a', 'button secondary small', uiText('新規作成を開く', 'Open shortcut editor'));
+    create.href = 'shortcuts://create-shortcut';
+    controls.append(create);
+  }
+
+  ios.append(
+    el('h4', '', uiText('iPhone・iPad', 'iPhone and iPad')),
+    el(
+      'p',
+      '',
+      uiText(
+        'リンクだけでも、リンク1件を含む文章でも、同じショートカットで保存できます。まず設定用URLをコピーします。',
+        'One shortcut handles links and text with a single link. Copy the setup URL first.',
+      ),
+    ),
+    address,
+    controls,
+  );
   const steps = el('ol');
   for (const step of [
     uiText(
@@ -196,12 +216,12 @@ export function webSharing(panel: HTMLElement) {
       'In Shortcuts, create “Save to TrueFav”. Turn on Show in Share Sheet in Details and accept URLs and text.',
     ),
     uiText(
-      '「入力からURLを取得」で共有したリンクを取り出し、最初の1件を「URLエンコード」に渡します。',
-      'Use Get URLs from Input, select the first URL and pass it to URL Encode.',
+      '「URLエンコード」で「ショートカットの入力」全体を1回だけ変換します。',
+      'Use URL Encode once on the entire Shortcut Input.',
     ),
     uiText(
-      '「テキスト」に下の文字列を貼り、直後にエンコードした結果を変数として挿入します。',
-      'In a Text action, paste the prefix below and insert the encoded URL immediately after it.',
+      '「テキスト」に設定用URLを貼り、空白や改行を入れずに「URLエンコード」の結果を変数として追加します。',
+      'Paste the setup URL into Text. Insert the URL Encode result as a variable right after it, with no spaces or line breaks.',
     ),
     uiText(
       '「URLを開く」にそのテキストを渡します。以降は共有メニューの「TrueFavに保存」から開けます。',
@@ -210,33 +230,41 @@ export function webSharing(panel: HTMLElement) {
   ])
     steps.append(el('li', '', step));
 
-  const withText = el('details');
-  withText.append(
-    el('summary', '', uiText('リンクと一緒に文章も受け取る', 'Include text with a shared link')),
-    el(
+  const test = el('div', 'shortcut-test');
+  const manual = uiText(
+    'ブラウザで開いたページの共有メニューから「TrueFavに保存」を選び、URLが表示されたらキャンセルしてください。',
+    'In your browser, share a page to Save to TrueFav. Check that the URL appears, then cancel.',
+  );
+  if (appleMobile && !isDemo && typeof navigator.share === 'function') {
+    // 開いている画面のURLやカードではなく、公開の使い方ガイドだけを本人の操作で渡す。
+    const hint = el(
       'p',
       '',
       uiText(
-        '手順2で「入力からURLを取得」を省き、リンクを1件含む文章全体を「URLエンコード」に渡します。手順3では下のURLを使います。',
-        'In step 2, skip Get URLs from Input and pass the full text with one link to URL Encode. In step 3, use the URL below.',
+        '使い方ガイドのURLで試せます。共有先で「TrueFavに保存」を選び、URLが表示されたらキャンセルしてください。',
+        'Try sharing the guide URL to Save to TrueFav. Check that the URL appears, then cancel.',
       ),
-    ),
-    ...shortcutAddress(true),
-    el(
-      'p',
-      'field-hint',
-      uiText(
-        '共有元がリンクだけを送る場合は、文章は入りません。保存前に不要な文章を削除できます。',
-        'If the app only sends a link, no text is included. You can remove unwanted text before saving.',
-      ),
-    ),
-  );
+    );
+    hint.setAttribute('role', 'status');
+    const share = button(
+      uiText('共有メニューで試す', 'Test in Share Sheet'),
+      'button secondary small',
+      async () => {
+        try {
+          await navigator.share({ url: 'https://truefav.github.io/guide/#mobile' });
+        } catch (error) {
+          if (error instanceof DOMException && error.name === 'AbortError') return;
+          hint.textContent = manual;
+          share.remove();
+        }
+      },
+    );
+    test.append(hint, share);
+  } else test.append(el('p', '', manual));
 
   ios.append(
-    el('h4', '', uiText('iPhone・iPad', 'iPhone and iPad')),
     steps,
-    ...shortcutAddress(false),
-    withText,
+    test,
     el(
       'p',
       'field-hint',
@@ -247,7 +275,8 @@ export function webSharing(panel: HTMLElement) {
     ),
   );
 
-  panel.append(android, ios);
+  if (appleMobile) panel.append(ios, android);
+  else panel.append(android, ios);
   if (articles.capture)
     panel.append(
       el(

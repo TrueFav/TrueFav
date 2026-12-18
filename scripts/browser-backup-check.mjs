@@ -30,7 +30,7 @@ try {
   page.on('pageerror', (err) => errors.push(err.message));
   let confirmations = 0;
   page.on('dialog', async (dialog) => {
-    if (dialog.type() !== 'confirm') {
+    if (dialog.type() !== 'confirm' || !dialog.message().includes('同期とAI共有')) {
       errors.push(dialog.message());
       return dialog.dismiss();
     }

@@ -173,15 +173,26 @@
 .sharing-guide .field-hint {
   margin-top: 12px;
 }
-.sharing-guide details {
+.shortcut-guide .shortcut-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 2px 0 16px;
+}
+.shortcut-guide .shortcut-actions .button {
+  min-height: 44px;
+  margin: 0;
+  text-decoration: none;
+  text-align: center;
+  white-space: normal;
+}
+.shortcut-guide .shortcut-test {
   margin-top: 14px;
+  padding-top: 12px;
   border-top: 1px solid var(--line);
 }
-.sharing-guide summary {
-  padding-block: 10px;
-  cursor: pointer;
-  color: #825637;
-  font-weight: 600;
+.shortcut-guide .shortcut-test button {
+  margin-top: 8px;
 }
 .sharing-guide button {
   max-width: 100%;

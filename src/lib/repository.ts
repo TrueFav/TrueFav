@@ -205,6 +205,16 @@ export async function listLibraryPosts() {
   return (await listLibraryRecords()).filter((p) => !p.deletedAt && !p.trashedAt);
 }
 
+// 引き継ぎの案内では件数だけ必要。画像やカード一覧を保持せずに数える。
+export async function countLibraryPosts() {
+  const store = (await db()).transaction('posts').objectStore('posts');
+  let count = 0;
+  await scanRecords(store, (post) => {
+    if (!post.deletedAt && !post.trashedAt) count++;
+  });
+  return count;
+}
+
 // URL はカードの識別専用。ファイル名、パス、読み取り権限を埋め込まない。
 const localFileUrl = 'https://files.truefav.invalid/';
 
@@ -1280,7 +1290,8 @@ export async function saveNote(input: NoteInput, current?: Bookmark): Promise<Bo
   }
 
   await commitWrites(tx, () => saveLocalChange(tx, saved, old && memoBase(old)));
-  notify();
+  // この画面では、いま保存したメモを直接反映できる。別タブは従来どおり読み直す。
+  notify(new Map([[saved.id, { previous: old?.updatedAt ?? null, item: libraryRow(saved) }]]));
   return saved;
 }
 
@@ -1961,6 +1972,31 @@ export async function markAllPending(): Promise<void> {
       if (!existing.has(id)) pending.put({ id, updatedAt });
     });
   });
+}
+
+export const LAST_SYNC_KEY = 'truefav:last-sync';
+
+// 本文を転送している間も、別のタブや拡張の右クリックからカードを編集できる。
+// 送信待ちの確認と完了日時の記録を同じトランザクションにし、途中の編集を取りこぼさない。
+export async function commitSyncResult(
+  completedAt: string,
+  conflicts: ReadonlyMap<string, PendingMemoConflict>,
+): Promise<boolean> {
+  const tx = (await db()).transaction(['pending', 'meta'], 'readwrite');
+  const pending = tx.objectStore('pending');
+  let ready = false;
+  await commitWrites(tx, async () => {
+    if ((await request(pending.count())) !== conflicts.size) return;
+    if (conflicts.size) {
+      // 表示予定の競合だけが残る場合は再送せず、前回の完了日時を維持する。
+      const edits = await request<PendingChange[]>(pending.getAll());
+      ready = edits.every(({ id, updatedAt }) => conflicts.get(id)?.localUpdatedAt === updatedAt);
+      return;
+    }
+    tx.objectStore('meta').put(completedAt, LAST_SYNC_KEY);
+    ready = true;
+  });
+  return ready;
 }
 
 export async function getMeta<T>(key: string): Promise<T | undefined> {

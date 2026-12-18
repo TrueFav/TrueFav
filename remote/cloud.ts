@@ -3,15 +3,17 @@ import { checkSharingSize, maxParts, splitDigest } from '../src/lib/mcp-split';
 
 export type Provider = 'google' | 'dropbox';
 export class CloudStorageFull extends Error {}
+class LostResponse extends Error {}
 export type CloudConfig = { clientId: string; clientSecret: string; redirectUri: string };
 type PartFile = { owner: string; revision?: string };
+type Reserve = (owner: string) => Promise<void>;
 export type CloudStore = {
   read(owner?: string | null): Promise<string | null>;
-  write(text: string, owner?: string | null): Promise<string>;
+  write(text: string, owner?: string | null, reserve?: Reserve): Promise<string>;
   clear(owner?: string | null): Promise<void>;
   readPart(part: number, owner: string): Promise<string>;
   readParts(owners: Record<number, string>, slots: number[]): Promise<Map<number, string>>;
-  writePart(part: number, text: string, owner?: string): Promise<PartFile>;
+  writePart(part: number, text: string, owner?: string, reserve?: Reserve): Promise<PartFile>;
   inspectParts(parts: number[]): Promise<Map<number, PartFile>>;
   clearPart(part: number, owner: string): Promise<void>;
   clearParts(owners: Record<number, string>, slots: number[]): Promise<void>;
@@ -41,19 +43,20 @@ function check(value: unknown): asserts value {
 
 // URLや応答にコードやトークンが含まれることがある。転送せず、エラーにも含めない。
 async function send(url: string, init: RequestInit) {
+  let response: Response;
   try {
     // Workers の古い互換日でも有効な manual を指定し、転送先に認証情報を渡さない。
-    const response = await fetch(url, {
+    response = await fetch(url, {
       ...init,
       redirect: 'manual',
       cache: 'no-store',
       signal: AbortSignal.timeout(20000),
     });
-    check(response.status < 300 || response.status >= 400);
-    return response;
   } catch {
-    throw new Error('Cloud network error');
+    throw new LostResponse('Cloud network error');
   }
+  if (response.status >= 300 && response.status < 400) throw new Error('Cloud network error');
+  return response;
 }
 
 // 複数の索引を並行して読むときは、同じ上限から受信したバイト数を引く。
@@ -89,6 +92,17 @@ function decode(text: string) {
 
 async function json(response: Response) {
   return decode(await readText(response, 1024 * 1024));
+}
+
+// 書き込み結果が不明な場合だけ、読み取りによる再照合を許す。権限や競合エラーは対象外。
+async function savedMetadata(response: Response) {
+  if (response.status >= 500) throw new LostResponse();
+  check(response.ok);
+  try {
+    return await json(response);
+  } catch {
+    throw new LostResponse();
+  }
 }
 
 export function authorizeUrl(provider: Provider, config: CloudConfig, state: string, challenge: string) {
@@ -139,7 +153,14 @@ export function exchangeCode(provider: Provider, config: CloudConfig, code: stri
   });
 }
 
-type Entry = { name: string; id: string; rev?: string; parent?: string; mimeType?: string };
+type Entry = {
+  name: string;
+  id: string;
+  rev?: string;
+  parent?: string;
+  mimeType?: string;
+  contentHash?: string;
+};
 type Directory = {
   list(name?: string | string[]): Promise<Entry[]>;
   read(file: Entry, limit: ReadLimit): Promise<string>;
@@ -150,6 +171,17 @@ type Directory = {
 function only(files: Entry[]) {
   check(files.length <= 1);
   return files[0] as Entry | undefined;
+}
+
+// 検索結果への反映が遅れることがある。欠落時だけ読み直し、重複や検証エラーは通さない。
+async function retryMissing(find: () => Promise<Entry | undefined>) {
+  let file = await find();
+  for (const delay of [150, 450]) {
+    if (file) break;
+    await new Promise((resolve) => setTimeout(resolve, delay));
+    file = await find();
+  }
+  return file;
 }
 
 function requestId(name: string) {
@@ -225,12 +257,7 @@ function driveStorage(authorization: string, folderName: string): Directory {
   // 作成直後に一覧が空のときだけ、同じ検索を短時間待って再試行する。
   // 作成は再送しない。重複・別ID・検証エラーは再試行せず拒否する。
   async function confirmCreated(parent: string, created: Entry) {
-    let found = only(await find(parent, created.name));
-    for (const delay of [150, 450]) {
-      if (found) break;
-      await new Promise((resolve) => setTimeout(resolve, delay));
-      found = only(await find(parent, created.name));
-    }
+    const found = await retryMissing(async () => only(await find(parent, created.name)));
     check(found?.id === created.id);
   }
 
@@ -258,7 +285,7 @@ function driveStorage(authorization: string, folderName: string): Directory {
       let item;
       if (existing) {
         check(existing.parent === parent.id);
-        item = await json(
+        item = await savedMetadata(
           await send(upload + '/' + existing.id + '?uploadType=media&fields=' + fields, {
             method: 'PATCH',
             headers: { authorization, 'Content-Type': existing.mimeType ?? dataType },
@@ -281,7 +308,7 @@ function driveStorage(authorization: string, folderName: string): Directory {
           '--' + boundary + '--',
           '',
         ].join('\r\n');
-        item = await json(
+        item = await savedMetadata(
           await send(upload + '?uploadType=multipart&fields=' + fields, {
             method: 'POST',
             headers: { authorization, 'Content-Type': 'multipart/related; boundary=' + boundary },
@@ -332,7 +359,7 @@ function dropboxStorage(authorization: string, folderName: string): Directory {
         typeof file.rev === 'string' &&
         /^[a-f0-9]+$/.test(file.rev),
     );
-    return { name, id: file.id, rev: file.rev };
+    return { name, id: file.id, rev: file.rev, contentHash: file.content_hash };
   }
   async function folder(create: boolean) {
     let item = await metadata(root);
@@ -418,7 +445,7 @@ function dropboxStorage(authorization: string, folderName: string): Directory {
         check((await this.read(current, maxBytes)) === text);
         return current;
       }
-      const item = await json(response);
+      const item = await savedMetadata(response);
       const result = verify(item, name);
       if (existing) check(result.id === existing.id);
       return result;
@@ -462,6 +489,54 @@ export async function openCloud(
     return { owner: await splitDigest(file.id), revision: file.rev };
   }
 
+  // POSTの再実行は同名ファイルを増やし得る。応答喪失時だけ一覧から同じ内容を探し直す。
+  // 新規作成時はその場で生成した印、更新時は確定済みのIDと送信本文の両方を照合する。
+  async function saveChecked(name: string, text: string, prior?: Entry) {
+    try {
+      return await directory.save(name, text, prior);
+    } catch (error) {
+      if (!(error instanceof LostResponse)) throw error;
+      let checksum: string;
+      if (provider === 'google') {
+        checksum = 'sha256:' + (await splitDigest(text));
+      } else {
+        // 全ファイルが4 MiB以下なのでDropboxのcontent_hashは1ブロック分。
+        const bytes = encoder.encode(text);
+        check(bytes.length > 0 && bytes.length <= maxBytes);
+        const block = await crypto.subtle.digest('SHA-256', bytes);
+        const hash = await crypto.subtle.digest('SHA-256', block);
+        checksum = Array.from(new Uint8Array(hash), (b) => b.toString(16).padStart(2, '0')).join('');
+      }
+      const current = await retryMissing(async () => {
+        const file = await existing(name);
+        if (!file) return;
+        check(!prior || file.id === prior.id);
+        if ((provider === 'google' ? file.rev : file.contentHash) === checksum) return file;
+        // 更新前の版が返ったときだけ再照合。別の版や新規作成の不一致は即座に拒否する。
+        check(prior && prior.rev && file.rev === prior.rev);
+      });
+      check(current);
+      return current;
+    }
+  }
+
+  async function save(name: string, text: string, owner?: string | null, reserve?: Reserve) {
+    const find = () => owned(name, owner);
+    let prior = reserve && owner ? await retryMissing(find) : await find();
+    if (!reserve) return directory.save(name, text, prior);
+    if (!prior) {
+      // 初回は本文を含まない小さな印だけを保存。IDの記録前に中断してもカードは残さない。
+      prior = await saveChecked(name, JSON.stringify({ reservation: crypto.randomUUID() }));
+      try {
+        await reserve(await splitDigest(prior.id));
+      } catch (error) {
+        await directory.remove(prior).catch(() => {});
+        throw error;
+      }
+    }
+    return saveChecked(name, text, prior);
+  }
+
   // 詳細と索引の候補をまとめて列挙する。重複した番号・同名ファイル・IDの重複は拒否する。
   async function partEntries(slots: number[], clearing?: Record<number, string>) {
     check(slots.length <= maxParts * 2 && new Set(slots).size === slots.length);
@@ -487,9 +562,9 @@ export async function openCloud(
       const file = await owned(snapshot, owner);
       return file ? directory.read(file, maxBytes) : null;
     },
-    async write(text, owner) {
+    async write(text, owner, reserve) {
       checkSharingSize(text);
-      const file = await directory.save(snapshot, text, await owned(snapshot, owner));
+      const file = await save(snapshot, text, owner, reserve);
       return splitDigest(file.id);
     },
     async clear(owner) {
@@ -516,10 +591,10 @@ export async function openCloud(
       }
       return result;
     },
-    async writePart(part, text, owner) {
+    async writePart(part, text, owner, reserve) {
       checkSharingSize(text);
       const name = partName(part);
-      const file = await directory.save(name, text, await owned(name, owner ?? ''));
+      const file = await save(name, text, owner ?? '', reserve);
       // 作成応答でチェックサムが省略されても、後の一覧と同じ形式で照合できるようにする。
       if (provider === 'google') {
         const expected = 'sha256:' + (await splitDigest(text));

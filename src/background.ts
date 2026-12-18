@@ -5,6 +5,7 @@ import { UserError, userErrorMessage } from './lib/user-error';
 import { articles } from './integrations/articles';
 import { hasCaptureAdapter } from './integrations/available';
 import { webext } from './lib/extension';
+import { registerLibraryLauncher } from './lib/extension-launcher';
 import { languageKey, setLanguage, uiText } from './lib/i18n';
 import {
   commitReview,
@@ -597,16 +598,7 @@ webext().tabs.onRemoved.addListener((id) => {
   revisits.delete(id);
 });
 
-// 管理画面を開いている場合は、そのタブとウィンドウを前面に出す。
-webext().action.onClicked.addListener(async () => {
-  const url = webext().runtime.getURL('index.html');
-  const tabs = await webext().tabs.query({});
-  const tab = tabs.find((t) => t.url?.split('?')[0] === url);
-  if (tab?.id != null) {
-    await webext().tabs.update(tab.id, { active: true });
-    if (tab.windowId != null) await webext().windows.update(tab.windowId, { focused: true });
-  } else await webext().tabs.create({ url });
-});
+registerLibraryLauncher(webext());
 
 // コンテンツスクリプトからの要求を受け取る。送信元はブラウザが渡す情報から判定する。
 interface CaptureContext {

@@ -406,6 +406,30 @@ test(
         assert.equal(await getMeta('truefav:last-sync'), status.lastSynced);
       });
 
+      await context.test('本文照合中に編集が続く場合は再試行を打ち切り、最新の編集を保留する', async (t) => {
+        const previous = status.lastSynced;
+        const serve = globalThis.fetch;
+        const id = '9602';
+        let edits = 0;
+        const intercepted = t.mock.method(globalThis, 'fetch', async (...args: Parameters<typeof fetch>) => {
+          if (new URL(String(args[0])).pathname === '/alice/truefav/articles/') {
+            assert.ok(edits < 4);
+            await updateMemo(id, '追記' + ++edits);
+          }
+          return serve(...args);
+        });
+        await assert.rejects(syncNow(), /変更が続いています/);
+        intercepted.mock.restore();
+        assert.equal(edits, 3);
+        assert.equal(status.lastSynced, previous);
+        assert.equal(await getMeta('truefav:last-sync'), previous);
+        assert.equal((await listPending()).find((row) => row.id === id)?.memo, '追記3');
+
+        await syncNow();
+        assert.equal((files.get('truefav/posts/9602.json')!.value as { memo: string }).memo, '追記3');
+        assert.deepEqual(await listPending(), []);
+      });
+
       await context.test('送信の確認中に再編集したカードは最新版の送信確認まで同期待ちに残す', async () => {
         const id = '9602';
         const file = `truefav/posts/${id}.json`;

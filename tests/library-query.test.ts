@@ -2,7 +2,14 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import 'fake-indexeddb/auto';
 import { applyLocalEdits, type LocalEdits } from '../src/lib/library-edits';
-import { subscribe, updateMemo, updateTags, saveBookmark, removePosts } from '../src/lib/repository';
+import {
+  subscribe,
+  updateMemo,
+  updateTags,
+  saveBookmark,
+  saveNote,
+  removePosts,
+} from '../src/lib/repository';
 import { relatedItems } from '../src/lib/bookmark';
 import { unorganized } from '../src/lib/domain-tags';
 import { createLibraryQuery, filterPosts, summarizeTags } from '../src/lib/query';
@@ -129,6 +136,26 @@ test('更新日時やIDの異なる変更、削除済み・見つからないカ
   assert.equal(applyLocalEdits(items, new Map([[page.id, { previous: savedAt, item: other }]])), undefined);
   changes.set('missing', { previous: savedAt, item: updated });
   assert.equal(applyLocalEdits(items, changes), undefined);
+});
+
+test('新規メモの確定を保存画面だけに通知し、重複や版のずれがあれば一覧を読み直す', async (t) => {
+  const notifications: (LocalEdits | undefined)[] = [];
+  const unsubscribe = subscribe((changes) => notifications.push(changes));
+  t.after(unsubscribe);
+  const note = await saveNote({ memo: '試験メモ' });
+  t.after(() => removePosts([note.id]));
+  const before = [page, { ...other, id: 'zzzz' }];
+  const inserted = applyLocalEdits(before, notifications[0]!)!;
+  assert.deepEqual(inserted, [before[0], note, before[1]]);
+  assert.equal(before.length, 2);
+  assert.deepEqual(applyLocalEdits([], notifications[0]!), [note]);
+  assert.equal(applyLocalEdits(inserted, notifications[0]!), undefined);
+  const edited = await saveNote({ memo: '追記' }, note);
+  assert.equal(notifications.length, 2);
+  const updated = applyLocalEdits(inserted, notifications[1]!)!;
+  assert.deepEqual(updated[1], edited);
+  assert.equal(applyLocalEdits(updated, notifications[1]!), undefined);
+  assert.equal(applyLocalEdits(before, notifications[1]!), undefined);
 });
 
 test('タグとメモは保存後の版を一度だけ通知し、別の変更や対象不足なら読み直す', async (t) => {

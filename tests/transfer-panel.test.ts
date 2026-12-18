@@ -110,11 +110,15 @@ test('保存先を選んだ後の書き込み中断はキャンセルとして�
 test('5言語で取り込みエラーは選択欄の下にだけ残り、本文を表示せず同じ名前のファイルで再試行できる', async (t) => {
   const { open, finish, refresh } = await setup(t);
   const messages = new Set<string>();
+  const sharingNotices = new Set<string>();
   for (const lang of Object.keys(languages)) {
     setLanguage(lang);
     const { input, read, write, choose } = open();
     const name = 'backup.json';
-    assert.equal(input.getAttribute('aria-describedby'), read.id);
+    const notice = input.ownerDocument.querySelector('#transfer-sharing-notice')!;
+    assert.equal(input.getAttribute('aria-describedby'), notice.id + ' ' + read.id);
+    assert.ok(notice.textContent?.trim());
+    sharingNotices.add(notice.textContent);
     assert.equal(read.getAttribute('aria-atomic'), 'true');
     choose(new File(['PRIVATE-TEXT'], name));
     assert.equal(input.disabled, true);
@@ -133,6 +137,7 @@ test('5言語で取り込みエラーは選択欄の下にだけ残り、本文�
     assert.doesNotMatch(read.textContent!, /\{0\}/);
   }
   assert.equal(messages.size, 5);
+  assert.equal(sharingNotices.size, 5);
   assert.equal(refresh.mock.callCount(), 5);
 });
 

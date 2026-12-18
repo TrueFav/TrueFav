@@ -42,6 +42,17 @@ test('iOS shortcut and Android URL/text shares preserve query and fragment witho
   assert.equal(sharedDraft('#access_token=secret'), undefined);
 });
 
+test('iPhoneは1つの設定用URLでリンク単体と文章付きの両方を受け取り、複数リンクを選び直せる', () => {
+  const prefix = shortcutPrefix(root + 'index.html?secret=private#phone-setup', true);
+  assert.equal(prefix, root + 'index.html#share=&text=');
+  const receive = (input: string) => sharedDraft(new URL(prefix + encodeURIComponent(input)).hash);
+  assert.deepEqual(receive(link), { url: link, title: '', text: '' });
+  const text = '場所 A+B & 行き方 #週末';
+  assert.deepEqual(receive(text + '\n' + link), { url: link, title: '', text });
+  for (const bad of ['本文のみ', 'file:///tmp/note', link + '\nhttps://another.example/'])
+    assert.throws(() => receive(bad));
+});
+
 test('共有文と貼り付けでは単独のURLを抽出し、句読点とURL内の括弧を区別する', () => {
   const android = (text: string, share = '', title = '') =>
     sharedDraft('#' + new URLSearchParams({ share, text, title }));

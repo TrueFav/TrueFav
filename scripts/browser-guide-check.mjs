@@ -168,6 +168,78 @@ async function checkSidebar(page, mobile) {
   }
 }
 
+// Shortcuts自体は実行しない。共有する値、シートを閉じた場合と利用できない場合を模擬する。
+async function checkPhoneSetup(browser, width) {
+  const context = await browser.newContext({
+    viewport: viewport(width),
+    locale: 'ja-JP',
+    isMobile: true,
+    hasTouch: true,
+    offline: true,
+    serviceWorkers: 'block',
+  });
+  context.setDefaultTimeout(8000);
+  context.on('weberror', (error) => errors.push(error.error().message));
+  await context.route('**/*', serve);
+  await context.addInitScript((ipad) => {
+    if (ipad) Object.defineProperty(navigator, 'platform', { value: 'MacIntel' });
+    else Object.defineProperty(navigator, 'userAgent', { value: 'Mozilla/5.0 (iPhone)' });
+    Object.defineProperty(navigator, 'maxTouchPoints', { value: 5 });
+    window.shares = [];
+    Object.defineProperty(navigator, 'share', {
+      value: async (data) => {
+        window.shares.push(data);
+        throw new DOMException('', window.shares.length === 1 ? 'AbortError' : 'NotAllowedError');
+      },
+    });
+    Object.defineProperty(navigator, 'clipboard', {
+      value: {
+        writeText: async () => {
+          throw new DOMException('', 'NotAllowedError');
+        },
+      },
+    });
+  }, width > 600);
+  const page = await context.newPage();
+  await page.goto(guide + '#mobile');
+  await page.locator('#iphone summary').click();
+  await page.locator('#iphone a[href="../index.html#phone-setup"]').click();
+  const ios = page.locator('dialog[open] .shortcut-guide');
+  await ios.waitFor();
+  assert.equal(page.url(), base + 'index.html');
+  assert.ok(
+    await page
+      .locator('.sharing-guide')
+      .first()
+      .evaluate((el) => el.matches('.shortcut-guide')),
+  );
+  assert.equal(await ios.locator('a').getAttribute('href'), 'shortcuts://create-shortcut');
+  assert.equal(await ios.locator('input').inputValue(), base + 'index.html#share=&text=');
+  assert.ok(await ios.evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
+  await capture(page, 'iphone', width);
+  await ios.getByRole('button', { name: '設定用URLをコピー' }).click();
+  assert.ok(
+    await ios
+      .locator('input')
+      .evaluate((el) => el.selectionStart === 0 && el.selectionEnd === el.value.length),
+  );
+  const test = ios.getByRole('button', { name: '共有メニューで試す' });
+  assert.deepEqual(await page.evaluate(() => window.shares), []);
+  await test.click();
+  assert.deepEqual(await page.evaluate(() => window.shares), [
+    { url: 'https://truefav.github.io/guide/#mobile' },
+  ]);
+  assert.ok(await test.isVisible());
+  await test.click();
+  await test.waitFor({ state: 'detached' });
+  assert.match(await ios.locator('.shortcut-test').innerText(), /ブラウザで開いたページ/);
+  await page.reload();
+  await page.locator('.empty-state').waitFor();
+  assert.equal(await page.locator('dialog[open]').count(), 0);
+  await context.close();
+  assert.deepEqual(errors, []);
+}
+
 async function checkApp(browser, width) {
   const mobile = width === 390;
   const context = await browser.newContext({
@@ -265,6 +337,8 @@ const browser = await chromium.launch({
   args: ['--disable-background-networking', '--host-resolver-rules=MAP * ~NOTFOUND'],
 });
 try {
+  for (const width of [320, 390, 768]) await checkPhoneSetup(browser, width);
+  console.log('PASS: phone shortcut setup, manual copy, share cancellation and fallback at 320/390/768px.');
   for (const width of [1280, 390]) await checkApp(browser, width);
   console.log(
     `PASS: guide links, mobile menu, first save, cloud and local MCP, ${sections.length} sections, images and layouts at 320–1440px.`,

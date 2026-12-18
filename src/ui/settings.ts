@@ -13,6 +13,7 @@ import { showAiSettings } from './settings-ai';
 import { socialSettings, switchRow, webSharing } from './social-panel';
 import { createStoragePanel } from './storage-panel';
 import { handoffButton } from './web-handoff';
+import { launcherSettings } from './library-launcher';
 import type { CloudProvider } from '../lib/cloud-auth';
 import { backupControls } from './transfer-panel';
 
@@ -130,6 +131,7 @@ export function showSettings(view: LibraryView, tab: SettingsTab, suggested?: Cl
 
   function showGeneral() {
     panel.append(languageSelector());
+    launcherSettings(panel);
     if (!isDemo) panel.append(sampleLink());
 
     panel.append(

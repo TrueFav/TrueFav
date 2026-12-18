@@ -70,9 +70,17 @@ try {
   await page.reload();
   await page.locator('.empty-state').waitFor();
   await openData();
-  page.once('dialog', (dialog) => dialog.accept());
+  const sharing = await page.locator('#transfer-sharing-notice').innerText();
+  assert.match(sharing, /同期とAI共有/);
+  let approval;
+  page.once('dialog', (dialog) => {
+    approval = dialog.message();
+    return dialog.accept();
+  });
   await page.locator('.recovery-point').getByText('復元', { exact: true }).click();
   await card.getByText(memo).waitFor();
+  assert.match(approval, /カード1件、記事本文0件/);
+  assert.ok(approval.includes(sharing));
   await page.keyboard.press('Escape');
   await page.locator('.settings-button').click();
   await page.locator('#truefav-language').selectOption('en');

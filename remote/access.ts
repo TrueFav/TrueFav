@@ -244,9 +244,24 @@ function fileStamp(owner: string, revision: string) {
 
 // 開始時と確定直前の両方で、同じ専用ファイルか、クラウド上の版が変わっていないかを確認。
 // 版が取得できない場合や欠落時は再送する。差し替えられた別IDは上書きもしない。
-async function unchangedParts(store: CloudStore, row: Connection, candidates: number[], checks: PartChecks) {
+async function unchangedParts(
+  store: CloudStore,
+  row: Connection,
+  candidates: number[],
+  checks: PartChecks,
+  final = false,
+) {
   const refs = owners(row);
-  const files = await store.inspectParts(candidates);
+  let files = await store.inspectParts(candidates);
+  // 確定直前に新しいファイルがまだ見えない場合だけ、全件を再照合する。別IDなら待たない。
+  if (final) {
+    for (const delay of [150, 450]) {
+      if (files.size === candidates.length) break;
+      for (const [part, file] of files) requireValid(file.owner === refs[part], 409);
+      await new Promise((resolve) => setTimeout(resolve, delay));
+      files = await store.inspectParts(candidates);
+    }
+  }
   const unchanged: number[] = [];
   for (const part of candidates) {
     const file = files.get(part);
@@ -387,7 +402,18 @@ async function beginPublish(
   const mask = partMask(reuse);
   const checks: PartChecks = JSON.parse(previous.part_checks);
   const retained = JSON.stringify(Object.fromEntries(reuse.map((part) => [part, checks[part]])));
-  const owner = await store.write(body, row.snapshot_owner);
+  // 分割保存では目次の初回作成時にも、カードを送信する前にファイルIDだけを確定する。
+  const reserve = async (ref: string) => {
+    requireValid(
+      await env.DB.prepare(
+        'UPDATE connections SET snapshot_owner=? WHERE id=? AND upload=? AND active_until>? AND snapshot_owner IS ? RETURNING id',
+      )
+        .bind(ref, row.id, row.upload, Date.now(), row.snapshot_owner)
+        .first(),
+      409,
+    );
+  };
+  const owner = await store.write(body, row.snapshot_owner, split ? reserve : undefined);
   const digest = await hash(body);
   try {
     if (!split) return await commit(env, row, digest, 0, owner);
@@ -402,7 +428,7 @@ async function beginPublish(
     );
     return Response.json({ ok: true, upload, ...(allowReuse && { reuse }) });
   } catch (error) {
-    if (error instanceof Fault && row.snapshot_owner !== null && owner !== row.snapshot_owner)
+    if (!split && error instanceof Fault && row.snapshot_owner !== null && owner !== row.snapshot_owner)
       await store.clear(owner).catch(() => {});
     throw error;
   }
@@ -464,7 +490,7 @@ async function continuePublish(env: Env, row: Connection, request: Request, acti
       (part) => row.reuse_mask & (1 << part) || (index.version === 3 && checks[part]?.stamp),
     );
     if (parts.length) {
-      const unchanged = await unchangedParts(store, row, parts, checks);
+      const unchanged = await unchangedParts(store, row, parts, checks, true);
       requireValid(unchanged.length === parts.length, 409);
     }
     return commit(env, row, row.pending_digest, mask);
@@ -474,32 +500,48 @@ async function continuePublish(env: Env, row: Connection, request: Request, acti
   const part = Number(match[1]);
   requireValid(!(row.reuse_mask & (1 << part)), 409);
   await verifyUpload(store, row, index, part, body);
+  if (row.part_mask & (1 << part)) {
+    // 端末が応答を失った場合も内容とクラウド上の版を再検査し、二重に書き込まない。
+    const checks: PartChecks = JSON.parse(row.part_checks);
+    if (checks[part]?.stamp) {
+      requireValid((await unchangedParts(store, row, [part], checks, true)).length === 1, 409);
+      return Response.json({ ok: true });
+    }
+  }
   const previous = owners(row)[part];
-  const { owner: ref, revision } = await store.writePart(part, body, previous);
-  const check = revision ? { key: await partKey(index, part), stamp: await fileStamp(ref, revision) } : null;
   const path = '$."' + part + '"';
+  // IDを先に記録しておけば本文の転送が中断しても同じ接続で再送・削除できる。
+  // この段階では受信済みにしない。休止・解除・競合した古い送信も拒否する。
+  const { owner: ref, revision } = await store.writePart(part, body, previous, async (owner) => {
+    requireValid(
+      await env.DB.prepare(
+        `UPDATE connections SET part_owners=json_set(part_owners,?,?)
+         WHERE id=? AND upload=? AND pending_digest=? AND active_until>? AND json_extract(part_owners,?) IS ? RETURNING id`,
+      )
+        .bind(path, owner, row.id, row.upload, row.pending_digest, Date.now(), path, previous ?? null)
+        .first(),
+      409,
+    );
+  });
+  const check = revision ? { key: await partKey(index, part), stamp: await fileStamp(ref, revision) } : null;
   // 並列送信でも既存の番号と照合値を上書きしない。
   const accepted = await env.DB.prepare(
-    `UPDATE connections SET part_mask=part_mask|?,part_owners=json_set(part_owners,?,?),part_checks=json_set(part_checks,?,json(?))
-     WHERE id=? AND upload=? AND pending_digest=? AND active_until>? RETURNING id`,
+    `UPDATE connections SET part_mask=part_mask|?,part_checks=json_set(part_checks,?,json(?))
+     WHERE id=? AND upload=? AND pending_digest=? AND active_until>? AND json_extract(part_owners,?)=? RETURNING id`,
   )
     .bind(
       1 << part,
-      path,
-      ref,
       path,
       JSON.stringify(check),
       row.id,
       row.upload,
       row.pending_digest,
       Date.now(),
+      path,
+      ref,
     )
     .first();
-  if (!accepted) {
-    // 作成の途中で休止や解除が届いたときは、この送信で新しく作ったIDだけを片付ける。
-    if (ref !== previous) await store.clearPart(part, ref).catch(() => {});
-    throw new Fault(409);
-  }
+  requireValid(accepted, 409);
   return Response.json({ ok: true });
 }
 

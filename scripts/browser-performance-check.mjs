@@ -123,18 +123,19 @@ try {
       if (!cards()[0].textContent.includes('読書メモ 0')) throw new Error('並び順が不正です');
       return { n, open, cold, median, select, next, sort, warm };
     }, n);
-    if (n === sampleCounts.at(-1)) {
-      // 10万件時にタグを一つ変更し、直接の再表示と変更通知で全件を二重に読み出していないか調べる。
+    {
+      // タグを一つ変更し、直接の再表示と変更通知で全件を二重に読み出していないか調べる。
       await page.evaluate(() => {
         const read = IDBObjectStore.prototype.getAll;
         window.fullReads = 0;
         IDBObjectStore.prototype.getAll = function (...args) {
-          if (this.name === 'posts' && !args[0] && !args[1]) window.fullReads++;
+          // scanRecords は先頭のまとまりから読む。件数を制限した getAll も検出する。
+          if (this.name === 'posts' && !args[0]) window.fullReads++;
           return read.apply(this, args);
         };
       });
       await page.locator('.post-card .add-tag').first().click();
-      const tag = '確認済み';
+      const tag = '確認済み' + n;
       await page.getByLabel('追加するタグ名').fill(tag);
       const start = performance.now();
       await page.getByRole('button', { name: '保存する', exact: true }).click();
@@ -144,6 +145,27 @@ try {
       result.fullReads = await page.evaluate(() => window.fullReads);
       // 旧版の比較時も計測結果を残せるよう、通常版の既定パスだけで読み出し回数を検査する。
       if (!process.argv[2]) assert.equal(result.fullReads, 0);
+    }
+    // 最後に新規メモを追加。保存を押して一覧に現れるまでを測り、再起動後も確認する。
+    if (n === sampleCounts.at(-1)) {
+      await page.locator('.sort-wrap select').selectOption('saved-desc');
+      const memo = '新規メモの保存を確認';
+      const note = page.locator('.post-grid .note-card').filter({ hasText: memo });
+      await page.locator('.heading-actions .add-note').click();
+      await page.locator('#note-form textarea[name=memo]').fill(memo);
+      const start = performance.now();
+      await page.locator('dialog[open]').getByRole('button', { name: '保存する', exact: true }).click();
+      await note.waitFor();
+      result.save = Math.round(performance.now() - start);
+      await page.waitForTimeout(350);
+      result.afterSaveReads = await page.evaluate(() => window.fullReads);
+      if (!process.argv[2]) assert.equal(result.afterSaveReads, 0);
+      await page.reload();
+      await note.waitFor();
+      assert.equal(
+        (await page.locator('.result-label strong').textContent()).replace(/,/g, ''),
+        String(n + 1),
+      );
     }
     assert.deepEqual(errors, []);
     console.log(JSON.stringify(result));

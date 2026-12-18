@@ -1,6 +1,80 @@
 // 英語の画面文言をキーに、韓国語、簡体字、繁体字の順に訳文を並べる。
 // 利用者が保存したタイトル、メモ、タグは翻訳しない。
 export const translations: Readonly<Record<string, readonly [string, string, string]>> = {
+  'Could not remember your choice. Please choose again next time.': [
+    '선택 내용을 저장하지 못했습니다. 다음에 다시 선택해 주세요.',
+    '无法保存您的选择。请在下次打开时重新选择。',
+    '無法儲存您的選擇。請在下次開啟時重新選擇。',
+  ],
+  'Default library': ['기본 라이브러리', '默认收藏库', '預設收藏庫'],
+  'Keep using the web app': ['웹 앱 계속 사용', '继续使用网页版', '繼續使用網頁版'],
+  'The extension could not open. You are in the web app, which stores cards separately. Check that the extension is enabled to see its cards.':
+    [
+      '확장 프로그램을 열 수 없어 웹 앱을 표시합니다. 카드는 각각 따로 저장됩니다. 확장 프로그램에 저장한 카드를 보려면 확장 프로그램이 켜져 있는지 확인하세요.',
+      '无法打开扩展程序，已为您打开网页版。两者分别保存卡片。要查看扩展程序中的卡片，请确认扩展程序已启用。',
+      '無法開啟擴充功能，已為您開啟網頁版。兩者分別儲存卡片。若要查看擴充功能中的卡片，請確認已啟用擴充功能。',
+    ],
+  'Use the extension by default': [
+    '앞으로 확장 프로그램 사용',
+    '以后默认使用扩展程序',
+    '以後預設使用擴充功能',
+  ],
+  'Already saved cards in the web app?': [
+    '웹 앱에 저장한 카드가 있나요?',
+    '已在网页版保存了卡片？',
+    '已在網頁版儲存卡片嗎？',
+  ],
+  'Choosing a library does not move cards. In the extension, go to Storage & sync → Transfer from the web app.':
+    [
+      '라이브러리를 바꿔도 카드는 이동하지 않습니다. 확장 프로그램에서 ‘저장소 및 동기화’ → ‘웹 앱에서 가져오기’를 선택하세요.',
+      '切换收藏库不会移动卡片。请在扩展程序中选择「存储与同步」→「从网页版迁移」。',
+      '切換收藏庫不會移動卡片。請在擴充功能中選擇「儲存與同步」→「從網頁版移轉」。',
+    ],
+  'The extension shows cards saved with a right-click or keyboard shortcut. Open it by default when you visit TrueFav in this browser?':
+    [
+      '마우스 오른쪽 버튼이나 단축키로 저장한 카드는 확장 프로그램에서 볼 수 있습니다. 앞으로 이 브라우저에서 TrueFav를 열 때 확장 프로그램을 기본으로 사용할까요?',
+      '右键或使用快捷键保存的卡片会显示在扩展程序中。以后在此浏览器中访问 TrueFav 时，是否默认打开扩展程序？',
+      '按滑鼠右鍵或使用快速鍵儲存的卡片會顯示在擴充功能中。以後在此瀏覽器中開啟 TrueFav 時，是否預設開啟擴充功能？',
+    ],
+  'You can change this later in General settings.': [
+    '나중에 ‘일반’ 설정에서 변경할 수 있습니다.',
+    '稍后可在「常规」设置中更改。',
+    '稍後可在「常規」設定中變更。',
+  ],
+  'TrueFav for Chrome is installed': [
+    'TrueFav Chrome 확장 프로그램이 설치되어 있습니다',
+    '已安装 TrueFav Chrome 扩展程序',
+    '已安裝 TrueFav Chrome 擴充功能',
+  ],
+  'Open the extension library': [
+    '확장 프로그램의 라이브러리 열기',
+    '打开扩展程序的收藏库',
+    '開啟擴充功能的收藏庫',
+  ],
+  'Use the web app just this once': ['이번에만 웹 앱 열기', '仅此次打开网页版', '僅這次開啟網頁版'],
+  'Use the web app by default': ['앞으로 웹 앱 사용', '以后默认使用网页版', '以後預設使用網頁版'],
+  'Opened the extension library': [
+    '확장 프로그램의 라이브러리를 열었습니다',
+    '已打开扩展程序的收藏库',
+    '已開啟擴充功能的收藏庫',
+  ],
+  'You can close this tab. Your web app cards are still here.': [
+    '이 탭을 닫아도 됩니다. 웹 앱에 저장한 카드는 그대로 남아 있습니다.',
+    '可以关闭此标签页。网页版中保存的卡片仍会保留。',
+    '可以關閉此分頁。網頁版中儲存的卡片仍會保留。',
+  ],
+  'Change default library': ['기본 라이브러리 변경', '更改默认收藏库', '變更預設收藏庫'],
+  'Copy interrupted. Saved {0} cards and {1} articles.': [
+    '복사가 중단되었습니다. 카드 {0}개와 기사 본문 {1}개를 저장했습니다.',
+    '复制中断。已保存 {0} 张卡片和 {1} 篇文章正文。',
+    '複製中斷。已儲存 {0} 張卡片和 {1} 篇文章內文。',
+  ],
+  'Check available storage and retry. Saved cards are kept. If you close this dialog, copy from the web app again.':
+    [
+      '저장 공간을 확인한 후 다시 시도하세요. 저장된 카드는 유지됩니다. 이 창을 닫은 경우 웹 앱에서 다시 복사하세요.',
+      '请检查可用空间后重试。已保存的卡片不会被覆盖。关闭此窗口后，可从网页版重新复制。',
+      '請檢查可用空間後重試。已儲存的卡片不會被覆寫。關閉此視窗後，可從網頁版重新複製。',
+    ],
   'Close this tab and return to the extension': [
     '이 탭을 닫고 확장 프로그램으로 돌아가기',
     '关闭此标签页并返回扩展程序',
@@ -1908,24 +1982,24 @@ export const translations: Readonly<Record<string, readonly [string, string, str
     '可粘贴网址或包含一个链接的文字。',
     '可貼上網址或包含一個連結的文字。',
   ],
-  'Shortcut URL for shared text': [
-    '텍스트 공유용 단축어 URL',
-    '接收分享文字的快捷指令网址',
-    '接收分享文字的捷徑網址',
+  'Copy setup URL': ['설정용 URL 복사', '复制设置网址', '複製設定網址'],
+  'Open shortcut editor': ['새 단축어 만들기', '新建快捷指令', '新增捷徑'],
+  'One shortcut handles links and text with a single link. Copy the setup URL first.': [
+    '단축어 하나로 링크만 받거나 링크가 하나 포함된 글을 받을 수 있습니다. 먼저 설정용 URL을 복사하세요.',
+    '同一条快捷指令可保存单个链接，也可保存含一个链接的文字。请先复制设置网址。',
+    '同一個捷徑可儲存單一連結，也可儲存含一個連結的文字。請先複製設定網址。',
   ],
-  'Copy URL for shared text': ['텍스트 공유용 URL 복사', '复制分享文字用的网址', '複製分享文字用的網址'],
-  'Include text with a shared link': ['링크와 글 함께 받기', '同时接收链接和文字', '同時接收連結和文字'],
-  'In step 2, skip Get URLs from Input and pass the full text with one link to URL Encode. In step 3, use the URL below.':
-    [
-      '2단계에서 ‘입력에서 URL 가져오기’를 건너뛰고 링크 하나가 포함된 글 전체를 ‘URL 인코딩’에 전달합니다. 3단계에서는 아래 URL을 사용하세요.',
-      '第 2 步中跳过「从输入中获取 URL」，将包含一个链接的完整文字传给「URL 编码」。第 3 步中使用下方网址。',
-      '在第 2 步略過「從輸入中取得 URL」，將包含一個連結的完整文字傳給「URL 編碼」。在第 3 步使用下方網址。',
-    ],
-  'If the app only sends a link, no text is included. You can remove unwanted text before saving.': [
-    '앱에서 링크만 보내면 글은 포함되지 않습니다. 저장 전에 불필요한 글을 지울 수 있습니다.',
-    '如果应用只发送链接，则不会包含文字。保存前可删除不需要的文字。',
-    '如果應用程式只傳送連結，就不會包含文字。儲存前可刪除不需要的文字。',
+  'In your browser, share a page to Save to TrueFav. Check that the URL appears, then cancel.': [
+    '브라우저에서 페이지를 열고 공유 메뉴에서 ‘TrueFav에 저장’을 선택하세요. URL이 표시되면 취소하세요.',
+    '在浏览器的共享菜单中选择「保存到 TrueFav」。确认网址已显示后点「取消」。',
+    '在瀏覽器的分享選單中選擇「儲存到 TrueFav」。確認網址已顯示後點「取消」。',
   ],
+  'Try sharing the guide URL to Save to TrueFav. Check that the URL appears, then cancel.': [
+    '사용 안내 페이지의 URL로 테스트할 수 있습니다. 공유 메뉴에서 ‘TrueFav에 저장’을 선택하고 URL이 표시되면 취소하세요.',
+    '可用使用指南的网址测试。在共享菜单中选择「保存到 TrueFav」，确认网址已显示后点「取消」。',
+    '可用使用指南的網址測試。在分享選單中選擇「儲存到 TrueFav」，確認網址已顯示後點「取消」。',
+  ],
+  'Test in Share Sheet': ['공유 시트에서 테스트', '在共享表单中测试', '在分享選單中測試'],
   'Author, images, date and more': ['작성자, 이미지, 날짜 등', '作者、图片、日期等', '作者、圖片、日期等'],
   'Kept your text and pasted only the URL.': [
     '입력한 글은 그대로 두고 URL만 붙여넣었습니다.',
@@ -1955,23 +2029,23 @@ export const translations: Readonly<Record<string, readonly [string, string, str
       '在「快捷指令」中创建「保存到 TrueFav」。在详细信息中开启「在共享表单中显示」，并接收网址和文本。',
       '在「捷徑」中建立「儲存到 TrueFav」。在詳細資訊中開啟「在共享表單中顯示」，并接收網址和文本。',
     ],
-  'Use Get URLs from Input, select the first URL and pass it to URL Encode.': [
-    '‘입력에서 URL 가져오기’로 첫 번째 URL을 골라 ‘URL 인코딩’에 전달하세요.',
-    '使用「从输入中获取 URL」，选择第一个网址，再传给「URL 编码」。',
-    '使用「從輸入中取得 URL」，選擇第一個網址，再傳給「URL 編碼」。',
+  'Use URL Encode once on the entire Shortcut Input.': [
+    '‘URL 인코딩’으로 ‘단축어 입력’ 전체를 한 번만 변환하세요.',
+    '用「URL 编码」对整个「快捷指令输入」编码一次。',
+    '用「URL 編碼」將整個「捷徑輸入」編碼一次。',
   ],
-  'In a Text action, paste the prefix below and insert the encoded URL immediately after it.': [
-    '‘텍스트’ 동작에 아래 접두사를 붙여넣고 바로 뒤에 인코딩한 URL을 넣으세요.',
-    '在「文本」操作中粘贴下方前缀，紧接着插入编码后的网址。',
-    '在「文本」操作中貼上下方前綴，緊接著插入編碼後的網址。',
-  ],
+  'Paste the setup URL into Text. Insert the URL Encode result as a variable right after it, with no spaces or line breaks.':
+    [
+      '‘텍스트’에 설정용 URL을 붙여넣고, 바로 뒤에 공백이나 줄바꿈 없이 ‘URL 인코딩’ 결과를 변수로 추가하세요.',
+      '把设置网址粘贴到「文本」，紧接着插入「URL 编码」的结果变量，之间不留空格或换行。',
+      '將設定網址貼到「文字」，緊接著插入「URL 編碼」的結果變數，兩者之間不要加空格或換行。',
+    ],
   'Pass the text to Open URLs. Next time, choose Save to TrueFav from the share sheet.': [
     '텍스트를 ‘URL 열기’로 전달하세요. 다음부터 공유 메뉴에서 ‘TrueFav에 저장’을 선택하세요.',
     '把文本传给「打开 URL」。以后从分享菜单选择「保存到 TrueFav」即可。',
     '把文本傳給「打開 URL」。以後從分享選單選擇「儲存到 TrueFav」即可。',
   ],
   'Shortcut URL': ['단축어 URL', '快捷指令网址', '捷徑網址'],
-  'Copy URL': ['URL 복사', '复制网址', '復制網址'],
   Copied: ['복사됨', '已复制', '已復制'],
   'Copy the selected URL': ['선택한 URL 복사', '复制所选网址', '復制所選網址'],
   'iPhone and iPad': ['iPhone 및 iPad', 'iPhone 和 iPad', 'iPhone 和 iPad'],
@@ -2135,11 +2209,6 @@ export const translations: Readonly<Record<string, readonly [string, string, str
     '{0} 张卡片 · {1} 篇文章 · {2} MB',
     '{0} 張卡片 · {1} 篇文章 · {2} MB',
   ],
-  'Add missing items from this backup of {0} cards? Changes will sync to connected storage.': [
-    '카드 {0}개가 담긴 백업에서 누락된 항목을 추가할까요? 연결된 저장소에 동기화됩니다.',
-    '从含 {0} 张卡片的备份中补充缺失内容？更改会同步到已连接的存储空间。',
-    '從含 {0} 張卡片的備份中補充缺失內容？更改會同步到已連接的儲存空間。',
-  ],
   'Restored {0} cards and {1} articles.': [
     '카드 {0}개와 본문 {1}개를 복원했습니다.',
     '已恢复 {0} 张卡片和 {1} 篇文章。',
@@ -2239,12 +2308,16 @@ export const translations: Readonly<Record<string, readonly [string, string, str
   'Choose file to import': ['가져올 파일 선택', '选择文件导入', '選擇檔案匯入'],
   '{0} file to import': ['가져올 {0} 파일', '要导入的 {0} 文件', '要匯入的 {0} 檔案'],
   'Checking file…': ['파일 확인 중…', '正在检查文件…', '正在檢查檔案…'],
-  'Cards ({0}) and articles ({1}). Import missing data without replacing existing items? Restored items will sync if connected.':
-    [
-      '카드 {0}개와 본문 {1}개의 백업입니다. 기존 항목을 유지하면서 가져올까요? 연결된 저장소에도 동기화됩니다.',
-      '备份包含 {0} 张卡片和 {1} 篇文章正文。是否保留已有内容并导入？恢复的内容也会同步到已连接的云存储。',
-      '備份包含 {0} 張卡片和 {1} 篇文章正文。是否保留現有內容並匯入？還原的內容也會同步到已連接的雲端儲存空間。',
-    ],
+  'Cards ({0}) and articles ({1}). Import missing data without replacing existing items?': [
+    '카드 {0}개와 본문 {1}개의 백업입니다. 기존 항목을 유지하면서 가져올까요?',
+    '备份包含 {0} 张卡片和 {1} 篇文章正文。是否保留已有内容并导入？',
+    '備份包含 {0} 張卡片和 {1} 篇文章正文。是否保留現有內容並匯入？',
+  ],
+  'Your current sync and AI sharing settings apply to imported data.': [
+    '가져온 데이터에도 현재 동기화 및 AI 공유 설정이 적용됩니다.',
+    '导入的数据也会应用当前的同步和 AI 共享设置。',
+    '匯入的資料也會套用目前的同步和 AI 分享設定。',
+  ],
   'Checking file… {0} checked.': [
     '파일 확인 중… {0}개 확인됨',
     '正在检查文件… 已检查 {0} 项。',
@@ -2998,10 +3071,10 @@ export const translations: Readonly<Record<string, readonly [string, string, str
     '此收藏库打开时进行同步。',
     '此收藏庫打開時進行同步。',
   ],
-  'Another device is still updating. Wait a moment and sync again.': [
-    '다른 기기에서 업데이트 중입니다. 잠시 후 다시 동기화하세요.',
-    '其他设备正在更新。请稍后再同步。',
-    '其他裝置正在更新。請稍後再同步。',
+  'Changes are still being made. Wait a moment and sync again.': [
+    '동기화 중에도 변경이 계속되고 있습니다. 잠시 후 다시 동기화하세요.',
+    '同步期间仍有改动。请稍后再同步。',
+    '同步期間仍有變更。請稍後再同步。',
   ],
   'Wait for the connection to finish.': ['연결될 때까지 기다리세요.', '请等待连接完成。', '請等待連接完成。'],
   'Disconnect before switching accounts.': [

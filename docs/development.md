@@ -126,3 +126,29 @@ node scripts/browser-mcp-check.mjs
 - 最初の `browser-check.mjs` はChrome用の認証設定も照合します。Edge・Braveでは `TRUEFAV_CHROME` を各実行ファイル、`TRUEFAV_BUILD` を `dist-chromium` に変え、ブックマーク、投稿者、SNS、リンク確認、同期の5本を実行します。
 - FirefoxのWeb版と一時読み込み拡張は `node scripts/browser-firefox-check.mjs` で検査します。標準のインストール先と異なる場合は `TRUEFAV_FIREFOX` に実行ファイルを指定します。
 - 配布用ZIPの復元試験は `node scripts/browser-continuity-check.mjs "現行版の展開先" "旧版の展開先"` を実行します。旧版は省略できます。[配布前の確認と復元試験](release.md)に手順をまとめています。
+
+## Web版とChrome拡張の間で共有する処理
+
+[Chromeの保存領域](https://developer.chrome.com/docs/extensions/develop/concepts/storage-and-cookies)はオリジンごとに分かれています。公式Web版と拡張版は、同じプロファイルでも別々のIndexedDBを使います。直接引き継ぎに専用の処理が必要なのは、双方の確認、受け渡しと画面遷移の部分です。
+
+- **一度だけコピーする**場合は、拡張版が開いた公式の専用タブとだけ通信します。タブと送信元を確認してから専用の通信経路を作り、選択されたカードのバックアップをまとめて渡します。書き出しと検査、取り込みはJSONLのファイル復元と共通です。承認前には書き込みません。
+- **両方で編集する**場合は、サービス名だけを渡し、それぞれで同じアカウントに接続します。変更や削除の競合は通常の同期で解決します。端末内コピーの繰り返しでは、既存カードの編集や削除は伝わりません。
+- **いつも拡張版の一覧を開く**場合は、公式Web版に選択を記憶し、同じプロファイルのストア版で一覧を開きます。既存のタブを再利用するときは再読み込みせず、入力中の編集を保ちます。この操作でカードのコピーや同期は始まりません。
+
+### いつも開く一覧の選択
+
+Chromeの [externally_connectable](https://developer.chrome.com/docs/extensions/reference/manifest/externally-connectable) で公式Web版からのメッセージを受け付けます。ストア版で送信元を照合し、シークレットモードを除く選択中のタブの最上位ページが `https://truefav.github.io/`、`https://truefav.github.io/index.html`、設定変更専用の `https://truefav.github.io/index.html#choose-library` のいずれかと完全一致するときだけ応答します。Chromeが起動時のURLを送信元として扱う場合に備えて、Web版も起動時と操作時の両方でURLを検査します。認証の戻り先、共有リンク、デモ、引き継ぎ用のタブでは自動で切り替えません。
+
+メッセージは利用可否を確認する `truefav.detect.v1` と、拡張版の一覧を開く `truefav.open-library.v1` の2種類だけです。応答にカード、検索語、URL、認証情報は含めません。Web版から開くURLの指定やデータの読み書きはできません。この設定のために拡張の権限を追加する必要はありません。
+
+選択は公式Web版の `localStorage` に `truefav:preferred-library` として保存します。初回の案内のために保存済みのカードや件数を読み出すことはありません。拡張版が開いたら案内用のWebタブでは同期やAI共有を開始しません。Web版を選んだ場合は次回から起動時の問い合わせを省きます。拡張版の設定から開く `/index.html#choose-library` は、フラグメントを外して利用可否を再確認し、自動起動せず選択画面を表示します。
+
+### 引き継ぎの再現試験
+
+`TRUEFAV_BUILD` にストアIDと一致する公開鍵を設定した試験用コピー、`TRUEFAV_WEB_BUILD` にローカルのWeb版を指定します。通常の開発用IDでは本体側が受け渡しを許可しません。試験はネットワークを遮断した一時プロファイルで行います。
+
+`node --import tsx scripts/browser-launcher-check.mjs` で初回選択、次回の自動切り替え、編集中のタブの再利用、拡張を使えない場合のWeb版、想定外の送信元や操作の拒否を確認します。次の試験ではWeb版の一覧を使い、データの引き継ぎを独立して確認します。
+
+1. `node --import tsx scripts/browser-handoff-check.mjs` で空の一覧、キャンセル、再コピー時の編集・ゴミ箱の保持、同期先の選択を確認します。
+2. 0.19.1と0.19.2を片側ずつ組み合わせ、同じコマンドの末尾に `legacy` を追加します。タブを手動で閉じる場合も確認します。
+3. 両方を0.19.2に戻し、`npm run prepare:media` の後、末尾に `stress` を追加します。画像と記事を含む取り込み途中にタブを閉じ、別タブの表示を確認します。再度の取り込みで容量不足を模擬し、保存済み件数、再承認、再起動後の件数と内容を照合します。

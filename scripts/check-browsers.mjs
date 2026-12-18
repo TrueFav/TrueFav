@@ -22,9 +22,16 @@ function checkPermissions(manifest, target) {
   const optional = target === 'safari' ? 'optional_permissions' : 'optional_host_permissions';
   const unused = target === 'safari' ? 'optional_host_permissions' : 'optional_permissions';
   assert.deepEqual([...(manifest[optional] ?? [])].sort(), sites, target + ' 任意権限');
-  for (const key of [unused, 'host_permissions', 'externally_connectable', 'web_accessible_resources']) {
+  for (const key of [unused, 'host_permissions', 'web_accessible_resources']) {
     assert.equal(manifest[key], undefined, target + ' ' + key);
   }
+  assert.deepEqual(
+    manifest.externally_connectable,
+    target === 'chrome'
+      ? { matches: ['https://truefav.github.io/', 'https://truefav.github.io/index.html'] }
+      : undefined,
+    target + ' メッセージ送信を許可するWebページ',
+  );
 
   assert.deepEqual(
     manifest.content_scripts,

@@ -2,7 +2,13 @@ import { UserError, userErrorMessage } from '../lib/user-error';
 import { attachmentSummary, hasDeferredImages } from '../lib/attachment-summary';
 import { listPosts } from '../lib/client';
 import { currentLanguage, uiText } from '../lib/i18n';
-import { restoreBackup, writeBackup } from '../lib/backup';
+import { backupBlob, writeBackup } from '../lib/backup';
+import {
+  confirmBackupRestore,
+  importSharingNotice,
+  restoreLibrary,
+  type RestoreProgress as Progress,
+} from './backup-flow';
 import { writeOutsideMcpFile } from '../lib/mcp-export';
 import { cardTransfer, IMPORT_CHAR_LIMIT, IMPORT_ROW_LIMIT } from '../lib/transfer';
 import { toast } from './dialogs';
@@ -36,17 +42,13 @@ async function saveBackup(name: string, progress: (count: number) => void) {
   }
 
   // 直接書き込めない環境では、完成したファイルをまとめてダウンロードする。
-  const chunks: Blob[] = [];
-  const stats = await writeBackup(async (chunk) => {
-    chunks.push(chunk);
-  }, progress);
-  download(new Blob(chunks), name, 'application/octet-stream');
+  const { file, stats } = await backupBlob(progress);
+  download(file, name, 'application/octet-stream');
   return stats;
 }
 
 type Operation = 'backup' | 'export' | 'import';
 type Report = (operation: Operation, message: string, state: 'busy' | 'done' | 'error') => void;
-type Progress = (message: string, phaseChanged?: boolean) => void;
 
 // タブを切り替えると設定欄が作り直される。作業中だけ、最新の欄に進捗を引き継ぐ。
 let active: { operation: Operation; message: string; report: Report } | undefined;
@@ -76,48 +78,6 @@ function transferError(error: unknown, operation: Operation) {
   return userErrorMessage(
     error,
     uiText('バックアップを処理できませんでした。', 'Couldn’t process the backup.'),
-  );
-}
-
-async function importBackup(picked: File, progress: Progress) {
-  let total = 0;
-  const changes = await restoreBackup(
-    picked,
-    (stats) => {
-      total = stats.count;
-      const approved = window.confirm(
-        uiText(
-          'カード{0}件、記事本文{1}件のバックアップです。既存のデータを残して取り込みますか？\nクラウド接続中は、復元したデータも同期されます。',
-          'Cards ({0}) and articles ({1}). Import missing data without replacing existing items? Restored items will sync if connected.',
-          count(total),
-          count(stats.articles),
-        ),
-      );
-      if (approved) progress(uiText('復元中…', 'Restoring…'), true);
-      return approved;
-    },
-    (phase, n) => {
-      if (phase === 'check')
-        progress(uiText('ファイルを確認中… {0}件を確認しました。', 'Checking file… {0} checked.', count(n)));
-      else
-        progress(
-          uiText(
-            '復元中… {1}件中{0}件を処理しました。',
-            'Restoring… {0} of {1} processed.',
-            count(n),
-            count(total),
-          ),
-        );
-    },
-  );
-
-  if (!changes) return;
-  return uiText(
-    '追加 {0}件、本文復元 {1}件、スキップ {2}件。',
-    'Cards added ({0}) · Articles restored ({1}) · Skipped ({2})',
-    count(changes.imported),
-    count(changes.restored),
-    count(changes.skipped),
   );
 }
 
@@ -332,6 +292,8 @@ export function backupControls(panel: HTMLElement, { refresh }: LibraryView, tra
     ),
   );
 
+  const sharing = el('p', 'field-hint', importSharingNotice());
+  sharing.id = 'transfer-sharing-notice';
   const accepted = formatList(['JSONL', ...labels], uiText('・', ' or '));
   const upload = el('label', 'upload-area');
   upload.append(
@@ -347,7 +309,7 @@ export function backupControls(panel: HTMLElement, { refresh }: LibraryView, tra
   file.setAttribute('aria-label', uiText('取り込む{0}ファイル', '{0} file to import', accepted));
   file.disabled = isDemo;
 
-  file.setAttribute('aria-describedby', status.id);
+  file.setAttribute('aria-describedby', sharing.id + ' ' + status.id);
 
   file.addEventListener('change', () => {
     const picked = file.files?.[0];
@@ -356,7 +318,7 @@ export function backupControls(panel: HTMLElement, { refresh }: LibraryView, tra
       const name = picked.name.toLowerCase();
       let message: string;
       if (name.endsWith('.jsonl')) {
-        const restored = await importBackup(picked, progress);
+        const restored = await restoreLibrary(picked, confirmBackupRestore, progress);
         if (!restored) return uiText('取り込みをキャンセルしました。', 'Import canceled.');
         message = restored;
       } else {
@@ -387,7 +349,7 @@ export function backupControls(panel: HTMLElement, { refresh }: LibraryView, tra
   });
 
   upload.append(file);
-  panel.append(upload, status);
+  panel.append(sharing, upload, status);
   if (active) {
     active.report = report;
     report(active.operation, active.message, 'busy');

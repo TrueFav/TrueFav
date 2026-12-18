@@ -334,7 +334,7 @@ await open('', async (doc, win) => {
   assert.equal(doc.querySelector('.social-site'), null);
   assert.equal(
     doc.querySelector('.sharing-guide input').value,
-    'https://fixture.example/test/index.html#share=',
+    'https://fixture.example/test/index.html#share=&text=',
   );
   doc.querySelector('#settings-tab-storage').click();
   // 一覧の描画直後は、接続先を確認中のため全ボタンが一時的に無効なことがある。

@@ -8,6 +8,7 @@ import {
   type BackupState,
 } from '../lib/auto-backup';
 import { restoreBackup } from '../lib/backup';
+import { confirmBackupRestore } from './backup-flow';
 import { action, panelUpdates, toast } from './dialogs';
 import { button, download, el } from './elements';
 import { library, type LibraryView } from './library-state';
@@ -153,15 +154,7 @@ export function recoveryControls(panel: HTMLElement, { refresh }: LibraryView, j
             library.transferring = true;
             try {
               const file = await recoveryFile(point);
-              const changes = await restoreBackup(file, (stats) =>
-                confirm(
-                  uiText(
-                    '{0}件のバックアップから不足分を追加します。同期先にも反映しますか？',
-                    'Add missing items from this backup of {0} cards? Changes will sync to connected storage.',
-                    stats.count,
-                  ),
-                ),
-              );
+              const changes = await restoreBackup(file, confirmBackupRestore);
 
               if (changes) {
                 await refresh();

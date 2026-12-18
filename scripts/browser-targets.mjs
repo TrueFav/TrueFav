@@ -6,6 +6,8 @@ import { join, relative } from 'node:path';
 export function browserManifest(chromeManifest, target) {
   const m = structuredClone(chromeManifest);
   delete m.oauth2;
+  // 公式Web版を入口にするのはChromeウェブストア版だけ。
+  delete m.externally_connectable;
   if (target === 'chromium') return m;
 
   delete m.key;

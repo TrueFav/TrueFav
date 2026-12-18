@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 
 type MockItem = {
   '.tag': 'file' | 'folder';
@@ -6,6 +7,7 @@ type MockItem = {
   path_lower: string;
   name: string;
   rev: string;
+  content_hash?: string;
   sharing_info?: object;
 };
 
@@ -14,12 +16,21 @@ export function dropboxFixture(pageSize = 1000) {
   const files = new Map<string, { metadata: MockItem; data: string }>();
   let serial = 0;
   function create(path: string, tag: 'folder' | 'file', data = '') {
+    const content = createHash('sha256');
+    const bytes = Buffer.from(data);
+    for (let offset = 0; offset < bytes.length; offset += 4194304)
+      content.update(
+        createHash('sha256')
+          .update(bytes.subarray(offset, offset + 4194304))
+          .digest(),
+      );
     const metadata: MockItem = {
       '.tag': tag,
       path_lower: path,
       name: path.split('/').at(-1)!,
       id: files.get(path)?.metadata.id ?? 'id:' + crypto.randomUUID(),
       rev: (++serial).toString(16).padStart(10, '0'),
+      ...(tag === 'file' && { content_hash: content.digest('hex') }),
     };
     files.set(path, { metadata, data });
     return metadata;

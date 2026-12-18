@@ -468,16 +468,90 @@ test('Dropbox の容量不足は新規と更新の両方で507になり、共有
   assert.equal((await query()).status, 200);
 });
 
-test('初回の分割ファイル作成後に応答を失ったら、解除時に未確認のファイルを残して知らせる', async (t) => {
+test('初回の分割ファイル作成と本文保存の応答を失っても、転送の再開と解除ができる', async (t) => {
+  const { cloud, publish, token, start, sendPart, query, finish } = await splitSetup(t);
+  const upload = await start();
+  const original = cloud.handle;
+  let writes = 0;
+  cloud.handle = async (request) => {
+    const response = await original(request);
+    if (!request.url.endsWith('/files/upload')) return response;
+    writes++;
+    return new Response(null, { status: 503 });
+  };
+  assert.equal((await sendPart(upload, 0)).status, 200);
+  assert.equal(writes, 2);
+  assert.equal((await query()).status, 409);
+  cloud.handle = original;
+  assert.equal((await sendPart(upload, 1)).status, 200);
+  assert.equal((await finish(upload)).status, 200);
+  assert.equal((await query()).status, 200);
+  assert.deepEqual(await (await publish(token, 'disconnect')).json(), { ok: true, cleared: true });
+  assert.ok(![...cloud.files.values()].some((f) => f.metadata['.tag'] === 'file'));
+});
+
+test('本文送信時の中断ではIDのみ記録し、再送時は同じファイルに書き込む', async (t) => {
+  const { cloud, db, publish, token, start, sendPart, query, fullUpload } = await splitSetup(t);
+  const upload = await start();
+  const original = cloud.handle;
+  cloud.handle = async (request) => {
+    if (
+      request.url.endsWith('/files/upload') &&
+      JSON.parse(request.headers.get('Dropbox-API-Arg')).mode !== 'add'
+    )
+      return new Response(null, { status: 503 });
+    return original(request);
+  };
+  assert.equal((await sendPart(upload, 0)).status, 503);
+  const row = await db.prepare('SELECT part_owners,part_mask,digest FROM connections').first();
+  assert.equal(row.part_mask, 0);
+  assert.equal(row.digest, null);
+  const part = () => [...cloud.files.values()].find((f) => f.metadata.name === 'detail-0.json');
+  const id = part().metadata.id;
+  assert.ok(JSON.parse(row.part_owners)[0]);
+  assert.ok(JSON.parse(part().data).reservation);
+  assert.equal((await publish(token, 'suspend')).status, 200);
+  assert.equal((await query()).status, 409);
+  cloud.handle = original;
+  await fullUpload();
+  assert.equal(part().metadata.id, id);
+  assert.equal((await query()).status, 200);
+});
+
+test('一覧の一時的な欠落は確定時に再照合し、古い共有と同時に読ませない', async (t) => {
+  const { cloud, index, start, sendPart, finish, query } = await splitSetup(t);
+  const { catalog, files } = await pagesFor(index);
+  const upload = await start(catalog);
+  for (const n of [0, 1]) {
+    assert.equal((await sendPart(upload, 8 + n, files[n])).status, 200);
+    assert.equal((await sendPart(upload, n)).status, 200);
+  }
+  const original = cloud.handle;
+  let lists = 0;
+  cloud.handle = async (request) => {
+    const response = await original(request);
+    if (!request.url.endsWith('/files/list_folder') || lists++) return response;
+    const data = await response.json();
+    return Response.json({ ...data, entries: data.entries.filter((e) => e.name !== 'index-1.json') });
+  };
+  assert.equal((await query()).status, 409);
+  assert.equal((await finish(upload)).status, 200);
+  assert.equal(lists, 2);
+  assert.equal((await query()).status, 200);
+});
+
+test('初回の印まで確認できなければ本文は送らず、解除時に不明なファイルを残して知らせる', async (t) => {
   const { cloud, publish, token, start, sendPart, query } = await splitSetup(t);
   const upload = await start();
   assert.equal((await sendPart(upload, 0)).status, 200);
   const original = cloud.handle;
   cloud.handle = async (request) => {
     const response = await original(request);
-    return new URL(request.url).pathname === '/2/files/upload'
-      ? new Response(null, { status: 503 })
-      : response;
+    if (new URL(request.url).pathname !== '/2/files/upload') return response;
+    const file = [...cloud.files.values()].find((f) => f.metadata.name === 'detail-1.json');
+    file.metadata.content_hash = '0'.repeat(64);
+    assert.ok(JSON.parse(file.data).reservation);
+    return new Response(null, { status: 503 });
   };
   assert.equal((await sendPart(upload, 1)).status, 503);
   cloud.handle = original;

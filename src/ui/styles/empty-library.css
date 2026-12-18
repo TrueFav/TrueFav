@@ -159,6 +159,68 @@
 .handoff-card .text-button {
   margin-top: 12px;
 }
+.launcher-content {
+  display: grid;
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+.launcher-content h1 {
+  margin: 10px 0 0;
+  line-height: 1.4;
+}
+.launcher-content p {
+  margin: 0 0 5px;
+  line-height: 1.75;
+}
+.launcher-content small {
+  color: #806759;
+  text-align: center;
+}
+.launcher-content .button,
+.launcher-setting .button,
+.launcher-unavailable .button {
+  white-space: normal;
+  height: auto;
+  line-height: 1.5;
+  max-width: 100%;
+}
+.launcher-content .button {
+  min-height: 44px;
+  margin: 0;
+  font-size: 14px;
+}
+.launcher-content .primary {
+  background: #ac5133;
+  color: white;
+}
+.launcher-content .primary:hover {
+  background: #913d22;
+}
+.launcher-note {
+  display: grid;
+  gap: 5px;
+  margin: 0 0 10px;
+  background: #fff4e6;
+  padding: 14px 16px;
+  border: 1px solid #f2dac1;
+  border-radius: 12px;
+  color: #754e38;
+  font-size: 13px;
+  line-height: 1.65;
+}
+.launcher-unavailable {
+  margin: 14px clamp(12px, 3vw, 42px);
+  justify-items: start;
+  gap: 10px;
+}
+.launcher-setting {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px 0;
+}
 .handoff-dialog .dialog-footer {
   flex-wrap: wrap;
 }

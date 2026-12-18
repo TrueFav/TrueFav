@@ -1,18 +1,20 @@
 import { isRegisteredProvider } from '../integrations/cloud';
-import { restoreBackup, writeBackup } from '../lib/backup';
+import { backupBlob, InterruptedRestore } from '../lib/backup';
 import type { CloudProvider } from '../lib/cloud-auth';
 import { currentLanguage, uiText } from '../lib/i18n';
-import { listLibraryPosts, subscribe } from '../lib/repository';
+import { officialSite as website, storeId } from '../lib/launcher-protocol';
+import { countLibraryPosts, subscribe } from '../lib/repository';
 import { savedSyncProvider } from '../lib/sync';
 import { userErrorMessage } from '../lib/user-error';
+import { restoreLibrary } from './backup-flow';
 import { dialog, toast } from './dialogs';
 import { button, el, icon } from './elements';
 import { isDemo, library, memoEditors, providerNames, type LibraryView } from './library-state';
 
-const website = 'https://truefav.github.io';
-const extension = 'chrome-extension://fccbmenenimjnpoimmbdpjmdbelmikeo';
+const extension = 'chrome-extension://' + storeId;
 const ready = 'truefav:handoff-ready:1';
 const accept = 'truefav:handoff-accept:1';
+const received = 'truefav:handoff-received:1';
 const count = (n: number) => n.toLocaleString(currentLanguage());
 const noCards = () =>
   uiText(
@@ -95,13 +97,22 @@ export function handoffPage(app: HTMLElement) {
 
 async function offerTransfer(port: MessagePort, choices: HTMLElement, status: HTMLElement) {
   let ended = false;
+  const transfer = new AbortController();
   const finish = (text: string, sent = false) => {
     if (ended) return;
     ended = true;
-    port.close();
+    transfer.abort();
+    if (!sent) port.close();
     choices.replaceChildren();
     status.textContent = text;
     if (sent) {
+      // 拡張側が受け取ったら元のタブへ戻る。旧版や自動で閉じられない環境にはボタンを残す。
+      const retire = window.setTimeout(() => port.close(), 5000);
+      port.onmessage = ({ data }) => {
+        clearTimeout(retire);
+        port.close();
+        if (data === received) window.close();
+      };
       const back = button(
         uiText('このタブを閉じて拡張版に戻る', 'Close this tab and return to the extension'),
         'button primary',
@@ -122,9 +133,8 @@ async function offerTransfer(port: MessagePort, choices: HTMLElement, status: HT
     { once: true },
   );
   try {
-    const [cards, provider] = await Promise.all([listLibraryPosts(), savedSyncProvider()]);
+    const [total, provider] = await Promise.all([countLibraryPosts(), savedSyncProvider()]);
     if (ended) return;
-    const total = cards.length;
     if (!total && !provider) {
       port.postMessage({ empty: true });
       finish(noCards(), true);
@@ -142,7 +152,7 @@ async function offerTransfer(port: MessagePort, choices: HTMLElement, status: HT
         uiText('同じクラウドを使う', 'Use the same cloud storage'),
         'button primary',
         () => {
-          port.postMessage({ provider });
+          port.postMessage({ provider, returnOnReceipt: true });
           finish(returnToExtension(), true);
         },
         'cloud',
@@ -186,28 +196,18 @@ async function offerTransfer(port: MessagePort, choices: HTMLElement, status: HT
       copy.disabled = true;
       choices.replaceChildren();
       status.textContent = uiText('バックアップを準備しています…', 'Preparing backup…');
-      let changed = false;
-      const unsubscribe = subscribe(() => {
-        changed = true;
-      });
+      const unsubscribe = subscribe(() => transfer.abort());
       try {
         // バックアップと同じ範囲・形式を使い、端末内の専用ポートだけに渡す。
-        const chunks: Blob[] = [];
-        const stats = await writeBackup(
-          async (chunk) => {
-            if (ended || changed) throw new Error();
-            chunks.push(chunk);
-          },
-          (n) => {
-            status.textContent = uiText(
-              '書き出し中… {0}件を処理しました。',
-              'Exporting… {0} processed.',
-              count(n),
-            );
-          },
-        );
-        if (ended || changed || stats.count !== total) throw new Error();
-        port.postMessage({ file: new Blob(chunks) });
+        const { file, stats } = await backupBlob((n) => {
+          status.textContent = uiText(
+            '書き出し中… {0}件を処理しました。',
+            'Exporting… {0} processed.',
+            count(n),
+          );
+        }, transfer.signal);
+        if (ended || transfer.signal.aborted || stats.count !== total) throw new Error();
+        port.postMessage({ file, returnOnReceipt: true });
         finish(returnToExtension(), true);
       } catch {
         if (!ended) port.postMessage(null);
@@ -269,14 +269,15 @@ function startTransfer(view: LibraryView, select: SelectProvider) {
   const closed = window.setInterval(() => {
     if (!child || child.closed) expire();
   }, 1000);
-  function stop() {
+  function stop(acknowledge = false) {
+    if (!waiting) return;
     waiting = false;
     clearTimeout(timer);
     clearTimeout(startup);
     clearInterval(closed);
     window.removeEventListener('message', receive);
     window.removeEventListener('pagehide', expire);
-    port?.postMessage(null);
+    port?.postMessage(acknowledge ? received : null);
     port?.close();
   }
   function expire() {
@@ -301,11 +302,14 @@ function startTransfer(view: LibraryView, select: SelectProvider) {
     port.onmessageerror = expire;
     port.onmessage = ({ data }) => {
       if (!waiting || !box.open) return;
-      stop();
+      const autoReturn =
+        data?.returnOnReceipt === true && (data.file instanceof Blob || isRegisteredProvider(data.provider));
+      stop(autoReturn);
       if (data?.empty === true) {
         status.textContent = noCards();
       } else if (isRegisteredProvider(data?.provider)) {
         const provider: CloudProvider = data.provider;
+        if (autoReturn) return select(provider);
         status.textContent = uiText(
           'Web版の同期先は{0}です。設定を開くだけでは拡張版の接続先は変わりません。',
           'The web app uses {0}. Opening settings does not change the extension’s connection.',
@@ -325,7 +329,7 @@ function startTransfer(view: LibraryView, select: SelectProvider) {
     };
     child.postMessage(accept, website, [channel.port2]);
   }
-  box.addEventListener('close', stop, { once: true });
+  box.addEventListener('close', () => stop(), { once: true });
   window.addEventListener('pagehide', expire);
   window.addEventListener('message', receive);
 }
@@ -333,19 +337,18 @@ function startTransfer(view: LibraryView, select: SelectProvider) {
 async function importCopy(
   file: Blob,
   view: LibraryView,
-  { box, body, footer, setDismissible }: ReturnType<typeof dialog>,
+  panel: ReturnType<typeof dialog>,
   status: HTMLElement,
 ) {
+  const { box, body, footer, setDismissible } = panel;
   let committing = false;
-  let total = 0;
-  status.textContent = uiText('ファイルを確認中… {0}件を確認しました。', 'Checking file… {0} checked.', '0');
+  body.replaceChildren(status);
   try {
-    const result = await restoreBackup(
+    const result = await restoreLibrary(
       file,
       (stats) =>
         new Promise<boolean>((resolve) => {
           if (!box.open || !stats.count) return resolve(false);
-          total = stats.count;
           status.textContent = uiText(
             'カード{0}件、記事本文{1}件を確認しました。',
             'Verified {0} cards and {1} articles.',
@@ -370,34 +373,23 @@ async function importCopy(
               ),
             ),
           );
+          const cancel = () => resolve(false);
           const confirm = button(uiText('取り込む', 'Import'), 'button primary', () => {
             if (!box.open || committing) return;
+            box.removeEventListener('close', cancel);
             if (library.transferring || library.loadFailed || memoEditors.size) return resolve(false);
             library.transferring = committing = true;
             setDismissible(false);
             footer.replaceChildren();
-            status.textContent = uiText('復元中…', 'Restoring…');
             resolve(true);
           });
           confirm.id = 'handoff-confirm';
           footer.append(confirm);
-          box.addEventListener('close', () => resolve(false), { once: true });
+          box.addEventListener('close', cancel, { once: true });
         }),
-      (phase, n) => {
+      (message) => {
         if (!box.open && !committing) throw new Error();
-        if (phase === 'check')
-          status.textContent = uiText(
-            'ファイルを確認中… {0}件を確認しました。',
-            'Checking file… {0} checked.',
-            count(n),
-          );
-        else
-          status.textContent = uiText(
-            '復元中… {1}件中{0}件を処理しました。',
-            'Restoring… {0} of {1} processed.',
-            count(n),
-            count(total),
-          );
+        status.textContent = message;
       },
     );
     if (!result) {
@@ -410,19 +402,41 @@ async function importCopy(
     await view.refresh();
     box.close();
     if (library.loadFailed) return;
-    toast(
-      uiText(
-        '追加 {0}件、本文復元 {1}件、スキップ {2}件。',
-        'Cards added ({0}) · Articles restored ({1}) · Skipped ({2})',
-        count(result.imported),
-        count(result.restored),
-        count(result.skipped),
-      ),
-    );
+    toast(result);
   } catch (error) {
-    const message = userErrorMessage(error, failed());
-    if (box.open) status.textContent = message;
-    else if (committing) toast(message, true);
+    const partial = error instanceof InterruptedRestore;
+    const message = partial
+      ? uiText(
+          'コピーが途中で止まりました。カード{0}件、記事本文{1}件は保存済みです。',
+          'Copy interrupted. Saved {0} cards and {1} articles.',
+          count(error.imported),
+          count(error.restored),
+        )
+      : userErrorMessage(error, failed());
+    if (box.open) {
+      status.textContent = message;
+      if (!committing) return;
+      // 受け取ったBlobはこの画面が開いている間だけ保持。再検査して、もう一度承認を求める。
+      body.replaceChildren(
+        status,
+        el(
+          'p',
+          'field-hint',
+          uiText(
+            '空き容量を確認してから再試行してください。保存済みのカードは上書きしません。この画面を閉じた場合は、Web版からもう一度コピーできます。',
+            'Check available storage and retry. Saved cards are kept. If you close this dialog, copy from the web app again.',
+          ),
+        ),
+      );
+      const cancel = button(uiText('キャンセル', 'Cancel'), 'button secondary', panel.close);
+      cancel.id = 'handoff-cancel';
+      const retry = button(uiText('再試行', 'Retry'), 'button primary', () => {
+        retry.remove();
+        void importCopy(file, view, panel, status);
+      });
+      retry.id = 'handoff-retry';
+      footer.replaceChildren(cancel, retry);
+    } else if (committing) toast(message, true);
   } finally {
     if (committing) {
       library.transferring = false;

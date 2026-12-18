@@ -18,6 +18,38 @@ type Stats = { count: number; articles: number };
 type Progress = (count: number) => void;
 type Write = (chunk: Blob) => Promise<void>;
 
+// 取り込みの途中で止まった場合、呼び出し元が再試行の方法に合わせて案内できるようにする。
+export class InterruptedRestore extends UserError {
+  readonly imported: number;
+  readonly restored: number;
+
+  constructor(imported: number, restored: number) {
+    super(
+      uiText('復元が途中で止まりました（追加 ', 'Restore interrupted (added: ') +
+        imported +
+        uiText('件、本文 ', ', articles: ') +
+        restored +
+        uiText(
+          '件）。空き容量などを確認して同じファイルを再度取り込んでください。',
+          '). Check available storage and try the same file again.',
+        ),
+    );
+    this.imported = imported;
+    this.restored = restored;
+  }
+}
+
+// ダウンロードとタブ間のコピーは、同じ形式の検査済みブロックを使う。
+export async function backupBlob(progress?: Progress, signal?: AbortSignal) {
+  const chunks: Blob[] = [];
+  const stats = await writeBackup(async (chunk) => {
+    signal?.throwIfAborted();
+    chunks.push(chunk);
+  }, progress);
+  signal?.throwIfAborted();
+  return { file: new Blob(chunks), stats };
+}
+
 const MAX_LINE = 8 * 1024 * 1024;
 const invalid = () =>
   new UserError(
@@ -322,6 +354,12 @@ export async function restoreBackup(
 
   // 確認が済んだ同じファイルをもう一度読み、ここから端末に書き込む。
   const result = { imported: 0, restored: 0, skipped: 0 };
+  // 処理中にタブが閉じられると finally に到達しない。別タブで保存済みの分を読み直す。
+  // 通常の取り込みは全件が終わったときに一度だけ通知する。
+  const onHide = () => {
+    if (result.imported || result.restored) notifyArticleChanges();
+  };
+  if (typeof window !== 'undefined') window.addEventListener('pagehide', onHide);
   try {
     const restored = await scan(file, {
       progress: (n) => progress?.('restore', n),
@@ -341,17 +379,9 @@ export async function restoreBackup(
     if (!result.imported && !result.restored) throw error;
 
     // すでに確定した分は残るため、再試行に必要な件数を知らせる。
-    throw new UserError(
-      uiText('復元が途中で止まりました（追加 ', 'Restore interrupted (added: ') +
-        result.imported +
-        uiText('件、本文 ', ', articles: ') +
-        result.restored +
-        uiText(
-          '件）。空き容量などを確認して同じファイルを再度取り込んでください。',
-          '). Check available storage and try the same file again.',
-        ),
-    );
+    throw new InterruptedRestore(result.imported, result.restored);
   } finally {
+    if (typeof window !== 'undefined') window.removeEventListener('pagehide', onHide);
     if (result.imported || result.restored) notifyArticleChanges();
   }
 }

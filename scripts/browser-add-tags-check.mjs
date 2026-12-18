@@ -189,14 +189,13 @@ async function check(page, url) {
       await page.getByRole('button', { name: 'メニューを開く', exact: true }).click();
     await page.locator('.settings-button').click();
     await dialog.locator('#settings-tab-social').click();
-    const withText = dialog.locator('.sharing-guide details');
-    await withText.locator('summary').click();
+    const withText = dialog.locator('.shortcut-guide');
     await page.evaluate(() => {
       Object.defineProperty(navigator, 'clipboard', {
         value: { writeText: async (text) => (window.shortcutValue = text) },
       });
     });
-    await withText.getByRole('button', { name: '文章付きのURLをコピー', exact: true }).click();
+    await withText.getByRole('button', { name: '設定用URLをコピー', exact: true }).click();
     const prefix = await page.evaluate(() => window.shortcutValue);
     assert.equal(prefix, origin + '/index.html#share=&text=');
     assert.equal(prefix, await withText.locator('input').inputValue());

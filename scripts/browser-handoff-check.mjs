@@ -5,6 +5,8 @@ import { resolve } from 'node:path';
 import { launchFixture } from './extension-fixture.mjs';
 
 const site = 'https://truefav.github.io';
+const legacy = process.argv[2] === 'legacy';
+const stress = process.argv[2] === 'stress';
 const handoff = site + '/handoff.html';
 const id = 'fccbmenenimjnpoimmbdpjmdbelmikeo';
 const root = resolve(process.env.TRUEFAV_WEB_BUILD || 'web-dist');
@@ -93,6 +95,8 @@ try {
   assert.equal(new URL(worker.url()).host, id, 'ストアの公開鍵を設定したビルドを指定してください。');
   const web = await context.newPage();
   await web.goto(site + '/');
+  // 起動時の行き先は browser-launcher-check で検査。ここでは両方の一覧を使う。
+  if (!legacy) await web.locator('#launcher-web').click();
   await web.locator('.empty-state').waitFor();
   const ext = await context.newPage();
   await ext.goto(new URL('index.html', worker.url()).href);
@@ -107,13 +111,15 @@ try {
   await shot(ext, 'start');
   assert.deepEqual(await snapshot(ext), { posts: [], connected: false });
 
-  async function start(settings) {
+  async function start(settings, page = ext) {
     if (settings) {
-      await ext.locator('.settings-button').click();
-      await ext.locator('#settings-tab-storage').click();
+      await page.locator('.settings-button').click();
+      await page.locator('#settings-tab-storage').click();
     }
-    const button = settings ? modal.locator('#handoff-open, .handoff-open') : empty.locator('#handoff-open');
-    const [popup] = await Promise.all([ext.waitForEvent('popup'), button.click()]);
+    const button = settings
+      ? page.locator('dialog[open]').locator('#handoff-open, .handoff-open')
+      : empty.locator('#handoff-open');
+    const [popup] = await Promise.all([page.waitForEvent('popup'), button.click()]);
     assert.equal(popup.url(), handoff);
     return popup;
   }
@@ -153,14 +159,20 @@ try {
       await shot(popup, 'mobile');
     }
     assert.deepEqual(await snapshot(ext), before);
-    await popup.locator('#handoff-copy').click();
+    await choose(popup, '#handoff-copy');
     await confirm.waitFor();
     if (cancel) await shot(ext, 'confirm');
-    await Promise.all([popup.waitForEvent('close'), popup.locator('#handoff-back').click()]);
     assert.deepEqual(await snapshot(ext), before, '拡張版での承認前に保存した');
     await (cancel ? ext.locator('#handoff-cancel') : confirm).click();
     await modal.waitFor({ state: 'hidden' });
     if (cancel) assert.deepEqual(await snapshot(ext), before);
+  }
+
+  async function choose(popup, selector) {
+    const closed = popup.waitForEvent('close');
+    await popup.locator(selector).click();
+    if (legacy) await popup.locator('#handoff-back').click();
+    await closed;
   }
 
   await copy(false, true);
@@ -203,13 +215,18 @@ try {
   const popup = await start(true);
   await popup.locator('#handoff-cloud').waitFor();
   await shot(popup, 'cloud');
-  await popup.locator('#handoff-cloud').click();
-  await ext.locator('#handoff-sync').click();
+  await choose(popup, '#handoff-cloud');
+  if (legacy) await ext.locator('#handoff-sync').click();
   await ext.locator('#provider-tab-googledrive[aria-selected=true]').waitFor();
   assert.doesNotMatch(await modal.innerText(), /fixture@example\.invalid|fixture-owner|fixture-only/);
   assert.deepEqual(await snapshot(ext), after);
   assert.equal(after.connected, false);
-  await popup.close();
+  if (stress) {
+    await ext.keyboard.press('Escape');
+    await modal.waitFor({ state: 'hidden' });
+    const { stressHandoff } = await import('./handoff-media.mjs');
+    await stressHandoff(context, ext, start, choose, site);
+  }
   assert.deepEqual(errors, []);
   console.log(
     'PASS: empty library, handoff consent, cancellation, duplicate, edits, trash, Web retention and provider selection.',

@@ -5,9 +5,10 @@ import { sampleRecord } from './sample-library.mjs';
 
 export const origin = 'https://media-bench.example';
 
-export async function seedMedia(page, total, withImages) {
+export async function seedMedia(page, total, withImages, handoffFixture = false) {
   const articles = JSON.parse(await readFile('test-results/media-articles.json', 'utf8'));
-  await page.goto(origin + '/fixture');
+  // 引き継ぎ試験では、通信を遮断した一時プロファイルのページにだけ専用の印を付ける。
+  if (!handoffFixture) await page.goto(origin + '/fixture');
   const rows = Array.from({ length: total }, (_, i) => {
     const row = sampleRecord(i * 2);
     row.tags = ['example.org', i % 5 === 0 ? '散歩' : '遠出'];
@@ -16,7 +17,15 @@ export async function seedMedia(page, total, withImages) {
 
   // 架空のカードを旧版と同じ形式で格納する。画像は毎回同じ乱数列から作る。
   const raw = await page.evaluate(() => {
-    if (location.origin !== 'https://media-bench.example') throw Error('試験用の保存領域に限ります。');
+    if (
+      location.origin !== 'https://media-bench.example' &&
+      !(
+        location.href === 'https://truefav.github.io/fixture' &&
+        document.title === 'Isolated handoff fixture' &&
+        window.handoffMediaFixture === true
+      )
+    )
+      throw Error('試験用の保存領域に限ります。');
     const canvas = document.createElement('canvas');
     canvas.width = 400;
     canvas.height = 300;
@@ -43,7 +52,15 @@ export async function seedMedia(page, total, withImages) {
   const images = raw.map((value) => Buffer.from(canvasWebP(Buffer.from(value, 'base64'))).toString('base64'));
   return page.evaluate(
     async ({ rows, articles, withImages, images }) => {
-      if (location.origin !== 'https://media-bench.example') throw Error('試験用の保存領域に限ります。');
+      if (
+        location.origin !== 'https://media-bench.example' &&
+        !(
+          location.href === 'https://truefav.github.io/fixture' &&
+          document.title === 'Isolated handoff fixture' &&
+          window.handoffMediaFixture === true
+        )
+      )
+        throw Error('試験用の保存領域に限ります。');
       for (const a of articles) {
         a.index.bits = new Uint32Array(a.index.bits);
         a.body = new Uint8Array(a.body);
