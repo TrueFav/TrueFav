@@ -447,6 +447,32 @@ test('異常な詳細、索引の改変、古い送信、休止中の送信は�
   assert.deepEqual(files.map((f) => f.data).sort(), ['user data', 'user index']);
 });
 
+test('初回の分割ファイル作成後に応答を失ったら、解除時に未確認のファイルを残して知らせる', async (t) => {
+  const { cloud, publish, token, start, sendPart, query } = await splitSetup(t);
+  const upload = await start();
+  assert.equal((await sendPart(upload, 0)).status, 200);
+  const original = cloud.handle;
+  cloud.handle = async (request) => {
+    const response = await original(request);
+    return new URL(request.url).pathname === '/2/files/upload'
+      ? new Response(null, { status: 503 })
+      : response;
+  };
+  assert.equal((await sendPart(upload, 1)).status, 503);
+  cloud.handle = original;
+  assert.equal((await publish(token, 'suspend')).status, 200);
+  assert.equal((await query()).status, 409);
+
+  const result = await (await publish(token, 'disconnect')).json();
+  assert.equal((await query()).status, 401);
+  const remaining = [...cloud.files.values()].filter((file) => file.metadata['.tag'] === 'file');
+  assert.deepEqual(
+    remaining.map((file) => file.metadata.name),
+    ['detail-1.json'],
+  );
+  assert.deepEqual(result, { ok: true, cleared: false });
+});
+
 test('D1移行時に既存の共有期間を延長せず、期限切れの内容やコードは使えない', async (t) => {
   const key = random(),
     invite = random();

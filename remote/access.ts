@@ -547,8 +547,12 @@ export async function publisher(env: Env, request: Request, action: string, body
               trimParts(store, row, 0),
             ]);
             requireValid(results.every((r) => r.status === 'fulfilled'));
+
+            // 作成直後に応答を失うと、IDを記録できなかった索引や詳細が残る。
+            // 同名だけでは削除せず、残っていれば端末に手動確認を促す。
+            const slots = Array.from({ length: maxParts * 2 }, (_, i) => i);
+            return (await store.inspectParts(slots)).size === 0;
           })
-          .then(() => true)
           .catch(() => false)
       : false;
     return Response.json({ ok: true, cleared });
