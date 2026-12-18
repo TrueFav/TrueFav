@@ -73,6 +73,12 @@ for (const [dir, images] of Object.entries({
   }
 }
 for (const [name, data] of shell) await writeFile(new URL(name, out), data);
+// 旧版のサービスワーカーは / と /index.html をキャッシュから返す。
+// 引き継ぎ専用の入口は別のパスで配信し、今後も shell には含めない。
+const handoff = app
+  .replace('<link rel="manifest" href="./manifest.webmanifest">', '<meta name="robots" content="noindex">')
+  .replace(/<title>[^<]+<\/title>/, '<title>TrueFav｜Web版から引き継ぐ</title>');
+await writeFile(new URL('handoff.html', out), handoff);
 for (const name of ['LICENSE.txt', 'ASSETS.md', 'THIRD_PARTY_LICENSES.txt', 'instagram-demo.mp4']) {
   await writeFile(new URL(name, out), await readFile('dist/' + name));
 }

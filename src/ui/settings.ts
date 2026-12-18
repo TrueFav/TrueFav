@@ -12,11 +12,13 @@ import { languageSelector, policyLinks } from './preferences';
 import { showAiSettings } from './settings-ai';
 import { socialSettings, switchRow, webSharing } from './social-panel';
 import { createStoragePanel } from './storage-panel';
+import { handoffButton } from './web-handoff';
+import type { CloudProvider } from '../lib/cloud-auth';
 import { backupControls } from './transfer-panel';
 
 export type SettingsTab = 'general' | 'social' | 'storage' | 'ai' | 'data';
 
-export function showSettings(view: LibraryView, tab: SettingsTab) {
+export function showSettings(view: LibraryView, tab: SettingsTab, suggested?: CloudProvider) {
   const { refresh, render, renderGrid } = view;
   const modal = dialog(
     uiText('TrueFavの設定', 'TrueFav settings'),
@@ -24,7 +26,7 @@ export function showSettings(view: LibraryView, tab: SettingsTab) {
   );
   modal.box.classList.add('settings-dialog');
 
-  const showStorage = createStoragePanel(modal.box, () => renderTab('storage'));
+  const showStorage = createStoragePanel(modal.box, () => renderTab('storage'), suggested);
 
   const tabs = el('div', 'settings-tabs');
   tabs.setAttribute('role', 'tablist');
@@ -111,9 +113,12 @@ export function showSettings(view: LibraryView, tab: SettingsTab) {
       case 'social':
         web ? webSharing(panel) : socialSettings(panel);
         break;
-      case 'storage':
+      case 'storage': {
+        const transfer = handoffButton(view, (provider) => showSettings(view, 'storage', provider));
+        if (transfer) panel.append(transfer);
         showStorage(panel);
         break;
+      }
       case 'ai':
         showAiSettings(panel);
         break;

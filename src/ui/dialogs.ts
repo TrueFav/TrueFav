@@ -50,7 +50,13 @@ export async function action(fn: () => Promise<void>) {
 export function dialog(
   title: string,
   description?: string,
-): { box: HTMLDialogElement; body: HTMLDivElement; footer: HTMLDivElement; close: () => void } {
+): {
+  box: HTMLDialogElement;
+  body: HTMLDivElement;
+  footer: HTMLDivElement;
+  close: () => void;
+  setDismissible: (enabled: boolean) => void;
+} {
   currentDialog?.close();
   currentDialog?.remove();
   clearPanelUpdates();
@@ -64,8 +70,17 @@ export function dialog(
   titleWrap.append(titleEl);
   if (description) titleWrap.append(el('p', '', description));
 
-  const close = () => box.close();
-  head.append(titleWrap, iconButton(uiText('閉じる', 'Close'), 'close', close));
+  const close = () => {
+    if (!closeButton.disabled) box.close();
+  };
+  const closeButton = iconButton(uiText('閉じる', 'Close'), 'close', close);
+  const setDismissible = (enabled: boolean) => {
+    closeButton.disabled = !enabled;
+  };
+  box.addEventListener('cancel', (event) => {
+    if (closeButton.disabled) event.preventDefault();
+  });
+  head.append(titleWrap, closeButton);
 
   const body = el('div', 'dialog-body');
   const footer = el('div', 'dialog-footer');
@@ -125,7 +140,7 @@ export function dialog(
   document.body.append(box);
   currentDialog = box;
   box.showModal();
-  return { box, body, footer, close };
+  return { box, body, footer, close, setDismissible };
 }
 
 // 設定画面を閉じたら、バックグラウンド処理から旧画面への参照を外す。

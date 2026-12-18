@@ -41,7 +41,7 @@ EXTENSION = {
     *(f'_locales/{lang}/messages.json' for lang in ('ja', 'en', 'ko', 'zh_CN', 'zh_TW')),
 }
 WEB_FILES = {
-    'manifest.webmanifest', 'sw.js', 'icons/180.png', 'icons/192.png', 'icons/512.png',
+    'manifest.webmanifest', 'sw.js', 'handoff.html', 'icons/180.png', 'icons/192.png', 'icons/512.png',
     'about/index.html', 'about/style.css', 'about/preview.png', 'about/gallery.png',
     'guide/index.html', 'guide/style.css', 'guide/save.png', 'guide/search.png', 'guide/sync.png',
 }

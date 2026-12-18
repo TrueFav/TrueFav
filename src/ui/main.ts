@@ -41,6 +41,7 @@ import { demoArticles, demoPosts } from './demo';
 import { action, currentDialog, dialog, panelUpdates, toast, toastNode } from './dialogs';
 import { button, el, guideLink, icon, iconButton, type IconName } from './elements';
 import { emptyLibrary } from './empty-library';
+import { handoffPage, handoffButton } from './web-handoff';
 import {
   isDemo,
   library,
@@ -1013,6 +1014,7 @@ function renderEmptyState() {
         addBookmark: () => openBookmark(),
         openTrash,
         openSettings,
+        handoff: handoffButton(view, (provider) => showSettings(view, 'storage', provider)),
       }),
     );
   } else {
@@ -1230,6 +1232,7 @@ function watchLibrary() {
 }
 
 async function init() {
+  if (web && !isDemo && handoffPage(app)) return;
   const login = web && !isDemo ? takeWebLogin() : undefined;
   buildLayout();
 

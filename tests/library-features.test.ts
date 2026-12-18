@@ -38,7 +38,13 @@ function fixture(t: TestContext) {
     selection,
     dialog() {
       body.replaceChildren();
-      return { box: doc.createElement('dialog'), body, footer: doc.createElement('div'), close() {} };
+      return {
+        box: doc.createElement('dialog'),
+        body,
+        footer: doc.createElement('div'),
+        close() {},
+        setDismissible() {},
+      };
     },
     refresh() {},
     error: (message) => errors.push(message),

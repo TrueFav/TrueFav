@@ -93,6 +93,75 @@
   white-space: normal;
   line-height: 1.4;
 }
+.empty-transfer .handoff-open {
+  flex-basis: 100%;
+  color: #903f27;
+  border-color: #dca689;
+  background: #fff4e6;
+}
+.settings-panel .handoff-open {
+  margin-bottom: 12px;
+}
+.handoff-page {
+  display: grid;
+  place-items: center;
+  padding: clamp(14px, 4vw, 40px);
+}
+.handoff-card {
+  width: min(100%, 510px);
+  min-width: 0;
+  background: #fffdfa;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  box-shadow: 0 12px 60px #7142220c;
+  padding: clamp(19px, 6vw, 36px);
+}
+.handoff-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #a34b2e;
+  font-size: 17px;
+}
+.handoff-card h1 {
+  margin: 20px 0 8px;
+  font-size: clamp(19px, 5vw, 24px);
+}
+.handoff-card p,
+.handoff-dialog .dialog-body p {
+  color: #654f40;
+  line-height: 1.8;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.handoff-card [role='status'],
+.handoff-dialog [role='status'] {
+  font-weight: 600;
+  margin: 0 0 12px;
+}
+.handoff-card .button,
+.handoff-dialog .button,
+.settings-panel .handoff-open {
+  max-width: 100%;
+  white-space: normal;
+  height: auto;
+  min-height: 40px;
+  line-height: 1.45;
+}
+.handoff-choices p {
+  border-top: 1px solid var(--line);
+  padding-top: 18px;
+  margin: 18px 0 12px;
+}
+.handoff-choices .button {
+  width: 100%;
+}
+.handoff-card .text-button {
+  margin-top: 12px;
+}
+.handoff-dialog .dialog-footer {
+  flex-wrap: wrap;
+}
 @media (max-width: 500px) {
   .empty-transfer {
     margin-top: 16px;

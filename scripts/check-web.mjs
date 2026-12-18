@@ -99,6 +99,12 @@ async function checkPageHead(file, expectedRules) {
       }
     }
 
+    if (file === 'handoff.html') {
+      assert.equal(policy('meta[name=robots]'), 'noindex');
+      assert.equal(doc.querySelector('link[rel=manifest]'), null);
+      return doc.querySelector('script[type=module][src]')?.getAttribute('src');
+    }
+
     // Web 用 ID を指定したビルドでは、配信用 HTML への入れ忘れや取り違えも検出する。
     if (file === 'index.html') {
       const client = policy('meta[name="truefav-google-client"]');
@@ -127,7 +133,7 @@ async function checkPageHead(file, expectedRules) {
   }
 }
 
-const webClient = await checkPageHead('index.html', [
+const appRules = [
   "default-src 'self'",
   "script-src 'self'",
   "object-src 'none'",
@@ -138,7 +144,9 @@ const webClient = await checkPageHead('index.html', [
   "connect-src 'self' https:",
   "style-src 'self' 'unsafe-inline'",
   "media-src 'self' blob: https:",
-]);
+];
+const webClient = await checkPageHead('index.html', appRules);
+const handoffScript = await checkPageHead('handoff.html', appRules);
 for (const file of ['about/index.html', 'guide/index.html'])
   await checkPageHead(file, [
     "default-src 'none'",
@@ -184,6 +192,7 @@ await checkPageHead('privacy.html', [
 const html = read('index.html');
 const script = html.match(/<script [^>]*src="\.\/(assets\/[\w.-]+\.js)"/)?.[1];
 assert.ok(script);
+assert.equal(handoffScript, './' + script);
 const code = read(script);
 const scopes = code.match(/https:\/\/www\.googleapis\.com\/auth\/[\w./-]+/g);
 assert.deepEqual([...new Set(scopes)], ['https://www.googleapis.com/auth/drive.file'], 'Google の認証範囲');
@@ -193,6 +202,7 @@ new Script(worker);
 assert.ok(worker.includes(script));
 assert.ok(!worker.includes('about/'));
 assert.ok(!worker.includes('guide/'));
+assert.ok(!worker.includes('handoff.html'));
 for (const asset of ['assets/pdf-reader.js', 'assets/pdf-worker.js']) {
   assert.ok(worker.includes(asset));
   assert.equal(read(asset), readFileSync('dist/' + asset, 'utf8'));

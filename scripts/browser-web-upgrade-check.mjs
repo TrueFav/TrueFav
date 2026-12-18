@@ -58,6 +58,8 @@ const server = createServer(async (req, res) => {
     const type = mime[extname(name)];
     if (!type) throw Error();
     const body = name === 'index.html' ? serving.html : await readFile(resolve(serving.root, name));
+    // ローカルの試験では引き継ぎ用HTMLの配信だけを調べ、別の一覧や同期を起動しない。
+    if (name === 'handoff.html') res.setHeader('Content-Security-Policy', "script-src 'none'");
     res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-store' });
     res.end(body);
   } catch {
@@ -165,6 +167,15 @@ try {
   });
   await waitForWorker(page, async () => (await navigator.serviceWorker.ready).waiting?.state === 'installed');
   assert.equal(await page.locator('script[type=module][src]').getAttribute('src'), './' + previous.script);
+  // 旧ワーカーの制御下でも、引き継ぎの入口だけは配信中の新しいHTMLを取得する。
+  const handoff = await context.newPage();
+  const response = await handoff.goto(scope + 'handoff.html');
+  assert.ok(response?.ok() && !response.fromServiceWorker());
+  assert.equal(
+    await handoff.locator('script[type=module][src]').getAttribute('src'),
+    './' + candidate.script,
+  );
+  await handoff.close();
   // 古いタブを閉じる代わりに、同じ生成元のサービスワーカーの範囲外へ移る。
   // 新版が準備できたら回線を切り、残ったキャッシュだけで起動できることを確認する。
   await page.goto(origin + '/outside');
@@ -205,7 +216,7 @@ try {
     previous.revision,
     '->',
     candidate.revision,
-    'offline, pending note and expired Drive connection preserved',
+    'handoff bypassed legacy cache, offline, pending note and expired Drive connection preserved',
   );
 } finally {
   await browser?.close();

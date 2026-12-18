@@ -1,6 +1,11 @@
 // 英語の画面文言をキーに、韓国語、簡体字、繁体字の順に訳文を並べる。
 // 利用者が保存したタイトル、メモ、タグは翻訳しない。
 export const translations: Readonly<Record<string, readonly [string, string, string]>> = {
+  'Close this tab and return to the extension': [
+    '이 탭을 닫고 확장 프로그램으로 돌아가기',
+    '关闭此标签页并返回扩展程序',
+    '關閉此分頁並返回擴充功能',
+  ],
   'This addition falls outside the first 240 characters that AI can search.': [
     '이번에 추가하는 내용은 AI가 검색할 수 있는 첫 240자에 포함되지 않습니다.',
     '本次追加的内容不在 AI 可搜索的前 240 个字符内。',
@@ -1418,6 +1423,84 @@ export const translations: Readonly<Record<string, readonly [string, string, str
     '在手機的分享選單中選擇 TrueFav，或複製並貼上連結。',
   ],
   'Already using TrueFav?': ['이미 TrueFav를 사용하고 계신가요?', '已在使用 TrueFav？', '已在使用 TrueFav？'],
+  'Transfer from the web app': ['웹 앱에서 가져오기', '从网页版迁移', '從網頁版移轉'],
+  'Open the web app in this Chrome profile to sync with the same storage or copy your cards once.': [
+    '이 Chrome 프로필에서 웹 앱을 열고 같은 저장소와 동기화하거나 카드를 한 번만 복사할 수 있습니다.',
+    '在当前 Chrome 个人资料中打开网页版，即可通过同一存储空间同步，也可以只复制一次卡片。',
+    '在目前的 Chrome 設定檔中開啟網頁版，即可透過相同的儲存空間同步，也可以只複製一次卡片。',
+  ],
+  'Finish any edits or ongoing operations and reload the library before trying again.': [
+    '편집이나 진행 중인 작업을 마치고 라이브러리를 다시 불러온 후 시도하세요.',
+    '请先完成编辑或正在进行的操作，重新加载收藏库后再试。',
+    '請先完成編輯或進行中的操作，重新載入收藏庫後再試。',
+  ],
+  'Check the web app in the new tab. If it does not open, allow pop-ups and try again.': [
+    '새 탭에서 웹 앱을 확인하세요. 탭이 열리지 않으면 팝업을 허용하고 다시 시도하세요.',
+    '请在新标签页中查看网页版。如果未能打开，请允许弹出式窗口后重试。',
+    '請在新分頁中查看網頁版。如果無法開啟，請允許彈出式視窗後再試。',
+  ],
+  'Open web app': ['웹 앱 열기', '打开网页版', '開啟網頁版'],
+  'Checking the extension…': ['확장 프로그램 확인 중…', '正在检查扩展程序…', '正在檢查擴充功能…'],
+  'Found {0} cards in the web app in this browser.': [
+    '이 브라우저의 웹 앱에 카드가 {0}개 있습니다.',
+    '此浏览器的网页版中有 {0} 张卡片。',
+    '此瀏覽器的網頁版中有 {0} 張卡片。',
+  ],
+  'No cards found in this browser. Check the profile you used before.': [
+    '이 브라우저의 웹 앱에 카드가 없습니다. 이전에 사용한 프로필을 확인하세요.',
+    '此浏览器的网页版中没有卡片。请检查之前使用的浏览器个人资料。',
+    '此瀏覽器的網頁版中沒有卡片。請檢查先前使用的瀏覽器設定檔。',
+  ],
+  'Use the same cloud storage': ['같은 클라우드 저장소 사용', '使用同一云存储空间', '使用相同的雲端儲存空間'],
+  'The web app is set up for {0}. Only the service name is passed to the extension. Sign in separately.': [
+    '웹 앱의 동기화 대상은 {0}입니다. 확장 프로그램에는 서비스 이름만 전달됩니다. 확장 프로그램에서 별도로 로그인하세요.',
+    '网页版已设置为与 {0} 同步。只会将服务名称传给扩展程序，需在扩展程序中单独登录。',
+    '網頁版已設定為與 {0} 同步。只會將服務名稱傳給擴充功能，需在擴充功能中另外登入。',
+  ],
+  'Copy cards': ['카드 복사', '复制卡片', '複製卡片'],
+  'Copy cards once on this device, including notes, tags, articles and attached images. The originals stay in the web app. Settings and sign-in details are excluded.':
+    [
+      '메모, 태그, 글 본문, 첨부 이미지를 포함한 카드를 이 기기에서 한 번만 복사합니다. 웹 앱에 원본이 그대로 남습니다. 설정과 로그인 정보는 복사하지 않습니다.',
+      '仅在此设备上复制一次卡片，包括笔记、标签、文章正文和附加图片。网页版会保留原卡片。不会复制设置和登录信息。',
+      '僅在此裝置上複製一次卡片，包括筆記、標籤、文章正文和附加圖片。網頁版會保留原卡片。不會複製設定和登入資訊。',
+    ],
+  'Return to the extension tab to review the transfer.': [
+    '확장 프로그램 탭으로 돌아가 가져올 내용을 확인하세요.',
+    '请返回扩展程序标签页，确认迁移内容。',
+    '請返回擴充功能分頁，確認移轉內容。',
+  ],
+  'Could not finish the transfer. Retry with both tabs open or import a backup.': [
+    '가져오기를 완료하지 못했습니다. 두 탭을 모두 열어 둔 채 다시 시도하거나 백업을 가져오세요.',
+    '未能完成迁移。请保持两个标签页都打开后重试，或导入备份。',
+    '無法完成移轉。請保持兩個分頁開啟後再試，或匯入備份。',
+  ],
+  'The web app uses {0}. Opening settings does not change the extension’s connection.': [
+    '웹 앱의 동기화 대상은 {0}입니다. 설정을 여는 것만으로는 확장 프로그램의 연결이 변경되지 않습니다.',
+    '网页版使用 {0} 同步。仅打开设置不会改变扩展程序的连接。',
+    '網頁版使用 {0} 同步。僅開啟設定不會變更擴充功能的連線。',
+  ],
+  'The web app uses {0}. Check that you use the same account before connecting. Sync applies changes and deletions to both libraries.':
+    [
+      '웹 앱의 저장소는 {0}입니다. 연결하기 전에 웹 앱과 같은 계정인지 확인하세요. 동기화하면 변경 및 삭제 내용이 두 라이브러리에 모두 반영됩니다.',
+      '网页版使用 {0} 存储卡片。连接前请确认使用的是与网页版相同的账号。同步会将更改和删除操作应用到两个收藏库。',
+      '網頁版使用 {0} 儲存卡片。連接前請確認使用的是與網頁版相同的帳號。同步會將變更和刪除操作套用到兩個收藏庫。',
+    ],
+  'Verified {0} cards and {1} articles.': [
+    '카드 {0}개와 글 본문 {1}건을 확인했습니다.',
+    '已检查 {0} 张卡片和 {1} 篇文章正文。',
+    '已檢查 {0} 張卡片和 {1} 篇文章正文。',
+  ],
+  'Existing cards are kept. Only missing article text is filled in. Trashed or deleted cards stay deleted.': [
+    '기존 카드는 덮어쓰지 않고 누락된 글 본문만 채웁니다. 휴지통에 있거나 삭제된 카드는 복원하지 않습니다.',
+    '不会覆盖现有卡片，只补充缺失的文章正文。不会恢复回收站中或已删除的卡片。',
+    '不會覆寫現有卡片，只補上缺少的文章正文。不會還原資源回收筒中或已刪除的卡片。',
+  ],
+  'Imported cards are subject to the extension’s sync and AI sharing settings.': [
+    '가져온 카드에도 확장 프로그램의 동기화 및 AI 공유 설정이 적용됩니다.',
+    '导入的卡片也会应用扩展程序的同步和 AI 共享设置。',
+    '匯入的卡片也會套用擴充功能的同步和 AI 分享設定。',
+  ],
+  Import: ['가져오기', '导入', '匯入'],
   'The web app and extension store cards separately. Connect to the same cloud storage or import a JSONL backup from your other library.':
     [
       '웹 앱과 확장 프로그램은 카드를 따로 저장합니다. 같은 클라우드 저장소에 연결하거나 기존 라이브러리의 JSONL 백업을 가져오세요.',

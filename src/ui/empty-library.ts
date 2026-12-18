@@ -5,6 +5,7 @@ interface EmptyLibraryOptions {
   web: boolean;
   loadFailed: boolean;
   trashCount: number;
+  handoff?: HTMLButtonElement;
   addBookmark(): void;
   openTrash(): void;
   openSettings(tab: 'social' | 'data' | 'storage'): void;
@@ -131,6 +132,10 @@ export function emptyLibrary(options: EmptyLibraryOptions) {
     // 開いた時点ではクラウドに接続しない。引き継ぎ方法は利用者が選ぶ。
     const transfer = el('section', 'empty-transfer');
     const choices = el('div', 'empty-actions');
+    if (options.handoff) {
+      options.handoff.id = 'handoff-open';
+      choices.append(options.handoff);
+    }
     choices.append(
       button(
         uiText('保存先と同期', 'Storage & sync'),
@@ -145,10 +150,15 @@ export function emptyLibrary(options: EmptyLibraryOptions) {
       el(
         'p',
         '',
-        uiText(
-          'Web版と拡張版は別々に保存します。元の一覧と同じクラウドに接続するか、元の一覧から書き出したJSONLを取り込めます。',
-          'The web app and extension store cards separately. Connect to the same cloud storage or import a JSONL backup from your other library.',
-        ),
+        options.handoff
+          ? uiText(
+              'このChromeのWeb版を開き、同じ保存先で同期するか、カードを一度だけコピーできます。',
+              'Open the web app in this Chrome profile to sync with the same storage or copy your cards once.',
+            )
+          : uiText(
+              'Web版と拡張版は別々に保存します。元の一覧と同じクラウドに接続するか、元の一覧から書き出したJSONLを取り込めます。',
+              'The web app and extension store cards separately. Connect to the same cloud storage or import a JSONL backup from your other library.',
+            ),
       ),
       choices,
     );

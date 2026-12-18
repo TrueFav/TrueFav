@@ -53,6 +53,12 @@ export interface SyncState {
 }
 
 const CREDENTIALS_KEY = 'truefav:sync-credentials';
+// 引き継ぎ画面では同期を起動しない。設定済みのサービス名だけを返す。
+export async function savedSyncProvider() {
+  const credentials = await getMeta<Credentials>(CREDENTIALS_KEY);
+  return isRegisteredProvider(credentials?.provider) ? credentials.provider : undefined;
+}
+
 const LAST_SYNC_KEY = 'truefav:last-sync';
 const LOCK_NAME = 'truefav:remote-storage-owner';
 const CYCLE_TIMEOUT = 90_000;

@@ -213,11 +213,14 @@ function pendingMemoPanel() {
 }
 
 // 同じダイアログでタブを切り替えても入力中の接続先を保持する。
-export function createStoragePanel(box: HTMLDialogElement, reloadStorage: () => void) {
-  let selectedProvider = isRegisteredProvider(library.sync.provider)
-    ? library.sync.provider
-    : providerOptions[0];
-  let userSelected = false;
+export function createStoragePanel(
+  box: HTMLDialogElement,
+  reloadStorage: () => void,
+  suggested?: CloudProvider,
+) {
+  let selectedProvider =
+    suggested ?? (isRegisteredProvider(library.sync.provider) ? library.sync.provider : providerOptions[0]);
+  let userSelected = !!suggested;
   let storageAddressDraft =
     !library.sync.provider || library.sync.provider === 'remotestorage' ? library.sync.address || '' : '';
 
@@ -237,6 +240,18 @@ export function createStoragePanel(box: HTMLDialogElement, reloadStorage: () => 
       ),
     );
     panel.append(info, policyLinks(true));
+    if (suggested)
+      panel.append(
+        el(
+          'p',
+          'notice',
+          uiText(
+            'Web版の保存先は{0}です。Web版と同じアカウントか確認してから接続してください。同期すると、両方の一覧に変更や削除が反映されます。',
+            'The web app uses {0}. Check that you use the same account before connecting. Sync applies changes and deletions to both libraries.',
+            providerNames[suggested],
+          ),
+        ),
+      );
 
     const status = el('div', 'connection-status');
     status.setAttribute('role', 'status');
