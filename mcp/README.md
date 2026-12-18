@@ -52,12 +52,23 @@ npmパッケージを使い続ける場合は、`.tgz` のあるフォルダー�
 | --- | --- | --- |
 | [Codex](https://developers.openai.com/codex/mcp/) | `node mcp/server.mjs --demo --config --client codex` | 通常は `~/.codex/config.toml` の末尾に `[mcp_servers.truefav]` から始まる設定を追加 |
 | [Claude Desktop](https://modelcontextprotocol.io/docs/develop/connect-local-servers) | `node mcp/server.mjs --demo --config --client claude` | `claude_desktop_config.json` の `mcpServers` に追加。Windowsでは `%APPDATA%\Claude`、macOSでは `~/Library/Application Support/Claude` にあります |
+| [Claude Code](https://code.claude.com/docs/en/mcp) | `node mcp/server.mjs --demo --config --client claude-code` | 個人用のJSONファイルに保存し、下記の起動時に読み込む |
+| [Cursor](https://cursor.com/docs/context/mcp) | `node mcp/server.mjs --demo --config --client cursor` | PC上のエディターで使う場合は `~/.cursor/mcp.json` の `mcpServers` に追加 |
+| [Gemini CLI](https://geminicli.com/docs/tools/mcp-server/) | `node mcp/server.mjs --demo --config --client gemini` | `~/.gemini/settings.json` の `mcpServers` に追加 |
 | [VS CodeのCopilot](https://code.visualstudio.com/docs/agents/reference/mcp-configuration) | `node mcp/server.mjs --demo --config --client copilot` | 通常は `~/.copilot/mcp-config.json` の `mcpServers` に追加 |
 | [VS Codeの従来のLocal設定](https://code.visualstudio.com/docs/agents/reference/mcp-configuration) | `node mcp/server.mjs --demo --config --client vscode` | 既存のプロファイルの `mcp.json` の `servers` に追加 |
 
 Codexで `[mcp_servers.truefav]` がすでにある場合は、同じ見出しを追加せず、既存の起動コマンドと引数を確認します。デモから自分のカードに切り替えるときは、その設定だけを書き換えます。他のサーバーの設定は残してください。
 
 JSONの設定ファイルを新しく作る場合は出力全体を貼り付けます。すでに設定がある場合は該当する項目の中に `"truefav"` の定義だけを追加します。同名の定義は置き換えます。`--client` を省略するとCodex用になります。
+
+**Claude Codeで試す場合**は、表示されたJSONを自分だけが使うフォルダーに保存します。例えばホームフォルダーに `truefav-mcp.json` として保存したら、PowerShellで次のように[起動時に設定を読み込みます](https://code.claude.com/docs/en/cli-reference)。Claude Desktopとは別に使えます。ローカル版ではクラウド用のAI接続コードは不要です。
+
+```powershell
+claude --mcp-config "$HOME\truefav-mcp.json"
+```
+
+設定にはPC内のパスや、指定した場合は共有するマイタグ名も含まれます。チームで共有するプロジェクトやGitに登録するファイルには入れないでください。複数のクライアントで使うときは、共有を許可する範囲をそれぞれ確認してください。
 
 設定を保存し、クライアントを再起動して次のように質問します。ツールの実行履歴でTrueFavが呼び出されたことも確認してください。
 

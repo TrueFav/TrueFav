@@ -51,7 +51,7 @@ REMOTE_SOURCE = {
     'remote/tsconfig.json', 'remote/README.md', 'remote/package.json', 'remote/package-lock.json',
     'remote/wrangler.jsonc', 'remote/migrations/0001_connections.sql',
     'remote/migrations/0002_share_days.sql',
-    'remote/test/flow.test.mjs', 'remote/test/runtime.mjs', 'remote/test/dropbox-fixture.ts',
+    'remote/test/flow.test.mjs', 'remote/test/clients.test.mjs', 'remote/test/runtime.mjs', 'remote/test/dropbox-fixture.ts',
     'remote/test/browser.mjs',
 }
 # 手元の実サービス試験や過去の履歴を記した HANDOFF.md は配布しない。

@@ -532,6 +532,13 @@ test('共有先エラー中はコードを発行せず、解除を確認でき�
   assert.equal(plugins.href, 'https://chatgpt.com/plugins');
   assert.equal(plugins.target, '_blank');
   assert.match(plugins.rel, /noreferrer/);
+  const claude = box.querySelector<HTMLAnchorElement>('a[href="https://claude.ai/customize/connectors"]')!;
+  assert.equal(claude.target, '_blank');
+  assert.match(claude.rel, /noopener noreferrer/);
+  assert.match(
+    claude.closest('details')!.textContent!,
+    /初回接続.*OAuth.*自動登録（DCR）.*再接続.*新しいAI接続コード/,
+  );
   assert.ok(!mock.calls.includes('invite'));
   const destination = box.querySelector('#remote-invite-destination')!;
   assert.match(
@@ -539,6 +546,7 @@ test('共有先エラー中はコードを発行せず、解除を確認でき�
     /AIに共有を許可しますか？.*TrueFavで発行したAI接続コード.*接続を許可/,
   );
   assert.match(destination.textContent!, /チャットには貼らない/);
+  assert.match(destination.textContent!, /chatgpt\.com.*claude\.ai.*ポート番号/);
   click('AI接続コードを発行');
   await wait('コードをコピー');
   const issued = box.querySelector<HTMLInputElement>('#remote-invite')!;

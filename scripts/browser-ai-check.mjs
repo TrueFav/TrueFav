@@ -105,6 +105,14 @@ try {
       assert.deepEqual(calls, ['capabilities', 'pair', 'publish']);
       assert.deepEqual(published[0].scope.allowed, ['note']);
       assert.equal(published[0].scope.files, false);
+      await box.getByText('Claudeとつなぐ', { exact: true }).click();
+      await box.locator('a[href="https://claude.ai/customize/connectors"]').waitFor();
+      await box.getByText(/自動登録（DCR）/).waitFor();
+      await box.getByText(/新しいAI接続コード/).waitFor();
+      await box.locator('#remote-invite-destination').filter({ hasText: 'claude.ai' }).waitFor();
+      await fit();
+      await shot('claude');
+      assert.deepEqual(calls, ['capabilities', 'pair', 'publish']);
       await press('依頼を確認');
       await stats.getByText(/承認待ち 2件/).waitFor();
       const review = box.locator('.inbox-review');

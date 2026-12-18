@@ -2,7 +2,7 @@
 
 外出先で、家のPCを閉じたまま「この前集めた撮影のヒントを、撮影場所ごとに整理して」とAIに頼めます。TrueFavで選んだカードをGoogle DriveかDropboxにまとめておき、AIから問い合わせがあったときだけサーバーが読みます。会話の要点は、URLのないメモとしてTrueFavに保存するよう依頼できます。
 
-[公式Web版](https://truefav.github.io/)からChatGPTに接続できます。公式サーバーを使う場合は、Cloudflareのアカウントは不要です。[画面ごとの接続手順](https://truefav.github.io/guide/#cloud-mcp)を確認してください。[ローカル版](../mcp/README.md)も引き続き使えます。
+[公式Web版](https://truefav.github.io/)からChatGPT、Claude、Claude Code、Codexに接続できます。公式サーバーを使う場合は、Cloudflareのアカウントは不要です。[画面ごとの接続手順](https://truefav.github.io/guide/#cloud-mcp)を確認してください。[ローカル版](../mcp/README.md)も引き続き使えます。
 
 公式サーバーは、公式Web版とChromeウェブストア版からの共有を受け付けます。ソースからビルドした拡張や自分のサイトで動かすWeb版で試す場合は、[手元のテスト環境](#手元で試す)を利用するか、自分でサーバーを設置して接続元を指定してください。
 
@@ -30,7 +30,36 @@
 5. プラグイン詳細の「チャットで試す」から、共有したカードのタイトルを指定し、メモに書いた内容を尋ねます。実際に読めているか確かめるには、自分だけが知っている確認用の文字列をメモに入れ、質問にはその文字列を含めずに答え合わせをします。
 6. メモ作成を許可した場合は「TrueFavに『青い栞を持参』というURLなしメモを追加して」と頼めます。共有した端末で内容を確認します。次回の検索にも含めたい場合はメモの共有を許可し、タグで絞っている場合はそのマイタグも付けます。TrueFav側で接続を解除すると、ChatGPTにプラグインが残っていても以前の接続では読めません。
 
-[OpenAIの接続手順](https://developers.openai.com/plugins/deploy/connect-chatgpt)も参照してください。運営者は[認証仕様](https://developers.openai.com/plugins/build/auth#redirect-url)と管理画面で実際の戻り先を確認します。発行元を明示するこのサーバーの実機試験では、`CLIENT_REDIRECTS` に `https://chatgpt.com/connector_platform_oauth_redirect` の1件を設定しました。他のURLを一括で許可する必要はありません。
+[OpenAIの接続手順](https://developers.openai.com/plugins/deploy/connect-chatgpt)も参照してください。
+
+### Claudeから接続する
+
+[Claudeのコネクタ](https://claude.ai/customize/connectors)でカスタムコネクタを追加します。URLに `https://truefav-mcp.truefav.workers.dev/mcp` を入力し、名前を「TrueFav MCP」、認証を「OAuth」、登録方法を「自動登録（DCR）」にします。クライアントIDやシークレットの入力は不要です。再接続は登録済みのコネクタから始めます。[Claudeの公式ガイド](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp)も参照してください。
+
+TrueFavの「AIに共有を許可しますか？」で、戻り先が `claude.ai` であることを確認し、TrueFavで新たに発行したAI接続コードを10分以内に入力します。コードはチャットに貼らないでください。ChatGPTとの併用も可能です。共有対象は共通で、書き込みの依頼は許可画面で接続ごとに選べます。TrueFavでクラウド接続を解除すると、同じ共有を使う全クライアントのアクセスが止まります。
+
+### Claude Code・Codexで公式サーバーを使う
+
+ブラウザと同じPCで認証を開始します。固定の戻り先はアプリの身元を保証しません。自分で認証を開始した場合だけ、下の表と一致することを確認してコードを使います。
+
+- [Claude Code](https://code.claude.com/docs/en/mcp#use-a-fixed-oauth-callback-port) は `claude mcp add --transport http --callback-port 47821 truefav https://truefav-mcp.truefav.workers.dev/mcp` で登録し、`/mcp` で認証します。2.1.229は戻り先が異なるため更新してください。
+- [Codex](https://developers.openai.com/codex/mcp/) は `~/.codex/config.toml` に次の設定を追加し、`codex mcp login truefav_cloud` で認証します。[サーバーごとのOAuth設定](https://developers.openai.com/codex/config-reference/)が使える版が必要です。
+
+```toml
+[mcp_servers.truefav_cloud]
+url = "https://truefav-mcp.truefav.workers.dev/mcp"
+oauth.callback_port = 47822
+oauth.callback_url = "http://127.0.0.1:47822/callback"
+```
+
+公式サーバーの `CLIENT_REDIRECTS` は次の4件です。自分のサーバーでは使うものだけを空白で区切ります。DCRの登録で異なるオリジンは混在できません。認可にはPKCE（S256）が必要です。
+
+| クライアント | 認証の戻り先 |
+| --- | --- |
+| [ChatGPT](https://developers.openai.com/plugins/build/auth#redirect-url) | `https://chatgpt.com/connector_platform_oauth_redirect` |
+| Claude | `https://claude.ai/api/mcp/auth_callback` |
+| Claude Code | `http://localhost:47821/callback` |
+| Codex | `http://127.0.0.1:47822/callback` |
 
 ### どこまで共有されるか
 
@@ -85,7 +114,7 @@ npx wrangler kv namespace create OAUTH_KV --config wrangler.local.jsonc
 npx wrangler d1 create truefav-mcp --config wrangler.local.jsonc
 ```
 
-3. 設定コピーのKVとD1に発行されたIDを入れます。`ORIGIN` は末尾にスラッシュを付けないサーバー自身のHTTPSオリジンです。`PUBLISHER_ORIGINS` は利用を許可するTrueFavのオリジン、`CLIENT_REDIRECTS` は対応AIアプリの正確なOAuthリダイレクトURIをそれぞれ空白で区切ります。ワイルドカードは使えません。公式Web版以外を使う場合は、そのWeb版や拡張のオリジンを明示してください。AIの認証の戻り先はHTTPS、または開発中のlocalhost・127.0.0.1のHTTPに限ります。
+3. 設定コピーのKVとD1に発行されたIDを入れます。`ORIGIN` は末尾にスラッシュを付けないサーバー自身のHTTPSオリジンです。`PUBLISHER_ORIGINS` は利用を許可するTrueFavのオリジン、`CLIENT_REDIRECTS` は対応AIアプリの正確なOAuthリダイレクトURIをそれぞれ空白で区切ります。ワイルドカードは使えません。公式Web版以外を使う場合は、そのWeb版や拡張のオリジンを明示してください。AIの認証の戻り先はHTTPS、またはPC内で待ち受けるlocalhost・127.0.0.1のHTTPに限ります。
 4. 接続したいサービスだけ、以下の専用アプリを用意します。コールバックには `ORIGIN` に下表のパスを付けたURLを登録します。
 
 | サービス | 設定 | パス | Workerのシークレット |

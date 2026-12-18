@@ -360,9 +360,9 @@
             </details>
           </section>
           <section id="cloud-mcp">
-            <h2>ChatGPTとクラウドでつなぐ</h2>
+            <h2>ChatGPTやClaudeとクラウドでつなぐ</h2>
             <p>
-              TrueFav MCPを使うと、PCを閉じていても、選んだカードをChatGPTから検索できます。Google
+              TrueFav MCPを使うと、PCを閉じていても、選んだカードをChatGPTやClaudeから検索できます。Google
               DriveかDropboxに検索用のファイルを保存する方法です。記事本文も読み比べたい場合は、<a href="#mcp"
                 >PCにファイルを置く方法</a
               >が使えます。
@@ -371,7 +371,7 @@
               TrueFavの公式サーバーは共有内容を一時的に読み取り、AIからの検索や変更依頼を処理します。<strong>カードやメモの内容は公式サーバーに保存しません。</strong>接続を維持するため、暗号化した認証情報や有効期限を保管します。検索結果はAIの会話履歴に残ることがあります。
             </p>
             <p>
-              共有を始める前に、Web版のChatGPTでカスタムMCPサーバーを追加できるか確認してください。すでにTrueFavに「AI接続コードを発行」が表示されている方は、<a
+              使いたいAIでカスタムMCPサーバーやコネクタを追加できるか確認してください。すでにTrueFavに「AI接続コードを発行」が表示されている方は、<a
                 href="#ai-code"
                 >許可画面を開く手順（初回・再接続）</a
               >へ進んでください。
@@ -384,7 +384,7 @@
               </p>
               <p>
                 <strong>AI接続コード</strong
-                >は、ChatGPTから開く「AIに共有を許可しますか？」の画面に貼り付けます。
+                >は、接続するAIから開く「AIに共有を許可しますか？」の画面に貼り付けます。
               </p>
               <p>どちらも発行から10分間有効です。<strong>チャットには貼らないでください。</strong></p>
             </aside>
@@ -440,7 +440,16 @@
             <p>
               設定済みの場合は「AI連携」で「クラウドでAIと共有（MCP）」を直接開けます。0.18.5では「データ管理」から開き、同じ画面でコードと共有範囲を入力します。
             </p>
-            <h3 id="ai-code">Web版のChatGPTで許可画面を開く</h3>
+            <h3 id="ai-code">使いたいAIから許可画面を開く</h3>
+            <p>
+              TrueFavのタブは開いたまま、<a href="#chatgpt">ChatGPT</a>、<a href="#claude">Claude</a>、<a
+                href="#cli"
+                >Claude Code・Codex</a
+              >から選びます。公式サーバーの接続先は
+              <code>https://truefav-mcp.truefav.workers.dev/mcp</code> です。
+              複数のAIを使う場合も、クラウドの接続はそのまま使えます。共有するカードの範囲は共通です。
+            </p>
+            <h3 id="chatgpt">ChatGPT</h3>
             <p>
               TrueFavのタブを開いたまま、<a
                 href="https://chatgpt.com/plugins"
@@ -465,20 +474,72 @@
               MCP」→「設定」を開き、接続するアカウントの「…」→<strong>「再接続」</strong>を選びます。
             </p>
             <p>どちらも「TrueFav MCP に進む」が表示されたら押します。</p>
-            <h3>AI接続コードを貼り付ける（初回・再接続共通）</h3>
+            <p><a href="#paste-code">AI接続コードを貼り付ける手順へ</a></p>
+            <h3 id="claude">Claude</h3>
+            <p>
+              <a href="https://claude.ai/customize/connectors" target="_blank" rel="noopener noreferrer"
+                >Claudeのコネクタ</a
+              >を開きます。利用中のプランや組織の設定によっては、管理者による追加が必要です。
+            </p>
+            <p><strong>初回接続</strong></p>
+            <ol class="steps">
+              <li>
+                「追加」→「カスタムコネクタを追加」を選び、TrueFavに表示された
+                <code>/mcp</code> で終わるURLを貼り付けて「続ける」を押します。
+              </li>
+              <li>
+                名前を「TrueFav
+                MCP」にし、サインイン方法に「OAuth」、登録方法に<strong>「自動登録（DCR）」</strong>を選びます。クライアントIDやシークレットの入力は不要です。
+              </li>
+              <li>「追加」を押し、「接続」が表示されたら選びます。</li>
+            </ol>
+            <p><strong>再接続</strong>　コネクタ一覧から「TrueFav MCP」を開き、もう一度接続します。</p>
+            <p><a href="#paste-code">AI接続コードを貼り付ける手順へ</a></p>
+            <details id="cli">
+              <summary>Claude Code・Codexから公式サーバーに接続する</summary>
+              <p>
+                ブラウザと同じPCで次の操作をします。認証の戻り先は固定です。自分で接続を開始し、ポート番号が一致する場合だけ進んでください。
+              </p>
+              <p><strong>Claude Code</strong>　初回は次のコマンドで登録します。</p>
+              <p>
+                <code
+                  >claude mcp add --transport http --callback-port 47821 truefav
+                  https://truefav-mcp.truefav.workers.dev/mcp</code
+                >
+              </p>
+              <p>
+                初回・再接続ともに <code>/mcp</code> で truefav の認証を開始します。戻り先は
+                <code>http://localhost:47821/callback</code> です。
+              </p>
+              <p><strong>Codex</strong>　初回は <code>~/.codex/config.toml</code> に次の4行を追加します。</p>
+              <p>
+                <code
+                  >[mcp_servers.truefav_cloud]<br />url = "https://truefav-mcp.truefav.workers.dev/mcp"<br />oauth.callback_port
+                  = 47822<br />oauth.callback_url = "http://127.0.0.1:47822/callback"</code
+                >
+              </p>
+              <p>
+                初回・再接続ともに <code>codex mcp login truefav_cloud</code> で認証します。戻り先は設定の
+                <code>oauth.callback_url</code> と照らし合わせます。
+              </p>
+            </details>
+            <h3 id="paste-code">AI接続コードを貼り付ける（初回・再接続共通）</h3>
             <ol class="steps">
               <li>
                 <strong>「AIに共有を許可しますか？」</strong
-                >の画面で、サーバーのURLとアプリ名を確認します。「認証の戻り先」が
-                <code>chatgpt.com</code> であることも確認してください。
+                >の画面で、サーバーのURLとアプリ名を確認します。「認証の戻り先」はChatGPTなら
+                <code>chatgpt.com</code>、Claudeなら
+                <code>claude.ai</code>、PCのコマンドから始めた場合は上記のPC内のアドレスです。
               </li>
               <li>
-                TrueFavのタブで<strong>「AI接続コードを発行」</strong>を押してコードをコピーします。許可画面に戻り、<strong>「TrueFavで発行したAI接続コード」</strong>欄に貼り付けます。チャットには貼らないでください。発行から10分を過ぎたら新しいコードを発行してください。
+                TrueFavのタブで<strong>「AI接続コードを発行」</strong>を押してコードをコピーします。許可画面に戻り、<strong>「TrueFavで発行したAI接続コード」</strong>欄に貼り付けます。チャットには貼らないでください。コードは接続ごとに発行し、10分以内に使います。
               </li>
               <li>
-                保存依頼も受け取る場合は、ここでも「書き込みの依頼も許可する」を選びます。「接続を許可」を押し、プラグイン詳細の「チャットで試す」から「TrueFavで『AI用』タグのカードを探して。タイトルを教えて」と聞いてみましょう。
+                保存依頼も受け取るAIだけ「書き込みの依頼も許可する」を選びます。「接続を許可」を押し、AI側でTrueFav
+                MCPを有効にして「TrueFavで共有中のカードは何件？」と聞いてみましょう。
               </li>
             </ol>
+            <p>TrueFavでクラウドの接続を解除すると、この共有につないだすべてのAIから検索できなくなります。</p>
             <h3>カードを使って相談してみる</h3>
             <p>
               何を根拠にしたかも聞くと、会話から元のカードへ戻れます。最初は内容をよく知っている数件で試してみましょう。
@@ -555,8 +616,8 @@
             <h2>PCにファイルを置いてAIとつなぐ</h2>
             <p>
               日頃から参考にしている記事や投稿を、新しい会話でもAIに探してもらえます。PCでTrueFav
-              MCPを設定すると、CodexやClaude
-              Desktopなどの対応アプリから、共有したカードを検索できます。初期設定は読み取り専用です。Web版のChatGPTには<a
+              MCPを設定すると、CodexやClaude Desktop、Claude Code、Cursor、Gemini
+              CLIなどの対応アプリから、共有したカードを検索できます。初期設定は読み取り専用です。Web版のChatGPTやClaudeには<a
                 href="#cloud-mcp"
                 >クラウドでつなぐ方法</a
               >を使います。

@@ -18,13 +18,16 @@ import {
   MAX_REQUEST_BYTES,
 } from './library.js';
 
+// この4種類は mcpServers の下に command と args を置く形式を共用する。
+const standardClients = ['claude', 'claude-code', 'cursor', 'gemini'];
+const clients = ['codex', ...standardClients, 'copilot', 'vscode'];
 const help = [
   'TrueFav MCP  初期設定は読み取り専用・標準入出力',
   'truefav-mcp [--demo | --file <TrueFav.jsonl>] [--site <ドメイン>] [--tag <マイタグ>]',
   '                    [--articles] [--memos] [--images] [--files] [--follow]',
   '                    [--inbox <専用.jsonl> --allow-create|--allow-tags|--allow-append|--allow-replace]',
   '                    [--query <検索語> | --check | --config]',
-  '--config [--client codex|claude|copilot|vscode]  接続設定を表示します。',
+  `--config [--client ${clients.join('|')}]  接続設定を表示します。`,
   '--follow は指定JSONLの変更を次のツール実行時に反映します。',
   '--inbox はTrueFavで作った依頼用ファイルです。--file、--follow、1つの --tag と操作ごとの許可が必要です。',
   '--allow-create はURL・単独メモの新規登録、--allow-tags はタグ追加、--allow-append はメモ追記の依頼を許可します。',
@@ -59,10 +62,7 @@ function validateOptions(values, tokens) {
 
   const actions = [values.query !== undefined, values.check, values.config];
   if (actions.filter(Boolean).length > 1) throw new Error();
-  if (values.client !== undefined) {
-    const clients = ['codex', 'claude', 'copilot', 'vscode'];
-    if (!values.config || !clients.includes(values.client)) throw new Error();
-  }
+  if (values.client !== undefined && (!values.config || !clients.includes(values.client))) throw new Error();
 
   for (const { value } of tokens) {
     if (typeof value === 'string' && (!value.trim() || value.startsWith('--'))) throw new Error();
@@ -152,7 +152,8 @@ function config(options) {
   const args = serverArguments(options);
   const entry = { command: process.execPath, args };
 
-  if (options.client === 'claude') return JSON.stringify({ mcpServers: { truefav: entry } }, null, 2);
+  if (standardClients.includes(options.client))
+    return JSON.stringify({ mcpServers: { truefav: entry } }, null, 2);
   if (options.client === 'copilot')
     return JSON.stringify({ mcpServers: { truefav: { type: 'stdio', ...entry, tools: ['*'] } } }, null, 2);
   if (options.client === 'vscode')

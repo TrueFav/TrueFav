@@ -34,13 +34,14 @@ function mcp(env: Env) {
     scopesSupported: ['mcp'],
     requiredScopes: ['mcp'],
     onError: () => {},
-    // DCRは管理者が登録した完全一致の戻り先に限定。任意のURLを問い合わせない。
+    // DCRは管理者が登録した完全一致の戻り先に限定。1つの登録で異なる接続先を混ぜない。
     clientRegistrationCallback: ({ clientMetadata }) => {
       const targets = clientMetadata.redirect_uris;
       if (
         !Array.isArray(targets) ||
         !targets.length ||
-        !targets.every((target) => redirects(env).includes(target))
+        !targets.every((target) => redirects(env).includes(target)) ||
+        new Set(targets.map((target) => new URL(target).origin)).size !== 1
       )
         return { code: 'invalid_redirect_uri', description: 'Redirect URI not enabled on this server' };
     },

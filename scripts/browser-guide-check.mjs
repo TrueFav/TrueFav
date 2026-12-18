@@ -235,6 +235,15 @@ async function checkApp(browser, width) {
   assert.match(setup, /検索できる期間.*7日/);
   assert.match(await page.locator('#mcp').innerText(), /AI連携.*このPCだけで連携/);
   await cloud.locator('a[href="https://chatgpt.com/plugins"]').waitFor();
+  await cloud.locator('a[href="#claude"]').click();
+  await page.waitForURL(guide + '#claude');
+  await cloud.locator('a[href="https://claude.ai/customize/connectors"]').waitFor();
+  assert.match(await cloud.innerText(), /自動登録（DCR）/);
+  await cloud.locator('#cli summary').click();
+  const cli = await cloud.locator('#cli').innerText();
+  assert.match(cli, /--callback-port 47821/);
+  assert.match(cli, /http:\/\/127\.0\.0\.1:47822\/callback/);
+  assert.ok(await page.evaluate(() => document.body.scrollWidth <= innerWidth + 1));
   await cloud.locator('a[href="#mcp"]').click();
   await page.waitForURL(guide + '#mcp');
   await page.locator('#mcp a[href="#cloud-mcp"]').click();

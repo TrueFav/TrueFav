@@ -573,13 +573,19 @@ test('CLI defaults to demo and preserves sharing restrictions and --follow in cl
   const flags = ['--file', '実データ.jsonl', ...scope, '--config'];
   const expected = [server, '--file', join(tmpdir(), '実データ.jsonl'), ...scope];
   assert.deepEqual(JSON.parse(run(flags).stdout.split('args = ')[1]), expected);
-  for (const client of ['claude', 'copilot', 'vscode']) {
+  for (const client of ['claude', 'claude-code', 'cursor', 'gemini', 'copilot', 'vscode']) {
     const config = JSON.parse(run([...flags, '--client', client]).stdout);
-    assert.deepEqual(config[client === 'vscode' ? 'servers' : 'mcpServers'].truefav.args, expected);
+    if (client === 'copilot' || client === 'vscode') {
+      assert.deepEqual(config[client === 'vscode' ? 'servers' : 'mcpServers'].truefav.args, expected);
+    } else {
+      assert.deepEqual(config, { mcpServers: { truefav: { command: process.execPath, args: expected } } });
+    }
   }
 });
 
 test('CLI rejects ambiguous file, site and follow options before generating a configuration', () => {
+  assert.equal(run(['--client', 'claude-code']).status, 2);
+  assert.equal(run(['--client', 'unknown', '--config']).status, 2);
   assert.equal(run(['--site', 'www.', '--config']).status, 2);
   assert.equal(run(['--follow', '--demo', '--config']).status, 2);
   assert.equal(run(['--file', 'bad.jsonl', '--demo']).status, 2);

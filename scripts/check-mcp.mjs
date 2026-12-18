@@ -99,7 +99,9 @@ const input = [
 ]
   .map((r, id) => JSON.stringify({ jsonrpc: '2.0', id, ...r }) + '\n')
   .join('');
-for (const client of ['codex', 'claude', 'copilot', 'vscode']) {
+const clients = ['codex', 'claude', 'claude-code', 'cursor', 'gemini', 'copilot', 'vscode'];
+for (const client of clients) {
+  assert.ok(readme.includes('--config --client ' + client + '`'), client);
   const config = cli('--demo', '--config', '--client', client);
   const entry =
     client === 'codex'
@@ -135,7 +137,7 @@ const args = ['--offline', '--yes', '--package=../' + tgz, 'truefav-mcp', '--dem
 const result = win ? run('cmd.exe', ['/d', '/c', 'npx.cmd', ...args]) : run('npx', args);
 assert.deepEqual(JSON.parse(result), demo);
 console.log(
-  'ZIP, MIT license, assets, checksums, demo cover, stdio via 4 configurations and npx (empty offline cache) OK:',
+  `ZIP, MIT license, assets, checksums, demo cover, stdio via ${clients.length} configurations and npx (empty offline cache) OK:`,
   demo.cards,
   'cards',
 );

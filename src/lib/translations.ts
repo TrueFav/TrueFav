@@ -213,10 +213,10 @@ export const translations: Readonly<Record<string, readonly [string, string, str
     '通过云端与 AI 共享（MCP）',
     '透過雲端與 AI 共享（MCP）',
   ],
-  'ChatGPT setup guide (Japanese)': [
-    'ChatGPT 연결 방법(일본어)',
-    'ChatGPT 连接指南（日语）',
-    'ChatGPT 連線指南（日文）',
+  'ChatGPT, Claude, Claude Code and Codex setup (Japanese)': [
+    'ChatGPT, Claude, Claude Code, Codex 연결 방법(일본어)',
+    'ChatGPT、Claude、Claude Code 和 Codex 连接指南（日语）',
+    'ChatGPT、Claude、Claude Code 和 Codex 連線指南（日文）',
   ],
   'Use official server': ['공식 서버 사용', '使用官方服务器', '使用官方伺服器'],
   '1. Connect cloud storage': ['1. 클라우드 저장소 연결', '1. 连接云存储', '1. 連線到雲端儲存空間'],
@@ -309,6 +309,19 @@ export const translations: Readonly<Record<string, readonly [string, string, str
     '在 AI 應用程式中註冊的 MCP 伺服器網址',
   ],
   'Open ChatGPT plugins': ['ChatGPT 플러그인 열기', '打开 ChatGPT 插件', '開啟 ChatGPT 外掛程式'],
+  'Open Claude connectors': ['Claude 커넥터 열기', '打开 Claude 连接器', '開啟 Claude 連接器'],
+  'Choose Add → Add custom connector and enter the URL above. Select OAuth → Automatic registration (DCR), add TrueFav MCP and choose Connect.':
+    [
+      '추가 → 사용자 지정 커넥터 추가에서 위 URL을 입력하세요. OAuth → 자동 등록(DCR)을 선택하고 TrueFav MCP를 추가한 후 연결하세요.',
+      '选择“添加”→“添加自定义连接器”，输入上方网址。选择 OAuth → 自动注册 (DCR)，添加 TrueFav MCP 后点击“连接”。',
+      '選擇「新增」→「新增自訂連接器」，輸入上方網址。選擇 OAuth → 自動註冊 (DCR)，新增 TrueFav MCP 後按「連線」。',
+    ],
+  'Open TrueFav MCP in Connectors and connect again. Get a fresh AI connection code when the consent page opens.':
+    [
+      '커넥터에서 TrueFav MCP를 열고 다시 연결하세요. 동의 화면이 열리면 AI 연결 코드를 새로 발급받으세요.',
+      '在连接器里打开 TrueFav MCP，重新连接。授权页面打开后，获取新的 AI 连接码。',
+      '在連接器中開啟 TrueFav MCP 並重新連線。授權頁面開啟後，取得新的 AI 連線碼。',
+    ],
   'First connection': ['처음 연결', '首次连接', '首次連線'],
   'Choose Add → Add a custom MCP server. Register the URL above with OAuth and continue to TrueFav MCP.': [
     '‘추가’ → ‘사용자 지정 MCP 서버 추가’를 선택하세요. OAuth로 위 URL을 등록한 뒤 TrueFav MCP로 이동하세요.',
@@ -331,11 +344,12 @@ export const translations: Readonly<Record<string, readonly [string, string, str
     '在 MCP 授权页面“{0}”中，将连接码粘贴到“{1}”输入框，然后点击“{2}”。',
     '在 MCP 授權頁面「{0}」中，將連線碼貼到「{1}」欄位，然後點選「{2}」。',
   ],
-  'For ChatGPT, check that the return address is chatgpt.com. Never paste the code into chat.': [
-    'ChatGPT에 연결할 때는 돌아갈 주소가 chatgpt.com인지 확인하세요. 코드를 채팅창에 붙여 넣지 마세요.',
-    '连接 ChatGPT 时，请确认返回地址为 chatgpt.com。切勿将连接码粘贴到聊天窗口。',
-    '連線至 ChatGPT 時，請確認返回網址為 chatgpt.com。切勿將連線碼貼到聊天視窗。',
-  ],
+  'Check the return address: chatgpt.com for ChatGPT or claude.ai for Claude. For a CLI, check the port in the guide. Get a new code for each connection. Never paste it into chat.':
+    [
+      '돌아갈 주소가 ChatGPT는 chatgpt.com, Claude는 claude.ai인지 확인하세요. CLI는 안내에 나온 포트를 확인하세요. 연결할 때마다 새 코드를 발급받고, 채팅창에는 절대 붙여 넣지 마세요.',
+      '请确认返回地址，ChatGPT 为 chatgpt.com，Claude 为 claude.ai。命令行请核对指南中的端口。每次连接都要获取新码，切勿将其粘贴到聊天窗口。',
+      '請確認返回網址，ChatGPT 為 chatgpt.com，Claude 為 claude.ai。命令列請核對指南中的連接埠。每次連線都要取得新碼，切勿將其貼到聊天視窗。',
+    ],
   'Generate the code here once the consent page is open. It expires in 10 minutes.': [
     '승인 화면이 열리면 여기에서 코드를 발급하세요. 코드는 10분간 유효합니다.',
     '打开授权页面后，在此生成连接码。连接码在 10 分钟内有效。',

@@ -133,6 +133,11 @@ test('MCPの書き込みは許可した操作だけ専用ファイルに依頼�
   const config = run([...args, '--client', 'claude', '--config']);
   assert.equal(config.status, 0, config.stderr);
   const command = JSON.parse(config.stdout).mcpServers.truefav;
+  for (const client of ['claude-code', 'cursor', 'gemini']) {
+    const other = run([...args, '--client', client, '--config']);
+    assert.equal(other.status, 0, other.stderr);
+    assert.deepEqual(JSON.parse(other.stdout).mcpServers.truefav, command);
+  }
   const checked = JSON.parse(run([...command.args.slice(1), '--check']).stdout);
   assert.deepEqual(checked.writeTools, [
     'create_bookmark',

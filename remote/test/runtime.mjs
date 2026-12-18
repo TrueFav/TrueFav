@@ -16,7 +16,7 @@ function cookie(response) {
     .map((h) => h.split(';')[0])
     .join('; ');
 }
-export async function setup({ authLimit = 20, toolLimit = 60, beforeUpgrade } = {}) {
+export async function setup({ authLimit = 20, toolLimit = 60, beforeUpgrade, clientRedirects = redirect } = {}) {
   const cloud = dropboxFixture();
   const limits = {
     AUTH_LIMIT: { namespace_id: '4201', simple: { limit: authLimit, period: 60 } },
@@ -34,7 +34,7 @@ export async function setup({ authLimit = 20, toolLimit = 60, beforeUpgrade } = 
       bindings: {
         ORIGIN: origin,
         PUBLISHER_ORIGINS: app,
-        CLIENT_REDIRECTS: redirect,
+        CLIENT_REDIRECTS: clientRedirects,
         DROPBOX_ID: 'mock-app',
         WRAPPING_KEY: randomBytes(32).toString('hex'),
       },

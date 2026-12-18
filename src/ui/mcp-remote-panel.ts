@@ -47,35 +47,54 @@ function field(title: string, id: string) {
   return { label, input };
 }
 
-function inviteGuide() {
+function inviteGuide(name: string, url: string, linkText: string, first: string, reconnect: string) {
+  const details = el('details', '');
   const guide = el('div', 'mcp-invite-guide');
-  const plugins = el('a', 'guide-link', uiText('ChatGPTのプラグインを開く', 'Open ChatGPT plugins'));
-  plugins.href = 'https://chatgpt.com/plugins';
+  const plugins = el('a', 'guide-link', linkText);
+  plugins.href = url;
   plugins.target = '_blank';
   plugins.rel = 'noopener noreferrer';
   plugins.append(icon('external'));
   guide.append(
     plugins,
     el('strong', '', uiText('初回接続', 'First connection')),
-    el(
-      'span',
-      '',
+    el('span', '', first),
+    el('strong', '', uiText('再接続', 'Reconnect')),
+    el('span', '', reconnect),
+  );
+  details.append(el('summary', '', uiText('{0}とつなぐ', 'Connect to {0}', name)), guide);
+  return details;
+}
+
+function inviteGuides() {
+  return [
+    inviteGuide(
+      'ChatGPT',
+      'https://chatgpt.com/plugins',
+      uiText('ChatGPTのプラグインを開く', 'Open ChatGPT plugins'),
       uiText(
         '「追加」→「カスタム MCP サーバーを追加」。上のURLをOAuthで登録し、「TrueFav MCP に進む」を選びます。',
         'Choose Add → Add a custom MCP server. Register the URL above with OAuth and continue to TrueFav MCP.',
       ),
-    ),
-    el('strong', '', uiText('再接続', 'Reconnect')),
-    el(
-      'span',
-      '',
       uiText(
         '「TrueFav MCP」の設定を開き、接続するアカウントの「…」→「再接続」を選びます。',
         'Open TrueFav MCP settings. Open the menu (…) for your account and choose Reconnect.',
       ),
     ),
-  );
-  return guide;
+    inviteGuide(
+      'Claude',
+      'https://claude.ai/customize/connectors',
+      uiText('Claudeのコネクタを開く', 'Open Claude connectors'),
+      uiText(
+        '「追加」→「カスタムコネクタを追加」で上のURLを入力します。OAuthの「自動登録（DCR）」を選び、TrueFav MCPを追加して「接続」を押します。',
+        'Choose Add → Add custom connector and enter the URL above. Select OAuth → Automatic registration (DCR), add TrueFav MCP and choose Connect.',
+      ),
+      uiText(
+        'コネクタ一覧で「TrueFav MCP」を開き、もう一度接続します。許可画面が開いたら、新しいAI接続コードを発行してください。',
+        'Open TrueFav MCP in Connectors and connect again. Get a fresh AI connection code when the consent page opens.',
+      ),
+    ),
+  ];
 }
 
 function inviteDestination() {
@@ -99,8 +118,8 @@ function inviteDestination() {
       'strong',
       '',
       uiText(
-        'ChatGPTの場合は、認証の戻り先が chatgpt.com か確認してください。チャットには貼らないでください。',
-        'For ChatGPT, check that the return address is chatgpt.com. Never paste the code into chat.',
+        '認証の戻り先はChatGPTなら chatgpt.com、Claudeなら claude.ai です。PCのコマンドから接続した場合は手順のポート番号を確認してください。コードは接続ごとに発行し、チャットには貼らないでください。',
+        'Check the return address: chatgpt.com for ChatGPT or claude.ai for Claude. For a CLI, check the port in the guide. Get a new code for each connection. Never paste it into chat.',
       ),
     ),
   );
@@ -224,7 +243,12 @@ export function remoteControls(panel: HTMLElement, enabled: boolean) {
     status,
   );
   if (web || store) {
-    const guide = guideLink(uiText('ChatGPTとの接続手順', 'ChatGPT setup guide (Japanese)'));
+    const guide = guideLink(
+      uiText(
+        'ChatGPT・Claude・Claude Code・Codexの接続手順',
+        'ChatGPT, Claude, Claude Code and Codex setup (Japanese)',
+      ),
+    );
     if (store) guide.href = siteOrigin + '/guide/';
     guide.hash = 'cloud-mcp';
     box.append(guide);
@@ -835,7 +859,7 @@ export function remoteControls(panel: HTMLElement, enabled: boolean) {
           };
           actions.append(task(uiText('依頼を確認', 'Check requests'), reviewNow));
         }
-        body.append(actions, requests, inviteGuide(), panel, inviteActions);
+        body.append(actions, requests, ...inviteGuides(), panel, inviteActions);
       }
       const refresh = task(uiText('今すぐ更新', 'Update now'), async () => {
         if (library.loadFailed || library.transferring) return;
