@@ -541,6 +541,13 @@ export const translations: Readonly<Record<string, readonly [string, string, str
     '重新載入此分頁以更新。',
   ],
   'Update later': ['나중에 업데이트', '稍后更新', '稍後更新'],
+  'Updating…': ['업데이트 중…', '正在更新…', '正在更新…'],
+  'Update did not finish. Try Update again. If it still fails, save your edits, close all TrueFav windows and tabs, and reopen TrueFav.':
+    [
+      '업데이트가 완료되지 않았습니다. 업데이트를 다시 누르세요. 계속 실패하면 편집 내용을 저장하고 모든 TrueFav 창과 탭을 닫은 후 다시 여세요.',
+      '更新未完成。请再次点击“更新”。如果仍然失败，请保存编辑内容，关闭所有 TrueFav 窗口和标签页，然后重新打开 TrueFav。',
+      '更新未完成。請再次按「更新」。若仍然失敗，請儲存編輯內容，關閉所有 TrueFav 視窗與分頁，再重新開啟 TrueFav。',
+    ],
   'Save or cancel your edits before updating.': [
     '업데이트하기 전에 편집 내용을 저장하거나 취소하세요.',
     '更新前请先保存或取消编辑。',
