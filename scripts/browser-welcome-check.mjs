@@ -16,12 +16,17 @@ try {
   await page.goto(new URL('index.html', worker.url()).href);
   const empty = page.locator('.empty-state');
   await empty.waitFor();
+  assert.match(await empty.innerText(), /カードやメモの内容、検索語を開発者に送りません/);
   assert.equal(await page.locator('.guide-link').count(), 0, '拡張にWeb版専用のリンクを表示しない');
   await mkdir('test-results', { recursive: true });
   await empty.getByRole('button', { name: '保存先と同期', exact: true }).click();
   await page.locator('dialog [role=tab][aria-selected=true]').filter({ hasText: '保存先と同期' }).waitFor();
   await page.locator('#settings-tab-general').click();
   await page.locator('.policy-links').waitFor();
+  assert.match(
+    await page.locator('dialog').innerText(),
+    /カードやメモの内容はサーバーに保存せず、接続に必要な認証情報/,
+  );
   assert.equal(await page.locator('.policy-links a[href$="#support"]').count(), 0);
   await page.keyboard.press('Escape');
   await page.locator('dialog').waitFor({ state: 'detached' });

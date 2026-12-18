@@ -273,7 +273,18 @@ export function showSettings(view: LibraryView, tab: SettingsTab) {
         'link',
       ),
     );
-    panel.append(policyLinks());
+    panel.append(
+      el('strong', '', uiText('データの保存先', 'Where your data is stored')),
+      el(
+        'p',
+        'field-hint',
+        uiText(
+          '保存と検索はブラウザ内で行います。同期を使うと、選んだクラウドに直接送ります。公式のクラウドAI連携では、TrueFavのサーバーが共有内容を一時的に読み取ります。カードやメモの内容はサーバーに保存せず、接続に必要な認証情報や期限を保管します。',
+          'Cards and notes are stored and searched in your browser. Sync sends them directly to your chosen cloud. The official TrueFav AI server processes shared content temporarily. It stores connection credentials and expiry dates, but does not keep copies of your cards or notes.',
+        ),
+      ),
+      policyLinks(),
+    );
   }
 
   function showSavedArticles() {

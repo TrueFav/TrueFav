@@ -67,6 +67,14 @@ export function emptyLibrary(options: EmptyLibraryOptions) {
       el(
         'p',
         '',
+        uiText(
+          'この端末での保存・検索では、カードやメモの内容、検索語を開発者に送りません。',
+          'Saving and searching on this device does not send your cards, notes or search terms to the developer.',
+        ),
+      ),
+      el(
+        'p',
+        '',
         web
           ? uiText(
               'スマホでは共有メニューかリンクの貼り付けで追加できます。',

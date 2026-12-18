@@ -66,6 +66,14 @@ async function capture(page, name, width) {
 async function checkGuide(page, width) {
   await page.locator('h1').waitFor();
   assert.equal(await page.locator('html').getAttribute('lang'), 'ja');
+  const saving = await page.locator('#save').innerText();
+  assert.match(saving, /保存.*検索.*カードやメモ.*検索語.*開発者に送りません/);
+  assert.match(saving, /リンク先に直接アクセス/);
+  assert.match(await page.locator('#sync').innerText(), /保存先に直接送り.*公式サーバーは経由しません/);
+  const cloud = await page.locator('#cloud-mcp').innerText();
+  assert.match(cloud, /一時的に読み取り.*カードやメモの内容は公式サーバーに保存しません.*認証情報.*保管/);
+  assert.match(cloud, /検索結果はAIの会話履歴に残る/);
+  assert.match(await page.locator('#mcp').innerText(), /公式サーバーを経由しません.*外部のAIサービス/);
   for (const size of width === 390 ? [390, 320] : [1280, 768, 1024, 1440]) {
     await page.setViewportSize(viewport(size));
     await checkWidth(page, size);
@@ -106,6 +114,11 @@ async function checkGuide(page, width) {
       return box.top >= -1 && box.top < innerHeight && box.height > 0;
     }, id);
   }
+  // 同梱ポリシーでも開発者への送信、サーバーでの処理と保管を区別していること。
+  await page.goto(base + 'privacy.html#privacy');
+  const policy = await page.locator('#privacy').innerText();
+  assert.match(policy, /検索語をTrueFavの開発者に送りません/);
+  assert.match(policy, /カードやメモの内容は公式サーバーに保存しません.*認証情報.*保管/);
 
   // 遷移先のURLに加え、通常版とデモで異なる内容が表示されることも確かめる。
   for (const [href, selector] of [

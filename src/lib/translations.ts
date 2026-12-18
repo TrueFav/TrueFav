@@ -1278,6 +1278,24 @@ export const translations: Readonly<Record<string, readonly [string, string, str
     '你的收藏会保存在此浏览器中。',
     '你的收藏會儲存在此瀏覽器中。',
   ],
+  'Saving and searching on this device does not send your cards, notes or search terms to the developer.': [
+    '이 기기에서 저장하거나 검색할 때 카드와 메모 내용, 검색어는 개발자에게 전송되지 않습니다.',
+    '在本设备上保存和搜索时，卡片、笔记内容和搜索词不会发送给开发者。',
+    '在此裝置上儲存和搜尋時，卡片、筆記內容及搜尋字詞不會傳送給開發者。',
+  ],
+  'Where your data is stored': ['데이터 저장 위치', '数据保存位置', '資料儲存位置'],
+  'Cards and notes are stored and searched in your browser. Sync sends them directly to your chosen cloud. The official TrueFav AI server processes shared content temporarily. It stores connection credentials and expiry dates, but does not keep copies of your cards or notes.':
+    [
+      '카드와 메모는 브라우저에서 저장하고 검색합니다. 동기화 시 선택한 클라우드에 직접 전송합니다. TrueFav 공식 AI 서버는 공유 내용을 일시적으로 처리하며 카드나 메모 사본은 저장하지 않습니다. 연결에 필요한 인증 정보와 만료일을 보관합니다.',
+      '卡片和笔记在浏览器内保存和搜索。同步时直接发送到您选择的云端。TrueFav 官方 AI 服务器仅临时处理共享内容，不保存卡片和笔记的副本，但会保留连接所需的凭据和有效期。',
+      '卡片和筆記在瀏覽器中儲存和搜尋。同步時直接傳送到您選擇的雲端。TrueFav 官方 AI 伺服器暫時處理分享內容，不儲存卡片和筆記的副本，但會保留連線所需的憑證和有效期限。',
+    ],
+  'The official TrueFav server reads shared content temporarily to handle AI searches and change requests. It does not store your cards or notes. Shared files stay in your cloud. The server keeps credentials and expiry dates needed for the connection.':
+    [
+      'TrueFav 공식 서버는 공유 내용을 일시적으로 읽어 AI 검색과 변경 요청을 처리합니다. 카드나 메모 내용은 공식 서버에 저장하지 않습니다. 공유 파일은 사용자 클라우드에 저장되며 서버는 연결에 필요한 인증 정보와 만료일을 보관합니다.',
+      'TrueFav 官方服务器会临时读取共享内容，处理 AI 搜索和更改请求。卡片和笔记内容不会保存在官方服务器上。共享文件保存在您的云端，服务器保留连接所需的凭据和有效期。',
+      'TrueFav 官方伺服器會暫時讀取分享內容，處理 AI 搜尋及變更請求。卡片和筆記內容不會儲存在官方伺服器上。分享檔案儲存在您的雲端，伺服器會保留連線所需的憑證和有效期限。',
+    ],
   'Choose TrueFav from your phone’s share menu or copy and paste a link.': [
     '휴대폰의 공유 메뉴에서 TrueFav를 선택하거나 링크를 복사하여 붙여넣으세요.',
     '在手机的分享菜单中选择 TrueFav，或复制并粘贴链接。',

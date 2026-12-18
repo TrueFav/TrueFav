@@ -609,6 +609,12 @@ export function remoteControls(panel: HTMLElement, enabled: boolean) {
           'This connection is separate from sync. Use only a trusted server. It receives the shared content and cloud credentials.',
         ),
       ),
+      hint(
+        uiText(
+          'TrueFavの公式サーバーは、共有内容を一時的に読み取り、AIからの検索や変更依頼を処理します。カードやメモの内容は公式サーバーに保存しません。共有ファイルはご自身のクラウドに保存し、公式サーバーは接続に必要な認証情報や有効期限を保管します。',
+          'The official TrueFav server reads shared content temporarily to handle AI searches and change requests. It does not store your cards or notes. Shared files stay in your cloud. The server keeps credentials and expiry dates needed for the connection.',
+        ),
+      ),
       server.label,
       server.input,
       ...(official ? [reset] : []),

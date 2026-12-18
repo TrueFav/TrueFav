@@ -45,6 +45,15 @@ try {
   ])
     assert.ok(links.includes(base + path), path);
   assert.equal(await page.locator('#features .screen img').count(), 2);
+  const local = page.locator('#features strong').filter({ hasText: '開発者に送りません' });
+  assert.ok(await local.isVisible());
+  assert.match(await local.innerText(), /保存.*検索.*カードやメモ.*検索語/);
+  const faq = await page.locator('#faq details[open]').first().innerText();
+  assert.match(faq, /同期もAI連携も初期設定ではオフ/);
+  assert.match(faq, /同期.*直接送り.*AI連携.*サーバーを経由/);
+  const cloud = await page.locator('#truefav-mcp article').first().innerText();
+  assert.match(cloud, /一時的に読み取り.*カードやメモの内容は公式サーバーに保存しません.*認証情報.*保管/);
+  assert.match(await page.locator('#truefav-mcp').innerText(), /会話履歴に残る/);
   assert.equal(await page.locator('#mcp figure details').count(), 3);
   for (const image of await page.locator('img').all()) {
     await image.evaluate((img) => img.decode());
