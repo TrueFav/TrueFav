@@ -57,7 +57,7 @@ REMOTE_SOURCE = {
 SOURCE_ROOT = {
     *REMOTE_SOURCE,
     'README.md', 'CHANGELOG.md', 'MAINTENANCE.md', 'LICENSE.txt', 'ASSETS.md', '.nvmrc', '.gitignore',
-    '.github/workflows/pages.yml', 'web/pages/index.html', 'web/pages/style.css',
+    '.github/FUNDING.yml', '.github/workflows/pages.yml', 'web/pages/index.html', 'web/pages/style.css',
     'web/about/index.html', 'web/about/style.css', 'web/about/preview.png', 'web/about/gallery.png',
     '.github/ISSUE_TEMPLATE/bug_report.yml', '.github/ISSUE_TEMPLATE/feature_request.yml',
     'web/guide/index.html', 'web/guide/style.css', 'web/guide/save.png', 'web/guide/search.png', 'web/guide/sync.png',
