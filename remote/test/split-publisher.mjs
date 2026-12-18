@@ -1,0 +1,183 @@
+// アプリからWorkerまで実際の送受信処理を使い、保存先とOAuthだけをローカルで代替する。
+import assert from 'node:assert/strict';
+import 'fake-indexeddb/auto';
+import { saveBookmark, saveNote } from '../../src/lib/repository.ts';
+import { buildRemoteIndex, maxBytes } from '../../src/lib/mcp-remote-index.ts';
+import { maxParts } from '../../src/lib/mcp-split.ts';
+import {
+  connectRemoteLinks,
+  disconnectRemote,
+  inviteRemote,
+  pairRemote,
+  refreshRemote,
+  remoteState,
+} from '../../src/lib/mcp-remote.ts';
+import { app, origin, setup } from './runtime.mjs';
+
+const { send, call, connect, authorize, cloud, close } = await setup();
+const store = new Map();
+const storage = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage');
+const original = globalThis.fetch;
+try {
+  Object.defineProperty(globalThis, 'sessionStorage', {
+    configurable: true,
+    value: {
+      getItem: (key) => store.get(key) ?? null,
+      setItem: (key, value) => store.set(key, value),
+      removeItem: (key) => store.delete(key),
+    },
+  });
+  const requests = [];
+  const downloaded = [];
+  const handle = cloud.handle;
+  cloud.handle = async (request) => {
+    const response = await handle(request);
+    if (new URL(request.url).pathname === '/2/files/download') {
+      const meta = JSON.parse(response.headers.get('Dropbox-API-Result'));
+      downloaded.push(meta.name);
+    }
+    return response;
+  };
+  let interrupt = false;
+  globalThis.fetch = async (url, init) => {
+    const { origin: host, pathname } = new URL(url);
+    assert.equal(host, origin);
+    assert.ok(pathname.startsWith('/publisher/'));
+    requests.push(pathname);
+    if (interrupt && pathname.includes('/split-part/')) throw new Error('Interrupted');
+    return send(pathname, {
+      method: init.method,
+      headers: { ...init.headers, Origin: app },
+      body: init.body,
+    });
+  };
+
+  const tag = '架空資料';
+  const scope = { tag, memos: true, files: false, allowed: [] };
+  const tags = [tag];
+  for (let n = 0; n < 700; n++) await saveNote({ title: '記録' + n, memo: '文'.repeat(2000), tags });
+  await saveNote({ title: '対象外', memo: '共有しない' });
+  const saved = await saveNote({ title: '長文テスト', memo: '本'.repeat(4000) + '文庫本', tags });
+  const article = await saveBookmark({ title: '記事テスト', url: 'https://example.org/story', tags }, 'new', {
+    text: '物語の結末',
+    truncated: false,
+  });
+  // 旧形式で上限を超えるものが、同じ共有範囲で8ファイルに分かれることを確認する。
+  await assert.rejects(buildRemoteIndex(scope), RangeError);
+  const { dropbox } = await connectRemoteLinks(origin);
+  const code = await connect(new URL(dropbox).searchParams.get('challenge'));
+  await pairRemote(origin, code, scope, 30, { fullMemos: true, articles: true });
+  const state = await remoteState();
+  assert.equal(state.sharedCount, 702);
+  assert.equal(state.totalCount, 703);
+  assert.ok(state.sharedBytes < maxBytes && state.detailBytes > maxBytes);
+  assert.equal(state.detailParts, maxParts);
+  assert.equal(state.indexPages, maxParts);
+  assert.ok(state.catalogBytes < state.sharedBytes / 4);
+  assert.deepEqual(
+    requests.filter((path) => path.startsWith('/publisher/split-part/')),
+    Array.from({ length: maxParts }, (_, n) => [n + maxParts, n])
+      .flat()
+      .map((n) => '/publisher/split-part/' + n),
+  );
+  const sizes = [...cloud.files.values()]
+    .filter((file) => file.metadata.name.startsWith('detail-'))
+    .map((file) => Buffer.byteLength(file.data));
+  assert.equal(sizes.length, maxParts);
+  assert.equal(state.largestPartBytes, Math.max(...sizes));
+  assert.equal(
+    sizes.reduce((n, size) => n + size, 0),
+    state.detailBytes,
+  );
+  // この構成なら最大ファイルも平均からメモ1件分以上は離れない。
+  assert.ok(Math.max(...sizes) <= state.detailBytes / maxParts + 13000);
+  const count = requests.length;
+  await refreshRemote();
+  assert.equal(requests.length, count);
+
+  const token = await authorize(await inviteRemote(state.key));
+  const ask = (name, args = {}) => call(token, 'tools/call', { name, arguments: args });
+  const read = async (name, args) => {
+    downloaded.length = 0;
+    const response = await ask(name, args);
+    assert.equal(response.status, 200);
+    return (await response.json()).result.structuredContent;
+  };
+  assert.equal((await read('get_statistics')).cards, 702);
+  assert.deepEqual(downloaded, ['snapshot.json']);
+  assert.equal((await read('list_tags')).items.find(({ name }) => name === tag).count, 702);
+  assert.deepEqual(downloaded, ['snapshot.json']);
+  assert.equal((await read('search_bookmarks', { tag: '対象外タグ' })).total, 0);
+  assert.deepEqual(downloaded, ['snapshot.json']);
+  assert.equal((await read('search_bookmarks', { limit: 1 })).total, 702);
+  assert.deepEqual(downloaded, ['snapshot.json', 'index-7.json']);
+  for (const query of ['対象外', '文庫本', '物語の結末'])
+    assert.equal((await read('search_bookmarks', { query })).total, 0);
+  assert.equal((await read('search_bookmarks', { query: '長文テスト' })).total, 1);
+  assert.ok(downloaded.includes('index-7.json') && downloaded.length < 9);
+  const args = { id: saved.id, detail: 'memo' };
+  const { nextOffset } = await read('get_bookmark', args);
+  assert.deepEqual(downloaded, ['snapshot.json', 'index-7.json', 'detail-7.json']);
+  assert.equal(nextOffset, 4000);
+  const tail = async () => (await read('get_bookmark', { ...args, offset: nextOffset })).content;
+  assert.equal(await tail(), '文庫本');
+  assert.equal((await read('get_bookmark', { id: article.id, detail: 'article' })).content, '物語の結末');
+
+  const snapshot = () =>
+    JSON.parse([...cloud.files.values()].find((file) => file.metadata.name === 'snapshot.json').data);
+  assert.equal(snapshot().version, 3);
+  assert.equal(
+    snapshot().pages.reduce((sum, page) => sum + page.count, 0),
+    702,
+  );
+  const changed = async (expected) => {
+    requests.length = 0;
+    await refreshRemote();
+    assert.deepEqual(requests, [
+      '/publisher/split-start',
+      ...expected.map((part) => '/publisher/split-part/' + part),
+      '/publisher/split-finish',
+    ]);
+  };
+  // タグだけなら詳細ファイルの送信は不要。新しいカードは末尾のファイルだけに足す。
+  const tagged = await saveNote({ memo: saved.memo, tags: [...tags, '再利用確認'] }, saved);
+  await changed([15]);
+  assert.equal((await read('search_bookmarks', { query: '再利用確認' })).total, 1);
+  await saveNote({ title: '追記', memo: '追'.repeat(2000), tags });
+  await changed([15, 7]);
+  assert.equal((await read('get_statistics')).cards, 703);
+  const edited = await saveNote({ memo: '本'.repeat(4000) + '改訂版' }, tagged);
+  await changed([15, 7]);
+  assert.equal(await tail(), '改訂版');
+  requests.length = 0;
+  await refreshRemote(state.key);
+  assert.deepEqual(requests, ['/publisher/split-start', '/publisher/split-finish']);
+
+  // 差分送信が中断された場合に、古い詳細と新しい索引を組み合わせて返さない。
+  await saveNote({ memo: '本'.repeat(4000) + '単行本' }, edited);
+  interrupt = true;
+  await assert.rejects(refreshRemote(), /Interrupted/);
+  assert.equal((await remoteState()).problem, true);
+  assert.equal((await ask('get_statistics')).status, 409);
+  interrupt = false;
+  requests.length = 0;
+  await refreshRemote(state.key);
+  assert.equal(requests.filter((path) => path.includes('/split-part/')).length, maxParts * 2);
+  assert.equal((await remoteState()).problem, false);
+  assert.equal(await tail(), '単行本');
+  assert.equal(await disconnectRemote(state.key), true);
+  assert.equal(await remoteState(), undefined);
+  assert.ok(![...cloud.files.values()].some((file) => file.metadata.name.endsWith('.json')));
+  console.log(
+    'Split publisher OK',
+    state.sharedCount,
+    state.sharedBytes,
+    state.detailBytes,
+    state.detailParts,
+  );
+} finally {
+  globalThis.fetch = original;
+  if (storage) Object.defineProperty(globalThis, 'sessionStorage', storage);
+  else delete globalThis.sessionStorage;
+  await close();
+}

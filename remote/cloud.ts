@@ -1,11 +1,19 @@
 import { MAX_REQUEST_BYTES, parseMcpRequest, type McpRequest } from '../src/lib/mcp-request';
+import { checkSharingSize, maxParts, splitDigest } from '../src/lib/mcp-split';
 
 export type Provider = 'google' | 'dropbox';
 export type CloudConfig = { clientId: string; clientSecret: string; redirectUri: string };
+type PartFile = { owner: string; revision?: string };
 export type CloudStore = {
-  read(): Promise<string | null>;
-  write(text: string): Promise<void>;
-  clear(): Promise<void>;
+  read(owner?: string | null): Promise<string | null>;
+  write(text: string, owner?: string | null): Promise<string>;
+  clear(owner?: string | null): Promise<void>;
+  readPart(part: number, owner: string): Promise<string>;
+  readParts(owners: Record<number, string>, slots: number[]): Promise<Map<number, string>>;
+  writePart(part: number, text: string, owner?: string): Promise<PartFile>;
+  inspectParts(parts: number[]): Promise<Map<number, PartFile>>;
+  clearPart(part: number, owner: string): Promise<void>;
+  clearParts(owners: Record<number, string>, slots: number[]): Promise<void>;
   enqueue(row: McpRequest): Promise<void>;
   pending(id?: string): Promise<McpRequest[]>;
   remove(id: string): Promise<void>;
@@ -47,18 +55,21 @@ async function send(url: string, init: RequestInit) {
   }
 }
 
-async function readText(response: Response, limit: number) {
+// 複数の索引を並行して読むときは、同じ上限から受信したバイト数を引く。
+type ReadLimit = number | { remaining: number };
+async function readText(response: Response, limit: ReadLimit) {
   check(response.ok && response.body);
+  const budget = typeof limit === 'number' ? { remaining: limit } : limit;
   const reader = response.body.getReader();
   const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
   let result = '';
   try {
-    check(Number(response.headers.get('content-length')) <= limit);
+    check(Number(response.headers.get('content-length')) <= budget.remaining);
     for (;;) {
       const { value, done } = await reader.read();
       if (done) return result + decoder.decode();
-      limit -= value.byteLength;
-      check(limit >= 0);
+      budget.remaining -= value.byteLength;
+      check(budget.remaining >= 0);
       result += decoder.decode(value, { stream: true });
     }
   } catch {
@@ -129,9 +140,9 @@ export function exchangeCode(provider: Provider, config: CloudConfig, code: stri
 
 type Entry = { name: string; id: string; rev?: string; parent?: string; mimeType?: string };
 type Directory = {
-  list(name?: string): Promise<Entry[]>;
-  read(file: Entry, limit: number): Promise<string>;
-  save(name: string, text: string, existing?: Entry): Promise<void>;
+  list(name?: string | string[]): Promise<Entry[]>;
+  read(file: Entry, limit: ReadLimit): Promise<string>;
+  save(name: string, text: string, existing?: Entry): Promise<Entry>;
   remove(file: Entry): Promise<void>;
 };
 
@@ -149,7 +160,7 @@ function driveStorage(authorization: string, folderName: string): Directory {
   const folderType = 'application/vnd.google-apps.folder';
   const dataType = 'application/json';
   const legacyType = 'application/octet-stream';
-  const fields = 'id,name,mimeType,ownedByMe,shared,trashed,appProperties,parents';
+  const fields = 'id,name,mimeType,ownedByMe,shared,trashed,appProperties,parents,version';
   const headers = { authorization, 'Content-Type': 'application/json' };
   const appProperties = { truefavMcp: folderName };
 
@@ -171,15 +182,21 @@ function driveStorage(authorization: string, folderName: string): Directory {
         file.parents.length === 1 &&
         (parent === 'root' || file.parents[0] === parent),
     );
-    return { id: file.id, name: file.name, parent, mimeType: file.mimeType };
+    const rev = typeof file.version === 'string' && /^\d+$/.test(file.version) ? file.version : undefined;
+    return { id: file.id, name: file.name, parent, mimeType: file.mimeType, rev };
   }
 
-  async function find(parent: string, name?: string) {
+  async function find(parent: string, name?: string | string[]) {
+    const byName = (value: string) => "name = '" + value + "'";
     const q = [
       "'" + parent + "' in parents",
       'trashed = false',
       "appProperties has { key='truefavMcp' and value='" + folderName + "' }",
-      name ? "name = '" + name + "'" : "name contains 'request-'",
+      Array.isArray(name)
+        ? '(' + name.map(byName).join(' or ') + ')'
+        : name
+          ? byName(name)
+          : "name contains 'request-'",
     ].join(' and ');
     const params = new URLSearchParams({
       q,
@@ -192,7 +209,10 @@ function driveStorage(authorization: string, folderName: string): Directory {
       check(page < 8);
       const data = await json(await send(drive + '?' + params, { headers }));
       check(!data.incompleteSearch && Array.isArray(data.files));
-      for (const file of data.files) result.push(verify(file, parent, name));
+      for (const file of data.files) {
+        if (Array.isArray(name)) check(name.includes(file.name));
+        result.push(verify(file, parent, Array.isArray(name) ? file.name : name));
+      }
       if (!data.nextPageToken) return result;
       params.set('pageToken', data.nextPageToken);
     }
@@ -267,6 +287,7 @@ function driveStorage(authorization: string, folderName: string): Directory {
       }
       const result = verify(item, parent.id, name);
       if (!existing) await confirmCreated(parent.id, result);
+      return result;
     },
     async remove(file) {
       const response = await send(drive + '/' + file.id + '?fields=id,trashed', {
@@ -321,7 +342,7 @@ function dropboxStorage(authorization: string, folderName: string): Directory {
   return {
     async list(name) {
       if (!(await folder(false))) return [];
-      if (name) {
+      if (typeof name === 'string') {
         const item = await metadata(root + '/' + name);
         if (!item) return [];
         check(item['.tag'] === 'file');
@@ -342,7 +363,10 @@ function dropboxStorage(authorization: string, folderName: string): Directory {
         );
         check(Array.isArray(data.entries));
         for (const file of data.entries) {
-          if (file['.tag'] === 'file' && requestId(file.name)) result.push(verify(file, file.name));
+          if (name ? name.includes(file.name) : requestId(file.name)) {
+            check(file['.tag'] === 'file');
+            result.push(verify(file, file.name));
+          }
         }
         if (data.has_more === false) return result;
         check(typeof data.cursor === 'string' && data.cursor);
@@ -378,7 +402,9 @@ function dropboxStorage(authorization: string, folderName: string): Directory {
           body: text,
         }),
       );
-      verify(item, name);
+      const result = verify(item, name);
+      if (existing) check(result.id === existing.id);
+      return result;
     },
     async remove(file) {
       // 版を指定しない削除は同名のフォルダーも対象になるため禁止。
@@ -405,16 +431,104 @@ export async function openCloud(
     const file = await existing(name);
     if (file) await directory.remove(file);
   }
+  // 名前やパスを外部から受け取らない。同名でも別IDのファイルは読み書き・削除しない。
+  function partName(part: number) {
+    check(Number.isInteger(part) && part >= 0 && part < maxParts * 2);
+    return part < maxParts ? 'detail-' + part + '.json' : 'index-' + (part - maxParts) + '.json';
+  }
+  async function owned(name: string, owner?: string | null) {
+    const file = await existing(name);
+    if (file && owner != null) check(owner && (await splitDigest(file.id)) === owner);
+    return file;
+  }
+  async function partFile(file: Entry): Promise<PartFile> {
+    return { owner: await splitDigest(file.id), revision: file.rev };
+  }
+
+  // 詳細と索引の候補をまとめて列挙する。重複した番号・同名ファイル・IDの重複は拒否する。
+  async function partEntries(slots: number[], clearing?: Record<number, string>) {
+    check(slots.length <= maxParts * 2 && new Set(slots).size === slots.length);
+    const names = new Map<string, number>();
+    for (const slot of slots) {
+      const name = partName(slot);
+      if (!clearing || Object.hasOwn(clearing, slot)) names.set(name, slot);
+    }
+    const result = new Map<number, Entry>();
+    if (!names.size) return result;
+    const files = await directory.list([...names.keys()]);
+    check(new Set(files.map((file) => file.id)).size === files.length);
+    for (const file of files) {
+      const slot = names.get(file.name);
+      check(slot !== undefined && !result.has(slot));
+      result.set(slot, file);
+    }
+    return result;
+  }
+
   return {
-    async read() {
-      const file = await existing(snapshot);
+    async read(owner) {
+      const file = await owned(snapshot, owner);
       return file ? directory.read(file, maxBytes) : null;
     },
-    async write(text) {
-      check(encoder.encode(text).length <= maxBytes);
-      await directory.save(snapshot, text, await existing(snapshot));
+    async write(text, owner) {
+      checkSharingSize(text);
+      const file = await directory.save(snapshot, text, await owned(snapshot, owner));
+      return splitDigest(file.id);
     },
-    clear: () => remove(snapshot),
+    async clear(owner) {
+      const file = await owned(snapshot, owner);
+      if (file) await directory.remove(file);
+    },
+    async readPart(part, owner) {
+      const file = await owned(partName(part), owner ?? '');
+      check(file);
+      return directory.read(file, maxBytes);
+    },
+    async readParts(owners, slots) {
+      check(slots.every((slot) => Object.hasOwn(owners, slot)));
+      const entries = await partEntries(slots);
+      check(entries.size === slots.length);
+      for (const [slot, file] of entries) check((await splitDigest(file.id)) === owners[slot]);
+      const result = new Map<number, string>();
+      const budget = { remaining: maxBytes };
+      // 必要な分だけを並行して読み、クラウドの列挙順に依存しない。
+      for (let i = 0; i < slots.length; i += 3) {
+        const batch = slots.slice(i, i + 3);
+        const data = await Promise.all(batch.map((slot) => directory.read(entries.get(slot)!, budget)));
+        batch.forEach((slot, j) => result.set(slot, data[j]));
+      }
+      return result;
+    },
+    async writePart(part, text, owner) {
+      checkSharingSize(text);
+      const name = partName(part);
+      const file = await directory.save(name, text, await owned(name, owner ?? ''));
+      return partFile(file);
+    },
+    // 内容を取得せずに同名の別ID・改版を検出する。
+    async inspectParts(parts) {
+      const result = new Map<number, PartFile>();
+      for (const [slot, file] of await partEntries(parts)) result.set(slot, await partFile(file));
+      return result;
+    },
+    async clearPart(part, owner) {
+      const file = await owned(partName(part), owner ?? '');
+      if (file) await directory.remove(file);
+    },
+    async clearParts(owners, slots) {
+      // 別IDに変わったファイルは残す。他の所有ファイルを片付けてから失敗を伝える。
+      const entries = await partEntries(slots, owners);
+      let failed = false;
+      for (const [slot, file] of entries) {
+        try {
+          check((await splitDigest(file.id)) === owners[slot]);
+          await directory.remove(file);
+        } catch {
+          failed = true;
+        }
+      }
+      check(!failed);
+    },
     async enqueue(input) {
       // 依頼を別ファイルにして、複数のAIクライアントによる同時追記で上書きしない。
       const row = parseMcpRequest(input);

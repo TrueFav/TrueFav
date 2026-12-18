@@ -4,6 +4,8 @@ import {
   callback,
   cloud,
   connect,
+  currentPart,
+  currentPages,
   currentSnapshot,
   Fault,
   lookup,
@@ -58,7 +60,9 @@ function mcp(env: Env) {
           request,
           {
             verified: true,
-            read: async () => currentSnapshot(env, row, await (await get()).read()),
+            read: async () => currentSnapshot(env, row, await (await get()).read(row.snapshot_owner)),
+            readPart: async (part, expected) => currentPart(env, row, await get(), part, expected),
+            readPages: async (pages, expected) => currentPages(env, row, await get(), pages, expected),
             enqueue: async (change) => {
               requireValid(grant.write === true && (await lookup(env, row.id)).digest === row.digest, 403);
               await (await get()).enqueue(change);
@@ -78,8 +82,8 @@ function mcp(env: Env) {
   });
 }
 
-async function limited(request: Request, max: number) {
-  if (!request.body) return request;
+async function limitedBytes(request: Request, max: number) {
+  if (!request.body) return null;
   requireValid(Number(request.headers.get('Content-Length') ?? 0) <= max, 413);
   const reader = request.body.getReader(),
     chunks: Uint8Array[] = [];
@@ -100,7 +104,7 @@ async function limited(request: Request, max: number) {
     bytes.set(chunk, pos);
     pos += chunk.length;
   }
-  return new Request(request.url, { method: request.method, headers: request.headers, body: bytes });
+  return bytes;
 }
 
 async function dispatch(input: Request, env: Env, ctx: ExecutionContext) {
@@ -120,7 +124,7 @@ async function dispatch(input: Request, env: Env, ctx: ExecutionContext) {
     return new Response(null, {
       status: 204,
       headers: {
-        'Access-Control-Allow-Headers': 'Authorization, Content-Type',
+        'Access-Control-Allow-Headers': 'Authorization, Content-Type, X-TrueFav-Upload, X-TrueFav-Reuse',
         'Access-Control-Allow-Methods': 'POST',
         'Access-Control-Max-Age': '600',
       },
@@ -137,8 +141,19 @@ async function dispatch(input: Request, env: Env, ctx: ExecutionContext) {
       requireValid((await env.AUTH_LIMIT.limit({ key: 'auth:' + ip })).success, 429);
     }
   }
-  const request = await limited(input, path === '/publisher/publish' ? 4 * 1024 * 1024 : 128 * 1024);
-  if (isPublisher) return publisher(env, request, path.slice('/publisher/'.length));
+  const large = /^\/publisher\/(?:publish|split-start|split-part\/(?:[0-9]|1[0-5]))$/.test(path);
+  const body = await limitedBytes(input, large ? 4 * 1024 * 1024 : 128 * 1024);
+  // 共有データはバイト数を制限した後で一度だけ文字列にする。大きなRequestの複製は不要。
+  if (isPublisher)
+    return publisher(
+      env,
+      input,
+      path.slice('/publisher/'.length),
+      body ? new TextDecoder().decode(body) : '',
+    );
+  const request = body
+    ? new Request(input.url, { method: input.method, headers: input.headers, body })
+    : input;
   const link = path.match(/^\/(connect|callback)\/(google|dropbox)$/);
   if (link) {
     requireValid(request.method === 'GET', 405);

@@ -2,7 +2,7 @@ import { domainTag, isSiteTag } from './domain-tags';
 import { describeFile } from './file-card';
 import { fileLink, isFileService } from './file-links';
 import type { WriteOp } from './mcp-request';
-import { matchesRemoteCard, requiresFilePermission, sharedCard } from './mcp-scope';
+import { excerpt, matchesRemoteCard, requiresFilePermission, sharedCard } from './mcp-scope';
 import { isNoteUrl } from './note-url';
 import { postAuthor, postText } from './post-details';
 import { listLibraryPosts } from './repository';
@@ -29,7 +29,7 @@ export type RemoteItem = {
 export type RemoteIndex = { version: 1; scope: RemoteScope; items: RemoteItem[] };
 
 export const maxBytes = 4 * 1024 * 1024;
-export const excerpt = 2000;
+export { excerpt };
 const operations: WriteOp[] = ['bookmark', 'note', 'tags', 'append', 'replace'];
 
 function check(ok: unknown): asserts ok {
@@ -49,7 +49,7 @@ function tag(value: string) {
   return string(value, 80) && !!value && value === value.trim().normalize('NFC');
 }
 
-function verifyScope(scope: RemoteScope) {
+export function verifyRemoteScope(scope: RemoteScope) {
   only(scope, ['tag', 'all', 'memos', 'files', 'allowed']);
   check(scope.all === true ? scope.tag === '' : scope.all === undefined && tag(scope.tag));
   check(typeof scope.memos === 'boolean' && typeof scope.files === 'boolean');
@@ -59,12 +59,12 @@ function verifyScope(scope: RemoteScope) {
   check(scope.memos || !scope.allowed.includes('replace'));
 }
 
-function clip(text: string) {
-  return text.slice(0, excerpt).replace(/[\uD800-\uDBFF]$/, '');
+export function remoteExcerpt(text: string, limit = excerpt) {
+  return text.slice(0, limit).replace(/[\uD800-\uDBFF]$/, '');
 }
 
 // 保存時に表示項目を確定する。同期データや画像をそのまま渡さず、検索に使う欄だけを取り出す。
-function project(post: Favorite, scope: RemoteScope): RemoteItem | undefined {
+export function projectRemote(post: Favorite, scope: RemoteScope): RemoteItem | undefined {
   if (!matchesRemoteCard(post, scope)) return;
   const card = sharedCard(post, { ...scope, images: false });
   if (!card) return;
@@ -83,9 +83,12 @@ function project(post: Favorite, scope: RemoteScope): RemoteItem | undefined {
     updatedAt: card.updatedAt,
     ...(!note && !file?.local && { url: card.url, site }),
     ...(file?.name && { fileName: file.name }),
-    text: clip(text),
+    text: remoteExcerpt(text),
     ...(text.length > excerpt && { textTruncated: true }),
-    ...(card.memo && { memo: clip(card.memo), ...(card.memo.length > excerpt && { memoTruncated: true }) }),
+    ...(card.memo && {
+      memo: remoteExcerpt(card.memo),
+      ...(card.memo.length > excerpt && { memoTruncated: true }),
+    }),
   };
 }
 
@@ -106,7 +109,7 @@ export async function previewRemoteBytes(
       if (signal.aborted) return;
       nextYield = performance.now() + 12;
     }
-    const item = project(post, scope);
+    const item = projectRemote(post, scope);
     if (item) {
       bytes += separator + size(item);
       if (bytes > maxBytes) return bytes;
@@ -122,11 +125,11 @@ export async function buildRemoteIndex(scope: RemoteScope): Promise<string> {
 }
 
 export async function prepareRemoteIndex(scope: RemoteScope) {
-  verifyScope(scope);
+  verifyRemoteScope(scope);
   const items: RemoteItem[] = [];
   const posts = await listLibraryPosts();
   for (const post of posts) {
-    const item = project(post, scope);
+    const item = projectRemote(post, scope);
     if (item) items.push(item);
   }
   items.sort((a, b) => (a.savedAt < b.savedAt ? 1 : a.savedAt > b.savedAt ? -1 : 0));
@@ -162,12 +165,12 @@ function stamp(value: string) {
 
 // 公開時の完全検査に合格し、保存済みのダイジェストとも一致した本文専用。
 // 検索のたびに全カードのURLと日時を再検査せず、版と操作権限は毎回確認する。
-export function openVerifiedIndex(text: string): RemoteIndex {
-  const index: RemoteIndex = JSON.parse(text);
+export function openVerifiedIndex(input: string | object): RemoteIndex {
+  const index: RemoteIndex = typeof input === 'string' ? JSON.parse(input) : input;
   only(index, ['version', 'scope', 'items']);
   const { scope, items } = index;
   check(index.version === 1 && Array.isArray(items));
-  verifyScope(scope);
+  verifyRemoteScope(scope);
   return index;
 }
 
@@ -176,15 +179,22 @@ export function parseRemoteIndex(text: string): RemoteIndex {
   if (typeof text !== 'string' || text.length > maxBytes || new TextEncoder().encode(text).length > maxBytes)
     throw new RangeError('TrueFav sharing index exceeds 4 MiB');
   const index = openVerifiedIndex(text);
-  const { scope, items } = index;
+  verifyRemoteItems(index.items, index.scope);
+  return index;
+}
+
+// 分割索引でも、元の共有範囲・URL・タグ・重複IDの検査をすべて適用する。
+export function verifyRemoteItems(items: RemoteItem[], scope: RemoteScope, split = false) {
+  const fields = split ? [...itemFields, 'part'] : itemFields;
   const ids = new Set<string>();
   for (const row of items) {
-    only(row, itemFields);
+    only(row, fields);
     check(['post', 'bookmark', 'file', 'note'].includes(row.kind));
     check(string(row.id, 68) && (row.kind === 'post' ? /^\d{1,30}$/ : /^web-[a-f0-9]{64}$/).test(row.id));
     check(!ids.has(row.id));
     ids.add(row.id);
-    check(string(row.title, 2048) && string(row.author, 2048) && stamp(row.savedAt) && stamp(row.updatedAt));
+    check(string(row.title, 2048) && string(row.author, 2048));
+    check(stamp(row.savedAt) && (row.updatedAt === row.savedAt || stamp(row.updatedAt)));
     check(string(row.text, excerpt) && (row.textTruncated === undefined || row.textTruncated === true));
     check(row.memo === undefined || (scope.memos && string(row.memo, excerpt)));
     check(row.memoTruncated === undefined || (row.memoTruncated === true && !!row.memo));
@@ -202,5 +212,4 @@ export function parseRemoteIndex(text: string): RemoteIndex {
     if (!scope.all) check(row.tags.includes(scope.tag) && !isSiteTag(scope.tag, row.site ?? ''));
     check(new Set(row.tags).size === row.tags.length);
   }
-  return index;
 }

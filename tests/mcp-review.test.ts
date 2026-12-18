@@ -5,6 +5,7 @@ import { Window } from 'happy-dom';
 import { currentLanguage, setLanguage } from '../src/lib/i18n';
 import { approveRemoteBatch, decideRemote } from '../src/lib/mcp-remote';
 import { parseMcpRequest } from '../src/lib/mcp-request';
+import { createNote } from '../src/lib/note';
 import {
   commitMcpRequest,
   getMeta,
@@ -97,6 +98,34 @@ test('追記がクラウドの抜粋に含まれるかを判定し、変更済�
   assert.equal(reviewSharing(append, scope, true, { ...target, updatedAt: 'changed' }), undefined);
 });
 
+test('分割時は検索できる240文字と詳細で読める範囲を分け、追記の位置も反映する', async (t) => {
+  japanese(t);
+  const limited = { ...scope, split: { fullMemos: false, articles: true } };
+  const full = { ...scope, split: { fullMemos: true, articles: false } };
+  const long = parseMcpRequest({ ...note(), memo: '旅'.repeat(10_000) });
+  assert.match(reviewSharing(long, limited, true)!.withTag!, /先頭240文字.*更新後.*詳細.*2,000/);
+  assert.match(reviewSharing(long, full, true)!.withTag!, /先頭240文字.*更新後.*詳細.*全文/);
+  const target = await createNote({ memo: '旅'.repeat(1999), tags: [scope.tag] });
+  const append = parseMcpRequest({
+    ...request(),
+    op: 'append',
+    memo: '📚の感想',
+    id: target.id,
+    base: target.updatedAt,
+  });
+  assert.match(reviewSharing(append, limited, true, target)!.message, /今回の追記はAIの検索対象外/);
+  assert.match(reviewSharing(append, full, true, target)!.message, /今回の追記.*含まれません.*更新後.*全文/);
+  const boundary = { ...target, memo: '旅'.repeat(237) };
+  assert.match(
+    reviewSharing(append, limited, true, boundary)!.message,
+    /今回の追記.*含まれません.*詳細.*2,000/,
+  );
+  const replace = parseMcpRequest({ ...append, op: 'replace' });
+  assert.equal(reviewSharing(replace, full, true, target)?.blocked, true);
+  assert.equal(reviewSharing(replace, full, true, boundary)?.blocked, undefined);
+  assert.equal(reviewSharing(replace, scope, true, target)?.blocked, undefined);
+});
+
 async function inbox(t: TestContext, source: 'local' | 'remote') {
   const key = crypto.randomUUID();
   const name = source === 'remote' ? 'truefav-mcp-remote' : 'truefav-mcp-export';
@@ -106,7 +135,7 @@ async function inbox(t: TestContext, source: 'local' | 'remote') {
     const fresh = (await mcpHistory()).filter(
       (edit) => !history.some((old) => edit.requestId === old.requestId),
     );
-    await removePosts(fresh.map((edit) => edit.id));
+    await removePosts([...new Set(fresh.map((edit) => edit.id))]);
     await setMeta('truefav-mcp-history', history);
     await setMeta(name, previous);
   });
@@ -119,6 +148,29 @@ async function inbox(t: TestContext, source: 'local' | 'remote') {
   await setMeta(name, entry);
   return { key, name, entry };
 }
+
+test('分割時、詳細で全文を許可しても検索索引で切れたメモの置き換えは保存時に拒否する', async (t) => {
+  const { key, name, entry } = await inbox(t, 'remote');
+  await setMeta(name, {
+    ...entry,
+    state: { ...entry.state, split: { fullMemos: true, articles: false } },
+    inbox: { ...entry.inbox, allowed: ['note', 'replace'] },
+  });
+  for (const length of [240, 241]) {
+    const row = parseMcpRequest({ ...note(), memo: '字'.repeat(length), tags: [scope.tag] });
+    assert.equal(await commitMcpRequest(key, row, 'approve', 'remote'), 'applied');
+    const { id, revision } = (await mcpHistory())[0];
+    const change = parseMcpRequest({ ...request(), op: 'replace', memo: '置換後', id, base: revision });
+    assert.equal(
+      await commitMcpRequest(key, change, 'approve', 'remote'),
+      length === 240 ? 'applied' : 'conflict',
+    );
+    assert.equal(
+      (await listPosts()).find((item) => item.id === id)?.memo,
+      length === 240 ? '置換後' : '字'.repeat(length),
+    );
+  }
+});
 
 test('本人の選択は依頼本文と別に検証し、受信箱の設定変更や自動承認で共有タグを付けない', async (t) => {
   const { key, name, entry } = await inbox(t, 'local');

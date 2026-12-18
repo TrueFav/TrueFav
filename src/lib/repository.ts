@@ -71,7 +71,7 @@ import { backupState } from './auto-backup';
 import type { ExportRecord } from './mcp-export';
 import type { RemotePublisher } from './mcp-remote';
 import { sharingExpiresAt } from './mcp-duration';
-import { canAddMcpTag, matchesMcpTag, matchesRemoteCard } from './mcp-scope';
+import { canAddMcpTag, matchesMcpTag, matchesRemoteCard, memoFitsIndex } from './mcp-scope';
 import { parseMcpRequest, type McpRequest, type WriteOp } from './mcp-request';
 
 // posts はカード、pending は同期待ちの版、meta は記事本文や端末ごとの設定を持つ。
@@ -2130,8 +2130,8 @@ export async function commitMcpRequest(
         next.memo = memo;
       } else {
         if (!scope.memos || decision !== 'approve') return;
-        // クラウドで抜粋しか共有していない長いメモを、依頼で全文置換しない。
-        if (source === 'remote' && (current.memo?.length ?? 0) > 2000) return;
+        // 分割先の全文をAIが読んだ保証はないため、検索索引が抜粋なら置き換えを拒否する。
+        if (source === 'remote' && !memoFitsIndex(current, scope)) return;
         log.memo = current.memo;
         next.memo = change.memo;
       }

@@ -50,7 +50,7 @@ export async function consent(request: Request, env: Env) {
       <p>接続先のアプリ名は「<bdi>${escape(details.clientName)}</bdi>」です。名前はアプリ側の申告です。</p>
       <p>認証の戻り先<br><strong>${escape(details.redirectHost)}</strong><small>${escape(details.redirectUri)}</small></p>
       ${details.redirectIsLoopback ? '<p>このPC上のアプリに接続します。自分で認証を始めた場合だけ進んでください。</p>' : ''}
-      <p>共有したカードをAIが検索・閲覧できます。TrueFavで許可したメモやファイル情報も対象です。</p>
+      <p>共有したカードをAIが検索・閲覧できます。TrueFavで許可したメモやファイル情報も対象です。長いメモや記事本文の共有を選んだ場合は、AIが個別のカードからその内容も取得できます。</p>
       <form method="post" action="/authorize" autocomplete="off">
       <input type="hidden" name="handle" value="${escape(handle)}">
       <label>TrueFavで発行したAI接続コード<input type="password" name="invite" required maxlength="43" minlength="43" autocomplete="off"></label>

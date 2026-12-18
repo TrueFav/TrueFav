@@ -1,8 +1,452 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { tsImport } from 'tsx/esm/api';
 import { setup, digest, random, app, origin } from './runtime.mjs';
 
 const day = 86_400_000;
+
+async function splitSetup(t) {
+  const runtime = await setup();
+  t.after(runtime.close);
+  const { publish, connect, authorize, call, post } = runtime;
+  const verifier = random(),
+    code = await connect(digest(verifier));
+  const { token } = await (await publish(null, 'pair', { code, verifier })).json();
+  const scope = { tag: '資料', memos: true, files: false, allowed: [] };
+  const v1 = { version: 1, scope, items: [] };
+  assert.equal((await publish(token, 'publish', v1)).status, 200);
+  const reader = await authorize((await (await publish(token, 'invite')).json()).code);
+  const date = '2026-12-16T00:00:00.000Z';
+  const items = ['a', 'b'].map((key, part) => ({
+    id: 'web-' + key.repeat(64),
+    kind: 'bookmark',
+    title: 'カード' + part,
+    author: '',
+    text: '',
+    url: 'https://example.org/' + key,
+    site: 'example.org',
+    tags: ['資料'],
+    savedAt: date,
+    updatedAt: date,
+    part,
+    memo: 'メ'.repeat(240),
+    memoTruncated: true,
+  }));
+  const parts = items.map(({ id, memo }, n) => [
+    { id, memo: memo.repeat(10) + '長いメモ' + n, article: '記事本文' + n },
+  ]);
+  const checksum = (part) => Buffer.from(digest(JSON.stringify(part)), 'base64url').toString('hex');
+  const index = {
+    version: 2,
+    scope,
+    details: { fullMemos: true, articles: true },
+    items,
+    parts: parts.map(checksum),
+  };
+  async function start(value = index) {
+    const response = await publish(token, 'split-start', value);
+    assert.equal(response.status, 200);
+    const data = await response.json();
+    assert.ok(data.ok && data.upload);
+    return data.upload;
+  }
+  const push = (upload, action, value) =>
+    post('/publisher/' + action, value, {
+      Origin: app,
+      Authorization: 'Bearer ' + token,
+      ...(upload && { 'X-TrueFav-Upload': upload }),
+    });
+  const sendPart = (upload, n, rows = parts[n]) => push(upload, 'split-part/' + n, rows);
+  const finish = (upload) => push(upload, 'split-finish', {});
+  const beginReuse = (value = index) =>
+    post('/publisher/split-start', value, {
+      Origin: app,
+      Authorization: 'Bearer ' + token,
+      'X-TrueFav-Reuse': '1',
+    });
+  async function reuse(expected, value = index) {
+    const response = await beginReuse(value);
+    assert.equal(response.status, 200);
+    const data = await response.json();
+    assert.deepEqual(data.reuse, expected);
+    return data.upload;
+  }
+  async function fullUpload() {
+    const upload = await start();
+    for (const n of [0, 1]) assert.equal((await sendPart(upload, n)).status, 200);
+    assert.equal((await finish(upload)).status, 200);
+  }
+  const query = (name = 'get_statistics', args = {}) => call(reader, 'tools/call', { name, arguments: args });
+  return {
+    ...runtime,
+    token,
+    v1,
+    index,
+    parts,
+    start,
+    sendPart,
+    finish,
+    query,
+    checksum,
+    beginReuse,
+    reuse,
+    fullUpload,
+  };
+}
+
+// クライアントの正規形式を使い、索引ページと詳細を別リクエストで送信する。
+async function pagesFor(index) {
+  const { encodeSplitIndex } = await tsImport('../../src/lib/mcp-split.ts', import.meta.url);
+  const { describePage } = await tsImport('../../src/lib/mcp-catalog.ts', import.meta.url);
+  const catalog = { version: 3, scope: index.scope, details: index.details, pages: [] };
+  const files = [];
+  for (const item of index.items) {
+    const detail = item.part !== undefined;
+    const page = {
+      ...index,
+      items: [detail ? { ...item, part: 0 } : item],
+      parts: detail ? [index.parts[item.part]] : [],
+    };
+    const text = encodeSplitIndex(page, true);
+    catalog.pages.push(await describePage(page, text));
+    files.push(JSON.parse(text));
+  }
+  return { catalog, files };
+}
+
+test('目次の確定には全ページの照合が必要で、異なるページ・偽の集計・中断後の旧送信を拒否する', async (t) => {
+  const { db, cloud, index, start, sendPart, finish, query, reuse, token, publish } = await splitSetup(t);
+  const { catalog, files } = await pagesFor(index);
+  const upload = await start(catalog);
+  assert.equal((await sendPart(upload, 0)).status, 409);
+  assert.equal((await sendPart(upload, 8, files[1])).status, 400);
+  assert.equal((await sendPart(upload, 10, files[0])).status, 400);
+  assert.equal((await sendPart(upload, 16, files[0])).status, 400);
+  assert.equal((await sendPart(upload, 8, files[0])).status, 200);
+  assert.equal((await sendPart(upload, 0)).status, 200);
+  assert.equal((await finish(upload)).status, 409);
+  assert.equal((await query()).status, 409);
+  const retry = await reuse([], catalog);
+  assert.equal((await sendPart(upload, 9, files[1])).status, 409);
+  for (const p of [0, 1]) {
+    assert.equal((await sendPart(retry, 8 + p, files[p])).status, 200);
+    assert.equal((await sendPart(retry, p)).status, 200);
+  }
+  assert.equal((await finish(retry)).status, 200);
+  const stored = JSON.stringify(await db.prepare('SELECT * FROM connections').all());
+  for (const secret of [index.scope.tag, index.items[0].id, catalog.pages[1].filter, catalog.pages[0].ids[0]])
+    assert.ok(!stored.includes(secret));
+
+  // ページのハッシュだけが正しくても、その目次の集計を書き換えてはならない。
+  const forged = structuredClone(catalog);
+  forged.pages[0].sites = [['other.example', 1]];
+  const changed = await reuse([0, 1, 9], forged);
+  assert.equal((await sendPart(changed, 8, files[0])).status, 400);
+  assert.equal((await finish(changed)).status, 409);
+  assert.equal((await query()).status, 409);
+  assert.deepEqual(await (await publish(token, 'disconnect')).json(), { ok: true, cleared: true });
+  assert.ok(![...cloud.files.values()].some((file) => file.metadata.name.endsWith('.json')));
+});
+
+test('ページのタグ編集では詳細を再送せず、クラウド上の索引改変・詳細の条件変更を見逃さない', async (t) => {
+  const { cloud, index, start, sendPart, finish, query, reuse, checksum } = await splitSetup(t);
+  const { catalog, files } = await pagesFor(index);
+  const upload = await start(catalog);
+  for (const p of [0, 1]) {
+    assert.equal((await sendPart(upload, 8 + p, files[p])).status, 200);
+    assert.equal((await sendPart(upload, p)).status, 200);
+  }
+  assert.equal((await finish(upload)).status, 200);
+  const edited = structuredClone(index);
+  edited.items[0].tags.push('追加');
+  const next = await pagesFor(edited);
+  const changed = await reuse([0, 1, 9], next.catalog);
+  assert.equal((await sendPart(changed, 0)).status, 409);
+  assert.equal((await sendPart(changed, 8, next.files[0])).status, 200);
+  assert.equal((await finish(changed)).status, 200);
+  const file = [...cloud.files.values()].find((f) => f.metadata.name === 'index-0.json');
+  const read = () => query('get_bookmark', { id: index.items[0].id, detail: 'article' });
+  assert.equal((await (await read()).json()).result.structuredContent.content, '記事本文0');
+  file.data += ' ';
+  assert.equal((await read()).status, 503);
+  file.metadata.rev = 'aaaa';
+  const replaced = await reuse([0, 1, 9], next.catalog);
+  assert.equal((await sendPart(replaced, 8, next.files[0])).status, 200);
+  assert.equal((await finish(replaced)).status, 200);
+  // 詳細のハッシュが同じでも、抜粋を差し替えたページに以前の照合値を使わせない。
+  edited.items[0].memo = '異'.repeat(240);
+  const altered = await pagesFor(edited);
+  const fake = structuredClone(next.catalog);
+  fake.pages[0].hash = checksum(altered.files[0]);
+  const attack = await reuse([0, 1, 9], fake);
+  assert.equal((await sendPart(attack, 8, altered.files[0])).status, 400);
+  assert.equal((await finish(attack)).status, 409);
+});
+
+test('詳細のない索引ページの番号を保持し、確定前の改版を検出、旧形式に戻すと不要なファイルを削除する', async (t) => {
+  const { cloud, index, start, sendPart, finish, fullUpload, token, publish, v1 } = await splitSetup(t);
+  const sparse = structuredClone(index);
+  delete sparse.items[0].part;
+  delete sparse.items[0].memoTruncated;
+  const { catalog, files } = await pagesFor(sparse);
+  const send = async () => {
+    const upload = await start(catalog);
+    assert.equal((await sendPart(upload, 8, files[0])).status, 200);
+    assert.equal((await sendPart(upload, 9, files[1])).status, 200);
+    assert.equal((await sendPart(upload, 0)).status, 400);
+    assert.equal((await sendPart(upload, 1)).status, 200);
+    return upload;
+  };
+  const first = await send();
+  const jsonFiles = () => [...cloud.files.values()].filter((f) => f.metadata.name.endsWith('.json'));
+  const names = () =>
+    jsonFiles()
+      .map((f) => f.metadata.name)
+      .sort();
+  jsonFiles().find((f) => f.metadata.name === 'index-1.json').metadata.rev = 'ffff';
+  assert.equal((await finish(first)).status, 409);
+  assert.equal((await finish(await send())).status, 200);
+  assert.deepEqual(names(), ['detail-1.json', 'index-0.json', 'index-1.json', 'snapshot.json']);
+  await fullUpload();
+  assert.deepEqual(names(), ['detail-0.json', 'detail-1.json', 'snapshot.json']);
+  assert.equal((await publish(token, 'publish', v1)).status, 200);
+  assert.deepEqual(names(), ['snapshot.json']);
+});
+
+test('確定済みの同じ詳細だけを省略し、タイトル・タグや詳細のないカードは索引だけで更新する', async (t) => {
+  const { cloud, db, index, parts, fullUpload, reuse, finish, sendPart, query, checksum, start } =
+    await splitSetup(t);
+  await fullUpload();
+  const calls = [];
+  const original = cloud.handle;
+  cloud.handle = async (req) => {
+    const response = await original(req);
+    const path = new URL(req.url).pathname;
+    if (path.endsWith('/upload')) calls.push('write ' + (await response.clone().json()).name);
+    if (path.endsWith('/download'))
+      calls.push('read ' + JSON.parse(response.headers.get('Dropbox-API-Result')).name);
+    return response;
+  };
+  const edited = structuredClone(index);
+  edited.items[0].title = '新しいタイトル';
+  edited.items[1].tags.push('新しいタグ');
+  const extra = { ...edited.items[0], id: 'web-' + 'c'.repeat(64), url: 'https://example.org/c' };
+  delete extra.part;
+  delete extra.memo;
+  delete extra.memoTruncated;
+  edited.items.unshift(extra);
+  const upload = await reuse([0, 1], edited);
+  assert.equal((await finish(upload)).status, 200);
+  assert.deepEqual(calls, ['write snapshot.json', 'read snapshot.json']);
+  assert.equal((await (await query()).json()).result.structuredContent.cards, 3);
+  const changed = [{ ...parts[1][0], article: '新しい記事' }];
+  edited.parts[1] = checksum(changed);
+  const next = await reuse([0], edited);
+  assert.equal((await finish(next)).status, 409);
+  assert.equal((await query()).status, 409);
+  assert.equal((await sendPart(next, 0)).status, 409);
+  assert.equal((await sendPart(next, 1, changed)).status, 200);
+  assert.equal((await finish(next)).status, 200);
+  assert.deepEqual(
+    calls.filter((s) => s.includes('detail-')),
+    ['write detail-1.json'],
+  );
+  const stored = JSON.stringify(await db.prepare('SELECT * FROM connections').all());
+  for (const secret of [
+    index.scope.tag,
+    index.items[1].id,
+    index.items[1].memo,
+    '新しい記事',
+    '新しいタイトル',
+  ])
+    assert.ok(!stored.includes(secret));
+  // 旧版または明示的な全再送では、前の照合結果が残っていても未送信のまま確定できない。
+  const full = await start(edited);
+  assert.equal((await finish(full)).status, 409);
+  assert.equal((await sendPart(full, 0)).status, 200);
+  assert.equal((await finish(full)).status, 409);
+});
+
+test('詳細ハッシュが同じでも、項目のID・抜粋・記事の可否が変われば検証を省略しない', async (t) => {
+  const { index, fullUpload, beginReuse, reuse, sendPart, finish } = await splitSetup(t);
+  for (const change of [{ id: 'web-' + 'c'.repeat(64) }, { memo: '別'.repeat(240) }]) {
+    await fullUpload();
+    const edited = structuredClone(index);
+    Object.assign(edited.items[0], change);
+    const next = await reuse([1], edited);
+    assert.equal((await sendPart(next, 0)).status, 400);
+    assert.equal((await finish(next)).status, 409);
+  }
+  await fullUpload();
+  const narrow = structuredClone(index);
+  narrow.details.articles = false;
+  const next = await reuse([], narrow);
+  assert.equal((await sendPart(next, 0)).status, 400);
+  assert.equal((await finish(next)).status, 409);
+  await fullUpload();
+  const outOfScope = structuredClone(index);
+  outOfScope.items[0].tags = ['対象外'];
+  assert.equal((await beginReuse(outOfScope)).status, 400);
+});
+
+test('クラウドの改版・欠落・別ID・更新中の差し替えを検出し、休止や競合の後は全再送する', async (t) => {
+  const { cloud, publish, token, fullUpload, beginReuse, reuse, sendPart, finish, query } =
+    await splitSetup(t);
+  await fullUpload();
+  const first = () => [...cloud.files.values()].find((f) => f.metadata.name === 'detail-0.json');
+  first().metadata.rev = 'eeee';
+  first().data = 'edited';
+  const changed = await reuse([1]);
+  assert.equal((await sendPart(changed, 0)).status, 200);
+  assert.equal((await finish(changed)).status, 200);
+  cloud.files.delete(first().metadata.path_lower);
+  const missing = await reuse([1]);
+  assert.equal((await sendPart(missing, 0)).status, 200);
+  assert.equal((await finish(missing)).status, 200);
+  const delayed = await reuse([0, 1]);
+  first().metadata.rev = 'ffff';
+  assert.equal((await finish(delayed)).status, 409);
+  assert.equal((await query()).status, 409);
+  const retry = await reuse([]);
+  assert.equal((await finish(delayed)).status, 409);
+  assert.equal((await finish(retry)).status, 409);
+  await fullUpload();
+  const paused = await reuse([0, 1]);
+  assert.equal((await publish(token, 'suspend')).status, 200);
+  assert.equal((await finish(paused)).status, 409);
+  assert.equal((await finish(await reuse([]))).status, 409);
+  await fullUpload();
+  first().metadata.id = 'id:other';
+  first().data = 'unrelated';
+  assert.equal((await beginReuse()).status, 409);
+  assert.equal(first().data, 'unrelated');
+  assert.equal((await query()).status, 409);
+});
+
+test('詳細の初回転送中に休止したら遅れたファイルを残さず、再送と詳細なしへの切り替えができる', async (t) => {
+  const { cloud, publish, token, index, start, sendPart, finish, query } = await splitSetup(t);
+  const one = { ...index, items: index.items.slice(0, 1), parts: index.parts.slice(0, 1) };
+  const upload = await start(one);
+  const original = cloud.handle;
+  const started = Promise.withResolvers(),
+    resume = Promise.withResolvers();
+  cloud.handle = async (req) => {
+    if (req.url.endsWith('/files/upload')) {
+      started.resolve();
+      await resume.promise;
+    }
+    return original(req);
+  };
+  const delayed = sendPart(upload, 0);
+  await started.promise;
+  try {
+    assert.equal((await publish(token, 'suspend')).status, 200);
+  } finally {
+    resume.resolve();
+  }
+  assert.equal((await delayed).status, 409);
+  const details = () => [...cloud.files.values()].filter((f) => f.metadata.name.startsWith('detail-'));
+  assert.equal(details().length, 0);
+  const retry = await start(one);
+  assert.equal((await sendPart(retry, 0)).status, 200);
+  assert.equal((await finish(retry)).status, 200);
+  assert.equal(details().length, 1);
+  const empty = await start({ ...index, items: [], parts: [] });
+  assert.equal((await finish(empty)).status, 200);
+  assert.equal((await (await query()).json()).result.structuredContent.cards, 0);
+  assert.equal(details().length, 0);
+});
+
+test('分割送信では全ファイルの照合後に共有を再開し、詳細の指定があったときだけ該当ファイルを読む', async (t) => {
+  const { send, db, cloud, publish, token, v1, index, parts, start, sendPart, finish, query } =
+    await splitSetup(t);
+  const preflight = await send('/publisher/split-part/0', { method: 'OPTIONS', headers: { Origin: app } });
+  assert.equal(preflight.status, 204);
+  assert.match(preflight.headers.get('Access-Control-Allow-Headers'), /X-TrueFav-Upload/i);
+  assert.match(preflight.headers.get('Access-Control-Allow-Headers'), /X-TrueFav-Reuse/i);
+  const upload = await start();
+  assert.equal((await query()).status, 409);
+  assert.equal((await sendPart(undefined, 0)).status, 400);
+  assert.equal((await sendPart(random(), 0)).status, 409);
+  assert.equal((await sendPart(upload, 0, parts[1])).status, 400);
+  assert.equal((await sendPart(upload, 1)).status, 200);
+  assert.equal((await finish(upload)).status, 409);
+  assert.equal((await query()).status, 409);
+  assert.equal((await sendPart(upload, 0)).status, 200);
+  const stored = JSON.stringify(await db.prepare('SELECT * FROM connections').all());
+  for (const secret of [upload, token, '長いメモ', '記事本文', index.items[0].id])
+    assert.ok(!stored.includes(secret));
+  assert.equal((await finish(upload)).status, 200);
+  assert.equal((await finish(upload)).status, 409);
+  assert.equal((await sendPart(upload, 0)).status, 409);
+  const reads = [];
+  const original = cloud.handle;
+  cloud.handle = async (req) => {
+    const response = await original(req);
+    if (req.url.endsWith('/files/download'))
+      reads.push(JSON.parse(response.headers.get('Dropbox-API-Result')).name);
+    return response;
+  };
+  const id = index.items[1].id;
+  assert.equal((await (await query()).json()).result.structuredContent.cards, 2);
+  assert.equal(
+    (await (await query('search_bookmarks', { query: '長いメモ' })).json()).result.structuredContent.total,
+    0,
+  );
+  assert.equal((await query('get_bookmark', { id })).status, 200);
+  assert.deepEqual(reads, ['snapshot.json', 'snapshot.json', 'snapshot.json']);
+  const detail = () => query('get_bookmark', { id, detail: 'article' });
+  assert.equal((await (await detail()).json()).result.structuredContent.content, '記事本文1');
+  assert.deepEqual(reads.slice(3), ['snapshot.json', 'detail-1.json']);
+  const file = [...cloud.files.values()].find((f) => f.metadata.name === 'detail-1.json');
+  file.data = JSON.stringify(parts[0]);
+  assert.equal((await detail()).status, 503);
+  assert.equal((await publish(token, 'publish', v1)).status, 200);
+  assert.equal((await (await query()).json()).result.structuredContent.cards, 0);
+  assert.ok(![...cloud.files.values()].some((f) => f.metadata.name.startsWith('detail-')));
+});
+
+test('異常な詳細、索引の改変、古い送信、休止中の送信は共有を再開できず、解除時に無関係のファイルを消さない', async (t) => {
+  const { cloud, publish, token, index, parts, start, sendPart, finish, query, checksum } =
+    await splitSetup(t);
+  const malformed = [{ ...parts[0][0], id: index.items[1].id }];
+  const forged = await start({ ...index, parts: [checksum(malformed), index.parts[1]] });
+  assert.equal((await sendPart(forged, 0, malformed)).status, 400);
+  const old = await start();
+  assert.equal((await sendPart(old, 0)).status, 200);
+  const snapshot = [...cloud.files.values()].find((f) => f.metadata.name === 'snapshot.json');
+  snapshot.data += ' ';
+  assert.equal((await sendPart(old, 1)).status, 409);
+  const next = await start();
+  assert.equal((await finish(old)).status, 409);
+  assert.equal((await sendPart(next, 1)).status, 200);
+  assert.equal((await finish(next)).status, 409);
+  assert.equal((await publish(token, 'suspend')).status, 200);
+  assert.equal((await sendPart(next, 0)).status, 409);
+  assert.equal((await finish(next)).status, 409);
+  assert.equal((await query()).status, 409);
+  const latest = await start();
+  const uploaded = await Promise.all([0, 1].map((n) => sendPart(latest, n)));
+  assert.deepEqual(
+    uploaded.map((r) => r.status),
+    [200, 200],
+  );
+  assert.equal((await finish(latest)).status, 200);
+  const other = [...cloud.files.values()].find((f) => f.metadata.name === 'detail-0.json');
+  other.metadata.id = 'id:unrelated';
+  other.data = 'user data';
+  const replacement = [...cloud.files.values()].find((f) => f.metadata.name === 'snapshot.json');
+  replacement.metadata.id = 'id:other-index';
+  replacement.data = 'user index';
+  assert.equal((await query()).status, 503);
+  assert.equal((await publish(token, 'split-start', index)).status, 503);
+  const disconnected = await publish(token, 'disconnect');
+  assert.deepEqual(await disconnected.json(), { ok: true, cleared: false });
+  assert.equal((await query()).status, 401);
+  const files = [...cloud.files.values()].filter((f) => f.metadata['.tag'] === 'file');
+  assert.deepEqual(files.map((f) => f.data).sort(), ['user data', 'user index']);
+});
+
 test('D1移行時に既存の共有期間を延長せず、期限切れの内容やコードは使えない', async (t) => {
   const key = random(),
     invite = random();
@@ -44,7 +488,13 @@ test('延長対応の確認と、正しい期間、コード、端末が揃っ�
     (await post('/publisher/pair-extended', {}, { Origin: 'https://invalid.example' })).status,
     403,
   );
-  assert.deepEqual(await (await publish(null, 'capabilities')).json(), { shareDays: [7, 30, 90] });
+  assert.deepEqual(await (await publish(null, 'capabilities')).json(), {
+    shareDays: [7, 30, 90],
+    split: 2,
+    compact: true,
+    reuse: true,
+    paged: true,
+  });
   const verifier = random(),
     code = await connect(digest(verifier));
   const pair = (shareDays, proof = verifier) =>

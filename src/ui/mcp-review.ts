@@ -108,7 +108,7 @@ function reviewRequest(row: McpRequest, review: Review) {
     },
     true,
   );
-  approve.disabled = !preview;
+  approve.disabled = !preview || !!preview.blocked;
   actions.append(
     approve,
     task(uiText('見送る', 'Dismiss request'), () => decide(row, false)),

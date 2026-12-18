@@ -50,6 +50,7 @@ export async function setup({ authLimit = 20, toolLimit = 60, beforeUpgrade, cli
     await migrate('0001_connections.sql');
     if (beforeUpgrade) await beforeUpgrade(db);
     await migrate('0002_share_days.sql');
+    await migrate('0003_split.sql');
     const send = (path, init = {}) => mf.dispatchFetch(origin + path, { redirect: 'manual', ...init });
     const post = (path, value, headers = {}) =>
       send(path, {

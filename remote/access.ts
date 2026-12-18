@@ -1,8 +1,17 @@
 import type { OAuthHelpers } from '@cloudflare/workers-oauth-provider';
 import type { D1Database, KVNamespace, RateLimit } from '@cloudflare/workers-types';
-import { authorizeUrl, exchangeCode, openCloud, type Provider } from './cloud';
+import { authorizeUrl, exchangeCode, openCloud, type CloudStore, type Provider } from './cloud';
 import { shareDaysOptions, sharingExpiresAt, type ShareDays } from '../src/lib/mcp-duration';
 import { parseRemoteIndex } from '../src/lib/mcp-remote-index';
+import { openVerifiedCatalog, parseCatalog, verifyPage, type Catalog } from '../src/lib/mcp-catalog';
+import {
+  maxParts,
+  openVerifiedSplitIndex,
+  parseSplitIndex,
+  parseSplitPart,
+  splitDigest,
+  type SplitIndex,
+} from '../src/lib/mcp-split';
 
 export type Env = {
   DB: D1Database;
@@ -26,6 +35,13 @@ export type Connection = {
   digest: string | null;
   published: number;
   share_days: ShareDays;
+  upload: string | null;
+  pending_digest: string | null;
+  part_mask: number;
+  part_owners: string;
+  part_checks: string;
+  reuse_mask: number;
+  snapshot_owner: string | null;
 };
 
 const minute = 60_000;
@@ -179,11 +195,316 @@ export async function currentSnapshot(env: Env, row: Connection, text: string | 
   return text;
 }
 
-export async function publisher(env: Env, request: Request, action: string) {
+function owners(row: Connection) {
+  return JSON.parse(row.part_owners) as Record<number, string>;
+}
+
+type UploadIndex = SplitIndex | Catalog;
+
+// 詳細は従来どおり0～7、索引ページは8～15。詳細のないページもあるため、
+// 必要な番号はファイル数から推測せず、検証した目次から毎回求める。
+function requiredParts(index: UploadIndex) {
+  if (index.version === 2) return index.parts.map((_, part) => part);
+  const details = index.pages.flatMap((page, part) => (page.detail ? [part] : []));
+  return details.concat(index.pages.map((_, page) => page + maxParts));
+}
+
+function partMask(parts: number[]) {
+  return parts.reduce((mask, part) => mask | (1 << part), 0);
+}
+
+// parseSplitPart が照合する権限・順序・記事対象・抜粋と詳細のハッシュを束ねる。
+// タイトルなど索引だけの変更は再送不要。カードのタグや共有対象は毎回 parseSplitIndex で検証する。
+function partKey(index: UploadIndex, part: number) {
+  if (index.version === 3) {
+    // 索引ページは絞り込み条件・集計・ファイルのハッシュすべての一致が必要。
+    // 詳細の照合値はページ検査時に索引から再計算するので、タイトルの変更に影響されない。
+    const page = index.pages[part % maxParts];
+    const input = part >= maxParts ? page : [page.detail, page.binding];
+    return hash(JSON.stringify([3, part, index.scope, index.details, input]));
+  }
+  const rows = [];
+  for (const row of index.items) {
+    if (row.part === part)
+      rows.push([
+        row.id,
+        row.kind,
+        row.url,
+        row.textTruncated ? row.text : null,
+        row.memoTruncated ? row.memo : null,
+      ]);
+  }
+  return hash(JSON.stringify([1, part, index.parts[part], index.scope, index.details, rows]));
+}
+
+type PartChecks = Record<number, { key: string; stamp: string }>;
+function fileStamp(owner: string, revision: string) {
+  return hash(JSON.stringify([owner, revision]));
+}
+
+// 開始時と確定直前の両方で、同じ専用ファイルか、クラウド上の版が変わっていないかを確認。
+// 版が取得できない場合や欠落時は再送する。差し替えられた別IDは上書きもしない。
+async function unchangedParts(store: CloudStore, row: Connection, candidates: number[], checks: PartChecks) {
+  const refs = owners(row);
+  const files = await store.inspectParts(candidates);
+  const unchanged: number[] = [];
+  for (const part of candidates) {
+    const file = files.get(part);
+    if (!file) continue;
+    requireValid(file.owner === refs[part], 409);
+    if (file.revision && (await fileStamp(file.owner, file.revision)) === checks[part].stamp)
+      unchanged.push(part);
+  }
+  return unchanged;
+}
+
+async function reusableParts(store: CloudStore, row: Connection, index: UploadIndex) {
+  const checks: PartChecks = JSON.parse(row.part_checks);
+  const candidates: number[] = [];
+  for (const part of requiredParts(index)) {
+    if (checks[part]?.key && (await partKey(index, part)) === checks[part].key) candidates.push(part);
+  }
+  return unchangedParts(store, row, candidates, checks);
+}
+
+export async function currentPart(
+  env: Env,
+  row: Connection,
+  store: CloudStore,
+  part: number,
+  expected: string,
+) {
+  requireValid(Number.isInteger(part) && part >= 0 && part < maxParts, 409);
+  const owner = owners(row)[part];
+  requireValid(owner, 409);
+  const text = await store.readPart(part, owner);
+  requireValid((await splitDigest(text)) === expected, 409);
+  requireValid((await lookup(env, row.id)).digest === row.digest, 409);
+  return text;
+}
+
+// 対象ページをまとめて照合する。途中で共有が止まった場合も部分的な結果は返さない。
+export async function currentPages(
+  env: Env,
+  row: Connection,
+  store: CloudStore,
+  pages: number[],
+  expected: string[],
+) {
+  requireValid(expected.length <= maxParts && new Set(pages).size === pages.length, 409);
+  const slots = pages.map((page) => {
+    requireValid(Number.isInteger(page) && page >= 0 && page < expected.length, 409);
+    return page + maxParts;
+  });
+  const files = await store.readParts(owners(row), slots);
+  const result = new Map<number, string>();
+  for (const page of pages) {
+    const text = files.get(page + maxParts);
+    requireValid(text && (await splitDigest(text)) === expected[page], 409);
+    result.set(page, text);
+  }
+  requireValid((await lookup(env, row.id)).digest === row.digest, 409);
+  return result;
+}
+
+// 前回の共有より分割数を減らした時も、管理していたファイルだけを片付ける。
+async function trimParts(store: CloudStore, row: Connection, keepMask: number) {
+  const refs = owners(row);
+  const removed = Object.keys(refs)
+    .map(Number)
+    .filter((part) => !(keepMask & (1 << part)));
+  if (removed.length) {
+    await store.clearParts(refs, removed).catch(() => {
+      throw new Fault(409);
+    });
+    for (const part of removed) delete refs[part];
+  }
+  return JSON.stringify(refs);
+}
+
+async function commit(env: Env, row: Connection, digest: string, mask: number, owner = row.snapshot_owner) {
+  const published = Date.now();
+  // 通常形式は転送中の索引を記録する必要がない。従来どおり2回の書き込みで更新する。
+  requireValid(
+    await env.DB.prepare(
+      `UPDATE connections SET digest=?,published=?,active_until=?,snapshot_owner=?,upload=NULL,
+        part_owners=CASE WHEN pending_digest IS NULL THEN '{}' ELSE part_owners END,pending_digest=NULL,part_mask=0,reuse_mask=0
+       WHERE id=? AND upload=? AND active_until>? AND pending_digest IS ? AND part_mask=? RETURNING id`,
+    )
+      .bind(
+        digest,
+        published,
+        published + lifetime,
+        owner,
+        row.id,
+        row.upload,
+        published,
+        row.pending_digest,
+        mask,
+      )
+      .first(),
+    409,
+  );
+  return Response.json({ ok: true });
+}
+
+async function beginPublish(
+  env: Env,
+  previous: Connection,
+  body: string,
+  split: boolean,
+  allowReuse: boolean,
+) {
+  // 古い共有を先に失効させる。送信中に休止・解除・別の更新があれば確定しない。
+  const upload = token();
+  const row = await env.DB.prepare(
+    `UPDATE connections SET digest=NULL,pending_digest=NULL,part_mask=0,reuse_mask=0,part_checks='{}',upload=?
+     WHERE id=? AND active_until>? AND digest IS ? AND upload IS ? AND published IS ? RETURNING *`,
+  )
+    .bind(await hash(upload), previous.id, Date.now(), previous.digest, previous.upload, previous.published)
+    .first<Connection>();
+  requireValid(row, 409);
+  let index: UploadIndex | undefined;
+  try {
+    if (split) index = JSON.parse(body)?.version === 3 ? parseCatalog(body) : parseSplitIndex(body);
+    else parseRemoteIndex(body);
+  } catch {
+    throw new Fault(400);
+  }
+  const store = await cloud(env, row);
+  const refs = await trimParts(store, row, index ? partMask(requiredParts(index)) : 0);
+  const reuse =
+    allowReuse &&
+    index &&
+    previous.digest &&
+    !previous.upload &&
+    sharingExpiresAt({ updatedAt: previous.published, shareDays: previous.share_days }) > Date.now()
+      ? await reusableParts(store, previous, index)
+      : [];
+  const mask = partMask(reuse);
+  const checks: PartChecks = JSON.parse(previous.part_checks);
+  const retained = JSON.stringify(Object.fromEntries(reuse.map((part) => [part, checks[part]])));
+  const owner = await store.write(body, row.snapshot_owner);
+  const digest = await hash(body);
+  try {
+    if (!split) return await commit(env, row, digest, 0, owner);
+    requireValid(
+      await env.DB.prepare(
+        `UPDATE connections SET pending_digest=?,snapshot_owner=?,part_owners=?,part_checks=?,part_mask=?,reuse_mask=?
+         WHERE id=? AND upload=? AND active_until>? RETURNING id`,
+      )
+        .bind(digest, owner, refs, retained, mask, mask, row.id, row.upload, Date.now())
+        .first(),
+      409,
+    );
+    return Response.json({ ok: true, upload, ...(allowReuse && { reuse }) });
+  } catch (error) {
+    if (error instanceof Fault && row.snapshot_owner !== null && owner !== row.snapshot_owner)
+      await store.clear(owner).catch(() => {});
+    throw error;
+  }
+}
+
+// ページは目次の情報を一から再計算して照合する。詳細は、同じ転送で検証または
+// 再利用を確認済みのページだけを読み、そのページ内の0番として検証する。
+async function verifyUpload(
+  store: CloudStore,
+  row: Connection,
+  index: UploadIndex,
+  part: number,
+  body: string,
+) {
+  if (index.version === 3 && part >= maxParts) {
+    try {
+      await verifyPage(index, part - maxParts, body);
+    } catch {
+      throw new Fault(400);
+    }
+    return;
+  }
+  let page: SplitIndex, local: number;
+  if (index.version === 3) {
+    const slot = maxParts + part;
+    const owner = owners(row)[slot];
+    requireValid(owner && row.part_mask & (1 << slot), 409);
+    const text = await store.readPart(slot, owner);
+    requireValid((await splitDigest(text)) === index.pages[part].hash, 409);
+    page = openVerifiedSplitIndex(text);
+    local = 0;
+  } else {
+    page = index;
+    local = part;
+  }
+  requireValid((await splitDigest(body)) === page.parts[local]);
+  try {
+    parseSplitPart(body, page, local);
+  } catch {
+    throw new Fault(400);
+  }
+}
+
+async function continuePublish(env: Env, row: Connection, request: Request, action: string, body: string) {
+  const proof = secret(request.headers.get('X-TrueFav-Upload'));
+  requireValid(row.upload && row.pending_digest && !row.digest && (await hash(proof)) === row.upload, 409);
+  const store = await cloud(env, row);
+  const text = await store.read(row.snapshot_owner);
+  requireValid(text && (await hash(text)) === row.pending_digest, 409);
+  const parsed = JSON.parse(text);
+  const index = parsed.version === 3 ? openVerifiedCatalog(parsed) : openVerifiedSplitIndex(parsed);
+  const slots = requiredParts(index);
+  if (action === 'split-finish') {
+    const mask = partMask(slots);
+    requireValid(row.part_mask === mask, 409);
+    const checks: PartChecks = JSON.parse(row.part_checks);
+    // 目次だけで回答できる集計でも、転送中のページの改変を見落とさない。
+    const parts = slots.filter(
+      (part) => row.reuse_mask & (1 << part) || (index.version === 3 && checks[part]?.stamp),
+    );
+    if (parts.length) {
+      const unchanged = await unchangedParts(store, row, parts, checks);
+      requireValid(unchanged.length === parts.length, 409);
+    }
+    return commit(env, row, row.pending_digest, mask);
+  }
+  const match = action.match(/^split-part\/(\d|1[0-5])$/);
+  requireValid(match && slots.includes(Number(match[1])));
+  const part = Number(match[1]);
+  requireValid(!(row.reuse_mask & (1 << part)), 409);
+  await verifyUpload(store, row, index, part, body);
+  const previous = owners(row)[part];
+  const { owner: ref, revision } = await store.writePart(part, body, previous);
+  const check = revision ? { key: await partKey(index, part), stamp: await fileStamp(ref, revision) } : null;
+  const path = '$."' + part + '"';
+  // 並列送信でも既存の番号と照合値を上書きしない。
+  const accepted = await env.DB.prepare(
+    `UPDATE connections SET part_mask=part_mask|?,part_owners=json_set(part_owners,?,?),part_checks=json_set(part_checks,?,json(?))
+     WHERE id=? AND upload=? AND pending_digest=? AND active_until>? RETURNING id`,
+  )
+    .bind(
+      1 << part,
+      path,
+      ref,
+      path,
+      JSON.stringify(check),
+      row.id,
+      row.upload,
+      row.pending_digest,
+      Date.now(),
+    )
+    .first();
+  if (!accepted) {
+    // 作成の途中で休止や解除が届いたときは、この送信で新しく作ったIDだけを片付ける。
+    if (ref !== previous) await store.clearPart(part, ref).catch(() => {});
+    throw new Fault(409);
+  }
+  return Response.json({ ok: true });
+}
+
+export async function publisher(env: Env, request: Request, action: string, body: string) {
   requireValid(request.method === 'POST', 405);
   requireValid(request.headers.get('Content-Type')?.split(';')[0].trim() === 'application/json', 415);
-  const body = await request.text();
-  if (action === 'capabilities') return Response.json({ shareDays: shareDaysOptions });
+  if (action === 'capabilities')
+    return Response.json({ shareDays: shareDaysOptions, split: 2, compact: true, reuse: true, paged: true });
   // 旧版はpairの未知のフィールドを無視するため、延長には別の経路を使う。
   // 期間は接続時にのみ決め、再送やAIへの認可では変更しない。
   if (action === 'pair' || action === 'pair-extended') {
@@ -196,7 +517,7 @@ export async function publisher(env: Env, request: Request, action: string) {
     );
     const bearer = token();
     const paired = await env.DB.prepare(
-      'UPDATE connections SET publisher=?,pair=NULL,challenge=NULL,pair_until=NULL,active_until=?,share_days=? WHERE pair=? AND challenge=? AND pair_until>? RETURNING id',
+      "UPDATE connections SET publisher=?,pair=NULL,challenge=NULL,pair_until=NULL,active_until=?,share_days=?,snapshot_owner='' WHERE pair=? AND challenge=? AND pair_until>? RETURNING id",
     )
       .bind(
         await hash(bearer),
@@ -220,7 +541,13 @@ export async function publisher(env: Env, request: Request, action: string) {
       .first<Connection>();
     const cleared = row
       ? await cloud(env, row)
-          .then((store) => store.clear())
+          .then(async (store) => {
+            const results = await Promise.allSettled([
+              store.clear(row.snapshot_owner),
+              trimParts(store, row, 0),
+            ]);
+            requireValid(results.every((r) => r.status === 'fulfilled'));
+          })
           .then(() => true)
           .catch(() => false)
       : false;
@@ -232,41 +559,22 @@ export async function publisher(env: Env, request: Request, action: string) {
   requireValid(row, 401);
   if (action === 'suspend') {
     await env.DB.prepare(
-      'UPDATE connections SET digest=NULL,upload=NULL,invite=NULL,invite_until=NULL WHERE id=?',
+      "UPDATE connections SET digest=NULL,upload=NULL,pending_digest=NULL,part_mask=0,reuse_mask=0,part_checks='{}',invite=NULL,invite_until=NULL WHERE id=?",
     )
       .bind(row.id)
       .run();
     return Response.json({ ok: true });
   }
-  if (action === 'publish') {
-    // 古い内容を失効させ、転送に失敗しても前の共有範囲に戻さない。
-    // 後から休止や別の更新が届いたら、遅れて完了した送信で共有を再開しない。
-    const upload = token();
-    requireValid(
-      await env.DB.prepare('UPDATE connections SET digest=NULL,upload=? WHERE id=? RETURNING id')
-        .bind(upload, row.id)
-        .first(),
-      409,
+  if (action === 'publish' || action === 'split-start')
+    return beginPublish(
+      env,
+      row,
+      body,
+      action === 'split-start',
+      request.headers.get('X-TrueFav-Reuse') === '1',
     );
-    try {
-      parseRemoteIndex(body);
-    } catch {
-      throw new Fault(400);
-    }
-    const target = await cloud(env, row);
-    await target.write(body);
-    const digest = await hash(body);
-    const published = Date.now();
-    requireValid(
-      await env.DB.prepare(
-        'UPDATE connections SET digest=?,published=?,active_until=?,upload=NULL WHERE id=? AND upload=? AND active_until>? RETURNING id',
-      )
-        .bind(digest, published, published + lifetime, row.id, upload, published)
-        .first(),
-      409,
-    );
-    return Response.json({ ok: true });
-  }
+  if (action === 'split-finish' || action.startsWith('split-part/'))
+    return continuePublish(env, row, request, action, body);
   requireCurrent(row);
   if (action === 'invite') {
     const code = token();

@@ -1,6 +1,8 @@
 import { currentLanguage, uiText } from '../lib/i18n';
 import { shareDaysOptions, sharingExpiresAt, type ShareDays } from '../lib/mcp-duration';
 import { maxBytes, previewRemoteBytes } from '../lib/mcp-remote-index';
+import { targetPartBytes, type SplitOptions } from '../lib/mcp-split';
+import { preparePagedIndex } from '../lib/mcp-paged';
 import {
   approveRemoteBatch,
   connectRemoteLinks,
@@ -13,6 +15,8 @@ import {
   pairRemote,
   inspectRemote,
   UnsupportedSharingPeriod,
+  UnsupportedSplit,
+  detailUsage,
 } from '../lib/mcp-remote';
 import type { WriteOp } from '../lib/mcp-request';
 import { matchesRemoteCard } from '../lib/mcp-scope';
@@ -155,11 +159,36 @@ function showInvite(container: HTMLElement, code: string) {
   container.replaceChildren(label, row, feedback);
 }
 
-function capacity(bytes: number) {
-  return (
-    (bytes < 1024 * 1024 ? Math.ceil(bytes / 1024) + ' KiB' : (bytes / 1024 / 1024).toFixed(2) + ' MiB') +
-    ' / 4 MiB'
+function fileSize(bytes: number) {
+  return bytes < 1024 * 1024 ? Math.ceil(bytes / 1024) + ' KiB' : (bytes / 1024 / 1024).toFixed(2) + ' MiB';
+}
+const capacity = (bytes: number) => fileSize(bytes) + ' / 4 MiB';
+const indexLabel = () => uiText('検索索引', 'Search index');
+const catalogLabel = () => uiText('索引の目次', 'Search catalog');
+const indexSize = (bytes: number, pages?: number) =>
+  !pages ? capacity(bytes) : uiText('{0}（{1}ファイル）', '{0} ({1} files)', capacity(bytes), pages);
+const detailLabel = () => uiText('詳細データ', 'Card details');
+const splitLabel = () => uiText('検索用データを分割保存（試験機能）', 'Split search data into files (beta)');
+const fullMemoLabel = () => uiText('メモ全文を詳細に含める', 'Include full notes in details');
+const articleLabel = () =>
+  uiText('取得済みの記事本文を詳細に含める', 'Include captured article text in details');
+const splitLimit = () =>
+  uiText(
+    '索引または詳細の上限を超えています。タグで絞るか、共有する内容を減らしてください。',
+    'The index or details exceed the limit. Narrow the tag or share less content.',
   );
+const detailSize = (bytes: number, parts: number) =>
+  uiText('{0}（{1} / 8ファイル）', '{0} ({1} of 8 files)', fileSize(bytes), parts);
+
+// 容量の上限内でも、件数や1回に処理する量によってサーバーの処理時間を超えることがある。
+// 試験時の目安だけを伝え、別の運用環境を使う人の共有は制限しない。
+function loadWarning(count = 0, bytes = 0, largest = 0) {
+  return count > 120 || bytes > targetPartBytes || largest > targetPartBytes
+    ? uiText(
+        '容量の上限内でもサーバーの処理時間を超えることがあります。更新や検索に失敗するときは、対象のタグを絞るか、メモ全文や記事本文を外してください。',
+        'Large shares may time out even within the storage limits. If updates or searches fail, narrow the tag selection or exclude full notes or articles.',
+      )
+    : '';
 }
 
 function renderStats(
@@ -194,7 +223,18 @@ function renderStats(
     uiText('前回の共有件数 / 全体', 'Last shared / total'),
     sharedCount != null && totalCount != null ? sharedCount + ' / ' + totalCount : '—',
   );
-  const size = metric(uiText('使用容量', 'Storage used'), sharedBytes != null ? capacity(sharedBytes) : '—');
+  const size = metric(
+    state.split ? indexLabel() : uiText('使用容量', 'Storage used'),
+    sharedBytes != null ? indexSize(sharedBytes, state.indexPages) : '—',
+  );
+  if (state.catalogBytes) metric(catalogLabel(), fileSize(state.catalogBytes));
+  if (state.split)
+    metric(
+      detailLabel(),
+      state.detailBytes != null && state.detailParts != null
+        ? detailSize(state.detailBytes, state.detailParts)
+        : '—',
+    );
   if (sharedBytes != null) {
     const meter = el('meter');
     meter.max = maxBytes;
@@ -207,6 +247,10 @@ function renderStats(
   metric(uiText('最終更新', 'Last shared'), updatedAt ? date(updatedAt) : '—');
   metric(uiText('検索期限', 'Search until'), updatedAt ? date(sharingExpiresAt(state)) : '—');
   summary.append(el('strong', '', title), grid);
+  if (state.split) {
+    const advice = loadWarning(sharedCount, sharedBytes, state.largestPartBytes);
+    if (advice) summary.append(hint(advice));
+  }
   if (state.allowed.length) {
     summary.append(
       hint(
@@ -329,20 +373,27 @@ export function remoteControls(panel: HTMLElement, enabled: boolean) {
         updateStats(entry);
         if (entry) connected(entry);
         tell(
-          error instanceof UnsupportedSharingPeriod
+          error instanceof UnsupportedSplit
             ? uiText(
-                'このサーバーでは選択した期間の対応を確認できません。7日間を選ぶか、接続先を確認してください。',
-                'Could not verify support for this period. Select 7 days or check the server.',
+                'このサーバーでは分割保存の対応を確認できません。分割保存をオフにするか、接続先を確認してください。',
+                'Could not verify split storage support. Turn off split storage or check the server.',
               )
-            : error instanceof RangeError
-              ? uiText(
-                  '検索用データが4 MiBを超えたため、送信しませんでした。マイタグで対象を絞ってください。接続済みの場合は、接続を解除してから範囲を選び直せます。',
-                  'Nothing was uploaded. The search index exceeds 4 MiB. Narrow the selection using a personal tag. If already connected, disconnect before choosing a new scope.',
-                )
-              : uiText(
-                  'MCPサーバーとの接続を確認できません。設定と通信状況を確認してください。',
-                  'Could not verify the MCP connection. Check the settings and network.',
-                ),
+            : error instanceof RangeError && (entry?.split || body.querySelector('#remote-split:checked'))
+              ? splitLimit()
+              : error instanceof UnsupportedSharingPeriod
+                ? uiText(
+                    'このサーバーでは選択した期間の対応を確認できません。7日間を選ぶか、接続先を確認してください。',
+                    'Could not verify support for this period. Select 7 days or check the server.',
+                  )
+                : error instanceof RangeError
+                  ? uiText(
+                      '検索用データが4 MiBを超えたため、送信しませんでした。マイタグで対象を絞ってください。接続済みの場合は、接続を解除してから範囲を選び直せます。',
+                      'Nothing was uploaded. The search index exceeds 4 MiB. Narrow the selection using a personal tag. If already connected, disconnect before choosing a new scope.',
+                    )
+                  : uiText(
+                      'MCPサーバーとの接続を確認できません。設定と通信状況を確認してください。',
+                      'Could not verify the MCP connection. Check the settings and network.',
+                    ),
           true,
         );
       } finally {
@@ -448,13 +499,14 @@ export function remoteControls(panel: HTMLElement, enabled: boolean) {
     tag.input.setAttribute('list', tags.id);
     for (const item of library.groups.tags) tags.append(new Option(item.tag));
     const options = el('div', 'inbox-options');
-    function option(title: string, id: string) {
+    function option(title: string, id: string, parent = options) {
       const checkbox = el('input');
       checkbox.type = 'checkbox';
       checkbox.id = 'remote-' + id;
+      checkbox.autocomplete = 'off';
       const row = el('label');
       row.append(checkbox, el('span', '', title));
-      options.append(row);
+      parent.append(row);
       return checkbox;
     }
     const memos = option(uiText('メモの抜粋と単独メモ', 'Note excerpts and standalone notes'), 'memos');
@@ -462,6 +514,37 @@ export function remoteControls(panel: HTMLElement, enabled: boolean) {
       uiText('共有リンクを含むファイルカード', 'File cards including shared links'),
       'files',
     );
+    const split = option(splitLabel(), 'split');
+    const extra = el('div', 'inbox-options mcp-split-options');
+    extra.hidden = true;
+    const explain = hint(
+      uiText(
+        '検索は投稿・概要とメモの先頭各240文字が対象です。AIはカードごとに詳細を取得できます（通常は各2,000文字まで）。索引は4 MiB、詳細は1ファイル4 MiBまで、最大8ファイルです。',
+        'Search covers the first 240 characters of each excerpt and note. AI can fetch details per card, normally up to 2,000 characters per field. The index and each of up to 8 detail files are limited to 4 MiB each.',
+      ),
+    );
+    extra.append(
+      explain,
+      hint(
+        uiText(
+          'まずマイタグで少数のカードを選んで試してください。対応サーバーでは、大きな索引を最大8ファイルに分け、目次を使って必要なファイルだけを読み込みます。共有するカードの範囲は変わりません。',
+          'Start with a few cards selected by tag. Supported servers split a large index into up to 8 files and use a catalog to load only the files needed. The selection of shared cards stays the same.',
+        ),
+      ),
+    );
+    const full = option(fullMemoLabel(), 'full-memos', extra);
+    const articles = option(articleLabel(), 'articles', extra);
+    extra.append(
+      hint(
+        uiText(
+          '選択した内容は共有開始時にクラウドに保存されます。接続したAIは対象の全件を取得できます。メモは最大10万文字、記事は最大5万文字で、ログイン後の情報を含む場合があります。',
+          'Selected details are uploaded when sharing starts. Connected AI apps can retrieve them for every shared card. Notes can contain up to 100,000 characters and articles up to 50,000, potentially including private content.',
+        ),
+      ),
+    );
+    options.append(extra);
+    const splitDetails = (): SplitOptions | undefined =>
+      split.checked ? { fullMemos: memos.checked && full.checked, articles: articles.checked } : undefined;
     options.append(
       el('strong', '', uiText('許可する書き込み依頼', 'Allowed write requests')),
       hint(
@@ -540,6 +623,21 @@ export function remoteControls(panel: HTMLElement, enabled: boolean) {
         )
           return;
         const allowed = allowedOps();
+        const details = splitDetails();
+        if (
+          details &&
+          (details.fullMemos || details.articles) &&
+          !window.confirm(
+            uiText(
+              '次の内容をクラウドに保存し、接続したAIに取得を許可しますか？\n{0}',
+              'Upload these details to your cloud and allow connected AI apps to retrieve them?\n{0}',
+              [details.fullMemos && fullMemoLabel(), details.articles && articleLabel()]
+                .filter(Boolean)
+                .join(' / '),
+            ),
+          )
+        )
+          return;
         await pairRemote(
           server.input.value,
           code.input.value,
@@ -548,6 +646,7 @@ export function remoteControls(panel: HTMLElement, enabled: boolean) {
             allowed,
           },
           days(),
+          details,
         );
         await draw();
         // 短い接続済み画面に切り替わると、次の操作が表示範囲の上に隠れることがある。
@@ -560,6 +659,11 @@ export function remoteControls(panel: HTMLElement, enabled: boolean) {
       tag.input.disabled = tag.input.hidden = tag.label.hidden = all.checked;
       allHint.hidden = !all.checked;
       const replace = choices.get('replace')!;
+      extra.hidden = !split.checked;
+      full.disabled = !split.checked || !memos.checked;
+      if (full.disabled) full.checked = false;
+      articles.disabled = !split.checked;
+      if (articles.disabled) articles.checked = false;
       replace.disabled = !memos.checked;
       if (replace.disabled) replace.checked = false;
       next.disabled = !links.querySelector('a') || !/^[\w-]{43}$/.test(code.input.value.trim());
@@ -571,6 +675,52 @@ export function remoteControls(panel: HTMLElement, enabled: boolean) {
       usage.textContent = '';
       if (start.disabled) return;
       const { signal } = (measuring = new AbortController());
+      const details = splitDetails();
+      if (details) {
+        start.disabled = true;
+        usage.className = 'field-hint';
+        usage.textContent = uiText('処理中…', 'Working…');
+        // 連続入力時に古い集計を破棄し、対象のカードと本文だけを端末内で見積もる。
+        const timer = setTimeout(async () => {
+          try {
+            const result = await preparePagedIndex(
+              { ...selectedScope(), allowed: allowedOps() },
+              details,
+              signal,
+            );
+            if (signal.aborted) return;
+            const stats = detailUsage(result.parts);
+            const bytes = new TextEncoder().encode(result.text).length;
+            const indexBytes = 'indexBytes' in result ? result.indexBytes : bytes;
+            count.textContent = uiText('共有対象は{0}件です。', '{0} cards to share.', result.count);
+            usage.textContent =
+              uiText('検索索引（概算）', 'Estimated index size') +
+              ' ' +
+              ('pages' in result
+                ? indexSize(indexBytes, result.pages.length) + ' · ' + catalogLabel() + ' ' + fileSize(bytes)
+                : capacity(indexBytes)) +
+              ' · ' +
+              detailLabel() +
+              ' ' +
+              detailSize(stats.detailBytes, stats.detailParts);
+            const advice = loadWarning(result.count, indexBytes, stats.largestPartBytes);
+            if (advice) usage.append(el('strong', 'recovery-error', ' ' + advice));
+            start.disabled = false;
+          } catch (error) {
+            if (signal.aborted) return;
+            usage.className = 'recovery-error';
+            usage.textContent =
+              error instanceof RangeError
+                ? splitLimit()
+                : uiText(
+                    '共有内容を確認できません。対象を絞るか、選択を確認してください。',
+                    'Could not verify the shared data. Narrow the scope or check your selection.',
+                  );
+          }
+        }, 200);
+        signal.addEventListener('abort', () => clearTimeout(timer), { once: true });
+        return;
+      }
       // 開始時には常に保存元から再計算し、プレビュー後に変更されたカードも検査する。
       void previewRemoteBytes(library.posts, { ...selectedScope(), allowed: allowedOps() }, signal)
         .then((bytes) => {
@@ -659,8 +809,8 @@ export function remoteControls(panel: HTMLElement, enabled: boolean) {
       choicesLabel,
       hint(
         uiText(
-          '選んだ範囲のURL、タイトル、投稿者、マイタグ、投稿・概要の抜粋を自分のクラウドに保存します（上限4 MiB）。記事本文、添付画像、ファイルの原本は送りません。',
-          'Your cloud stores URLs, titles, authors, personal tags and excerpts for the selected cards (up to 4 MiB). Article text, attachments and original files are excluded.',
+          '対象カードのURL、タイトル、投稿者、マイタグ、投稿・概要の抜粋を自分のクラウドに保存します。通常は4 MiBまでです。記事本文は下で選んだ場合のみ共有し、添付画像とファイルの原本は送りません。',
+          'Your cloud stores URLs, titles, authors, personal tags and excerpts, normally up to 4 MiB. Article text is shared only if selected below. Attachments and original files are excluded.',
         ),
       ),
       hint(
@@ -719,6 +869,9 @@ export function remoteControls(panel: HTMLElement, enabled: boolean) {
       );
     } else if (enabled) {
       const scope = [
+        state.split && splitLabel(),
+        state.split?.fullMemos && fullMemoLabel(),
+        state.split?.articles && articleLabel(),
         state.memos && uiText('メモの抜粋と単独メモ', 'Note excerpts and standalone notes'),
         state.files && uiText('共有リンクを含むファイルカード', 'File cards including shared links'),
         state.allowed.length

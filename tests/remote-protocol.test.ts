@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import 'fake-indexeddb/auto';
 import { handleMcp } from '../remote/protocol';
+import { splitDigest, type SplitIndex } from '../src/lib/mcp-split';
 import {
   buildRemoteIndex,
   parseRemoteIndex,
@@ -58,6 +59,93 @@ function fixture(snapshot: string | null = body(), write = false) {
   const call = (name: string, args: unknown = {}) => rpc('tools/call', { name, arguments: args });
   return { send, rpc, call, rows, store };
 }
+
+test('分割共有は検索・統計に索引だけを使い、要求されたカードの1項目だけを分割して返す', async () => {
+  const memo = '海'.repeat(3999) + '🌊' + '末尾だけの語';
+  const article = '記事にだけ含む語';
+  const otherId = 'web-' + 'b'.repeat(64);
+  const text = '空'.repeat(240) + '投稿末尾';
+  const file = JSON.stringify([
+    { id: item.id, memo, article },
+    { id: otherId, text },
+  ]);
+  const index: SplitIndex = {
+    version: 2,
+    details: { fullMemos: true, articles: true },
+    scope: { ...scope, memos: true, allowed: ['replace'] },
+    items: [
+      { ...item, memo: memo.slice(0, 240), memoTruncated: true, part: 0 },
+      { ...item, id: otherId, text: text.slice(0, 240), textTruncated: true, part: 0 },
+    ],
+    parts: [await splitDigest(file)],
+  };
+  const { call, store, rpc } = fixture(JSON.stringify(index), true);
+  let reads = 0;
+  Object.assign(store, {
+    readPart: async (part: number) => {
+      reads++;
+      assert.equal(part, 0);
+      return file;
+    },
+  });
+  const names = (await rpc('tools/list')).result.tools;
+  assert.ok(names.find((entry: any) => entry.name === 'get_bookmark').inputSchema.properties.detail);
+  assert.equal((await call('get_statistics')).result.structuredContent.cards, 2);
+  for (const query of ['末尾だけの語', article, '投稿末尾']) {
+    assert.equal((await call('search_bookmarks', { query })).result.structuredContent.total, 0);
+  }
+  const summary = (await call('get_bookmark', { id: item.id })).result.structuredContent;
+  assert.equal(summary.memo.length, 240);
+  assert.ok(!Object.hasOwn(summary, 'part') && !Object.hasOwn(summary, 'article'));
+  assert.equal((await call('replace_memo', { id: item.id, memo: '差し替え' })).result.isError, true);
+  const get = (detail: string, offset = 0, id = item.id) => call('get_bookmark', { id, detail, offset });
+  assert.equal((await get('text')).result.structuredContent.content, item.text);
+  assert.equal((await get('article', 0, 'web-' + 'c'.repeat(64))).result.isError, true);
+  assert.equal((await get('private')).result.isError, true);
+  assert.equal((await get('memo', -1)).result.isError, true);
+  assert.equal(reads, 0);
+  const first = (await get('memo')).result.structuredContent;
+  assert.equal(reads, 1);
+  assert.equal(first.nextOffset, 3999);
+  const last = (await get('memo', first.nextOffset)).result.structuredContent;
+  assert.equal(last.nextOffset, null);
+  assert.equal(first.content + last.content, memo);
+  assert.equal((await get('memo', 4000)).result.isError, true);
+  assert.equal((await get('memo', memo.length)).result.isError, true);
+  const result = await get('article');
+  assert.equal(result.result.structuredContent.content, article);
+  assert.doesNotMatch(JSON.stringify(result), /末尾だけの語|投稿末尾/);
+  assert.equal((await get('text', 0, otherId)).result.structuredContent.content, text);
+  Object.assign(store, { readPart: async () => file.replace(article, 'tampered') });
+  const rejected = await get('article');
+  assert.equal(rejected.error.code, -32603);
+  assert.doesNotMatch(JSON.stringify(rejected), /tampered/);
+});
+
+test('分割共有で未許可の詳細は読み出さず、従来の共有は詳細取得の指定を受け付けない', async () => {
+  const { call, store } = fixture(
+    JSON.stringify({
+      version: 2,
+      details: { fullMemos: false, articles: false },
+      scope,
+      items: [item],
+      parts: [],
+    }),
+  );
+  let reads = 0;
+  Object.assign(store, {
+    readPart: async () => {
+      reads++;
+      return '[]';
+    },
+  });
+  for (const detail of ['memo', 'article']) {
+    const result = await call('get_bookmark', { id: item.id, detail });
+    assert.equal(result.result.isError, true);
+    assert.equal((await fixture().call('get_bookmark', { id: item.id, detail })).result.isError, true);
+  }
+  assert.equal(reads, 0);
+});
 
 test('クラウド索引は共有タグだけを安定して出力し、非共有の本文や内部リンクを残さない', async (t) => {
   const ids: string[] = [];

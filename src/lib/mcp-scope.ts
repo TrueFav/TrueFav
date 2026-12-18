@@ -5,7 +5,21 @@ import { isNoteUrl } from './note-url';
 
 // 承認前の新規カードも、保存済みカードと同じ項目で共有の可否を判定する。
 type ScopeCard = Pick<Favorite, 'kind' | 'url' | 'tags' | 'deletedAt' | 'trashedAt'> & Pick<Bookmark, 'file'>;
-export type SharingScope = { all?: true; tag: string; files?: boolean; memos?: boolean };
+export type SplitOptions = { fullMemos: boolean; articles: boolean };
+export type SharingScope = {
+  all?: true;
+  tag: string;
+  files?: boolean;
+  memos?: boolean;
+  split?: SplitOptions;
+};
+
+// 検索索引と承認画面と保存時に、同じ抜粋上限で置き換えの可否を決める。
+export const excerpt = 2000;
+export const splitExcerpt = 240;
+export function memoFitsIndex(post: Pick<Favorite, 'memo'>, scope: SharingScope) {
+  return (post.memo?.length ?? 0) <= (scope.split ? splitExcerpt : excerpt);
+}
 
 // 以前のブックマークも URL で判断する。フォルダーや種類の分からない共有リンクも対象。
 export function requiresFilePermission(post: ScopeCard) {

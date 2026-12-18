@@ -1,13 +1,41 @@
 import { domainTag, isSiteTag } from '../lib/domain-tags';
 import { uiText } from '../lib/i18n';
-import { excerpt } from '../lib/mcp-remote-index';
 import type { McpRequest } from '../lib/mcp-request';
-import { canAddMcpTag, matchesRemoteCard, requiresFilePermission, type SharingScope } from '../lib/mcp-scope';
+import {
+  canAddMcpTag,
+  excerpt,
+  matchesRemoteCard,
+  memoFitsIndex,
+  requiresFilePermission,
+  splitExcerpt,
+  type SharingScope,
+} from '../lib/mcp-scope';
 import { noteUrl } from '../lib/note-url';
 import { clipPost } from '../lib/social';
 import type { Favorite } from '../lib/types';
 
-type Preview = { message: string; withTag?: string };
+type Preview = { message: string; withTag?: string; blocked?: true };
+
+function splitHint(card: string, outsideSearch: boolean, fullMemos: boolean) {
+  const search = outsideSearch
+    ? uiText(
+        '今回の追記は検索対象の先頭240文字に含まれません。',
+        'This addition falls outside the first 240 characters that AI can search.',
+      )
+    : card +
+      ' ' +
+      uiText('メモの検索対象は先頭240文字です。', 'AI can search the first 240 characters of the note.');
+  const detail = fullMemos
+    ? uiText(
+        '更新後、AIはカードの詳細からメモの全文を読めます。',
+        'After the update, AI can read the full note in the card details.',
+      )
+    : uiText(
+        '更新後、AIはカードの詳細からメモの先頭2,000文字まで読めます。',
+        'After the update, AI can read up to the first 2,000 characters of the note in the card details.',
+      );
+  return search + ' ' + detail;
+}
 
 // 依頼元の共有先だけを説明する。承認とファイルの更新は別の処理。
 function included(row: McpRequest, scope: SharingScope, remote: boolean, target?: Favorite) {
@@ -26,7 +54,8 @@ function included(row: McpRequest, scope: SharingScope, remote: boolean, target?
       return card + ' ' + uiText('サイト名のタグは除きます。', 'Site tags are excluded.');
     return card;
   }
-  if (!row.memo) return card;
+  const { memo } = row;
+  if (!memo) return card;
   if (!scope.memos)
     return row.op === 'append'
       ? uiText(
@@ -39,12 +68,15 @@ function included(row: McpRequest, scope: SharingScope, remote: boolean, target?
   if (!remote) return card;
   const start = row.op === 'append' && target?.memo ? target.memo.length + 2 : 0;
   // クラウドでは改行2つも抜粋に含まれ、末尾で分断されたサロゲートペアは残らない。
-  if (start >= excerpt || (start === excerpt - 1 && /^[\uD800-\uDBFF]/.test(row.memo)))
+  const outside = (limit: number) => start >= limit || (start === limit - 1 && /^[\uD800-\uDBFF]/.test(memo));
+  if (!scope.split?.fullMemos && outside(excerpt))
     return uiText(
       '共有するのはメモの先頭2,000文字までです。今回の追記はAIの検索対象外です。',
       'Only the first 2,000 characters of a note are shared. AI cannot search this addition.',
     );
-  return start + row.memo.length > excerpt
+  if (scope.split && start + memo.length > splitExcerpt)
+    return splitHint(card, outside(splitExcerpt), scope.split.fullMemos);
+  return start + memo.length > excerpt
     ? card +
         ' ' +
         uiText('メモは先頭2,000文字までです。', 'Only the first 2,000 characters of the note are shared.')
@@ -58,10 +90,23 @@ export function reviewSharing(
   remote: boolean,
   target?: Favorite,
 ): Preview | undefined {
-  if (!remote && scope.all !== undefined) return;
+  if (!remote && (scope.all !== undefined || scope.split !== undefined)) return;
   if ('id' in row) {
     if (!target || target.updatedAt !== row.base || !matchesRemoteCard(target, scope)) return;
-    if (row.op === 'replace' && (!scope.memos || (remote && (target.memo?.length ?? 0) > excerpt))) return;
+    if (row.op === 'append' && target.memo && target.memo.length + 2 + row.memo.length > 100_000) return;
+    if (row.op === 'replace') {
+      if (!scope.memos) return;
+      if (remote && !memoFitsIndex(target, scope)) {
+        if (!scope.split) return;
+        return {
+          blocked: true,
+          message: uiText(
+            '元のメモが検索対象の240文字を超えているため、AIからの置き換え依頼は反映できません。',
+            'AI cannot replace this note because the original exceeds the 240 searchable characters.',
+          ),
+        };
+      }
+    }
     return { message: included(row, scope, remote, target) };
   }
   // 新規メモにはまだ保存先のIDがない。仮の内部URLで共有判定だけを行う。

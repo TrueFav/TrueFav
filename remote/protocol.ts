@@ -1,17 +1,39 @@
 import { siteName } from '../src/lib/domain-tags';
 import {
+  openVerifiedCatalog,
+  pageHasId,
+  pageMayMatch,
+  parseCatalog,
+  searchHaystack,
+  verifyPage,
+  type Catalog,
+  type PageInfo,
+} from '../src/lib/mcp-catalog';
+import {
   openVerifiedIndex,
   parseRemoteIndex,
   type RemoteIndex,
   type RemoteItem,
 } from '../src/lib/mcp-remote-index';
 import { MAX_REQUEST_BYTES, parseMcpRequest, type McpRequest, type WriteOp } from '../src/lib/mcp-request';
+import {
+  openVerifiedSplitIndex,
+  parseSplitIndex,
+  parseSplitPart,
+  splitDigest,
+  splitExcerpt,
+  type SplitIndex,
+} from '../src/lib/mcp-split';
 import { fold, searchTerms } from '../src/lib/query';
 
 type Store = {
   // readで当該利用者の検証済みダイジェストを照合する場合に限る。
   verified?: true;
   read(): Promise<string | null>;
+  // verifiedの場合はreadPart側で索引記載のハッシュと現在の共有状態を照合する。
+  readPart?(part: number, expected: string): Promise<string>;
+  // 読み取り中の共有の切り替えを検知できるよう、まとめて照合する。
+  readPages?(pages: number[], expected: string[]): Promise<Map<number, string>>;
   enqueue(row: McpRequest): Promise<void>;
 };
 type ObjectMap = Record<string, unknown>;
@@ -24,7 +46,9 @@ type Args = {
   tag?: string;
   kind?: RemoteItem['kind'];
   id?: string;
+  detail?: 'memo' | 'article' | 'text';
 };
+type IndexedCard = RemoteItem & { part?: number };
 type Field =
   | { type: 'string'; minLength: number; maxLength: number; enum?: string[] }
   | { type: 'integer'; minimum: number; maximum: number }
@@ -114,6 +138,32 @@ const definitions = [
   ),
 ];
 
+const splitGet = tool(
+  'get_bookmark',
+  'IDでカードの概要を取得。詳細はdetailにtext（投稿・概要の先頭最大2000文字）、memo（メモ、通常は先頭最大2000文字）、article（記事本文）を指定。許可された内容を最大4000文字ずつ返します。続きはnextOffsetをoffsetに指定。記事本文は全文検索の対象外です。',
+  {
+    id,
+    detail: { type: 'string', minLength: 1, maxLength: 7, enum: ['memo', 'article', 'text'] },
+    offset: page.offset,
+  },
+  ['id'],
+);
+
+function splitTool(entry: ReturnType<typeof tool>) {
+  if (entry.definition.name === 'get_bookmark') return splitGet;
+  if (entry.definition.name !== 'search_bookmarks') return entry;
+  return {
+    ...entry,
+    definition: {
+      ...entry.definition,
+      description:
+        'タイトル、投稿者、URL、マイタグを検索。概要と許可されたメモは各先頭' +
+        splitExcerpt +
+        '文字までを検索します。詳細はget_bookmarkのdetailに項目を指定してください。空白でAND、二重引用符でフレーズ、-語で除外。次のページはnextOffsetをoffsetに指定。',
+    },
+  };
+}
+
 function object(value: unknown): value is ObjectMap {
   return !!value && typeof value === 'object' && !Array.isArray(value);
 }
@@ -172,7 +222,7 @@ function count(items: RemoteItem[], bySite: boolean) {
   return counts;
 }
 
-function search(items: RemoteItem[], args: Args) {
+function search(items: IndexedCard[], args: Args) {
   const terms = searchTerms(args.query);
   const site = args.site && siteName(args.site);
   const author = args.author && fold(args.author);
@@ -182,15 +232,13 @@ function search(items: RemoteItem[], args: Args) {
     if (args.tag && !card.tags.includes(args.tag)) return false;
     if (author && !fold(card.author).includes(author)) return false;
     if (!terms.length) return true;
-    const haystack = fold(
-      [card.title, card.author, card.url, card.fileName, ...card.tags, card.text, card.memo].join('\n'),
-    );
+    const haystack = searchHaystack(card);
     return terms.every(({ negative, term }) => negative !== haystack.includes(term));
   });
   const result = paginate(matches, args);
   return {
     ...result,
-    items: result.items.map(({ text, memo, title, ...row }) => ({
+    items: result.items.map(({ text, memo, title, part: _part, ...row }) => ({
       ...row,
       title: title.slice(0, 280).replace(/[\uD800-\uDBFF]$/, ''),
       excerpt: (text || memo || '').slice(0, 180).replace(/[\uD800-\uDBFF]$/, ''),
@@ -200,12 +248,155 @@ function search(items: RemoteItem[], args: Args) {
 
 class ToolError extends Error {}
 
-async function call(
-  index: RemoteIndex,
+function listCounts(counts: Map<string, number>, args: Args) {
+  const labels = [...counts]
+    .map(([name, count]) => ({ name, count }))
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'ja'));
+  return paginate(labels, args);
+}
+
+function combined(pages: PageInfo[], key: 'tags' | 'sites') {
+  const counts = new Map<string, number>();
+  // 同数で照合順も同じ名前は従来どおり新しいページからの出現順を保つ。
+  for (const page of pages.slice().reverse()) {
+    for (const [name, n] of page[key]) counts.set(name, (counts.get(name) ?? 0) + n);
+  }
+  return counts;
+}
+
+// 条件なし・タグのみ・サイトのみなら目次で正確な件数が分かる。
+// さらに絞り込むときは、候補の全ページで元の検索を行ってから件数を返す。
+function knownCount(args: Args): ((page: PageInfo) => number) | undefined {
+  if (args.author || args.kind || args.query || (args.site && args.tag)) return;
+  if (args.tag) return (page) => page.tags.find(([label]) => label === args.tag)?.[1] ?? 0;
+  if (args.site) {
+    const site = siteName(args.site);
+    return (page) => page.sites.find(([label]) => label === site)?.[1] ?? 0;
+  }
+  return (page) => page.count;
+}
+
+async function callPaged(
+  catalog: Catalog,
   entry: ReturnType<typeof tool>,
   args: Args,
   store: Store,
   signal: AbortSignal,
+) {
+  const { pages, scope, details } = catalog;
+  const name = entry.definition.name;
+  const indexes = new Map<number, SplitIndex>();
+  async function load(numbers: number[]) {
+    if (!numbers.length) return;
+    if (!store.readPages || signal.aborted) throw new Error();
+    const files = await store.readPages(
+      numbers,
+      pages.map((page) => page.hash),
+    );
+    for (const p of numbers) {
+      const text = files.get(p);
+      if (!text) throw new Error();
+      indexes.set(p, store.verified ? openVerifiedSplitIndex(text) : await verifyPage(catalog, p, text));
+    }
+  }
+  // 検査済みの目次とダイジェストの一致を保証しない保存先では、集計値や省略判定も再検査する。
+  if (!store.verified) await load(pages.map((_, p) => p));
+  if (name === 'get_statistics') {
+    return {
+      cards: pages.reduce((n, page) => n + page.count, 0),
+      sources: combined(pages, 'sites').size,
+      tags: combined(pages, 'tags').size,
+      newest: pages.at(-1)?.newest ?? null,
+      oldest: pages[0]?.oldest ?? null,
+    };
+  }
+  if (name === 'list_tags' || name === 'list_sources')
+    return listCounts(combined(pages, name === 'list_tags' ? 'tags' : 'sites'), args);
+
+  const selected: number[] = [];
+  const countFor = name === 'search_bookmarks' ? knownCount(args) : undefined;
+  const offset = args.offset ?? 0;
+  const end = offset + (args.limit ?? 5);
+  let total = 0,
+    skipped = 0;
+  for (let p = pages.length - 1; p >= 0; p--) {
+    const page = pages[p];
+    if (args.id) {
+      if (pageHasId(page, args.id)) selected.push(p);
+    } else if (countFor) {
+      const count = countFor(page);
+      if (total + count <= offset) skipped += count;
+      else if (count && total < end) selected.push(p);
+      total += count;
+    } else if (name === 'search_bookmarks' && pageMayMatch(page, args)) selected.push(p);
+  }
+
+  // 統計・追加依頼・該当なしなら索引ファイルの取得は不要。
+  if (store.verified) await load(selected);
+  if (name === 'search_bookmarks') {
+    const items = selected.flatMap((p) => indexes.get(p)!.items);
+    const result = search(items, { ...args, offset: offset - skipped });
+    if (countFor) return { ...result, total, nextOffset: end < total ? end : null };
+    return result;
+  }
+  if (args.id) {
+    // 目次の短い識別子だけでカードを確定しない。依頼の対象と版もこのページで確かめる。
+    for (const p of selected) {
+      const index = indexes.get(p)!;
+      if (!index.items.some((item) => item.id === args.id)) continue;
+      return call(index, entry, args, store, signal, p);
+    }
+    throw new ToolError('指定されたカードは共有範囲にありません。');
+  }
+  return call({ version: 2, scope, details, items: [], parts: [] }, entry, args, store, signal);
+}
+
+async function getDetail(
+  index: SplitIndex,
+  target: IndexedCard,
+  store: Store,
+  field: NonNullable<Args['detail']>,
+  offset: number,
+  pageSlot?: number,
+) {
+  const unavailable = new ToolError('指定された項目は共有されていません。');
+  if (field === 'memo' && !index.scope.memos) throw unavailable;
+  if (field === 'article' && (!index.details.articles || target.kind !== 'bookmark')) throw unavailable;
+  let value: string | undefined;
+  if (field === 'article' || (field === 'memo' ? target.memoTruncated : target.textTruncated)) {
+    const part = target.part;
+    if (part === undefined) throw unavailable;
+    if (!store.readPart) throw new Error();
+    // ページ内の詳細番号は常に0。クラウドでは索引ページと同じ番号に対応する。
+    const raw = await store.readPart(pageSlot ?? part, index.parts[part]);
+    if (!store.verified && (await splitDigest(raw)) !== index.parts[part]) throw new Error();
+    const row = parseSplitPart(raw, index, part).find((entry) => entry.id === target.id);
+    value = row?.[field];
+  } else {
+    value = target[field];
+  }
+  if (!value) throw unavailable;
+  if (offset >= value.length || /[\uDC00-\uDFFF]/.test(value[offset]))
+    throw new ToolError('続きの取得には直前の結果のnextOffsetを指定してください。');
+  const content = value.slice(offset, offset + 4000).replace(/[\uD800-\uDBFF]$/, '');
+  const end = offset + content.length;
+  return {
+    id: target.id,
+    detail: field,
+    offset,
+    nextOffset: end < value.length ? end : null,
+    total: value.length,
+    content,
+  };
+}
+
+async function call(
+  index: RemoteIndex | SplitIndex,
+  entry: ReturnType<typeof tool>,
+  args: Args,
+  store: Store,
+  signal: AbortSignal,
+  pageSlot?: number,
 ) {
   const { items } = index;
   const { op, definition } = entry;
@@ -236,8 +427,13 @@ async function call(
   switch (definition.name) {
     case 'search_bookmarks':
       return search(items, args);
-    case 'get_bookmark':
-      return target!;
+    case 'get_bookmark': {
+      if (index.version === 2 && args.detail)
+        return getDetail(index, target!, store, args.detail, args.offset ?? 0, pageSlot);
+      if (args.offset !== undefined) throw new ToolError('offsetにはdetailの指定が必要です。');
+      const { part: _part, ...card } = target! as IndexedCard;
+      return card;
+    }
     case 'get_statistics':
       return {
         cards: items.length,
@@ -249,10 +445,7 @@ async function call(
     case 'list_tags':
     case 'list_sources': {
       const counts = count(items, definition.name === 'list_sources');
-      const labels = [...counts]
-        .map(([name, count]) => ({ name, count }))
-        .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'ja'));
-      return paginate(labels, args);
+      return listCounts(counts, args);
     }
     default:
       throw new ToolError('未対応の操作です。');
@@ -367,8 +560,23 @@ export async function handleMcp(request: Request, store: Store, allowWrite: bool
   try {
     const text = await store.read();
     if (!text) return error(-32000, 'TrueFav sharing unavailable', 503);
-    const index = store.verified === true ? openVerifiedIndex(text) : parseRemoteIndex(text);
-    const available = definitions.filter(({ op }) => !op || (allowWrite && index.scope.allowed.includes(op)));
+    const parsed = JSON.parse(text);
+    const split = parsed?.version === 2 || parsed?.version === 3;
+    const index =
+      parsed?.version === 3
+        ? store.verified === true
+          ? openVerifiedCatalog(parsed)
+          : parseCatalog(text)
+        : split
+          ? store.verified === true
+            ? openVerifiedSplitIndex(parsed)
+            : parseSplitIndex(text)
+          : store.verified === true
+            ? openVerifiedIndex(parsed)
+            : parseRemoteIndex(text);
+    const available = (split ? definitions.map(splitTool) : definitions).filter(
+      ({ op }) => !op || (allowWrite && index.scope.allowed.includes(op)),
+    );
     if (method === 'tools/list')
       return success({ tools: available.map(({ definition }) => definition), ...(modern && cache) });
     const entry = available.find(({ definition }) => definition.name === params.name);
@@ -376,7 +584,10 @@ export async function handleMcp(request: Request, store: Store, allowWrite: bool
     const { arguments: args = {} } = params;
     if (!validArgs(entry.definition.inputSchema, args))
       throw new ToolError('引数または必須項目を確認してください。');
-    const result = await call(index, entry, args, store, request.signal);
+    const result =
+      index.version === 3
+        ? await callPaged(index, entry, args, store, request.signal)
+        : await call(index, entry, args, store, request.signal);
     return success({
       content: [{ type: 'text', text: JSON.stringify(result) }],
       ...(version !== '2025-03-26' && { structuredContent: result }),

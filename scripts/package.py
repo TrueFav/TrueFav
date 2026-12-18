@@ -51,8 +51,9 @@ REMOTE_SOURCE = {
     'remote/tsconfig.json', 'remote/README.md', 'remote/package.json', 'remote/package-lock.json',
     'remote/wrangler.jsonc', 'remote/migrations/0001_connections.sql',
     'remote/migrations/0002_share_days.sql',
+    'remote/migrations/0003_split.sql',
     'remote/test/flow.test.mjs', 'remote/test/clients.test.mjs', 'remote/test/runtime.mjs', 'remote/test/dropbox-fixture.ts',
-    'remote/test/browser.mjs',
+    'remote/test/browser.mjs', 'remote/test/split-publisher.mjs',
 }
 # 手元の実サービス試験や過去の履歴を記した HANDOFF.md は配布しない。
 SOURCE_ROOT = {
@@ -186,6 +187,8 @@ def source_files():
         'tests/fediverse-live.test.ts', 'tests/tiktok-live.test.ts',
         'src/lib/mcp-remote-index.ts', 'src/lib/mcp-remote.ts', 'src/ui/mcp-remote-panel.ts',
         'src/lib/mcp-duration.ts', 'src/ui/settings-ai.ts', 'src/ui/mcp-review-sharing.ts',
+        'src/lib/mcp-split.ts', 'scripts/browser-split-check.mjs',
+        'src/lib/mcp-paged.ts', 'src/lib/mcp-catalog.ts', 'tests/mcp-paged.test.ts', 'tests/mcp-catalog.test.ts',
         'src/ui/styles/mcp-cloud.css', 'scripts/browser-ai-check.mjs',
         'tests/remote-protocol.test.ts', 'tests/remote-cloud.test.ts', 'tests/remote-publisher.test.ts',
     }

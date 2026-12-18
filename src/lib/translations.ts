@@ -1,6 +1,95 @@
 // 英語の画面文言をキーに、韓国語、簡体字、繁体字の順に訳文を並べる。
 // 利用者が保存したタイトル、メモ、タグは翻訳しない。
 export const translations: Readonly<Record<string, readonly [string, string, string]>> = {
+  'This addition falls outside the first 240 characters that AI can search.': [
+    '이번에 추가하는 내용은 AI가 검색할 수 있는 첫 240자에 포함되지 않습니다.',
+    '本次追加的内容不在 AI 可搜索的前 240 个字符内。',
+    '這次附加的內容不在 AI 可搜尋的前 240 個字元內。',
+  ],
+  'AI can search the first 240 characters of the note.': [
+    'AI는 메모의 첫 240자를 검색할 수 있습니다.',
+    'AI 可搜索笔记的前 240 个字符。',
+    'AI 可搜尋筆記的前 240 個字元。',
+  ],
+  'After the update, AI can read the full note in the card details.': [
+    '업데이트 후 AI는 카드 상세 정보에서 메모 전체를 읽을 수 있습니다.',
+    '更新后，AI 可在卡片详情中读取笔记全文。',
+    '更新後，AI 可在卡片詳細資料中讀取筆記全文。',
+  ],
+  'After the update, AI can read up to the first 2,000 characters of the note in the card details.': [
+    '업데이트 후 AI는 카드 상세 정보에서 메모의 첫 2,000자까지 읽을 수 있습니다.',
+    '更新后，AI 可在卡片详情中读取笔记的前 2,000 个字符。',
+    '更新後，AI 可在卡片詳細資料中讀取筆記的前 2,000 個字元。',
+  ],
+  'AI cannot replace this note because the original exceeds the 240 searchable characters.': [
+    '원래 메모가 검색 가능한 240자를 초과해 AI의 교체 요청을 반영할 수 없습니다.',
+    '原笔记超过可搜索的 240 个字符，无法应用 AI 的替换请求。',
+    '原筆記超過可搜尋的 240 個字元，無法套用 AI 的取代請求。',
+  ],
+  'Search index': ['검색 색인', '搜索索引', '搜尋索引'],
+  'Start with a few cards selected by tag. Supported servers split a large index into up to 8 files and use a catalog to load only the files needed. The selection of shared cards stays the same.':
+    [
+      '먼저 태그로 카드 몇 개를 선택해 보세요. 지원하는 서버에서는 큰 색인을 최대 8개 파일로 나눕니다. 목차를 이용해 필요한 파일만 불러옵니다. 공유하는 카드 범위는 바뀌지 않습니다.',
+      '请先用标签选少量卡片试用。在支持此功能的服务器上，大型索引会拆分为最多 8 个文件。系统通过目录仅加载所需的文件。共享卡片的范围不变。',
+      '請先用標籤選取少量卡片試用。在支援此功能的伺服器上，大型索引會分割成最多 8 個檔案。系統透過目錄只載入所需的檔案。分享卡片的範圍不變。',
+    ],
+  'Search catalog': ['색인 목차', '索引目录', '索引目錄'],
+  '{0} ({1} files)': ['{0} (파일 {1}개)', '{0}（{1} 个文件）', '{0}（{1} 個檔案）'],
+  'Card details': ['카드 상세 정보', '卡片详情', '卡片詳細資料'],
+  'Split search data into files (beta)': [
+    '검색 데이터를 여러 파일에 나눠 저장(베타)',
+    '分文件存储搜索数据（测试版）',
+    '分檔儲存搜尋資料（測試版）',
+  ],
+  'Include full notes in details': [
+    '상세 정보에 메모 전문 포함',
+    '详情中包含完整笔记',
+    '詳細資料包含完整筆記',
+  ],
+  'Include captured article text in details': [
+    '상세 정보에 저장된 기사 본문 포함',
+    '详情中包含已获取的文章正文',
+    '詳細資料包含已擷取的文章內文',
+  ],
+  'The index or details exceed the limit. Narrow the tag or share less content.': [
+    '색인 또는 상세 정보가 한도를 초과했습니다. 태그나 공유 내용을 줄이세요.',
+    '索引或详情超过限制。请缩小标签范围或减少共享内容。',
+    '索引或詳細資料超過限制。請縮小標籤範圍或減少分享內容。',
+  ],
+  '{0} ({1} of 8 files)': ['{0} (파일 8개 중 {1}개)', '{0}（{1} / 8 个文件）', '{0}（{1} / 8 個檔案）'],
+  'Could not verify split storage support. Turn off split storage or check the server.': [
+    '분할 저장 지원 여부를 확인할 수 없습니다. 분할 저장을 끄거나 서버를 확인하세요.',
+    '无法确认分文件存储支持情况。请关闭该选项或检查服务器。',
+    '無法確認分檔儲存支援狀態。請關閉該選項或檢查伺服器。',
+  ],
+  'Search covers the first 240 characters of each excerpt and note. AI can fetch details per card, normally up to 2,000 characters per field. The index and each of up to 8 detail files are limited to 4 MiB each.':
+    [
+      '발췌문과 메모의 처음 240자까지 검색합니다. AI는 카드별 상세 정보를 각 항목당 기본 2,000자까지 조회할 수 있습니다. 색인 1개와 상세 파일 최대 8개는 각각 4 MiB까지입니다.',
+      '只能搜索摘录和笔记各自的前 240 个字符。AI 可按卡片获取详情，每项默认最多 2,000 个字符。索引和最多 8 个详情文件各限 4 MiB。',
+      '僅可搜尋摘錄和筆記各自的前 240 個字元。AI 可逐張卡片取得詳細資料，每個欄位預設最多 2,000 個字元。索引及最多 8 個詳細資料檔各限 4 MiB。',
+    ],
+  'Selected details are uploaded when sharing starts. Connected AI apps can retrieve them for every shared card. Notes can contain up to 100,000 characters and articles up to 50,000, potentially including private content.':
+    [
+      '선택한 상세 정보는 공유를 시작할 때 클라우드에 업로드됩니다. 연결한 AI는 모든 공유 카드에서 상세 정보를 가져올 수 있습니다. 메모는 10만 자, 기사는 5만 자까지이며 비공개 정보가 포함될 수 있습니다.',
+      '开始共享时，所选详情会上传至云端。已连接的 AI 可获取所有共享卡片的详情。笔记最多 10 万字符，文章最多 5 万字符，可能包含私人内容。',
+      '開始分享時，所選的詳細資料會上傳至雲端。已連接的 AI 可取得所有分享卡片的詳細資料。筆記最多 10 萬字元，文章最多 5 萬字元，可能包含私人內容。',
+    ],
+  'Upload these details to your cloud and allow connected AI apps to retrieve them?\n{0}': [
+    '다음 내용을 클라우드에 업로드하고 연결한 AI에 조회를 허용할까요?\n{0}',
+    '要将以下详情上传至云端并允许已连接的 AI 获取吗？\n{0}',
+    '要將以下詳細資料上傳至雲端並允許已連接的 AI 取得嗎？\n{0}',
+  ],
+  'Could not verify the shared data. Narrow the scope or check your selection.': [
+    '공유 내용을 확인할 수 없습니다. 범위를 좁히거나 선택한 내용을 확인하세요.',
+    '无法验证共享数据。请缩小范围或检查所选内容。',
+    '無法驗證分享資料。請縮小範圍或檢查所選內容。',
+  ],
+  'Your cloud stores URLs, titles, authors, personal tags and excerpts, normally up to 4 MiB. Article text is shared only if selected below. Attachments and original files are excluded.':
+    [
+      'URL, 제목, 작성자, 내 태그와 발췌문을 클라우드에 기본 4 MiB까지 저장합니다. 기사 본문은 아래에서 선택한 경우만 공유합니다. 첨부 이미지와 원본 파일은 제외합니다.',
+      '云端保存网址、标题、作者、个人标签和摘录，默认最多 4 MiB。仅当在下方选中时才共享文章正文。不含附件和原始文件。',
+      '雲端會儲存網址、標題、作者、個人標籤和摘錄，預設最多 4 MiB。僅在下方選取時才會分享文章內文。不含附件與原始檔案。',
+    ],
   'Local AI inbox and change history': [
     'PC의 AI 받은 요청 및 변경 기록',
     '本地 AI 收件箱与更改历史',
@@ -555,6 +644,13 @@ export const translations: Readonly<Record<string, readonly [string, string, str
     '重新載入此分頁以更新。',
   ],
   'Update later': ['나중에 업데이트', '稍后更新', '稍後更新'],
+  'Estimated index size': ['예상 색인 크기', '索引大小（估算）', '索引大小（估算）'],
+  'Large shares may time out even within the storage limits. If updates or searches fail, narrow the tag selection or exclude full notes or articles.':
+    [
+      '용량 제한 이내라도 서버 처리 시간이 초과될 수 있습니다. 업데이트나 검색에 실패하면 태그로 범위를 좁히거나 메모 전문과 기사 본문을 제외하세요.',
+      '即使在容量限制内，服务器处理也可能超时。若更新或搜索失败，请用标签缩小范围，或排除完整笔记或文章正文。',
+      '即使在容量限制內，伺服器處理也可能逾時。若更新或搜尋失敗，請用標籤縮小範圍，或排除完整筆記或文章內文。',
+    ],
   'Updating…': ['업데이트 중…', '正在更新…', '正在更新…'],
   'Update did not finish. Try Update again. If it still fails, save your edits, close all TrueFav windows and tabs, and reopen TrueFav.':
     [

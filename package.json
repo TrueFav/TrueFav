@@ -31,6 +31,7 @@
     "check:web-update": "node scripts/browser-web-update-check.mjs",
     "check:mcp-ui": "node scripts/browser-mcp-check.mjs",
     "check:ai": "node scripts/browser-ai-check.mjs",
+    "check:split": "node scripts/browser-split-check.mjs",
     "check:notes": "node scripts/browser-notes-check.mjs",
     "check:mcp-write": "node scripts/browser-mcp-write-check.mjs",
     "mcp": "node mcp/server.mjs",

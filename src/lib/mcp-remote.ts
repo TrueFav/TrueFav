@@ -1,5 +1,7 @@
 import { approveBatch, type BatchProgress } from './mcp-batch';
 import { prepareRemoteIndex, type RemoteScope } from './mcp-remote-index';
+import { prepareSplitIndex, splitDigest, type SplitOptions } from './mcp-split';
+import { preparePagedIndex } from './mcp-paged';
 import { shareDaysOptions, sharingExpiresAt, type ShareDays } from './mcp-duration';
 import { parseMcpRequest, type McpRequest, type WriteOp } from './mcp-request';
 import { commitMcpRequest, getMeta, setMeta } from './repository';
@@ -13,11 +15,22 @@ const operations: WriteOp[] = ['bookmark', 'note', 'tags', 'append', 'replace'];
 export type RemotePublisher = {
   origin: string;
   token: string;
+  // 新形式と再利用は、それぞれ接続時にサーバーが対応を表明した場合だけ使う。
+  compact?: true;
+  paged?: true;
+  reusableParts?: string[];
+  boundaries?: string[];
   state: Omit<RemoteScope, 'allowed'> & {
     updatedAt: number;
     shareDays?: ShareDays;
     sharedCount?: number;
     sharedBytes?: number;
+    indexPages?: number;
+    catalogBytes?: number;
+    split?: SplitOptions;
+    detailBytes?: number;
+    detailParts?: number;
+    largestPartBytes?: number;
     totalCount?: number;
     digest: string;
     paused: boolean;
@@ -93,7 +106,14 @@ function scope(input: RemoteScope): RemoteScope {
 }
 
 // 認証情報をクエリー・リダイレクト・Cookie に渡さない。失敗時の応答本文も画面に出さない。
-async function send(origin: string, action: string, body: string, token?: string) {
+async function send(
+  origin: string,
+  action: string,
+  body: string,
+  token?: string,
+  upload?: string,
+  reuse = false,
+) {
   const response = await fetch(remoteOrigin(origin) + '/publisher/' + action, {
     method: 'POST',
     credentials: 'omit',
@@ -104,6 +124,8 @@ async function send(origin: string, action: string, body: string, token?: string
     headers: {
       'Content-Type': 'application/json',
       ...(token !== undefined && { Authorization: 'Bearer ' + secret(token) }),
+      ...(upload !== undefined && { 'X-TrueFav-Upload': secret(upload) }),
+      ...(reuse && action === 'split-start' && { 'X-TrueFav-Reuse': '1' }),
     },
     body,
   });
@@ -111,8 +133,8 @@ async function send(origin: string, action: string, body: string, token?: string
   return (await response.json()) as Record<string, unknown>;
 }
 
-async function command(entry: RemotePublisher, action: string, body = '{}') {
-  const result = await send(entry.origin, action, body, secret(entry.token));
+async function command(entry: RemotePublisher, action: string, body = '{}', upload?: string, reuse = false) {
+  const result = await send(entry.origin, action, body, secret(entry.token), upload, reuse);
   if (result.ok !== true) throw new Error('MCP command failed');
   return result;
 }
@@ -141,23 +163,78 @@ async function requireEntry(id: string, active = true) {
   return entry;
 }
 
-async function publish(
-  entry: RemotePublisher,
-  force: boolean,
-  prepared?: Awaited<ReturnType<typeof prepareRemoteIndex>>,
-) {
+type PreparedSplit = Awaited<ReturnType<typeof preparePagedIndex>>;
+type Prepared = Awaited<ReturnType<typeof prepareRemoteIndex>> | PreparedSplit;
+
+function prepare(
+  scope: RemoteScope,
+  split?: SplitOptions,
+  compact = false,
+  boundaries?: string[],
+  paged = false,
+): Promise<Prepared> {
+  if (split && paged) return preparePagedIndex(scope, split, undefined, boundaries);
+  return split === undefined
+    ? prepareRemoteIndex(scope)
+    : prepareSplitIndex(scope, split, undefined, compact, boundaries);
+}
+
+async function publishParts(entry: RemotePublisher, result: PreparedSplit) {
+  const { state, reusableParts } = entry;
+  const files =
+    'files' in result
+      ? result.files
+      : result.parts.map((text, slot) => ({ slot, text, hash: result.hashes[slot] }));
+  // 「今すぐ更新」は必ず索引と期限を更新する。前回失敗時の復旧では詳細も全件送り直す。
+  const reuse = !state.problem && !state.unverified && !!reusableParts?.length;
+  const started = await command(entry, 'split-start', result.text, undefined, reuse);
+  const proof = secret(started.upload);
+  // サーバー・端末の双方で前回完了分と一致する番号だけを省く。
+  const skip = new Set(reuse && Array.isArray(started.reuse) ? started.reuse : []);
+  const hashes: string[] = [];
+  for (const { slot, text, hash } of files) {
+    hashes[slot] = hash;
+    if (skip.has(slot) && hash === reusableParts?.[slot]) continue;
+    await command(entry, 'split-part/' + slot, text, proof);
+  }
+  await command(entry, 'split-finish', '{}', proof);
+  if (reusableParts) entry.reusableParts = hashes;
+}
+
+export function detailUsage(parts: string[]) {
+  const encoder = new TextEncoder();
+  const sizes = parts.map((part) => encoder.encode(part).byteLength);
+  return {
+    detailBytes: sizes.reduce((total, bytes) => total + bytes, 0),
+    largestPartBytes: Math.max(0, ...sizes),
+    detailParts: parts.length,
+  };
+}
+
+async function publish(entry: RemotePublisher, force: boolean, prepared?: Prepared) {
   const state = entry.state;
   if (state.paused) return;
   try {
-    const {
-      text: body,
-      count,
-      total,
-    } = prepared ?? (await prepareRemoteIndex(scope({ ...state, allowed: entry.inbox.allowed })));
-    const encoded = new TextEncoder().encode(body);
-    const stats = { sharedCount: count, totalCount: total, sharedBytes: encoded.byteLength };
-    const bytes = await crypto.subtle.digest('SHA-256', encoded);
-    const digest = Array.from(new Uint8Array(bytes), (n) => n.toString(16).padStart(2, '0')).join('');
+    const result =
+      prepared ??
+      (await prepare(
+        scope({ ...state, allowed: entry.inbox.allowed }),
+        state.split,
+        entry.compact,
+        entry.boundaries,
+        entry.paged,
+      ));
+    const { text: body, count, total } = result;
+    const stats = {
+      sharedCount: count,
+      totalCount: total,
+      sharedBytes: 'indexBytes' in result ? result.indexBytes : new TextEncoder().encode(body).byteLength,
+      indexPages: 'pages' in result ? result.pages.length : undefined,
+      catalogBytes: 'pages' in result ? new TextEncoder().encode(body).byteLength : undefined,
+      ...('parts' in result && detailUsage(result.parts)),
+    };
+    // 分割時は各詳細ファイルのハッシュも索引に含む。抜粋の外だけが変わっても更新する。
+    const digest = await splitDigest(body);
     // 内容が同じ場合、期限の前日までは通信せず、旧版の統計も同じダイジェストから補う。
     if (
       !force &&
@@ -169,6 +246,7 @@ async function publish(
       if (
         state.totalCount !== total ||
         state.sharedBytes !== stats.sharedBytes ||
+        state.largestPartBytes !== stats.largestPartBytes ||
         state.sharedCount !== count
       ) {
         Object.assign(state, stats);
@@ -176,37 +254,58 @@ async function publish(
       }
       return;
     }
-    await command(entry, 'publish', body);
+    if ('parts' in result) {
+      await publishParts(entry, result);
+      if (entry.compact) entry.boundaries = result.boundaries;
+    } else await command(entry, 'publish', body);
     Object.assign(state, { ...stats, updatedAt: Date.now(), digest, problem: false, unverified: false });
     await setMeta(key, entry);
   } catch (error) {
     state.problem = true;
     // 容量超過などで新しい索引を送れないときも、以前の内容へのアクセスは止める。
     // 通信自体が失敗した場合は、古い共有が残り得ることを設定画面で案内する。
-    if (state.updatedAt) await command(entry, 'suspend').catch(() => undefined);
+    if (state.updatedAt || state.split) await command(entry, 'suspend').catch(() => undefined);
     await setMeta(key, entry);
     throw error;
   }
 }
 
 export class UnsupportedSharingPeriod extends Error {}
+export class UnsupportedSplit extends Error {}
 
-export function pairRemote(server: string, code: string, input: RemoteScope, shareDays: ShareDays = 7) {
+export function pairRemote(
+  server: string,
+  code: string,
+  input: RemoteScope,
+  shareDays: ShareDays = 7,
+  details?: SplitOptions,
+) {
+  const split = details === undefined ? undefined : { ...details };
   return exclusive(async () => {
     if (await getMeta(key)) throw new Error('MCP already connected');
     const origin = remoteOrigin(server);
     const storage = key + ':' + origin;
     const verifier = secret(sessionStorage.getItem(storage));
     const { allowed, ...options } = scope(input);
-    const body = await prepareRemoteIndex({ ...options, allowed });
+    let compact = false;
+    let paged = false;
+    let reuse = false;
     const credentials = { code: secret(code.trim()), verifier };
     if (!shareDaysOptions.includes(shareDays)) throw new UnsupportedSharingPeriod();
-    if (shareDays !== 7) {
+    if (shareDays !== 7 || split) {
       // 対応の確認が取れるまで、コードや共有データを送らない。
       const supported = await send(origin, 'capabilities', '{}').catch(() => undefined);
-      if (!Array.isArray(supported?.shareDays) || !supported.shareDays.includes(shareDays))
+      if (split && supported?.split !== 2) throw new UnsupportedSplit();
+      compact = !!split && supported?.compact === true;
+      paged = compact && supported?.paged === true;
+      reuse = !!split && supported?.reuse === true;
+      if (
+        shareDays !== 7 &&
+        (!Array.isArray(supported?.shareDays) || !supported.shareDays.includes(shareDays))
+      )
         throw new UnsupportedSharingPeriod();
     }
+    const body = await prepare({ ...options, allowed }, split, compact, undefined, paged);
     const response =
       shareDays === 7
         ? await send(origin, 'pair', JSON.stringify(credentials))
@@ -215,9 +314,13 @@ export function pairRemote(server: string, code: string, input: RemoteScope, sha
     const entry: RemotePublisher = {
       origin,
       token: secret(response.token),
+      ...(compact && { compact: true }),
+      ...(paged && { paged: true }),
+      ...(reuse && { reusableParts: [] }),
       state: {
         ...options,
         shareDays,
+        ...(split && { split }),
         updatedAt: 0,
         digest: '',
         paused: false,
