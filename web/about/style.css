@@ -159,6 +159,12 @@ small {
   color: #6a6259;
   font-size: 13px;
 }
+.extension-link {
+  display: block;
+  width: fit-content;
+  margin-top: 16px;
+  font-size: 14px;
+}
 .album {
   position: relative;
   width: 100%;
@@ -267,41 +273,64 @@ h2 {
   font-size: clamp(27px, 3vw, 40px);
   text-wrap: balance;
 }
-#features h2 {
-  margin: 18px 0 36px;
-}
-#features h2 span {
-  display: inline-block;
-}
 .guide-link {
   display: inline-block;
   margin-top: 24px;
   font-weight: 600;
 }
-ol {
-  list-style: none;
+.example {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: 36% minmax(0, 1fr);
   gap: 6%;
-  padding: 0;
-  margin: 0;
+  align-items: center;
 }
-li {
-  counter-increment: point;
+.example + .example {
+  grid-template-columns: minmax(0, 1fr) 42%;
+  margin-top: clamp(54px, 7vw, 88px);
+}
+.example + .example .screen {
+  grid-area: 1 / 1;
+}
+.example h2 {
+  margin: 16px 0 20px;
+  font-size: clamp(26px, 2.85vw, 38px);
+}
+.example h2 span {
+  display: inline-block;
+}
+.example p + p {
+  margin-top: 12px;
+}
+.screen {
+  display: block;
+  cursor: zoom-in;
+  text-decoration: none;
+}
+.screen img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 8px 26px #522e1915;
+}
+.screen > span {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 10px;
+  color: #6a6259;
+  font-size: 13px;
+}
+.screen b {
+  color: var(--red);
+}
+.screen:hover b {
+  text-decoration: underline;
 }
 h3 {
   font-size: 20px;
   margin-bottom: 10px;
 }
-li h3::before {
-  content: '0' counter(point);
-  font:
-    italic 25px Georgia,
-    serif;
-  color: var(--red);
-  margin-right: 12px;
-}
-li p,
 details p {
   color: #5d544b;
 }
@@ -330,7 +359,7 @@ details p {
   font-weight: bold;
 }
 #mcp blockquote {
-  margin: 16px 0 22px;
+  margin: 10px 0 0;
   text-wrap: balance;
   font:
     bold clamp(18px, 1.6vw, 22px)/1.8 'Yu Mincho',
@@ -339,7 +368,6 @@ details p {
 }
 #mcp figure p {
   padding-top: 16px;
-  border-top: 1px solid var(--line);
   color: #5d544b;
   font-size: 14px;
 }
@@ -438,6 +466,7 @@ article a,
 body[data-preview] nav,
 body[data-preview] .summary a,
 body[data-preview] .actions,
+body[data-preview] .extension-link,
 body[data-preview] small {
   display: none;
 }
@@ -466,8 +495,13 @@ body[data-preview] .brand img {
   nav {
     gap: 18px;
   }
-  ol {
-    gap: 4%;
+  .example,
+  .example + .example {
+    grid-template-columns: 1fr minmax(0, 1.2fr);
+    gap: 5%;
+  }
+  .example + .example {
+    grid-template-columns: minmax(0, 1.2fr) 1fr;
   }
   #faq {
     display: block;
@@ -554,18 +588,25 @@ body[data-preview] .brand img {
     grid-template-columns: 1fr;
     gap: 28px;
   }
-  ol {
+  .example,
+  .example + .example {
     grid-template-columns: 1fr;
     gap: 23px;
   }
-  #features h2 {
-    margin-bottom: 22px;
+  .example + .example .screen {
+    grid-area: auto;
+  }
+  .example h2 {
+    margin: 10px 0 16px;
+  }
+  .guide-link {
+    margin-top: 16px;
   }
   h3 {
     font-size: 18px;
     margin-bottom: 5px;
   }
-  li p,
+  .example p:not(.label),
   details {
     font-size: 15px;
   }

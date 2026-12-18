@@ -151,6 +151,8 @@ type BookmarkChoice = (typeof bookmarkChoices)[number];
 interface MemoBase extends Pick<Bookmark, BookmarkChoice> {
   memo: string;
   updatedAt: string;
+  // 旧版の同期待ちデータには比較用のタグがない。
+  tags?: string[];
 }
 
 interface PendingChange {
@@ -161,7 +163,7 @@ interface PendingChange {
 }
 
 function memoBase(item: Favorite): MemoBase {
-  const base: MemoBase = { memo: item.memo ?? '', updatedAt: item.updatedAt };
+  const base: MemoBase = { memo: item.memo ?? '', updatedAt: item.updatedAt, tags: [...item.tags] };
   if (item.kind === 'bookmark') {
     for (const field of bookmarkChoices) if (item[field] !== undefined) base[field] = item[field];
   }
@@ -1595,6 +1597,7 @@ function preferRemote(remote: Favorite, local?: Favorite): boolean {
   if (!local) return true;
   if (remote.updatedAt !== local.updatedAt) return remote.updatedAt > local.updatedAt;
   if (!!remote.deletedAt !== !!local.deletedAt) return !!remote.deletedAt;
+  if (!!remote.trashedAt !== !!local.trashedAt) return !!remote.trashedAt;
   return JSON.stringify(remote) > JSON.stringify(normalizePost(local));
 }
 
@@ -1660,6 +1663,13 @@ function mergedChoice(field: BookmarkChoice, local: Bookmark, remote: MemoBase, 
   return local.updatedAt > remote.updatedAt ? here : there;
 }
 
+// 自動統合の時刻は受信時刻まで進めない。元の両方の版を区別できる
+// 最小の差に留め、遅れて届く削除と同時刻になったら preferRemote で削除を優先する。
+function mergedDate(local: Favorite, remote: Pick<Favorite, 'updatedAt'>, mode: 'auto' | 'manual' = 'auto') {
+  const latest = local.updatedAt > remote.updatedAt ? local.updatedAt : remote.updatedAt;
+  return mode === 'manual' ? nextDate(latest) : new Date(Date.parse(latest) + 1).toISOString();
+}
+
 // 統合や明示的な選択が済んだら、次に照合するのは今回受信した版。
 // 端末にあるメモを選んだ場合も、新しい更新として相手に届ける。
 function saveMergedMemo(
@@ -1669,9 +1679,9 @@ function saveMergedMemo(
   local: Favorite,
   remote: MemoBase,
   base?: MemoBase,
+  mode: 'auto' | 'manual' = 'auto',
 ) {
-  const latest = local.updatedAt > remote.updatedAt ? local.updatedAt : remote.updatedAt;
-  const merged = { ...item, updatedAt: nextDate(latest) };
+  const merged = { ...item, updatedAt: mergedDate(local, remote, mode) };
   if (memo) merged.memo = memo;
   else delete merged.memo;
 
@@ -1713,14 +1723,45 @@ export async function resolveMemoConflict(
     );
   }
 
-  const remote: MemoBase = { memo: conflict.remoteMemo, updatedAt: conflict.remoteUpdatedAt };
+  // タグの解除は比較画面を開く前に反映済み。確定後の再送まで、編集中に共有していた
+  // タグの比較元も維持し、保存先にさらに変更があった場合に復活させない。
+  const remote: MemoBase = {
+    memo: conflict.remoteMemo,
+    updatedAt: conflict.remoteUpdatedAt,
+    tags: edit.memoBase.tags,
+  };
   if (local.kind === 'bookmark' && conflict.remoteYoutubeChannel !== undefined)
     remote.youtubeChannel = normalizeYoutubeChannel(local.url, conflict.remoteYoutubeChannel);
   if (local.kind === 'bookmark' && conflict.remotePageImage !== undefined)
     remote.pageImage = normalizePageImage(local.url, conflict.remotePageImage);
   const selected = choice === 'local' ? conflict.localMemo : conflict.remoteMemo;
-  await commitWrites(tx, () => saveMergedMemo(tx, local, selected, local, remote, edit.memoBase));
+  await commitWrites(tx, () => saveMergedMemo(tx, local, selected, local, remote, edit.memoBase, 'manual'));
   notify();
+}
+
+// 片方の端末で外した共有タグを、もう片方でメモを保存したときに復活させない。
+// 編集前に両端末が持っていたタグだけを対象にし、新しいタグの和集合は作らない。
+function removedBaseTags(local: Favorite, remote: Favorite, base: MemoBase) {
+  const previous = base.tags;
+  if (!previous?.length || remote.updatedAt <= base.updatedAt || local.savedAt !== remote.savedAt) return [];
+  return previous.filter((tag) => !local.tags.includes(tag) || !remote.tags.includes(tag));
+}
+
+function retainTagRemovals(item: Favorite, removed: string[]): Favorite {
+  if (!removed.length) return item;
+  const tags = item.tags.filter((tag) => !removed.includes(tag));
+  return tags.length === item.tags.length ? item : { ...item, tags };
+}
+
+// 一方で画像やチャンネルを変更し、もう一方でタグを変更している場合がある。
+// 片側だけが指定を変えたときは、反対側のカードに新しい指定を反映する。
+function oppositeBookmark(local: Favorite, remote: Favorite, base: MemoBase) {
+  if (local.kind !== 'bookmark' || remote.kind !== 'bookmark') return;
+  const field = bookmarkChoices.find((key) => local[key] !== remote[key]);
+  if (!field) return;
+  const changedHere = local[field] !== undefined && local[field] !== base[field];
+  const changedThere = remote[field] !== undefined && remote[field] !== base[field];
+  if (changedHere !== changedThere) return changedHere ? remote : local;
 }
 
 // 編集前・手元・保存先の三つを比較する。時刻だけで判断すると、まだ届いていなかった
@@ -1753,6 +1794,7 @@ async function mergePendingMemo(
   if (
     unverified?.updatedAt === remote.updatedAt &&
     unverified.memo === received.memo &&
+    (!unverified.tags || JSON.stringify(unverified.tags) === JSON.stringify(received.tags)) &&
     bookmarkChoices.every((field) => unverified[field] === received[field])
   ) {
     // 送信後に追記していたら、次の送信で手がかりを置き換える前に前回分を確認する。
@@ -1764,43 +1806,44 @@ async function mergePendingMemo(
   }
   const localMemo = local.memo ?? '';
   const remoteMemo = received.memo;
+  const removed = removedBaseTags(local, remote, base);
+  let preferred: Favorite;
+  let tagOnly = false;
   if (localMemo === remoteMemo) {
-    // 一方で画像やチャンネルを変更し、もう一方でタグを変更している場合がある。
-    if (local.kind !== 'bookmark' || remote.updatedAt <= base.updatedAt) return;
-    const field = bookmarkChoices.find((key) => local[key] !== received[key]);
-    if (!field) return;
-    const changedHere = local[field] !== undefined && local[field] !== base[field];
-    const changedThere = received[field] !== undefined && received[field] !== base[field];
-    if (changedHere === changedThere) return;
-    const item = changedHere ? remote : local;
-    await commitWrites(tx, () => saveMergedMemo(tx, item, localMemo, local, received, base));
-    notify();
-    return true;
-  }
-  if (localMemo !== base.memo && remoteMemo !== base.memo) {
+    if (remote.updatedAt <= base.updatedAt) return;
+    const opposite = oppositeBookmark(local, remote, base);
+    preferred = opposite ?? (preferRemote(remote, local) ? remote : local);
+    tagOnly = !opposite;
+  } else if (localMemo !== base.memo && remoteMemo !== base.memo) {
+    // メモの選択を待つ間もタグを使う機能がある。メモは保留したまま解除だけ先に反映する。
+    const current = retainTagRemovals(local, removed);
+    if (current !== local) {
+      current.updatedAt = mergedDate(local, received);
+      await commitWrites(tx, () => saveLocalChange(tx, current, base));
+      notify();
+    }
     onConflict({
       id: local.id,
       localMemo,
       remoteMemo,
-      localUpdatedAt: local.updatedAt,
+      localUpdatedAt: current.updatedAt,
       remoteUpdatedAt: remote.updatedAt,
       ...(received.youtubeChannel !== undefined && { remoteYoutubeChannel: received.youtubeChannel }),
       ...(received.pageImage !== undefined && { remotePageImage: received.pageImage }),
     });
-    return false;
-  }
-
-  // 保存先が編集前のままなら、この端末の変更をそのまま送れる。
-  if (remoteMemo === base.memo && remote.updatedAt <= base.updatedAt) {
+    return current !== local;
+  } else if (remoteMemo === base.memo && remote.updatedAt <= base.updatedAt) {
+    // 保存先が編集前のままなら、この端末の変更をそのまま送れる。
     // 編集前と同じ版でも、旧版の端末が読み落とした指定は照合する。
     if (remote.updatedAt === base.updatedAt && retainBookmarkChoices(local, remote) !== local) return;
     return false;
+  } else {
+    // 例えば手元でタイトル、別端末でメモを編集したときは両方を残す。
+    preferred = localMemo !== base.memo ? remote : local;
   }
-
-  // 例えば手元でタイトル、別端末でメモを編集したときは両方を残す。
-  const keepLocalMemo = localMemo !== base.memo;
-  const item = keepLocalMemo ? { ...remote } : local;
-  const memo = keepLocalMemo ? localMemo : remoteMemo;
+  let item = retainTagRemovals(preferred, removed);
+  if (tagOnly && item === preferred) return;
+  const memo = localMemo !== base.memo ? localMemo : remoteMemo;
   if (
     item.kind === 'bookmark' &&
     local.kind === 'bookmark' &&
@@ -1809,7 +1852,7 @@ async function mergePendingMemo(
     item.url === local.url &&
     local.file
   )
-    item.file = local.file;
+    item = { ...item, file: local.file };
 
   await commitWrites(tx, () => saveMergedMemo(tx, item, memo, local, received, base));
   notify();
@@ -1855,7 +1898,7 @@ export async function mergeRemote(input: Favorite, options: MergeOptions = {}): 
       local.url === remote.url &&
       local.updatedAt < remote.updatedAt
     ) {
-      const repaired = { ...remote, file: local.file, updatedAt: nextDate(remote.updatedAt) };
+      const repaired = { ...remote, file: local.file, updatedAt: mergedDate(local, remote) };
       indexFileCard(tx, repaired, local);
       saveLocalChange(tx, repaired);
       return;

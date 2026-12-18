@@ -23,7 +23,7 @@ function fixture(t: TestContext) {
     trashCount: 0,
     addBookmark: t.mock.fn(() => {}),
     openTrash: t.mock.fn(() => {}),
-    openSettings: t.mock.fn((tab: 'social' | 'data') => {
+    openSettings: t.mock.fn((tab: 'social' | 'data' | 'storage') => {
       if (tab !== 'data') return;
       const dialog = document.createElement('dialog');
       dialog.open = true;
@@ -55,17 +55,26 @@ test('初回はブラウザへの保存とデモの扱いを案内し、Web版�
   assert.match(web.textContent!, /共有メニュー/);
   assert.doesNotMatch(web.textContent!, /SNS連携|右クリック/);
   assert.match(web.textContent!, /バックアップを取り込む/);
+  for (const screen of [extension, web]) {
+    const transfer = screen.querySelector('.empty-transfer')!;
+    assert.match(transfer.textContent!, /Web版と拡張版は別々に保存/);
+    assert.match(transfer.textContent!, /JSONL/);
+    transfer.querySelector<HTMLButtonElement>('button')!.click();
+    assert.deepEqual(options.openSettings.mock.calls.at(-1)!.arguments, ['storage']);
+  }
 });
 
 test('ゴミ箱にだけ残るときと読み込み失敗時は、初回の案内と区別する', (t) => {
   const options = { ...fixture(t), trashCount: 3 };
   const trashed = emptyLibrary(options);
+  assert.equal(trashed.querySelector('.empty-transfer'), null);
   assert.doesNotMatch(trashed.textContent!, /最初の「好き」/);
   assert.match(trashed.textContent!, /ゴミ箱に3件/);
   trashed.querySelector<HTMLButtonElement>('button.primary')!.click();
   assert.equal(options.openTrash.mock.callCount(), 1);
 
   const failed = emptyLibrary({ ...options, loadFailed: true });
+  assert.equal(failed.querySelector('.empty-transfer'), null);
   assert.match(failed.textContent!, /ライブラリを読み込めませんでした/);
   assert.doesNotMatch(failed.textContent!, /ゴミ箱|最初の「好き」|URLを貼り付ける/);
   assert.equal(failed.querySelector('button.primary')?.textContent, '再読み込み');

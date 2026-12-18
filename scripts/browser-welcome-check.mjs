@@ -18,6 +18,10 @@ try {
   await empty.waitFor();
   assert.equal(await page.locator('.guide-link').count(), 0, '拡張にWeb版専用のリンクを表示しない');
   await mkdir('test-results', { recursive: true });
+  await empty.getByRole('button', { name: '保存先と同期', exact: true }).click();
+  await page.locator('dialog [role=tab][aria-selected=true]').filter({ hasText: '保存先と同期' }).waitFor();
+  await page.keyboard.press('Escape');
+  await page.locator('dialog').waitFor({ state: 'detached' });
 
   for (const width of [desktop.width, 390, 320]) {
     await page.setViewportSize({ width, height: desktop.height });

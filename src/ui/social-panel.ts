@@ -112,6 +112,39 @@ const socialDescriptions: Record<CaptureService, string> = {
 const demoSites = new Map<string, boolean>();
 const demoActions = new Map<string, SocialAction[]>();
 
+// 共有データは配信元へ送らないよう、URLの # 以降へエンコードして付ける。
+function shortcutAddress(withText: boolean) {
+  const prefix = shortcutPrefix(location.href, withText);
+  const address = el('input', 'text-input');
+  address.readOnly = true;
+  address.value = prefix;
+  address.setAttribute(
+    'aria-label',
+    withText
+      ? uiText('文章を受け取るショートカット用のURL', 'Shortcut URL for shared text')
+      : uiText('ショートカット用のURL', 'Shortcut URL'),
+  );
+  address.addEventListener('focus', () => address.select());
+
+  const copy = button(
+    withText
+      ? uiText('文章付きのURLをコピー', 'Copy URL for shared text')
+      : uiText('URLをコピー', 'Copy URL'),
+    'button secondary small',
+    async () => {
+      try {
+        await navigator.clipboard.writeText(prefix);
+        toast(uiText('コピーしました', 'Copied'));
+      } catch {
+        address.focus();
+        address.select();
+        toast(uiText('選択したURLをコピーしてください', 'Copy the selected URL'));
+      }
+    },
+  );
+  return [address, copy];
+}
+
 export function webSharing(panel: HTMLElement) {
   panel.append(
     el('h3', 'panel-title', uiText('スマホからリンクを保存', 'Save links from your phone')),
@@ -177,29 +210,33 @@ export function webSharing(panel: HTMLElement) {
   ])
     steps.append(el('li', '', step));
 
-  const prefix = shortcutPrefix(location.href);
-  const address = el('input', 'text-input');
-  address.readOnly = true;
-  address.value = prefix;
-  address.setAttribute('aria-label', uiText('ショートカット用のURL', 'Shortcut URL'));
-  address.addEventListener('focus', () => address.select());
-
-  const copy = button(uiText('URLをコピー', 'Copy URL'), 'button secondary small', async () => {
-    try {
-      await navigator.clipboard.writeText(prefix);
-      toast(uiText('コピーしました', 'Copied'));
-    } catch {
-      address.focus();
-      address.select();
-      toast(uiText('選択したURLをコピーしてください', 'Copy the selected URL'));
-    }
-  });
+  const withText = el('details');
+  withText.append(
+    el('summary', '', uiText('リンクと一緒に文章も受け取る', 'Include text with a shared link')),
+    el(
+      'p',
+      '',
+      uiText(
+        '手順2で「入力からURLを取得」を省き、リンクを1件含む文章全体を「URLエンコード」に渡します。手順3では下のURLを使います。',
+        'In step 2, skip Get URLs from Input and pass the full text with one link to URL Encode. In step 3, use the URL below.',
+      ),
+    ),
+    ...shortcutAddress(true),
+    el(
+      'p',
+      'field-hint',
+      uiText(
+        '共有元がリンクだけを送る場合は、文章は入りません。保存前に不要な文章を削除できます。',
+        'If the app only sends a link, no text is included. You can remove unwanted text before saving.',
+      ),
+    ),
+  );
 
   ios.append(
     el('h4', '', uiText('iPhone・iPad', 'iPhone and iPad')),
     steps,
-    address,
-    copy,
+    ...shortcutAddress(false),
+    withText,
     el(
       'p',
       'field-hint',

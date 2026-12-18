@@ -1,6 +1,9 @@
 import 'fake-indexeddb/auto';
+import { indexedDB as memory } from 'fake-indexeddb';
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
+import { commitWrites, request } from '../src/lib/indexed-db';
+import { deletionMarker } from '../src/lib/validation';
 import {
   addDomainTags,
   listPending,
@@ -118,6 +121,101 @@ test('片方のメモともう片方のタイトルを両方残し、同じ受�
   }
 });
 
+test('別端末で外した共有タグはメモの選択を待つ間も、どちらを選んだ後も復活しない', async (t) => {
+  for (const choice of ['local', 'remote'] as const) {
+    const { id, current, pending, conflicts, receive } = await fixture(t, 'remove-' + choice);
+    await updateTags([id], ['旅行', 'AI用']);
+    const base = await current();
+    await markSynced(id, base.updatedAt);
+    await updateMemo(id, 'PCで変更');
+    const remote = { ...base, tags: ['旅行'], memo: 'スマホで変更', updatedAt: next(base) };
+
+    assert.equal(await receive(remote), true);
+    const waiting = await current();
+    assert.equal(waiting.memo, 'PCで変更');
+    assert.deepEqual(waiting.tags, remote.tags);
+    assert.deepEqual(await pending(), waiting);
+    assert.equal(await receive(remote), false, '同じ解除を再度受信しても更新日時を進めない');
+    assert.deepEqual(conflicts[1], conflicts[0]);
+
+    await resolveMemoConflict(conflicts[0], choice);
+    const selected = await current();
+    assert.equal(selected.memo, choice === 'local' ? waiting.memo : remote.memo);
+    assert.deepEqual(selected.tags, remote.tags);
+    assert.equal(await receive(remote), false);
+    assert.deepEqual(await pending(), selected);
+  }
+});
+
+test('手元のタグ解除と別端末のタイトル変更が重なったら、メモの有無にかかわらず両方を残す', async (t) => {
+  for (const withMemo of [false, true]) {
+    const { id, current, conflicts, receive } = await fixture(t, 'tag-title-' + withMemo);
+    await updateTags([id], ['AI用', '資料']);
+    const base = await current();
+    await markSynced(id, base.updatedAt);
+    await updateTags([id], ['資料']);
+    if (withMemo) await updateMemo(id, 'PCの追記');
+    const local = await current();
+    const remote = { ...base, title: 'スマホで改題', updatedAt: next(local) };
+    assert.equal(await receive(remote), true);
+    const merged = await current();
+    assert.equal(merged.title, remote.title);
+    assert.equal(merged.memo, local.memo);
+    assert.deepEqual(merged.tags, local.tags);
+    assert.equal(await receive(remote), false);
+    assert.deepEqual(await current(), merged);
+    assert.deepEqual(conflicts, []);
+  }
+});
+
+test('遅れて届いたタグ解除や改題を統合しても、それより後の完全削除やゴミ箱移動を取り消さない', async (t) => {
+  let now = Date.now();
+  t.mock.method(Date, 'now', () => now);
+  for (const edit of ['both', 'tags', 'memo', 'title']) {
+    const conflict = edit === 'both';
+    for (const purge of [true, false]) {
+      const { id, current, pending, conflicts, receive } = await fixture(t, `late-${edit}-${purge}`);
+      await updateTags([id], ['旅行', 'AI用']);
+      const base = await current();
+      await markSynced(id, base.updatedAt);
+      const stamp = (offset: number) => new Date(Date.parse(base.updatedAt) + offset).toISOString();
+      now = Date.parse(stamp(edit === 'tags' ? 2 : 1));
+      if (edit === 'tags') await updateTags([id], [...base.tags, 'PCで追加']);
+      else await updateMemo(id, 'PCの下書き');
+      const local = await current();
+      const remote = {
+        ...base,
+        title: edit === 'title' ? '別端末で改題' : base.title,
+        tags: edit === 'title' ? base.tags : ['旅行'],
+        memo: conflict ? 'スマホで編集' : base.memo,
+        updatedAt: stamp(edit === 'tags' ? 1 : 2),
+      };
+
+      // スマホは編集の直後に削除済み。編集時の通知が先に届く。
+      const removedAt = stamp(3);
+      now = Date.parse(stamp(10_000));
+      await receive(remote);
+      const repaired = await current();
+      assert.equal(repaired.tags.includes('AI用'), edit === 'title');
+      assert.equal(repaired.title, remote.title);
+      assert.equal(conflicts.length, conflict ? 1 : 0);
+      await markSynced(id, local.updatedAt);
+      assert.deepEqual(await pending(), repaired, '前の送信確認を新しい版には適用しない');
+      assert.equal(await receive(remote), false);
+
+      const removed = purge
+        ? deletionMarker('bookmark', id, removedAt)
+        : { ...remote, updatedAt: removedAt, trashedAt: removedAt };
+      assert.ok(removed.kind === 'bookmark');
+      assert.equal(await receive(removed), true);
+      assert.equal((await current()).deletedAt ?? (await current()).trashedAt, removedAt);
+      assert.equal(await pending(), undefined);
+      assert.equal(await receive(repaired), false, '逆順でも古いカードを復活させない');
+      if (conflict) await assert.rejects(resolveMemoConflict(conflicts[0], 'local'), /変更/);
+    }
+  }
+});
+
 test('自分が送った版の確認中に再編集しても、送信した内容との競合を起こさない', async (t) => {
   const { id, current, pending, conflicts, receive } = await fixture(t, 'own-write');
   await updateMemo(id, '1回目');
@@ -136,6 +234,44 @@ test('自分が送った版の確認中に再編集しても、送信した内�
   assert.equal(await receive(another), false);
   assert.equal(conflicts.length, 1);
   assert.deepEqual(await current(), second);
+});
+
+test('比較元にタグのない旧版の同期待ちも引き継ぎ、送信済みの版と別端末の編集を区別する', async (t) => {
+  const { id, first, current, pending, conflicts, receive } = await fixture(t, 'legacy-pending');
+  await updateMemo(id, '更新前に送信');
+  const sent = await current();
+  await updateMemo(id, '送信確認前の下書き');
+  const draft = await current();
+
+  // 従来のWeb版とストア提出版が端末に残す形式を、試験用のメモリだけに再現する。
+  assert.equal(indexedDB, memory);
+  const db = await request(memory.open('truefav'));
+  try {
+    const tx = db.transaction('pending', 'readwrite');
+    await commitWrites(tx, () => {
+      tx.objectStore('pending').put({
+        id,
+        updatedAt: draft.updatedAt,
+        memoBase: { memo: first.memo, updatedAt: first.updatedAt },
+        unverifiedMemo: { memo: sent.memo, updatedAt: sent.updatedAt },
+      });
+    });
+  } finally {
+    db.close();
+  }
+  await markAllPending();
+  assert.equal(await receive(sent), false);
+  await markSynced(id, sent.updatedAt);
+  assert.deepEqual(await pending(), draft);
+  assert.equal(conflicts.length, 0);
+
+  const remote = { ...sent, memo: '別端末の編集', updatedAt: next(draft) };
+  assert.equal(await receive(remote), false);
+  assert.equal(conflicts.length, 1);
+  assert.equal(conflicts[0].remoteMemo, remote.memo);
+  await resolveMemoConflict(conflicts[0], 'local');
+  assert.equal((await current()).memo, draft.memo);
+  assert.deepEqual((await current()).tags, draft.tags);
 });
 
 test('同じ版を受信した後で送信確認だけ失敗しても、復旧時に自分の送信内容と競合しない', async (t) => {

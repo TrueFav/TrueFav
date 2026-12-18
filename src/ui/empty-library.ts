@@ -7,7 +7,7 @@ interface EmptyLibraryOptions {
   trashCount: number;
   addBookmark(): void;
   openTrash(): void;
-  openSettings(tab: 'social' | 'data'): void;
+  openSettings(tab: 'social' | 'data' | 'storage'): void;
 }
 
 export function emptyLibrary(options: EmptyLibraryOptions) {
@@ -69,8 +69,8 @@ export function emptyLibrary(options: EmptyLibraryOptions) {
         '',
         web
           ? uiText(
-              'スマホでは共有メニューからもリンクを保存できます。',
-              'On your phone, you can also save links from the share menu.',
+              'スマホでは共有メニューかリンクの貼り付けで追加できます。',
+              'Choose TrueFav from your phone’s share menu or copy and paste a link.',
             )
           : uiText(
               'ページを右クリックして「このページをTrueFavに保存」も使えます。',
@@ -99,18 +99,17 @@ export function emptyLibrary(options: EmptyLibraryOptions) {
       ),
     );
   }
-  actions.append(
-    button(
-      uiText('バックアップを取り込む', 'Import backup'),
-      'button secondary',
-      () => {
-        openSettings('data');
-        // データ管理には複数の設定が並ぶ。ファイルを選ぶ操作は利用者に任せる。
-        document.querySelector<HTMLInputElement>('dialog[open] .upload-area input')?.focus();
-      },
-      'upload',
-    ),
+  const backup = button(
+    uiText('バックアップを取り込む', 'Import backup'),
+    'button secondary',
+    () => {
+      openSettings('data');
+      // データ管理には複数の設定が並ぶ。ファイルを選ぶ操作は利用者に任せる。
+      document.querySelector<HTMLInputElement>('dialog[open] .upload-area input')?.focus();
+    },
+    'upload',
   );
+  if (trashCount) actions.append(backup);
   empty.append(actions);
 
   if (!trashCount) {
@@ -120,6 +119,32 @@ export function emptyLibrary(options: EmptyLibraryOptions) {
       el('small', '', uiText('デモでの変更は保存されません。', 'Changes in the demo won’t be saved.')),
     );
     empty.append(demo);
+
+    // 開いた時点ではクラウドに接続しない。引き継ぎ方法は利用者が選ぶ。
+    const transfer = el('section', 'empty-transfer');
+    const choices = el('div', 'empty-actions');
+    choices.append(
+      button(
+        uiText('保存先と同期', 'Storage & sync'),
+        'button secondary',
+        () => openSettings('storage'),
+        'cloud',
+      ),
+      backup,
+    );
+    transfer.append(
+      el('h3', '', uiText('すでにTrueFavをお使いですか？', 'Already using TrueFav?')),
+      el(
+        'p',
+        '',
+        uiText(
+          'Web版と拡張版は別々に保存します。元の一覧と同じクラウドに接続するか、元の一覧から書き出したJSONLを取り込めます。',
+          'The web app and extension store cards separately. Connect to the same cloud storage or import a JSONL backup from your other library.',
+        ),
+      ),
+      choices,
+    );
+    empty.append(transfer);
   }
   return empty;
 }

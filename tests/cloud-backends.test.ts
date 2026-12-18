@@ -8,8 +8,10 @@ import { installDriveFolderFix } from '../src/lib/drive-folders';
 import { installDrivePutFix } from '../src/lib/drive-upload';
 import { installDropboxPutFix } from '../src/lib/dropbox-compat';
 import {
+  choosePendingMemo,
   cloudFileAccess,
   connectProvider,
+  pendingMemoConflicts,
   startSync,
   syncNow,
   disconnectStorage,
@@ -18,6 +20,7 @@ import {
 import type { CloudCredentials } from '../src/lib/cloud-auth';
 import {
   saveBookmark,
+  saveNote,
   removePosts,
   savePost,
   updateMemo,
@@ -31,11 +34,13 @@ import {
   setMeta,
 } from '../src/lib/repository';
 import { syncArticles } from '../src/lib/article-sync';
+import { matchesRemoteCard } from '../src/lib/mcp-scope';
+import { isNoteUrl } from '../src/lib/note';
 import { searchArticles, unpack } from '../src/lib/article-search';
 import { attached } from './image-fixture';
 import { gunzipSync } from 'node:zlib';
 import configured from '../truefav.config.json';
-import type { Favorite, Post } from '../src/lib/types';
+import type { Bookmark, Favorite } from '../src/lib/types';
 
 async function ready(rs: RemoteStorage) {
   await new Promise<void>((resolve) => rs.on('ready', () => resolve()));
@@ -120,6 +125,9 @@ async function freshLibrary() {
 }
 
 type ReadCard = (id: string) => Favorite | undefined;
+type EditCard = (id: string, value: Favorite) => void;
+
+const noteInput = { title: '旅の覚え書き', memo: '集合は駅前', tags: ['旅行', 'AI用'] };
 
 // 各サービスの模擬 API がカードを保存する前と、保存後に応答を返す直前で通信を止める。
 // 復旧時に同じ内容を送り直しても件数は変わらないので、転送した本文と版の数も確認する。
@@ -194,11 +202,16 @@ async function checkRestoredDevice(
   beforeLogin: number,
 ) {
   const records = await listRecords();
-  assert.equal(records.length, 2);
+  assert.equal(records.length, 3);
   assert.deepEqual(records.find((item) => item.kind === 'post')?.tags, ['remote']);
-  const page = records.find((item) => item.kind === 'bookmark');
-  assert.ok(page);
-  assert.equal(page.url, 'https://cafe.example/' + provider);
+  const note = records.find((item) => isNoteUrl(item.url));
+  assert.ok(note?.kind === 'bookmark');
+  assert.equal(note.title, noteInput.title);
+  assert.equal(note.memo, noteInput.memo);
+  assert.deepEqual(note.tags, noteInput.tags);
+  assert.equal(readUploaded(note.id)?.url, note.url);
+  const page = records.find((item) => item.url === 'https://cafe.example/' + provider);
+  assert.ok(page?.kind === 'bookmark');
   assert.equal(page.title, '喫茶店の記録');
   assert.equal(page.text, '訪問時の概要');
   assert.equal(page.memo, '拡張で書いたメモ');
@@ -229,6 +242,94 @@ async function checkRestoredDevice(
   assert.equal(readUploaded(page.id)?.memo, '別端末のメモ');
   assert.equal(remoteVersion(), beforeLogin + 1);
   assert.deepEqual(await listPending(), []);
+}
+
+// 拡張版で作った単独メモをWeb版で開いて保存し、通信断の間に両端末で変更する。
+async function checkNoteConflict(
+  context: TestContext,
+  readUploaded: ReadCard,
+  editRemote: EditCard,
+  remoteVersion: () => number,
+  state: () => SyncState,
+  reopen: (account?: CloudCredentials) => Promise<void>,
+) {
+  const note = (await listRecords()).find((item) => isNoteUrl(item.url));
+  assert.ok(note?.kind === 'bookmark');
+  const scope = { tag: 'AI用', memos: true };
+  assert.equal(matchesRemoteCard(note, scope), true);
+  const { id } = note;
+  const account = await getMeta<CloudCredentials>('truefav:sync-credentials');
+  assert.ok(account?.expiresAt);
+  const last = state().lastSynced;
+  const serve = globalThis.fetch;
+  const writes: Bookmark[] = [];
+  context.mock.method(globalThis, 'fetch', async (input: RequestInfo | URL, options: RequestInit = {}) => {
+    const url = new URL(String(input));
+    const response = await serve(input, options);
+    if (url.searchParams.has('upload_id') || url.pathname === '/2/files/upload') {
+      writes.push(JSON.parse(String(options.body)));
+      if (writes.length === 1) throw new TypeError('lost upload response');
+    }
+    return response;
+  });
+  const sent = await saveNote({ memo: '集合は改札口' }, note);
+  await assert.rejects(syncNow());
+  assert.equal(state().status, 'error');
+  const uploaded = readUploaded(id);
+  assert.ok(uploaded?.kind === 'bookmark');
+  assert.equal(uploaded.memo, sent.memo);
+
+  const local = await saveNote({ memo: 'Web版で追記' }, sent);
+  const remote = {
+    ...uploaded,
+    memo: '拡張版で修正',
+    tags: ['旅行'],
+    updatedAt: new Date(Date.parse(local.updatedAt) + 1).toISOString(),
+  };
+  editRemote(id, remote);
+  const version = remoteVersion();
+
+  // 認証が切れたままの再起動時は転送せず、同じ保存先に再接続してから比較する。
+  await setMeta('truefav:sync-credentials', { ...account, expiresAt: Date.now() - 1 });
+  const offline = context.mock.method(globalThis, 'fetch', async () => new Response(null, { status: 401 }));
+  await reopen();
+  assert.equal(state().status, 'error');
+  assert.deepEqual(
+    offline.mock.calls.map((call) => new URL(String(call.arguments[0])).pathname),
+    account.provider === 'dropbox' ? ['/oauth2/token'] : [],
+  );
+  offline.mock.restore();
+  await reopen(account);
+  assert.equal(state().status, 'connected');
+  assert.equal(state().pendingMemoCount, 1);
+  assert.equal(state().lastSynced, last);
+  assert.equal(remoteVersion(), version);
+  const [conflict] = pendingMemoConflicts();
+  assert.equal(conflict.localMemo, local.memo);
+  assert.equal(conflict.remoteMemo, remote.memo);
+  const pending = await listPending();
+  assert.deepEqual(
+    pending.map((record) => record.id),
+    [id],
+  );
+  assert.equal(matchesRemoteCard(pending[0], scope), false, 'メモの保留中もタグの解除を反映する');
+
+  await choosePendingMemo(conflict, 'remote');
+  await syncNow();
+  assert.equal(state().pendingMemoCount, 0);
+  assert.deepEqual(await listPending(), []);
+  assert.equal(readUploaded(id)?.memo, remote.memo);
+  assert.deepEqual(readUploaded(id)?.tags, remote.tags, '別端末で外した共有タグを戻さない');
+  assert.deepEqual(
+    writes.map((item) => item.memo),
+    [sent.memo, remote.memo],
+  );
+  assert.ok(writes.every((item) => !Object.hasOwn(item, 'memoBase')));
+  const saved = remoteVersion();
+  await reopen();
+  assert.equal(state().status, 'connected');
+  assert.equal(remoteVersion(), saved);
+  assert.deepEqual((await listRecords()).find((item) => item.id === id)?.tags, remote.tags);
 }
 
 // 原本の通信中に同期側でトークンが更新されることもある。古い応答と今の拒否を分けて試す。
@@ -493,7 +594,7 @@ async function runSyncLifecycle(
   context: TestContext,
   provider: 'googledrive' | 'dropbox',
   readUploaded: ReadCard,
-  editRemote: (id: string, value: Post) => void,
+  editRemote: EditCard,
   remoteVersion: () => number,
   web = false,
 ) {
@@ -597,6 +698,7 @@ async function runSyncLifecycle(
     });
   let post = web ? undefined : await createPost();
   if (!web) {
+    await saveNote(noteInput);
     const page = await saveBookmark(
       {
         url: 'https://cafe.example/' + provider,
@@ -694,6 +796,11 @@ async function runSyncLifecycle(
       lockReleased = false;
       stop = startSync(receiveState, account ? async () => account : undefined);
       await waitFor(() => state.status === 'connected' || state.status === 'error');
+    }
+    if (web) {
+      await context.test(`${provider} の復元後に通信断と認証切れを挟んでも単独メモの競合を解決できる`, (t) =>
+        checkNoteConflict(t, readUploaded, editRemote, remoteVersion, () => state, reopen),
+      );
     }
     if (provider === 'googledrive' && !web) {
       await context.test('原本の401は現在のトークンだけを無効にし、次の同期で更新する', (t) =>

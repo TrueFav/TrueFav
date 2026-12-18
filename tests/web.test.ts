@@ -2,7 +2,7 @@ import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
-import { sharedDraft, shortcutPrefix } from '../src/lib/web-share';
+import { linkInText, sharedDraft, shortcutPrefix } from '../src/lib/web-share';
 import { beginWebLogin, parseAuthorizationResult, takeWebLogin, webRedirect } from '../src/lib/web-auth';
 import { userErrorMessage } from '../src/lib/user-error';
 import { getCloudSetup, GOOGLE_SCOPES, DROPBOX_SCOPES } from '../src/lib/cloud-auth';
@@ -40,6 +40,52 @@ test('iOS shortcut and Android URL/text shares preserve query and fragment witho
   assert.throws(() => draft(link + ' https://another.example/'));
   assert.throws(() => sharedDraft('#share=a&share=b'));
   assert.equal(sharedDraft('#access_token=secret'), undefined);
+});
+
+test('共有文と貼り付けでは単独のURLを抽出し、句読点とURL内の括弧を区別する', () => {
+  const android = (text: string, share = '', title = '') =>
+    sharedDraft('#' + new URLSearchParams({ share, text, title }));
+  const article = 'https://example.org/article_(2026)?ref=a+b&topic=1#text';
+  const text = '週末に読む。\n（' + article + '）';
+  assert.deepEqual(linkInText(text), { url: article, text: '週末に読む。' });
+  assert.deepEqual(android(text), { url: article, text: '週末に読む。', title: '' });
+  const ios = shortcutPrefix(root + 'index.html?demo=1#previous', true);
+  assert.equal(ios, root + 'index.html#share=&text=');
+  assert.deepEqual(sharedDraft(new URL(ios + encodeURIComponent(text)).hash), android(text));
+  const search = 'https://example.org/search?q=a+b!';
+  assert.deepEqual(android(search), { url: search, title: '', text: '' });
+  assert.deepEqual(android('「' + article + '」がおすすめ。', article), {
+    url: article,
+    title: '',
+    text: 'がおすすめ。',
+  });
+  assert.deepEqual(android('読みたい\n' + article, article, '読みたい'), {
+    url: article,
+    title: '読みたい',
+    text: '',
+  });
+  assert.deepEqual(android('別の記事 ' + article, 'https://example.org/article'), {
+    url: 'https://example.org/article',
+    title: '',
+    text: '別の記事 ' + article,
+  });
+  assert.equal(linkInText('See ' + article + '.')?.url, article);
+  assert.equal(linkInText('参考 ' + article + '。続き')?.url, article);
+  for (const bad of [
+    'URLなし',
+    '閲覧 https://someone:pw@example.org/test',
+    'file:///etc/private',
+    '複数 ' + article + '\n' + link,
+    '複数 ' + article + '、' + link,
+    article + ',' + link,
+    article + '、' + link,
+    '省略 https://example.org/abc…',
+    '無効 https://example.org/a\\b',
+    'あ'.repeat(100001) + link,
+  ]) {
+    assert.equal(linkInText(bad), undefined);
+    assert.throws(() => android(bad));
+  }
 });
 
 test('the scoped service worker serves a cached shell offline and turns POST into an unsaved fragment', async () => {

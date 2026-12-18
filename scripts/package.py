@@ -42,7 +42,7 @@ EXTENSION = {
 }
 WEB_FILES = {
     'manifest.webmanifest', 'sw.js', 'icons/180.png', 'icons/192.png', 'icons/512.png',
-    'about/index.html', 'about/style.css', 'about/preview.png',
+    'about/index.html', 'about/style.css', 'about/preview.png', 'about/gallery.png',
     'guide/index.html', 'guide/style.css', 'guide/save.png', 'guide/search.png', 'guide/sync.png',
 }
 # Worker の開発用フォルダーには接続情報やローカルDBも入る。拡張子で選ばず、配布対象を列挙する。
@@ -58,7 +58,8 @@ SOURCE_ROOT = {
     *REMOTE_SOURCE,
     'README.md', 'CHANGELOG.md', 'MAINTENANCE.md', 'LICENSE.txt', 'ASSETS.md', '.nvmrc', '.gitignore',
     '.github/workflows/pages.yml', 'web/pages/index.html', 'web/pages/style.css',
-    'web/about/index.html', 'web/about/style.css', 'web/about/preview.png',
+    'web/about/index.html', 'web/about/style.css', 'web/about/preview.png', 'web/about/gallery.png',
+    '.github/ISSUE_TEMPLATE/bug_report.yml', '.github/ISSUE_TEMPLATE/feature_request.yml',
     'web/guide/index.html', 'web/guide/style.css', 'web/guide/save.png', 'web/guide/search.png', 'web/guide/sync.png',
     '.gitattributes', '.prettierrc.json', '.prettierignore', 'index.html',
     'package.json', 'package-lock.json', 'tsconfig.json', 'truefav.config.example.json',

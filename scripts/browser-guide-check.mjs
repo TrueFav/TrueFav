@@ -1,6 +1,6 @@
 // Web版と使い方ガイドを、個人のブラウザや公開サイトを使わずに検査する。
 import assert from 'node:assert/strict';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { chromium } from 'playwright';
 
@@ -8,7 +8,18 @@ const root = resolve(process.env.TRUEFAV_WEB_BUILD || 'web-dist');
 const output = resolve('test-results/guide');
 const base = 'https://example.invalid/sub/';
 const guide = base + 'guide/';
-const sections = ['save', 'search', 'social', 'files', 'mobile', 'cloud-mcp', 'mcp', 'sync', 'backup'];
+const sections = [
+  'save',
+  'search',
+  'chrome',
+  'social',
+  'files',
+  'mobile',
+  'cloud-mcp',
+  'mcp',
+  'sync',
+  'backup',
+];
 const viewport = (width) => ({ width, height: 900 });
 const errors = [];
 
@@ -167,6 +178,14 @@ async function checkApp(browser, width) {
   await empty.waitFor();
   await checkWidth(page, width);
   await capture(page, 'app', width);
+  await empty.getByRole('button', { name: '保存先と同期', exact: true }).click();
+  await page.locator('dialog [role=tab][aria-selected=true]').filter({ hasText: '保存先と同期' }).waitFor();
+  assert.equal(
+    await page.locator('dialog .version-label').innerText(),
+    'TrueFav ' + JSON.parse(await readFile('package.json', 'utf8')).version,
+  );
+  await page.keyboard.press('Escape');
+  await page.locator('dialog').waitFor({ state: 'detached' });
   const tab = await openGuide(page, '.empty-state');
   await checkGuide(tab, width);
   await tab.close();
@@ -183,6 +202,11 @@ async function checkApp(browser, width) {
   await checkSidebar(page, mobile);
   await card.waitFor();
 
+  await page.goto(base + 'about/');
+  await page.locator('.hero a[href="../guide/#chrome"]').click();
+  await page.waitForURL(guide + '#chrome');
+  await page.locator('#chrome a[href="#backup"]').click();
+  await page.waitForURL(guide + '#backup');
   await page.goto(base + 'about/');
   await page.locator('.hero a[href="#mcp"]').click();
   await page.locator('#mcp a[href="../guide/#mcp"]').click();
@@ -215,7 +239,7 @@ const browser = await chromium.launch({
 try {
   for (const width of [1280, 390]) await checkApp(browser, width);
   console.log(
-    'PASS: guide links, mobile menu, first save, cloud and local MCP, nine sections, images and layouts at 320–1440px.',
+    `PASS: guide links, mobile menu, first save, cloud and local MCP, ${sections.length} sections, images and layouts at 320–1440px.`,
   );
 } finally {
   await browser.close();

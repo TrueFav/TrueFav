@@ -42,6 +42,9 @@
             <a href="../">Web版を開く</a>
           </div>
           <small>登録不要。デモでは架空の24件を使います。</small>
+          <a class="extension-link" href="../guide/#chrome"
+            >PCでChrome拡張を使うには <span aria-hidden="true">→</span></a
+          >
         </div>
         <div class="album" aria-hidden="true">
           <div class="paper"></div>
@@ -120,33 +123,66 @@
           </div>
         </div>
       </section>
-      <section id="features" aria-labelledby="steps">
-        <p class="label" lang="en">How it works</p>
-        <h2 id="steps">覚えている言葉が、<span>手がかりに。</span></h2>
-        <ol>
-          <li>
-            <h3>リンクを保存</h3>
+      <section id="features" aria-label="保存と検索の例">
+        <div class="example">
+          <div>
+            <p class="label" lang="en">Your library</p>
+            <h2 id="steps">あちこちで見つけた、<span>私の「旅」。</span></h2>
             <p>
-              SNSの投稿や記事、Google
-              Drive・Dropbox・OneDriveにあるファイルのリンクを貼り付けて、ひとつの一覧に。拡張版では右クリックでも保存できます。
+              SNSで見つけた湖の動画、海辺を歩いた人の旅行記、Google
+              Driveの旅程表。リンクを保存するときに<strong>「旅」のマイタグ</strong>を付ければ、ひとつの一覧で見返せます。
             </p>
-          </li>
-          <li>
-            <h3>自分の言葉を添える</h3>
             <p>
-              保存するときに「旅」「喫茶店」とタグを付けて、気に入った理由をひと言。サイトをまたいで整理できます。
+              「次は電車で行こう」とカードに書き添えたり、持ち物をまとめたメモをURLなしで残したり。スマホの<a
+                href="../guide/#mobile"
+                >共有メニュー</a
+              >からリンクを保存する方法もあります。
             </p>
-          </li>
-          <li>
-            <h3>一節から探す</h3>
+            <a class="guide-link" href="../guide/#save"
+              >最初の1件を保存する <span aria-hidden="true">→</span></a
+            >
+          </div>
+          <a class="screen" href="./gallery.png">
+            <img
+              src="./gallery.png"
+              width="1280"
+              height="800"
+              alt="画像のあるカードを並べた一覧。夕暮れの湖の動画に「旅」「写真」のタグと自分のメモが付いています。"
+            />
+            <span
+              >デモの一覧画面 <b>画像を拡大 <span aria-hidden="true">↗</span></b></span
+            >
+          </a>
+        </div>
+        <div class="example">
+          <div>
+            <p class="label" lang="en">Search</p>
+            <h2>覚えている言葉が、<span>手がかりに。</span></h2>
             <p>
-              店の名前を忘れても、保存した記事の本文に「ネルドリップ」とあれば検索できます。デモで試してみてください。
+              店の名前は忘れたけれど、コーヒーの淹れ方なら覚えている。デモで<strong>「ネルドリップ」</strong>と検索してみてください。朝の喫茶店を特集した記事が見つかり、そこから記事を紹介した2件の投稿もたどれます。
             </p>
-          </li>
-        </ol>
-        <a class="guide-link" href="../guide/"
-          >画面で見る、TrueFavの使い方 <span aria-hidden="true">→</span></a
-        >
+            <p>
+              Web版で探せるのは、タイトルやメモ、取り込み済みの記事本文など。記事本文の取り込みには、PCの<a
+                href="../guide/#chrome"
+                >Chrome拡張</a
+              >を使います。
+            </p>
+            <a class="guide-link" href="../index.html?demo=1"
+              >デモで検索を試す <span aria-hidden="true">→</span></a
+            >
+          </div>
+          <a class="screen" href="../guide/search.png">
+            <img
+              src="../guide/search.png"
+              width="1047"
+              height="863"
+              alt="「駅から歩ける、朝の喫茶店5軒」の本文で「ネルドリップ」が強調され、その下に「このページを紹介した投稿 2件」と表示された検索結果"
+            />
+            <span
+              >デモの検索結果 <b>画像を拡大 <span aria-hidden="true">↗</span></b></span
+            >
+          </a>
+        </div>
       </section>
       <div id="mcp">
         <section class="mcp-intro" aria-labelledby="memory">
@@ -157,20 +193,38 @@
               「どんな旅が好き？」と聞かれると、少し迷う。でも、行ってみたいと思って保存した場所なら、いくつもある。
             </p>
             <p>
-              TrueFavを<strong>AIの外部記憶</strong>として使うと、新しい会話でも、そんなお気に入りから相談を始められます。いつも頼りにしている書き手の記事も、まとめて探してもらえます。
+              TrueFavを<strong>AIの外部記憶</strong>として使うと、新しい会話でも、自分が選んだカードを手がかりに相談できます。いつも頼りにしている書き手の投稿を探したり、候補に共通する魅力を言葉にしてもらったり。
             </p>
             <p>
-              行き先が決まったら、旅の計画をAIにまとめてもらって、URLのないメモとして保存。メモも共有すれば、次はその続きから相談できます。
+              旅の計画をメモに残して、そのメモも共有すれば、次は続きから相談できます。<strong>AIとの共有は初期設定でオフ</strong>です。
             </p>
+            <a class="guide-link" href="#truefav-mcp"
+              >AIとのつなぎ方を見る <span aria-hidden="true">↓</span></a
+            >
           </div>
           <figure>
-            <figcaption>「旅」のマイタグを付けたら、こんな相談を</figcaption>
-            <blockquote>
-              「旅」に集めた投稿を見て。私が行きたくなる場所に、どんな共通点がある？
-              そう思った理由を、元の投稿のリンクと一緒に教えて。
-            </blockquote>
+            <figcaption>「旅」を共有したら、ChatGPTにこんな相談を</figcaption>
+            <details open>
+              <summary>旅先の好みを見つける</summary>
+              <blockquote>
+                TrueFavの「旅」に集めた投稿を見て。私が行きたくなる場所に、どんな共通点がある？
+                そう思った理由を元の投稿のリンクと一緒に教えて。
+              </blockquote>
+            </details>
+            <details>
+              <summary>お気に入りの情報源をたどる</summary>
+              <blockquote>
+                TrueFavの「旅」から、海辺の散歩について書いている人を探して。投稿者ごとに、どんな場所を紹介していたかリンク付きでまとめて。
+              </blockquote>
+            </details>
+            <details>
+              <summary>決まったことをメモに残す</summary>
+              <blockquote>
+                今日決めた行き先と、まだ調べたいことを分けて、TrueFavに「週末の計画」というメモの追加を依頼して。「旅」のタグも付けてね。
+              </blockquote>
+            </details>
             <p>
-              共有するカードはマイタグで選べます。初期設定は読み取り専用。メモを見せるか、AIから保存の依頼を受け取るかは、それぞれ自分で決められます。
+              初期設定は読み取り専用です。メモを追加するには、書き込み依頼を許可します。届いた依頼はTrueFavで確認し、選んでまとめて承認できます。
             </p>
           </figure>
         </section>
@@ -186,7 +240,7 @@
                 検索用のファイルは通常の同期とは別に、自分のGoogle
                 DriveかDropboxに保存します。PCを閉じたあとも、許可したAIが検索すると、TrueFavのサーバーがファイルを読んで結果を返します。
               </p>
-              <p>AIからの保存依頼はTrueFavで内容を確認し、選んで承認したものだけを反映します。</p>
+              <p>投稿文や概要は抜粋を使います。記事本文、添付画像、ファイルの原本は含みません。</p>
               <a href="../guide/#cloud-mcp">Web版のChatGPTとつなぐ手順 <span aria-hidden="true">→</span></a>
             </article>
             <article>
@@ -199,7 +253,7 @@
             </article>
           </div>
           <p>
-            どちらの方法でも、検索結果は接続先のAIサービスに送られる場合があります。
+            接続先のAIは共有範囲のすべてのカードを取得できます。取得した内容は、接続を解除した後もAIサービスの会話履歴に残ることがあります。
             <a href="#mcp-terms">TrueFav MCPの利用条件</a>と<a href="../privacy.html#privacy"
               >プライバシーポリシー</a
             >をご確認ください。
@@ -225,9 +279,22 @@
             </p>
           </details>
           <details>
+            <summary>Chrome拡張を入れるとWeb版のカードも表示されますか？</summary>
+            <p>
+              同じブラウザでも、拡張版とWeb版は別々に保存します。拡張版が空でも、まず<a href="../"
+                >Web版の一覧</a
+              >を確認してください。両方で使うには、同じ保存先で<a href="../guide/#sync">同期</a
+              >するか、元の一覧から<a href="../guide/#backup">バックアップを書き出して取り込みます</a>。
+            </p>
+          </details>
+          <details>
             <summary>スマホや別のパソコンでも使えますか？</summary>
             <p>
-              スマホでもWeb版を使えます。保存先は端末やブラウザごとに異なり、同じブラウザでもWeb版と拡張版で別です。バックアップで移すか、両方で使えるクラウドに接続して同期できます。
+              スマホでも<a href="../">Web版</a
+              >を使えます。保存先は端末やブラウザごとに異なります。複数の端末で同じカードを見るには、両方で使えるクラウドに接続して<a
+                href="../guide/#sync"
+                >同期</a
+              >してください。
             </p>
           </details>
           <details>

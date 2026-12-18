@@ -75,6 +75,12 @@ async function checkPageHead(file, expectedRules) {
         for (const link of doc.querySelectorAll('a[href^="#"]'))
           assert.ok(doc.getElementById(link.getAttribute('href').slice(1)), link.textContent);
         if (directory === 'about/') {
+          const gallery = doc.querySelector('#features img[src="./gallery.png"]');
+          const bytes = readFileSync('web-dist/about/gallery.png');
+          assert.ok(gallery?.alt);
+          assert.equal(Number(gallery.width), bytes.readUInt32BE(16));
+          assert.equal(Number(gallery.height), bytes.readUInt32BE(20));
+          assert.ok(doc.querySelector('.hero a[href="../guide/#chrome"]'));
           assert.ok(doc.querySelector('#developers'));
           assert.ok(doc.querySelector('header a[href="../guide/"]'));
           // Googleのアプリ情報からも参照するため、公開済みのリンクと移動先を維持する。
@@ -144,6 +150,7 @@ for (const file of ['about/index.html', 'guide/index.html'])
 for (const path of [
   'about/style.css',
   'about/preview.png',
+  'about/gallery.png',
   'guide/style.css',
   'guide/save.png',
   'guide/search.png',

@@ -17,7 +17,7 @@ import { clipPost, youtubeVideoId } from '../lib/social';
 import { editPostText } from '../lib/text-links';
 import type { Favorite } from '../lib/types';
 import { normalizeMemo, safeUrl } from '../lib/validation';
-import { type SharedDraft } from '../lib/web-share';
+import { isBareLink, linkInText, shareError, type SharedDraft } from '../lib/web-share';
 import { attachmentEditor } from './attachments';
 import { authorEditor } from './author-editor';
 import { localMinute } from './dates';
@@ -113,18 +113,26 @@ function showEditor(
                       'タイトル・概要・メモは、あとから検索できます。',
                       'Find this later by title, summary or notes.',
                     )
-        : addHelp,
+        : web && !shared
+          ? uiText(
+              'URLだけでも、リンクを1件含む文章ごとでも貼り付けられます。',
+              'Paste a URL or text containing one link.',
+            )
+          : addHelp,
   );
 
   const urlHelp = !item && modal.box.querySelector<HTMLParagraphElement>('.dialog-heading p');
   const form = el('form', 'bookmark-form');
   form.id = 'bookmark-form';
+  if (!item && web) modal.box.classList.add('web-add-link');
 
   const url = el('input', 'text-input');
   url.type = 'url';
   url.required = true;
   url.maxLength = 8192;
   url.readOnly = !!current;
+  url.autocapitalize = 'off';
+  url.spellcheck = false;
   url.placeholder = 'https://example.com/article';
   url.value = current?.url ?? shared?.url ?? '';
 
@@ -231,6 +239,7 @@ function showEditor(
     else url.parentElement!.after(fileHint);
   }
   const defaultPlaceholder = title.placeholder;
+  const extras = shared ? el('div', 'shared-fields') : undefined;
 
   // 入力中のURLに応じて投稿者欄の有無と本文の呼び方を切り替える。
   function updateDescription() {
@@ -261,8 +270,9 @@ function showEditor(
     // 判別できないサイトの投稿でも、URLが分かれば名前とアイコンを補える。
     creator.disabled = !href;
     profile.channel?.setVideo(href);
-    if (href) (tweet ? desc : title).parentElement!.before(authorFields);
-    else authorFields.remove();
+    if (!href) authorFields.remove();
+    else if (extras) extras.prepend(authorFields);
+    else (tweet ? desc : title).parentElement!.before(authorFields);
 
     if (!current && !creator.value)
       creator.placeholder =
@@ -390,9 +400,68 @@ function showEditor(
   memo.parentElement!.after(attachments.panel);
   const image =
     !isDemo && !tweet && !file && !socialPost && !media && !pixivWork && (web || current?.pageImage)
-      ? pageImageEditor(url, current, modal.box, attachments, web)
+      ? pageImageEditor(url, current, modal.box, attachments, web, !!shared)
       : undefined;
-  if (image) fileHint.after(image.element);
+
+  // 共有時は受信内容・マイタグ・メモを先に確認できるようにする。
+  // 空の概要欄は詳細へ移し、受け取った文章があれば必ず展開した状態で見せる。
+  if (extras) {
+    const details = el('details', 'shared-details');
+    details.append(
+      el('summary', '', uiText('投稿者・画像・公開日など', 'Author, images, date and more')),
+      extras,
+    );
+    if (desc.value) {
+      desc.rows = 2;
+      title.parentElement!.after(desc.parentElement!);
+    } else extras.append(desc.parentElement!);
+    if (image) extras.append(image.element);
+    extras.append(attachments.panel, dateFields);
+    form.append(details);
+    // 画像の貼り付け結果や投稿者欄の入力エラーを閉じたままにしない。
+    extras.addEventListener('invalid', () => (details.open = true), true);
+    modal.box.addEventListener('paste', (event) => {
+      if (event.clipboardData?.files.length) details.open = true;
+    });
+    modal.box.addEventListener('drop', (event) => {
+      if (event.dataTransfer?.files.length) details.open = true;
+    });
+  } else if (image) fileHint.after(image.element);
+
+  if (web && !item) {
+    // 入力欄が改行を除く前に、本人が貼り付けた文章だけを読む。URLだけの貼り付けは
+    // 通常の画像候補の設定に従う。文章から抜き出したリンク先には自動で接続しない。
+    url.addEventListener('paste', (event) => {
+      if (!event.clipboardData || event.clipboardData.files.length) return;
+      if (url.value && (url.selectionStart !== 0 || url.selectionEnd !== url.value.length)) return;
+      const text = event.clipboardData.getData('text/plain').trim();
+      if (!/https?:\/\//i.test(text) || isBareLink(text)) return;
+      event.preventDefault();
+      const link = linkInText(text);
+      if (!link) return toast(shareError(), true);
+      url.value = link.url;
+      url.dispatchEvent(new Event('input', { bubbles: true }));
+      if (!link.text || link.text === title.value.trim()) return;
+      if (desc.value) {
+        toast(
+          uiText(
+            '入力済みの文章を残し、URLだけを貼り付けました。',
+            'Kept your text and pasted only the URL.',
+          ),
+        );
+        return;
+      }
+      desc.value = link.text;
+      desc.rows = 2;
+      fileHint.after(desc.parentElement!);
+      toast(
+        uiText(
+          'URLと文章を分けました。保存前に確認してください。',
+          'Separated the link and text. Check both before saving.',
+        ),
+      );
+    });
+  }
 
   form.addEventListener('submit', (event) => {
     event.preventDefault();

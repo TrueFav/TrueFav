@@ -1,3 +1,4 @@
+import { version } from '../../package.json';
 import { articles } from '../integrations/articles';
 import { automations } from '../integrations/automation';
 import { uiText } from '../lib/i18n';
@@ -355,7 +356,7 @@ export function showSettings(view: LibraryView, tab: SettingsTab) {
   renderTab(tab);
   modal.body.append(tabs, panel);
   modal.footer.append(
-    el('span', 'version-label', 'TrueFav'),
+    el('span', 'version-label', 'TrueFav ' + version),
     button(uiText('閉じる', 'Close'), 'button secondary', modal.close),
   );
 }

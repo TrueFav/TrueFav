@@ -1,0 +1,60 @@
+name: 不具合を報告する
+description: 保存や検索、同期などで、思ったとおりに動かなかったことを教えてください。
+title: '[不具合] '
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **タイトル、本文、添付画像は公開されます。**
+        アカウント情報、認証コードやAI接続コード、個人用のURL、同期データ、バックアップは貼らないでください。例には架空のデータを使ってください。
+  - type: dropdown
+    id: edition
+    attributes:
+      label: 使っていたTrueFav
+      options:
+        - 公式Web版（ホーム画面からの起動を含む）
+        - Chromeウェブストア版
+        - 自分で読み込んだ拡張版
+        - 自分で設置したWeb版
+        - TrueFav MCP
+        - その他・不明
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: TrueFavのバージョン（分かる場合）
+      description: 「TrueFavの設定」の下部に版番号があれば記入してください。
+      placeholder: 例）0.18.5
+  - type: input
+    id: environment
+    attributes:
+      label: 端末・OS・ブラウザや連携先
+      placeholder: 例）Windows 11、Chrome、Google Driveで同期
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 何をしたときに起きましたか？
+      description: もう一度起こせなくても、覚えている範囲で書いてください。
+      placeholder: |
+        1. 一覧のカードで鉛筆ボタンを押した
+        2. 約400 KBのPNG画像を選んだ
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期待していた動作
+      placeholder: 例）画像がカードに追加される。
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: 実際に起きたこと
+      description: エラーが出た場合は、個人情報を伏せて表示された文言を書いてください。
+      placeholder: 例）「画像を圧縮できませんでした」と表示された。
+    validations:
+      required: true

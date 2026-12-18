@@ -21,6 +21,7 @@ export function pageImageEditor(
   dialog: HTMLDialogElement,
   attachments: ReturnType<typeof attachmentEditor>,
   web: boolean,
+  shared = false,
 ) {
   const element = el('section', 'page-image-editor');
   const result = el('div');
@@ -54,7 +55,9 @@ export function pageImageEditor(
     }
   };
 
-  if (web && !current) element.append(option);
+  // 共有画面では詳細を開いて「探す」を選んだ時だけ通信する。
+  const onPaste = web && !current && !shared;
+  if (onPaste) element.append(option);
   element.append(result, find, hint);
 
   const contact = uiText('リンク先に直接アクセスします。', 'This contacts the linked site directly.');
@@ -111,7 +114,7 @@ export function pageImageEditor(
   input.addEventListener('input', (event) => {
     refresh();
     // 途中まで入力したURL、外部からの共有、編集画面を開いた時には通信しない。
-    if (!current && (event as InputEvent).inputType === 'insertFromPaste' && auto.checked && enabled())
+    if (onPaste && (event as InputEvent).inputType === 'insertFromPaste' && auto.checked && enabled())
       void lookup();
   });
   attachments.onImagesChange(updateVisibility);

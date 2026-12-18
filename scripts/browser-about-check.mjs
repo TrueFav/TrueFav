@@ -15,7 +15,10 @@ try {
   await context.route('**/*', async (route) => {
     const url = route.request().url();
     const path = url.slice(base.length);
-    if (!url.startsWith(base) || !['about/', 'about/style.css', 'icons/192.png'].includes(path)) {
+    if (
+      !url.startsWith(base) ||
+      !['about/', 'about/style.css', 'about/gallery.png', 'guide/search.png', 'icons/192.png'].includes(path)
+    ) {
       errors.push('Unexpected resource');
       return route.abort();
     }
@@ -38,8 +41,14 @@ try {
     'guide/',
     'about/#mcp',
     'guide/#mcp',
+    'guide/#chrome',
   ])
     assert.ok(links.includes(base + path), path);
+  assert.equal(await page.locator('#features .screen img').count(), 2);
+  assert.equal(await page.locator('#mcp figure details').count(), 3);
+  for (const image of await page.locator('img').all()) {
+    await image.evaluate((img) => img.decode());
+  }
   assert.ok(await page.evaluate(() => [...document.images].every((img) => img.naturalWidth > 0)));
   if (preview) {
     await page.setViewportSize({ width: 1200, height: 630 });

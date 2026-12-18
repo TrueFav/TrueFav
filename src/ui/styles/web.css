@@ -173,6 +173,22 @@
 .sharing-guide .field-hint {
   margin-top: 12px;
 }
+.sharing-guide details {
+  margin-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.sharing-guide summary {
+  padding-block: 10px;
+  cursor: pointer;
+  color: #825637;
+  font-weight: 600;
+}
+.sharing-guide button {
+  max-width: 100%;
+  white-space: normal;
+  height: auto;
+  min-height: 42px;
+}
 
 @media (max-width: 600px) {
   /* サイドバーと背後の画面を覆う領域 */

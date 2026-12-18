@@ -6,6 +6,7 @@ import { launchFixture } from './extension-fixture.mjs';
 
 const desktop = { width: 1366, height: 900 };
 const phone = { width: 390, height: 844 };
+const narrowPhone = { width: 320, height: 568 };
 const origin = 'https://truefav.invalid';
 const root = resolve(process.env.TRUEFAV_WEB_BUILD || 'web-dist');
 
@@ -25,6 +26,13 @@ async function check(page, url) {
   const addFile = page.locator('.heading-actions .add-file');
   const cancel = dialog.getByRole('button', { name: 'キャンセル', exact: true });
   const mode = url === origin ? 'web' : 'extension';
+  const target = dialog.locator('#bookmark-form input[type=url]');
+  const desc = dialog.locator('#bookmark-form textarea[name=text]');
+  const save = dialog.getByRole('button', { name: '保存する', exact: true });
+  const visits = [];
+  page.on('request', (request) => {
+    if (new URL(request.url()).hostname === 'trips.example') visits.push(request.url());
+  });
 
   async function screenshot(kind) {
     await tags.evaluate((field) => field.scrollIntoView({ block: 'center' }));
@@ -53,6 +61,36 @@ async function check(page, url) {
     await dialog.waitFor({ state: 'detached' });
   }
 
+  // 共有先に出てこない場合は文章をそのまま貼れる。端末のクリップボードには触れない。
+  if (url === origin) {
+    await addUrl.click();
+    const paste = (text) =>
+      target.evaluate((field, text) => {
+        const clipboardData = new DataTransfer();
+        clipboardData.setData('text/plain', text);
+        field.select();
+        return !field.dispatchEvent(
+          new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }),
+        );
+      }, text);
+    const link = 'https://trips.example/share?a=1&b=2#map';
+    assert.equal(await paste(link + '\nhttps://trips.example/second'), true);
+    assert.equal(await paste(link + '、https://trips.example/second'), true);
+    assert.equal(await target.inputValue(), '');
+    assert.equal(await paste('晴れた日に行きたい。\n「' + link + '」'), true);
+    assert.equal(await target.inputValue(), link);
+    assert.equal(await desc.inputValue(), '晴れた日に行きたい。');
+    await desc.fill('自分で書いた文章');
+    assert.equal(await paste('ほかの場所 https://trips.example/next'), true);
+    assert.equal(await target.inputValue(), 'https://trips.example/next');
+    assert.equal(await desc.inputValue(), '自分で書いた文章');
+    await checkWidth();
+    await cancel.click();
+    await dialog.waitFor({ state: 'detached' });
+    assert.equal(await cards.count(), 0);
+    assert.deepEqual(visits, []);
+  }
+
   await addUrl.click();
   await input.fill('破棄するタグ');
   await input.press('Enter');
@@ -61,7 +99,7 @@ async function check(page, url) {
   await addUrl.click();
   assert.equal(await input.inputValue(), '');
   assert.equal(await chips.count(), 0);
-  await dialog.locator('#bookmark-form input[type=url]').fill('https://walks.example/guide');
+  await target.fill('https://walks.example/guide');
   await dialog.getByLabel('タイトル', { exact: true }).fill('散策ガイド');
 
   // 変換の確定ではタグを作らず、その次の Enter でもフォームを送信しない。
@@ -82,7 +120,7 @@ async function check(page, url) {
   await chips.filter({ hasText: longTag }).click();
   await input.fill('参考資料');
   await screenshot('url');
-  await dialog.getByRole('button', { name: '保存する', exact: true }).click();
+  await save.click();
   await dialog.waitFor({ state: 'detached' });
   await article.waitFor();
   await page.reload();
@@ -121,17 +159,81 @@ async function check(page, url) {
     const share = 'https://trips.example/night';
     const title = '展望台の案内';
     const shared = cards.filter({ hasText: title });
-    await page.goto(origin + '/index.html#' + new URLSearchParams({ share, title }));
+    const details = dialog.locator('.shared-details');
+    const summary = details.locator('summary');
+    const author = details.locator('[name=author]');
+    const memo = dialog.locator('[name=memo]');
+    const saveVisible = () =>
+      save.evaluate((btn) => {
+        const { top, bottom } = btn.getBoundingClientRect();
+        return top >= 0 && bottom <= innerHeight;
+      });
+    await page.goto(origin + '/index.html#share=' + encodeURIComponent(share));
+    await dialog.getByRole('heading', { name: '共有されたリンクを保存' }).waitFor();
+    assert.equal(await author.isVisible(), false);
+    assert.equal(await desc.isVisible(), false);
+    assert.equal(await saveVisible(), true);
+    assert.equal(await dialog.locator('input:focus, textarea:focus').count(), 0);
+    await checkWidth();
+    await summary.click();
+    await author.fill('ひとまず入力');
+    assert.equal(await desc.isVisible(), true);
+    await checkWidth();
+    await cancel.click();
+    await dialog.waitFor({ state: 'detached' });
+    assert.equal(await cards.count(), 2);
+
+    // 設定のコピーボタンで得た文字列に、ショートカットと同じ形式で文章を1回だけエンコードして足す。
+    // テスト用のブラウザ内でも、本物のクリップボードには書き込まない。
+    if (page.viewportSize().width <= 600)
+      await page.getByRole('button', { name: 'メニューを開く', exact: true }).click();
+    await page.locator('.settings-button').click();
+    await dialog.locator('#settings-tab-social').click();
+    const withText = dialog.locator('.sharing-guide details');
+    await withText.locator('summary').click();
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, 'clipboard', {
+        value: { writeText: async (text) => (window.shortcutValue = text) },
+      });
+    });
+    await withText.getByRole('button', { name: '文章付きのURLをコピー', exact: true }).click();
+    const prefix = await page.evaluate(() => window.shortcutValue);
+    assert.equal(prefix, origin + '/index.html#share=&text=');
+    assert.equal(prefix, await withText.locator('input').inputValue());
+    assert.ok(await withText.evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
+    await page.keyboard.press('Escape');
+    await dialog.waitFor({ state: 'detached' });
+    const text = '北側の階段から';
+    const iosUrl = share + '?a=1+2&b=3#spot';
+    await page.goto(prefix + encodeURIComponent(text + '\n「' + iosUrl + '」'));
     await dialog.getByRole('heading', { name: '共有されたリンクを保存' }).waitFor();
     assert.equal(page.url(), origin + '/index.html');
-    assert.equal(await dialog.locator('#bookmark-form input[type=url]').inputValue(), share);
+    assert.equal(await target.inputValue(), iosUrl);
+    assert.equal(await desc.inputValue(), text);
+    await cancel.click();
+    await dialog.waitFor({ state: 'detached' });
+    await page.goto(
+      origin + '/index.html#' + new URLSearchParams({ share: '', title, text: text + '\n' + share }),
+    );
+    await dialog.getByRole('heading', { name: '共有されたリンクを保存' }).waitFor();
+    assert.equal(await target.inputValue(), share);
+    assert.equal(await desc.inputValue(), text);
+    assert.equal(await desc.isVisible(), true);
+    assert.equal(await author.isVisible(), false);
+    assert.equal(await saveVisible(), true);
+    await memo.fill('天気がよい日に');
+    await summary.click();
+    await author.fill('街歩きの会');
+    await summary.click();
+    assert.equal(await saveVisible(), true);
+    assert.deepEqual(visits, []);
 
     // 候補を選んだときに、区切りの前のタグは残し、最後の変換途中の語だけを置き換える。
     await input.fill('夜景，散');
     await suggestions.filter({ hasText: '散歩' }).click();
     assert.deepEqual(await chips.allTextContents(), ['夜景', '散歩']);
     assert.equal(await input.inputValue(), '');
-    const save = dialog.getByRole('button', { name: '保存する', exact: true });
+    await screenshot('shared');
     const excess = Array.from({ length: 31 }, (_, i) => '候補' + i).join(',');
     await input.fill(excess);
     await save.click();
@@ -145,6 +247,11 @@ async function check(page, url) {
     await shared.waitFor();
     await page.reload();
     await checkCard(shared, ['夜景', '散歩', '休日'], 'trips.example');
+    await shared.getByRole('button', { name: 'ブックマークを編集' }).click();
+    assert.equal(await dialog.locator('[name=author]').inputValue(), '街歩きの会');
+    assert.equal(await memo.inputValue(), '天気がよい日に');
+    assert.equal(await desc.inputValue(), text);
+    await cancel.click();
     assert.equal(await cards.count(), 3);
   }
   assert.deepEqual(errors, []);
@@ -158,12 +265,12 @@ const browser = await chromium.launch({
   args: ['--disable-background-networking', '--host-resolver-rules=MAP * ~NOTFOUND'],
 });
 try {
-  for (const viewport of [desktop, phone]) {
+  for (const viewport of [desktop, phone, narrowPhone]) {
     const page = await browser.newPage({
       locale: 'ja-JP',
       viewport,
-      hasTouch: viewport === phone,
-      isMobile: viewport === phone,
+      hasTouch: viewport !== desktop,
+      isMobile: viewport !== desktop,
       offline: true,
       serviceWorkers: 'block',
     });

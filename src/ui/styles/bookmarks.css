@@ -640,6 +640,57 @@ button.inline-link {
   min-height: 64px;
 }
 
+/* Web版の新規登録では、タグやメモを見ながら保存できるようにする。 */
+@media (min-height: 360px) {
+  .web-add-link {
+    scroll-padding-bottom: 86px;
+  }
+  .web-add-link > .dialog-footer {
+    position: sticky;
+    bottom: 0;
+    background: #fffdfa;
+    z-index: 1;
+  }
+  .web-add-link > .toast.modal-toast {
+    bottom: calc(92px + env(safe-area-inset-bottom));
+    pointer-events: none;
+  }
+}
+.shared-details > summary {
+  cursor: pointer;
+  padding-block: 12px;
+  border-top: 1px solid var(--line);
+  color: #825637;
+  font-weight: 600;
+}
+.shared-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.shared-fields .tf-images {
+  margin: 0;
+}
+@media (max-width: 640px) {
+  .web-add-link > .dialog-heading,
+  .web-add-link > .dialog-body,
+  .web-add-link > .dialog-footer {
+    padding: 14px 16px;
+  }
+  .web-add-link .bookmark-form {
+    gap: 12px;
+  }
+  .web-add-link .draft-tags :is(.tag-pill, .editable-tag) {
+    min-height: 36px;
+    font-size: 12px;
+  }
+  .web-add-link > .dialog-footer .button {
+    flex: 1;
+    justify-content: center;
+    white-space: normal;
+  }
+}
+
 .publication-fields {
   display: grid;
   grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);

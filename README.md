@@ -2,7 +2,9 @@
 
 SNSの投稿、Web記事、クラウドの資料へのリンク、URLのないメモを一緒に保存できます。保存するときにマイタグを付けておけば、あとからタグや本文、メモで探せます。端末内で使うならアカウント登録は不要です。
 
-**[Web版を開く](https://truefav.github.io/)** · [画面で見る使い方](https://truefav.github.io/guide/) · [サンプル24件で試す](https://truefav.github.io/index.html?demo=1)
+**[Web版を開く](https://truefav.github.io/)** · [Chrome拡張の案内](https://truefav.github.io/guide/#chrome) · [画面で見る使い方](https://truefav.github.io/guide/) · [サンプル24件で試す](https://truefav.github.io/index.html?demo=1)
+
+![架空のサンプルで見るTrueFavの一覧画面](https://truefav.github.io/about/gallery.png)
 
 ## 集めた「好き」を、AIの外部記憶に
 
@@ -32,7 +34,7 @@ SNSの投稿、Web記事、クラウドの資料へのリンク、URLのない�
 | ChatGPTからカードを探したい | [クラウドでAIと共有する](https://truefav.github.io/guide/#cloud-mcp) |
 | CodexやClaudeで検索したい | [MCPの共有範囲を選ぶ](mcp/README.md) |
 
-カードはブラウザ内に保存します。拡張版とWeb版の保存先は別です。
+カードはブラウザ内に保存します。**拡張版とWeb版の保存先は別です。** 新しい環境で一覧が空なら、元の一覧からJSONLを書き出して取り込むか、両方で同じクラウドの保存先に接続してください。
 
 **削除も同期されます。** 初回接続や更新の前に[バックアップ](docs/storage.md#バックアップと引っ越し)を取ってください。
 
@@ -40,7 +42,7 @@ SNSの投稿、Web記事、クラウドの資料へのリンク、URLのない�
 
 ## ソースから試す
 
-このリポジトリは **0.18.5** のソースです。Chromeウェブストア版は申請準備中です。公式Web版は0.18.2の表示のまま、マイタグ、単独メモ、AI共有などの更新を反映しています。
+このリポジトリは **0.18.5** のソースです。Chromeウェブストアには0.18.5を申請しました。申請後のWeb版とソースの改善点は[変更履歴](CHANGELOG.md)で区別しています。
 
 Node.js 22.18以上で、プロジェクトの直下から実行します。端末内での保存と検索は、接続設定を空欄のまま試せます。
 
@@ -57,6 +59,12 @@ npm run dev
 [SNS連携を追加する](docs/integrations.md) · [新しい機能を追加する](docs/features.md) · [クラウド用MCPサーバーを設置する](remote/README.md)
 
 [開発ガイド](docs/development.md) · [配布手順](docs/release.md) · [変更履歴](CHANGELOG.md)
+
+## 不具合や改善の提案
+
+[不具合を報告する](https://github.com/TrueFav/TrueFav/issues/new?template=bug_report.yml) · [機能を提案する](https://github.com/TrueFav/TrueFav/issues/new?template=feature_request.yml)
+
+報告内容は公開されます。再現には架空のデータを使い、認証コード、共有リンク、バックアップや個人情報は載せないでください。
 
 <!-- /source-only -->
 

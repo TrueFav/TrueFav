@@ -1,0 +1,23 @@
+name: 機能や使い勝手の改善を提案する
+description: どんな場面で何ができるとうれしいかを教えてください。
+title: '[提案] '
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **タイトル、本文、添付画像は公開されます。**
+        アカウント情報、認証コードやAI接続コード、個人用のURL、同期データ、バックアップは貼らないでください。例には架空のデータを使ってください。
+  - type: textarea
+    id: situation
+    attributes:
+      label: どんな場面で困っていますか？
+      placeholder: 例）スマホで旅先の候補を探すとき、よく使うタグを毎回探しています。
+    validations:
+      required: true
+  - type: textarea
+    id: request
+    attributes:
+      label: どうなると使いやすいですか？
+      placeholder: 例）「旅」や「行きたい」をタグ一覧の先頭に固定したいです。
+    validations:
+      required: true

@@ -62,7 +62,7 @@ await mkdir(new URL('assets/', out), { recursive: true });
 await mkdir(new URL('icons/', out), { recursive: true });
 // 紹介と使い方は静的ページ。アプリの起動時には画像を読み込まない。
 for (const [dir, images] of Object.entries({
-  'about/': ['preview.png'],
+  'about/': ['preview.png', 'gallery.png'],
   'guide/': ['save.png', 'search.png', 'sync.png'],
 })) {
   await mkdir(new URL(dir, out), { recursive: true });

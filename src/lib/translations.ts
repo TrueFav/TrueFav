@@ -1061,11 +1061,18 @@ export const translations: Readonly<Record<string, readonly [string, string, str
     '你的收藏会保存在此浏览器中。',
     '你的收藏會儲存在此瀏覽器中。',
   ],
-  'On your phone, you can also save links from the share menu.': [
-    '휴대폰에서는 공유 메뉴로 링크를 저장할 수도 있습니다.',
-    '在手机上，你还可以通过分享菜单保存链接。',
-    '在手機上，你也可以透過分享選單儲存連結。',
+  'Choose TrueFav from your phone’s share menu or copy and paste a link.': [
+    '휴대폰의 공유 메뉴에서 TrueFav를 선택하거나 링크를 복사하여 붙여넣으세요.',
+    '在手机的分享菜单中选择 TrueFav，或复制并粘贴链接。',
+    '在手機的分享選單中選擇 TrueFav，或複製並貼上連結。',
   ],
+  'Already using TrueFav?': ['이미 TrueFav를 사용하고 계신가요?', '已在使用 TrueFav？', '已在使用 TrueFav？'],
+  'The web app and extension store cards separately. Connect to the same cloud storage or import a JSONL backup from your other library.':
+    [
+      '웹 앱과 확장 프로그램은 카드를 따로 저장합니다. 같은 클라우드 저장소에 연결하거나 기존 라이브러리의 JSONL 백업을 가져오세요.',
+      '网页版和扩展程序分别保存卡片。请连接到同一个云存储空间，或导入从原收藏库导出的 JSONL 备份。',
+      '網頁版和擴充功能分別儲存卡片。請連接到相同的雲端儲存空間，或匯入從原收藏庫匯出的 JSONL 備份。',
+    ],
   'You can also right-click a page and choose “Save this page to TrueFav”.': [
     '페이지를 마우스 오른쪽 버튼으로 클릭한 다음 ‘이 페이지를 TrueFav에 저장’을 선택해도 됩니다.',
     '也可以右键点击页面，选择「将此页保存到 TrueFav」。',
@@ -1462,6 +1469,40 @@ export const translations: Readonly<Record<string, readonly [string, string, str
   ],
   'Save post URLs manually.': ['게시물 URL을 직접 저장합니다.', '手动保存帖子网址。', '手動儲存貼文網址。'],
   'Save links from your phone': ['휴대폰에서 링크 저장하기', '从手机保存链接', '從手機儲存連結'],
+  'Paste a URL or text containing one link.': [
+    'URL이나 링크 하나가 포함된 글을 붙여넣으세요.',
+    '可粘贴网址或包含一个链接的文字。',
+    '可貼上網址或包含一個連結的文字。',
+  ],
+  'Shortcut URL for shared text': [
+    '텍스트 공유용 단축어 URL',
+    '接收分享文字的快捷指令网址',
+    '接收分享文字的捷徑網址',
+  ],
+  'Copy URL for shared text': ['텍스트 공유용 URL 복사', '复制分享文字用的网址', '複製分享文字用的網址'],
+  'Include text with a shared link': ['링크와 글 함께 받기', '同时接收链接和文字', '同時接收連結和文字'],
+  'In step 2, skip Get URLs from Input and pass the full text with one link to URL Encode. In step 3, use the URL below.':
+    [
+      '2단계에서 ‘입력에서 URL 가져오기’를 건너뛰고 링크 하나가 포함된 글 전체를 ‘URL 인코딩’에 전달합니다. 3단계에서는 아래 URL을 사용하세요.',
+      '第 2 步中跳过「从输入中获取 URL」，将包含一个链接的完整文字传给「URL 编码」。第 3 步中使用下方网址。',
+      '在第 2 步略過「從輸入中取得 URL」，將包含一個連結的完整文字傳給「URL 編碼」。在第 3 步使用下方網址。',
+    ],
+  'If the app only sends a link, no text is included. You can remove unwanted text before saving.': [
+    '앱에서 링크만 보내면 글은 포함되지 않습니다. 저장 전에 불필요한 글을 지울 수 있습니다.',
+    '如果应用只发送链接，则不会包含文字。保存前可删除不需要的文字。',
+    '如果應用程式只傳送連結，就不會包含文字。儲存前可刪除不需要的文字。',
+  ],
+  'Author, images, date and more': ['작성자, 이미지, 날짜 등', '作者、图片、日期等', '作者、圖片、日期等'],
+  'Kept your text and pasted only the URL.': [
+    '입력한 글은 그대로 두고 URL만 붙여넣었습니다.',
+    '已保留输入的文字，只粘贴了网址。',
+    '已保留輸入的文字，只貼上了網址。',
+  ],
+  'Separated the link and text. Check both before saving.': [
+    '링크와 글을 분리했습니다. 저장하기 전에 둘 다 확인하세요.',
+    '已将链接和文字分开，请在保存前确认。',
+    '已將連結和文字分開，請在儲存前確認。',
+  ],
   'Check the shared URL, add a note if you like and tap Save. You can also paste a link in Add URL.': [
     '공유한 URL을 확인하고 필요하면 메모를 적은 뒤 저장하세요. URL 추가에 붙여넣어도 됩니다.',
     '检查分享的网址，可选填笔记，然后点「保存」。也可在「添加网址」中粘贴链接。',
