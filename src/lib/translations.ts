@@ -36,10 +36,10 @@ export const translations: Readonly<Record<string, readonly [string, string, str
   'Search catalog': ['색인 목차', '索引目录', '索引目錄'],
   '{0} ({1} files)': ['{0} (파일 {1}개)', '{0}（{1} 个文件）', '{0}（{1} 個檔案）'],
   'Card details': ['카드 상세 정보', '卡片详情', '卡片詳細資料'],
-  'Split search data into files (beta)': [
-    '검색 데이터를 여러 파일에 나눠 저장(베타)',
-    '分文件存储搜索数据（测试版）',
-    '分檔儲存搜尋資料（測試版）',
+  'Split search data into files': [
+    '검색 데이터를 여러 파일에 나눠 저장',
+    '分文件存储搜索数据',
+    '分檔儲存搜尋資料',
   ],
   'Include full notes in details': [
     '상세 정보에 메모 전문 포함',
@@ -496,6 +496,12 @@ export const translations: Readonly<Record<string, readonly [string, string, str
     '无法验证 MCP 连接，请检查设置和网络。',
     '無法驗證 MCP 連線，請檢查設定和網路。',
   ],
+  'There isn’t enough space in Dropbox. Check your available storage, free up space, then select Update now.':
+    [
+      'Dropbox의 여유 공간이 부족합니다. 남은 용량을 확인하고 공간을 확보한 다음 ‘지금 업데이트’를 누르세요.',
+      'Dropbox 可用空间不足。请检查剩余容量，腾出空间后选择“立即更新”。',
+      'Dropbox 可用空間不足。請檢查剩餘容量，騰出空間後選取「立即更新」。',
+    ],
   'Cloud MCP sharing could not update. Older content may still be available. Check AI settings.': [
     '클라우드 MCP 공유를 업데이트할 수 없습니다. 이전 내용이 남아 있을 수 있습니다. AI 연동을 확인하세요.',
     '云端 MCP 共享更新失败，旧内容可能仍可访问。请查看 AI 连接。',

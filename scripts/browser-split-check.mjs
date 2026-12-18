@@ -65,6 +65,15 @@ async function installPublisher(context, errors) {
         return reply({ token });
       }
       assert.equal(auth, 'Bearer ' + token);
+      if (action === 'suspend') {
+        upload = undefined;
+        return reply({ ok: true });
+      }
+      if (mock.failure?.action === action) {
+        const { status } = mock.failure;
+        mock.failure.count++;
+        return reply({ error: 'private-test-error' }, status);
+      }
       if (action === 'pending')
         return reply({ rows: mock.pending.filter((row) => !body.id || row.requestId === body.id) });
       if (action === 'remove') {
@@ -219,7 +228,7 @@ async function check(browser, width, large = false, paged = false) {
     await option('dropbox').waitFor();
     await option('code').fill(mock.code);
     await option('next').click();
-    await option('split').waitFor();
+    await box.getByRole('checkbox', { name: '検索用データを分割保存', exact: true }).waitFor();
     assert.equal(await option('split').isChecked(), false);
     assert.ok(await option('full-memos').isDisabled());
     await option('split').check();
@@ -237,9 +246,34 @@ async function check(browser, width, large = false, paged = false) {
       await option('usage').filter({ hasText: '索引の目次' }).waitFor();
       assert.deepEqual(mock.calls, []);
       await fit();
-      await press('共有を開始');
+      // 初回の目次と更新時の分割ファイルのどちらでも、容量不足は通信エラーと区別する。
+      const status = box.locator(':scope > [role="status"]');
+      for (const [action, code, button] of [
+        ['split-start', 507, '共有を開始'],
+        ['split-start', 503, '今すぐ更新'],
+        ['split-part/8', 507, '今すぐ更新'],
+      ]) {
+        // 一覧を開いたときの自動更新が重なっても、復旧を指定するまで同じ障害を返す。
+        const previous = mock.calls.length;
+        mock.failure = { action, status: code, count: 0 };
+        await press(button);
+        const expected =
+          code === 507
+            ? /Dropboxの空き容量が不足しています.*今すぐ更新/
+            : /MCPサーバーとの接続を確認できません/;
+        await status.filter({ hasText: expected }).waitFor();
+        assert.doesNotMatch(await status.innerText(), /private-test-error/);
+        assert.ok(mock.failure.count > 0);
+        assert.ok(mock.calls.slice(previous).includes('suspend'));
+        assert.equal(mock.published.length, 0);
+        await fit();
+      }
+      mock.failure = undefined;
+      await press('今すぐ更新');
       await stats.getByText('索引の目次', { exact: true }).waitFor();
       await stats.getByText('121 / 121', { exact: true }).waitFor();
+      assert.equal(mock.calls.filter((action) => action === 'pair').length, 1);
+      assert.doesNotMatch(await status.innerText(), /Dropboxの空き容量/);
       assert.equal(mock.published[0].index.version, 3);
       assert.deepEqual(
         mock.published[0].index.pages.map((page) => page.count),

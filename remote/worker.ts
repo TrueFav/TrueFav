@@ -1,5 +1,6 @@
 import { OAuthProvider } from '@cloudflare/workers-oauth-provider';
 import type { ExecutionContext, ScheduledController } from '@cloudflare/workers-types';
+import { CloudStorageFull } from './cloud';
 import {
   callback,
   cloud,
@@ -180,7 +181,14 @@ export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext) {
     const url = new URL(request.url);
     const res = await dispatch(request, env, ctx).catch((error: unknown) => {
-      const status = error instanceof Fault ? error.status : error instanceof SyntaxError ? 400 : 503;
+      const status =
+        error instanceof Fault
+          ? error.status
+          : error instanceof SyntaxError
+            ? 400
+            : error instanceof CloudStorageFull && url.pathname.startsWith('/publisher/')
+              ? 507
+              : 503;
       if (/^\/(connect|callback)\//.test(url.pathname))
         return html(
           '<h1>クラウドに接続できませんでした</h1><p>サーバーの設定と認証の有効期限を確認し、TrueFavから接続し直してください。</p>',

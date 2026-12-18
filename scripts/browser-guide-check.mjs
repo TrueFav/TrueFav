@@ -73,6 +73,7 @@ async function checkGuide(page, width) {
   const cloud = await page.locator('#cloud-mcp').innerText();
   assert.match(cloud, /一時的に読み取り.*カードやメモの内容は公式サーバーに保存しません.*認証情報.*保管/);
   assert.match(cloud, /検索結果はAIの会話履歴に残る/);
+  assert.equal(await page.locator('#split > summary').innerText(), '検索用データを分割保存する');
   assert.match(await page.locator('#mcp').innerText(), /公式サーバーを経由しません.*外部のAIサービス/);
   for (const size of width === 390 ? [390, 320] : [1280, 768, 1024, 1440]) {
     await page.setViewportSize(viewport(size));

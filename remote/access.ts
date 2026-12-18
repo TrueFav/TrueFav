@@ -252,8 +252,11 @@ async function unchangedParts(store: CloudStore, row: Connection, candidates: nu
     const file = files.get(part);
     if (!file) continue;
     requireValid(file.owner === refs[part], 409);
-    if (file.revision && (await fileStamp(file.owner, file.revision)) === checks[part].stamp)
-      unchanged.push(part);
+    // Drive がチェックサムを返さない場合のみ、IDを照合したファイルを1件ずつ読み直す。
+    let revision = file.revision;
+    if (!revision && row.provider === 'google')
+      revision = 'sha256:' + (await splitDigest(await store.readPart(part, file.owner)));
+    if (revision && (await fileStamp(file.owner, revision)) === checks[part].stamp) unchanged.push(part);
   }
   return unchanged;
 }

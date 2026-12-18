@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import test, { type TestContext } from 'node:test';
 import { authorizeUrl, exchangeCode, openCloud, type Provider } from '../remote/cloud';
 import { dropboxFixture } from '../remote/test/dropbox-fixture';
@@ -32,11 +33,20 @@ function intercept(t: TestContext, handle: (req: Request) => Promise<Response>) 
 }
 
 function driveFixture() {
+  const checksum = (text: string) => createHash('sha256').update(text).digest('hex');
   const files = new Map<string, { metadata: Record<string, any>; data: string }>();
   function add(metadata: Record<string, any>, data: string) {
     const id = crypto.randomUUID();
     const item = {
-      metadata: { ...metadata, id, version: '1', trashed: false, ownedByMe: true, shared: false },
+      metadata: {
+        ...metadata,
+        id,
+        version: '1',
+        trashed: false,
+        ownedByMe: true,
+        shared: false,
+        ...(data && { sha256Checksum: checksum(data) }),
+      },
       data,
     };
     files.set(id, item);
@@ -101,6 +111,7 @@ function driveFixture() {
     if (searchParams.get('uploadType') === 'media') {
       assert.equal(req.headers.get('content-type'), item.metadata.mimeType);
       item.data = await req.text();
+      item.metadata.sha256Checksum = checksum(item.data);
       item.metadata.version = String(Number(item.metadata.version) + 1);
     } else {
       assert.deepEqual(await req.json(), { trashed: true });
@@ -235,9 +246,9 @@ for (const provider of ['google', 'dropbox'] as const) {
     assert.equal(calls.length - start, 2);
     const file = [...fixture.files.values()].find((f) => f.metadata.name === 'detail-3.json')!;
     if (provider === 'google') {
-      assert.match(calls.at(-1)!, /version/);
+      assert.match(calls.at(-1)!, /sha256Checksum/);
       const metadata = file.metadata as Record<string, unknown>;
-      delete metadata.version;
+      delete metadata.sha256Checksum;
       assert.equal((await store.inspectParts(numbers)).get(3)?.revision, undefined);
       metadata.shared = true;
     } else file.metadata.sharing_info = {};
@@ -333,6 +344,39 @@ for (const provider of ['google', 'dropbox'] as const) {
   });
 }
 
+test('Drive の分割ファイルは版番号だけの変化を許し、本文の変化と不正なチェックサムを検出する', async (t) => {
+  const { handle, files } = driveFixture();
+  intercept(t, async (request) => {
+    const response = await handle(request);
+    if (!request.url.includes('uploadType=multipart')) return response;
+    const data = await response.json();
+    // 作成応答ではまだチェックサムがなく、一覧からは取得できる。
+    delete data.sha256Checksum;
+    return Response.json(data);
+  });
+  const store = await openCloud('google', config, 'cloud-refresh', crypto.randomUUID());
+  const initial = await store.writePart(8, '本文');
+  const file = [...files.values()].find((f) => f.metadata.name === 'index-0.json')!;
+  const inspect = async () => (await store.inspectParts([8])).get(8);
+  file.metadata.version = '29';
+  assert.deepEqual(await inspect(), initial);
+  file.metadata.sha256Checksum = createHash('sha256').update('変更後').digest('hex');
+  assert.notEqual((await inspect())?.revision, initial.revision);
+  file.metadata.sha256Checksum = 'invalid';
+  await assert.rejects(inspect);
+});
+
+test('Drive の書き込み応答が送信本文と異なる場合は分割ファイルを採用しない', async (t) => {
+  const { handle } = driveFixture();
+  intercept(t, async (request) => {
+    const response = await handle(request);
+    if (!request.url.includes('uploadType=multipart')) return response;
+    return Response.json({ ...(await response.json()), sha256Checksum: '0'.repeat(64) });
+  });
+  const store = await openCloud('google', config, 'cloud-refresh', crypto.randomUUID());
+  await assert.rejects(store.writePart(0, '本文'));
+});
+
 test('Drive は旧形式の JSON も同じ ID のまま更新し、他の MIME 型は拒否する', async (t) => {
   const { handle, files } = driveFixture();
   intercept(t, handle);
@@ -425,6 +469,97 @@ test('Drive は共有された親や重複ファイルを信用せず、変更�
   await assert.rejects(store.clear());
   assert.equal(snapshot.data, 'original');
   assert.equal(snapshot.metadata.trashed, false);
+});
+
+function dropboxConflict(kind = 'file', shape = 'direct') {
+  const reason = { '.tag': 'conflict', conflict: { '.tag': kind } };
+  const fields = shape === 'direct' ? { reason } : { path: shape === 'nested' ? { reason } : reason };
+  return Response.json({ error: { '.tag': 'path', ...fields } }, { status: 409 });
+}
+
+test('Dropbox のファイル競合は同じ版の同じ内容だけを再送せずに受け入れる', async (t) => {
+  const { files, handle } = dropboxFixture();
+  const ns = crypto.randomUUID();
+  const path = '/truefav-mcp-' + ns + '/snapshot.json';
+  const attempts: string[] = [];
+  let reads = 0;
+  intercept(t, async (req) => {
+    if (req.url.endsWith('/download')) reads++;
+    if (!req.url.endsWith('/upload') || !files.has(path)) return handle(req);
+    const args = JSON.parse(req.headers.get('Dropbox-API-Arg')!);
+    attempts.push(args.path);
+    const { rev } = files.get(path)!.metadata;
+    assert.deepEqual(args.mode, { '.tag': 'update', update: rev });
+    assert.equal(args.strict_conflict, true);
+    assert.equal(args.autorename, false);
+    assert.equal(args.path, path);
+    return dropboxConflict('file', attempts.length === 1 ? 'nested' : 'direct');
+  });
+  const store = await openCloud('dropbox', config, 'cloud-refresh', ns);
+  const owner = await store.write('元の内容', '');
+  const { rev } = files.get(path)!.metadata;
+  assert.equal(await store.write('元の内容', owner), owner);
+  assert.deepEqual(attempts, [path]);
+  assert.equal(reads, 1);
+  assert.equal(files.get(path)!.metadata.rev, rev);
+  await assert.rejects(store.write('新しい内容', owner));
+  assert.deepEqual(attempts, [path, path]);
+  assert.equal(reads, 2);
+  assert.equal(files.get(path)!.metadata.rev, rev);
+  assert.equal(files.get(path)!.data, '元の内容');
+});
+
+test('Dropbox は別の競合・容量不足・版や所有ファイルの変更を拒否し、再試行しない', async (t) => {
+  const { files, handle } = dropboxFixture();
+  const ns = crypto.randomUUID();
+  const root = '/truefav-mcp-' + ns;
+  const path = root + '/index-0.json';
+  let scenario = '';
+  let reads = 0;
+  const attempts: string[] = [];
+  intercept(t, async (req) => {
+    if (req.url.endsWith('/download')) reads++;
+    if (!req.url.endsWith('/upload') || !scenario) return handle(req);
+    const args = JSON.parse(req.headers.get('Dropbox-API-Arg')!);
+    attempts.push(args.path);
+    const file = files.get(path)!.metadata;
+    if (scenario === 'folder' || scenario === 'file_ancestor') return dropboxConflict(scenario);
+    if (scenario === 'insufficient_space' || scenario === 'no_write_permission')
+      return Response.json(
+        { error: { '.tag': 'path', path: { reason: { '.tag': scenario } } } },
+        { status: 409 },
+      );
+    if (scenario === 'server') return new Response(null, { status: 503 });
+    if (scenario === 'rev') file.rev = 'ffff';
+    if (scenario === 'id') file.id = 'id:other';
+    if (scenario === 'shared') file.sharing_info = {};
+    if (scenario === 'parent') files.get(root)!.metadata.sharing_info = {};
+    return dropboxConflict('file', 'path');
+  });
+  const store = await openCloud('dropbox', config, 'cloud-refresh', ns);
+  const { owner } = await store.writePart(8, '元の索引');
+  const original = { ...files.get(path)!.metadata };
+  for (scenario of [
+    'folder',
+    'file_ancestor',
+    'insufficient_space',
+    'no_write_permission',
+    'server',
+    'rev',
+    'id',
+    'shared',
+    'parent',
+    'again',
+  ]) {
+    attempts.length = 0;
+    reads = 0;
+    await assert.rejects(store.writePart(8, '差分', owner));
+    assert.deepEqual(attempts, [path], scenario);
+    assert.equal(reads, scenario === 'again' ? 1 : 0, scenario);
+    assert.equal(files.get(path)!.data, '元の索引');
+    files.get(path)!.metadata = { ...original };
+    delete files.get(root)!.metadata.sharing_info;
+  }
 });
 
 test('Dropbox は共有フォルダーへの書き込みと同名フォルダーの削除を拒否する', async (t) => {

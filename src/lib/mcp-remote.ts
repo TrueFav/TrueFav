@@ -129,6 +129,9 @@ async function send(
     },
     body,
   });
+  // 共有データの保存先が容量不足の場合だけ、接続の失敗と区別する。
+  if (response.status === 507 && (action === 'publish' || action.startsWith('split-')))
+    throw new DropboxStorageFull();
   if (!response.ok) throw new Error('MCP connection failed');
   return (await response.json()) as Record<string, unknown>;
 }
@@ -272,6 +275,7 @@ async function publish(entry: RemotePublisher, force: boolean, prepared?: Prepar
 
 export class UnsupportedSharingPeriod extends Error {}
 export class UnsupportedSplit extends Error {}
+export class DropboxStorageFull extends Error {}
 
 export function pairRemote(
   server: string,

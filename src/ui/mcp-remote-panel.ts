@@ -14,6 +14,7 @@ import {
   inviteRemote,
   pairRemote,
   inspectRemote,
+  DropboxStorageFull,
   UnsupportedSharingPeriod,
   UnsupportedSplit,
   detailUsage,
@@ -30,6 +31,11 @@ const officialServer = 'https://truefav-mcp.truefav.workers.dev';
 const storeOrigin = 'chrome-extension://fccbmenenimjnpoimmbdpjmdbelmikeo';
 const siteOrigin = 'https://truefav.github.io';
 const hint = (message: string) => el('p', 'field-hint', message);
+const dropboxFullMessage = () =>
+  uiText(
+    'Dropboxの空き容量が不足しています。空き容量を確認し、必要な容量を確保してから「今すぐ更新」を押してください。',
+    'There isn’t enough space in Dropbox. Check your available storage, free up space, then select Update now.',
+  );
 const interval = (days: ShareDays = 7) =>
   uiText(
     '一覧を開いたときと変更時に更新を確認します。AIが検索できるのは最終更新から{0}日間です。AI側で再認証が必要になる場合があります。',
@@ -168,7 +174,7 @@ const catalogLabel = () => uiText('索引の目次', 'Search catalog');
 const indexSize = (bytes: number, pages?: number) =>
   !pages ? capacity(bytes) : uiText('{0}（{1}ファイル）', '{0} ({1} files)', capacity(bytes), pages);
 const detailLabel = () => uiText('詳細データ', 'Card details');
-const splitLabel = () => uiText('検索用データを分割保存（試験機能）', 'Split search data into files (beta)');
+const splitLabel = () => uiText('検索用データを分割保存', 'Split search data into files');
 const fullMemoLabel = () => uiText('メモ全文を詳細に含める', 'Include full notes in details');
 const articleLabel = () =>
   uiText('取得済みの記事本文を詳細に含める', 'Include captured article text in details');
@@ -372,6 +378,10 @@ export function remoteControls(panel: HTMLElement, enabled: boolean) {
         const entry = await remoteState().catch(() => undefined);
         updateStats(entry);
         if (entry) connected(entry);
+        if (error instanceof DropboxStorageFull) {
+          tell(dropboxFullMessage(), true);
+          return;
+        }
         tell(
           error instanceof UnsupportedSplit
             ? uiText(

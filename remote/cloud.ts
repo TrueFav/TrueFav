@@ -2,6 +2,7 @@ import { MAX_REQUEST_BYTES, parseMcpRequest, type McpRequest } from '../src/lib/
 import { checkSharingSize, maxParts, splitDigest } from '../src/lib/mcp-split';
 
 export type Provider = 'google' | 'dropbox';
+export class CloudStorageFull extends Error {}
 export type CloudConfig = { clientId: string; clientSecret: string; redirectUri: string };
 type PartFile = { owner: string; revision?: string };
 export type CloudStore = {
@@ -160,7 +161,7 @@ function driveStorage(authorization: string, folderName: string): Directory {
   const folderType = 'application/vnd.google-apps.folder';
   const dataType = 'application/json';
   const legacyType = 'application/octet-stream';
-  const fields = 'id,name,mimeType,ownedByMe,shared,trashed,appProperties,parents,version';
+  const fields = 'id,name,mimeType,ownedByMe,shared,trashed,appProperties,parents,sha256Checksum';
   const headers = { authorization, 'Content-Type': 'application/json' };
   const appProperties = { truefavMcp: folderName };
 
@@ -182,7 +183,10 @@ function driveStorage(authorization: string, folderName: string): Directory {
         file.parents.length === 1 &&
         (parent === 'root' || file.parents[0] === parent),
     );
-    const rev = typeof file.version === 'string' && /^\d+$/.test(file.version) ? file.version : undefined;
+    // Drive の version は本文が同じでも増える。内容の照合にはファイルの SHA-256 を使う。
+    const checksum = file.sha256Checksum;
+    check(checksum === undefined || (typeof checksum === 'string' && /^[a-f0-9]{64}$/i.test(checksum)));
+    const rev = checksum ? 'sha256:' + checksum.toLowerCase() : undefined;
     return { id: file.id, name: file.name, parent, mimeType: file.mimeType, rev };
   }
 
@@ -391,17 +395,30 @@ function dropboxStorage(authorization: string, folderName: string): Directory {
         strict_conflict: true,
         mute: true,
       };
-      const item = await json(
-        await send(content + 'upload', {
-          method: 'POST',
-          headers: {
-            authorization,
-            'Dropbox-API-Arg': JSON.stringify(args),
-            'Content-Type': 'application/octet-stream',
-          },
-          body: text,
-        }),
-      );
+      const response = await send(content + 'upload', {
+        method: 'POST',
+        headers: {
+          authorization,
+          'Dropbox-API-Arg': JSON.stringify(args),
+          'Content-Type': 'application/octet-stream',
+        },
+        body: text,
+      });
+      if (response.status === 409) {
+        // 409 には容量不足も含まれる。Dropbox の応答本文は利用者やログに返さない。
+        const { error } = decode(await readText(new Response(response.body), 16384));
+        const reason = error?.reason ?? error?.path?.reason ?? error?.path;
+        check(error?.['.tag'] === 'path');
+        if (reason?.['.tag'] === 'insufficient_space') throw new CloudStorageFull();
+
+        // 厳密な競合判定では同一内容の再送も失敗し得る。別の版を上書きしない。
+        check(existing && reason?.['.tag'] === 'conflict' && reason.conflict?.['.tag'] === 'file');
+        const current = only(await this.list(name));
+        check(current && current.id === existing.id && current.rev === existing.rev);
+        check((await this.read(current, maxBytes)) === text);
+        return current;
+      }
+      const item = await json(response);
       const result = verify(item, name);
       if (existing) check(result.id === existing.id);
       return result;
@@ -503,6 +520,12 @@ export async function openCloud(
       checkSharingSize(text);
       const name = partName(part);
       const file = await directory.save(name, text, await owned(name, owner ?? ''));
+      // 作成応答でチェックサムが省略されても、後の一覧と同じ形式で照合できるようにする。
+      if (provider === 'google') {
+        const expected = 'sha256:' + (await splitDigest(text));
+        check(!file.rev || file.rev === expected);
+        file.rev = expected;
+      }
       return partFile(file);
     },
     // 内容を取得せずに同名の別ID・改版を検出する。

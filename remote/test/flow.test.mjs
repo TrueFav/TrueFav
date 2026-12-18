@@ -447,6 +447,27 @@ test('異常な詳細、索引の改変、古い送信、休止中の送信は�
   assert.deepEqual(files.map((f) => f.data).sort(), ['user data', 'user index']);
 });
 
+test('Dropbox の容量不足は新規と更新の両方で507になり、共有を再開できる', async (t) => {
+  const { cloud, start, beginReuse, sendPart, query, fullUpload } = await splitSetup(t);
+  const upload = await start();
+  const original = cloud.handle;
+  cloud.handle = async (request) => {
+    if (!request.url.endsWith('/files/upload')) return original(request);
+    return Response.json(
+      { error: { '.tag': 'path', reason: { '.tag': 'insufficient_space' }, upload_session_id: 'private' } },
+      { status: 409 },
+    );
+  };
+  for (const response of [await sendPart(upload, 0), await beginReuse()]) {
+    assert.equal(response.status, 507);
+    assert.deepEqual(await response.json(), { error: 'Request unavailable' });
+  }
+  assert.equal((await query()).status, 409);
+  cloud.handle = original;
+  await fullUpload();
+  assert.equal((await query()).status, 200);
+});
+
 test('初回の分割ファイル作成後に応答を失ったら、解除時に未確認のファイルを残して知らせる', async (t) => {
   const { cloud, publish, token, start, sendPart, query } = await splitSetup(t);
   const upload = await start();
