@@ -1,6 +1,13 @@
+import { launcherTranslations } from './launcher-translations';
+import { socialStartTranslations } from './social-start-translations';
+import { storageSizeTranslations } from './storage-size-translations';
+
 // 英語の画面文言をキーに、韓国語、簡体字、繁体字の順に訳文を並べる。
 // 利用者が保存したタイトル、メモ、タグは翻訳しない。
 export const translations: Readonly<Record<string, readonly [string, string, string]>> = {
+  ...launcherTranslations,
+  ...socialStartTranslations,
+  ...storageSizeTranslations,
   'Get Save to TrueFav': ['‘TrueFav에 저장’ 추가', '添加“保存到 TrueFav”', '加入「儲存到 TrueFav」'],
   'Build the shortcut manually': ['단축어 직접 만들기', '手动创建快捷指令', '手動建立捷徑'],
   'Review the shortcut in iCloud and add it. Use it from the share sheet to review a link in the official web app.':
@@ -1573,6 +1580,106 @@ export const translations: Readonly<Record<string, readonly [string, string, str
   ],
   'Already using TrueFav?': ['이미 TrueFav를 사용하고 계신가요?', '已在使用 TrueFav？', '已在使用 TrueFav？'],
   'Transfer from the web app': ['웹 앱에서 가져오기', '从网页版迁移', '從網頁版移轉'],
+  'Free up web app storage': ['웹 앱 저장 공간 확보', '释放网页版存储空间', '釋放網頁版儲存空間'],
+  'The web app still has a copy. Compare the two libraries before removing the web copy on this PC.': [
+    '웹 앱에도 카드가 남아 있습니다. 두 라이브러리를 대조한 뒤 이 PC의 웹 앱에서만 카드를 삭제할 수 있습니다.',
+    '网页版中仍有卡片副本。核对两个收藏库后，您可以只删除此电脑网页版中的副本。',
+    '網頁版仍保留卡片副本。比對兩邊的收藏庫後，您可以只移除這台電腦上網頁版的副本。',
+  ],
+  'Close other web app tabs, including sign-in pages for sync. TrueFav will check on this PC that every web app card is in the extension.':
+    [
+      '동기화 로그인 화면을 포함한 다른 웹 앱 탭을 닫아 주세요. 웹 앱의 모든 카드가 확장 프로그램에도 있는지 이 PC에서 확인합니다.',
+      '请关闭网页版的其他标签页，包括同步登录页面。TrueFav 会在此电脑上检查网页版的每张卡片是否都已保存在扩展程序中。',
+      '請關閉網頁版的其他分頁，包括同步登入頁面。TrueFav 會在這台電腦上檢查網頁版的每張卡片是否都已儲存在擴充功能中。',
+    ],
+  'Comparing does not delete anything. Using the regular trash also syncs deletions.': [
+    '대조만으로는 아무것도 삭제되지 않습니다. 평소처럼 휴지통으로 옮기면 삭제도 동기화됩니다.',
+    '核对不会删除任何内容。按常规方式将卡片移到回收站时，删除操作也会同步。',
+    '比對不會刪除任何內容。照平常的方式將卡片移到資源回收筒時，刪除操作也會同步。',
+  ],
+  Compare: ['대조하기', '核对', '比對'],
+  'Comparing cards, including notes, tags, attached images and article text…': [
+    '메모, 태그, 첨부 이미지, 글 본문을 포함한 카드를 대조하는 중…',
+    '正在核对卡片，包括笔记、标签、附图和文章正文…',
+    '正在比對卡片，包括筆記、標籤、附圖和文章正文…',
+  ],
+  'Matched {0} cards and {1} articles in the extension. About {2} of data will be removed.': [
+    '카드 {0}개와 글 본문 {1}건이 확장 프로그램의 내용과 일치합니다. 약 {2}의 데이터가 삭제됩니다.',
+    '已确认 {0} 张卡片和 {1} 篇文章正文与扩展程序中的内容一致。将删除约 {2} 的数据。',
+    '已確認 {0} 張卡片和 {1} 篇文章正文與擴充功能中的內容相符。將移除約 {2} 的資料。',
+  ],
+  'Sync will stop in this browser’s web app and the matched cards will be removed there. The extension, cloud, phone, original files and automatic backups are unchanged.':
+    [
+      '이 브라우저의 웹 앱에서 동기화를 중지하고 내용이 일치하는 카드를 삭제합니다. 확장 프로그램, 클라우드, 스마트폰의 데이터와 원본 파일, 자동 백업은 그대로 유지됩니다.',
+      '此浏览器中的网页版将停止同步，并从网页版删除核对一致的卡片。扩展程序、云端和手机上的数据以及原文件和自动备份均保持不变。',
+      '這個瀏覽器中的網頁版會停止同步，並從網頁版移除比對相符的卡片。擴充功能、雲端和手機上的資料，以及原始檔案和自動備份都會保留。',
+    ],
+  'This also clears the web app’s undo history for AI changes. Removal cannot be undone. TrueFav will open the extension by default.':
+    [
+      '웹 앱에서 AI 변경 사항을 되돌리기 위한 기록도 삭제됩니다. 이 작업은 되돌릴 수 없습니다. 다음부터는 TrueFav가 기본적으로 확장 프로그램을 엽니다.',
+      '网页版中用于撤销 AI 更改的历史记录也会清除。此操作无法撤销。今后 TrueFav 将默认打开扩展程序。',
+      '網頁版中用來復原 AI 變更的歷史記錄也會清除。這項操作無法復原。之後 TrueFav 會預設開啟擴充功能。',
+    ],
+  'Remove from the web app on this PC': [
+    '이 PC의 웹 앱에서 삭제',
+    '从此电脑的网页版中删除',
+    '從這台電腦的網頁版移除',
+  ],
+  'Cards were removed from the web app on this PC. TrueFav will open the extension by default.': [
+    '이 PC의 웹 앱에서 카드를 삭제했습니다. 다음부터는 TrueFav가 기본적으로 확장 프로그램을 엽니다.',
+    '已从此电脑的网页版中删除卡片。今后 TrueFav 将默认打开扩展程序。',
+    '已從這台電腦的網頁版移除卡片。之後 TrueFav 會預設開啟擴充功能。',
+  ],
+  'Return to the extension': ['확장 프로그램으로 돌아가기', '返回扩展程序', '返回擴充功能'],
+  'Close the other TrueFav web app tabs in this browser and try again.': [
+    '이 브라우저에서 다른 TrueFav 웹 앱 탭을 닫고 다시 시도하세요.',
+    '请关闭此浏览器中其他打开 TrueFav 网页版的标签页，然后重试。',
+    '請關閉這個瀏覽器中其他開啟 TrueFav 網頁版的分頁，再試一次。',
+  ],
+  'The web app has unsent changes or sync could not be verified. Finish syncing both libraries and try again.':
+    [
+      '웹 앱에 전송하지 않은 변경 사항이 있거나 동기화 상태를 확인할 수 없습니다. 두 라이브러리의 동기화를 마친 뒤 다시 시도하세요.',
+      '网页版有尚未发送的更改，或无法确认同步状态。请等两个收藏库都完成同步后再试。',
+      '網頁版有尚未傳送的變更，或無法確認同步狀態。請等兩邊的收藏庫都完成同步後再試一次。',
+    ],
+  'The web app has links to local files. Removal was stopped to preserve access to those files.': [
+    '웹 앱에 이 PC의 파일이 연결되어 있습니다. 해당 파일에 계속 접근할 수 있도록 삭제를 중단했습니다.',
+    '网页版关联了此电脑上的文件。为保留对这些文件的访问权限，已停止删除。',
+    '網頁版已連結這台電腦上的檔案。為了保留這些檔案的存取權限，已停止移除。',
+  ],
+  'AI sharing is configured in the web app. Removal is unavailable while it can update shared data or receive requests.':
+    [
+      '웹 앱에 AI 공유가 설정되어 있습니다. 웹 앱에서 공유 데이터를 업데이트하거나 요청을 받을 수 있는 동안에는 삭제할 수 없습니다.',
+      '网页版已设置 AI 共享。只要网页版仍可更新共享数据或接收请求，就无法删除。',
+      '網頁版已設定 AI 分享。只要網頁版仍可更新分享資料或接收要求，就無法移除。',
+    ],
+  'There are cards in the web app’s trash. Restore and transfer any you need. Changes to the trash also sync.':
+    [
+      '웹 앱의 휴지통에 카드가 있습니다. 필요한 카드를 복원한 뒤 확장 프로그램으로 가져오세요. 휴지통의 변경 사항도 동기화됩니다.',
+      '网页版的回收站中还有卡片。请还原需要的卡片并迁移到扩展程序。回收站中的更改也会同步。',
+      '網頁版的資源回收筒中還有卡片。請還原需要的卡片並移轉到擴充功能。資源回收筒中的變更也會同步。',
+    ],
+  'There are no cards to remove from the web app in this browser.': [
+    '이 브라우저의 웹 앱에는 삭제할 카드가 없습니다.',
+    '此浏览器的网页版中没有可删除的卡片。',
+    '這個瀏覽器的網頁版中沒有可移除的卡片。',
+  ],
+  'The web app changed after comparison. Start a new comparison.': [
+    '대조한 후 웹 앱의 내용이 변경되었습니다. 처음부터 다시 대조하세요.',
+    '核对后网页版的内容发生了变化。请重新核对。',
+    '比對後網頁版的內容有變動。請重新比對。',
+  ],
+  'Some cards or articles could not be matched in the extension. Check both libraries and finish syncing or transferring.':
+    [
+      '일부 카드나 글 본문이 확장 프로그램의 내용과 일치하는지 확인할 수 없습니다. 두 라이브러리를 확인한 뒤 동기화하거나 가져오기를 완료하세요.',
+      '部分卡片或文章正文无法在扩展程序中找到一致的内容。请检查两个收藏库，完成同步或迁移。',
+      '部分卡片或文章正文在擴充功能中找不到相符的內容。請檢查兩邊的收藏庫，完成同步或移轉。',
+    ],
+  'Could not verify that removal is safe. Keep both tabs open and try again.': [
+    '안전하게 삭제할 수 있는지 확인하지 못했습니다. 두 탭을 모두 열어 둔 채 다시 시도하세요.',
+    '无法确认是否可以安全删除。请保持两个标签页都打开，然后重试。',
+    '無法確認是否能安全移除。請保持兩個分頁都開啟，再試一次。',
+  ],
   'Open the web app in this Chrome profile to sync with the same storage or copy your cards once.': [
     '이 Chrome 프로필에서 웹 앱을 열고 같은 저장소와 동기화하거나 카드를 한 번만 복사할 수 있습니다.',
     '在当前 Chrome 个人资料中打开网页版，即可通过同一存储空间同步，也可以只复制一次卡片。',

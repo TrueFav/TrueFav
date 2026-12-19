@@ -1,0 +1,67 @@
+.storage-size {
+  margin-bottom: 20px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fcf8f1;
+  font-size: 13px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.size-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.size-heading h3 {
+  margin: 0;
+  font-size: 14px;
+}
+.size-report:not(:empty) {
+  margin-top: 10px;
+}
+.size-quota,
+.size-note {
+  margin: 0;
+  font-size: 12px;
+}
+.size-list {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0;
+}
+.size-list > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 3px 8px;
+  align-items: baseline;
+}
+.size-list dd {
+  margin: 0;
+  font-weight: 600;
+}
+.size-list small {
+  font-size: 12px;
+}
+.size-list progress {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: 5px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 4px;
+  appearance: none;
+  background: #eee3d5;
+}
+.size-list progress::-webkit-progress-bar {
+  background: #eee3d5;
+}
+.size-list progress::-webkit-progress-value {
+  background: #ad6446;
+}
+.size-list progress::-moz-progress-bar {
+  background: #ad6446;
+}

@@ -16,7 +16,7 @@ import {
   type InstanceNetwork,
   type SocialAction,
 } from '../lib/social';
-import { restoreSocialSites, setSocialSite } from '../lib/social-sites';
+import { restoreSocialSites, setSocialSite, socialStartKey } from '../lib/social-sites';
 import type { Settings } from '../lib/types';
 import { shortcutInstallUrl, shortcutPrefix } from '../lib/web-share';
 import { action, toast } from './dialogs';
@@ -322,6 +322,11 @@ export function webSharing(panel: HTMLElement) {
 }
 
 export function socialSettings(panel: HTMLElement) {
+  // 詳細設定へ進んだ後は、ほかのタブにある初回案内でも選択を上書きさせない。
+  if (!web && !isDemo)
+    void webext()
+      ?.storage?.local?.remove(socialStartKey)
+      .catch(() => {});
   const confirm = switchRow(
     uiText('保存前に内容を確認', 'Review before saving'),
     uiText(

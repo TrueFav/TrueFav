@@ -7,6 +7,7 @@ import { launchFixture } from './extension-fixture.mjs';
 const site = 'https://truefav.github.io';
 const legacy = process.argv[2] === 'legacy';
 const stress = process.argv[2] === 'stress';
+const cleanup = process.argv[2] === 'cleanup';
 const handoff = site + '/handoff.html';
 const id = 'fccbmenenimjnpoimmbdpjmdbelmikeo';
 const root = resolve(process.env.TRUEFAV_WEB_BUILD || 'web-dist');
@@ -34,8 +35,8 @@ async function saveNote(page, text, previous) {
 }
 
 // 一覧の描画を待たずに、承認前の書き込みや認証情報の混入も検出する。
-async function snapshot(page, seedDrive = false) {
-  return page.evaluate(async (seed) => {
+async function snapshot(page, options = {}) {
+  return page.evaluate(async ({ seedDrive, details }) => {
     const read = (request) =>
       new Promise((resolve, reject) => {
         request.onsuccess = () => resolve(request.result);
@@ -44,7 +45,7 @@ async function snapshot(page, seedDrive = false) {
     const db = await read(indexedDB.open('truefav'));
     try {
       const key = 'truefav:sync-credentials';
-      if (seed) {
+      if (seedDrive) {
         const tx = db.transaction('meta', 'readwrite');
         tx.objectStore('meta').put(
           {
@@ -62,19 +63,225 @@ async function snapshot(page, seedDrive = false) {
           tx.onabort = () => reject(tx.error);
         });
       }
-      const tx = db.transaction(['posts', 'meta']);
-      const [posts, credentials] = await Promise.all([
+      const tx = db.transaction(['posts', 'meta', 'pending']);
+      const [posts, credentials, pending] = await Promise.all([
         read(tx.objectStore('posts').getAll()),
         read(tx.objectStore('meta').get(key)),
+        details && read(tx.objectStore('pending').getAll()),
       ]);
-      return { posts, connected: !!credentials };
+      const result = { posts, connected: !!credentials };
+      if (!details) return result;
+      return {
+        ...result,
+        pending,
+        preferred: localStorage.getItem('truefav:preferred-library'),
+        wire: localStorage.getItem('remotestorage:wireclient'),
+      };
     } finally {
       db.close();
     }
-  }, seedDrive);
+  }, options);
 }
 
-try {
+// 通常の一覧を起動せず、検査後の別の書き込みも再現する。件数・ID・更新日時は変えない。
+async function changeFixture(page, changes) {
+  await page.evaluate(async ({ post, disconnect, synced, sharing, extras }) => {
+    const db = await new Promise((resolve, reject) => {
+      const req = indexedDB.open('truefav');
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    try {
+      const tx = db.transaction(['posts', 'meta'], 'readwrite');
+      if (post) tx.objectStore('posts').put(post);
+      for (const added of extras || []) tx.objectStore('posts').add(added);
+      if (sharing === true) tx.objectStore('meta').put({ fixture: true }, 'truefav-mcp-remote');
+      if (sharing === false) tx.objectStore('meta').delete('truefav-mcp-remote');
+      if (disconnect) tx.objectStore('meta').delete('truefav:sync-credentials');
+      if (synced) tx.objectStore('meta').put(new Date().toISOString(), 'truefav:last-sync');
+      await new Promise((resolve, reject) => {
+        tx.oncomplete = resolve;
+        tx.onabort = () => reject(tx.error);
+      });
+    } finally {
+      db.close();
+    }
+  }, changes);
+}
+
+// node scripts/browser-handoff-check.mjs cleanup
+async function checkCleanup(web, ext, start) {
+  const probe = await context.newPage();
+  await probe.route(site + '/fixture', (route) =>
+    route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Cleanup fixture</title>' }),
+  );
+  await probe.goto(site + '/fixture');
+  const state = (page) => snapshot(page, { details: true });
+  const original = await state(probe);
+  const imported = await state(ext);
+  assert.equal(original.posts.length, 2);
+  assert.equal(original.pending.length, 2);
+  assert.equal(original.preferred, 'web');
+  assert.equal(imported.posts.length, 2);
+  const expectState = async (source = original, target = imported) => {
+    assert.deepEqual(await state(probe), source, 'Web版の保存内容または設定が想定と異なる');
+    assert.deepEqual(await state(ext), target, '拡張版の保存内容または設定が想定と異なる');
+  };
+  const inspect = async () => {
+    const popup = await start(true, ext, '#handoff-release');
+    await popup.locator('#cleanup-check').waitFor();
+    assert.equal(await popup.locator('#cleanup-confirm:enabled').count(), 0);
+    await popup.locator('#cleanup-check').click();
+    return popup;
+  };
+  const close = async (popup, selector) => {
+    await Promise.all([popup.waitForEvent('close'), popup.locator(selector).click()]);
+    await ext.locator('dialog[open]').waitFor({ state: 'hidden' });
+  };
+  const blocked = async (popup, source = original, target = imported) => {
+    await popup.locator('#cleanup-blocked').waitFor();
+    assert.equal(await popup.locator('#cleanup-confirm:enabled, #cleanup-done').count(), 0);
+    assert.doesNotMatch(
+      await popup.locator('.handoff-card').innerText(),
+      /fixture@example\.invalid|fixture-owner|fixture-only/,
+    );
+    await close(popup, '#cleanup-return');
+    await expectState(source, target);
+  };
+
+  // 別のWeb版が開いている間は削除できない。閉じても、拡張版のメモが違えば削除できない。
+  await blocked(await inspect());
+  await web.close();
+  const source = original.posts[0];
+  const destination = imported.posts[0];
+  await changeFixture(ext, { post: { ...destination, memo: edited } });
+  const mismatch = await state(ext);
+  const different = await inspect();
+  const details = different.locator('#cleanup-differences');
+  await details.waitFor();
+  assert.match(await details.locator('summary').innerText(), /1件/);
+  assert.equal(await details.locator('li').count(), 0);
+  await details.locator('summary').click();
+  await details.locator('li').waitFor();
+  assert.ok((await details.locator('li').innerText()).includes(source.memo));
+  assert.ok(!(await details.innerText()).includes(edited));
+  await blocked(different, original, mismatch);
+  await changeFixture(ext, { post: destination });
+
+  await changeFixture(probe, { post: { ...source, trashedAt: new Date().toISOString() } });
+  const trash = await state(probe);
+  await blocked(await inspect(), trash);
+  await changeFixture(probe, { post: source });
+
+  // 接続先があり、送信待ちが残っている場合も止める。試験用の認証情報は拡張に渡さない。
+  const connected = await snapshot(probe, { seedDrive: true, details: true });
+  assert.equal(connected.connected, true);
+  await blocked(await inspect(), connected);
+  await changeFixture(probe, { disconnect: true });
+
+  // 移行の案内から設定を開くだけでは、一方の接続・データも変更しない。
+  const toSettings = async (popup, button, tab) => {
+    await Promise.all([popup.waitForEvent('close'), popup.locator(button).click()]);
+    await ext.locator('#settings-tab-' + tab + '[aria-selected="true"]').waitFor();
+    await ext.keyboard.press('Escape');
+    await ext.locator('dialog[open]').waitFor({ state: 'hidden' });
+    await expectState();
+  };
+  await changeFixture(probe, { sharing: true });
+  const ai = await inspect();
+  await ai.locator('#cleanup-blocked').waitFor();
+  await ai.locator('#handoff-ai-guide[open] li').first().waitFor();
+  assert.equal(await ai.locator('#cleanup-confirm').count(), 0);
+  await toSettings(ai, '#cleanup-ai', 'ai');
+  await changeFixture(probe, { sharing: false });
+  for (const [button, tab] of [
+    ['#cleanup-sync', 'storage'],
+    ['#cleanup-backup', 'data'],
+  ]) {
+    const warn = await inspect();
+    await warn.locator('#cleanup-backup-warning').waitFor();
+    await toSettings(warn, button, tab);
+  }
+
+  const cancel = await inspect();
+  await cancel.locator('#cleanup-confirm:enabled').waitFor();
+  await cancel.setViewportSize({ width: 320, height: 760 });
+  assert.ok(await cancel.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await cancel.screenshot({ path: 'test-results/cleanup-preview.png', fullPage: true });
+  await expectState();
+  await close(cancel, '#cleanup-cancel');
+  await expectState();
+
+  // 照合から削除の確定までの間にどちらかが書き換わったら、変更を残して止める。
+  for (const [page, post] of [
+    [probe, source],
+    [ext, destination],
+  ]) {
+    const changed = await inspect();
+    await changed.locator('#cleanup-confirm:enabled').waitFor();
+    await changeFixture(page, { post: { ...post, memo: extra } });
+    const latest = await state(page);
+    await changed.locator('#cleanup-confirm').click();
+    await blocked(changed, page === probe ? latest : original, page === ext ? latest : imported);
+    await changeFixture(page, { post });
+  }
+
+  // 削除を明示した後だけ、Web版のカード・同期待ち・接続のキャッシュが消える。
+  await probe.evaluate(() => localStorage.setItem('remotestorage:wireclient', 'fixture-only'));
+  const ready = await inspect();
+  await ready.locator('#cleanup-confirm:enabled').waitFor();
+  await expectState({ ...original, wire: 'fixture-only' });
+  await ready.locator('#cleanup-confirm').click();
+  await ready.locator('#cleanup-done').waitFor();
+  await close(ready, '#cleanup-return');
+  await expectState({ posts: [], pending: [], connected: false, preferred: 'extension', wire: null });
+  // 同期済みの模擬Driveでやり直す。確認中は接続を維持し、成功時にだけ外す。
+  await changeFixture(probe, { post: source, synced: true });
+  const synced = await snapshot(probe, { seedDrive: true, details: true });
+  assert.ok(synced.connected);
+  const cloud = await inspect();
+  await cloud.locator('#cleanup-confirm:enabled').waitFor();
+  await expectState(synced);
+  await cloud.locator('#cleanup-confirm').click();
+  await cloud.locator('#cleanup-done').waitFor();
+  await close(cloud, '#cleanup-return');
+  await expectState({ posts: [], pending: [], connected: false, preferred: 'extension', wire: null });
+  const home = await context.newPage();
+  await home.goto(site + '/');
+  await home.locator('#launcher-opened').waitFor();
+  await expectState({ posts: [], pending: [], connected: false, preferred: 'extension', wire: null });
+  await home.close();
+  const extras = Array.from({ length: 12 }, (_, i) => ({
+    ...source,
+    id: 'fixture-id-' + i,
+    title: '観測記録 ' + String(i + 1).padStart(2, '0'),
+    memo: i === 11 ? '<img src=x> 残すメモ' : '架空のメモ',
+  }));
+  await changeFixture(probe, { extras });
+  const beforeFilter = await state(probe);
+  const many = await inspect();
+  const missing = many.locator('#cleanup-differences');
+  await missing.locator('summary').click();
+  const rows = missing.locator('li');
+  await rows.first().waitFor();
+  assert.equal(await rows.count(), 10);
+  await missing.locator('button').click();
+  assert.equal(await rows.count(), 12);
+  const filter = missing.locator('input[type=search]');
+  await filter.fill('観測記録 12');
+  assert.equal(await rows.count(), 1);
+  assert.match(await rows.innerText(), /残すメモ/);
+  assert.equal(await missing.locator('img').count(), 0);
+  await filter.fill('架空の検索条件');
+  assert.equal(await rows.count(), 0);
+  await filter.clear();
+  assert.equal(await rows.count(), 10);
+  await blocked(many, beforeFilter);
+  await probe.close();
+  return 'PASS: web-only cleanup, tab lock, changed cards, trash, pending sync, cancellation and local storage.';
+}
+
+async function run() {
   await context.setOffline(true);
   context.on('page', (tab) => tab.on('pageerror', (error) => errors.push(error.message)));
   await context.route(/^https?:/, (route) => {
@@ -111,14 +318,12 @@ try {
   await shot(ext, 'start');
   assert.deepEqual(await snapshot(ext), { posts: [], connected: false });
 
-  async function start(settings, page = ext) {
+  async function start(settings, page = ext, selector = '#handoff-open, .handoff-open') {
     if (settings) {
       await page.locator('.settings-button').click();
       await page.locator('#settings-tab-storage').click();
     }
-    const button = settings
-      ? page.locator('dialog[open]').locator('#handoff-open, .handoff-open')
-      : empty.locator('#handoff-open');
+    const button = settings ? page.locator('dialog[open]').locator(selector) : empty.locator('#handoff-open');
     const [popup] = await Promise.all([page.waitForEvent('popup'), button.click()]);
     assert.equal(popup.url(), handoff);
     return popup;
@@ -135,6 +340,12 @@ try {
   await modal.waitFor({ state: 'hidden' });
   for (const page of [web, ext]) assert.deepEqual(await snapshot(page), { posts: [], connected: false });
 
+  if (process.argv[2] === 'cleanup-media') {
+    await web.close();
+    const { stressHandoff } = await import('./handoff-media.mjs');
+    await stressHandoff(context, ext, start, choose, site, true);
+    return 'PASS: web-only cleanup with articles and image attachments.';
+  }
   await saveNote(web, first);
   await saveNote(web, second);
   const initial = await snapshot(web);
@@ -147,6 +358,7 @@ try {
     .filter({ hasText: '引き継ぎを完了できませんでした' })
     .waitFor();
   assert.equal(await direct.locator('#handoff-copy, #handoff-cloud').count(), 0);
+  if (cleanup) assert.equal(await direct.locator('#cleanup-check, #cleanup-confirm').count(), 0);
   assert.doesNotMatch(await direct.locator('.handoff-card').innerText(), /2件|湖畔|桟橋/);
   await direct.close();
 
@@ -156,6 +368,11 @@ try {
     await popup.locator('#handoff-copy').waitFor();
     if (cancel) {
       await popup.setViewportSize({ width: 320, height: 760 });
+      if (cleanup) {
+        await popup.locator('#handoff-ai-guide summary').click();
+        assert.equal(await popup.locator('#handoff-ai-guide li').count(), 4);
+        await popup.locator('#handoff-ai-guide summary').click();
+      }
       await shot(popup, 'mobile');
     }
     assert.deepEqual(await snapshot(ext), before);
@@ -183,6 +400,7 @@ try {
   await card(ext, second).waitFor();
   assert.equal(await cards(ext).count(), 2);
   assert.deepEqual(await snapshot(web), initial);
+  if (cleanup) return checkCleanup(web, ext, start);
 
   // 再度コピーするときに、追記したメモとゴミ箱を維持し、新しい1件だけを追加する。
   await saveNote(ext, edited, first);
@@ -210,7 +428,7 @@ try {
   assert.deepEqual(await snapshot(web), source);
 
   // 期限切れの模擬接続では保存先のタブだけを選ぶ。認証や同期、カードの追加は行わない。
-  await snapshot(web, true);
+  await snapshot(web, { seedDrive: true });
   if (!legacy && !stress) {
     const transfer = await start(true);
     const cloud = transfer.locator('#handoff-cloud');
@@ -253,10 +471,13 @@ try {
     const { stressHandoff } = await import('./handoff-media.mjs');
     await stressHandoff(context, ext, start, choose, site);
   }
+  return 'PASS: empty library, handoff consent, cancellation, duplicate, edits, trash, Web retention and provider selection.';
+}
+
+try {
+  const summary = await run();
   assert.deepEqual(errors, []);
-  console.log(
-    'PASS: empty library, handoff consent, cancellation, duplicate, edits, trash, Web retention and provider selection.',
-  );
+  console.log(summary);
 } finally {
   await context.close();
 }

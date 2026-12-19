@@ -67,6 +67,56 @@ async function saveWebNote(page) {
   await cards(page).waitFor();
 }
 
+// 実際の解放は browser-handoff-check の担当。ここでは空の一時プロファイルで
+// 引き継ぎ済みのWeb版だけが残り、拡張が起動できない場合の復旧経路を検査する。
+async function checkRecovery(web) {
+  await web.evaluate(async (key) => {
+    localStorage.setItem(key, 'extension');
+    const db = await new Promise((resolve, reject) => {
+      const open = indexedDB.open('truefav');
+      open.onsuccess = () => resolve(open.result);
+      open.onerror = () => reject(open.error);
+    });
+    try {
+      const tx = db.transaction('meta', 'readwrite');
+      tx.objectStore('meta').put(Date.now(), 'truefav:last-handoff-cleanup');
+      await new Promise((resolve, reject) => {
+        tx.oncomplete = resolve;
+        tx.onabort = () => reject(tx.error);
+      });
+    } finally {
+      db.close();
+    }
+  }, preference);
+  await web.reload();
+  const options = web.locator('#launcher-recovery');
+  await options.waitFor();
+  const notice = web.locator('#launcher-unavailable');
+  assert.match(await notice.innerText(), /以前の引き継ぎ/);
+  assert.match(await notice.innerText(), /バックアップ/);
+  await web.setViewportSize({ width: 320, height: 760 });
+  await shot(web, 'recovery');
+  await web.setViewportSize(viewport);
+  for (const [name, tab] of [
+    ['保存先と同期', 'storage'],
+    ['バックアップとデータ管理', 'data'],
+  ]) {
+    await options.getByRole('button', { name, exact: true }).click();
+    await web.locator('#settings-tab-' + tab + '[aria-selected=true]').waitFor();
+    await web.keyboard.press('Escape');
+  }
+  await web.locator('#launcher-retry-extension').click();
+  await options.waitFor();
+  assert.equal(await choice(web), 'extension');
+  await web.locator('#launcher-fallback-web').click();
+  await notice.waitFor({ state: 'hidden' });
+  await web.locator('.empty-state').waitFor();
+  assert.equal(await choice(web), 'web');
+  console.log(
+    'PASS: web-only cleanup recovery, unavailable extension, cloud and backup settings, explicit preference change.',
+  );
+}
+
 // 生のメッセージも試す。許される返事は真偽値だけで、カードや設定を返さない。
 async function send(source, message) {
   return source.evaluate(
@@ -478,11 +528,13 @@ try {
   assert.equal(await store.getAttribute('target'), '_blank');
   assert.match(await store.getAttribute('rel'), /noreferrer/);
   await web.keyboard.press('Escape');
+  await checkRecovery(web);
   await saveWebNote(web);
   await web.evaluate((key) => localStorage.setItem(key, 'extension'), preference);
   await web.reload();
   await cards(web).waitFor();
   await web.locator('#launcher-unavailable').waitFor();
+  assert.equal(await web.locator('#launcher-recovery').count(), 0);
   await shot(web, 'unavailable');
   assert.equal(libraries(absent).length, 0);
   await web.locator('#launcher-fallback-web').click();

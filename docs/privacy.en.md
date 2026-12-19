@@ -1,6 +1,6 @@
 # TrueFav Privacy Policy
 
-This policy covers the web app, browser extensions and development builds of TrueFav 0.19.3, 0.19.2, 0.19.1 and 0.19.0, the Chrome extensions for TrueFav 0.18.5, 0.18.4 and 0.18.3, the browser extensions for TrueFav 0.18.2, the live web app and PWA, the standalone demo and TrueFav MCP. Created 2026-12-15. Updated 2026-12-19.
+This policy covers the web app, browser extensions and development builds of TrueFav 0.19.4, 0.19.3, 0.19.2, 0.19.1 and 0.19.0, the Chrome extensions for TrueFav 0.18.5, 0.18.4 and 0.18.3, the browser extensions for TrueFav 0.18.2, the live web app and PWA, the standalone demo and TrueFav MCP. Created 2026-12-15. Updated 2026-12-20.
 
 **When you save items normally or search your library, TrueFav does not send the contents of your cards or notes, or your search terms, to the developer.** Your browser stores your cards and the article text used for search. Cloud sync, automatic backups, AI sharing, automatic MCP file updates and weekly link checks are off by default.
 
@@ -16,11 +16,11 @@ This policy covers the web app, browser extensions and development builds of Tru
 
 ### Suggested page images
 
-In web versions 0.18.2, 0.18.5, 0.19.0, 0.19.1, 0.19.2 and 0.19.3, your browser contacts the destination directly when you paste a public HTTPS page URL on its own or select the option to look for a page image, even before you save. It sends no cookies or referrer when looking for image URLs near the beginning of the page. Automatic lookup is on by default. Turn off image lookup on URL paste before pasting to disable it in this browser.
+In web versions 0.18.2, 0.18.5, 0.19.0, 0.19.1, 0.19.2, 0.19.3 and 0.19.4, your browser contacts the destination directly when you paste a public HTTPS page URL on its own or select the option to look for a page image, even before you save. It sends no cookies or referrer when looking for image URLs near the beginning of the page. Automatic lookup is on by default. Turn off image lookup on URL paste before pasting to disable it in this browser.
 
-In web versions 0.18.5, 0.19.0, 0.19.1, 0.19.2 and 0.19.3, TrueFav can extract a single link locally from text you paste into the URL field. Extracting a link from text does not trigger automatic image lookup. Review the content and remove any text you do not want to keep before saving.
+In web versions 0.18.5, 0.19.0, 0.19.1, 0.19.2, 0.19.3 and 0.19.4, TrueFav can extract a single link locally from text you paste into the URL field. Extracting a link from text does not trigger automatic image lookup. Review the content and remove any text you do not want to keep before saving.
 
-In Chrome extension versions 0.18.4, 0.18.5, 0.19.0, 0.19.1, 0.19.2 and 0.19.3, saving a page via the context menu or a keyboard shortcut reads image URLs from the open page’s metadata. The extension does not fetch the page again to look for images. Chrome extension 0.18.3 does not include this feature.
+In Chrome extension versions 0.18.4, 0.18.5, 0.19.0, 0.19.1, 0.19.2, 0.19.3 and 0.19.4, saving a page via the context menu or a keyboard shortcut reads image URLs from the open page’s metadata. The extension does not fetch the page again to look for images. Chrome extension 0.18.3 does not include this feature.
 
 **Displaying a suggested image contacts the image host, even before you save.** Displaying the chosen image on a card also contacts the host. No referrer is sent, but the browser may send cookies depending on its settings.
 
@@ -67,7 +67,8 @@ For YouTube videos, you can confirm and register a channel you enter or select v
 
 ## The browser extension and other sites
 
-- The extension runs a script on X (Twitter). By default, liking a post opens a confirmation screen before saving. Choose other integrations in the social site settings. If you turn off confirmation, a supported action saves the item immediately. Undoing the action on the original site does not delete the saved card.
+- On a fresh install of TrueFav for Chrome 0.19.4 or later, only X is enabled by default. Opening the extension library for the first time shows “Choose your social sites” without requesting additional access. When you select “Apply selection”, the extension requests only the additional permissions needed for your chosen sites. “Not now” keeps the defaults. Upgrades preserve your settings. Use “Social sites” to change sites or add individual Misskey or Mastodon servers later.
+- The extension runs a script on X (Twitter). By default, liking a post opens a confirmation screen before saving. If you turn off confirmation, a supported action saves the item immediately. Undoing the action on the original site does not delete the saved card. The web app does not save posts automatically in response to actions on social sites.
 - The extension uses the open tab, context menu, keyboard shortcuts and scripts on the page to read the pages and posts you specify. Revisiting sites you have allowed may refresh saved article text or fill in missing details about a work or post. TrueFav has no feature that reads your entire browsing history.
 - TrueFav may send a post ID, account name or similar information to Bluesky’s public API or a Misskey or Mastodon server you choose to check the destination or retrieve post information. This may happen before you confirm a save. Requests for posts through public APIs do not include login cookies.
 - With Misskey integration enabled, choosing Favorite from a note’s menu causes TrueFav to check the response status of the request to add a favorite on that server. It checks in your browser for up to 10 seconds to determine whether the action succeeded. This check reads neither the request or response body nor the authentication token.
@@ -94,6 +95,18 @@ In Chrome Web Store version 0.19.1 or later, choosing to bring over data from th
 - In extension version 0.19.2 or later, you can retry an interrupted copy on that screen. Closing it makes the retry copy unavailable. Cards already imported remain.
 
 **Imported cards may become eligible for cloud sync and AI sharing under the extension’s settings.** Check Storage & sync and AI integration before importing.
+
+## Freeing up web app storage on this PC
+
+With the official web app and Chrome Web Store extension both on version 0.19.4 or later, select “Free up web app storage” in the extension, then “Compare”. The dedicated web app tab calculates hashes from cards (including notes, tags and attached images) and saved article text and passes them to the extension in the same Chrome profile.
+
+The extension returns the comparison result, the positions of unmatched entries in the list and whether to suggest syncing or backing up. If you open the list of unmatched cards, the web app shows titles or excerpts from its own local data. The comparison exchanges no titles, URLs, notes, images, article text or credentials between the two apps. It sends neither content nor hashes to the cloud.
+
+**TrueFav removes the verified local copies only after all items match and you select “Remove from the web app on this PC”.** The copies bypass Trash. In this profile, the web app stops syncing and clears its sync connection details, sync cache and file cache. It also clears its undo history for past AI changes to those cards. Automatic backups and records of earlier permanent deletions remain.
+
+The extension becomes your default library. The removal does not sync or change data in the extension, in the cloud or on other devices. Other settings remain unchanged.
+
+The web app records the time of removal in this browser. It uses that time to prevent a previously started sign-in from resuming sync and to offer recovery options if the extension cannot open.
 
 ## Cloud sync
 
@@ -124,7 +137,7 @@ Disconnecting stops sync in that environment. Your local cards and cloud files r
 
 ## Sharing with AI through the cloud
 
-“Share with AI via cloud storage (MCP)” in AI integration (Data management in earlier versions) is optional. The official web app and Chrome Web Store versions 0.18.5, 0.19.0, 0.19.1, 0.19.2 and 0.19.3 have the official server URL filled in. Opening settings alone does not connect or share anything. If you select 30 or 90 days or split storage and click “Start sharing”, TrueFav checks that the specified server supports your settings before sending a connection code.
+“Share with AI via cloud storage (MCP)” in AI integration (Data management in earlier versions) is optional. The official web app and Chrome Web Store versions 0.18.5, 0.19.0, 0.19.1, 0.19.2, 0.19.3 and 0.19.4 have the official server URL filled in. Opening settings alone does not connect or share anything. If you select 30 or 90 days or split storage and click “Start sharing”, TrueFav checks that the specified server supports your settings before sending a connection code.
 
 You authorize TrueFav MCP to connect to Google Drive or Dropbox separately from regular sync. Only use a server run by someone you trust. The server processes shared content, AI search queries, results and write requests. It returns results and other information to AI apps you authorize. The services you contact receive information such as your IP address. The AI service may retain results and requests. Before connecting, check its terms and settings for training and history.
 
@@ -140,7 +153,7 @@ You authorize TrueFav MCP to connect to Google Drive or Dropbox separately from 
 
 ### Splitting search data across files
 
-In the official web app and Chrome Web Store versions 0.19.1, 0.19.2 and 0.19.3, you can select “Split search data into files” for a new cloud AI connection. This is off by default. Earlier versions and existing connections keep their sharing scope.
+In the official web app and Chrome Web Store versions 0.19.1, 0.19.2, 0.19.3 and 0.19.4, you can select “Split search data into files” for a new cloud AI connection. This is off by default. Earlier versions and existing connections keep their sharing scope.
 
 **Once you click “Start sharing” and confirm, TrueFav saves the index and permitted details to your cloud in plain text before AI reads them.** It saves them again when sharing is updated. The server reads the index for searches. When AI asks for details of a specific card, the server also reads the relevant detail file as needed.
 
@@ -156,7 +169,7 @@ When creating a new split storage file, the official MCP server (0.19.2 and late
 ## Retention and deletion
 
 1. Cards stay in the browser until deleted. Clearing browser or OS data can remove them. You can restore cards from Trash, including text, notes and attached images, for 30 days. After that, the management screen permanently deletes them the next time it checks. You can also permanently delete them sooner.
-2. Even after permanent deletion, records such as type, ID, date and time remain on your device and in sync storage to prevent another device from restoring the item. An X ID can identify the original post. “Remove all article text” keeps cards and summaries intact and does not remove article text from cards in Trash. Deletions also sync when connected.
+2. Even after permanent deletion, records such as type, ID, date and time remain on your device and in sync storage to prevent another device from restoring the item. An X ID can identify the original post. “Remove all article text” keeps cards and summaries intact and does not remove article text from cards in Trash. Regular card and article text deletions also sync when connected.
 3. Automatic backups keep up to 3 versions in the browser. Turning backups off leaves the history in place. Use “Stop and clear local backup history” to remove local history. External folders and manually saved files may contain older data. Delete those separately if needed.
 4. When you stop using this device, save the data you need, stop sync and file connections, then remove the extension or clear the web app’s site data. Check other devices, cloud storage, external files and AI services separately.
 

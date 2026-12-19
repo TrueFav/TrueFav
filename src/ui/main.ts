@@ -31,6 +31,8 @@ import { socialInfo } from '../lib/social';
 import { startSync, syncNow, type SyncState } from '../lib/sync';
 import type { Favorite, Query } from '../lib/types';
 import { takeWebLogin } from '../lib/web-auth';
+import { holdWebLibrary } from '../lib/handoff-cleanup';
+import { officialSite } from '../lib/launcher-protocol';
 import { sharedDraft } from '../lib/web-share';
 
 import { editBookmark } from './bookmark-editor';
@@ -44,6 +46,7 @@ import { action, currentDialog, dialog, panelUpdates, toast, toastNode } from '.
 import { button, el, guideLink, icon, iconButton, type IconName } from './elements';
 import { emptyLibrary } from './empty-library';
 import { chooseStartupLibrary, showLauncherFallback } from './library-launcher';
+import { showSocialStart } from './social-start';
 import { handoffPage, handoffButton } from './web-handoff';
 import {
   isDemo,
@@ -1255,9 +1258,12 @@ async function init() {
   if (web && !isDemo && handoffPage(app)) return;
   // 認証の戻り先や共有リンクはURLを消す前に区別し、そのままWeb版で処理する。
   const unavailable = web && !isDemo && (await chooseStartupLibrary(app));
+  if (web && !isDemo && location.origin === officialSite) {
+    // ロックを許可しない環境でも、通常の一覧は開く。容量解放側ではロックを必須にする。
+    await holdWebLibrary().catch(() => {});
+  }
   const login = web && !isDemo ? takeWebLogin() : undefined;
   buildLayout();
-  if (unavailable) showLauncherFallback(main);
 
   const registration =
     web && navigator.serviceWorker && document.querySelector('link[rel=manifest]')
@@ -1281,6 +1287,11 @@ async function init() {
   // 初回の読み込みが長くても、その間に他のタブで保存したカードを見落とさない。
   watchLibrary();
   await refresh();
+  if (!web && !library.loadFailed)
+    void showSocialStart(main).catch(() => {
+      // SNSの初回案内を出せない環境でも、一覧と通常の設定は利用できる。
+    });
+  if (unavailable) void showLauncherFallback(main, openSettings);
   if (!library.loadFailed) features.start();
 
   if (web) {

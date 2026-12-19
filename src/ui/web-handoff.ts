@@ -9,11 +9,18 @@ import { userErrorMessage } from '../lib/user-error';
 import { restoreLibrary } from './backup-flow';
 import { dialog, toast } from './dialogs';
 import { button, el, icon } from './elements';
+import { cleanupTitle, offerCleanup, serveCleanup } from './handoff-cleanup';
 import { isDemo, library, memoEditors, providerNames, type LibraryView } from './library-state';
+import { showSettings } from './settings';
+import { aiHandoffHelp } from './handoff-help';
 
 const extension = 'chrome-extension://' + storeId;
 const ready = 'truefav:handoff-ready:1';
 const accept = 'truefav:handoff-accept:1';
+// 旧版でもコピーと同期先の引き継ぎはできる。容量解放だけは双方の対応を確認する。
+const readyWithCleanup = 'truefav:handoff-ready:2';
+const acceptWithCleanup = 'truefav:handoff-accept:2';
+const cleanupAccept = 'truefav:handoff-cleanup:1';
 const received = 'truefav:handoff-received:1';
 const count = (n: number) => n.toLocaleString(currentLanguage());
 const noCards = () =>
@@ -77,18 +84,39 @@ export function handoffPage(app: HTMLElement) {
       !event.isTrusted ||
       event.source !== opener ||
       event.origin !== extension ||
-      event.data !== accept ||
+      (event.data !== accept && event.data !== acceptWithCleanup && event.data !== cleanupAccept) ||
       event.ports.length !== 1
     )
       return;
     stop();
     window.opener = null;
+    if (event.data === cleanupAccept) {
+      exit.remove();
+      panel.querySelector('h1')!.textContent = cleanupTitle();
+      offerCleanup(event.ports[0], choices, status, received);
+      return;
+    }
+    if (event.data === accept) {
+      const notice = el(
+        'aside',
+        'launcher-note',
+        uiText(
+          '引き継ぎはできます。Web版の容量を解放するには、Chrome拡張版が0.19.4以降に更新されたら、拡張版の一覧を開き直してください。',
+          'You can still transfer cards. To free up web app storage, reopen the extension library once Chrome has updated TrueFav to 0.19.4 or later.',
+        ),
+      );
+      notice.id = 'handoff-update-extension';
+      choices.before(notice);
+    }
     void offerTransfer(event.ports[0], choices, status);
   }
   window.addEventListener('message', connect);
   // 合図に件数・設定などを含めない。相手の確認が済むまでは保存領域も読まない。
-  if (opener) opener.postMessage(ready, extension);
-  else {
+  if (opener) {
+    // 同じ相手には送信した順で届く。新版は最初の合図でポートを確定し、旧版は次の合図だけを扱う。
+    opener.postMessage(readyWithCleanup, extension);
+    opener.postMessage(ready, extension);
+  } else {
     stop();
     status.textContent = failed();
   }
@@ -189,6 +217,7 @@ async function offerTransfer(port: MessagePort, choices: HTMLElement, status: HT
         ),
       ),
       copy,
+      aiHandoffHelp(false),
     );
 
     async function sendCopy() {
@@ -241,30 +270,37 @@ async function returnToHandoffTab(port: MessagePort) {
   }
 }
 
+export function releaseButton(view: LibraryView) {
+  if (isDemo || location.origin !== extension || window !== window.top) return;
+  const release = button(cleanupTitle(), 'button secondary', () => startTransfer(view));
+  release.id = 'handoff-release';
+  return release;
+}
+
 export function handoffButton(view: LibraryView, select: SelectProvider) {
   if (isDemo || location.origin !== extension || window !== window.top) return;
   return button(
     uiText('Web版から引き継ぐ', 'Transfer from the web app'),
     'button secondary handoff-open',
-    () => {
-      if (library.loadFailed || library.transferring || memoEditors.size) {
-        toast(
-          uiText(
-            '編集中のメモや進行中の処理を終え、一覧を読み込んでからやり直してください。',
-            'Finish any edits or ongoing operations and reload the library before trying again.',
-          ),
-          true,
-        );
-        return;
-      }
-      startTransfer(view, select);
-    },
+    () => startTransfer(view, select),
     'arrow',
   );
 }
 
-function startTransfer(view: LibraryView, select: SelectProvider) {
-  const panel = dialog(uiText('Web版から引き継ぐ', 'Transfer from the web app'));
+function startTransfer(view: LibraryView, select?: SelectProvider) {
+  document.getElementById('handoff-complete')?.remove();
+  if (library.loadFailed || library.transferring || memoEditors.size) {
+    toast(
+      uiText(
+        '編集中のメモや進行中の処理を終え、一覧を読み込んでからやり直してください。',
+        'Finish any edits or ongoing operations and reload the library before trying again.',
+      ),
+      true,
+    );
+    return;
+  }
+  const panel = dialog(select ? uiText('Web版から引き継ぐ', 'Transfer from the web app') : cleanupTitle());
+  const session = new AbortController();
   const { box, body, footer, close } = panel;
   box.classList.add('handoff-dialog');
   const status = el('p');
@@ -289,6 +325,7 @@ function startTransfer(view: LibraryView, select: SelectProvider) {
   function stop(acknowledge = false) {
     if (!waiting) return;
     waiting = false;
+    session.abort();
     clearTimeout(timer);
     clearTimeout(startup);
     clearInterval(closed);
@@ -313,14 +350,38 @@ function startTransfer(view: LibraryView, select: SelectProvider) {
       !event.isTrusted ||
       event.source !== child ||
       event.origin !== website ||
-      event.data !== ready ||
+      (event.data !== ready && event.data !== readyWithCleanup) ||
       port
     )
       return;
+    const compatible = event.data === readyWithCleanup;
+    if (!select && !compatible) {
+      // 旧Web版に削除や取り込みを要求しない。専用タブだけ閉じて、拡張版で次の手順を案内する。
+      stop();
+      child.close();
+      status.id = 'handoff-update-web';
+      status.textContent = uiText(
+        'Web版が古いため、カードは削除していません。公式Web版を0.19.4以降に更新し、Web版のタブをすべて閉じてから、もう一度お試しください。',
+        'Your web app is out of date. No cards were removed. Update the official web app to 0.19.4 or later, close all web app tabs and try again.',
+      );
+      const retry = button(uiText('再試行', 'Retry'), 'button primary', () => startTransfer(view));
+      retry.id = 'handoff-release-retry';
+      footer.append(retry);
+      return;
+    }
     clearTimeout(startup);
     const channel = new MessageChannel();
     port = channel.port1;
     port.onmessageerror = expire;
+    if (!select) {
+      serveCleanup(port, session.signal, (target?: 'storage' | 'data' | 'ai') => {
+        stop(true);
+        close();
+        if (target) showSettings(view, target);
+      });
+      child.postMessage(cleanupAccept, website, [channel.port2]);
+      return;
+    }
     port.onmessage = ({ data }) => {
       if (!waiting || !box.open) return;
       const autoReturn =
@@ -348,7 +409,7 @@ function startTransfer(view: LibraryView, select: SelectProvider) {
         void importCopy(data.file, view, panel, status);
       } else status.textContent = failed();
     };
-    child.postMessage(accept, website, [channel.port2]);
+    child.postMessage(compatible ? acceptWithCleanup : accept, website, [channel.port2]);
   }
   box.addEventListener('close', () => stop(), { once: true });
   window.addEventListener('pagehide', expire);
@@ -424,6 +485,26 @@ async function importCopy(
     box.close();
     if (library.loadFailed) return;
     toast(result);
+    const cleanup = releaseButton(view);
+    if (cleanup) {
+      document.getElementById('handoff-complete')?.remove();
+      const notice = el('aside', 'launcher-note launcher-unavailable');
+      notice.id = 'handoff-complete';
+      cleanup.removeAttribute('id');
+      notice.append(
+        el(
+          'span',
+          '',
+          uiText(
+            'Web版にもカードが残っています。内容を照合してから、このPCのWeb版だけを整理できます。',
+            'The web app still has a copy. Compare the two libraries before removing the web copy on this PC.',
+          ),
+        ),
+        cleanup,
+        button(uiText('閉じる', 'Close'), 'button text-button', () => notice.remove()),
+      );
+      document.querySelector('.topbar')?.after(notice);
+    }
   } catch (error) {
     const partial = error instanceof InterruptedRestore;
     const message = partial

@@ -55,7 +55,12 @@ import { hasPublicReader, readPublicPost } from './lib/social-api';
 import { isPixivWorkBookmark, pixivWorkFromPage, readPixivWork } from './lib/pixiv';
 
 import { youtubeChannelDraft, youtubeDescriptionDraft, youtubeTabTitle } from './lib/youtube';
-import { dropRevokedSocialSites, enabledNetwork, restoreSocialSites } from './lib/social-sites';
+import {
+  dropRevokedSocialSites,
+  enabledNetwork,
+  offerSocialStart,
+  restoreSocialSites,
+} from './lib/social-sites';
 
 // 拡張機能の起動時に各リスナーを登録する。言語の読み込みは表示が必要な時点で待つ。
 function reportSocialFailure() {
@@ -83,6 +88,7 @@ const languageReady = webext().storage?.local?.get
   : Promise.resolve();
 
 webext().runtime.onInstalled.addListener((details) => {
+  void offerSocialStart(details?.reason).catch(reportSocialFailure);
   void restoreSocialSites(details?.reason === 'update').catch(reportSocialFailure);
   void languageReady.then(installMenus);
 });

@@ -1,4 +1,5 @@
 import { uiText } from './i18n';
+import { getMeta } from './repository';
 import { UserError } from './user-error';
 import {
   createPKCE,
@@ -42,6 +43,7 @@ type ProviderState =
 type Pending = ProviderState & { redirect: string; state: string; created: number };
 
 const key = 'truefav:web-authorization';
+export const LAST_HANDOFF_CLEANUP_KEY = 'truefav:last-handoff-cleanup';
 
 function retryAuthorization() {
   return new UserError(
@@ -191,6 +193,12 @@ export function takeWebLogin(): WebLogin | undefined {
       pending.created > Date.now() ||
       Date.now() - pending.created > 10 * 60_000
     )
+      throw retryAuthorization();
+
+    // 外部の認証画面にいるタブはWeb版のロックを保持しない。同期担当になった時点で
+    // 別タブの容量解放を確認し、それ以前の認証では接続を再開しない。
+    const released = await getMeta<number>(LAST_HANDOFF_CLEANUP_KEY);
+    if (released !== undefined && (!Number.isSafeInteger(released) || pending.created <= released))
       throw retryAuthorization();
 
     const { redirect, state } = pending;

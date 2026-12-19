@@ -212,17 +212,117 @@
               The copy does not include sign-in details or AI connections. Your extension’s existing sync and
               AI settings apply to imported cards.
             </p>
+            <h3 id="web-cleanup">Free up web app storage after a transfer</h3>
+            <p>
+              Use this after importing or syncing your cards if you plan to use the extension on this PC.
+              <strong>Regular card deletions sync across devices.</strong> If either version is older, keep
+              the web copy until both are up to date, then reopen the extension library.
+            </p>
+            <details>
+              <summary>Moving AI integration (MCP) to the extension</summary>
+              <ol>
+                <li>
+                  AI connections do not transfer automatically. In the web app’s
+                  <strong>AI integration</strong>, note the sharing scope, tags and permissions. Review
+                  pending requests. Sync or copy after approving changes and verify them in the extension.
+                  Copying preserves existing cards without overwriting them.
+                </li>
+                <li>
+                  In the web app, select <strong>Disconnect</strong> for cloud sharing and
+                  <strong>Stop automatic updates</strong> for any local file sharing you use. This can delete
+                  or clear the old search data.
+                </li>
+                <li>
+                  Set the scope and permissions again in the extension’s <strong>AI integration</strong>. For
+                  cloud sharing, reconnect your AI app with a new code. For local sharing, select an export
+                  file and point your AI app to it. Keep the web copy until the AI can find a shared card.
+                </li>
+              </ol>
+            </details>
+            <ol>
+              <li>
+                Use the official web app and Chrome Web Store extension, both version 0.19.4 or later, in the
+                same Chrome profile. Close all web app tabs, including any unfinished sign-in screens.
+              </li>
+              <li>
+                In the extension, open
+                <strong>Settings &amp; data → Storage &amp; sync → Free up web app storage</strong>. Select
+                <strong>Compare</strong> in the new tab. TrueFav checks every web app card, including notes,
+                tags and attached images, and all saved article text against the extension on this PC.
+              </li>
+              <li>
+                If TrueFav can’t confirm that the extension has finished syncing, a warning offers
+                <strong>Check sync in the extension</strong> and <strong>Open backup settings</strong>. Both
+                take you back to the extension. If it holds your only copy, uninstalling it could erase your
+                cards. Finish syncing or save a JSONL backup with article text elsewhere first. Exporting is
+                optional.
+              </li>
+              <li>
+                If everything matches, review the estimated size. To proceed, select
+                <strong>Remove from the web app on this PC</strong>.
+              </li>
+            </ol>
+            <p>
+              The web app stops syncing in this profile and removes the verified local copies without using
+              Trash. It also clears its undo history for past AI changes to those cards. Automatic backups and
+              records of earlier permanent deletions remain.
+            </p>
+            <p>
+              The extension becomes your default library. The removal doesn’t sync. Your extension, cloud and
+              phone data and other settings stay as they are.
+            </p>
+            <details>
+              <summary>Why can’t I remove the local copies?</summary>
+              <p>
+                <strong>Review unmatched web app cards</strong> shows the count. Expand it to see the list
+                from the web app’s own storage. Select <strong>Show more</strong> to continue.
+              </p>
+              <p>
+                If anything is missing or different, review both libraries before importing or syncing again.
+                TrueFav also stops if the web app has changes waiting to sync, cards in Trash, active AI
+                sharing, or original files or local file links saved by an older version.
+              </p>
+              <p>
+                If another web app tab is open or TrueFav can’t verify the new tab, close the web app tabs and
+                start again from the extension. Keep your site data intact.
+              </p>
+            </details>
+            <details>
+              <summary>What if the extension won’t open after removal?</summary>
+              <p>
+                Check that TrueFav is enabled in the same Chrome profile, then select
+                <strong>Open the extension library</strong>. Keep the extension installed. To recover in the
+                web app, reconnect to the same account in <strong>Storage &amp; sync</strong> or restore an
+                available backup in <strong>Backups &amp; data</strong>. Changes since the last sync or backup
+                won’t be included.
+              </p>
+            </details>
           </section>
           <section id="social">
             <h2>Keep a social post</h2>
             <p>
-              In the extension, check <strong>Settings → Social sites</strong> and the site permissions in
-              Chrome. Reload any tabs that were already open. Only new actions on supported sites can trigger
-              a save. Previous likes are not imported automatically.
+              After a fresh install of TrueFav for Chrome 0.19.4 or later, the first time you open the
+              extension library you’ll see <strong>Choose your social sites</strong>. Only X is on by default.
+              Opening the library does not request additional access. Upgrades keep your existing settings.
             </p>
             <p>
-              You can also right-click a page or link, or paste a post URL. Turn on confirmation before saving
-              to add tags and notes first. Removing a like on the original site leaves your TrueFav card in
+              Choose from X, pixiv, YouTube, Bluesky, misskey.io, TikTok, Niconico Video, Niconico Seiga and
+              mastodon.social. Select <strong>Apply selection</strong> to let Chrome ask for any additional
+              access needed for those sites only. <strong>Not now</strong> keeps the defaults.
+            </p>
+            <p>
+              To change sites or triggers later, or add a specific Misskey or Mastodon server, go to
+              <strong>Settings → Social sites</strong> in the extension. Reload any tabs that were already
+              open. Only new actions on supported sites can trigger a save. Previous likes are not imported
+              automatically.
+            </p>
+            <p>
+              The web app does not save posts when you like them or take other actions on social sites. Paste
+              the post URL to save it there.
+            </p>
+            <p>
+              In the extension you can also right-click a page or link. Turn on confirmation before saving to
+              add tags and notes first. Removing a like on the original site leaves your TrueFav card in
               place.
             </p>
           </section>
@@ -465,6 +565,12 @@
           </section>
           <section id="backup">
             <h2>Back up and restore</h2>
+            <p>
+              In the library you want to check, select
+              <strong>Backups &amp; data → Storage breakdown → Check storage</strong>. This estimates space
+              used by cards and notes, attached images, article text and indexes, file covers and search data,
+              and automatic backups. It includes Trash. The space freed by removal can differ.
+            </p>
             <ol class="steps">
               <li>
                 In <strong>Backups &amp; data</strong>, export a JSONL backup with article text. Keep it

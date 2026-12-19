@@ -141,6 +141,11 @@ function db() {
   return opening;
 }
 
+// 引き継ぎ専用タブは同期を起動せず、照合と端末内の整理を同じトランザクションで行う。
+export async function handoffTransaction(mode: IDBTransactionMode) {
+  return (await db()).transaction(['posts', 'pending', 'meta'], mode);
+}
+
 // 同じミリ秒の連続編集や端末間の時計のずれがあっても、必ず前の版より新しくする。
 const nextDate = (previous?: string) =>
   new Date(Math.max(Date.now(), previous ? Date.parse(previous) + 1 : 0)).toISOString();

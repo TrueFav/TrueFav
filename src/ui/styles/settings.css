@@ -1,3 +1,5 @@
+@import url('./storage-size.css');
+
 /* 長いタブ名も画面内に収め、選択中の場所を下線と太字で示す。 */
 .settings-dialog .settings-tabs {
   justify-content: space-between;

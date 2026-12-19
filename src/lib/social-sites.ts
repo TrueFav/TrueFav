@@ -2,7 +2,7 @@ import { UserError } from './user-error';
 import { hasCaptureAdapter } from '../integrations/available';
 import { webext } from './extension';
 import { uiText } from './i18n';
-import { networkForOrigin, socialInfo, socialOrigin, type SocialNetwork } from './social';
+import { networkForOrigin, socialInfo, socialOrigin, socialOrigins, type SocialNetwork } from './social';
 import { verifyMastodon, verifyMisskey } from './social-api';
 import { isManualOnlyUrl } from './domain-tags';
 
@@ -10,6 +10,7 @@ import { isManualOnlyUrl } from './domain-tags';
 // 記事の再取得などでもサイト権限を使うため、権限の有無だけで連携を始めない。
 type Site = { origin: string; network: SocialNetwork };
 const sitesKey = 'truefav-social-sites';
+export const socialStartKey = 'truefav-social-start';
 const prefix = 'truefav-social-';
 const scriptId = (origin: string, network: SocialNetwork) =>
   prefix +
@@ -107,16 +108,18 @@ function saveChoices(choices: Map<string, Site>) {
   return webext().storage.local.set({ [sitesKey]: [...choices.values()] });
 }
 
-function register({ origin, network }: Site) {
-  return webext().scripting.registerContentScripts([
-    {
-      id: scriptId(origin, network),
-      matches: [pattern(origin)],
-      js: ['content.js'],
-      runAt: 'document_idle',
-      persistAcrossSessions: true,
-    },
-  ]);
+function siteScript({ origin, network }: Site): chrome.scripting.RegisteredContentScript {
+  return {
+    id: scriptId(origin, network),
+    matches: [pattern(origin)],
+    js: ['content.js'],
+    runAt: 'document_idle',
+    persistAcrossSessions: true,
+  };
+}
+
+function register(site: Site) {
+  return webext().scripting.registerContentScripts([siteScript(site)]);
 }
 
 // 連携を止めた場合や更新で古くなった場合は、開いている通常タブにも反映する。
@@ -181,6 +184,49 @@ export async function restoreSocialSites(refreshOpenTabs = false, revoked: strin
       if (!choices.has(origin)) await updateTabs(origin, false);
     }
     return ready;
+  });
+}
+
+// インストール時だけ案内を予約する。未設定の既存利用者も更新時には対象にしない。
+export async function offerSocialStart(reason?: string) {
+  if (reason === 'install' && webext().storage?.local)
+    await webext().storage.local.set({ [socialStartKey]: true });
+}
+
+// 既定ドメインだけを対象にし、追加サーバーは従来どおり「SNS連携」で検証する。
+// 権限ダイアログは利用者のクリックから直接、選択した分を一度に開く。
+export async function enableInitialSites(selected: SocialNetwork[]) {
+  const sites = [...new Set(selected)].map((network) => {
+    const origin = socialOrigins[network];
+    if (!Object.hasOwn(socialOrigins, network) || !hasCaptureAdapter(network) || isManualOnlyUrl(origin))
+      throw new UserError(
+        uiText('このサービスはURLを手動で保存できます。', 'Save URLs from this service manually.'),
+      );
+    return { origin, network };
+  });
+  if (!sites.length) return;
+  const api = webext();
+  const origins = sites.map(({ origin }) => pattern(origin));
+  if (!(await api.permissions.request({ origins })))
+    throw new UserError(uiText('このサイトへのアクセスが許可されませんでした。', 'Site access denied.'));
+
+  await withSiteLock(async () => {
+    const registered = await listSocialSites();
+    const { choices } = await readChoices(registered);
+    if (!(await api.permissions.contains({ origins })))
+      throw new UserError(uiText('このサイトへのアクセスが許可されませんでした。', 'Site access denied.'));
+    const added = sites
+      .filter((site) => !registered.some((row) => row.origin === site.origin))
+      .map(siteScript);
+    if (added.length) await api.scripting.registerContentScripts(added);
+    for (const site of sites) choices.set(site.origin, site);
+    try {
+      await saveChoices(choices);
+    } catch (error) {
+      if (added.length) await api.scripting.unregisterContentScripts({ ids: added.map((s) => s.id) });
+      throw error;
+    }
+    await Promise.all(sites.map((site) => updateTabs(site.origin, true)));
   });
 }
 

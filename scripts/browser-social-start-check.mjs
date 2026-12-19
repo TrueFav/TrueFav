@@ -1,0 +1,221 @@
+// npm run build:web 後に実行。空のプロファイルに拡張を読み込み、権限要求と
+// スクリプト登録は模擬する。実際のSNSを開かず、Web版も手元のファイルだけで検査する。
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
+import { launchFixture } from './extension-fixture.mjs';
+
+const fixture = 'https://social-start.invalid';
+const web = resolve(process.env.TRUEFAV_WEB_BUILD || 'web-dist');
+const html = (await readFile(resolve(web, 'index.html'), 'utf8')).replace(/<link rel="manifest"[^>]*>/, '');
+const context = await launchFixture('', resolve(process.env.TRUEFAV_BUILD || 'dist'), {
+  width: 1280,
+  height: 900,
+});
+const errors = [];
+const key = 'truefav-social-start';
+const sites = [
+  'x',
+  'pixiv',
+  'youtube',
+  'bluesky',
+  'misskey',
+  'tiktok',
+  'niconico',
+  'seiga',
+  'mastodon',
+].sort();
+const chosen = ['https://bsky.app/*', 'https://www.youtube.com/*'];
+
+function mockSites() {
+  localStorage.setItem('truefav-language', 'ja');
+  const api = window.browser?.runtime?.id ? window.browser : chrome;
+  const stateKey = 'social-start-fixture';
+  const state = JSON.parse(sessionStorage.getItem(stateKey) ?? 'null') ?? {
+    requests: [],
+    scripts: [],
+    granted: [],
+  };
+  const keep = () => sessionStorage.setItem(stateKey, JSON.stringify(state));
+  window.mockSites = state;
+  window.allowSites = false;
+  api.permissions.request = async (request) => {
+    state.requests.push(request);
+    if (window.allowSites) state.granted.push(...request.origins);
+    keep();
+    return window.allowSites;
+  };
+  api.permissions.contains = async (request) =>
+    !!request.origins?.every((origin) => state.granted.includes(origin));
+  api.scripting.getRegisteredContentScripts = async (options) =>
+    state.scripts.filter((script) => !options?.ids || options.ids.includes(script.id));
+  api.scripting.registerContentScripts = async (scripts) => {
+    state.scripts.push(...scripts);
+    keep();
+  };
+  api.scripting.unregisterContentScripts = async (options) => {
+    state.scripts = state.scripts.filter((script) => !options.ids.includes(script.id));
+    keep();
+  };
+}
+
+async function readState(page) {
+  return page.evaluate(async (key) => {
+    const saved = await chrome.storage.local.get([key, 'truefav-social-sites', 'truefav-settings']);
+    const { requests, scripts } = window.mockSites;
+    return {
+      pending: saved[key] === true,
+      x: saved['truefav-settings']?.captureEnabled ?? true,
+      sites: (saved['truefav-social-sites'] ?? []).map((site) => site.network).sort(),
+      requests: requests.map(({ origins, ...rest }) => ({ ...rest, origins: [...origins].sort() })),
+      registered: scripts.flatMap((script) => script.matches).sort(),
+    };
+  }, key);
+}
+
+async function checkLayout(page, width) {
+  await page.setViewportSize({ width, height: 900 });
+  const panel = page.locator('#social-start');
+  assert.ok(
+    await panel.evaluate((node) => {
+      const rect = node.getBoundingClientRect();
+      return (
+        rect.width > 0 &&
+        rect.left >= -1 &&
+        rect.right <= innerWidth + 1 &&
+        node.scrollWidth <= node.clientWidth + 1
+      );
+    }),
+    '初回案内の横幅 ' + width,
+  );
+  for (const selector of ['#social-start-title', '#social-start-apply', '#social-start-later'])
+    await panel.locator(selector).waitFor();
+  if (process.env.TRUEFAV_SOCIAL_START_SHOTS)
+    await panel.screenshot({ path: 'test-results/social-start-' + width + '.png', animations: 'disabled' });
+}
+
+try {
+  context.setDefaultTimeout(12000);
+  context.on('weberror', (error) => errors.push(error.error().message));
+  await context.setOffline(true);
+  await context.route(/^https?:/, (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (request.method() === 'GET' && url.origin === fixture) {
+      if (url.pathname === '/index.html') return route.fulfill({ contentType: 'text/html', body: html });
+      if (
+        /^\/(?:assets|icons)\/[\w.-]+\.(?:js|css|png|svg)$/.test(url.pathname) ||
+        url.pathname === '/instagram-demo.mp4'
+      )
+        return route.fulfill({ path: resolve(web, url.pathname.slice(1)) });
+    }
+    errors.push('Unexpected request: ' + url.origin);
+    return route.abort();
+  });
+  const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'));
+  const index = new URL('index.html', worker.url()).href;
+  // CDPで読み込んだChromiumの版によってはインストール通知が来ない。再現した場合はログで区別する。
+  const installed = await worker.evaluate(async (key) => {
+    const installed = (await chrome.storage.local.get(key))[key] === true;
+    if (!installed) await chrome.storage.local.set({ [key]: true });
+    return installed;
+  }, key);
+  console.log('Install marker:', installed ? 'onInstalled' : 'fixture');
+
+  const browserPage = await context.newPage();
+  await browserPage.goto(fixture + '/index.html');
+  await browserPage.locator('.empty-state').waitFor();
+  assert.equal(await browserPage.locator('#social-start').count(), 0);
+  await browserPage.close();
+
+  const page = await context.newPage();
+  await page.addInitScript(mockSites);
+  const panel = page.locator('#social-start');
+  const pick = (network) => panel.locator('input[type=checkbox][value="' + network + '"]');
+  const apply = panel.locator('#social-start-apply');
+  const reoffer = async () => {
+    await page.evaluate((key) => chrome.storage.local.set({ [key]: true }), key);
+    await page.reload();
+    await page.locator('.empty-state').waitFor();
+  };
+  const initial = { pending: true, x: true, sites: [], requests: [], registered: [] };
+  await page.goto(index + '?demo=1');
+  await page.locator('.post-card').first().waitFor();
+  assert.equal(await panel.count(), 0);
+  assert.deepEqual(await readState(page), initial);
+  await page.goto(index);
+  await panel.waitFor();
+  const values = async (selector) =>
+    panel.locator(selector).evaluateAll((items) => items.map((input) => input.value).sort());
+  assert.deepEqual(
+    await values('input[type=checkbox]'),
+    sites,
+    '手動保存専用のサイトを含めず、対象すべてを表示する',
+  );
+  assert.deepEqual(await values('input:checked'), ['x']);
+  assert.deepEqual(await readState(page), initial);
+  const terms = panel.locator('.social-start-terms');
+  assert.equal(await terms.isVisible(), false);
+  await pick('misskey').check();
+  await terms.waitFor();
+  assert.equal(new URL(await terms.locator('a').getAttribute('href')).hostname, 'support.misskey.io');
+  for (const width of [1280, 320]) await checkLayout(page, width);
+  await pick('x').uncheck();
+  assert.deepEqual(await readState(page), initial, '選択しただけでは設定を変えず権限も求めない');
+  await panel.locator('#social-start-later').click();
+  await panel.waitFor({ state: 'detached' });
+  const skipped = { ...initial, pending: false };
+  assert.deepEqual(await readState(page), skipped);
+  await page.reload();
+  await page.locator('.empty-state').waitFor();
+  assert.equal(await panel.count(), 0);
+  assert.deepEqual(await readState(page), skipped);
+  console.log('PASS: web and demo excluded, X only, supported sites, Misskey terms, 1280/320px and Not now.');
+
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await reoffer();
+  await panel.waitFor();
+  await apply.click();
+  await panel.waitFor({ state: 'detached' });
+  assert.deepEqual(await readState(page), skipped, 'Xのみでは追加権限を求めない');
+  await reoffer();
+  await panel.waitFor();
+  await pick('x').uncheck();
+  await pick('youtube').check();
+  await pick('bluesky').check();
+  assert.deepEqual(await readState(page), initial);
+  await apply.click();
+  await panel.locator('[role=alert]').filter({ hasText: '許可されません' }).waitFor();
+  assert.ok(await apply.isEnabled());
+  assert.deepEqual(await values('input:checked'), ['bluesky', 'youtube']);
+  const request = { origins: chosen };
+  assert.deepEqual(
+    await readState(page),
+    { ...initial, requests: [request] },
+    '拒否後はXと追加サイトの設定を変えない',
+  );
+  await page.evaluate(() => {
+    window.allowSites = true;
+  });
+  await apply.click();
+  await panel.waitFor({ state: 'detached' });
+  const applied = {
+    pending: false,
+    x: false,
+    sites: ['bluesky', 'youtube'],
+    registered: chosen,
+    requests: [request, request],
+  };
+  assert.deepEqual(await readState(page), applied);
+  // 設定済みなら未処理の印が残った場合も案内と権限要求を繰り返さない。
+  await reoffer();
+  await page.waitForFunction(async (key) => (await chrome.storage.local.get(key))[key] !== true, key);
+  assert.equal(await panel.count(), 0);
+  assert.deepEqual(await readState(page), applied);
+  assert.deepEqual(errors, []);
+  console.log(
+    'PASS: no permission for X, optional site access limited to selection, denial, retry and retained settings.',
+  );
+} finally {
+  await context.close();
+}

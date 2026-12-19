@@ -32,6 +32,8 @@
 - **[网页版](https://truefav.github.io/guide/zh-CN/#save)**　在“添加网址”里粘贴链接。没有链接的想法可以用“添加笔记”记下来。还可以[从手机分享](https://truefav.github.io/guide/zh-CN/#mobile)或[保存文件链接](https://truefav.github.io/guide/zh-CN/#files)。
 - **[Chrome 扩展](https://truefav.github.io/guide/zh-CN/#chrome)**　右键点击网页即可保存。启用[社交网站关联](https://truefav.github.io/guide/zh-CN/#social)后，在 X 点赞时可以选择是否保存该帖子。你可以按标题、作者、标签、笔记或扩展已获取的文章正文[搜索](https://truefav.github.io/guide/zh-CN/#search)。
 
+新安装扩展后首次打开收藏库时，可以选择常用的社交网站。默认只开启 X。也可以跳过这一步，稍后在设置中更改。
+
 **网页版和扩展分别保存卡片。** 在同一 Chrome 个人资料中，可以将官方网页版的卡片一次性复制到商店版扩展，也可以用同一个云端账号[同步两个收藏库](https://truefav.github.io/guide/zh-CN/#sync)。双方版本均为 0.19.2 或更高时，还可以选择默认打开哪个收藏库。这个选择不会移动卡片。
 
 ## 在手机和其他设备上使用同一批卡片
@@ -46,7 +48,7 @@
 
 ## 从源码运行
 
-当前源码版本为 **0.19.3**，Chrome 应用商店已发布 **0.19.2**。各版本详情见[更新日志](CHANGELOG.md)。
+官方网页版和当前源码的版本为 **0.19.4**。商店版的发布时间取决于审核进度。迁移后要释放网页版占用的空间，双方版本均须为 0.19.4 或更高。详见[更新日志](CHANGELOG.md)。
 
 请使用 Node.js 22.18 或更高版本，在项目根目录运行以下命令。在本地保存和搜索时，连接设置可以留空。
 

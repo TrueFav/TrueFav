@@ -32,6 +32,8 @@ Enable write requests to let your assistant propose a note summarizing a convers
 - **[Web app](https://truefav.github.io/guide/en/#save)** — Paste a link in **Add URL**, or use **Add note** without a link. You can also [share from your phone](https://truefav.github.io/guide/en/#mobile) or [save a file link](https://truefav.github.io/guide/en/#files).
 - **[Chrome extension](https://truefav.github.io/guide/en/#chrome)** — Right-click a page to save it. [Social integrations](https://truefav.github.io/guide/en/#social) can prompt you to save new likes on X. [Search](https://truefav.github.io/guide/en/#search) by title, author, tag, note or article text captured by the extension.
 
+The first time you open the library after installing the extension, choose the sites you use. Only X is on by default. You can skip this step and change your choices later in settings.
+
 **The web app and extension store cards separately.** In the same Chrome profile, copy cards from the official web app once or [sync both libraries](https://truefav.github.io/guide/en/#sync) with the same cloud account. With version 0.19.2 or later on both sides, choosing a default library changes which one opens without moving cards.
 
 ## Use your cards across devices
@@ -46,7 +48,7 @@ To use your cards on your phone and other devices, we recommend [syncing with Go
 
 ## Run from source
 
-This source tree is for **0.19.3**. Version **0.19.2** is available in the Chrome Web Store. See the [changelog](CHANGELOG.md).
+The web app and this source tree are on **0.19.4**. The Chrome Web Store release may follow later. Freeing up space in the web app after transfer requires 0.19.4 or later in both apps. See the [changelog](CHANGELOG.md).
 
 Use Node.js 22.18 or later. From the project root, run the following commands. Leave the connection settings blank for local saving and search.
 

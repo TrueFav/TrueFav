@@ -1,10 +1,19 @@
 import { currentLanguage, uiText } from '../lib/i18n';
-import { detectLibrary, manageUrl, officialSite, openLibrary, storeId } from '../lib/launcher-protocol';
+import {
+  detectLibrary,
+  manageUrl,
+  officialSite,
+  openLibrary,
+  storeId,
+  preferredLibraryKey as key,
+} from '../lib/launcher-protocol';
+import { getMeta } from '../lib/repository';
+import { savedSyncProvider } from '../lib/sync';
+import { LAST_HANDOFF_CLEANUP_KEY } from '../lib/web-auth';
 import { dialog, toast } from './dialogs';
 import { button, el, icon } from './elements';
-import { isDemo, web } from './library-state';
+import { isDemo, library, web } from './library-state';
 
-const key = 'truefav:preferred-library';
 // Chromeの送信元には、画面側が履歴から消した認証・共有用URLが残ることがある。
 // 現在のURLと起動時のURLが両方とも対象のときに限って接続する。
 let launchAllowed = false;
@@ -174,8 +183,8 @@ function landing(app: HTMLElement, opened: boolean, resume: (failed: boolean) =>
       'p',
       '',
       uiText(
-        'このタブは閉じても大丈夫です。Web版のカードはそのまま残ります。',
-        'You can close this tab. Your web app cards are still here.',
+        'このタブは閉じても大丈夫です。拡張版とWeb版はカードを別々に保存します。',
+        'You can close this tab. The extension and the web app store cards separately.',
       ),
     ),
     again,
@@ -240,11 +249,85 @@ export async function chooseStartupLibrary(app: HTMLElement): Promise<boolean> {
   });
 }
 
-export function showLauncherFallback(main: HTMLElement) {
+type OpenRecoverySettings = (tab: 'storage' | 'data') => void;
+
+function recoveryOptions(notice: HTMLElement, openSettings: OpenRecoverySettings) {
+  const retry = button(
+    uiText('拡張版の一覧を開く', 'Open the extension library'),
+    'button primary small',
+    async () => {
+      retry.disabled = true;
+      const opened = await requestExtension(openLibrary);
+      retry.disabled = false;
+      if (!notice.isConnected) return;
+      if (opened) notice.remove();
+      else toast(unavailable(), true);
+    },
+    'external',
+  );
+  retry.id = 'launcher-retry-extension';
+  const storage = button(
+    uiText('保存先と同期', 'Storage & sync'),
+    'button secondary small',
+    () => openSettings('storage'),
+    'cloud',
+  );
+  const backup = button(
+    uiText('バックアップとデータ管理', 'Backups & data'),
+    'button secondary small',
+    () => openSettings('data'),
+    'download',
+  );
+  const actions = el('div', 'launcher-recovery-actions');
+  actions.id = 'launcher-recovery';
+  actions.append(storage, backup);
+  notice.append(
+    el(
+      'strong',
+      '',
+      uiText(
+        '拡張版を開けなかったため、Web版を表示しています。',
+        'The extension could not open. You are in the web app.',
+      ),
+    ),
+    el(
+      'span',
+      '',
+      uiText(
+        '以前の引き継ぎで、このブラウザのWeb版のコピーは削除済みです。拡張版の保存先は別です。ChromeでTrueFavが有効か確認して、もう一度開いてください。',
+        'After the transfer, the web copy was removed from this browser. The extension has separate storage. Check that TrueFav is enabled in Chrome and try opening it again.',
+      ),
+    ),
+    retry,
+    el(
+      'span',
+      '',
+      uiText(
+        'Web版で復元するには、以前の同期先と同じアカウントに接続するか、残っているバックアップを使ってください。最後に同期またはバックアップした時点まで戻せます。',
+        'To restore cards here, reconnect to the same cloud account or restore an available backup. Changes since the last sync or backup will be missing.',
+      ),
+    ),
+    actions,
+  );
+}
+
+// 容量解放の記録は端末内だけで確認し、接続や復元は本人が選ぶまで始めない。
+async function needsRecovery() {
+  if (library.loadFailed || library.posts.length || library.trash.length) return false;
+  try {
+    const released = await getMeta<number>(LAST_HANDOFF_CLEANUP_KEY);
+    return !!released && !(await savedSyncProvider());
+  } catch {
+    return false;
+  }
+}
+
+export async function showLauncherFallback(main: HTMLElement, openSettings: OpenRecoverySettings) {
   const notice = el('aside', 'launcher-note launcher-unavailable');
   notice.id = 'launcher-unavailable';
   notice.setAttribute('role', 'status');
-  notice.append(el('strong', '', unavailable()));
+  if (await needsRecovery()) recoveryOptions(notice, openSettings);
+  else notice.append(el('strong', '', unavailable()));
   if (preferred() === 'extension') {
     const change = button(useWeb(), 'button secondary small', () => {
       if (remember('web')) notice.remove();

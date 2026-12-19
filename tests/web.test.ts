@@ -2,8 +2,16 @@ import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
+import 'fake-indexeddb/auto';
+import { getMeta, setMeta } from '../src/lib/repository';
 import { linkInText, sharedDraft, shortcutInstallUrl, shortcutPrefix } from '../src/lib/web-share';
-import { beginWebLogin, parseAuthorizationResult, takeWebLogin, webRedirect } from '../src/lib/web-auth';
+import {
+  beginWebLogin,
+  LAST_HANDOFF_CLEANUP_KEY,
+  parseAuthorizationResult,
+  takeWebLogin,
+  webRedirect,
+} from '../src/lib/web-auth';
 import { userErrorMessage } from '../src/lib/user-error';
 import { getCloudSetup, GOOGLE_SCOPES, DROPBOX_SCOPES } from '../src/lib/cloud-auth';
 import configured from '../truefav.config.json';
@@ -236,15 +244,16 @@ function site(t: TestContext) {
   return { here, outgoing: () => outgoing, storage };
 }
 
+const info = {
+  address: 'me@example.org',
+  href: 'https://storage.example/org/me',
+  authURL: 'https://login.example/authorize',
+  storageApi: 'draft',
+  properties: {},
+};
+
 test('Web remoteStorage authorization is single-use and clears the fragment before library startup', async (t) => {
   const { here, outgoing, storage } = site(t);
-  const info = {
-    address: 'me@example.org',
-    href: 'https://storage.example/org/me',
-    authURL: 'https://login.example/authorize',
-    storageApi: 'draft',
-    properties: {},
-  };
   await beginWebLogin(info);
   const params = outgoing().searchParams;
   assert.equal(params.get('scope'), 'truefav:rw');
@@ -261,6 +270,44 @@ test('Web remoteStorage authorization is single-use and clears the fragment befo
   await beginWebLogin(info);
   here.href = callback;
   await assert.rejects(takeWebLogin()!(), /認証/);
+});
+
+test('容量解放前に始めた認証では同期を再開せず、解放後に始めた接続だけ受け付ける', async (t) => {
+  const { here, outgoing } = site(t);
+  const old = await getMeta(LAST_HANDOFF_CLEANUP_KEY);
+  t.after(() => setMeta(LAST_HANDOFF_CLEANUP_KEY, old));
+  let now = Date.now();
+  t.mock.method(Date, 'now', () => now);
+  const request = t.mock.method(globalThis, 'fetch', async () => assert.fail('認証の交換や照会は不要'));
+  const callback = async (target: Parameters<typeof beginWebLogin>[0]) => {
+    await beginWebLogin(target);
+    const state = outgoing().searchParams.get('state')!;
+    here.href =
+      webRedirect() +
+      (target === 'dropbox'
+        ? '?code=sample-code&state=' + state
+        : '#' +
+          new URLSearchParams({
+            state,
+            access_token: 'fixture',
+            scope: GOOGLE_SCOPES[0],
+            token_type: 'Bearer',
+            expires_in: '3600',
+          }));
+    return takeWebLogin()!;
+  };
+
+  const drive = await callback('googledrive');
+  const dropbox = await callback('dropbox');
+  now++;
+  const remote = await callback(info);
+  // 同期待ちの間に別タブで容量を解放。同じミリ秒で始めた認証も無効にする。
+  await setMeta(LAST_HANDOFF_CLEANUP_KEY, now);
+  for (const login of [drive, dropbox, remote]) await assert.rejects(login(), /認証/);
+  now++;
+  const fresh = await callback(info);
+  assert.equal((await fresh()).provider, 'remotestorage');
+  assert.equal(request.mock.callCount(), 0);
 });
 
 test('Web版の認証に失敗しても戻り先や認証データを表示しない', () => {

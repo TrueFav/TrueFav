@@ -54,14 +54,22 @@ export interface SyncState {
   pendingMemoCount?: number;
 }
 
-const CREDENTIALS_KEY = 'truefav:sync-credentials';
+export const CREDENTIALS_KEY = 'truefav:sync-credentials';
+export function articleAccount(account: Credentials) {
+  const scope = [
+    account.provider,
+    account.address,
+    account.provider === 'remotestorage' ? account.href : account.clientId,
+  ];
+  return articleDigest(JSON.stringify(scope), false);
+}
 // 引き継ぎ画面では同期を起動しない。設定済みのサービス名だけを返す。
 export async function savedSyncProvider() {
   const credentials = await getMeta<Credentials>(CREDENTIALS_KEY);
   return isRegisteredProvider(credentials?.provider) ? credentials.provider : undefined;
 }
 
-const LOCK_NAME = 'truefav:remote-storage-owner';
+export const LOCK_NAME = 'truefav:remote-storage-owner';
 const CYCLE_TIMEOUT = 90_000;
 
 // stopSync() 後に rs.js が同時に処理するのは最大10件。余裕を持って6件ずつ読む。
@@ -823,11 +831,6 @@ class SyncOwner {
   private async syncArticleBodies(posts: Favorite[]) {
     // 保存先が変わったら、前の保存先で確認した記事の版を使い回さない。
     const account = this.credentials!;
-    const scope = [
-      account.provider,
-      account.address,
-      account.provider === 'remotestorage' ? account.href : account.clientId,
-    ];
 
     const storage = this.rs!.remote;
     const timeout = uiText(
@@ -835,7 +838,7 @@ class SyncOwner {
       'Article sync timed out. Check your connection and try again.',
     );
 
-    const accountId = await articleDigest(JSON.stringify(scope), false);
+    const accountId = await articleAccount(account);
     await syncArticles(
       {
         get: (...args) => deadline(storage.get(...args), CYCLE_TIMEOUT, timeout),

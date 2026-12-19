@@ -88,8 +88,8 @@ async function fingerprints(page) {
   });
 }
 
-export async function stressHandoff(context, ext, start, choose, site) {
-  const total = 1024;
+export async function stressHandoff(context, ext, start, choose, site, cleanup = false) {
+  const total = cleanup ? 128 : 1024;
   context.setDefaultTimeout(180000);
   const web = await context.newPage();
   await web.route(site + '/fixture', (route) =>
@@ -118,11 +118,39 @@ export async function stressHandoff(context, ext, start, choose, site) {
     const popup = await start(true, ext);
     await choose(popup, '#handoff-copy');
     await ext.locator('#handoff-confirm').waitFor();
-    assert.match(await ext.locator('dialog[open]').innerText(), /記事本文1,024件/);
+    assert.ok(
+      (await ext.locator('dialog[open]').innerText()).includes(
+        '記事本文' + total.toLocaleString('ja') + '件',
+      ),
+    );
   }
   const time = Date.now();
   await send();
   await expectAdded(0);
+  if (cleanup) {
+    await ext.locator('#handoff-confirm').click();
+    await ext.locator('dialog[open]').waitFor({ state: 'hidden' });
+    await expectAdded(total);
+    await ext.locator('#handoff-complete').waitFor();
+    const usage = () =>
+      web.evaluate(async () => (await navigator.storage.estimate()).usageDetails?.indexedDB);
+    const before = await usage();
+    const popup = await start(true, ext, '#handoff-release');
+    await popup.locator('#cleanup-check').click();
+    await popup.locator('#cleanup-confirm').waitFor();
+    assert.match(await popup.locator('[role="status"]').innerText(), /カード128件と記事本文128件.*MB/);
+    assert.deepEqual(await fingerprints(web), original);
+    assert.deepEqual(await fingerprints(ext), original);
+    await popup.locator('#cleanup-confirm').click();
+    await popup.locator('#cleanup-done').waitFor();
+    await choose(popup, '#cleanup-return');
+    await expectAdded(total);
+    assert.deepEqual(await fingerprints(ext), original);
+    assert.deepEqual(await counts(web), [0, 0, 0, 0, 0]);
+    console.log('Web IndexedDB', { before, after: await usage() });
+    await web.close();
+    return;
+  }
   // 最初の書き込み直後にタブを閉じ、同じ拡張を開き直して再送する。
   const url = ext.url();
   const other = await context.newPage();

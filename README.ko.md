@@ -32,6 +32,8 @@ TrueFav MCP(Model Context Protocol)를 연결하면 새 대화에서도 AI가 �
 - **[웹 앱](https://truefav.github.io/guide/ko/#save)** — ‘URL 추가’에 링크를 붙여 넣으세요. 링크가 없는 아이디어는 ‘메모 추가’로 남기세요. [스마트폰에서 공유](https://truefav.github.io/guide/ko/#mobile)하거나 [파일 링크를 저장](https://truefav.github.io/guide/ko/#files)할 수도 있습니다.
 - **[Chrome 확장 프로그램](https://truefav.github.io/guide/ko/#chrome)** — 마우스 오른쪽 버튼을 눌러 페이지를 저장하세요. [SNS 연동](https://truefav.github.io/guide/ko/#social)을 사용하면 X에서 새로 좋아요를 누른 게시물을 저장할지 묻습니다. 제목, 작성자, 태그, 메모와 확장 프로그램이 수집한 글 본문으로 [검색](https://truefav.github.io/guide/ko/#search)할 수 있습니다.
 
+확장 프로그램을 새로 설치하고 라이브러리를 처음 열면 자주 사용하는 소셜 사이트를 선택할 수 있습니다. 처음에는 X만 켜져 있습니다. 이 단계를 건너뛰고 나중에 설정에서 변경할 수 있습니다.
+
 **웹 앱과 확장 프로그램은 카드를 따로 저장합니다.** 같은 Chrome 프로필에서 공식 웹 앱의 카드를 스토어 버전으로 한 번 복사하거나, 같은 클라우드 계정으로 [두 라이브러리를 동기화](https://truefav.github.io/guide/ko/#sync)하세요. 양쪽 모두 0.19.2 이상이면 기본 라이브러리를 선택할 수도 있습니다. 선택만으로 카드가 이동하지는 않습니다.
 
 ## 스마트폰과 다른 기기에서 같은 카드 사용하기
@@ -46,7 +48,7 @@ TrueFav MCP(Model Context Protocol)를 연결하면 새 대화에서도 AI가 �
 
 ## 소스에서 실행하기
 
-이 소스의 버전은 **0.19.3**입니다. Chrome 웹 스토어에는 **0.19.2**가 출시되었습니다. [변경 기록](CHANGELOG.md)에서 버전별 내용을 확인하세요.
+공식 웹 앱과 이 소스의 버전은 **0.19.4**입니다. 스토어 배포 시점은 심사 상황에 따라 다릅니다. 이전 후 웹 앱에서 저장 공간을 확보하려면 양쪽 모두 0.19.4 이상이어야 합니다. [변경 기록](CHANGELOG.md)
 
 Node.js 22.18 이상을 사용해 프로젝트 최상위 폴더에서 다음 명령을 실행하세요. 이 기기에서 저장하고 검색할 때는 연결 설정을 비워 두어도 됩니다.
 

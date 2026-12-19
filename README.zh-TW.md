@@ -32,6 +32,8 @@
 - **[網頁版](https://truefav.github.io/guide/zh-TW/#save)**　在「新增網址」貼上連結。沒有連結的靈感可以用「新增筆記」記下來。也可以[從手機分享](https://truefav.github.io/guide/zh-TW/#mobile)或[收藏檔案連結](https://truefav.github.io/guide/zh-TW/#files)。
 - **[Chrome 擴充功能](https://truefav.github.io/guide/zh-TW/#chrome)**　在網頁上按一下滑鼠右鍵即可儲存。啟用[社群網站連動](https://truefav.github.io/guide/zh-TW/#social)後，在 X 按讚時可以選擇是否收藏這則貼文。你可以用標題、作者、標籤、筆記或擴充功能已擷取的文章內容[搜尋](https://truefav.github.io/guide/zh-TW/#search)。
 
+安裝擴充功能後第一次開啟收藏庫時，可以選擇常用的社交網站。預設只開啟 X。也可以略過這一步，稍後在設定中變更。
+
 **網頁版和擴充功能各自儲存卡片。** 在同一個 Chrome 個人資料中，可以把官方網頁版的卡片一次複製到商店版擴充功能，也可以用相同的雲端帳戶[同步兩個收藏庫](https://truefav.github.io/guide/zh-TW/#sync)。兩邊都是 0.19.2 以上版本時，還能選擇預設開啟的收藏庫。這項選擇不會移動卡片。
 
 ## 在手機和其他裝置上使用同一批卡片
@@ -46,7 +48,7 @@
 
 ## 從原始碼執行
 
-目前的原始碼版本為 **0.19.3**，Chrome 線上應用程式商店已推出 **0.19.2**。各版本的詳細內容請見[更新紀錄](CHANGELOG.md)。
+官方網頁版和目前的原始碼版本為 **0.19.4**。商店版的推出時間取決於審查進度。移轉後若要釋放網頁版占用的空間，兩邊都必須是 0.19.4 以上版本。詳見[更新紀錄](CHANGELOG.md)。
 
 請使用 Node.js 22.18 以上版本，在專案根目錄執行以下指令。在本機儲存與搜尋時，連線設定可以留空。
 

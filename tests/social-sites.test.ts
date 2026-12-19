@@ -2,9 +2,12 @@ import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 import {
   dropRevokedSocialSites,
+  enableInitialSites,
   enabledNetwork,
+  offerSocialStart,
   restoreSocialSites,
   setSocialSite,
+  socialStartKey,
 } from '../src/lib/social-sites';
 import { socialOrigins } from '../src/lib/social';
 
@@ -63,6 +66,47 @@ function fixture(t: TestContext) {
   Object.defineProperty(globalThis, 'chrome', { configurable: true, value: api });
   return { storage, scripts, denied, failing, injected, request };
 }
+
+test('初回のSNS選択を新規インストール時だけ案内し、未選択なら権限を要求しない', async (t) => {
+  const { storage, request } = fixture(t);
+  await offerSocialStart('update');
+  await offerSocialStart('chrome_update');
+  assert.equal(storage[socialStartKey], undefined);
+  await offerSocialStart('install');
+  assert.equal(storage[socialStartKey], true);
+  await enableInitialSites([]);
+  assert.equal(request.mock.callCount(), 0);
+  assert.equal(storage[key], undefined);
+});
+
+test('選んだSNSだけの許可をまとめて求め、次の起動時も同じ連携を復元する', async (t) => {
+  const { scripts, request, storage } = fixture(t);
+  await enableInitialSites(['youtube', 'pixiv', 'youtube']);
+  assert.equal(request.mock.callCount(), 1);
+  assert.deepEqual(request.mock.calls[0].arguments, [
+    { origins: [youtube.origin + '/*', pixiv.origin + '/*'] },
+  ]);
+  assert.deepEqual(new Set(storage[key] as unknown[]), new Set([youtube, pixiv]));
+  assert.deepEqual(new Set(scripts.keys()), new Set([youtubeId, pixivId]));
+  scripts.clear();
+  await restoreSocialSites();
+  assert.deepEqual(new Set(scripts.keys()), new Set([youtubeId, pixivId]));
+  assert.equal(request.mock.callCount(), 1);
+});
+
+test('手動専用サイトや許可拒否・登録失敗で一部だけが有効にならない', async (t) => {
+  const { scripts, storage, request, failing, denied } = fixture(t);
+  await assert.rejects(enableInitialSites(['pixiv', 'instagram']));
+  assert.equal(request.mock.callCount(), 0);
+  denied.add(youtube.origin + '/*');
+  await assert.rejects(enableInitialSites(['pixiv', 'youtube']));
+  assert.equal(scripts.size, 0);
+  denied.clear();
+  failing.add(youtubeId);
+  await assert.rejects(enableInitialSites(['pixiv', 'youtube']));
+  assert.equal(storage[key], undefined);
+  assert.equal(scripts.size, 0);
+});
 
 test('連携を更新後に権限の再要求なしで復元し、明示的なオフを維持する', async (t) => {
   const { scripts, storage, request, injected } = fixture(t);

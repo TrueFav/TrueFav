@@ -1,0 +1,75 @@
+.social-start {
+  margin: 16px 3%;
+  padding: clamp(14px, 2vw, 24px);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--white);
+  font-size: 14px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.social-start h2 {
+  margin: 0;
+  font-size: 19px;
+}
+.social-start p {
+  margin: 6px 0 0;
+}
+.social-start-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 16px 0;
+}
+.social-start-options label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  line-height: 1.4;
+  cursor: pointer;
+}
+.social-start-options label:has(:checked) {
+  border-color: var(--accent);
+  background: #fff3ec;
+}
+.social-start-options label:focus-within {
+  outline: 2px solid var(--ink);
+}
+.social-start-options input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: #aa5230;
+}
+.social-start-options small {
+  display: block;
+  font-size: 12px;
+}
+.social-start-terms a {
+  color: inherit;
+  text-decoration: underline;
+}
+.social-start-error {
+  color: #a43d2a;
+}
+.social-start-footer {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+.social-start-footer span {
+  flex: 1 1 220px;
+}
+@media (max-width: 840px) {
+  .social-start-options {
+    grid-template-columns: repeat(auto-fit, minmax(min(165px, 100%), 1fr));
+  }
+}

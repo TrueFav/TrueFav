@@ -152,3 +152,6 @@ Chromeの [externally_connectable](https://developer.chrome.com/docs/extensions/
 1. `node --import tsx scripts/browser-handoff-check.mjs` で空の一覧、キャンセル、再コピー時の編集・ゴミ箱の保持、同期先の選択を確認します。
 2. 0.19.1と0.19.2を片側ずつ組み合わせ、同じコマンドの末尾に `legacy` を追加します。タブを手動で閉じる場合も確認します。
 3. 両方を0.19.2に戻し、`npm run prepare:media` の後、末尾に `stress` を追加します。画像と記事を含む取り込み途中にタブを閉じ、別タブの表示を確認します。再度の取り込みで容量不足を模擬し、保存済み件数、再承認、再起動後の件数と内容を照合します。
+4. Web版とストア用の拡張をともに0.19.4以降にして、`node --import tsx scripts/browser-handoff-check.mjs cleanup` を実行します。未送信データ、別タブ、ゴミ箱、照合後の変更、キャンセルで削除されないこと、成功時も拡張版が変わらず、Web版の模擬接続だけが解除されること、次回起動先を確認します。
+5. `npm run prepare:media` の後、`node --import tsx scripts/browser-handoff-check.mjs cleanup-media` で、架空のカード128件に保存した本文と添付画像が、Web版の容量解放後も拡張版で一致することを確認します。使用量はブラウザの概算を記録し、減少量の固定値は合否条件にしません。
+6. 同じ準備で `node --import tsx scripts/browser-cleanup-scale-check.mjs` を実行します。2,000件と20,000件を別々の一時プロファイルで引き継ぎます。片方だけを試すには末尾に `2000` または `20000` を付けます。各回でカードの1割を単独メモにし、一部に記事本文と添付画像を含めます。照合と確定後の再照合・削除の所要時間を別々に測り、拡張版と専用タブのJavaScriptヒープ使用量の合計を約100ミリ秒間隔で記録します。標本の最大値はブラウザ全体の使用量を示しません。確定前のWeb版と確定後の拡張版で全件の内容が保たれ、Web版だけからカード・送信待ち・記事データが消えることを確認します。

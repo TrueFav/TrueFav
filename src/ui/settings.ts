@@ -7,6 +7,7 @@ import { withDomainTag } from '../lib/domain-tags';
 import { recoveryControls } from './backup-panel';
 import { issuePreview } from './diagnostics';
 import { storageHealth } from './storage-health';
+import { storageSizePanel } from './storage-size';
 import { action, clearPanelUpdates, dialog, toast } from './dialogs';
 import { button, el, sampleLink } from './elements';
 import { isDemo, library, sampleBodies, web, type LibraryView } from './library-state';
@@ -14,7 +15,7 @@ import { languageSelector, policyLinks } from './preferences';
 import { showAiSettings } from './settings-ai';
 import { socialSettings, switchRow, webSharing } from './social-panel';
 import { createStoragePanel } from './storage-panel';
-import { handoffButton } from './web-handoff';
+import { handoffButton, releaseButton } from './web-handoff';
 import { launcherSettings } from './library-launcher';
 import type { CloudProvider } from '../lib/cloud-auth';
 import { backupControls } from './transfer-panel';
@@ -120,7 +121,12 @@ export function showSettings(view: LibraryView, tab: SettingsTab, suggested?: Cl
         break;
       case 'storage': {
         const transfer = handoffButton(view, (provider) => showSettings(view, 'storage', provider));
-        if (transfer) panel.append(transfer);
+        const cleanup = releaseButton(view);
+        if (transfer && cleanup) {
+          const actions = el('div', 'handoff-actions');
+          actions.append(transfer, cleanup);
+          panel.append(actions);
+        }
         showStorage(panel);
         break;
       }
@@ -390,6 +396,7 @@ export function showSettings(view: LibraryView, tab: SettingsTab, suggested?: Cl
   }
 
   function showData() {
+    if (!isDemo) panel.append(storageSizePanel());
     // 取得や検索を外しても、保存済みの本文は確認・削除できる。
     if (articles.search || articles.capture || library.indexes.size) showSavedArticles();
     if (!isDemo) recoveryControls(panel, view, automations.backups);
