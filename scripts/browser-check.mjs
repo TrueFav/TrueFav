@@ -127,6 +127,8 @@ try {
   );
   await page.getByRole('button', { name: '設定とデータ管理', exact: true }).click();
   await page.getByRole('tab', { name: 'SNS連携', exact: true }).click();
+  // 各サイトの設定は非同期で読み込む。初期描画中の未選択状態を判定しない。
+  await page.waitForFunction(() => document.querySelectorAll('.social-site .switch:enabled').length === 9);
   assert.equal(await page.getByLabel('pixivと連携').isChecked(), false);
   assert.equal(await page.getByLabel('YouTubeと連携').isChecked(), false);
   assert.equal(await page.getByLabel('Instagramと連携').count(), 0);
