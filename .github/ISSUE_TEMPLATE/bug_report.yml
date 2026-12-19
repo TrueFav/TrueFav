@@ -25,7 +25,12 @@ body:
     attributes:
       label: TrueFavのバージョン（分かる場合）
       description: 「TrueFavの設定」の下部に版番号があれば記入してください。
-      placeholder: 例）0.18.5
+      placeholder: 例）0.19.3
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: 診断情報（任意）
+      description: 0.19.3以降は設定下部の「不具合の報告」で診断情報を確認できます。公開してよい内容だけを貼り付けてください。
   - type: input
     id: environment
     attributes:

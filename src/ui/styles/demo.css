@@ -1,4 +1,49 @@
 /* デモと検索例 */
+.demo-tour {
+  position: relative;
+  margin: 0 0 18px;
+  padding: 18px 48px 18px 20px;
+  border: 1px solid #dec9b1;
+  border-radius: 16px;
+  background: #fff8ed;
+  color: #503f32;
+  overflow-wrap: anywhere;
+}
+.demo-tour h2 {
+  font-size: 18px;
+  margin: 4px 0;
+  line-height: 1.45;
+}
+.demo-tour p {
+  margin: 6px 0;
+  line-height: 1.65;
+  font-size: 14px;
+}
+.demo-tour p + p {
+  color: #735947;
+  font-size: 13px;
+}
+.demo-tour > .icon-button {
+  position: absolute;
+  right: 8px;
+  top: 8px;
+}
+.tour-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.tour-actions .button {
+  height: auto;
+  min-height: 38px;
+  max-width: 100%;
+  white-space: normal;
+  text-align: start;
+}
+.tour-actions a {
+  text-decoration: none;
+}
 .demo-examples {
   display: flex;
   align-items: center;

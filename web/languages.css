@@ -1,0 +1,78 @@
+/* The page header works offline and without JavaScript. */
+header details.languages {
+  position: relative;
+  z-index: 4;
+  border: none;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+header .languages > summary {
+  display: flex;
+  align-items: center;
+  gap: 0.45em;
+  min-height: 38px;
+  padding: 0;
+  color: inherit;
+  cursor: pointer;
+  font:
+    600 14px/1.5 system-ui,
+    sans-serif;
+  list-style: none;
+}
+header .languages > summary::after {
+  content: '';
+  position: static;
+  width: 6px;
+  height: 6px;
+  margin: -3px 2px 0;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
+header .languages[open] > summary::after {
+  transform: rotate(225deg);
+  margin-top: 3px;
+}
+header .languages > div {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  min-width: 8rem;
+  padding: 5px;
+  border: 1px solid #e8dccd;
+  border-radius: 13px;
+  background: #fffdfa;
+  box-shadow: 0 8px 24px #50391c1c;
+}
+header .languages:not(:first-child) > div {
+  left: auto;
+  right: 0;
+}
+header .languages:nth-child(2) > div {
+  right: 50%;
+  transform: translateX(50%);
+}
+header nav .languages a[lang] {
+  display: block;
+  padding: 11px 14px;
+  font-size: 14px;
+  text-decoration: none;
+  border-radius: 8px;
+}
+header .languages a:is(:hover, :focus-visible, [aria-current]) {
+  color: #863b27;
+  background: #fceee7;
+}
+html:lang(ko) {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 760px) {
+  header .languages > summary {
+    font-size: 12px;
+    min-height: 32px;
+  }
+}

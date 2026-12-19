@@ -5,6 +5,7 @@ import type { Bookmark } from '../lib/types';
 import { action, dialog, toast } from './dialogs';
 import { button, el } from './elements';
 import { isDemo, library, type LibraryView } from './library-state';
+import { sharingPanel } from './mcp-card-preview';
 import { tagField } from './tag-editor';
 
 // 独立したメモは本文が必須。ページ用のURL・投稿者・画像取得の処理は通さない。
@@ -20,6 +21,7 @@ export function editNote({ render, refresh }: LibraryView, current?: Bookmark) {
   );
   const form = el('form', 'bookmark-form note-form');
   form.id = 'note-form';
+  if (current && !isDemo) form.append(sharingPanel(current));
 
   const title = el('input', 'text-input');
   title.name = 'title';

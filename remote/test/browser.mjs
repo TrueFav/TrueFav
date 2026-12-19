@@ -227,6 +227,33 @@ try {
       await popup.goto(url);
       await popup.locator('input[name=invite]').fill(secret);
       if (write) await popup.locator('input[name=write]').check();
+      // 言語切替で同意フローを再開したり、入力済みのコードや権限の選択を失ったりしないこと。
+      assert.equal(await popup.locator('html').getAttribute('lang'), 'ja');
+      const grantHandle = await popup.locator('[name="handle"]').inputValue();
+      await popup.setViewportSize({ width: 320, height: 760 });
+      for (const [lang, button] of [
+        ['en', 'Allow connection'],
+        ['ko', '연결 허용'],
+        ['zh-CN', '允许连接'],
+        ['zh-TW', '允許連線'],
+        ['ja', '接続を許可'],
+      ]) {
+        await popup.locator('fieldset label[lang="' + lang + '"]').click();
+        await popup.getByRole('button', { name: button, exact: true }).waitFor();
+        assert.equal(await popup.locator('h1 span:visible').count(), 1);
+        assert.equal(await popup.locator('h1 span:visible').getAttribute('lang'), lang);
+        assert.equal(
+          await popup.evaluate(() => new FormData(document.querySelector('form')).get('lang')),
+          lang,
+        );
+        assert.ok(await popup.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+        assert.ok((await popup.locator('[name="handle"]').inputValue()) === grantHandle);
+        assert.ok((await popup.locator('input[name=invite]').inputValue()) === secret);
+        assert.equal(await popup.locator('input[name=write]').isChecked(), write);
+        await popup.screenshot({ path: resolve(out, 'consent-' + lang + '-320.png'), fullPage: true });
+      }
+      assert.deepEqual(problems, ['GET 200']);
+      await popup.setViewportSize({ width: 390, height: 844 });
       await popup.screenshot({ path: resolve(out, 'consent-390.png') });
       // オフラインでは、302の転送先をPlaywrightが処理する前にブラウザが読み込みを止めることがある。
       // 実際に転送されたナビゲーションを受け取り、模擬AI側の認証処理にそのURLを渡す。

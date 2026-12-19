@@ -39,7 +39,10 @@ test('初回はブラウザへの保存とデモの扱いを案内し、Web版�
   assert.match(extension.textContent!, /このブラウザに保存/);
   assert.match(extension.textContent!, /右クリック/);
   assert.match(extension.textContent!, /デモでの変更は保存されません/);
-  assert.equal(extension.querySelector('.demo-link')?.getAttribute('href'), './index.html?demo=1');
+  assert.equal(
+    extension.querySelector('.demo-link')?.getAttribute('href'),
+    './index.html?demo=1&tour=1&lang=ja',
+  );
   const primary = extension.querySelector<HTMLButtonElement>('button.primary')!;
   assert.equal(primary.textContent, 'URLを貼り付ける');
   primary.click();

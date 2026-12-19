@@ -1,0 +1,185 @@
+// npm run build:web 後に実行。保存・クリップボード・タブ間の同期状態を一時プロファイル内だけで試す。
+import { chromium } from 'playwright';
+import assert from 'node:assert/strict';
+import { resolve } from 'node:path';
+import { mkdirSync } from 'node:fs';
+const out = 'test-results/storage-health';
+mkdirSync(out, { recursive: true });
+const root = resolve(process.argv[2] || 'web-dist');
+const browser = await chromium.launch({ headless: true, executablePath: process.env.TRUEFAV_CHROME });
+const site = 'https://verify.example';
+try {
+  for (const [width, lang] of [
+    [1300, 'ja'],
+    [320, 'en'],
+    [390, 'ko'],
+    [390, 'zh-CN'],
+    [390, 'zh-TW'],
+    [390, 'ja'],
+  ]) {
+    const context = await browser.newContext({
+      offline: true,
+      locale: lang,
+      serviceWorkers: 'block',
+      viewport: { width, height: 815 },
+    });
+    const errors = [];
+    await context.route('**/*', (route) => {
+      const url = new URL(route.request().url());
+      if (
+        url.origin === site &&
+        route.request().method() === 'GET' &&
+        /^\/(?:assets\/|icons\/)?[\w-]+\.(?:html|js|css|webmanifest|png|svg|mp4)$/.test(url.pathname)
+      )
+        return route.fulfill({ path: resolve(root, url.pathname.slice(1)) });
+      if (url.origin !== site) errors.push('unexpected request ' + url.origin);
+      return route.abort();
+    });
+    context.setDefaultTimeout(10000);
+    const page = await context.newPage();
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.addInitScript((language) => {
+      localStorage.setItem('truefav-language', language);
+      window.copies = [];
+      window.usage = 92;
+      navigator.storage.estimate = async () => ({ usage: window.usage, quota: 100 });
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: {
+          writeText: async (text) => {
+            if (window.deny) throw Error('private.example');
+            window.copies.push(text);
+          },
+        },
+      });
+    }, lang);
+    const shot = (key) =>
+      page.screenshot({ path: out + '/' + lang + '-' + width + '-' + key + '.png', animations: 'disabled' });
+    const fit = async (name) =>
+      assert(
+        await page.locator('dialog').evaluate((el) => el.scrollWidth <= el.clientWidth + 2),
+        'width ' + name + ' ' + lang + width,
+      );
+    try {
+      await page.goto(
+        site +
+          '/index.html#share=' +
+          encodeURIComponent('https://private.example/path?secret=XYZ') +
+          '&text=' +
+          encodeURIComponent('private-text'),
+      );
+      await page.locator('#bookmark-form').waitFor();
+      await page.locator('#bookmark-form textarea[name=memo]').fill('private-memo');
+      await page.locator('#bookmark-form').evaluate((el) => el.requestSubmit());
+      await page.locator('.post-card').first().waitFor();
+      await page.locator('.space-notice').click();
+      await page.locator('.storage-health .backup-health').waitFor();
+      const warning = page.locator('.storage-health > strong.health-warning');
+      await warning.waitFor();
+      assert.match(await page.locator('.health-heading').innerText(), /92/);
+      await fit('health');
+      await shot('health');
+      assert.equal(await page.locator('.pending-changes:visible').count(), 0);
+      await page.locator('.storage-health .health-actions button').first().click();
+      await page.locator('#settings-tab-data[aria-selected=true]').waitFor();
+      await page.locator('#automatic-backups').check();
+      const saved = page.locator('.recovery-point strong').first();
+      await saved.waitFor();
+      const date = await saved.innerText();
+      await page.locator('#settings-tab-general').click();
+      await page.locator('.backup-health').filter({ hasText: date }).waitFor();
+      await page.locator('.issue-trigger').click();
+      // 利用者の操作前にはコピーしない。コピーを拒否した場合はテキストを選択できる。
+      const preview = page.locator('#issue-preview');
+      const copy = preview.locator('button:enabled');
+      await copy.waitFor();
+      await fit('preview');
+      await shot('preview');
+      const report = await preview.locator('textarea').inputValue();
+      assert(await preview.locator('textarea').evaluate((el) => el.scrollHeight <= el.clientHeight + 1));
+      assert.ok(report.includes('Browser storage: low'));
+      assert.ok(report.includes('Auto backup: on'));
+      assert.ok(report.includes('Sync queue: n/a'));
+      assert.doesNotMatch(report, /private|XYZ|secret|https|92%|@/);
+      assert.deepEqual(await page.evaluate(() => window.copies), []);
+      assert.equal(
+        await preview.locator('a').getAttribute('href'),
+        'https://github.com/TrueFav/TrueFav/issues/new?template=bug_report.yml',
+      );
+      await copy.click();
+      assert.deepEqual(await page.evaluate(() => window.copies), [report]);
+      await page.evaluate(() => {
+        window.deny = true;
+      });
+      await copy.click();
+      await page.waitForFunction(
+        () =>
+          document.activeElement?.tagName === 'TEXTAREA' &&
+          document.activeElement?.selectionEnd === document.activeElement?.value.length,
+      );
+      await page.locator('#settings-tab-data').click();
+      assert.equal(await preview.isVisible(), false);
+      await page.keyboard.press('Escape');
+      await page.evaluate(() => {
+        window.usage = 74;
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+      await page.locator('.space-notice').waitFor({ state: 'hidden' });
+      if (width === 1300) {
+        await page.evaluate(() => {
+          navigator.storage.estimate = () => new Promise(() => {});
+        });
+        await page.locator('.settings-button').click();
+        await page.locator('.issue-trigger').click();
+        await copy.waitFor();
+        const unavailable = await preview.locator('textarea').inputValue();
+        assert.match(unavailable, /Browser storage: unknown/);
+        assert.match(unavailable, /Auto backup: on/);
+        await page.keyboard.press('Escape');
+        // 別のタブから同期エラーの通知を模擬し、保存済みのカードと診断の件数非公開を確認する。
+        const waiting = await context.newPage();
+        await waiting.goto(site + '/index.html');
+        await waiting.locator('.sync-tab-notice').waitFor();
+        await waiting.locator('.settings-button').click();
+        await page.evaluate(() => {
+          const status = new BroadcastChannel('truefav-sync-status');
+          status.postMessage('error');
+          status.close();
+        });
+        await waiting
+          .locator('.storage-health .pending-changes.health-warning')
+          .filter({ hasText: /1件/ })
+          .waitFor();
+        await waiting.locator('.issue-trigger').click();
+        await waiting.locator('#issue-preview button:enabled').waitFor();
+        const pending = await waiting.locator('#issue-preview textarea').inputValue();
+        assert.match(pending, /Sync: other-tab\/error\nSync queue: yes/);
+        assert.doesNotMatch(pending, /private|XYZ|secret|https|@|1件/);
+        await waiting.locator('.storage-health .health-actions button').last().click();
+        await waiting
+          .locator('.connection-status .pending-changes.health-warning')
+          .filter({ hasText: /1件/ })
+          .waitFor();
+        await waiting.close();
+        console.log('PASS unresponsive storage estimate and pending changes');
+      }
+      await page.goto(site + '/index.html?demo=1');
+      await page.locator('.post-card').first().waitFor();
+      assert.equal(await page.locator('.space-notice').count(), 0);
+      if (!(await page.locator('.settings-button').isVisible()))
+        await page.locator('.breadcrumbs button').first().click();
+      await page.locator('.settings-button').click();
+      assert.equal(await page.locator('.issue-trigger,.storage-health').count(), 0);
+      assert.deepEqual(errors, []);
+      console.log('PASS', width, lang, root);
+    } catch (error) {
+      console.error(width, lang, errors);
+      await shot('failed');
+      throw error;
+    } finally {
+      await context.close();
+    }
+  }
+} finally {
+  await browser.close();
+}

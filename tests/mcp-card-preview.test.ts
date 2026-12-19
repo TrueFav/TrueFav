@@ -1,0 +1,146 @@
+import assert from 'node:assert/strict';
+import test, { type TestContext } from 'node:test';
+import 'fake-indexeddb/auto';
+import { cardSharing } from '../src/lib/mcp-card-preview';
+import {
+  getMeta,
+  removePosts,
+  saveBookmark,
+  saveNote,
+  setMeta,
+  updateAnnotations,
+} from '../src/lib/repository';
+import { attached } from './image-fixture';
+
+const remote = 'truefav-mcp-remote';
+const local = 'truefav-mcp-export';
+const tag = 'preview-scope';
+const day = 86_400_000;
+const fields = {
+  tag,
+  files: false,
+  memos: true,
+  problem: false,
+  paused: false,
+  unverified: false,
+};
+
+async function isolated(t: TestContext) {
+  const original = await Promise.all([getMeta(remote), getMeta(local)]);
+  const ids: string[] = [];
+  t.after(async () => {
+    await setMeta(remote, original[0]);
+    await setMeta(local, original[1]);
+    await removePosts(ids);
+  });
+  await setMeta(remote, undefined);
+  await setMeta(local, undefined);
+  t.mock.method(globalThis, 'fetch', () => assert.fail('Preview must not contact a server'));
+  return ids;
+}
+
+function cloud(state: object) {
+  return setMeta(remote, {
+    token: 'no-token-in-preview',
+    inbox: { key: 'private-key', allowed: [] },
+    state: { ...fields, ...state },
+  });
+}
+
+test('AI共有の確認は保存済みの1件のみ。単独メモ、ファイル、サイト名、指定タグ、全件の範囲を守る', async (t) => {
+  const ids = await isolated(t);
+  const note = await saveNote({ memo: '公開しない内容', tags: [tag] });
+  const file = await saveBookmark(
+    { title: 'File', url: 'https://drive.google.com/file/d/preview-only/view', text: '', tags: [tag] },
+    'new',
+  );
+  const web = await saveBookmark({ title: 'Title', url: 'https://preview.example.org/scope', text: 'Text' });
+  ids.push(note.id, file.id, web.id);
+  const updatedAt = Date.now() + 1000;
+  assert.deepEqual(await cardSharing(note, true), []);
+  await cloud({ updatedAt, memos: 'false' });
+  await assert.rejects(cardSharing(note, true), /Invalid TrueFav sharing index/);
+  await cloud({ updatedAt, memos: false });
+  for (const [item, reason] of [
+    [note, 'note'],
+    [file, 'file'],
+    [web, 'tag'],
+  ] as const) {
+    const [preview] = await cardSharing(item, true);
+    assert.equal(preview.reason, reason);
+    assert.equal(preview.status, 'excluded');
+    assert.equal(preview.fields, undefined);
+    assert.doesNotMatch(JSON.stringify(preview), /公開しない内容|no-token|private-key/);
+  }
+  await cloud({ updatedAt, tag: 'preview.example.org' });
+  assert.equal((await cardSharing(web, true))[0].reason, 'site');
+  await cloud({ updatedAt, tag: '', all: true });
+  assert.equal((await cardSharing(file, true))[0].reason, 'file');
+  const [shared] = await cardSharing(note, true);
+  assert.equal(shared.fields?.memo, note.memo);
+  assert.equal(shared.fields?.url, undefined);
+  assert.doesNotMatch(JSON.stringify(shared), /truefav-note|no-token|private-key/);
+  await updateAnnotations(web.id, { text: '別タブの変更' });
+  await assert.rejects(cardSharing(web, true), /Card changed/);
+});
+
+test('クラウドの通常・分割とPC共有を区別し、下書き・非公開メモ・未許可の画像をプレビューから外す', async (t) => {
+  const ids = await isolated(t);
+  const post = await saveBookmark(
+    {
+      title: 'Title',
+      url: 'https://preview.example.org/details',
+      text: '文'.repeat(1999) + '🌞',
+      memo: '内'.repeat(2100),
+      tags: [tag],
+      attachments: attached(),
+    },
+    'new',
+    { text: '記事本文の内容', truncated: false },
+  );
+  ids.push(post.id);
+  const updatedAt = Date.now() + 1000;
+  await cloud({ updatedAt });
+  await setMeta(local, {
+    digest: 'fake',
+    state: { ...fields, updatedAt, memos: false, articles: true, images: true },
+  });
+  const [normal, pc] = await cardSharing({ ...post, memo: '下書き' }, true);
+  assert.equal(normal.fields?.memo, '内'.repeat(2000));
+  assert.equal(normal.fields?.text, '文'.repeat(1999));
+  assert.equal(normal.truncated, true);
+  assert.equal(normal.fields?.article, undefined);
+  assert.equal(normal.fields?.images, undefined);
+  assert.equal(normal.imagesExcluded, true);
+  assert.equal(pc.fields?.memo, undefined);
+  assert.equal(pc.fields?.images, 1);
+  assert.equal(pc.fields?.article, '記事本文の内容');
+  assert.doesNotMatch(JSON.stringify([normal, pc]), /下書き|UklGR/);
+  await cloud({ updatedAt, split: { articles: true, fullMemos: true } });
+  const [expanded] = await cardSharing(post, true);
+  assert.equal(expanded.fields?.memo, post.memo);
+  assert.equal(expanded.fields?.article, '記事本文の内容');
+  assert.equal(expanded.split, true);
+  assert.equal((await cardSharing(post))[0].fields, undefined);
+});
+
+test('共有対象と更新の遅れ、期限切れ、停止中、更新失敗を区別する', async (t) => {
+  const ids = await isolated(t);
+  const post = await saveNote({ memo: '状態のテスト', tags: [tag] });
+  ids.push(post.id);
+  const updatedAt = Date.parse(post.updatedAt);
+  const status = async (now: number) => (await cardSharing(post, true, now))[0].status;
+  await cloud({ updatedAt: updatedAt - 1 });
+  assert.equal(await status(updatedAt), 'pending');
+  await cloud({ updatedAt: updatedAt - 1, tag: 'other' });
+  assert.equal(await status(updatedAt), 'excluded');
+  await cloud({ updatedAt, shareDays: 30 });
+  assert.equal(await status(updatedAt + 29 * day), 'eligible');
+  assert.equal(await status(updatedAt + 30 * day), 'expired');
+  await cloud({ updatedAt, paused: true });
+  assert.equal(await status(updatedAt), 'paused');
+  await cloud({ updatedAt, problem: true });
+  assert.equal(await status(updatedAt), 'error');
+  await cloud({ updatedAt: 0, unverified: true });
+  assert.equal(await status(updatedAt), 'error');
+});

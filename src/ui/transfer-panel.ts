@@ -1,4 +1,5 @@
 import { UserError, userErrorMessage } from '../lib/user-error';
+import { rememberFailure } from '../lib/storage-health';
 import { attachmentSummary, hasDeferredImages } from '../lib/attachment-summary';
 import { listPosts } from '../lib/client';
 import { currentLanguage, uiText } from '../lib/i18n';
@@ -138,6 +139,7 @@ export function backupControls(panel: HTMLElement, { refresh }: LibraryView, tra
       });
       job.report(operation, message, 'done');
     } catch (error) {
+      rememberFailure(error);
       job.report(operation, transferError(error, operation), 'error');
     } finally {
       active = undefined;

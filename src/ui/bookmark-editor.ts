@@ -25,6 +25,7 @@ import { action, currentDialog, dialog, toast } from './dialogs';
 import { button, el } from './elements';
 import { isDemo, library, sampleBodies, web, type LibraryView } from './library-state';
 import { trackMemo } from './memo-conflict';
+import { sharingPanel } from './mcp-card-preview';
 import { tagField } from './tag-editor';
 
 export function editBookmark(
@@ -124,13 +125,15 @@ function showEditor(
   const urlHelp = !item && modal.box.querySelector<HTMLParagraphElement>('.dialog-heading p');
   const form = el('form', 'bookmark-form');
   form.id = 'bookmark-form';
+  if (item && !isDemo) form.append(sharingPanel(item));
   if (!item && web) modal.box.classList.add('web-add-link');
 
   const url = el('input', 'text-input');
   url.type = 'url';
   url.required = true;
   url.maxLength = 8192;
-  url.readOnly = !!current;
+  // 保存と検索を順番に体験するデモだけは、検索の目印になる架空のURLを固定する。
+  url.readOnly = !!current || (isDemo && !!shared);
   url.autocapitalize = 'off';
   url.spellcheck = false;
   url.placeholder = 'https://example.com/article';

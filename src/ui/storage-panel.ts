@@ -1,8 +1,8 @@
 import { webext } from '../lib/extension';
 import { currentLanguage, uiText } from '../lib/i18n';
-import { getCloudSetup, type CloudProvider } from '../lib/cloud-auth';
+import type { CloudProvider } from '../lib/cloud-auth';
 import { UserError } from '../lib/user-error';
-import { cloudAdapter, isRegisteredProvider, providerOptions } from '../integrations/cloud';
+import { isRegisteredProvider, providerOptions } from '../integrations/cloud';
 import {
   choosePendingMemo,
   connectProvider,
@@ -16,7 +16,9 @@ import { action, panelUpdates, toast } from './dialogs';
 import { button, el, icon } from './elements';
 import { isDemo, library, memoEditors, providerNames, web } from './library-state';
 import { policyLinks } from './preferences';
+import { syncGuidance } from './sync-guidance';
 import { otherTabInfo, reconnectLabel, tabGuidance } from './sync-status';
+import { pendingChanges } from './storage-health';
 
 // Web版の認証は同じタブから移動する。設定と一覧のどちらから始めても下書きを残す。
 export async function connectFromLibrary(provider: CloudProvider, address?: string) {
@@ -225,17 +227,29 @@ export function createStoragePanel(
     !library.sync.provider || library.sync.provider === 'remotestorage' ? library.sync.address || '' : '';
 
   return function showStorage(panel: HTMLElement) {
-    const setup = getCloudSetup();
+    const { canLogin, configured, recommendation, benefits } = syncGuidance(web);
     const info = el('div', 'storage-info');
+    const recommend = !isDemo && !suggested && !library.sync.provider && recommendation;
     info.append(
       icon('cloud'),
-      el('h3', '', uiText('あなたの保存先につなぐ', 'Connect your storage')),
+      el('h3', '', recommend || uiText('あなたの保存先につなぐ', 'Connect your storage')),
+    );
+    if (recommend) info.append(el('p', '', benefits));
+    info.append(
       el(
         'p',
         '',
         uiText(
           '接続すると、保存済みのカード、タグ、記事本文、メモ、添付画像、ゴミ箱、削除記録を同期します。AIに共有しないメモや画像も含みます。端末だけで使う場合は接続不要です。',
           'Sync includes existing cards, tags, articles, notes, attachments, trash and deletion records, even notes and images hidden from AI. Stay disconnected to keep these on this device.',
+        ),
+      ),
+      el(
+        'p',
+        '',
+        uiText(
+          '削除も同期されるため、大切なカードは別にバックアップを残してください。',
+          'Deletions sync across devices, so keep a separate backup of important cards.',
         ),
       ),
     );
@@ -264,6 +278,7 @@ export function createStoragePanel(
       standby: uiText('接続状態を確認中…', 'Checking connection…'),
     };
     const pending = pendingMemoPanel();
+    const changes = pendingChanges();
     panel.append(status, pending.element);
 
     const providerTabs = el('div', 'provider-tabs');
@@ -278,10 +293,6 @@ export function createStoragePanel(
     let switchingNote: HTMLParagraphElement;
     let submitting = false;
     const providerButtons = new Map<CloudProvider, HTMLButtonElement>();
-
-    const canLogin = web || !webext()?.runtime?.id || !!webext().identity?.launchWebAuthFlow;
-    const configured = (provider: CloudProvider) =>
-      isRegisteredProvider(provider) && cloudAdapter(provider).available(setup, canLogin);
 
     function availabilityLabel(provider: CloudProvider) {
       if (!configured(provider)) return uiText('利用できません', 'Unavailable');
@@ -391,6 +402,10 @@ export function createStoragePanel(
         );
       if (library.sync.address) status.append(el('p', '', library.sync.address));
       if (library.sync.message) status.append(el('p', '', library.sync.message));
+      if (!isDemo) {
+        status.append(changes.line);
+        void changes.update();
+      }
       if (library.sync.needsReconnect) {
         status.append(
           el(

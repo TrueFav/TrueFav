@@ -1,6 +1,64 @@
 // 英語の画面文言をキーに、韓国語、簡体字、繁体字の順に訳文を並べる。
 // 利用者が保存したタイトル、メモ、タグは翻訳しない。
 export const translations: Readonly<Record<string, readonly [string, string, string]>> = {
+  'Get Save to TrueFav': ['‘TrueFav에 저장’ 추가', '添加“保存到 TrueFav”', '加入「儲存到 TrueFav」'],
+  'Build the shortcut manually': ['단축어 직접 만들기', '手动创建快捷指令', '手動建立捷徑'],
+  'Review the shortcut in iCloud and add it. Use it from the share sheet to review a link in the official web app.':
+    [
+      'iCloud에서 단축어를 확인한 다음 추가하세요. 공유 시트에서 실행하면 공식 웹 앱에서 링크를 확인할 수 있습니다.',
+      '在 iCloud 中检查并添加快捷指令。从共享表单使用它，在官方网页版中确认链接。',
+      '在 iCloud 檢查並加入捷徑。從分享選單使用捷徑，在官方網頁版確認連結。',
+    ],
+  'Try saving, searching and AI in three steps': [
+    '저장, 검색, AI 활용을 3단계로 체험하기',
+    '三步体验保存、搜索和 AI',
+    '三步體驗儲存、搜尋與 AI',
+  ],
+  'window seat': ['창가', '窗边', '窗邊'],
+  'Breeze Café': ['카페 바람', '等风咖啡', '等風咖啡'],
+  'A quiet window seat for reading and a dark roast in the morning.': [
+    '창가에서 조용히 책을 읽으며 아침에 진한 커피 한 잔.',
+    '早晨在安静的窗边读书，喝一杯深烘咖啡。',
+    '早晨在安靜的窗邊讀書，喝一杯深焙咖啡。',
+  ],
+  'Save a café you’d like to visit': ['가 보고 싶은 카페 저장', '保存想去的咖啡馆', '儲存想去的咖啡店'],
+  'Open the sample card and save it. Changes disappear when you leave the demo.': [
+    '예시 카드를 열어 저장해 보세요. 데모를 나가면 변경 사항이 사라집니다.',
+    '打开示例卡片并保存。离开演示后，更改不会保留。',
+    '開啟範例卡片並儲存。離開示範後，變更不會保留。',
+  ],
+  'Open the sample card': ['예시 카드 열기', '打开示例卡片', '開啟範例卡片'],
+  'Find it even if you forget the name': [
+    '이름을 잊어도 기억나는 단어로 찾기',
+    '忘了名字也能找到',
+    '忘了名字也能找到',
+  ],
+  'Search for “{0}”': ['“{0}” 검색', '搜索“{0}”', '搜尋「{0}」'],
+  'Look for your saved card in the results below.': [
+    '아래 목록에서 저장한 카드를 찾아보세요.',
+    '从下方的列表中查找刚才保存的卡片。',
+    '從下方的清單尋找剛才儲存的卡片。',
+  ],
+  'See an example AI conversation': ['AI 대화 예시 보기', '查看 AI 对话示例', '查看 AI 對話範例'],
+  '“What do my saved cafés say about my taste?”': [
+    '“저장한 카페를 보면 내 취향은 어때?”',
+    '“从收藏的咖啡馆看，我喜欢什么样的店？”',
+    '「從收藏的咖啡店看，我喜歡什麼樣的店？」',
+  ],
+  'Sample answer: “You seem to value a quiet place to read as much as the coffee. Try looking for cafés with window seats.”':
+    [
+      '답변 예시 “커피 맛만큼 혼자 책에 집중할 수 있는 자리도 중요해 보여요. 조용한 창가 자리가 있는 카페를 찾아볼까요?”',
+      '回答示例：“你似乎既在意咖啡的味道，也喜欢能安静读书的座位。下次可以找有窗边座位的店。”',
+      '回答範例：「你似乎既在意咖啡的味道，也喜歡能安靜閱讀的座位。下次可以找有窗邊座位的店。」',
+    ],
+  'This is a prepared example. Nothing was sent to AI. To use your own cards, choose what to share in Settings → AI integration.':
+    [
+      '미리 작성한 예시로 AI에 전송하지 않습니다. 내 카드를 사용하려면 설정 → AI 연동에서 공유 범위를 선택하세요.',
+      '这是预先编写的示例，没有向 AI 发送数据。要使用自己的卡片，请在设置的 AI 集成中选择共享范围。',
+      '這是預先撰寫的範例，未向 AI 傳送資料。若要使用自己的卡片，請在設定的 AI 整合中選擇分享範圍。',
+    ],
+  'Keep exploring': ['데모 계속하기', '继续体验', '繼續體驗'],
+  'Dismiss tour': ['안내 닫기', '关闭引导', '關閉導覽'],
   'Could not remember your choice. Please choose again next time.': [
     '선택 내용을 저장하지 못했습니다. 다음에 다시 선택해 주세요.',
     '无法保存您的选择。请在下次打开时重新选择。',
@@ -8,11 +66,11 @@ export const translations: Readonly<Record<string, readonly [string, string, str
   ],
   'Default library': ['기본 라이브러리', '默认收藏库', '預設收藏庫'],
   'Keep using the web app': ['웹 앱 계속 사용', '继续使用网页版', '繼續使用網頁版'],
-  'The extension could not open. You are in the web app, which stores cards separately. Check that the extension is enabled to see its cards.':
+  'The extension could not open. You are in the web app, which stores cards separately. To see your extension cards, save your edits, check that the extension is enabled and reload this page.':
     [
-      '확장 프로그램을 열 수 없어 웹 앱을 표시합니다. 카드는 각각 따로 저장됩니다. 확장 프로그램에 저장한 카드를 보려면 확장 프로그램이 켜져 있는지 확인하세요.',
-      '无法打开扩展程序，已为您打开网页版。两者分别保存卡片。要查看扩展程序中的卡片，请确认扩展程序已启用。',
-      '無法開啟擴充功能，已為您開啟網頁版。兩者分別儲存卡片。若要查看擴充功能中的卡片，請確認已啟用擴充功能。',
+      '확장 프로그램을 열 수 없어 웹 앱을 표시합니다. 카드는 각각 따로 저장됩니다. 확장 프로그램의 카드를 보려면 편집 내용을 저장하고 확장 프로그램이 켜져 있는지 확인한 다음 이 페이지를 새로고침하세요.',
+      '无法打开扩展程序，已为您打开网页版。两者分别保存卡片。要查看扩展程序中的卡片，请保存编辑内容，确认扩展程序已启用，然后重新加载此页。',
+      '無法開啟擴充功能，已為您開啟網頁版。兩者分別儲存卡片。若要查看擴充功能中的卡片，請儲存編輯內容、確認擴充功能已啟用，然後重新載入此頁。',
     ],
   'Use the extension by default': [
     '앞으로 확장 프로그램 사용',
@@ -64,6 +122,12 @@ export const translations: Readonly<Record<string, readonly [string, string, str
     '可以關閉此分頁。網頁版中儲存的卡片仍會保留。',
   ],
   'Change default library': ['기본 라이브러리 변경', '更改默认收藏库', '變更預設收藏庫'],
+  'Chrome extension': ['Chrome 확장 프로그램', 'Chrome 扩展程序', 'Chrome 擴充功能'],
+  'View in Chrome Web Store': [
+    'Chrome 웹 스토어에서 보기',
+    '在 Chrome 应用商店中查看',
+    '在 Chrome 線上應用程式商店查看',
+  ],
   'Copy interrupted. Saved {0} cards and {1} articles.': [
     '복사가 중단되었습니다. 카드 {0}개와 기사 본문 {1}개를 저장했습니다.',
     '复制中断。已保存 {0} 张卡片和 {1} 篇文章正文。',
@@ -381,10 +445,10 @@ export const translations: Readonly<Record<string, readonly [string, string, str
     '通过云端与 AI 共享（MCP）',
     '透過雲端與 AI 共享（MCP）',
   ],
-  'ChatGPT, Claude, Claude Code and Codex setup (Japanese)': [
-    'ChatGPT, Claude, Claude Code, Codex 연결 방법(일본어)',
-    'ChatGPT、Claude、Claude Code 和 Codex 连接指南（日语）',
-    'ChatGPT、Claude、Claude Code 和 Codex 連線指南（日文）',
+  'ChatGPT, Claude, Claude Code and Codex setup': [
+    'ChatGPT, Claude, Claude Code, Codex 연결 방법',
+    'ChatGPT、Claude、Claude Code 和 Codex 连接指南',
+    'ChatGPT、Claude、Claude Code 和 Codex 連線指南',
   ],
   'Use official server': ['공식 서버 사용', '使用官方服务器', '使用官方伺服器'],
   '1. Connect cloud storage': ['1. 클라우드 저장소 연결', '1. 连接云存储', '1. 連線到雲端儲存空間'],
@@ -502,6 +566,17 @@ export const translations: Readonly<Record<string, readonly [string, string, str
     '打开 TrueFav MCP 设置，点击账号旁的菜单（…），选择“重新连接”。',
     '開啟 TrueFav MCP 設定，點選帳號旁的選單（…），選擇「重新連線」。',
   ],
+  'Allow AI access to your shared cards?': [
+    'AI에 카드 공유를 허용할까요?',
+    '允许 AI 访问共享卡片吗？',
+    '允許 AI 存取共享卡片嗎？',
+  ],
+  'AI connection code from TrueFav': [
+    'TrueFav에서 발급한 AI 연결 코드',
+    'TrueFav 生成的 AI 连接码',
+    'TrueFav 產生的 AI 連線碼',
+  ],
+  'Allow connection': ['연결 허용', '允许连接', '允許連線'],
   'Where to paste the AI connection code': [
     'AI 연결 코드를 붙여 넣을 곳',
     'AI 连接码粘贴位置',
@@ -1059,10 +1134,10 @@ export const translations: Readonly<Record<string, readonly [string, string, str
     '已選擇頭像。同步和備份會包含頭像。',
   ],
   'Linked icon': ['링크된 아이콘', '外部头像', '外部頭像'],
-  'Privacy policy (Japanese)': ['개인정보 처리방침(일본어)', '隐私政策（日语）', '隱私權政策（日文）'],
-  'About TrueFav (Japanese)': ['TrueFav 소개(일본어)', '关于 TrueFav（日语）', '關於 TrueFav（日文）'],
-  'View guide (Japanese)': ['사용 방법 보기(일본어)', '查看使用指南（日语）', '查看使用指南（日文）'],
-  'Help (Japanese)': ['도움말(일본어)', '使用帮助（日语）', '使用說明（日文）'],
+  'Privacy policy': ['개인정보 처리방침', '隐私政策', '隱私權政策'],
+  'About TrueFav': ['TrueFav 소개', '关于 TrueFav', '關於 TrueFav'],
+  'View guide': ['사용 방법 보기', '查看使用指南', '查看使用指南'],
+  'User guide': ['도움말', '使用帮助', '使用說明'],
   'Maintenance and data migration (Japanese)': [
     '유지보수 방침 및 데이터 이전(일본어)',
     '维护政策与数据迁移（日语）',
@@ -1240,10 +1315,10 @@ export const translations: Readonly<Record<string, readonly [string, string, str
   'Try a search': ['검색해 보기', '试试搜索', '試試搜尋'],
   'Niconico Video': ['니코니코 동화', 'Niconico 动画', 'Niconico 動畫'],
   'Niconico Seiga': ['니코니코 정화', 'Niconico 静画', 'Niconico 靜畫'],
-  'Search for “ネルドリップ” in saved articles.': [
-    '저장한 글에서 ‘ネルドリップ’를 검색해 보세요.',
-    '在已保存的文章中搜索「ネルドリップ」。',
-    '在已儲存的文章中搜尋「ネルドリップ」。',
+  'Search for “cloth filter” in saved articles.': [
+    '저장한 글에서 ‘융 필터’를 검색해 보세요.',
+    '在已保存的文章中搜索“绒布滤网”。',
+    '在已儲存的文章中搜尋「絨布濾網」。',
   ],
   'Save a link from the share menu or paste its URL.': [
     '공유 메뉴에서 링크를 저장하거나 URL을 붙여넣으세요.',
@@ -1269,7 +1344,7 @@ export const translations: Readonly<Record<string, readonly [string, string, str
   ],
   'Back to my library': ['내 라이브러리로 돌아가기', '返回我的收藏库', '返回我的收藏庫'],
   Sample: ['예시', '示例', '範例'],
-  'Search text, notes, work tags or URLs': [
+  'Search cards, notes, tags or URLs': [
     '본문, 메모, 작품 태그 또는 URL 검색',
     '搜索正文、笔记、作品标签或网址',
     '搜尋正文、筆記、作品標籤或網址',
@@ -1468,10 +1543,10 @@ export const translations: Readonly<Record<string, readonly [string, string, str
     '垃圾桶中有 {0} 個項目。永久刪除前可以還原。',
   ],
   'Open trash': ['휴지통 열기', '打开回收站', '開啟垃圾桶'],
-  'Your favorites are saved in this browser.': [
-    '즐겨찾기는 이 브라우저에 저장됩니다.',
-    '你的收藏会保存在此浏览器中。',
-    '你的收藏會儲存在此瀏覽器中。',
+  'Your favorites are saved in this browser. Sync is optional.': [
+    '즐겨찾기는 이 브라우저에 저장됩니다. 동기화는 선택 사항입니다.',
+    '收藏保存在此浏览器中。您可以自行选择是否同步。',
+    '收藏會儲存在此瀏覽器中。您可以自行選擇是否同步。',
   ],
   'Saving and searching on this device does not send your cards, notes or search terms to the developer.': [
     '이 기기에서 저장하거나 검색할 때 카드와 메모 내용, 검색어는 개발자에게 전송되지 않습니다.',
@@ -1712,6 +1787,18 @@ export const translations: Readonly<Record<string, readonly [string, string, str
   'Article text': ['글 본문', '文章正文', '文章正文'],
   'Posts linking to this page': ['이 페이지를 링크한 게시물', '链接到此页的帖子', '連結到此頁的貼文'],
   'Related bookmarks': ['관련 북마크', '相关书签', '相關書籤'],
+  '{0} post links to this page': [
+    '이 페이지를 링크한 게시물 {0}개',
+    '有 {0} 条帖子引用此页面',
+    '有 {0} 則貼文連結到此頁',
+  ],
+  '{0} posts link to this page': [
+    '이 페이지를 링크한 게시물 {0}개',
+    '有 {0} 条帖子引用此页面',
+    '有 {0} 則貼文連結到此頁',
+  ],
+  '{0} related bookmark': ['관련 북마크 {0}개', '{0} 个相关书签', '{0} 個相關書籤'],
+  '{0} related bookmarks': ['관련 북마크 {0}개', '{0} 个相关书签', '{0} 個相關書籤'],
   'Edit tags': ['태그 편집', '编辑标签', '編輯標籤'],
   ' · Saved': [' 저장', ' · 已保存', ' · 已儲存'],
   'Move bookmark to trash': ['북마크를 휴지통으로 이동', '将书签移到回收站', '將書籤移到資源回收筒'],
@@ -2217,7 +2304,7 @@ export const translations: Readonly<Record<string, readonly [string, string, str
   'Stop and clear local backup history': [
     '자동 백업 중지 및 로컬 기록 삭제',
     '停止并清除本地备份记录',
-    '停止并清除本機備份紀錄',
+    '停止並清除本機備份紀錄',
   ],
   'Clear all automatic backups in this browser? Your library and folder files will remain.': [
     '이 브라우저의 자동 백업을 모두 지울까요? 라이브러리와 폴더의 파일은 유지됩니다.',
@@ -2329,6 +2416,85 @@ export const translations: Readonly<Record<string, readonly [string, string, str
     '正在還原… 已處理 {0}/{1} 項。',
   ],
   'Checking…': ['확인 중…', '检查中…', '檢查中…'],
+  'Browser storage is almost full. Save a JSONL backup elsewhere before clearing site data.': [
+    '브라우저 저장 공간이 거의 찼습니다. 사이트 데이터를 지우기 전에 JSONL 백업을 다른 곳에 저장하세요.',
+    '浏览器存储空间即将用尽。清除网站数据前，请将 JSONL 备份保存到其他位置。',
+    '瀏覽器儲存空間即將用盡。清除網站資料前，請將 JSONL 備份儲存到其他位置。',
+  ],
+  'Could not check pending changes.': [
+    '동기화 대기 건수를 확인할 수 없습니다.',
+    '无法查看待同步的更改。',
+    '無法查看待同步的變更。',
+  ],
+  'Pending changes: {0}. Check the connection or review notes in Storage & sync.': [
+    '대기 중인 변경 사항이 {0}건 있습니다. 저장소 및 동기화에서 연결 또는 메모를 확인하세요.',
+    '有 {0} 项更改待同步。请在存储与同步中检查连接或笔记。',
+    '有 {0} 項變更待同步。請至儲存與同步檢查連線或筆記。',
+  ],
+  'Changes waiting to sync: {0}. Keep the library open until sync finishes.': [
+    '동기화를 기다리는 변경 사항이 {0}건 있습니다. 동기화가 끝날 때까지 목록을 열어 두세요.',
+    '有 {0} 项更改等待同步。请保持列表打开，直到同步完成。',
+    '有 {0} 項變更等待同步。同步完成前請保持清單開啟。',
+  ],
+  'No changes waiting to upload on this device.': [
+    '이 기기에 업로드 대기 중인 변경 사항이 없습니다.',
+    '此设备没有待上传的更改。',
+    '此裝置沒有待上傳的變更。',
+  ],
+  'Automatic backups are off.': ['자동 백업이 꺼져 있습니다.', '自动备份已关闭。', '自動備份已關閉。'],
+  'Automatic backups are paused in this build.': [
+    '이 버전에서 자동 백업이 일시 중지되었습니다.',
+    '此版本已暂停自动备份。',
+    '此版本已暫停自動備份。',
+  ],
+  'No automatic backup yet.': ['아직 자동 백업이 없습니다.', '暂无自动备份。', '尚無自動備份。'],
+  'Check automatic backups with “Check now”.': [
+    '“지금 확인”을 눌러 자동 백업을 확인하세요.',
+    '请点击“立即检查”查看自动备份。',
+    '請按「立即檢查」查看自動備份。',
+  ],
+  'Automatic backups are on.': ['자동 백업이 켜져 있습니다.', '自动备份已开启。', '自動備份已開啟。'],
+  'Latest automatic backup: {0}': ['최근 자동 백업: {0}', '上次自动备份：{0}', '上次自動備份：{0}'],
+  'Data safety': ['저장 상태', '数据保存状态', '資料儲存狀態'],
+  'Review sync': ['동기화 확인', '查看同步', '查看同步'],
+  'Review backups': ['백업 확인', '查看备份', '查看備份'],
+  'Clearing site data removes local cards and backup history. Keep a JSONL backup elsewhere.': [
+    '사이트 데이터를 지우면 기기의 카드와 백업 기록이 사라집니다. JSONL 백업을 다른 곳에 보관하세요.',
+    '清除网站数据会删除本地卡片和备份记录。请另存一份 JSONL 备份。',
+    '清除網站資料會刪除本機卡片與備份記錄。請另存一份 JSONL 備份。',
+  ],
+  'Browser usage unavailable': [
+    '브라우저 저장 공간 사용량을 확인할 수 없습니다.',
+    '无法查看浏览器存储使用情况',
+    '無法查看瀏覽器儲存空間用量',
+  ],
+  'About {0}% of browser storage used': [
+    '브라우저 저장 공간의 약 {0}% 사용 중',
+    '已用约 {0}% 的浏览器存储空间',
+    '已用約 {0}% 的瀏覽器儲存空間',
+  ],
+  'Diagnostics for bug reports': ['문제 신고용 진단 정보', '问题报告诊断信息', '問題回報診斷資訊'],
+  'Copy diagnostics': ['진단 정보 복사', '复制诊断信息', '複製診斷資訊'],
+  'Copied.': ['복사했습니다.', '已复制。', '已複製。'],
+  'Copy the selection manually.': [
+    '선택한 내용을 직접 복사하세요.',
+    '请手动复制所选内容。',
+    '請手動複製所選內容。',
+  ],
+  'Report an issue on GitHub': ['GitHub에서 문제 신고', '在 GitHub 上报告问题', '在 GitHub 上回報問題'],
+  'Copy only the details below. They exclude card content, URLs and accounts. Nothing is sent automatically.':
+    [
+      '아래의 정보만 복사합니다. 카드 내용, URL, 계정 정보는 제외되며 자동 전송되지 않습니다.',
+      '仅复制以下信息，不含卡片内容、网址或账户信息。不会自动发送。',
+      '僅複製以下資訊，不含卡片內容、網址或帳號資訊。不會自動傳送。',
+    ],
+  'GitHub reports are public. Use sample data for steps to reproduce. Omit personal details and access codes.':
+    [
+      'GitHub의 신고 내용은 공개됩니다. 재현 단계에 예시 데이터를 사용하고 개인 정보나 인증 코드를 넣지 마세요.',
+      'GitHub 上的报告将公开显示。请用示例数据说明复现步骤，切勿包含个人信息或验证码。',
+      'GitHub 上的回報會公開顯示。請用範例資料說明重現步驟，切勿包含個人資訊或驗證碼。',
+    ],
+  'Report a bug': ['문제 신고', '报告问题', '回報問題'],
   'Restoring…': ['복원 중…', '恢复中…', '還原中…'],
   'Import canceled.': ['가져오기를 취소했습니다.', '已取消导入。', '已取消匯入。'],
   'Cards added ({0}) · Articles restored ({1}) · Skipped ({2})': [
@@ -2415,6 +2581,23 @@ export const translations: Readonly<Record<string, readonly [string, string, str
   ],
   'Learn how to share links': ['링크 공유 방법', '了解如何分享链接', '了解如何分享連結'],
   'Connect your storage': ['내 저장소 연결', '连接你的存储空间', '連接你的儲存空間'],
+  'Google Drive or Dropbox': [
+    'Google Drive 또는 Dropbox',
+    'Google Drive 或 Dropbox',
+    'Google Drive 或 Dropbox',
+  ],
+  'We recommend syncing with {0}': ['{0} 동기화를 권장합니다', '建议使用 {0} 同步', '建議使用 {0} 同步'],
+  'Connect the same account on your phone to use your synced cards. If your computer breaks, reconnect on a new one to get those cards back.':
+    [
+      '휴대폰에서 같은 계정에 연결하면 동기화된 카드를 사용할 수 있습니다. PC가 고장 나도 새 PC에서 같은 계정에 연결하면 카드를 다시 불러올 수 있습니다.',
+      '在手机上连接同一账号，即可使用已同步的卡片。如果电脑发生故障，在新电脑上连接同一账号就能找回这些卡片。',
+      '在手機上連接同一個帳號，即可使用已同步的卡片。如果電腦故障，在新電腦上連接同一個帳號就能找回這些卡片。',
+    ],
+  'Deletions sync across devices, so keep a separate backup of important cards.': [
+    '카드를 삭제하면 다른 기기에서도 삭제되므로 중요한 카드는 따로 백업해 두세요.',
+    '删除操作也会同步到其他设备，请另行备份重要卡片。',
+    '刪除操作也會同步到其他裝置，請另外備份重要卡片。',
+  ],
   'Sync includes existing cards, tags, articles, notes, attachments, trash and deletion records, even notes and images hidden from AI. Stay disconnected to keep these on this device.':
     [
       '저장한 카드, 태그, 본문, 메모, 첨부 이미지, 휴지통, 삭제 기록을 동기화합니다. AI에 공유하지 않는 메모와 이미지도 포함됩니다. 이 기기에서만 사용하려면 연결하지 마세요.',
@@ -3265,5 +3448,86 @@ export const translations: Readonly<Record<string, readonly [string, string, str
     'MCP 파일 덮어쓰기를 방지하기 위해 백업을 취소했습니다. 다른 파일을 선택하세요.',
     '为防止覆盖 MCP 文件，已取消备份。请选择其他文件。',
     '為避免覆寫 MCP 檔案，已取消備份。請選擇其他檔案。',
+  ],
+  'AI sharing for this card': ['이 카드의 AI 공유', '此卡片的 AI 共享范围', '此卡片的 AI 分享範圍'],
+  'Updates paused': ['업데이트 일시 중지', '更新已暂停', '已暫停更新'],
+  'Update unconfirmed': ['업데이트 확인 불가', '无法确认更新', '無法確認更新'],
+  'Awaiting update': ['업데이트 대기 중', '等待更新', '等待更新'],
+  'In scope': ['공유 대상', '在共享范围内', '在分享範圍內'],
+  'Standalone note sharing is off.': [
+    '독립 메모 공유가 꺼져 있습니다.',
+    '独立笔记共享已关闭。',
+    '已關閉獨立筆記分享。',
+  ],
+  'File card sharing is off.': [
+    '파일 카드 공유가 꺼져 있습니다.',
+    '文件卡片共享已关闭。',
+    '已關閉檔案卡片分享。',
+  ],
+  '“{0}” is a site name, not a sharing tag.': [
+    '“{0}”은 사이트 이름이라 공유 태그로 사용할 수 없습니다.',
+    '“{0}”是网站名称，不能用作共享标签。',
+    '「{0}」是網站名稱，無法用作分享標籤。',
+  ],
+  'The sharing tag “{0}” is missing.': [
+    '공유용 내 태그 “{0}”이 없습니다.',
+    '缺少共享标签“{0}”。',
+    '缺少分享標籤「{0}」。',
+  ],
+  'Deleted cards are excluded.': [
+    '삭제된 카드는 제외됩니다.',
+    '已删除的卡片不在共享范围内。',
+    '已刪除的卡片不在分享範圍內。',
+  ],
+  'Last update for all shared cards: {0}': [
+    '전체 공유 카드의 마지막 업데이트: {0}',
+    '所有共享卡片的上次更新：{0}',
+    '所有分享卡片的上次更新：{0}',
+  ],
+  'There are changes since the last update.': [
+    '마지막 업데이트 이후 변경 사항이 있습니다.',
+    '上次更新后有更改。',
+    '上次更新後有變更。',
+  ],
+  'Check for updates in AI integration.': [
+    'AI 연동에서 업데이트 상태를 확인하세요.',
+    '请在“AI 连接”中查看更新状态。',
+    '請在「AI 連線」查看更新狀態。',
+  ],
+  'Article text is excluded.': ['글 본문은 공유하지 않습니다.', '不共享文章正文。', '不分享文章正文。'],
+  'Attached images are excluded.': [
+    '첨부 이미지는 공유하지 않습니다.',
+    '不共享附加图片。',
+    '不分享附加圖片。',
+  ],
+  'Search covers up to 240 characters each of text and notes. The rest and any article text are available through card details.':
+    [
+      '본문·요약과 메모는 각각 처음 240자까지 검색할 수 있습니다. 나머지 내용과 글 본문은 카드 상세 정보에서 읽을 수 있습니다.',
+      '帖子或摘要和笔记各自的前 240 个字符可供搜索。其余内容及文章正文可通过卡片详情获取。',
+      '貼文或摘要與筆記各自的前 240 個字元可供搜尋。其餘內容及文章正文可透過卡片詳細資料取得。',
+    ],
+  'Only the shared excerpts are shown.': [
+    '공유할 부분만 표시합니다.',
+    '仅显示将共享的摘录。',
+    '僅顯示將分享的摘錄。',
+  ],
+  'File name': ['파일 이름', '文件名', '檔案名稱'],
+  'Post or summary': ['게시물 또는 요약', '帖子或摘要', '貼文或摘要'],
+  'Not configured on this device': ['이 기기에서 설정 안 됨', '此设备尚未设置', '此裝置尚未設定'],
+  'Main fields from the saved card using current settings. Unsaved edits are excluded. AI connections and previously shared data are not verified here.':
+    [
+      '현재 설정에 따라 저장된 카드의 주요 항목을 표시합니다. 저장하지 않은 편집 내용은 제외합니다. 여기에서는 AI 연결 상태와 이전에 공유한 내용을 확인할 수 없습니다.',
+      '按当前设置显示已保存卡片的主要内容，不含尚未保存的修改。此处无法确认 AI 连接状态或之前共享的内容。',
+      '依目前設定顯示已儲存卡片的主要內容，不含尚未儲存的修改。此處無法確認 AI 連線狀態或先前分享的內容。',
+    ],
+  'Choose what to share in AI integration on this device.': [
+    '이 기기의 AI 연동에서 공유 범위를 선택하세요.',
+    '在此设备的“AI 连接”中选择共享范围。',
+    '在此裝置的「AI 連線」中選擇分享範圍。',
+  ],
+  'Could not check sharing. Reopen the card.': [
+    '공유 범위를 확인할 수 없습니다. 카드를 다시 여세요.',
+    '无法确认共享范围。请重新打开卡片。',
+    '無法確認分享範圍。請重新開啟卡片。',
   ],
 };

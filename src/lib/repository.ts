@@ -378,6 +378,12 @@ export async function listPosts(): Promise<Favorite[]> {
   return (await listRecords()).filter((p) => !p.deletedAt && !p.trashedAt);
 }
 
+// 設定の同期待ち表示には、本文・画像・IDを開かず削除の送信待ちも含める。
+export async function countPending(): Promise<number> {
+  const tx = (await db()).transaction('pending');
+  return request(tx.objectStore('pending').count());
+}
+
 export async function listPending(): Promise<Favorite[]> {
   const d = await db(),
     tx = d.transaction(['pending', 'posts']);
@@ -536,13 +542,13 @@ export async function readArticleForSync(id: string) {
 // 端末設定も含まれるため、バックアップでは必要なキーだけを指定する。
 export type BackupProjection = { project: (post: Favorite) => Favorite | undefined; articles: boolean };
 
-export async function readBackupBatch(after?: string, projection?: BackupProjection) {
+export async function readBackupBatch(after?: string | IDBKeyRange, projection?: BackupProjection) {
   const limit = 32;
   const tx = (await db()).transaction(['posts', 'meta']);
   const store = tx.objectStore('meta');
-  const posts: Favorite[] = await request(
-    tx.objectStore('posts').getAll(after ? IDBKeyRange.lowerBound(after, true) : undefined, limit),
-  );
+  // 共有プレビューは IDBKeyRange.only で1件だけ指定。ほかのカードや記事は読み込まない。
+  const range = typeof after === 'string' ? IDBKeyRange.lowerBound(after, true) : after;
+  const posts: Favorite[] = await request(tx.objectStore('posts').getAll(range, limit));
 
   // 本文を読む前に共有対象を絞る。次の読み取り位置は絞り込み前の末尾から決める。
   const live = posts.filter((p) => !p.deletedAt && !p.trashedAt);

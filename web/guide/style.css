@@ -67,6 +67,30 @@ header,
 }
 header {
   padding-block: 24px;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+header nav {
+  flex-wrap: wrap;
+}
+header .language {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+:lang(en) .intro > div {
+  max-width: 550px;
+}
+html[lang='en'] .intro p {
+  max-width: 42ch;
+}
+@media (max-width: 550px) {
+  header nav {
+    width: 100%;
+    justify-content: space-between;
+  }
+  html[lang='en'] .book {
+    display: none;
+  }
 }
 .brand,
 footer strong {
@@ -158,6 +182,12 @@ h1 {
 .demo:hover {
   background: #85351e;
 }
+.install-shortcut {
+  margin: 0 0 1rem;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .demo span {
   font-size: 19px;
 }
@@ -198,6 +228,8 @@ h1 {
 }
 #contents a::before,
 h2::before {
+  white-space: nowrap;
+  flex: none;
   content: counter(chapter, decimal-leading-zero);
   font:
     italic 17px Georgia,
@@ -484,7 +516,7 @@ footer strong {
     font-size: 14px;
   }
   header nav {
-    gap: 14px;
+    gap: 8px;
   }
   header nav,
   footer {
@@ -506,9 +538,6 @@ footer strong {
   }
 }
 @media (max-width: 440px) {
-  header nav a:first-child {
-    display: none;
-  }
   .book {
     width: 21%;
     top: 28px;

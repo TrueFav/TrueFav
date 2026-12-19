@@ -6,32 +6,53 @@ export function registerLibraryLauncher(api: typeof chrome) {
   const hasContexts = typeof runtime.getContexts === 'function';
   let opening: Promise<void> | undefined;
 
-  async function findLibrary(url: string) {
+  async function findLibrary(url: string, windowId?: number) {
+    let candidates: chrome.tabs.Tab[] = [];
     // ストア版では閲覧中のページを調べず、自分の一覧タブだけを探す。
     if (hasContexts) {
-      const [context] = await runtime.getContexts({
+      const contexts = await runtime.getContexts({
         contextTypes: ['TAB'],
         frameIds: [0],
         documentUrls: [url],
         incognito: false,
       });
-      if (context) return { id: context.tabId, windowId: context.windowId };
+      // Chromeでは休止中にもコンテキストが残る場合がある。閉じたタブや移動中の別ページは除く。
+      const current = await Promise.all(contexts.map(({ tabId }) => tabs.get(tabId).catch(() => undefined)));
+      candidates = current.filter(
+        (tab): tab is chrome.tabs.Tab =>
+          !!tab &&
+          !tab.incognito &&
+          (!tab.url || tab.url === url) &&
+          (!tab.pendingUrl || tab.pendingUrl === url),
+      );
     }
-    // 休止中は実行中のコンテキストがない。URLを確認できる場合だけ再利用する。
-    const candidates = await tabs.query(hasContexts ? { discarded: true } : {});
-    return candidates.find((tab) => tab.url === url && !tab.incognito);
+    // コンテキストのない休止タブは、URLを確認できる場合だけ再利用する。
+    if (!candidates.length) {
+      const others = await tabs.query(hasContexts ? { discarded: true } : {});
+      candidates = others.filter((tab) => tab.url === url && !tab.incognito && !tab.pendingUrl);
+    }
+    // 入力が残る稼働中の一覧を優先し、同じ状態なら起動元のウィンドウから選ぶ。
+    const rank = (tab: chrome.tabs.Tab) =>
+      (tab.discarded ? 4 : 0) + (tab.windowId === windowId ? 0 : 2) + (tab.active ? 0 : 1);
+    return candidates.sort((a, b) => rank(a) - rank(b))[0];
   }
 
-  async function showLibrary() {
+  async function showLibrary(windowId?: number) {
     const url = runtime.getURL('index.html');
-    const tab = await findLibrary(url);
-    if (tab?.id != null) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const tab = await findLibrary(url, windowId);
+      if (tab?.id == null) break;
       // 入力やスクロール位置を保つため、既存タブを再読込しない。
-      await tabs.update(tab.id, { active: true });
-      if (tab.windowId != null) await windows.update(tab.windowId, { focused: true });
-      return;
+      try {
+        const active = await tabs.update(tab.id, { active: true });
+        await windows.update(active?.windowId ?? tab.windowId, { focused: true });
+        return;
+      } catch (error) {
+        // 選択の直前に閉じられた場合だけ再検索。フォーカス失敗で一覧を増やさない。
+        if (attempt || (await tabs.get(tab.id).catch(() => undefined))) throw error;
+      }
     }
-    const created = await tabs.create({ url });
+    const created = await tabs.create(windowId == null ? { url } : { url, windowId });
     // タブ作成直後に別の起動要求が届いても、一覧の認識まで同じ処理を待たせる。
     if (hasContexts && created?.id != null) {
       for (let i = 0; i < 40; i++) {
@@ -47,8 +68,8 @@ export function registerLibraryLauncher(api: typeof chrome) {
     }
   }
 
-  const launch = () =>
-    (opening ??= showLibrary().finally(() => {
+  const launch = (source?: chrome.tabs.Tab) =>
+    (opening ??= showLibrary(source?.incognito ? undefined : source?.windowId).finally(() => {
       opening = undefined;
     }));
   api.action.onClicked.addListener(launch);
@@ -74,7 +95,7 @@ export function registerLibraryLauncher(api: typeof chrome) {
       return false;
     }
     if (message !== openLibrary) return false;
-    launch().then(
+    launch(sender.tab).then(
       () => reply(true),
       () => reply(false),
     );

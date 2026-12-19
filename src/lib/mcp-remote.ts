@@ -3,6 +3,7 @@ import { prepareRemoteIndex, type RemoteScope } from './mcp-remote-index';
 import { prepareSplitIndex, splitDigest, type SplitOptions } from './mcp-split';
 import { preparePagedIndex } from './mcp-paged';
 import { shareDaysOptions, sharingExpiresAt, type ShareDays } from './mcp-duration';
+import type { Language } from './i18n';
 import { parseMcpRequest, type McpRequest, type WriteOp } from './mcp-request';
 import { commitMcpRequest, getMeta, setMeta } from './repository';
 import { normalizeTags } from './validation';
@@ -72,16 +73,18 @@ function base64url(bytes: Uint8Array) {
 }
 
 // 別の端末で発行されたコードを貼っても共有先が差し替わらないよう、このタブの秘密値に結びつける。
-export async function connectRemoteLinks(server: string) {
+export async function connectRemoteLinks(server: string, language?: Language) {
   const origin = remoteOrigin(server);
   const storage = key + ':' + origin;
   const verifier = sessionStorage.getItem(storage) ?? base64url(crypto.getRandomValues(new Uint8Array(32)));
   sessionStorage.setItem(storage, secret(verifier));
   const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
   const challenge = base64url(new Uint8Array(hash));
+  const query = new URLSearchParams({ challenge });
+  if (language) query.set('lang', language);
   return {
-    google: origin + '/connect/google?challenge=' + challenge,
-    dropbox: origin + '/connect/dropbox?challenge=' + challenge,
+    google: origin + '/connect/google?' + query,
+    dropbox: origin + '/connect/dropbox?' + query,
   };
 }
 

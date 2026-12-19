@@ -1,0 +1,465 @@
+<!doctype html>
+<html lang="zh-TW">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="referrer" content="no-referrer" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#faf7f0" />
+    <meta
+      name="description"
+      content="從儲存和搜尋第一張卡片開始，學習將網頁版的收藏庫匯入 Chrome 擴充功能、從手機分享，以及透過 MCP 連接 ChatGPT 或 Claude。"
+    />
+    <title>TrueFav 使用指南｜儲存、搜尋、同步與連接 AI 助理</title>
+    <link rel="icon" href="../../icons/192.png" />
+    <link rel="stylesheet" href="../style.css" />
+  </head>
+  <body id="top">
+    <header>
+      <a class="brand" href="../../" lang="en"
+        ><img width="34" height="34" src="../../icons/192.png" alt="" />TrueFav<span>.</span></a
+      >
+      <nav aria-label="網站導覽">
+        <a href="../../about/zh-TW/">關於 TrueFav</a
+        ><a class="language" href="../" lang="ja" hreflang="ja">日本語</a
+        ><a class="open" href="../../">開啟網頁版 ↗</a>
+      </nav>
+    </header>
+    <main>
+      <div class="intro">
+        <div>
+          <p class="label">使用指南</p>
+          <h1>第一張卡片</h1>
+          <p>存下一個連結，寫點線索，再把它找回來。打開瀏覽器就能開始。</p>
+          <a class="demo" href="../../index.html?demo=1&amp;tour=1&amp;lang=zh-TW"
+            >體驗這三個步驟<span aria-hidden="true">→</span></a
+          >
+        </div>
+        <svg class="book" viewBox="0 0 340 210" fill="none" aria-hidden="true">
+          <defs>
+            <pattern id="dots" width="13" height="13" patternUnits="userSpaceOnUse">
+              <circle cx="3" cy="3" r="1.3" fill="#dfd4bf" />
+            </pattern>
+          </defs>
+          <ellipse cx="175" cy="111" rx="151" ry="96" fill="url(#dots)" />
+          <g transform="rotate(-7 170 114)" stroke-linejoin="round" stroke-linecap="round">
+            <path
+              fill="#dcd0bd"
+              d="M35 63Q85 41 165 78Q232 41 293 65L310 180Q230 162 172 194Q100 165 28 181Z"
+            />
+            <path
+              fill="#b85338"
+              stroke="#873f32"
+              stroke-width="2"
+              d="M38 53Q102 33 167 70Q235 34 292 54L304 170Q227 157 166 186Q109 157 26 170Z"
+            />
+            <g stroke="#b69c80" stroke-width="1.7" fill="#f0e6d3">
+              <path d="M44 47L32 163Q107 149 167 181Q227 148 297 164L286 47Q227 29 167 63Q111 29 44 47Z" />
+              <path fill="#fffdf8" d="M50 36Q109 18 167 56L167 175Q111 139 39 155Z" />
+              <path fill="#fffcf3" d="M167 56Q222 19 280 36L290 155Q228 138 167 175Z" />
+            </g>
+            <path d="M242 33L245 81L256 70L268 78L264 33Q254 31 242 33" fill="#d86d50" />
+            <path
+              fill="#d76c51"
+              d="M101 99C88 89 72 76 82 65Q92 54 103 70Q116 58 124 70C132 84 110 96 101 99Z"
+            />
+            <path
+              d="M66 114Q99 108 140 124M66 129Q105 125 124 135M189 68Q211 57 229 56M189 85Q212 74 231 73M189 104Q225 87 269 92M189 122Q228 105 270 111M189 140Q214 129 243 128"
+              stroke="#cebfa8"
+              stroke-width="4"
+            />
+            <path d="M203 136L204 185L216 175L228 180L226 129Z" fill="#7b9172" />
+          </g>
+          <path
+            d="M29 25V51M16 38H42M314 142V158M306 150H322"
+            stroke="#c96a46"
+            stroke-width="3"
+            stroke-linecap="round"
+          />
+          <path fill="#dca34f" d="M298 22Q298 39 314 41Q298 43 298 60Q295 44 282 41Q296 38 298 22Z" />
+        </svg>
+      </div>
+      <div class="layout">
+        <nav id="contents" aria-label="本頁目錄">
+          <p>本頁目錄</p>
+          <ol>
+            <li><a href="#save">儲存卡片</a></li>
+            <li><a href="#search">找回卡片</a></li>
+            <li><a href="#chrome">Chrome 擴充功能</a></li>
+            <li><a href="#social">社群貼文</a></li>
+            <li><a href="#files">檔案連結</a></li>
+            <li><a href="#mobile">從手機分享</a></li>
+            <li><a href="#cloud-mcp">雲端 AI 連線</a></li>
+            <li><a href="#mcp">本機 AI 連線</a></li>
+            <li><a href="#sync">跨裝置同步</a></li>
+            <li><a href="#backup">備份</a></li>
+          </ol>
+        </nav>
+        <div class="chapters">
+          <section id="save">
+            <h2>儲存第一張卡片</h2>
+            <p>
+              開啟<a href="../../">網頁版</a>。在裝置上儲存和搜尋時，TrueFav
+              不會把你的卡片、筆記或搜尋字詞傳給開發者。你也不需要註冊帳號。
+            </p>
+            <ol class="steps">
+              <li>選擇「<strong>新增網址</strong>」，貼上連結，取一個自己記得住的標題。</li>
+              <li>
+                寫下吸引你的地方，例如「有適合看書的靠窗座位」。在「我的標籤」加上「
+                <strong>咖啡店</strong>」這類標籤，把相似的地點歸在一起。
+              </li>
+              <li>
+                選擇「<strong>儲存</strong>」。日後想修改，按卡片上的鉛筆圖示即可。沒有連結、只想記下靈感時，選擇「<strong>新增筆記</strong>」。
+              </li>
+            </ol>
+            <p>
+              貼上公開網址時，網頁版可能會直接連線至該網站尋找縮圖。預覽圖片時，即使還沒儲存，也可能連線至圖片來源。若不希望自動尋找圖片，貼上前可先在「常規」設定中關閉。你可以不選圖片就儲存，也可以日後移除已選的縮圖。
+            </p>
+          </section>
+          <section id="search">
+            <h2>憑一個細節找回卡片</h2>
+            <p>
+              在搜尋欄輸入「<strong>靠窗座位</strong>」。也可以試試標題、標籤、作者或筆記裡的一句話。選擇標籤或網站可縮小範圍。清除篩選條件就能再次看到所有卡片。
+            </p>
+            <p>
+              啟用文章正文儲存功能後，Chrome
+              擴充功能可以擷取文章正文。在網頁版貼上網址不會下載整篇文章，但同步或匯入後就能搜尋已擷取的內容。
+            </p>
+            <figure class="wide">
+              <a href="./search.png"
+                ><img
+                  loading="lazy"
+                  width="1280"
+                  height="800"
+                  src="./search.png"
+                  alt="在示範版搜尋「咖啡」，顯示三張符合條件的卡片。"
+              /></a>
+              <figcaption>
+                搜尋「咖啡」找到的卡片。
+                <a href="../../index.html?demo=1&amp;lang=zh-TW">體驗繁體中文介面。</a>
+              </figcaption>
+            </figure>
+          </section>
+          <section id="chrome">
+            <h2>使用 Chrome 擴充功能</h2>
+            <p>
+              在電腦上開啟<a
+                href="https://chromewebstore.google.com/detail/truefav/fccbmenenimjnpoimmbdpjmdbelmikeo?hl=zh-TW"
+                target="_blank"
+                rel="noopener noreferrer"
+                >Chrome 線上應用程式商店的 TrueFav 頁面</a
+              >，選取<strong>「加到 Chrome」</strong>。
+            </p>
+            <details>
+              <summary>為什麼 Chrome 顯示不信任這個擴充功能？</summary>
+              <p>
+                <a
+                  href="https://support.google.com/chrome/answer/2664769?hl=zh-Hant"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  >Google Chrome 說明</a
+                >指出，強化防護功能可能需要幾個月才會將新加入的開發人員列為可信任的對象。請確認發布者和擴充功能要求的權限。如果有疑慮，請取消安裝，使用<a
+                  href="../../"
+                  >網頁版</a
+                >。
+              </p>
+            </details>
+            <p>
+              擴充功能有自己的收藏庫。透過滑鼠右鍵或快速鍵儲存的網頁都會出現在那裡。請在同一個 Chrome
+              設定檔開啟擴充功能的收藏庫來查看。
+            </p>
+            <h3>選擇平常使用的收藏庫</h3>
+            <p>
+              當兩邊的版本都是 0.19.2
+              以上時，就能從官方網頁版開啟商店版擴充功能的收藏庫。初次造訪時，可選擇擴充功能，或繼續使用網頁版。日後可到「<strong
+                >常規 → 預設收藏庫</strong
+              >」變更選擇。若臨時需要網頁版，可使用原來分頁上的連結。單純選擇收藏庫不會移動卡片。
+            </p>
+            <h3>從網頁版移轉</h3>
+            <p>
+              移轉前，請先<a href="#backup">備份兩邊的收藏庫</a
+              >。接著在擴充功能開啟「<strong>儲存與同步</strong>」，選擇「從網頁版移轉」。在新開啟的網頁版分頁中選擇一種方式。
+            </p>
+            <ul>
+              <li>
+                如果已在網頁版設定同步，可以選擇「<strong>使用相同的雲端儲存空間</strong>」。網頁版只會傳送服務名稱。原本的擴充功能分頁會開啟「<strong>儲存與同步</strong>」，請在這裡連線至與網頁版<a
+                  href="#sync"
+                  >相同的雲端儲存帳號</a
+                >。編輯和刪除操作都會雙向同步。
+              </li>
+              <li>
+                選擇「<strong>複製卡片</strong>」，進行一次性複製。回到擴充功能確認數量後，選擇「<strong>匯入</strong>」。
+                搜尋一則熟悉的筆記來確認。原本的卡片仍會留在網頁版。若空間不足，請先確認已匯入的數量，騰出空間後再試一次。你在擴充功能中做過的編輯都會保留。
+              </li>
+            </ul>
+            <p>
+              若兩邊的版本都是 0.19.2
+              以上，無論選擇哪種方式，都會回到開始移轉的擴充功能分頁。若未自動返回，請手動切回該分頁。
+            </p>
+            <p>複製內容不含登入資料或 AI 連線資訊。匯入的卡片會套用擴充功能目前的同步及 AI 設定。</p>
+          </section>
+          <section id="social">
+            <h2>收藏社群貼文</h2>
+            <p>
+              在擴充功能中查看「<strong>設定與資料管理 → 社交網站</strong>」，也請確認 Chrome
+              中的網站權限。先前已開啟的分頁需要重新載入。只有在支援的網站上執行新操作才可能觸發儲存。過去按過讚的貼文不會自動匯入。
+            </p>
+            <p>
+              你也可以在網頁或連結上按滑鼠右鍵，或貼上貼文網址。開啟「儲存前確認」就能先加上標籤及筆記。即使你回到原網站收回讚，TrueFav
+              裡的卡片仍會保留。
+            </p>
+          </section>
+          <section id="files">
+            <h2>收藏檔案連結</h2>
+            <p>
+              選擇「<strong>新增檔案</strong>」，貼上你有權使用的連結。取好名稱、加上標籤後儲存。儲存連結不會替任何人額外授予原檔的存取權。需要時，也可以另外選擇將原檔上傳到
+              Google Drive。
+            </p>
+            <p>請另外保留檔案原檔。備份卡片或同步時都不會複製原檔。內含存取憑證的連結請當作私人資訊保管。</p>
+          </section>
+          <section id="mobile">
+            <h2>從手機分享</h2>
+            <p>
+              不論使用哪一種手機，都能複製連結，貼到「<strong>新增網址</strong>」。想從其他應用程式直接分享，請在網頁版開啟「<a
+                href="../../index.html#phone-setup"
+                >從手機儲存</a
+              >」。
+            </p>
+            <details open>
+              <summary>Android</summary>
+              <p>
+                使用支援安裝網頁應用程式的瀏覽器安裝 TrueFav。在閱讀內容的應用程式中選擇「分享」，選取
+                TrueFav，確認連結後儲存。若找不到 TrueFav，就先複製連結。
+              </p>
+            </details>
+            <details id="iphone" open>
+              <summary>iPhone 或 iPad</summary>
+              <p>
+                一個捷徑就能處理網址，或包含單一連結的文字。若「從手機儲存」提供「
+                <strong>加入『儲存到 TrueFav』</strong>」，請到 iCloud
+                查看捷徑內容，加入後試著分享一個網頁。若想自行建立捷徑，請視需要展開手動設定說明，複製設定網址。
+              </p>
+              <ol class="steps">
+                <li>
+                  在「捷徑」中建立「儲存到
+                  TrueFav」。到「詳細資訊」開啟「在分享表單中顯示」，並設為接受網址及文字。
+                </li>
+                <li>加入「URL 編碼」動作，將整份「捷徑輸入」編碼一次。</li>
+                <li>
+                  加入「文字」動作，貼上設定網址。緊接著在網址後方插入「URL
+                  編碼」的輸出變數，中間不要加空格或換行。
+                </li>
+                <li>
+                  將這段文字傳給「打開 URL」動作，儲存捷徑。把本頁分享至該捷徑，確認有顯示網址後取消測試。
+                </li>
+              </ol>
+              <p>
+                「捷徑」會開啟瀏覽器。從主畫面開啟的應用程式可能使用不同的儲存空間。建議每次都使用同一個瀏覽器，或將兩邊的收藏庫同步。
+              </p>
+            </details>
+          </section>
+          <section id="cloud-mcp">
+            <h2>透過雲端連接 AI 助理</h2>
+            <p>
+              請 AI
+              助理找回你信任的資訊來源、比較存下的筆記，或猜猜你可能喜歡什麼。可以先用一張虛構的卡片和一個新標籤試試。雲端
+              AI 分享可自由選用，與一般同步分開設定。
+            </p>
+            <p>
+              TrueFav 會在 Google Drive 或 Dropbox
+              的專用資料夾中建立可搜尋的副本。官方伺服器會暫時處理分享內容，包括搜尋結果及請求。伺服器會保留連線憑證及有效期限，但不會儲存卡片或筆記的內容。AI
+              服務可能會將搜尋結果保留在對話紀錄中。
+              <a href="../../about/zh-TW/#mcp-terms">請閱讀使用條款</a>後再連線。
+            </p>
+            <h3>選擇分享範圍</h3>
+            <ol class="steps">
+              <li>
+                找一張不含敏感資訊的卡片，加上「<strong>閱讀</strong>」標籤。開啟「
+                <strong>設定與資料管理 → AI 連線</strong>」，選擇「用 AI
+                搜尋卡片」或「將對話儲存為筆記」，就會開啟雲端設定。
+              </li>
+              <li>
+                保留 TrueFav 裡預設的官方伺服器網址，結尾不要加上<code>/mcp</code>。選擇 Google Drive 或
+                Dropbox，另行授權 TrueFav MCP 連線。複製取得的
+                <strong>雲端一次性配對碼</strong>，貼回 TrueFav，再繼續下一步。
+              </li>
+              <li>
+                選擇「閱讀」標籤。若選擇「<strong>所有卡片</strong>」，日後儲存的卡片也會納入分享範圍。再分別決定是否包含筆記及檔案卡片。若只想允許讀取，請讓寫入請求維持關閉。
+              </li>
+              <li>
+                選擇從最近一次成功更新算起，副本可以搜尋多久。預設為 7 天。與官方伺服器建立新連線時也可以選擇
+                30 天或 90 天。若 90 天未更新，請重新連線。
+              </li>
+              <li>
+                確認卡片數量及資料大小，然後按「開始共享」。請讓 TrueFav 分頁保持開啟，等更新成功後再連接 AI
+                助理。
+              </li>
+            </ol>
+            <h3 id="ai-code">從 AI 應用程式連線</h3>
+            <p>
+              在 AI 應用程式中使用完整的 MCP
+              網址<code>https://truefav-mcp.truefav.workers.dev/mcp</code>。多個 AI
+              助理可以共用同一批卡片。能否使用這項功能取決於應用程式、方案及工作區。
+            </p>
+            <h3 id="chatgpt">ChatGPT</h3>
+            <p>
+              在「<a href="https://chatgpt.com/plugins" target="_blank" rel="noopener noreferrer"
+                >外掛程式（Plugins）</a
+              >」中新增自訂 MCP 伺服器。命名為 TrueFav
+              MCP，選擇伺服器網址選項，貼上完整網址，並選擇支援動態用戶端註冊（DCR）的
+              OAuth。建立前請確認連線資訊。若要重新連線，請開啟現有外掛程式的帳號設定並選擇「重新連線」。繼續前往
+              TrueFav MCP，接著<a href="#paste-code">輸入 AI 連線碼</a>。
+            </p>
+            <h3 id="claude">Claude</h3>
+            <p>
+              開啟「
+              <a href="https://claude.ai/customize/connectors" target="_blank" rel="noopener noreferrer"
+                >連接器（Connectors）</a
+              >
+              」並新增自訂連接器。使用完整網址，命名為 TrueFav MCP。選擇支援自動註冊（DCR）的
+              OAuth。新增後選擇「連線」。若要重新連線，請重新開啟現有的連接器。接著<a href="#paste-code"
+                >輸入 AI 連線碼</a
+              >。
+            </p>
+            <details id="cli">
+              <summary>Claude Code 與 Codex</summary>
+              <p>
+                在使用瀏覽器的同一部電腦上新增伺服器，只需設定一次。請確認這是你本人發起的登入操作，且重新導向的網址相符，才繼續操作。
+              </p>
+              <p>Claude Code</p>
+              <p>
+                <code
+                  >claude mcp add --transport http --callback-port 47821 truefav
+                  https://truefav-mcp.truefav.workers.dev/mcp</code
+                >
+              </p>
+              <p>
+                使用<code>/mcp</code>為 truefav 授權。回呼網址為
+                <code>http://localhost:47821/callback</code>。
+              </p>
+              <p>使用 Codex 時，請將以下幾行加入<code>~/.codex/config.toml</code>。</p>
+              <p>
+                <code
+                  >[mcp_servers.truefav_cloud]<br />url = "https://truefav-mcp.truefav.workers.dev/mcp"<br />oauth.callback_port
+                  = 47822<br />oauth.callback_url = "http://127.0.0.1:47822/callback"</code
+                >
+              </p>
+              <p>
+                執行<code>codex mcp login truefav_cloud</code
+                >即可連線或重新連線。請確認回呼網址與上方設定的網址一致。
+              </p>
+            </details>
+            <h3 id="paste-code">AI 連線碼要貼在哪裡？</h3>
+            <ol class="steps">
+              <li>
+                在 AI 助理開啟的 TrueFav MCP 授權頁面上，確認伺服器、應用程式名稱和返回網址。使用 ChatGPT 或
+                Claude
+                時，請分別確認返回網址所屬的網域為<code>chatgpt.com</code>或<code>claude.ai</code>。若使用指令列工具，請確認返回網址和指令指定的本機回呼網址完全相同。
+              </li>
+              <li>
+                回到 TrueFav，選擇「取得<strong>AI 連線碼</strong>」。把這第二組代碼貼到剛剛確認過的
+                <strong>TrueFav MCP 授權頁面</strong
+                >。切勿把代碼貼進對話中。每次連線或重新連線都要取得新的代碼，並在 10 分鐘內使用。
+              </li>
+              <li>
+                有需要才允許變更請求。核准連線後，在 AI 應用程式中啟用 TrueFav MCP，試著問「我在 TrueFav
+                分享了幾張卡片？」
+              </li>
+            </ol>
+            <h3>善用收藏的卡片</h3>
+            <p>
+              試著問「看看我的『閱讀』卡片。我經常回頭讀哪些作者的作品？每個例子都請附上原文連結。」想記下討論結果，可以在
+              TrueFav 和授權頁面上都允許筆記請求。請 AI 提出新增筆記的請求，然後回到 TrueFav
+              檢查內容。新增請求可一次核准多筆，取代筆記的請求則需逐筆審核。
+            </p>
+            <p>
+              若找不到某張卡片，請檢查已儲存的標籤和卡片編輯畫面中的 AI 分享預覽。到「AI
+              連線」確認分享範圍、最近更新時間及有效期限。更新若曾中斷，請選擇「
+              <strong>立即更新</strong>」。若筆記不在分享範圍內，即使已核准，AI 也無法直接搜尋到它。
+            </p>
+            <details id="split" open>
+              <summary>將大型收藏庫分檔儲存</summary>
+              <p>
+                建立新連線時選擇「分檔儲存搜尋資料」。搜尋索引總大小上限為 4 MiB，詳細資料最多可分成 8
+                個檔案，每個檔案上限為 4 MiB。搜尋範圍涵蓋每則摘要和允許分享的筆記開頭 240
+                個字元。想讀更多內容，可以請 AI 取得特定卡片的詳細資料。
+              </p>
+              <p>
+                完整筆記和已擷取的文章正文需分別勾選。一開始分享，所選的內容就會傳到你的雲端空間，不必等到有人提問。請仔細確認分享內容。若更新失敗，請縮小標籤範圍或關閉全文分享。
+              </p>
+            </details>
+            <details>
+              <summary>變更或停止分享</summary>
+              <p>
+                若依標籤分享，移除標籤後請確認更新成功。若分享所有卡片，只移除標籤並不足夠，請先中斷連線，再重新設定較小的分享範圍。若要停止分享，請在
+                AI 應用程式和 TrueFav 兩邊都中斷連線。中斷雲端分享連線後，所有使用該連線的 AI
+                助理都將無法再存取資料。尚未處理的請求可能仍留在你的雲端空間。若清除失敗，請檢查專用資料夾及服務供應商的權限設定。
+              </p>
+            </details>
+          </section>
+          <section id="mcp">
+            <h2>使用本機 MCP 檔案</h2>
+            <p>
+              在支援此功能的電腦版瀏覽器中，開啟「<strong>AI 連線</strong
+              >」並選擇本機設定。從「我的標籤」選一個標籤，再選擇要納入的資料。建立專用檔案，更新期間請讓收藏庫保持開啟。
+            </p>
+            <p>
+              設定 Node.js 和
+              <a href="https://github.com/TrueFav/TrueFav/blob/main/mcp/README.md">本機 MCP 伺服器</a
+              >，指定同一個檔案、標籤及允許分享的欄位。先從唯讀模式開始。若要開放請求，請另設收件匣，並在
+              TrueFav 逐一審核變更。
+            </p>
+            <p>
+              這個方式不會經過官方雲端伺服器，但 AI
+              應用程式仍可能把搜尋結果傳給服務供應商。刪除匯出的副本之前，請先停止自動更新並中斷用戶端連線。
+            </p>
+          </section>
+          <section id="sync">
+            <h2>跨裝置同步</h2>
+            <p>
+              你可以自行決定是否同步。初次使用時，建議透過
+              <strong>Google Drive 或 Dropbox</strong>
+              同步，就能在手機等其他裝置上使用同一批卡片。若電腦故障，可在新裝置上連線至同一個帳號，還原已同步的卡片。
+            </p>
+            <p>
+              刪除操作也會雙向同步，請先分別<a href="#backup">備份每個收藏庫</a
+              >。原始檔案不會同步。到「<strong>儲存與同步</strong>」，讓每部裝置都連線至同一個服務及帳號。同步完成前請保持兩邊的收藏庫開啟，接著在第二部裝置確認能否看到測試筆記。
+            </p>
+            <p>
+              一般同步會將卡片直接傳送到你選擇的儲存服務。就算筆記和附加圖片未納入 AI 分享，也可能會同步。連接
+              AI 助理需要另外授權。
+            </p>
+          </section>
+          <section id="backup">
+            <h2>備份與還原</h2>
+            <ol class="steps">
+              <li>
+                在「<strong>備份與資料管理</strong>」匯出含文章正文的 JSONL
+                備份。請將備份存在瀏覽器之外，像私人文件一樣妥善保管。檔案原檔請另外保存。
+              </li>
+              <li>
+                匯入前先檢查同步及 AI 分享設定。還原的卡片將沿用這些設定。選取備份檔案，檢查預覽後再確認匯入。
+              </li>
+              <li>
+                從原裝置刪除任何資料之前，請先抽查幾則筆記、標籤及圖片。移除的卡片會在資源回收筒保留最多 30
+                天。
+              </li>
+            </ol>
+            <p>
+              在設定中查看待處理的變更及儲存空間警告。若遇到問題，請在複製診斷資訊前先檢查摘要。公開回報問題時，請勿附上私人連結、代碼、備份檔案或含個人卡片的螢幕截圖。
+            </p>
+            <a class="demo" href="../../">開啟 TrueFav<span aria-hidden="true">↗</span></a>
+          </section>
+        </div>
+      </div>
+    </main>
+    <footer>
+      <strong>TrueFav.</strong><a href="../../about/zh-TW/">關於 TrueFav</a
+      ><a href="../../about/zh-TW/#faq">常見問題</a><a href="../" lang="ja" hreflang="ja">日本語</a
+      ><a href="../../privacy.html#privacy-zh-TW" hreflang="zh-TW">隱私權政策</a><a href="#top">回到頁首 ↑</a>
+    </footer>
+  </body>
+</html>

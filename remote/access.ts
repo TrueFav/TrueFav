@@ -1,5 +1,6 @@
 import type { OAuthHelpers } from '@cloudflare/workers-oauth-provider';
 import type { D1Database, KVNamespace, RateLimit } from '@cloudflare/workers-types';
+import { isLanguage, type Language } from './languages';
 import { authorizeUrl, exchangeCode, openCloud, type CloudStore, type Provider } from './cloud';
 import { shareDaysOptions, sharingExpiresAt, type ShareDays } from '../src/lib/mcp-duration';
 import { parseRemoteIndex } from '../src/lib/mcp-remote-index';
@@ -54,6 +55,16 @@ const decoder = new TextDecoder('utf-8', { fatal: true });
 export class Fault extends Error {
   constructor(public status: number) {
     super('Request rejected');
+  }
+}
+
+export class LinkFailure extends Fault {
+  constructor(
+    status: number,
+    readonly language?: Language,
+    readonly cancelled = false,
+  ) {
+    super(status);
   }
 }
 
@@ -115,7 +126,7 @@ function linkCookie(value: string) {
 }
 
 // クラウド認証を開始したブラウザと、共有を設定するTrueFavの端末を別々に確認する。
-export async function connect(env: Env, url: URL, provider: Provider) {
+export async function connect(env: Env, url: URL, provider: Provider, language: Language) {
   const state = token(),
     verifier = token(),
     challenge = secret(url.searchParams.get('challenge'));
@@ -123,7 +134,7 @@ export async function connect(env: Env, url: URL, provider: Provider) {
   const box = await seal(
     env,
     'link ' + provider,
-    JSON.stringify({ state, verifier, challenge, until: Date.now() + 10 * minute }),
+    JSON.stringify({ state, verifier, challenge, until: Date.now() + 10 * minute, language }),
   );
   return new Response(null, { status: 302, headers: { Location: to, 'Set-Cookie': linkCookie(box) } });
 }
@@ -140,19 +151,30 @@ export async function callback(env: Env, request: Request, provider: Provider) {
     .then(JSON.parse)
     .catch(() => null);
   requireValid(flow && flow.until > Date.now() && flow.state === url.searchParams.get('state'), 403);
-  const code = url.searchParams.get('code');
-  requireValid(code && code.length <= 8192);
-  const refresh = await exchangeCode(provider, config(env, provider), code, flow.verifier);
-  const id = crypto.randomUUID(),
-    pair = token(),
-    expires = Date.now() + 10 * minute;
-  const encrypted = await seal(env, provider + ' ' + id, refresh);
-  await env.DB.prepare(
-    'INSERT INTO connections(id,provider,encrypted,pair,challenge,pair_until,active_until) VALUES (?,?,?,?,?,?,?)',
-  )
-    .bind(id, provider, encrypted, await hash(pair), flow.challenge, expires, expires)
-    .run();
-  return { pair, cookie: linkCookie('') };
+  // 言語を引き継ぐのはこの認証中だけ。旧版で開始した場合はブラウザの言語で表示する。
+  const language = isLanguage(flow.language) ? flow.language : undefined;
+  if (url.searchParams.has('error'))
+    throw new LinkFailure(400, language, url.searchParams.get('error') === 'access_denied');
+  try {
+    const code = url.searchParams.get('code');
+    requireValid(code && code.length <= 8192);
+    const refresh = await exchangeCode(provider, config(env, provider), code, flow.verifier);
+    const id = crypto.randomUUID(),
+      pair = token(),
+      expires = Date.now() + 10 * minute;
+    const encrypted = await seal(env, provider + ' ' + id, refresh);
+    await env.DB.prepare(
+      'INSERT INTO connections(id,provider,encrypted,pair,challenge,pair_until,active_until) VALUES (?,?,?,?,?,?,?)',
+    )
+      .bind(id, provider, encrypted, await hash(pair), flow.challenge, expires, expires)
+      .run();
+    return { pair, cookie: linkCookie(''), language };
+  } catch (error) {
+    throw new LinkFailure(
+      error instanceof Fault ? error.status : error instanceof SyntaxError ? 400 : 503,
+      language,
+    );
+  }
 }
 
 export function cloud(env: Env, row: Connection) {

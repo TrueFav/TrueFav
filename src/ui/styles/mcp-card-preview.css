@@ -1,0 +1,76 @@
+.card-sharing {
+  border: 1px solid #e8dfd2;
+  border-radius: 10px;
+  color: var(--ink);
+  background: #fbf8f2;
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.card-sharing summary {
+  padding: 10px 12px;
+  cursor: pointer;
+  font-weight: 600;
+}
+.card-sharing .sharing-badges {
+  margin-inline-start: 8px;
+  font-size: 12px;
+  font-weight: 400;
+}
+.card-sharing .sharing-badge {
+  display: inline-block;
+  margin: 2px 4px 2px 0;
+  max-width: 100%;
+  padding: 2px 8px;
+  border-radius: 7px;
+  color: #8c420e;
+  background: #ffead1;
+  font-size: 12px;
+  font-weight: 600;
+}
+.card-sharing .sharing-badge[data-status='eligible'] {
+  color: #23634d;
+  background: #dff2e6;
+}
+.card-sharing .sharing-badge[data-status='excluded'] {
+  color: #605b56;
+  background: #ece8e1;
+}
+.card-sharing[open] .sharing-badges {
+  display: none;
+}
+.sharing-content {
+  display: grid;
+  gap: 10px;
+  padding: 0 12px 12px;
+}
+.sharing-content p {
+  margin: 0;
+}
+.sharing-preview {
+  border-top: 1px solid #e8dfd2;
+  padding-top: 8px;
+}
+.sharing-preview p {
+  margin-top: 5px;
+}
+.sharing-preview dl {
+  margin: 8px 0 0;
+  background: var(--white);
+  padding: 10px;
+  border-radius: 6px;
+}
+.sharing-preview dt {
+  color: #8c5235;
+  font-weight: 600;
+  font-size: 12px;
+}
+.sharing-preview dt:not(:first-child) {
+  margin-top: 8px;
+}
+.sharing-preview dd {
+  margin: 0;
+  white-space: pre-wrap;
+  max-height: 12em;
+  overflow: auto;
+}

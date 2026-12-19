@@ -4,9 +4,56 @@ import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import { readFileSync, existsSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { Script } from 'node:vm';
-import { publicBase, withMetadata } from './web-metadata.mjs';
+import { localePath, pageLocales, publicBase, withMetadata } from './web-metadata.mjs';
 
 const read = (file) => readFileSync('web-dist/' + file, 'utf8');
+const base = publicBase(process.env.TRUEFAV_WEB_PUBLIC_URL);
+const locales = { ja: 'ja_JP', en: 'en_US', ko: 'ko_KR', 'zh-CN': 'zh_CN', 'zh-TW': 'zh_TW' };
+
+// リダイレクトや共有のパラメーターを含むURLは索引に載せない。
+async function checkSearchFiles() {
+  if (base !== 'https://truefav.github.io/') {
+    for (const file of ['robots.txt', 'sitemap.xml']) assert.ok(!existsSync('web-dist/' + file), file);
+    return;
+  }
+  assert.equal(read('robots.txt'), 'User-agent: *\nDisallow:\n\nSitemap: ' + base + 'sitemap.xml\n');
+  const expected = [base, base + 'privacy.html'];
+  for (const section of ['about/', 'guide/'])
+    for (const lang of Object.keys(locales)) expected.push(base + section + localePath(lang));
+  const win = new Window();
+  try {
+    const xml = new win.DOMParser().parseFromString(read('sitemap.xml'), 'application/xml');
+    assert.equal(xml.documentElement.localName, 'urlset');
+    assert.equal(xml.documentElement.getAttribute('xmlns'), 'http://www.sitemaps.org/schemas/sitemap/0.9');
+    assert.equal(xml.documentElement.getAttribute('xmlns:xhtml'), 'http://www.w3.org/1999/xhtml');
+    const found = [];
+    for (const entry of xml.getElementsByTagName('url')) {
+      const href = entry.querySelector('loc').textContent;
+      found.push(href);
+      const links = [...entry.getElementsByTagName('xhtml:link')];
+      const section = href.slice(base.length).split('/')[0];
+      if (section === 'about' || section === 'guide') {
+        const targets = [...Object.keys(locales), 'x-default'];
+        assert.deepEqual(
+          links.map((link) => link.getAttribute('hreflang')),
+          targets,
+        );
+        for (const link of links) {
+          const lang = link.getAttribute('hreflang');
+          assert.equal(link.getAttribute('rel'), 'alternate');
+          assert.equal(
+            link.getAttribute('href'),
+            base + section + '/' + localePath(lang === 'x-default' ? 'en' : lang),
+          );
+        }
+      } else assert.equal(links.length, 0);
+    }
+    assert.deepEqual(found.sort(), expected.sort());
+  } finally {
+    await win.happyDOM.close();
+  }
+}
+await checkSearchFiles();
 
 // 生成済み HTML の設定を、外部ファイルの読み込みやスクリプト実行をせずに調べる。
 async function checkPageHead(file, expectedRules) {
@@ -41,11 +88,11 @@ async function checkPageHead(file, expectedRules) {
     assert.deepEqual(rules.sort(), expectedRules.sort(), file + ' CSP');
 
     if (file.endsWith('index.html')) {
-      const base = publicBase(process.env.TRUEFAV_WEB_PUBLIC_URL);
       const directory = file.slice(0, -'index.html'.length);
       const canonical = doc.querySelectorAll('link[rel="canonical"]');
       if (base) {
         const url = base + directory;
+        const image = base + 'about/' + localePath(doc.documentElement.lang) + 'preview.png';
         assert.equal(canonical.length, 1);
         assert.equal(canonical[0].getAttribute('href'), url);
         const fields = {
@@ -53,9 +100,14 @@ async function checkPageHead(file, expectedRules) {
           'og:description': doc.querySelector('meta[name=description]').content,
           'og:type': 'website',
           'og:url': url,
-          'og:image': base + 'about/preview.png',
+          'og:image': image,
+          'og:image:width': '1200',
+          'og:image:height': '630',
+          'og:image:type': 'image/png',
           'twitter:card': 'summary_large_image',
-          'twitter:image': base + 'about/preview.png',
+          'twitter:image': image,
+          'twitter:title': doc.title,
+          'twitter:description': doc.querySelector('meta[name=description]').content,
         };
         for (const [key, value] of Object.entries(fields)) {
           const entries = doc.querySelectorAll(
@@ -64,17 +116,86 @@ async function checkPageHead(file, expectedRules) {
           assert.equal(entries.length, 1, key);
           assert.equal(entries[0].content, value, key);
         }
+        const alt = doc.querySelector('meta[property="og:image:alt"]').content;
+        assert.ok(alt);
+        assert.equal(doc.querySelector('meta[name="twitter:image:alt"]').content, alt);
       } else {
         assert.equal(canonical.length, 0);
         assert.equal(doc.querySelector('meta[property^="og:"],meta[name^="twitter:"]'), null);
+        assert.equal(doc.querySelector('link[hreflang],meta[name=robots]'), null);
       }
       if (directory) {
         assert.equal(doc.querySelector('script, iframe, form, meta[name=truefav-google-client]'), null);
-        assert.ok(doc.querySelector('a[href="../index.html?demo=1"]'));
-        assert.ok(doc.querySelector('a[href="../"]'));
+        const [page, language] = directory.split('/');
+        const shortcut = page === 'guide' && process.env.TRUEFAV_IOS_SHORTCUT_URL?.trim();
+        const installs = doc.querySelectorAll('a[href^="https://www.icloud.com/shortcuts/"]');
+        assert.equal(installs.length, shortcut ? 1 : 0, file + ' shortcut');
+        if (shortcut) {
+          assert.equal(base, 'https://truefav.github.io/');
+          assert.equal(installs[0].href, shortcut);
+          assert.equal(installs[0].rel, 'noopener noreferrer');
+          assert.ok(installs[0].matches('#mobile .install-shortcut'));
+          assert.equal(installs[0].closest('details'), null);
+          assert.ok(doc.querySelector('#iphone'));
+        }
+        const lang = language || 'ja';
+        const storeURL =
+          'https://chromewebstore.google.com/detail/truefav/fccbmenenimjnpoimmbdpjmdbelmikeo?hl=' + lang;
+        const install = doc.querySelector(
+          (page === 'about' ? '.hero' : '#chrome') + ' a[href="' + storeURL + '"]',
+        );
+        assert.ok(install?.textContent.trim(), file + ' needs a localized Chrome Web Store link');
+        assert.equal(install.target, '_blank');
+        assert.equal(install.rel, 'noopener noreferrer');
+        const prefix = language ? '../../' : '../';
+        assert.equal(doc.documentElement.lang, lang);
+        assert.ok(doc.querySelector('a[href="' + prefix + '"]'));
+        assert.ok(doc.querySelector('a[href^="' + prefix + 'index.html?demo=1"]'));
+        assert.ok(doc.querySelector('link[href="' + prefix + 'languages.css"]'));
+        for (const target of pageLocales) {
+          const href = (language ? '../' : './') + localePath(target);
+          const link = doc.querySelector('header .languages a[hreflang="' + target + '"]');
+          assert.equal(link.getAttribute('href'), href);
+          assert.equal(link.hasAttribute('aria-current'), lang === target);
+          if (base)
+            assert.equal(
+              doc.querySelector('link[hreflang="' + target + '"]').href,
+              base + page + '/' + localePath(target),
+            );
+        }
+        if (base) {
+          assert.equal(doc.querySelector('link[hreflang="x-default"]').href, base + page + '/en/');
+          assert.equal(doc.querySelectorAll('link[rel=alternate]').length, 6);
+          assert.equal(doc.querySelector('meta[name=robots]').content, 'max-image-preview:large');
+          assert.equal(doc.querySelector('meta[property="og:locale"]').content, locales[lang]);
+          assert.deepEqual(
+            [...doc.querySelectorAll('meta[property="og:locale:alternate"]')]
+              .map((node) => node.content)
+              .sort(),
+            Object.values(locales)
+              .filter((value) => value !== locales[lang])
+              .sort(),
+          );
+        }
         for (const link of doc.querySelectorAll('a[href^="#"]'))
           assert.ok(doc.getElementById(link.getAttribute('href').slice(1)), link.textContent);
-        if (directory === 'about/') {
+        if (language) {
+          assert.ok(
+            doc.querySelector('a[href="../../' + (page === 'about' ? 'guide' : 'about') + '/' + lang + '/"]'),
+          );
+          assert.ok(doc.querySelector(page === 'about' ? '#mcp-terms' : '#cloud-mcp'));
+          assert.ok(doc.querySelector('a[href="../../privacy.html#privacy-' + lang + '"]'));
+          for (const link of doc.querySelectorAll('a[href*="?demo=1"]'))
+            assert.ok(link.getAttribute('href').endsWith('lang=' + lang));
+          for (const img of doc.querySelectorAll('main img')) {
+            const src = new URL(img.getAttribute('src'), 'https://example.org/' + directory).pathname;
+            assert.ok(src.includes('/' + lang + '/'), src);
+            const bytes = readFileSync('web-dist' + src);
+            assert.ok(img.alt);
+            assert.equal(Number(img.width), bytes.readUInt32BE(16));
+            assert.equal(Number(img.height), bytes.readUInt32BE(20));
+          }
+        } else if (directory === 'about/') {
           const gallery = doc.querySelector('#features img[src="./gallery.png"]');
           const bytes = readFileSync('web-dist/about/gallery.png');
           assert.ok(gallery?.alt);
@@ -101,6 +222,10 @@ async function checkPageHead(file, expectedRules) {
 
     if (file === 'handoff.html') {
       assert.equal(policy('meta[name=robots]'), 'noindex');
+      assert.equal(
+        doc.querySelector('link[rel=canonical],link[hreflang],meta[property^="og:"],meta[name^="twitter:"]'),
+        null,
+      );
       assert.equal(doc.querySelector('link[rel=manifest]'), null);
       return doc.querySelector('script[type=module][src]')?.getAttribute('src');
     }
@@ -116,7 +241,17 @@ async function checkPageHead(file, expectedRules) {
 
     // キャッシュに入る方針ページにも、配布用と同じ原文と素材の案内が必要。
     if (file === 'privacy.html') {
-      assert.match(doc.querySelector('#privacy').textContent, /TrueFav MCP/);
+      assert.equal(doc.querySelectorAll('.policy').length, 5);
+      for (const lang of pageLocales) {
+        const id = lang === 'ja' ? 'privacy' : 'privacy-' + lang;
+        const section = doc.getElementById(id);
+        assert.equal(section.lang, lang);
+        assert.match(section.textContent, /TrueFav MCP/);
+        assert.equal(section.querySelectorAll('nav a').length, 5);
+        assert.equal(section.querySelector('nav [aria-current]').getAttribute('href'), '#' + id);
+        for (const link of section.querySelectorAll('a[href^="#"]'))
+          assert.ok(doc.getElementById(link.getAttribute('href').slice(1)));
+      }
       const license = readFileSync('LICENSE.txt', 'utf8').replaceAll('\r\n', '\n');
       const assets = readFileSync('ASSETS.md', 'utf8');
       assert.equal(read('LICENSE.txt').replaceAll('\r\n', '\n'), license);
@@ -147,18 +282,27 @@ const appRules = [
 ];
 const webClient = await checkPageHead('index.html', appRules);
 const handoffScript = await checkPageHead('handoff.html', appRules);
-for (const file of ['about/index.html', 'guide/index.html'])
-  await checkPageHead(file, [
-    "default-src 'none'",
-    "img-src 'self'",
-    "style-src 'self'",
-    "base-uri 'none'",
-    "form-action 'none'",
-  ]);
+for (const lang of pageLocales)
+  for (const page of ['about', 'guide'])
+    await checkPageHead(page + '/' + localePath(lang) + 'index.html', [
+      "default-src 'none'",
+      "img-src 'self'",
+      "style-src 'self'",
+      "base-uri 'none'",
+      "form-action 'none'",
+    ]);
 for (const path of [
   'about/style.css',
   'about/preview.png',
   'about/gallery.png',
+  'languages.css',
+  ...pageLocales
+    .filter((lang) => lang !== 'ja')
+    .flatMap((lang) => [
+      'about/' + lang + '/preview.png',
+      'about/' + lang + '/gallery.png',
+      'guide/' + lang + '/search.png',
+    ]),
   'guide/style.css',
   'guide/save.png',
   'guide/search.png',
@@ -203,6 +347,7 @@ assert.ok(worker.includes(script));
 assert.ok(!worker.includes('about/'));
 assert.ok(!worker.includes('guide/'));
 assert.ok(!worker.includes('handoff.html'));
+for (const file of ['sitemap.xml', 'robots.txt', 'preview.png']) assert.ok(!worker.includes(file));
 for (const asset of ['assets/pdf-reader.js', 'assets/pdf-worker.js']) {
   assert.ok(worker.includes(asset));
   assert.equal(read(asset), readFileSync('dist/' + asset, 'utf8'));

@@ -1,4 +1,4 @@
-import { uiText } from '../lib/i18n';
+import { currentLanguage, uiText } from '../lib/i18n';
 
 export type IconName =
   | 'file'
@@ -136,13 +136,18 @@ export function sampleLink() {
   return link;
 }
 
-// 操作中の一覧や検索条件を残したまま、別タブで日本語の手順を読めるようにする。
+// 独自の設置先でも、アプリと同じ階層にある静的ページを使う。
+export function helpPath(page: 'guide' | 'about') {
+  const lang = currentLanguage();
+  return './' + page + '/' + (lang === 'ja' ? '' : lang + '/');
+}
+
 export function guideLink(label: string) {
   const link = el('a', 'guide-link', label);
-  link.href = './guide/';
+  link.href = helpPath('guide');
   link.target = '_blank';
   link.rel = 'noopener noreferrer';
-  link.hreflang = 'ja';
+  link.hreflang = currentLanguage();
   link.append(icon('external'));
   return link;
 }

@@ -36,9 +36,13 @@ node --test tests/pages-build.test.ts tests/pages-drive.test.ts
 
 公式サイト用には `TRUEFAV_WEB_PUBLIC_URL=https://truefav.github.io/` を、Web用GoogleクライアントIDと同じシェルに設定してからビルド・検査します。配信先は末尾が `/` のHTTPSのURLで、サブディレクトリにも対応します。アプリ・紹介ページ・ガイドにはそれぞれの正規URL、タイトル、説明、Open GraphとXのカード用メタタグを出力します。設定が空の場合、配信先を固定するタグは出力しません。
 
-1. `npm run build:web`、`npm run check:web`、`node scripts/browser-about-check.mjs`、`node scripts/browser-guide-check.mjs` を実行。画面の記録は `test-results/about/` と `test-results/guide/` にあります。紹介ページの見出しや挿絵を変えたら、ビルド前に日本語フォントを使える環境で `node scripts/browser-about-check.mjs --preview` を実行し、`web/about/preview.png` を確認します。
+紹介とガイドは、日本語を各ディレクトリ直下、英語・韓国語・簡体字・繁体字をそれぞれ `en/`、`ko/`、`zh-CN/`、`zh-TW/` に配置します。各言語のページは `hreflang` で相互に参照し、対象外の言語には英語のページを指定します。SNSの共有画像は各言語の紹介とガイドで共通です。アプリのルートには日本語の画像を使います。
+
+公式URLを指定したときだけ `robots.txt` と `sitemap.xml` が出力されます。サイトマップにはルート、紹介とガイド各5件、プライバシーポリシー1件の計12件を登録します。引き継ぎ画面は引き続き `noindex` とし、利用者のURL、検索語、認証やデモのパラメーターはサイトマップや共有画像に含めません。
+
+1. 紹介ページの見出しや挿絵を変えたら、ビルド前に5言語のフォントを使える環境で `node scripts/browser-about-check.mjs --preview` を実行します。`web/about/` と各言語のサブディレクトリにある `preview.png`（1200×630）で文字化けや見切れがないか確認します。その後、`npm run build:web`、`npm run check:web`、`node scripts/browser-about-check.mjs`、`node scripts/browser-guide-check.mjs`、`node scripts/browser-tour-check.mjs` を実行します。画面の記録は `test-results/about/`、`test-results/guide/`、`test-results/tour/` にあります。
 2. `npm run preview:web` を起動し、表示されたURLとその下の `about/`、`guide/`、デモ、プライバシーポリシーを確認します。`npm run check:web-update` で通知、更新ボタン、別タブの下書き保護を確認します。アップデート時は `node scripts/browser-web-upgrade-check.mjs <旧版の配信ディレクトリ>` でオフライン起動・未送信メモの保持も調べます。
-3. 更新先の最新コミットと更新前の控えを照合します。公開の承認後、HTML、ワーカー、CSS、JS、紹介ページとガイドの画像を含む変更をまとめて反映します。公開後に3つの正規URL、共有画像、Google認証の戻り先とアプリ起動を確認します。不具合時は直前の公開コミットの内容に戻し、利用者のブラウザの保存領域は消しません。
+3. 更新先の最新コミットと更新前の控えを照合します。公開の承認後、HTML、ワーカー、CSS、JS、画像、検索用ファイルをまとめて反映します。公開後に各言語の正規URLと共有画像、サイトマップ、Google認証の戻り先、アプリ起動を確認します。不具合時は直前の公開コミットの内容に戻し、利用者のブラウザの保存領域は消しません。
 
 ### スマホの試験ページ
 

@@ -206,7 +206,7 @@ export function parseSplitPart(text: string, index: SplitIndex, part: number): S
 type Entry = Awaited<ReturnType<typeof readBackupBatch>>['entries'][number];
 
 // 本文を取りに行く通信はしない。端末にある版・検索索引・本文が一致したときだけ採用する。
-async function savedArticle(entry: Entry) {
+export async function savedArticle(entry: Entry) {
   const { post } = entry;
   if (!('version' in entry) || !supportsArticle(post)) return;
   const { version, index, body } = entry;
@@ -228,6 +228,25 @@ async function savedArticle(entry: Entry) {
   check(text.length > 0 && text.length === index.length && text.length <= ARTICLE_LIMIT);
   check((await articleDigest(text, index.truncated)) === version.digest);
   return text;
+}
+
+// プレビューと実際の分割保存で、検索できる範囲と詳細でのみ読める範囲を一致させる。
+export async function projectSplitEntry(entry: Entry, scope: RemoteScope, details: SplitOptions) {
+  const item = projectRemote(entry.post, scope);
+  check(item);
+  const detail: SplitDetail = { id: item.id };
+  for (const key of fields) {
+    const value = item[key];
+    if (!value || value.length <= splitExcerpt) continue;
+    detail[key] = key === 'memo' && details.fullMemos ? entry.post.memo : value;
+    item[key] = remoteExcerpt(value, splitExcerpt);
+    item[`${key}Truncated`] = true;
+  }
+  if (canHaveArticle(item, details)) {
+    const article = await savedArticle(entry);
+    if (article) detail.article = article;
+  }
+  return { item, detail };
 }
 
 export type Pending = { item: Item; indexSize: number; detail?: { text: string; size: number } };
@@ -335,20 +354,7 @@ export async function collectSplitRows(
     after = batch.after;
     for (const entry of batch.entries) {
       signal?.throwIfAborted();
-      const item = projectRemote(entry.post, scope);
-      check(item);
-      const detail: SplitDetail = { id: item.id };
-      for (const key of fields) {
-        const value = item[key];
-        if (!value || value.length <= splitExcerpt) continue;
-        detail[key] = key === 'memo' && details.fullMemos ? entry.post.memo : value;
-        item[key] = remoteExcerpt(value, splitExcerpt);
-        item[`${key}Truncated`] = true;
-      }
-      if (canHaveArticle(item, details)) {
-        const article = await savedArticle(entry);
-        if (article) detail.article = article;
-      }
+      const { item, detail } = await projectSplitEntry(entry, scope, details);
       // 全件を読み切る前にも上限を確認。最終的なサイズは分割後の内容で改めて検証する。
       const hasDetail = Object.keys(detail).length > 1;
       let indexSize: number;

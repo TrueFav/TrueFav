@@ -12,6 +12,7 @@ const mime = {
   '.png': 'image/png',
   '.mp4': 'video/mp4',
   '.txt': 'text/plain; charset=utf-8',
+  '.xml': 'application/xml; charset=utf-8',
   '.md': 'text/plain; charset=utf-8',
   '.woff2': 'font/woff2',
   '.svg': 'image/svg+xml',
@@ -21,6 +22,23 @@ const port = Number(process.env.PORT || 4173);
 const origin = 'http://127.0.0.1:' + port;
 await readFile(new URL('index.html', root));
 
+// 単独で配布されるスクリプトなので、ビルド用モジュールには依存しない。
+const pages = new Set([
+  'languages.css',
+  'about/style.css',
+  'about/preview.png',
+  'guide/style.css',
+  'guide/save.png',
+  'guide/sync.png',
+]);
+for (const dir of ['', 'en/', 'ko/', 'zh-CN/', 'zh-TW/']) {
+  pages.add('about/' + dir + 'index.html');
+  pages.add('about/' + dir + 'gallery.png');
+  pages.add('about/' + dir + 'preview.png');
+  pages.add('guide/' + dir + 'index.html');
+  pages.add('guide/' + dir + 'search.png');
+}
+
 createServer(async (req, res) => {
   try {
     if (req.headers.host !== '127.0.0.1:' + port || !['GET', 'HEAD'].includes(req.method)) throw Error();
@@ -28,18 +46,8 @@ createServer(async (req, res) => {
     // 公開サイトと同じディレクトリURLで開けるようにし、配信するファイルを明示する。
     const name = new URL(req.url, origin).pathname.slice(1);
     const path = name.endsWith('/') ? name + 'index.html' : name || 'index.html';
-    const page = [
-      'about/index.html',
-      'about/style.css',
-      'about/preview.png',
-      'guide/index.html',
-      'guide/style.css',
-      'guide/save.png',
-      'guide/search.png',
-      'guide/sync.png',
-    ].includes(path);
     const type = mime[extname(path)];
-    if (!type || (!page && !/^(?:(?:assets|icons)\/)?[\w-]+\.[\w]+$/.test(path))) throw Error();
+    if (!type || (!pages.has(path) && !/^(?:(?:assets|icons)\/)?[\w-]+\.[\w]+$/.test(path))) throw Error();
 
     const body = await readFile(new URL(path, root));
     res.writeHead(200, {

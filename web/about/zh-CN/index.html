@@ -1,0 +1,335 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="referrer" content="no-referrer" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#faf7f0" />
+    <meta
+      name="description"
+      content="把帖子、文章、文件链接和自己的笔记收在一起。在浏览器里搜索，也能请 AI 从收藏中发现你的偏好。无需注册即可体验 TrueFav。"
+    />
+    <title>TrueFav｜集中收藏和搜索社交平台帖子、网页与笔记</title>
+    <link rel="icon" href="../../icons/192.png" />
+    <link rel="stylesheet" href="../style.css" />
+  </head>
+  <body id="top">
+    <header>
+      <a class="brand" href="../../" lang="zh-CN"
+        ><img width="34" height="34" src="../../icons/192.png" alt="" />TrueFav<span>.</span></a
+      >
+      <nav aria-label="网站导航">
+        <a href="#features">功能</a>
+        <a href="../../guide/zh-CN/">使用指南</a>
+        <a href="#faq">常见问题</a>
+        <a href="#developers">开发者</a>
+        <a class="language" lang="ja" hreflang="ja" href="../">日本語</a>
+        <a class="open" href="../../">打开应用 <span aria-hidden="true">↗</span></a>
+      </nav>
+    </header>
+    <main>
+      <section class="hero" aria-labelledby="intro">
+        <div class="lead">
+          <p class="label">你的私藏</p>
+          <h1 id="intro">再次遇见<br />你的<em>心头好。</em></h1>
+          <p class="summary">
+            喜欢的照片、文章里的一句话、想去的地方。把它们收在一起，只记得几个字也能找回来。
+          </p>
+          <div class="actions">
+            <a class="primary" href="../../index.html?demo=1&amp;tour=1&amp;lang=zh-CN"
+              >体验导览 <span aria-hidden="true">→</span></a
+            ><a href="../../">打开应用</a>
+          </div>
+          <small>无需注册，直接用虚构的示例卡片体验。</small>
+          <div class="extension-links">
+            <a
+              class="extension-link"
+              href="https://chromewebstore.google.com/detail/truefav/fccbmenenimjnpoimmbdpjmdbelmikeo?hl=zh-CN"
+              target="_blank"
+              rel="noopener noreferrer"
+              >添加至 Chrome <span aria-hidden="true">↗</span></a
+            >
+            <a href="../../guide/zh-CN/#chrome">扩展使用指南 <span aria-hidden="true">→</span></a>
+          </div>
+        </div>
+        <div class="album" aria-hidden="true">
+          <div class="paper"></div>
+          <div class="photo">
+            <svg viewBox="0 0 460 328" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <linearGradient id="sky" x2="0" y2="1">
+                  <stop stop-color="#92b8ca" />
+                  <stop offset=".54" stop-color="#f2c0a7" />
+                  <stop offset="1" stop-color="#ffde9b" />
+                </linearGradient>
+                <linearGradient id="water" x2="0" y2="1">
+                  <stop stop-color="#f6d9af" />
+                  <stop offset="1" stop-color="#558c99" />
+                </linearGradient>
+                <path
+                  id="tree"
+                  d="M0 0 -9 30 -5 29 -16 54 -10 53 -21 76 -3 74 -3 88 3 88 3 74 21 76 10 53 16 54 5 29 9 30Z"
+                />
+              </defs>
+              <path d="M0 0H460V227H0Z" fill="url(#sky)" />
+              <circle cx="296" cy="112" r="48" fill="#fff5cf" />
+              <path
+                fill="#bd8282"
+                d="M0 117 68 100 121 140 166 128 205 139 248 134 304 157 373 126 400 139 460 89V223H0Z"
+              />
+              <path
+                fill="#7e7f97"
+                d="M0 101 51 132 76 129 130 154 176 143 253 169 333 151 381 149 427 121 460 128V225H0Z"
+              />
+              <path fill="url(#water)" d="M0 178H460V328H0Z" />
+              <path
+                fill="#466c78"
+                d="M0 114 56 144 81 143 139 172 200 183H0ZM460 131 414 160 385 161 352 182H460Z"
+              />
+              <g stroke-linecap="round" fill="none">
+                <path
+                  stroke="#fff0c8"
+                  stroke-width="3.4"
+                  d="M273 185h44m-50 9h29m-5 8h40m-60 9h31m-20 9h43m-67 12h40m-16 14h26m-17 15h29m-47 18h21"
+                />
+                <path
+                  stroke="#e5e1c6"
+                  stroke-width="2"
+                  d="M71 200h36m37 33h45m-28 9h23m191-47h35m-52 30h22"
+                />
+                <path
+                  stroke="#37515b"
+                  stroke-width="2.6"
+                  d="M106 67q10 -2 17 7 4 -10 16 -14m17 -12q7 0 12 5 3 -8 11 -10"
+                />
+              </g>
+              <g fill="#2a4e53">
+                <path d="M0 190Q50 208 114 271L242 328H0ZM460 213 418 236 390 270 266 328H460Z" />
+                <use href="#tree" x="34" y="143" />
+                <use href="#tree" x="76" y="179" />
+                <use href="#tree" x="424" y="166" />
+                <use href="#tree" x="392" y="202" />
+              </g>
+            </svg>
+            <p>湖畔晚霞<span>♡</span></p>
+          </div>
+          <div class="note"><b>旅行笔记</b><br />下次坐火车<br />去湖边。</div>
+          <div class="search">
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+            >
+              <circle cx="10" cy="10" r="7" />
+              <path d="m15 15 6 6" /></svg
+            >晚霞<span>1 条结果</span>
+          </div>
+        </div>
+      </section>
+
+      <section id="features" aria-label="保存与搜索">
+        <div class="example">
+          <div>
+            <p class="label">你的收藏库</p>
+            <h2 id="steps">一趟旅行，<span>线索散落各处。</span></h2>
+            <p>
+              在社交网站上刷到的湖畔照片、Drive
+              里的行程表链接、朋友推荐的小站名，都可以存下来，打上同一个标签。
+            </p>
+            <p>没有网址也能单独写笔记。你还可以在卡片上记一笔，提醒自己当初为什么要收藏。</p>
+            <a class="guide-link" href="../../guide/zh-CN/#save"
+              >保存第一张卡片 <span aria-hidden="true">→</span></a
+            >
+          </div>
+          <a class="screen" href="./gallery.png"
+            ><img
+              src="./gallery.png"
+              width="1280"
+              height="800"
+              alt="简体中文演示版中，保存的照片、文章和笔记以卡片的形式并排显示。"
+            /><span>示例收藏库 <b>放大 ↗</b></span></a
+          >
+        </div>
+        <div class="example">
+          <div>
+            <p class="label">搜索</p>
+            <h2>哪怕只记得<span>那片晚霞。</span></h2>
+            <p>
+              在笔记或保存过正文的文章中搜一句话，按标签或网站筛选结果。先搜一个词，再加一个词，就能找得更准。
+            </p>
+            <p>
+              在本机保存和搜索时，TrueFav 不会把卡片内容、笔记或搜索词发送给开发者。<a href="#faq"
+                >同步和 AI 连接如何处理数据？</a
+              >
+            </p>
+            <a class="guide-link" href="../../index.html?demo=1&amp;lang=zh-CN"
+              >浏览 24 张示例卡片 <span aria-hidden="true">→</span></a
+            >
+          </div>
+          <a class="screen" href="../../guide/zh-CN/search.png"
+            ><img
+              loading="lazy"
+              src="../../guide/zh-CN/search.png"
+              width="1280"
+              height="800"
+              alt="在收藏库中搜索“咖啡”，筛选出三张卡片。"
+            /><span>搜索“咖啡” <b>放大 ↗</b></span></a
+          >
+        </div>
+      </section>
+      <div id="mcp">
+        <section class="mcp-intro" aria-labelledby="memory">
+          <div>
+            <p class="label">TrueFav MCP</p>
+            <h2 id="memory">你喜欢什么，能用一句话说清吗？</h2>
+            <p>
+              也许那座湖边小镇和那家小小的咖啡馆有些共同之处。选几张卡片分享给 AI
+              助手，问问它，究竟是什么总能吸引你的目光。
+            </p>
+            <p>通过模型上下文协议（MCP），即使新开一段对话，也能接着聊你的收藏。</p>
+            <a class="guide-link" href="#truefav-mcp">连接 AI 助手 ↓</a>
+          </div>
+          <figure>
+            <figcaption>共享带有“旅行”标签的卡片后，试试这样问</figcaption>
+            <details open>
+              <summary>发现偏好</summary>
+              <blockquote>我在 TrueFav 收藏的地方有什么共同点？请举三个例子，附上原帖链接。</blockquote>
+            </details>
+            <details>
+              <summary>找到出处</summary>
+              <blockquote>谁写过在海边散步的经历？请按作者整理提到的地点，附上链接。</blockquote>
+            </details>
+            <details>
+              <summary>记下决定</summary>
+              <blockquote>
+                请在 TrueFav
+                中请求新增一条“周末计划”笔记。把已经选好的地方和还要查资料的地方分开写，打上“旅行”标签。
+              </blockquote>
+            </details>
+            <p>默认只允许读取。如果你允许 AI 提出更改请求，可以在 TrueFav 里决定批准哪些请求。</p>
+          </figure>
+        </section>
+        <section id="truefav-mcp" aria-labelledby="cloud-memory">
+          <h2 id="cloud-memory">两种连接方式</h2>
+          <div class="guides">
+            <article>
+              <h3>通过云端连接</h3>
+              <p>
+                将所选卡片的可搜索副本保存在 Google Drive 或 Dropbox 的专用文件夹中。即使电脑已关机，ChatGPT
+                或 Claude 也能在有效期内搜索上次成功更新的内容。
+              </p>
+              <a href="../../guide/zh-CN/#cloud-mcp">设置云端共享 →</a>
+            </article>
+            <article>
+              <h3>在电脑上连接</h3>
+              <p>
+                将本地 MCP
+                服务器指向你导出的文件，再用兼容的桌面客户端连接。文件保留在电脑上，客户端可能会将搜索结果发送给
+                AI 服务提供方。
+              </p>
+              <a href="../../guide/zh-CN/#mcp">设置本地共享 →</a>
+            </article>
+          </div>
+          <p>
+            连接前，请阅读<a href="#mcp-terms">下方的使用条款</a>和<a
+              href="../../privacy.html#privacy-zh-CN"
+              hreflang="zh-CN"
+              >隐私政策</a
+            >。
+          </p>
+          <h3 id="mcp-terms">TrueFav MCP 使用条款</h3>
+          <p>
+            请只共享你有权共享的信息，并查阅 AI
+            服务提供方的使用条款和数据处理方式。请逐一核对更改请求，只批准你想要的更改。你可以随时断开连接以停止访问。
+          </p>
+        </section>
+      </div>
+      <section id="faq" aria-labelledby="questions">
+        <p class="label">常见问题</p>
+        <h2 id="questions">开始使用前</h2>
+        <details open>
+          <summary>我的卡片保存在哪里？</summary>
+          <p>
+            卡片最初保存在当前浏览器的个人资料中。清除网站数据或卸载扩展可能会删除本地副本。同步是可选的。初次使用时，建议<a
+              href="../../guide/zh-CN/#sync"
+              >通过 Google Drive 或 Dropbox 同步</a
+            >，这样就能在手机等其他设备上使用同一批卡片。即使电脑故障，也能在新设备上连接同一账号，恢复已同步的卡片。
+          </p>
+          <p>
+            浏览器会将卡片直接发送到你选择的存储服务。删除操作也会同步，请另行<a
+              href="../../guide/zh-CN/#backup"
+              >备份</a
+            >。原文件不会同步。
+          </p>
+        </details>
+        <details>
+          <summary>开发者会收到哪些信息？</summary>
+          <p>
+            在本机保存和搜索时，TrueFav
+            不会将卡片内容、笔记或搜索词发送给开发者。预览链接时，浏览器可能会访问目标网站或图片提供方。官方云端
+            MCP 服务器会临时处理你选择的内容，保存身份验证信息和有效期等，但不保存卡片或笔记的内容。AI
+            服务提供方可能会在对话历史中保留搜索结果。
+          </p>
+        </details>
+        <details>
+          <summary>网页版和扩展版共用一个收藏库吗？</summary>
+          <p>
+            两者分别存储数据。你可以<a href="../../guide/zh-CN/#chrome">一次性复制卡片</a
+            >，也可以将两者连接到同一个同步账号。选择默认打开哪个收藏库不会移动卡片。
+          </p>
+        </details>
+        <details>
+          <summary>需要付费吗？</summary>
+          <p>TrueFav 免费使用。存储服务或 AI 服务提供方可能会对其服务收费。</p>
+        </details>
+      </section>
+      <section id="developers" aria-labelledby="dev">
+        <p class="label">开源</p>
+        <h2 id="dev">参与 TrueFav 开发</h2>
+        <p>
+          TrueFav
+          采用插件架构。你可以在自己的构建版本中添加新的内容来源或收藏库功能，然后运行测试。开发者指南目前为日语版。
+        </p>
+        <div class="guides">
+          <article>
+            <h3>添加社交网站</h3>
+            <p>定义支持哪些网址，以及用户保存帖子时如何读取内容。</p>
+            <a href="https://github.com/TrueFav/TrueFav/blob/main/docs/integrations.md">接入指南</a
+            ><a href="https://github.com/TrueFav/TrueFav/blob/main/src/integrations/example/capture.ts"
+              >来源插件示例</a
+            >
+          </article>
+          <article>
+            <h3>扩展收藏库功能</h3>
+            <p>通过收藏库提供的接口新增操作，或在卡片上显示更多信息。</p>
+            <a href="https://github.com/TrueFav/TrueFav/blob/main/docs/features.md">功能开发指南</a
+            ><a href="https://github.com/TrueFav/TrueFav/blob/main/src/integrations/features/example.ts"
+              >功能插件示例</a
+            >
+          </article>
+        </div>
+        <h3>我们如何使用 AI</h3>
+        <p>
+          TrueFav 的设计和开发有生成式 AI 参与，并经过自动化测试和浏览器测试。我们不会将你的卡片或笔记发送给
+          AI 用于开发。
+        </p>
+        <div class="resources">
+          <a href="https://github.com/TrueFav/TrueFav">在 GitHub 上查看源代码 ↗</a
+          ><a href="https://github.com/TrueFav/TrueFav/issues">报告问题</a>
+        </div>
+      </section>
+    </main>
+    <footer>
+      <strong>TrueFav.</strong><a href="../../guide/zh-CN/">使用指南</a><a href="#developers">开发者</a
+      ><a href="../../privacy.html#privacy-zh-CN" hreflang="zh-CN">隐私政策</a
+      ><a href="../" lang="ja" hreflang="ja">日本語</a><a href="../../">打开应用 ↗</a>
+    </footer>
+  </body>
+</html>

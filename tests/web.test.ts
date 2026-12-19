@@ -2,7 +2,7 @@ import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
-import { linkInText, sharedDraft, shortcutPrefix } from '../src/lib/web-share';
+import { linkInText, sharedDraft, shortcutInstallUrl, shortcutPrefix } from '../src/lib/web-share';
 import { beginWebLogin, parseAuthorizationResult, takeWebLogin, webRedirect } from '../src/lib/web-auth';
 import { userErrorMessage } from '../src/lib/user-error';
 import { getCloudSetup, GOOGLE_SCOPES, DROPBOX_SCOPES } from '../src/lib/cloud-auth';
@@ -40,6 +40,28 @@ test('iOS shortcut and Android URL/text shares preserve query and fragment witho
   assert.throws(() => draft(link + ' https://another.example/'));
   assert.throws(() => sharedDraft('#share=a&share=b'));
   assert.equal(sharedDraft('#access_token=secret'), undefined);
+});
+
+test('iPhoneの配布用リンクは公式サイトの直下で指定したiCloud共有URLだけを受け付ける', () => {
+  const url = 'https://www.icloud.com/shortcuts/' + 'abcd'.repeat(8);
+  const page = 'https://truefav.github.io/index.html#phone-setup';
+  assert.equal(shortcutInstallUrl(page, url), url);
+  for (const address of [
+    'https://truefav.github.io/sub/',
+    'https://example.test/',
+    'http://truefav.github.io/',
+  ])
+    assert.equal(shortcutInstallUrl(address, url), undefined);
+  for (const link of [
+    undefined,
+    '',
+    url + '?query=1',
+    url + '#x',
+    url + '/download',
+    url.replace('icloud.com', 'icloud.com.example'),
+    url.replace('https:', 'http:'),
+  ])
+    assert.equal(shortcutInstallUrl(page, link), undefined);
 });
 
 test('iPhoneは1つの設定用URLでリンク単体と文章付きの両方を受け取り、複数リンクを選び直せる', () => {

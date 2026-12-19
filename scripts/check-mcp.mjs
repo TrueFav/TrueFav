@@ -49,16 +49,21 @@ const zipFiles = files(cwd);
 run(win ? 'tar.exe' : 'tar', ['-xzf', '../' + tgz]);
 const packaged = join(cwd, 'package');
 assert.deepEqual(files(packaged), zipFiles);
+const policies = ['', '.en', '.ko', '.zh-CN', '.zh-TW'].map((suffix) => `docs/privacy${suffix}.md`);
+const originals = ['LICENSE.txt', 'ASSETS.md', ...policies];
 for (const name of zipFiles) {
-  if (['mcp', 'src', 'src/lib', 'src/ui', 'docs'].includes(name.replaceAll('\\', '/'))) continue;
-  assert.match(
-    name.replaceAll('\\', '/'),
-    /^(?:README\.md|LICENSE\.txt|ASSETS\.md|docs\/(?:privacy|continuity)\.md|package\.json|mcp\/(?:server\.mjs|library\.js)|src\/(?:lib|ui)\/[\w-]+\.js)$/,
-  );
+  const path = name.replaceAll('\\', '/');
+  if (['mcp', 'src', 'src/lib', 'src/ui', 'docs'].includes(path)) continue;
+  if (!originals.includes(path)) {
+    assert.match(
+      path,
+      /^(?:README\.md|docs\/continuity\.md|package\.json|mcp\/(?:server\.mjs|library\.js)|src\/(?:lib|ui)\/[\w-]+\.js)$/,
+    );
+  }
   assert.ok(readFileSync(join(cwd, name)).equals(readFileSync(join(packaged, name))), name);
 }
 
-// 両方に古い許諾文を入れてしまった場合も検出する。
+// 両方に古い許諾文やポリシーを入れてしまった場合も検出する。
 const read = (name) => readFileSync(join(cwd, name), 'utf8');
 const metadata = JSON.parse(read('package.json'));
 assert.equal(metadata.name, 'truefav-mcp');
@@ -68,7 +73,7 @@ assert.equal(metadata.license, license);
 assert.ok(read('LICENSE.txt').includes('MIT License'));
 assert.ok(read('LICENSE.txt').includes('Copyright (c) 2026 TrueFav contributors'));
 assert.ok(read('LICENSE.txt').includes('ASSETS.md'));
-for (const name of ['LICENSE.txt', 'ASSETS.md']) {
+for (const name of originals) {
   assert.ok(readFileSync(join(cwd, name)).equals(readFileSync(name)), name);
 }
 
@@ -76,7 +81,7 @@ for (const name of ['LICENSE.txt', 'ASSETS.md']) {
 const readme = read('README.md');
 assert.equal(readme.split(/\r?\n/)[0], '# TrueFav MCP ' + version);
 assert.ok(readme.includes(archive + '.zip'));
-for (const name of ['LICENSE.txt', 'ASSETS.md', 'docs/continuity.md', 'docs/privacy.md']) {
+for (const name of [...originals, 'docs/continuity.md']) {
   assert.ok(readme.includes('](./' + name + ')'), name);
   assert.ok(read(name).includes(version), name);
 }

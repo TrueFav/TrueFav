@@ -1,7 +1,7 @@
 import { webext } from '../lib/extension';
 import { currentLanguage, languageKey, languages, uiText } from '../lib/i18n';
 import { toast } from './dialogs';
-import { el, icon } from './elements';
+import { el, helpPath, icon } from './elements';
 import { isDemo, standaloneDemo, web } from './library-state';
 
 export function languageSelector() {
@@ -66,17 +66,21 @@ export function policyLinks(privacyOnly = false) {
 
   const add = (section: string, label: string, url?: string) => {
     const link = el('a', '', label);
-    link.href = url ?? (embeddedPolicyUrl ?? './privacy.html') + '#' + section;
+    const lang = section === 'about' || section === 'privacy' ? currentLanguage() : 'ja';
+    const suffix = section === 'privacy' && lang !== 'ja' ? '-' + lang : '';
+    link.href = url ?? (embeddedPolicyUrl ?? './privacy.html') + '#' + section + suffix;
     link.target = '_blank';
     link.rel = 'noopener noreferrer';
-    link.hreflang = 'ja';
+    link.hreflang = lang;
     link.append(icon('external'));
     links.append(link);
   };
 
-  add('privacy', uiText('プライバシーポリシー', 'Privacy policy (Japanese)'));
+  add('privacy', uiText('プライバシーポリシー', 'Privacy policy'));
   if (!privacyOnly) {
-    if (web) add('about', uiText('TrueFavについて', 'About TrueFav (Japanese)'), './about/');
+    if (web) {
+      add('about', uiText('TrueFavについて', 'About TrueFav'), helpPath('about'));
+    }
     add('continuity', uiText('保守方針とデータ移行', 'Maintenance and data migration (Japanese)'));
     add('license', uiText('ライセンス', 'Licenses (Japanese)'));
     add(

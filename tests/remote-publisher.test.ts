@@ -111,6 +111,11 @@ async function mockRemote(t: TestContext) {
   mock.challenge = new URL(links.google).searchParams.get('challenge')!;
   assert.match(mock.challenge, /^[\w-]{43}$/);
   assert.equal(links.dropbox, server + '/connect/dropbox?challenge=' + mock.challenge);
+  for (const lang of ['ja', 'en', 'ko', 'zh-CN', 'zh-TW'] as const) {
+    const localized = await connectRemoteLinks(server, lang);
+    assert.equal(localized.google, links.google + '&lang=' + lang);
+    assert.equal(localized.dropbox, links.dropbox + '&lang=' + lang);
+  }
   assert.notEqual((await connectRemoteLinks('https://other.example')).google.split('=')[1], mock.challenge);
   return mock;
 }

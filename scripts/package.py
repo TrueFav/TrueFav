@@ -24,29 +24,40 @@ BROWSERS = {
     'safari-source': ROOT / 'dist-safari',
 }
 NOTICES = ('LICENSE.txt', 'ASSETS.md', 'THIRD_PARTY_LICENSES.txt')
+DOC_LANGUAGES = ('en', 'ko', 'zh-CN', 'zh-TW')
+READMES = ('README.md', *(f'README.{lang}.md' for lang in ('ja', 'ko', 'zh-CN', 'zh-TW')))
+PRIVACY_DOCS = ('docs/privacy.md', *(f'docs/privacy.{lang}.md' for lang in DOC_LANGUAGES))
 COMMON = {
     'index.html', 'instagram-demo.mp4', 'privacy.html', *NOTICES,
     'assets/pdf-reader.js', 'assets/pdf-worker.js',
 }
 # 本体には利用者向けの手順だけを入れる。開発資料や掲載文案はソースZIPで配布する。
 APP_GUIDES = (
-    'README.md', 'LICENSE.txt', 'ASSETS.md', 'mcp/README.md', 'scripts/serve-web.mjs',
+    *READMES, 'LICENSE.txt', 'ASSETS.md', 'mcp/README.md', 'scripts/serve-web.mjs',
     'docs/start.md', 'docs/faq.md', 'docs/browsers.md', 'docs/phase-2.md',
     'docs/guide.md', 'docs/sites.md', 'docs/storage.md',
-    'docs/privacy.md', 'docs/continuity.md',
+    *PRIVACY_DOCS, 'docs/continuity.md',
 )
 EXTENSION = {
     'manifest.json', 'background.js', 'content.js', 'review.js', 'review.html', 'icon.svg',
     'icons/16.png', 'icons/48.png', 'icons/128.png',
     *(f'_locales/{lang}/messages.json' for lang in ('ja', 'en', 'ko', 'zh_CN', 'zh_TW')),
 }
-WEB_FILES = {
-    'manifest.webmanifest', 'sw.js', 'handoff.html', 'icons/180.png', 'icons/192.png', 'icons/512.png',
+# 本体とソースに同じ言語の紹介・使い方・画面例をそろえる。
+WEB_GUIDES = {
+    'languages.css',
     'about/index.html', 'about/style.css', 'about/preview.png', 'about/gallery.png',
     'guide/index.html', 'guide/style.css', 'guide/save.png', 'guide/search.png', 'guide/sync.png',
+    *(f'about/{lang}/{name}' for lang in DOC_LANGUAGES for name in ('index.html', 'gallery.png', 'preview.png')),
+    *(f'guide/{lang}/{name}' for lang in DOC_LANGUAGES for name in ('index.html', 'search.png')),
+}
+WEB_FILES = {
+    'manifest.webmanifest', 'sw.js', 'handoff.html', 'icons/180.png', 'icons/192.png', 'icons/512.png',
+    *WEB_GUIDES,
 }
 # Worker の開発用フォルダーには接続情報やローカルDBも入る。拡張子で選ばず、配布対象を列挙する。
 REMOTE_SOURCE = {
+    'remote/languages.ts', 'remote/test/languages.test.mjs',
     'remote/access.ts', 'remote/cloud.ts', 'remote/consent.ts', 'remote/protocol.ts', 'remote/worker.ts',
     'remote/tsconfig.json', 'remote/README.md', 'remote/package.json', 'remote/package-lock.json',
     'remote/wrangler.jsonc', 'remote/migrations/0001_connections.sql',
@@ -58,11 +69,10 @@ REMOTE_SOURCE = {
 # 手元の実サービス試験や過去の履歴を記した HANDOFF.md は配布しない。
 SOURCE_ROOT = {
     *REMOTE_SOURCE,
-    'README.md', 'CHANGELOG.md', 'MAINTENANCE.md', 'LICENSE.txt', 'ASSETS.md', '.nvmrc', '.gitignore',
+    *READMES, 'CHANGELOG.md', 'MAINTENANCE.md', 'LICENSE.txt', 'ASSETS.md', '.nvmrc', '.gitignore',
     '.github/FUNDING.yml', '.github/workflows/pages.yml', 'web/pages/index.html', 'web/pages/style.css',
-    'web/about/index.html', 'web/about/style.css', 'web/about/preview.png', 'web/about/gallery.png',
+    *(f'web/{name}' for name in WEB_GUIDES),
     '.github/ISSUE_TEMPLATE/bug_report.yml', '.github/ISSUE_TEMPLATE/feature_request.yml',
-    'web/guide/index.html', 'web/guide/style.css', 'web/guide/save.png', 'web/guide/search.png', 'web/guide/sync.png',
     '.gitattributes', '.prettierrc.json', '.prettierignore', 'index.html',
     'package.json', 'package-lock.json', 'tsconfig.json', 'truefav.config.example.json',
 }
@@ -132,6 +142,11 @@ def build_files(folder):
         raise ValueError(f'Check the assets in {folder.name}')
 
     files = COMMON.union(assets, WEB_FILES if folder == WEB else EXTENSION)
+    if folder == WEB:
+        # 公式用のビルドに限り、同時に生成する2ファイルを同梱する。
+        discovery = {'robots.txt', 'sitemap.xml'}
+        if any((folder / name).exists() for name in discovery):
+            files.update(discovery)
     if folder == DIST:
         files.update({'setup.html', 'setup-en.html', 'setup.css'})
 
@@ -224,15 +239,15 @@ def write_demo(destination):
 
 
 def app_guide(name):
-    """READMEの開発者向け区間だけを省き、改行コードも含めてほかはそのまま残す。"""
+    """各言語のREADMEから開発者向け区間を省き、画像の参照先を本体ZIPに合わせる。"""
     data = (ROOT / name).read_bytes()
-    if name != 'README.md':
+    if name not in READMES:
         return data
 
     public = re.sub(rb'<!-- source-only -->.*?<!-- /source-only -->', b'', data, flags=re.DOTALL)
     if b'<!-- source-only -->' in public or b'<!-- /source-only -->' in public:
-        raise ValueError('Unpaired source-only markers in README.md')
-    return public
+        raise ValueError(f'Unpaired source-only markers in {name}')
+    return public.replace(b'](web/about/', b'](web-dist/about/')
 
 
 def write_app(destination, demo, builds):
@@ -351,7 +366,7 @@ def check_outputs(version, app, source, demo, builds, sources):
         metadata = json.loads(archive.read('package.json'))
         if metadata['version'] != version or metadata.get('license') != 'MIT':
             raise ValueError('MCP version or license mismatch')
-        for name in ('LICENSE.txt', 'ASSETS.md', 'docs/privacy.md'):
+        for name in ('LICENSE.txt', 'ASSETS.md', *PRIVACY_DOCS):
             if archive.read(name) != (ROOT / name).read_bytes():
                 raise ValueError(f'Rebuild MCP after changing {name}')
     return checksums([app, source, demo, *mcp])

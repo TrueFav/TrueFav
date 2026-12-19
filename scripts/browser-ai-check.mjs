@@ -143,6 +143,28 @@ try {
       await page.reload();
       await page.locator('.post-card').first().waitFor();
       const before = calls.length;
+      // 編集画面では保存済みの内容だけを確認できる。設定画面への移動やクラウドへの再送は不要。
+      for (const [memo, included] of [
+        ['共有するメモ', true],
+        ['手元だけのメモ', false],
+      ]) {
+        const card = page.locator('.post-grid .note-card').filter({ hasText: memo });
+        await card.getByRole('button', { name: 'メモを編集', exact: true }).click();
+        const panel = page.locator('#note-form .card-sharing');
+        await panel
+          .locator('summary')
+          .filter({ hasText: included ? '共有対象' : '対象外' })
+          .click();
+        await panel.locator('.sharing-preview').waitFor();
+        await page.locator('#note-form textarea').fill('未保存の下書き');
+        assert.equal((await panel.innerText()).includes(memo), included);
+        assert.ok(!(await panel.innerText()).includes('未保存の下書き'));
+        if (!included) await panel.getByText(/共有用のマイタグ/).waitFor();
+        assert.ok(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth + 2));
+        await shot(included ? 'card-included' : 'card-excluded');
+        await page.locator('dialog[open]').getByRole('button', { name: '閉じる', exact: true }).click();
+      }
+      assert.equal(calls.length, before);
       await open();
       await stats.getByText('2 / 3', { exact: true }).waitFor();
       assert.ok(!(await page.locator('#ai-setup-note').isVisible()));

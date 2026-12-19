@@ -80,7 +80,10 @@ chmodSync(join(stage, bin), 0o755);
 emit('README.md', read('mcp/README.md').replaceAll('](../', '](./'));
 emit('LICENSE.txt', licenseText);
 emit('ASSETS.md', read('ASSETS.md'));
-emit('docs/privacy.md', read('docs/privacy.md'));
+for (const suffix of ['', '.en', '.ko', '.zh-CN', '.zh-TW']) {
+  const name = `docs/privacy${suffix}.md`;
+  emit(name, read(name));
+}
 emit(
   'docs/continuity.md',
   read('docs/continuity.md')

@@ -23,8 +23,10 @@
         ><img width="34" height="34" src="../icons/192.png" alt="" />TrueFav<span>.</span></a
       >
       <nav aria-label="ページ内とアプリへのリンク">
+        <a class="language" href="./en/" hreflang="en" lang="en">English</a>
         <a href="#features">できること</a><a href="../guide/">使い方</a><a href="#faq">よくある質問</a>
         <a href="#developers">開発者の方へ</a>
+
         <a class="open" href="../">Web版を開く <span aria-hidden="true">↗</span></a>
       </nav>
     </header>
@@ -42,9 +44,16 @@
             <a href="../">Web版を開く</a>
           </div>
           <small>登録不要。デモでは架空の24件を使います。</small>
-          <a class="extension-link" href="../guide/#chrome"
-            >PCでChrome拡張を使うには <span aria-hidden="true">→</span></a
-          >
+          <div class="extension-links">
+            <a
+              class="extension-link"
+              href="https://chromewebstore.google.com/detail/truefav/fccbmenenimjnpoimmbdpjmdbelmikeo?hl=ja"
+              target="_blank"
+              rel="noopener noreferrer"
+              >Chrome に追加 <span aria-hidden="true">↗</span></a
+            >
+            <a href="../guide/#chrome">拡張版の使い方 <span aria-hidden="true">→</span></a>
+          </div>
         </div>
         <div class="album" aria-hidden="true">
           <div class="paper"></div>
@@ -284,8 +293,12 @@
               使っているブラウザに保存されます。TrueFavへの会員登録は不要です。<strong>同期もAI連携も初期設定ではオフ</strong>です。
             </p>
             <p>
-              <a href="../guide/#sync">端末間の同期</a>を使うと、カードやメモをブラウザから自分のGoogle
-              DriveやDropboxなどに直接送ります。<a href="#truefav-mcp">クラウドでのAI連携</a
+              同期は任意です。初めての方には<a href="../guide/#sync">Google DriveかDropboxでの同期</a
+              >がおすすめです。スマホや別のPCでも同じカードを使えます。PCが故障しても、新しい端末で同じアカウントに接続すれば、同期済みのカードを復元できます。
+            </p>
+            <p>
+              同期するカードやメモはブラウザから選んだ保存先に直接送ります。<a href="#truefav-mcp"
+                >クラウドでのAI連携</a
               >は別の設定で、共有する内容がサーバーを経由します。
             </p>
             <p>
@@ -293,8 +306,13 @@
               Driveに送るのは、「Driveにアップロード」でファイルを選び、「Driveに保存して登録」を押したときだけです。
             </p>
             <p>
-              ブラウザのデータを消す前に「バックアップとデータ管理」（旧版では「データ管理」）からバックアップを書き出してください。
+              削除も同期されるため、別途<a href="../guide/#backup">バックアップ</a
+              >を残してください。ブラウザのデータを消す前に「バックアップとデータ管理」（旧版では「データ管理」）から書き出せます。
             </p>
+          </details>
+          <details>
+            <summary>無料で使えますか？</summary>
+            <p>TrueFavの全機能を無料で使えます。</p>
           </details>
           <details>
             <summary>Chrome拡張を入れるとWeb版のカードも表示されますか？</summary>

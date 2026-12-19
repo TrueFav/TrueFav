@@ -1,0 +1,73 @@
+# TrueFav
+
+[English](README.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md)
+
+把社交平台的帖子、网页文章、云端文件链接和自己的笔记放进同一个收藏库。给卡片加个标签，或随手写下喜欢的理由，日后就能凭记得的几个字找回来。**在浏览器里保存和搜索，无需注册账号。**
+
+**[打开网页版](https://truefav.github.io/)** · **[添加至 Chrome](https://chromewebstore.google.com/detail/truefav/fccbmenenimjnpoimmbdpjmdbelmikeo?hl=zh-CN)** · [三步体验](https://truefav.github.io/index.html?demo=1&tour=1&lang=zh-CN) · [了解 TrueFav](https://truefav.github.io/about/zh-CN/) · [使用指南](https://truefav.github.io/guide/zh-CN/)
+
+在演示中保存一家虚构的咖啡馆，搜“窗边”找到它，再看看 AI 能从收藏的店铺中发现哪些偏好。24 张示例卡片不会进入你的收藏库。回答是预先写好的，演示不会向 AI 发送数据。
+
+在 YouTube 上观看[英语视频](https://youtu.be/fPPxbu9TdSM)或[日语视频](https://youtu.be/g6xLjA_367w)。
+
+![TrueFav 简体中文演示中以卡片展示的帖子、文章和笔记](web/about/zh-CN/gallery.png)
+
+## 让收藏成为 AI 的外部记忆
+
+连接 TrueFav MCP（模型上下文协议）后，即使开始新对话，AI 也能搜索你选定的卡片。给喜欢的插画打上“封面参考”标签，写下打动你的细节。共享这个标签下的卡片和笔记后，就可以这样问。
+
+> 看看我在“封面参考”里写的笔记，哪些配色反复出现？请附上原作链接，再为我的下一本书推荐两种封面配色。
+
+**默认不与 AI 共享数据。** 建议先给一张不含敏感信息的卡片加上专用标签，在“设置与数据管理 → AI 连接”中选中该标签。打开卡片编辑页的“此卡片的 AI 共享范围”，即可预览共享内容。
+
+- **[通过云端连接 ChatGPT 或 Claude](https://truefav.github.io/guide/zh-CN/#cloud-mcp)**　TrueFav 把可供搜索的副本存入你的 Google 云端硬盘或 Dropbox。自上次成功更新起，默认可搜索 7 天，电脑关机后也能用。新建官方服务器连接时还可以选择 30 天或 90 天。官方服务器在处理搜索和请求时会临时读取共享内容。
+- **[在电脑上连接 Codex 或 Claude Desktop](https://truefav.github.io/guide/zh-CN/#mcp)**　按标签选出卡片，导出到专用文件，再让[本地 MCP 服务器](mcp/README.md)读取这个文件。建议先用只读模式。AI 应用仍可能把搜索结果发送给服务提供商。
+
+如果选择“所有卡片”，没有标签的卡片和今后保存的卡片也在共享范围内。笔记和文件卡片可以分别选择是否共享。要在云端共享已获取的文章正文，需启用[分文件存储](https://truefav.github.io/guide/zh-CN/#split)并单独授权。云端 AI 连接不传送附件图片或原文件。**连接的 AI 可以读取共享范围内的所有卡片。** 即使断开连接，已读取的内容也可能留在聊天记录中。
+
+允许写入请求后，可以请 AI 把对话要点整理成笔记。新增笔记和追加内容的请求可以批量批准，替换现有笔记则需要逐条确认。
+
+## 保存第一张卡片
+
+- **[网页版](https://truefav.github.io/guide/zh-CN/#save)**　在“添加网址”里粘贴链接。没有链接的想法可以用“添加笔记”记下来。还可以[从手机分享](https://truefav.github.io/guide/zh-CN/#mobile)或[保存文件链接](https://truefav.github.io/guide/zh-CN/#files)。
+- **[Chrome 扩展](https://truefav.github.io/guide/zh-CN/#chrome)**　右键点击网页即可保存。启用[社交网站关联](https://truefav.github.io/guide/zh-CN/#social)后，在 X 点赞时可以选择是否保存该帖子。你可以按标题、作者、标签、笔记或扩展已获取的文章正文[搜索](https://truefav.github.io/guide/zh-CN/#search)。
+
+**网页版和扩展分别保存卡片。** 在同一 Chrome 个人资料中，可以将官方网页版的卡片一次性复制到商店版扩展，也可以用同一个云端账号[同步两个收藏库](https://truefav.github.io/guide/zh-CN/#sync)。双方版本均为 0.19.2 或更高时，还可以选择默认打开哪个收藏库。这个选择不会移动卡片。
+
+## 在手机和其他设备上使用同一批卡片
+
+建议[通过 Google 云端硬盘或 Dropbox 同步](https://truefav.github.io/guide/zh-CN/#sync)。同步默认关闭。即使电脑损坏，在新设备上连接同一个账号就能恢复已同步的卡片。
+
+**删除操作也会双向同步。** 首次同步或更新前，请为每个收藏库[导出 JSONL 备份](https://truefav.github.io/guide/zh-CN/#backup)，存放在其他位置。文件链接对应的原文件请另行保管。显示预览时，浏览器可能在保存前就访问外部网站。
+
+[常见问题](https://truefav.github.io/about/zh-CN/#faq) · [离线指南（日语）](docs/start.md) · [支持的浏览器（日语）](docs/browsers.md)
+
+<!-- source-only -->
+
+## 从源码运行
+
+当前源码版本为 **0.19.3**，Chrome 应用商店已发布 **0.19.2**。各版本详情见[更新日志](CHANGELOG.md)。
+
+请使用 Node.js 22.18 或更高版本，在项目根目录运行以下命令。在本地保存和搜索时，连接设置可以留空。
+
+```sh
+npm run setup:config
+npm ci
+npm run dev
+```
+
+在显示的网址末尾加上 `?demo=1&tour=1&lang=zh-CN`。直接浏览示例可使用 `?demo=1`。切换演示语言不会更改已保存的语言偏好。
+
+运行 `npm run build` 后，在 [Chrome 中加载 `dist` 文件夹](docs/guide.md#chromeに読み込む)。要同时构建网页版，请运行 `npm run build:web`。要执行完整检查，请运行 `npm run verify`。
+
+日语开发文档　[开发环境](docs/development.md) · [添加社交网站关联](docs/integrations.md) · [添加功能](docs/features.md) · [部署云端 MCP 服务器](remote/README.md) · [发布流程](docs/release.md)
+
+## 反馈问题和建议
+
+[报告问题](https://github.com/TrueFav/TrueFav/issues/new?template=bug_report.yml) · [建议新功能](https://github.com/TrueFav/TrueFav/issues/new?template=feature_request.yml)
+
+提交的内容会公开显示。请使用虚构数据说明问题，不要附上个人信息、授权码、共享链接或备份。
+
+<!-- /source-only -->
+
+[隐私政策](docs/privacy.zh-CN.md) · [维护与数据迁移](docs/continuity.md) · [MIT 许可证](LICENSE.txt) · [名称、标志和素材使用条款](ASSETS.md)

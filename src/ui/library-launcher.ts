@@ -1,4 +1,4 @@
-import { uiText } from '../lib/i18n';
+import { currentLanguage, uiText } from '../lib/i18n';
 import { detectLibrary, manageUrl, officialSite, openLibrary, storeId } from '../lib/launcher-protocol';
 import { dialog, toast } from './dialogs';
 import { button, el, icon } from './elements';
@@ -66,8 +66,8 @@ const choiceTitle = () => uiText('いつも開く一覧', 'Default library');
 const useWeb = () => uiText('Web版を使い続ける', 'Keep using the web app');
 const unavailable = () =>
   uiText(
-    'Chrome拡張版を開けなかったため、Web版を表示しています。保存先は別です。拡張版のカードを見るには、拡張機能が有効か確認してください。',
-    'The extension could not open. You are in the web app, which stores cards separately. Check that the extension is enabled to see its cards.',
+    'Chrome拡張版を開けなかったため、Web版を表示しています。保存先は別です。拡張版のカードを見るには、編集中の内容を保存し、拡張機能が有効か確認してから、このページを再読み込みしてください。',
+    'The extension could not open. You are in the web app, which stores cards separately. To see your extension cards, save your edits, check that the extension is enabled and reload this page.',
   );
 
 // 初回と基本設定で選択肢を共用する。ここではカードや同期先を読み出さない。
@@ -255,21 +255,39 @@ export function showLauncherFallback(main: HTMLElement) {
   main.querySelector('.topbar')?.after(notice);
 }
 
+function launcherLink(id: string, href: string, label: string) {
+  const link = el('a', 'button secondary small');
+  link.id = id;
+  link.href = href;
+  link.target = '_blank';
+  link.rel = 'noopener noreferrer';
+  link.append(icon('external'), document.createTextNode(label));
+  return link;
+}
+
 export function launcherSettings(panel: HTMLElement) {
   if (isDemo || window !== window.top) return;
-  const store = location.origin === 'chrome-extension://' + storeId;
-  if (!store && !(web && location.origin === officialSite && !mobile() && preferred())) return;
+  const storeExtension = location.origin === 'chrome-extension://' + storeId;
+  if (!storeExtension && (!web || mobile())) return;
   const row = el('div', 'launcher-setting');
+  // 一覧を選択済みなら、ストアへの案内の代わりに従来の切り替えを表示する。
+  if (web && !preferred()) {
+    if (!/Chrome\//.test(navigator.userAgent)) return;
+    const link = launcherLink(
+      'launcher-store',
+      `https://chromewebstore.google.com/detail/truefav/${storeId}?hl=${currentLanguage()}`,
+      uiText('Chrome ウェブストアで見る', 'View in Chrome Web Store'),
+    );
+    link.hreflang = currentLanguage();
+    row.append(el('strong', '', uiText('Chrome拡張版', 'Chrome extension')), link);
+    panel.append(row);
+    return;
+  }
+  if (web && location.origin !== officialSite) return;
   row.append(el('strong', '', choiceTitle()));
   const label = uiText('開く一覧を変更', 'Change default library');
-  if (store || !launchAllowed || !isHome()) {
-    const link = el('a', 'button secondary small');
-    link.id = 'launcher-manage';
-    link.href = manageUrl;
-    link.target = '_blank';
-    link.rel = 'noopener noreferrer';
-    link.append(icon('external'), document.createTextNode(label));
-    row.append(link);
+  if (storeExtension || !launchAllowed || !isHome()) {
+    row.append(launcherLink('launcher-manage', manageUrl, label));
   } else {
     const change = button(label, 'button secondary small', () => {
       const modal = dialog(choiceTitle());

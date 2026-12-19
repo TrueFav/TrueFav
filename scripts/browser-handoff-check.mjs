@@ -211,6 +211,32 @@ try {
 
   // 期限切れの模擬接続では保存先のタブだけを選ぶ。認証や同期、カードの追加は行わない。
   await snapshot(web, true);
+  if (!legacy && !stress) {
+    const transfer = await start(true);
+    const cloud = transfer.locator('#handoff-cloud');
+    await cloud.waitFor();
+    // 専用タブが自動で閉じない環境でも、選んだ直後に元の拡張版が前面になる。
+    await transfer.evaluate(() => {
+      window.close = () => document.body.setAttribute('data-close-requested', 'true');
+    });
+    await transfer.bringToFront();
+    assert.equal(await ext.evaluate(async () => (await chrome.tabs.getCurrent()).active), false);
+    await cloud.click();
+    await transfer.locator('body[data-close-requested=true]').waitFor({ state: 'attached' });
+    assert.equal(
+      await ext.evaluate(async () => (await chrome.tabs.getCurrent()).active),
+      true,
+      'handoff focus',
+    );
+    await modal.locator('#settings-tab-storage[aria-selected=true]').waitFor();
+    await modal.locator('#provider-tab-googledrive[aria-selected=true]').waitFor();
+    assert.deepEqual(await snapshot(ext), after);
+    await card(web, first).waitFor();
+    await transfer.close();
+    await ext.keyboard.press('Escape');
+    await modal.waitFor({ state: 'hidden' });
+    console.log('PASS: cloud handoff reactivates the extension settings with the web library still open.');
+  }
   await web.close();
   const popup = await start(true);
   await popup.locator('#handoff-cloud').waitFor();

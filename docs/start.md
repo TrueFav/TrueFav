@@ -1,8 +1,10 @@
-# TrueFav 0.19.2 試作版
+# TrueFav 0.19.3
+
+[Web版を開く](https://truefav.github.io/) ・ [PCのChromeに追加](https://chromewebstore.google.com/detail/truefav/fccbmenenimjnpoimmbdpjmdbelmikeo?hl=ja) ・ [使い方と引き継ぎ](https://truefav.github.io/guide/#chrome)
 
 ## まず試す
 
-本体ZIPを展開し、TrueFav-demo-0.19.2.html をChromeで開きます。
+本体ZIPを展開し、TrueFav-demo-0.19.3.html をChromeで開きます。
 サンプル24件で検索、メモ、ゴミ箱からの復元を試せます。再読み込みで元に戻ります。
 
 ## 最初の1件を保存する
@@ -16,7 +18,7 @@
 Web版では、リンクのない内容は「メモを追加」で保存できます。本文を入力して「保存する」を押します。タイトルやマイタグは任意です。
 
 カードは拡張版とWeb版で別々に保存します。
-両方で使うには「保存先と同期」で同じ保存先に接続するか、JSONLで移します。
+両方で使うなら、Google DriveかDropboxとの同期がおすすめです。「保存先と同期」で同じアカウントに接続すれば、スマホからも使えて、PCが故障しても新しい端末に同期済みのカードを引き継げます。削除も同期されるため、JSONLのバックアップも別に保管してください。
 
 ## 一覧の表示を変える
 
@@ -67,7 +69,7 @@ JSONLを選び、件数を確認して取り込みます。復元の詳細は do
 
 **ChatGPTから検索する場合**は「AIでカードを検索」を選び、Google DriveまたはDropboxに接続します。例えば、旅先で気になったお店を集めて「どんなお店を選ぶ傾向がある？」と聞けます。「会話をメモに保存」を選び「メモを追加」を許可すると、AIからのメモ追加依頼をTrueFavで確認して保存できます。[公式Web版とChatGPTをつなぐ](https://truefav.github.io/guide/#cloud-mcp)
 
-**PCのファイルから検索する場合**は、別配布の TrueFav-MCP-0.19.2.zip とNode.js 22.18以上を用意します。まずサンプルで試し、「MCP用ファイルの自動更新」で共有するマイタグ、記事本文、メモ、添付画像を選びます。検索結果はCodexやClaude Desktopなどから接続先のAIサービスに送られる場合があります。[TrueFav MCPの使い方](../mcp/README.md)
+**PCのファイルから検索する場合**は、別配布の TrueFav-MCP-0.19.3.zip とNode.js 22.18以上を用意します。まずサンプルで試し、「MCP用ファイルの自動更新」で共有するマイタグ、記事本文、メモ、添付画像を選びます。検索結果はCodexやClaude Desktopなどから接続先のAIサービスに送られる場合があります。[TrueFav MCPの使い方](../mcp/README.md)
 
 PC上の [AIの受信箱](../mcp/README.md#aiの受信箱を使う) を使うと、会話をまとめてメモとして残したり、調べた記事の保存を依頼したりできます。初期設定は読み取り専用です。受信箱を使うには本体・MCPの両方が対応している必要があります。
 

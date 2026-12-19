@@ -224,6 +224,23 @@ async function offerTransfer(port: MessagePort, choices: HTMLElement, status: HT
 
 type SelectProvider = (provider: CloudProvider) => void;
 
+// 専用タブを閉じるだけでは、別のWeb版タブが選ばれることがある。
+// 受信した拡張のタブを先に選ぶ。ほかの一覧は探さず、Web版からタブIDも受け取らない。
+async function returnToHandoffTab(port: MessagePort) {
+  try {
+    const tab = await chrome.tabs.getCurrent();
+    if (tab?.id !== undefined) {
+      const active = await chrome.tabs.update(tab.id, { active: true });
+      await chrome.windows.update(active?.windowId ?? tab.windowId, { focused: true });
+    }
+  } catch {
+    // タブの自動切り替えができなくても、従来どおり受信を通知する。
+  } finally {
+    port.postMessage(received);
+    port.close();
+  }
+}
+
 export function handoffButton(view: LibraryView, select: SelectProvider) {
   if (isDemo || location.origin !== extension || window !== window.top) return;
   return button(
@@ -277,7 +294,11 @@ function startTransfer(view: LibraryView, select: SelectProvider) {
     clearInterval(closed);
     window.removeEventListener('message', receive);
     window.removeEventListener('pagehide', expire);
-    port?.postMessage(acknowledge ? received : null);
+    if (acknowledge && port) {
+      void returnToHandoffTab(port);
+      return;
+    }
+    port?.postMessage(null);
     port?.close();
   }
   function expire() {

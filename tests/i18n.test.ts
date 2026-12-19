@@ -9,6 +9,9 @@ test('browser locales and extension messages cover all supported languages', () 
   for (const [input, expected] of Object.entries({
     'en-US': 'en',
     'ja-JP': 'ja',
+    'de-DE': 'en',
+    'fr-FR': 'en',
+    es: 'en',
     KO_kr: 'ko',
     'zh-Hans': 'zh-CN',
     zh: 'zh-CN',

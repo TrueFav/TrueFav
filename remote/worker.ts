@@ -9,12 +9,14 @@ import {
   currentPages,
   currentSnapshot,
   Fault,
+  LinkFailure,
   lookup,
   publisher,
   requireValid,
   type Env,
 } from './access';
 import { authorizationFailure, consent, html, redirects } from './consent';
+import { requestLanguage } from './languages';
 import { handleMcp } from './protocol';
 
 const minute = 60;
@@ -75,8 +77,7 @@ function mcp(env: Env) {
     },
     defaultHandler: {
       async fetch(request: Request, env: Env) {
-        if (new URL(request.url).pathname === '/authorize')
-          return consent(request, env).catch(authorizationFailure);
+        if (new URL(request.url).pathname === '/authorize') return consent(request, env);
         return new Response(null, { status: 404 });
       },
     },
@@ -159,20 +160,18 @@ async function dispatch(input: Request, env: Env, ctx: ExecutionContext) {
   if (link) {
     requireValid(request.method === 'GET', 405);
     const provider = link[2] === 'google' ? 'google' : 'dropbox';
-    if (link[1] === 'connect') return connect(env, url, provider);
-    const { pair, cookie } = await callback(env, request, provider);
+    if (link[1] === 'connect') return connect(env, url, provider, requestLanguage(request));
+    const { pair, cookie, language } = await callback(env, request, provider);
     return html(
-      `<h1>TrueFavに戻って接続を完了</h1>
-      <p>${provider === 'google' ? 'Google Drive' : 'Dropbox'}に接続しました。次のコードをコピーし、元のTrueFavのタブに戻って「クラウド接続用のワンタイムコード」欄に貼り付けてください。</p>
-      <code>${pair}</code><p>有効期限は10分です。AIや第三者には渡さないでください。</p>
-      <small>共有範囲を確認して「共有を開始」を押すと、選んだ項目をクラウドの専用フォルダーに保存します。AIアプリの接続には別の「AI接続コード」を使います。</small>`,
+      language ?? requestLanguage(request),
+      (t) => `<h1>${t('finish')}</h1>
+      <p>${t('pair', provider === 'google' ? 'Google Drive' : 'Dropbox')}</p>
+      <code>${pair}</code><p>${t('warning')}</p>
+      <small>${t('start')}</small>`,
       new Headers({ 'Set-Cookie': cookie }),
     );
   }
-  if (path === '/')
-    return html(
-      '<h1>TrueFav MCP</h1><p>TrueFavの「AI連携」（旧版では「データ管理」）でクラウド共有を設定し、AIの接続先にこのサイトの /mcp を指定してください。</p>',
-    );
+  if (path === '/') return html(requestLanguage(request), (t) => `<h1>TrueFav MCP</h1><p>${t('home')}</p>`);
   if (path.startsWith('/mcp') && path !== '/mcp') throw new Fault(404);
   return mcp(env).fetch(request, env, ctx);
 }
@@ -189,9 +188,22 @@ export default {
             : error instanceof CloudStorageFull && url.pathname.startsWith('/publisher/')
               ? 507
               : 503;
-      if (/^\/(connect|callback)\//.test(url.pathname))
+      const cloudLink = /^\/(connect|callback)\//.test(url.pathname);
+      if (status === 429 && (cloudLink || url.pathname === '/authorize'))
         return html(
-          '<h1>クラウドに接続できませんでした</h1><p>サーバーの設定と認証の有効期限を確認し、TrueFavから接続し直してください。</p>',
+          requestLanguage(request),
+          (t) => `<h1>TrueFav MCP</h1><p>${t('slowDown')}</p>`,
+          new Headers(),
+          status,
+        );
+      if (url.pathname === '/authorize') return authorizationFailure(error, requestLanguage(request), status);
+      if (cloudLink)
+        return html(
+          (error instanceof LinkFailure && error.language) || requestLanguage(request),
+          (t) =>
+            error instanceof LinkFailure && error.cancelled
+              ? `<h1>${t('cancelled')}</h1><p>${t('restart')}</p>`
+              : `<h1>${t('cloudError')}</h1><p>${t('cloudRetry')}</p>`,
           new Headers(),
           status,
         );

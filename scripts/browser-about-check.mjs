@@ -3,11 +3,19 @@ import assert from 'node:assert/strict';
 import { mkdir, readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { chromium } from 'playwright';
+import { localePath, pageLocales } from './web-metadata.mjs';
 
 const preview = process.argv.includes('--preview');
 const root = resolve(preview ? 'web' : process.env.TRUEFAV_WEB_BUILD || 'web-dist');
 const results = resolve('test-results/about');
 const base = 'https://example.invalid/sub/';
+const localResources = new Set(['about/style.css', 'languages.css', 'icons/192.png']);
+for (const lang of pageLocales) {
+  const path = localePath(lang);
+  localResources.add('about/' + path);
+  localResources.add('about/' + path + 'gallery.png');
+  localResources.add('guide/' + path + 'search.png');
+}
 const browser = await chromium.launch({ headless: true, executablePath: process.env.TRUEFAV_CHROME });
 try {
   const context = await browser.newContext({ locale: 'ja-JP', offline: true, serviceWorkers: 'block' });
@@ -15,14 +23,11 @@ try {
   await context.route('**/*', async (route) => {
     const url = route.request().url();
     const path = url.slice(base.length);
-    if (
-      !url.startsWith(base) ||
-      !['about/', 'about/style.css', 'about/gallery.png', 'guide/search.png', 'icons/192.png'].includes(path)
-    ) {
+    if (!url.startsWith(base) || !localResources.has(path)) {
       errors.push('Unexpected resource');
       return route.abort();
     }
-    return route.fulfill({ path: resolve(root, path === 'about/' ? 'about/index.html' : path) });
+    return route.fulfill({ path: resolve(root, path.endsWith('/') ? path + 'index.html' : path) });
   });
   const page = await context.newPage();
   page.on('pageerror', (error) => errors.push(error.message));
@@ -61,20 +66,41 @@ try {
   assert.ok(await page.evaluate(() => [...document.images].every((img) => img.naturalWidth > 0)));
   if (preview) {
     await page.setViewportSize({ width: 1200, height: 630 });
-    await page.evaluate(() => {
-      document.body.dataset.preview = 'true';
-    });
-    assert.deepEqual(errors, []);
-    await page.screenshot({ path: resolve(root, 'about/preview.png') });
-    console.log('Saved the 1200 x 630 social preview.');
+    for (const lang of pageLocales) {
+      const dir = 'about/' + localePath(lang);
+      await page.goto(base + dir);
+      assert.equal(await page.locator('html').getAttribute('lang'), lang);
+      await page.evaluate(async () => {
+        document.body.dataset.preview = 'true';
+        await document.fonts.ready;
+        await document.querySelector('.brand img').decode();
+      });
+      for (const selector of ['.brand', '.lead', '.photo', '.note', '.search']) {
+        const { x, y, width, height } = await page.locator(selector).boundingBox();
+        assert.ok(x > 0 && y > 0 && x + width < 1200 && y + height < 630, lang + ' ' + selector);
+      }
+      assert.deepEqual(errors, []);
+      await page.screenshot({ path: resolve(root, dir + 'preview.png') });
+      console.log('Saved 1200 x 630 social preview:', lang);
+    }
   } else {
-    const image = await readFile(resolve(root, 'about/preview.png'));
-    assert.equal(image.readUInt32BE(16), 1200);
-    assert.equal(image.readUInt32BE(20), 630);
+    for (const lang of pageLocales) {
+      const image = await readFile(resolve(root, 'about/' + localePath(lang) + 'preview.png'));
+      assert.equal(image.readUInt32BE(16), 1200);
+      assert.equal(image.readUInt32BE(20), 630);
+    }
     await mkdir(results, { recursive: true });
-    for (const width of [320, 390, 768, 1280]) {
+    for (const width of [320, 390, 511, 621, 761, 768, 931, 1061, 1280]) {
       await page.setViewportSize({ width, height: 860 });
       assert.ok(await page.locator('header a[href="../guide/"]').isVisible());
+      assert.ok(await page.locator('header .open').isVisible());
+      const brand = await page.locator('header .brand').boundingBox();
+      const open = await page.locator('header .open').boundingBox();
+      assert.ok(brand.x + brand.width < open.x, 'header overlap ' + width);
+      assert.ok(
+        await page.locator('header').evaluate((header) => header.scrollWidth <= header.clientWidth + 1),
+        'header overflow ' + width,
+      );
       assert.ok(
         await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
         'horizontal overflow ' + width,
@@ -84,6 +110,7 @@ try {
         'wrapped header ' + width,
       );
       if (width === 390 || width === 1280) {
+        await page.evaluate(() => window.scrollTo(0, 0));
         await page.screenshot({ path: resolve(results, width + '.png'), fullPage: true });
         await page.locator('.hero a[href="#mcp"]').click();
         assert.ok(page.url().endsWith('#mcp'));
@@ -102,7 +129,7 @@ try {
     assert.ok(await page.locator('#developers h2').isVisible());
     assert.equal(await page.locator('#developers a[href^="https://github.com/TrueFav/TrueFav"]').count(), 7);
     assert.deepEqual(errors, []);
-    console.log('PASS: links, local resources, preview, 320 / 390 / 768 / 1280 px');
+    console.log('PASS: links, local resources, preview, 320–1280 px');
   }
 } finally {
   await browser.close();

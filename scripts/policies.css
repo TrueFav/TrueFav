@@ -37,12 +37,42 @@ nav b {
 nav b span {
   color: #bc5937;
 }
+header nav:not([lang='ja']),
+body:has(.policy:not(#privacy):target) header nav[lang='ja'] {
+  display: none;
+}
 a {
   color: #944321;
   text-underline-offset: 4px;
 }
 a:hover {
   color: #5a2813;
+}
+.policy:not(#privacy) {
+  display: none;
+}
+.policy:not(#privacy):target {
+  display: block;
+}
+.policy:target ~ #privacy {
+  display: none;
+}
+.policy nav {
+  padding: 0 0 1.3rem;
+  gap: 0.2rem 0.65rem;
+}
+.policy nav a {
+  padding: 0.25rem 0.45rem;
+}
+.policy nav [aria-current] {
+  color: #453b32;
+  background: #f6eee3;
+  font-weight: 700;
+  border-radius: 0.4rem;
+  text-decoration: none;
+}
+.policy:lang(ko) {
+  word-break: keep-all;
 }
 section {
   padding: 2.2rem 0;
@@ -104,8 +134,17 @@ footer {
 }
 @media (max-width: 38rem) {
   nav {
-    gap: 0 0.85rem;
+    gap: 0 0.65rem;
     font-size: 0.78rem;
+  }
+  header nav {
+    padding-inline: 0.9rem;
+  }
+  .policy nav {
+    gap: 0.15rem;
+  }
+  .policy nav a {
+    padding: 0.45rem 0.28rem;
   }
   nav b {
     width: 100%;
@@ -115,7 +154,8 @@ footer {
   }
 }
 @media print {
-  header {
+  header,
+  .policy nav {
     display: none;
   }
   body {
@@ -123,7 +163,8 @@ footer {
     color: black;
     font-size: 11pt;
   }
-  section + section {
+  #continuity,
+  #license {
     break-before: page;
   }
   h2,

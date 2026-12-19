@@ -126,7 +126,7 @@ export function writeOutsideMcpFile<T>(
 }
 
 // 共有の指定にはマイタグだけを使う。保存元サイトの自動タグでは共有しない。
-function project(post: Favorite, scope: McpScope): Favorite | undefined {
+export function projectMcpCard(post: Favorite, scope: McpScope): Favorite | undefined {
   if (!matchesMcpTag(post, scope.tag, scope.files, scope.memos)) return;
   return sharedCard(post, scope);
 }
@@ -144,7 +144,7 @@ async function snapshot(scope?: McpScope) {
     (hash) => {
       content = hash;
     },
-    scope ? { articles: scope.articles, project: (post) => project(post, scope) } : 'empty',
+    scope ? { articles: scope.articles, project: (post) => projectMcpCard(post, scope) } : 'empty',
   );
 
   const blob = new Blob(parts, { type: 'application/x-ndjson' });

@@ -5,6 +5,8 @@ import { uiText } from '../lib/i18n';
 import { addDomainTags, clearArticleIndex, setRevisitSite } from '../lib/client';
 import { withDomainTag } from '../lib/domain-tags';
 import { recoveryControls } from './backup-panel';
+import { issuePreview } from './diagnostics';
+import { storageHealth } from './storage-health';
 import { action, clearPanelUpdates, dialog, toast } from './dialogs';
 import { button, el, sampleLink } from './elements';
 import { isDemo, library, sampleBodies, web, type LibraryView } from './library-state';
@@ -28,6 +30,7 @@ export function showSettings(view: LibraryView, tab: SettingsTab, suggested?: Cl
   modal.box.classList.add('settings-dialog');
 
   const showStorage = createStoragePanel(modal.box, () => renderTab('storage'), suggested);
+  const report = isDemo ? undefined : issuePreview(version, !!automations.backups);
 
   const tabs = el('div', 'settings-tabs');
   tabs.setAttribute('role', 'tablist');
@@ -86,6 +89,7 @@ export function showSettings(view: LibraryView, tab: SettingsTab, suggested?: Cl
   function renderTab(active: SettingsTab) {
     // 前のタブに届く同期やバックアップの通知を外してから、表示を入れ替える。
     clearPanelUpdates();
+    report?.close();
     panel.replaceChildren();
     buttons.forEach((btn, index) => {
       const selected = options[index][0] === active;
@@ -132,6 +136,14 @@ export function showSettings(view: LibraryView, tab: SettingsTab, suggested?: Cl
   function showGeneral() {
     panel.append(languageSelector());
     launcherSettings(panel);
+    if (!isDemo)
+      panel.append(
+        storageHealth(
+          !!automations.backups,
+          () => select(options.findIndex(([id]) => id === 'data')),
+          () => select(options.findIndex(([id]) => id === 'storage')),
+        ),
+      );
     if (!isDemo) panel.append(sampleLink());
 
     panel.append(
@@ -386,8 +398,10 @@ export function showSettings(view: LibraryView, tab: SettingsTab, suggested?: Cl
 
   renderTab(tab);
   modal.body.append(tabs, panel);
+  if (report) modal.body.append(report.section);
   modal.footer.append(
     el('span', 'version-label', 'TrueFav ' + version),
+    ...(report ? [report.trigger] : []),
     button(uiText('閉じる', 'Close'), 'button secondary', modal.close),
   );
 }

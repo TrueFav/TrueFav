@@ -18,9 +18,9 @@ import {
 } from '../lib/social';
 import { restoreSocialSites, setSocialSite } from '../lib/social-sites';
 import type { Settings } from '../lib/types';
-import { shortcutPrefix } from '../lib/web-share';
+import { shortcutInstallUrl, shortcutPrefix } from '../lib/web-share';
 import { action, toast } from './dialogs';
-import { button, el } from './elements';
+import { button, el, helpPath } from './elements';
 import { isDemo, library, web } from './library-state';
 
 // ブラウザから届くインストールの案内は、設定画面でボタンが押されるまで取っておく。
@@ -196,8 +196,37 @@ export function webSharing(panel: HTMLElement) {
     controls.append(create);
   }
 
-  ios.append(
-    el('h4', '', uiText('iPhone・iPad', 'iPhone and iPad')),
+  ios.append(el('h4', '', uiText('iPhone・iPad', 'iPhone and iPad')));
+  const installUrl =
+    appleMobile &&
+    !isDemo &&
+    shortcutInstallUrl(
+      location.href,
+      document.querySelector<HTMLMetaElement>('meta[name="truefav-ios-shortcut"]')?.content,
+    );
+  const manualSetup = installUrl ? el('details') : ios;
+  if (installUrl) {
+    const install = el('a', 'button primary small', uiText('「TrueFavに保存」を追加', 'Get Save to TrueFav'));
+    install.href = installUrl;
+    install.rel = 'noopener noreferrer';
+    install.target = '_blank';
+    manualSetup.append(
+      el('summary', '', uiText('自分でショートカットを作る', 'Build the shortcut manually')),
+    );
+    ios.append(
+      el(
+        'p',
+        '',
+        uiText(
+          'iCloudで内容を確認し、追加します。共有メニューから使うと公式Web版でリンクを確認できます。',
+          'Review the shortcut in iCloud and add it. Use it from the share sheet to review a link in the official web app.',
+        ),
+      ),
+      install,
+      manualSetup,
+    );
+  }
+  manualSetup.append(
     el(
       'p',
       '',
@@ -251,7 +280,9 @@ export function webSharing(panel: HTMLElement) {
       'button secondary small',
       async () => {
         try {
-          await navigator.share({ url: 'https://truefav.github.io/guide/#mobile' });
+          await navigator.share({
+            url: new URL(helpPath('guide') + '#mobile', 'https://truefav.github.io/').href,
+          });
         } catch (error) {
           if (error instanceof DOMException && error.name === 'AbortError') return;
           hint.textContent = manual;
@@ -262,8 +293,8 @@ export function webSharing(panel: HTMLElement) {
     test.append(hint, share);
   } else test.append(el('p', '', manual));
 
+  manualSetup.append(steps);
   ios.append(
-    steps,
     test,
     el(
       'p',

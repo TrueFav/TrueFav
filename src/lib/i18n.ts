@@ -19,8 +19,8 @@ export function browserLanguage(value: string): Language {
   const tag = value.toLowerCase().replaceAll('_', '-');
   if (/^zh(-|$)/.test(tag)) return /-(hant|tw|hk|mo)(-|$)/.test(tag) ? 'zh-TW' : 'zh-CN';
   if (/^ko(-|$)/.test(tag)) return 'ko';
-  if (/^en(-|$)/.test(tag)) return 'en';
-  return 'ja';
+  // 表示言語を指定していない場合、未対応の言語では英語のガイドに合わせる。
+  return !tag || /^ja(-|$)/.test(tag) ? 'ja' : 'en';
 }
 
 export const languageKey = 'truefav-language';

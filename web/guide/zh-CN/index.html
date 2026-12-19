@@ -1,0 +1,462 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="referrer" content="no-referrer" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#faf7f0" />
+    <meta
+      name="description"
+      content="了解如何在 TrueFav 保存和查找卡片，将网页版收藏库导入 Chrome 扩展，从手机分享，以及通过 MCP 连接 ChatGPT 或 Claude。"
+    />
+    <title>TrueFav 使用指南｜保存、搜索、同步与连接 AI 助手</title>
+    <link rel="icon" href="../../icons/192.png" />
+    <link rel="stylesheet" href="../style.css" />
+  </head>
+  <body id="top">
+    <header>
+      <a class="brand" href="../../" lang="zh-CN"
+        ><img width="34" height="34" src="../../icons/192.png" alt="" />TrueFav<span>.</span></a
+      >
+      <nav aria-label="网站导航">
+        <a href="../../about/zh-CN/">了解 TrueFav</a
+        ><a class="language" href="../" lang="ja" hreflang="ja">日本語</a
+        ><a class="open" href="../../">打开应用 ↗</a>
+      </nav>
+    </header>
+    <main>
+      <div class="intro">
+        <div>
+          <p class="label">使用指南</p>
+          <h1>你的第一张卡片</h1>
+          <p>保存链接，留点提示，再凭印象找到它。在浏览器里就能开始。</p>
+          <a class="demo" href="../../index.html?demo=1&amp;tour=1&amp;lang=zh-CN"
+            >体验这三个步骤 <span aria-hidden="true">→</span></a
+          >
+        </div>
+        <svg class="book" viewBox="0 0 340 210" fill="none" aria-hidden="true">
+          <defs>
+            <pattern id="dots" width="13" height="13" patternUnits="userSpaceOnUse">
+              <circle cx="3" cy="3" r="1.3" fill="#dfd4bf" />
+            </pattern>
+          </defs>
+          <ellipse cx="175" cy="111" rx="151" ry="96" fill="url(#dots)" />
+          <g transform="rotate(-7 170 114)" stroke-linejoin="round" stroke-linecap="round">
+            <path
+              fill="#dcd0bd"
+              d="M35 63Q85 41 165 78Q232 41 293 65L310 180Q230 162 172 194Q100 165 28 181Z"
+            />
+            <path
+              fill="#b85338"
+              stroke="#873f32"
+              stroke-width="2"
+              d="M38 53Q102 33 167 70Q235 34 292 54L304 170Q227 157 166 186Q109 157 26 170Z"
+            />
+            <g stroke="#b69c80" stroke-width="1.7" fill="#f0e6d3">
+              <path d="M44 47L32 163Q107 149 167 181Q227 148 297 164L286 47Q227 29 167 63Q111 29 44 47Z" />
+              <path fill="#fffdf8" d="M50 36Q109 18 167 56L167 175Q111 139 39 155Z" />
+              <path fill="#fffcf3" d="M167 56Q222 19 280 36L290 155Q228 138 167 175Z" />
+            </g>
+            <path d="M242 33L245 81L256 70L268 78L264 33Q254 31 242 33" fill="#d86d50" />
+            <path
+              fill="#d76c51"
+              d="M101 99C88 89 72 76 82 65Q92 54 103 70Q116 58 124 70C132 84 110 96 101 99Z"
+            />
+            <path
+              d="M66 114Q99 108 140 124M66 129Q105 125 124 135M189 68Q211 57 229 56M189 85Q212 74 231 73M189 104Q225 87 269 92M189 122Q228 105 270 111M189 140Q214 129 243 128"
+              stroke="#cebfa8"
+              stroke-width="4"
+            />
+            <path d="M203 136L204 185L216 175L228 180L226 129Z" fill="#7b9172" />
+          </g>
+          <path
+            d="M29 25V51M16 38H42M314 142V158M306 150H322"
+            stroke="#c96a46"
+            stroke-width="3"
+            stroke-linecap="round"
+          />
+          <path fill="#dca34f" d="M298 22Q298 39 314 41Q298 43 298 60Q295 44 282 41Q296 38 298 22Z" />
+        </svg>
+      </div>
+      <div class="layout">
+        <nav id="contents" aria-label="本页目录">
+          <p>本页目录</p>
+          <ol>
+            <li><a href="#save">保存卡片</a></li>
+            <li><a href="#search">找回卡片</a></li>
+            <li><a href="#chrome">Chrome 扩展</a></li>
+            <li><a href="#social">社交网站帖子</a></li>
+            <li><a href="#files">文件链接</a></li>
+            <li><a href="#mobile">从手机分享</a></li>
+            <li><a href="#cloud-mcp">云端 AI 连接</a></li>
+            <li><a href="#mcp">本地 AI 连接</a></li>
+            <li><a href="#sync">跨设备同步</a></li>
+            <li><a href="#backup">备份与还原</a></li>
+          </ol>
+        </nav>
+        <div class="chapters">
+          <section id="save">
+            <h2>保存第一张卡片</h2>
+            <p>
+              打开<a href="../../">网页版</a>。在本机保存和搜索时，TrueFav
+              不会将你的卡片、笔记或搜索词发送给开发者。无需注册账号。
+            </p>
+            <ol class="steps">
+              <li>选择<strong>添加网址</strong>，粘贴链接，起个好记的标题。</li>
+              <li>
+                记下吸引你的细节，比如“有适合看书的靠窗座位”。在“我的标签”中添加一个标签，比如<strong>咖啡馆</strong>，以后就能一起查看这类地方。
+              </li>
+              <li>
+                选择<strong>保存</strong>。以后想修改时，点击卡片上的铅笔图标。如果想记下一个没有链接的想法，请选择<strong>添加笔记</strong>。
+              </li>
+            </ol>
+            <p>
+              粘贴公开网址时，网页版可以直接访问目标网站来查找缩略图。显示预览时，即使尚未保存，也可能访问图片提供方。你可以在粘贴前进入“常规”设置，关闭自动查找功能。保存时可以不选图片，以后也可以移除已选的缩略图。
+            </p>
+          </section>
+          <section id="search">
+            <h2>凭一个细节找到卡片</h2>
+            <p>
+              在搜索框里输入<strong>靠窗座位</strong>。也可以试试标题、标签、作者或笔记里的一句话。选择标签或网站来缩小范围。清除筛选条件即可重新查看全部卡片。
+            </p>
+            <p>
+              在 Chrome
+              扩展中启用相应功能后，可以保存文章正文。将网址粘贴到网页版不会获取全文。同步或导入已保存的正文后，就能在其中搜索。
+            </p>
+            <figure class="wide">
+              <a href="./search.png"
+                ><img
+                  loading="lazy"
+                  width="1280"
+                  height="800"
+                  src="./search.png"
+                  alt="在演示版中搜索“咖啡”，显示三张匹配的卡片。"
+              /></a>
+              <figcaption>
+                搜索“咖啡”时找到的卡片。<a href="../../index.html?demo=1&amp;lang=zh-CN"
+                  >体验简体中文界面。</a
+                >
+              </figcaption>
+            </figure>
+          </section>
+          <section id="chrome">
+            <h2>使用 Chrome 扩展</h2>
+            <p>
+              在电脑上打开<a
+                href="https://chromewebstore.google.com/detail/truefav/fccbmenenimjnpoimmbdpjmdbelmikeo?hl=zh-CN"
+                target="_blank"
+                rel="noopener noreferrer"
+                >Chrome 应用商店中的 TrueFav 页面</a
+              >，选择<strong>“添加至 Chrome”</strong>。
+            </p>
+            <details>
+              <summary>为什么 Chrome 提示此扩展程序不受信任？</summary>
+              <p>
+                据<a
+                  href="https://support.google.com/chrome/answer/2664769?hl=zh-Hans"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  >Google Chrome 帮助</a
+                >介绍，增强型保护功能可能需要几个月才能将新开发者列为可信开发者。请核对发布者和扩展程序申请的权限。如果有疑虑，请取消安装，使用<a
+                  href="../../"
+                  >网页版</a
+                >。
+              </p>
+            </details>
+            <p>
+              扩展版有自己的收藏库。用右键菜单或快捷键保存的页面都会出现在这里。请在同一 Chrome
+              个人资料下打开扩展版的收藏库查找。
+            </p>
+            <h3>选择默认收藏库</h3>
+            <p>
+              如果官方网页版和商店版扩展都是 0.19.2
+              或更高版本，就可以从官方网页版打开扩展版的收藏库。首次访问时，选择扩展版或继续使用网页版。以后可以在<strong
+                >常规 → 默认收藏库</strong
+              >中更改。如果只是临时需要使用网页版，请点击原标签页中的链接。选择收藏库不会移动卡片。
+            </p>
+            <h3>从网页版迁移</h3>
+            <p>
+              迁移前，请先<a href="#backup">备份两个收藏库</a
+              >。在扩展版中打开<strong>存储与同步</strong>，选择“从网页版迁移”。在新打开的网页版标签页中选择一种方式。
+            </p>
+            <ul>
+              <li>
+                如果已在网页版设置同步，可以选择<strong>“使用同一云存储空间”</strong>。网页版只会传递服务名称。原来的扩展版标签页会打开<strong>“存储与同步”</strong>，请在那里连接到与网页版<a
+                  href="#sync"
+                  >相同的云存储账号</a
+                >。修改和删除操作都会双向同步。
+              </li>
+              <li>
+                选择<strong>“复制卡片”</strong>，进行一次性复制。回到扩展版，核对数量后选择<strong>导入</strong>。
+                搜索一条熟悉的笔记，确认导入成功。原卡片仍在网页版中。如果空间不足，请核对已导入的数量，腾出空间后重试。扩展版里已有的编辑会保留。
+              </li>
+            </ul>
+            <p>
+              如果两边都是 0.19.2
+              或更高版本，无论选择哪种方式，都会返回发起迁移的扩展版标签页。如果没有自动返回，请手动切回该标签页。
+            </p>
+            <p>复制内容不包括登录信息或 AI 连接。导入的卡片会沿用扩展版当前的同步和 AI 共享设置。</p>
+          </section>
+          <section id="social">
+            <h2>保存社交网站的帖子</h2>
+            <p>
+              在扩展版中检查<strong>设置与数据管理 → 社交网站</strong>，同时检查 Chrome
+              中的网站权限。请重新加载已打开的标签页。只有在支持的网站上执行新操作时才可能触发保存。以前点过赞的帖子不会自动导入。
+            </p>
+            <p>
+              也可以右键点击页面或链接，或粘贴帖子网址。开启“保存前确认”后，可以先添加标签和笔记。在原网站取消点赞不会删除
+              TrueFav 中的卡片。
+            </p>
+          </section>
+          <section id="files">
+            <h2>保存文件链接</h2>
+            <p>
+              选择<strong>添加文件</strong>，粘贴你有权使用的链接。输入名称、添加标签并保存。保存链接这一操作不会授予他人访问原文件的权限。你还可以另行选择将原文件上传到
+              Google Drive。
+            </p>
+            <p>
+              请单独保管原文件。备份或同步卡片时不会复制原文件。对于内含访问凭据的链接，请像对待私人信息一样妥善保管。
+            </p>
+          </section>
+          <section id="mobile">
+            <h2>从手机分享</h2>
+            <p>
+              在任何手机上都可以复制链接并粘贴到<strong>添加网址</strong>中。如需直接从分享菜单保存，请在网页版中打开<a
+                href="../../index.html#phone-setup"
+                >从手机保存</a
+              >进行设置。
+            </p>
+            <details open>
+              <summary>Android</summary>
+              <p>
+                使用支持安装的浏览器安装网页版。在你正在浏览的应用中选择“分享”，选中
+                TrueFav，核对链接后再保存。如果没有看到 TrueFav，请改用复制链接的方式。
+              </p>
+            </details>
+            <details id="iphone" open>
+              <summary>iPhone 或 iPad</summary>
+              <p>
+                一个快捷指令就能处理网址或包含一个链接的文字。如果“从手机保存”页面提供了<strong
+                  >添加“保存到 TrueFav”</strong
+                >选项，请先在 iCloud
+                中查看快捷指令的内容，再添加并试着分享一个网页。要自行创建，请按需展开手动创建说明，复制设置网址。
+              </p>
+              <ol class="steps">
+                <li>
+                  在“快捷指令”中创建“保存到
+                  TrueFav”。在“详细信息”中打开“在共享表单中显示”，并设为接收网址和文本。
+                </li>
+                <li>添加“URL 编码”，对整个“快捷指令输入”编码一次。</li>
+                <li>添加“文本”，粘贴设置网址。紧接着插入“URL 编码”的输出变量，中间不要添加空格或换行。</li>
+                <li>
+                  将这段文本传给“打开
+                  URL”，然后保存快捷指令。将本页分享给该快捷指令，确认网址已出现，再取消此次测试。
+                </li>
+              </ol>
+              <p>
+                快捷指令会打开浏览器。从主屏幕打开的应用可能使用不同的存储空间。请每次使用同一个浏览器，或将两个收藏库同步。
+              </p>
+            </details>
+          </section>
+          <section id="cloud-mcp">
+            <h2>通过云端连接 AI 助手</h2>
+            <p>
+              让 AI
+              助手找到你信任的信息来源、对比收藏的笔记，或推荐你可能会喜欢的内容。先用一张虚构的卡片和一个新标签试试。云端
+              AI 共享是可选功能，与常规同步相互独立。
+            </p>
+            <p>
+              TrueFav 会在 Google Drive 或 Dropbox
+              的专用文件夹中创建一个可供搜索的副本。官方服务器会临时处理共享内容，包括搜索结果和请求。服务器会保存连接凭据和有效期信息，但不保存卡片或笔记的内容。AI
+              服务可能在对话历史中保留搜索结果。连接前请<a href="../../about/zh-CN/#mcp-terms">阅读使用条款</a
+              >。
+            </p>
+            <h3>选择共享内容</h3>
+            <ol class="steps">
+              <li>
+                给一张不含敏感信息的卡片打上<strong>阅读</strong>标签。打开<strong
+                  >设置与数据管理 → AI 连接</strong
+                >。选择“用 AI 搜索卡片”或“将对话保存为笔记”，即可进入云端设置。
+              </li>
+              <li>
+                在 TrueFav 中保留预填的官方服务器地址，末尾不要加 <code>/mcp</code>。选择 Drive 或
+                Dropbox，单独授权 TrueFav MCP 连接。复制<strong>云端一次性配对码</strong>，粘贴回 TrueFav
+                后继续。
+              </li>
+              <li>
+                选择“阅读”标签。如果选择<strong>所有卡片</strong>，今后保存的卡片也会纳入共享范围。是否包含笔记和文件卡片可分别设置。只允许读取时，请保持写入请求关闭。
+              </li>
+              <li>
+                选择副本自上次成功更新起可供搜索的时长，默认为 7 天。新建官方服务器连接时还可选择 30 天或 90
+                天。如果连续 90 天没有更新，请重新连接。
+              </li>
+              <li>
+                核对卡片数量和数据大小后，点击“开始共享”。请保持 TrueFav 标签页打开，等待更新成功后再连接 AI
+                助手。
+              </li>
+            </ol>
+            <h3 id="ai-code">从 AI 应用连接</h3>
+            <p>
+              在 AI 应用中使用完整的 MCP 地址
+              <code>https://truefav-mcp.truefav.workers.dev/mcp</code>
+              。多个助手可以使用同一份共享数据。功能是否可用取决于应用、套餐和工作区。
+            </p>
+            <h3 id="chatgpt">ChatGPT</h3>
+            <p>
+              在<a href="https://chatgpt.com/plugins" target="_blank" rel="noopener noreferrer">插件</a
+              >中添加自定义 MCP 服务器。命名为 TrueFav
+              MCP，选择服务器网址选项，粘贴完整地址，选择使用动态客户端注册（DCR）的
+              OAuth。创建前请核对连接信息。重新连接时，打开已有插件的账号设置并选择“重新连接”。继续前往
+              TrueFav MCP，然后<a href="#paste-code">输入 AI 连接码</a>。
+            </p>
+            <h3 id="claude">Claude</h3>
+            <p>
+              打开<a href="https://claude.ai/customize/connectors" target="_blank" rel="noopener noreferrer"
+                >连接器</a
+              >，添加自定义连接器。使用完整地址并命名为 TrueFav MCP，选择使用自动注册（DCR）的
+              OAuth。添加后选择“连接”。重新连接时，请重新打开已有的连接器。接着<a href="#paste-code"
+                >输入 AI 连接码</a
+              >。
+            </p>
+            <details id="cli">
+              <summary>Claude Code 和 Codex</summary>
+              <p>
+                在运行浏览器的同一台电脑上添加服务器，只需添加一次。请确认登录由你本人发起，且重定向地址相符，再继续操作。
+              </p>
+              <p>Claude Code</p>
+              <p>
+                <code
+                  >claude mcp add --transport http --callback-port 47821 truefav
+                  https://truefav-mcp.truefav.workers.dev/mcp</code
+                >
+              </p>
+              <p>
+                使用 <code>/mcp</code> 为 truefav 授权。回调地址为
+                <code>http://localhost:47821/callback</code>。
+              </p>
+              <p>使用 Codex 时，请将以下几行添加到 <code>~/.codex/config.toml</code>。</p>
+              <p>
+                <code
+                  >[mcp_servers.truefav_cloud]<br />url = "https://truefav-mcp.truefav.workers.dev/mcp"<br />oauth.callback_port
+                  = 47822<br />oauth.callback_url = "http://127.0.0.1:47822/callback"</code
+                >
+              </p>
+              <p>
+                运行
+                <code>codex mcp login truefav_cloud</code>
+                以连接或重新连接。请核对回调地址是否与上面的网址一致。
+              </p>
+            </details>
+            <h3 id="paste-code">AI 连接码粘贴位置</h3>
+            <ol class="steps">
+              <li>
+                在 AI 助手打开的 TrueFav MCP
+                授权页面上，检查服务器、应用名称和返回地址。对应服务的返回地址应指向
+                <code>chatgpt.com</code> 或
+                <code>claude.ai</code> 。如果使用命令行，返回地址应与对应命令的本地回调地址完全一致。
+              </li>
+              <li>
+                回到 TrueFav，点击“获取 AI 连接码”，生成新的<strong>AI 连接码</strong
+                >。把这第二个码粘贴到刚才核对过的<strong>TrueFav MCP 授权页面</strong
+                >。切勿将任何连接码粘贴到聊天中。每次连接或重新连接都要获取新码，并在 10 分钟内使用。
+              </li>
+              <li>
+                只在需要时允许更改请求。批准连接，在 AI 应用中启用 TrueFav MCP，然后试着问“我在 TrueFav
+                中共享了多少张卡片？”
+              </li>
+            </ol>
+            <h3>使用共享的卡片</h3>
+            <p>
+              试着问“看一下我打了‘阅读’标签的卡片。我经常读哪些作者的作品？请在每个例子后附上原文链接。”要保存结论，请在
+              TrueFav 和授权页面上都允许笔记请求。请 AI 新建一条笔记，然后在 TrueFav
+              中核对。多条新增请求可以一并批准，替换请求请逐条核对。
+            </p>
+            <p>
+              如果找不到某张卡片，请在卡片编辑界面检查已保存的标签和“此卡片的 AI 共享范围”预览。在“AI
+              连接”中确认共享范围、上次更新时间和到期时间。如果更新中断，请选择<strong>立即更新</strong>。如果笔记不在共享范围内，即使批准了该笔记的请求，AI
+              也无法自动搜到它。
+            </p>
+            <details id="split" open>
+              <summary>将大型收藏库分文件存储</summary>
+              <p>
+                新建连接时，选择“分文件存储搜索数据”。搜索索引总大小上限为 4 MiB。详情最多可存为 8
+                个文件，每个最多 4 MiB。搜索范围为每条摘要及获准共享的笔记开头的 240
+                个字符。想阅读更多内容时，可以让 AI 获取指定卡片的详情。
+              </p>
+              <p>
+                笔记全文和已获取的文章正文可以分别选择。所选内容在开始共享时就会发送到你的云存储空间，即使还没有人提问。请仔细检查。如果更新失败，请选择范围更小的标签或关闭全文共享。
+              </p>
+            </details>
+            <details>
+              <summary>更改或停止共享</summary>
+              <p>
+                如果按标签共享，请移除标签并确认更新成功。如果共享的是所有卡片，仅移除标签是不够的，请断开连接，重新设置更小的共享范围。要停止共享，请在
+                AI 应用和 TrueFav
+                两处都断开连接。断开云端共享后，使用该共享连接的所有助手都会失去访问权限。待处理的请求仍可能保留在云端。清理失败时，请检查专用文件夹和存储服务的授权设置。
+              </p>
+            </details>
+          </section>
+          <section id="mcp">
+            <h2>使用本地 MCP 文件</h2>
+            <p>
+              在支持此功能的电脑浏览器中打开<strong>AI 连接</strong
+              >，选择本地设置。选定一个个人标签和要包含的数据，创建专用文件。更新时请保持收藏库打开。
+            </p>
+            <p>
+              安装并设置 Node.js 和<a href="https://github.com/TrueFav/TrueFav/blob/main/mcp/README.md"
+                >本地 MCP 服务器</a
+              >，指定相同的文件、标签和允许访问的字段。建议先使用只读模式。如需允许更改请求，请另设一个收件箱，并在
+              TrueFav 中逐条核对更改。
+            </p>
+            <p>
+              此方式不经过官方云端服务器。你的 AI
+              应用仍可能将搜索结果发送给其服务提供方。删除已导出的副本前，请先停止自动更新并断开客户端连接。
+            </p>
+          </section>
+          <section id="sync">
+            <h2>跨设备同步</h2>
+            <p>
+              同步是可选的。初次使用时，建议通过
+              <strong>Google Drive 或 Dropbox</strong>
+              同步，方便在手机等其他设备上使用同一批卡片。如果电脑出现故障，可以在新设备上连接同一账号，恢复已同步的卡片。
+            </p>
+            <p>
+              删除操作也会双向同步，请先分别<a href="#backup">备份各个收藏库</a
+              >。原文件不会同步。在每台设备的<strong>存储与同步</strong>中连接同一服务商的同一账号。保持两个收藏库打开，直到同步完成，然后在第二台设备上核对一条测试笔记。
+            </p>
+            <p>
+              常规同步会将卡片直接发送给你的存储服务提供方。即使笔记和附图不与 AI 共享，也可以参与同步。连接
+              AI 助手需要另行授权。
+            </p>
+          </section>
+          <section id="backup">
+            <h2>备份与还原</h2>
+            <ol class="steps">
+              <li>
+                在<strong>备份与数据管理</strong>中导出包含文章正文的 JSONL
+                备份。请将备份保存在浏览器之外，像保护私人文件一样妥善保管，并单独保存原文件。
+              </li>
+              <li>导入前，请检查同步和 AI 共享设置。还原的卡片会沿用现有设置。选择备份，检查预览后确认。</li>
+              <li>
+                从原设备移除任何内容之前，请抽查几条笔记、标签和图片。移除的卡片最多会在回收站中保留 30 天。
+              </li>
+            </ol>
+            <p>
+              在设置中检查待处理的更改和存储空间警告。遇到问题时，请先检查诊断摘要再复制。切勿在公开的问题报告中附上私人链接、验证码、备份或个人卡片的截图。
+            </p>
+            <a class="demo" href="../../">打开 TrueFav <span aria-hidden="true">↗</span></a>
+          </section>
+        </div>
+      </div>
+    </main>
+    <footer>
+      <strong>TrueFav.</strong><a href="../../about/zh-CN/">了解 TrueFav</a
+      ><a href="../../about/zh-CN/#faq">常见问题</a><a href="../" lang="ja" hreflang="ja">日本語</a
+      ><a href="../../privacy.html#privacy-zh-CN" hreflang="zh-CN">隐私政策</a><a href="#top">返回顶部 ↑</a>
+    </footer>
+  </body>
+</html>

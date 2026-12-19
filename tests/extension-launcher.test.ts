@@ -15,9 +15,9 @@ type Receive = (message: unknown, from: object, reply: (result: boolean) => void
 
 function fixture(id: string = storeId) {
   let receive: Receive | undefined;
-  let toolbar!: () => Promise<void>;
+  let toolbar!: (source?: { windowId: number }) => Promise<void>;
   const calls: unknown[] = [];
-  let active = false;
+  const library = new Map<number, Partial<chrome.tabs.Tab>>();
   const api = {
     runtime: {
       id,
@@ -27,21 +27,29 @@ function fixture(id: string = storeId) {
         calls.push('contexts');
         assert.deepEqual(filter.documentUrls, [url]);
         assert.deepEqual(filter.frameIds, [0]);
-        return active ? [{ tabId: 35, windowId: 7 }] : [];
+        return [...library].map(([tabId, tab]) => ({ tabId, windowId: tab.windowId }));
       },
     },
     action: { onClicked: { addListener: (handler: typeof toolbar) => (toolbar = handler) } },
     tabs: {
-      query: async (filter: chrome.tabs.QueryInfo) => {
+      get: async (id: number) => {
+        const tab = library.get(id);
+        if (!tab) throw new Error('Tab closed');
+        return { id, ...tab };
+      },
+      query: async (filter: chrome.tabs.QueryInfo): Promise<Partial<chrome.tabs.Tab>[]> => {
         assert.deepEqual(filter, { discarded: true });
         return [{ id: 34, url: url + '?demo=1', windowId: 8 }];
       },
       create: async (tab: object) => {
         calls.push(['create', tab]);
-        active = true;
+        library.set(35, { windowId: 7 });
         return { id: 35 };
       },
-      update: async (...args: unknown[]) => calls.push(['tab', ...args]),
+      update: async (...args: unknown[]): Promise<{ windowId: number } | undefined> => {
+        calls.push(['tab', ...args]);
+        return undefined;
+      },
     },
     windows: { update: async (...args: unknown[]) => calls.push(['window', ...args]) },
   };
@@ -51,7 +59,7 @@ function fixture(id: string = storeId) {
       if (!receive?.(message, from, resolve)) resolve(undefined);
     });
   }
-  return { api, calls, send, toolbar, receive };
+  return { api, calls, send, toolbar, receive, library };
 }
 
 test('公式Web版の導入確認は一覧や保存データに触れず、別IDでは外部メッセージを受けない', async () => {
@@ -115,6 +123,7 @@ test('タブの作成に失敗しても外部には理由を返さず、次の�
 test('休止中の一覧を識別できた場合だけ、そのタブとウィンドウを再選択する', async () => {
   const { api, calls, send } = fixture();
   api.tabs.query = async () => [
+    { id: 31, url: undefined, windowId: 5 },
     { id: 33, url, windowId: 8, incognito: true },
     { id: 34, url: url + '?demo=1', windowId: 8 },
     { id: 35, url, windowId: 7 },
@@ -122,6 +131,62 @@ test('休止中の一覧を識別できた場合だけ、そのタブとウィ�
   assert.equal(await send(openLibrary), true);
   assert.deepEqual(calls.filter(Array.isArray), [
     ['tab', 35, { active: true }],
+    ['window', 7, { focused: true }],
+  ]);
+});
+
+test('複数ウィンドウでは起動元の一覧を選び、稼働中の一覧があれば休止タブを起こさない', async () => {
+  const { library, calls, send, toolbar } = fixture();
+  const here = { ...sender, tab: { ...sender.tab, windowId: 8 } };
+  library.set(31, { windowId: 7, active: true });
+  library.set(32, { windowId: 8, pendingUrl: 'https://example.invalid/' });
+  library.set(33, { windowId: 8 });
+  assert.equal(await send(openLibrary, here), true);
+  await toolbar({ windowId: 7 });
+  library.set(33, { windowId: 8, discarded: true });
+  assert.equal(await send(openLibrary, here), true);
+  library.delete(31);
+  assert.equal(await send(openLibrary, here), true);
+  assert.deepEqual(calls.filter(Array.isArray), [
+    ['tab', 33, { active: true }],
+    ['window', 8, { focused: true }],
+    ['tab', 31, { active: true }],
+    ['window', 7, { focused: true }],
+    ['tab', 31, { active: true }],
+    ['window', 7, { focused: true }],
+    ['tab', 33, { active: true }],
+    ['window', 8, { focused: true }],
+  ]);
+});
+
+test('一覧が選択直前に閉じたときは起動元に作り直し、移動した場合は移動先に戻る', async () => {
+  const { api, library, calls, send } = fixture();
+  library.set(31, { windowId: 7 });
+  api.tabs.update = async () => {
+    library.delete(31);
+    throw new Error('Closed');
+  };
+  assert.equal(await send(openLibrary, { ...sender, tab: { ...sender.tab, windowId: 8 } }), true);
+  assert.deepEqual(calls.filter(Array.isArray), [['create', { url, windowId: 8 }]]);
+  calls.length = 0;
+  api.tabs.update = async () => ({ windowId: 9 });
+  assert.equal(await send(openLibrary), true);
+  assert.deepEqual(calls.filter(Array.isArray), [['window', 9, { focused: true }]]);
+});
+
+test('フォーカスの失敗はタブを増やさずに通知し、次の操作で再試行できる', async () => {
+  const { api, calls, library, send } = fixture();
+  library.set(31, { windowId: 7 });
+  const update = api.windows.update;
+  api.windows.update = async () => {
+    throw new Error('Not focused');
+  };
+  assert.equal(await send(openLibrary), false);
+  api.windows.update = update;
+  assert.equal(await send(openLibrary), true);
+  assert.deepEqual(calls.filter(Array.isArray), [
+    ['tab', 31, { active: true }],
+    ['tab', 31, { active: true }],
     ['window', 7, { focused: true }],
   ]);
 });

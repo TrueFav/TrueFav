@@ -1,7 +1,8 @@
 // 一時プロファイルと手元のビルドで、公式Web版からストア版への起動を試す。
 // Web側はオフラインでローカルファイルだけを返す。常用中の拡張や保存データは使わない。
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rmdir, unlink, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import { chromium } from 'playwright';
 import { launchFixture } from './extension-fixture.mjs';
@@ -83,8 +84,8 @@ async function send(source, message) {
 
 async function checkOrigins(context, web) {
   const deny = async (source) => {
-    assert.equal(await send(source, detect), false);
-    assert.equal(await send(source, open), false);
+    assert.equal(await send(source, detect), false, source.url());
+    assert.equal(await send(source, open), false, source.url());
     assert.equal(libraries(context).length, 0);
   };
   for (const url of [
@@ -193,7 +194,122 @@ async function checkSpecialLinks(web, ext) {
   );
 }
 
-const context = await launchFixture('', resolve(process.env.TRUEFAV_BUILD || 'dist'), viewport);
+// 休止後にも、同じタブで保存済みのメモを確認する。デモの一覧などで代用しない。
+async function checkRestore(context, worker, web, ext) {
+  await ext.locator('.heading-actions .add-note').click();
+  await ext.locator('#note-form textarea[name=memo]').fill('拡張だけのメモ');
+  await ext.locator('dialog[open]').getByRole('button', { name: '保存する', exact: true }).click();
+  const saved = ext.locator('.post-grid .note-card').filter({ hasText: '拡張だけのメモ' });
+  await saved.waitFor();
+  const tab = await ext.evaluate(() => chrome.tabs.getCurrent());
+  await web.bringToFront();
+  const sleeping = await worker.evaluate((id) => chrome.tabs.discard(id), tab.id);
+  assert.ok(sleeping.discarded);
+  assert.equal(await send(web, open), true);
+  await ext.waitForFunction(() => document.wasDiscarded);
+  await saved.waitFor();
+  const revived = await ext.evaluate(() => chrome.tabs.getCurrent());
+  assert.equal(revived.id, sleeping.id);
+  assert.ok(revived.active && !revived.discarded);
+  assert.equal(libraries(context).length, 1);
+  console.log('PASS: real discarded library returns to the same tab with the saved note');
+}
+
+async function checkWindows(context, worker, web, ext) {
+  const [second, another] = await Promise.all([
+    context.waitForEvent('page'),
+    worker.evaluate((url) => chrome.windows.create({ url }), library),
+  ]);
+  await second.waitForURL(library);
+  const [source] = await Promise.all([
+    context.waitForEvent('page'),
+    worker.evaluate((windowId) => chrome.tabs.create({ windowId, url: 'about:blank' }), another.id),
+  ]);
+  await source.goto(site);
+  await cards(source).waitFor();
+  // 2つのウィンドウに各1枚ずつ一覧を置き、起動元から離れないことを両方向で確認。
+  for (const [from, target] of [
+    [web, ext],
+    [source, second],
+  ]) {
+    await from.bringToFront();
+    assert.equal(await selected(target), false);
+    assert.equal(await send(from, open), true);
+    assert.equal(await selected(target), true);
+    assert.equal(libraries(context).length, 2);
+  }
+  // 起動元に一覧がない場合は、別ウィンドウに残った一覧を再利用する。
+  await second.close();
+  await web.bringToFront();
+  await source.bringToFront();
+  assert.equal(await selected(ext), false);
+  assert.equal(await send(source, open), true);
+  assert.equal(await selected(ext), true);
+  await ext.waitForFunction(async () => (await chrome.windows.getCurrent()).focused);
+  assert.equal(libraries(context).length, 1);
+  await source.close();
+  console.log('PASS: prefer the sending window in both directions, reuse the only library across windows');
+}
+
+// 一時プロファイルだけで動かす操作用の拡張。TrueFav本体の権限は変えない。
+async function checkToggle(context, web) {
+  const path = await mkdtemp(resolve(tmpdir(), 'truefav-launcher-'));
+  const manifest = resolve(path, 'manifest.json');
+  const background = resolve(path, 'toggle.js');
+  try {
+    await writeFile(
+      manifest,
+      JSON.stringify({
+        name: 'TrueFav test only',
+        version: '1',
+        manifest_version: 3,
+        permissions: ['management'],
+        background: { service_worker: 'toggle.js' },
+      }),
+    );
+    await writeFile(background, 'chrome.runtime.onInstalled.addListener(() => {});');
+    const session = await context.browser().newBrowserCDPSession();
+    const [helper] = await Promise.all([
+      context.waitForEvent('serviceworker', (worker) => worker.url().endsWith('/toggle.js')),
+      session.send('Extensions.loadUnpacked', { path }),
+    ]);
+    const toggle = async (enabled) => {
+      const current = await helper.evaluate(
+        async ([id, enabled]) => {
+          await chrome.management.setEnabled(id, enabled);
+          return (await chrome.management.get(id)).enabled;
+        },
+        [id, enabled],
+      );
+      assert.equal(current, enabled);
+    };
+    await web.bringToFront();
+    await web.evaluate((key) => localStorage.setItem(key, 'extension'), preference);
+    await toggle(false);
+    await web.reload();
+    await cards(web).waitFor();
+    assert.match(await web.locator('#launcher-unavailable').innerText(), /再読み込み/);
+    assert.equal(await choice(web), 'extension');
+    assert.equal(await send(web, detect), false);
+    assert.equal(libraries(context).length, 0);
+    await toggle(true);
+    const [ext] = await Promise.all([context.waitForEvent('page'), web.reload()]);
+    await ext.waitForURL(library);
+    await web.locator('#launcher-opened').waitFor();
+    assert.equal(libraries(context).length, 1);
+    await ext.locator('.post-grid .note-card').filter({ hasText: '拡張だけのメモ' }).waitFor();
+    assert.equal(await cards(ext).count(), 0);
+    assert.equal(await choice(web), 'extension');
+    console.log('PASS: disable and re-enable the extension, both libraries and preference retained');
+  } finally {
+    await unlink(background);
+    await unlink(manifest);
+    await rmdir(path);
+  }
+}
+
+const build = resolve(process.env.TRUEFAV_BUILD || 'dist');
+const context = await launchFixture('', build, viewport);
 try {
   const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'));
   assert.equal(new URL(worker.url()).host, id, 'ストアの公開鍵を設定したビルドを指定してください。');
@@ -213,6 +329,7 @@ try {
   assert.ok(await prompt.isHidden());
   await web.locator('.settings-button').click();
   await web.locator('#launcher-settings').waitFor();
+  assert.equal(await web.locator('#launcher-store').count(), 0);
   await shot(web, 'web-settings');
   await web.keyboard.press('Escape');
   await checkOrigins(context, web);
@@ -316,6 +433,24 @@ try {
   await context.close();
 }
 
+// 休止試験用の起動設定では、HTTP が HTTPS に自動変換される場合がある。
+// 送信元の検査は上の通常の設定で実行し、ここからは新規プロファイルで復帰動作を試す。
+const restored = await launchFixture('', build, viewport, { testDiscard: true });
+try {
+  const worker = restored.serviceWorkers()[0] ?? (await restored.waitForEvent('serviceworker'));
+  const web = await webFixture(restored);
+  await web.locator('#launcher-web').click();
+  await saveWebNote(web);
+  const [ext, opened] = await Promise.all([restored.waitForEvent('page'), send(web, open)]);
+  assert.equal(opened, true);
+  await ext.waitForURL(library);
+  await checkRestore(restored, worker, web, ext);
+  await checkWindows(restored, worker, web, ext);
+  await checkToggle(restored, web);
+} finally {
+  await restored.close();
+}
+
 const absent = await chromium.launchPersistentContext('', {
   headless: true,
   locale: 'ja-JP',
@@ -326,6 +461,23 @@ try {
   const web = await webFixture(absent);
   await web.locator('.empty-state').waitFor();
   assert.equal(await web.locator('#launcher-choice, #launcher-unavailable, #launcher-opened').count(), 0);
+  const guidance = await web.locator('.empty-transfer').innerText();
+  if (await web.locator('meta[name="truefav-google-client"]').getAttribute('content')) {
+    assert.match(guidance, /おすすめ/);
+    assert.match(guidance, /Google Drive|Dropbox/);
+    assert.match(guidance, /スマホ/);
+    assert.match(guidance, /同期済み/);
+  }
+  await web.locator('.settings-button').click();
+  const store = web.locator('#launcher-store');
+  await store.waitFor();
+  assert.equal(
+    await store.getAttribute('href'),
+    'https://chromewebstore.google.com/detail/truefav/' + id + '?hl=ja',
+  );
+  assert.equal(await store.getAttribute('target'), '_blank');
+  assert.match(await store.getAttribute('rel'), /noreferrer/);
+  await web.keyboard.press('Escape');
   await saveWebNote(web);
   await web.evaluate((key) => localStorage.setItem(key, 'extension'), preference);
   await web.reload();

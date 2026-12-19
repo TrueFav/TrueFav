@@ -76,3 +76,9 @@ export function sharedDraft(hash: string): SharedDraft | undefined {
 export function shortcutPrefix(page: string, withText = false): string {
   return new URL('./index.html', page).href + (withText ? '#share=&text=' : '#share=');
 }
+
+// 保存先が別のサイトになるため、独自ホストやサブディレクトリでは手動作成を案内する。
+export function shortcutInstallUrl(page: string, url: string | undefined) {
+  if (shortcutPrefix(page, true) !== 'https://truefav.github.io/index.html#share=&text=') return;
+  if (url && /^https:\/\/www\.icloud\.com\/shortcuts\/[a-f0-9]{32}$/i.test(url)) return url;
+}

@@ -144,6 +144,20 @@ try {
 
   // 旧版が指定された場合も、現行版同士の復元試験は省略しない。
   await withPreview(current, async (url) => {
+    // 配布物付属のサーバーでも翻訳ページと各言語の画像を開けること。
+    assert.equal((await fetch(url + 'languages.css')).status, 200);
+    for (const lang of ['ja', 'en', 'ko', 'zh-CN', 'zh-TW']) {
+      const path = lang === 'ja' ? '' : lang + '/';
+      for (const [page, image] of [
+        ['about/', 'gallery.png'],
+        ['guide/', 'search.png'],
+      ]) {
+        const address = url + page + path;
+        assert.ok((await (await fetch(address)).text()).includes('<html lang="' + lang + '">'), address);
+        assert.equal((await fetch(address + image, { method: 'HEAD' })).status, 200);
+      }
+    }
+    assert.equal((await fetch(url + 'guide/unknown/')).status, 404);
     const backup = await withProfile((page) => exportBackup(page, url, current.version));
     await withProfile((page) => restoreBackup(page, url, backup));
     if (oldBackup) await withProfile((page) => restoreBackup(page, url, oldBackup));
@@ -167,6 +181,11 @@ try {
 
     await settings(demo);
     await openGuide(demo, 'license');
+    for (const lang of ['en', 'ko', 'zh-CN', 'zh-TW']) {
+      await demo.goto(pathToFileURL(html).href + '?lang=' + lang);
+      await settings(demo);
+      await openGuide(demo, 'privacy-' + lang);
+    }
   });
   console.log(`PASS: packaged ${current.version}, offline MIT notice, asset terms and demo video.`);
 } finally {

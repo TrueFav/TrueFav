@@ -314,13 +314,18 @@ export function createCards({
     if (!preview) {
       const related = note ? undefined : library.relations.get(post.id);
       if (related?.length) {
-        const label =
-          (page
-            ? uiText('このページを紹介した投稿', 'Posts linking to this page')
-            : uiText('関連するブックマーク', 'Related bookmarks')) +
-          ' ' +
-          related.length +
-          uiText('件', ' items');
+        const count = related.length;
+        const label = page
+          ? uiText(
+              'このページを紹介した投稿 {0}件',
+              count === 1 ? '{0} post links to this page' : '{0} posts link to this page',
+              count,
+            )
+          : uiText(
+              '関連するブックマーク {0}件',
+              count === 1 ? '{0} related bookmark' : '{0} related bookmarks',
+              count,
+            );
         const btn = button(
           label,
           'related-button',

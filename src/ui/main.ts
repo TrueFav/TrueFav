@@ -2,6 +2,7 @@
 // refresh() は端末のデータを読み直し、render() は画面全体、renderGrid() は検索結果と選択欄を更新する。
 
 import { userErrorMessage } from '../lib/user-error';
+import { spaceNotice } from './storage-health';
 import { articles } from '../integrations/articles';
 import { automations } from '../integrations/automation';
 import { createJobs } from '../integrations/automation/jobs';
@@ -38,6 +39,7 @@ import { releaseCardImages } from './card-media';
 import { releaseCardText } from './card-text';
 import { createCards } from './cards';
 import { demoArticles, demoPosts } from './demo';
+import { createDemoTour } from './demo-tour';
 import { action, currentDialog, dialog, panelUpdates, toast, toastNode } from './dialogs';
 import { button, el, guideLink, icon, iconButton, type IconName } from './elements';
 import { emptyLibrary } from './empty-library';
@@ -172,12 +174,17 @@ function setView(
 function buildSearchExamples() {
   subTitle.classList.add('demo-examples');
   subTitle.append(el('span', '', uiText('検索例', 'Try a search')));
+  const lang = currentLanguage();
+  const [articleTerm, ...examples] = {
+    ja: ['ネルドリップ', '自家焙煎', '表紙', '海辺', '余白 -本棚'],
+    en: ['cloth filter', 'coffee', 'sunset', 'watercolor', 'reading -coffee'],
+    ko: ['융 필터', '커피', '노을', '수채화', '독서 -커피'],
+    'zh-CN': ['绒布滤网', '咖啡', '晚霞', '水彩画', '阅读 -咖啡'],
+    'zh-TW': ['絨布濾網', '咖啡', '晚霞', '水彩畫', '閱讀 -咖啡'],
+  }[lang];
   for (const term of [
-    ...(articles.search ? ['ネルドリップ'] : []),
-    '自家焙煎',
-    '表紙',
-    '海辺',
-    '余白 -本棚',
+    ...(articles.search ? [articleTerm] : []),
+    ...examples,
     'Bluesky',
     'Misskey',
     'Instagram',
@@ -185,8 +192,7 @@ function buildSearchExamples() {
     'TikTok',
     uiText('ニコニコ動画', 'Niconico Video'),
     uiText('ニコニコ静画', 'Niconico Seiga'),
-    '作業用BGM',
-    '水彩画',
+    ...(lang === 'ja' ? ['作業用BGM', '水彩画'] : []),
     'Mastodon',
     'Threads',
     'Reddit',
@@ -252,7 +258,7 @@ function sidebarTip() {
       return uiText('検索する言葉やタグを変えてみてください。', 'Try another search or change the filters.');
     return uiText(
       '「ネルドリップ」で検索。\n記事本文も探せます。',
-      'Search for “ネルドリップ” in saved articles.',
+      'Search for “cloth filter” in saved articles.',
     );
   }
 
@@ -298,7 +304,7 @@ function buildSidebar() {
   const sideBottom = el('div', 'sidebar-bottom');
   const tip = el('div', 'sidebar-tip');
   const tipText = el('p', '', sidebarTip());
-  if (web && !isDemo) tipText.append(guideLink(uiText('ヘルプ・使い方', 'Help (Japanese)')));
+  if (web && !isDemo) tipText.append(guideLink(uiText('ヘルプ・使い方', 'User guide')));
   tip.append(icon('sparkle'), tipText);
 
   sideBottom.append(
@@ -382,10 +388,7 @@ function buildHeading() {
 
   const headingActions = el('div', 'heading-actions');
   if (web && articles.search)
-    searchInput.placeholder = uiText(
-      '本文・メモ・作品タグ・URLで検索',
-      'Search text, notes, work tags or URLs',
-    );
+    searchInput.placeholder = uiText('本文・メモ・作品タグ・URLで検索', 'Search cards, notes, tags or URLs');
 
   const addPage = button(uiText('URLを追加', 'Add URL'), 'button primary', () => openBookmark(), 'plus');
   const secondaryAction = isDemo
@@ -531,11 +534,23 @@ function buildFooter() {
   return footer;
 }
 
+let tour: ReturnType<typeof createDemoTour> | undefined;
+
 function buildLayout() {
   buildSidebar();
   const topbar = buildTopbar();
 
   const content = el('div', 'content');
+  if (isDemo && !standaloneDemo && new URLSearchParams(location.search).get('tour') === '1') {
+    tour = createDemoTour(
+      (draft) => openBookmark(undefined, [], draft),
+      (term) => {
+        searchInput.value = query.text = term;
+        setView('all');
+      },
+    );
+    content.append(tour.panel);
+  }
   content.append(
     tabNotice,
     buildHeading(),
@@ -853,6 +868,7 @@ function render() {
   // 保存や削除で一覧が入れ替わったときだけ、関連カードとタグの件数を計算し直す。
   if (lastLibrary !== library.posts) {
     lastLibrary = library.posts;
+    tour?.refresh(library.posts);
     fileSearchArea.hidden = !library.posts.some(searchableFile);
     if (fileSearchArea.hidden) useFileData.checked = false;
     library.relations = relatedItems(library.posts);
@@ -1203,6 +1219,8 @@ async function loadDemo() {
 }
 
 function watchLibrary() {
+  const space = spaceNotice(() => openSettings('general'));
+  tabNotice.after(space.notice);
   window.addEventListener('pagehide', () => {
     useFileData.checked = false;
     fileSearch.reset();
@@ -1213,6 +1231,7 @@ function watchLibrary() {
 
   // インポートや同期では通知が続くため、再読み込みをまとめる。
   subscribe((edits) => {
+    space.queue();
     fileSearch.reset();
     if (queuedRefresh) {
       // 複数の通知が届いた場合は、同期や他タブでの変更も含めて読み直す。

@@ -1,0 +1,126 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import 'fake-indexeddb/auto';
+import { indexedDB as fakeDb } from 'fake-indexeddb';
+import type { BackupState } from '../src/lib/auto-backup';
+import { countPending, markSynced, removePosts, saveNote } from '../src/lib/repository';
+import {
+  backupCondition,
+  diagnosticReport,
+  lowSpace,
+  rememberFailure,
+  usagePercent,
+  usesSync,
+} from '../src/lib/storage-health';
+import type { SyncState } from '../src/lib/sync';
+
+test('容量が不明なときに安全・容量不足のどちらも断定せず、9割を境に警告する', () => {
+  for (const sample of [
+    undefined,
+    {},
+    { quota: 0, usage: 0 },
+    { quota: 50, usage: -1 },
+    { quota: Infinity, usage: 2 },
+    { quota: 5, usage: NaN },
+  ]) {
+    assert.equal(usagePercent(sample), undefined);
+    assert.equal(lowSpace(usagePercent(sample)), false);
+  }
+  assert.equal(lowSpace(usagePercent({ quota: 1000, usage: 899 })), false);
+  assert.equal(lowSpace(usagePercent({ quota: 1000, usage: 900 })), true);
+  assert.equal(usagePercent({ quota: 1000, usage: 1001 }), 100);
+});
+
+test('自動バックアップの作成と日々の確認を区別し、設定やフォルダーの異常を優先する', () => {
+  const backup: BackupState = { enabled: true, history: [], mirrors: [] };
+  assert.equal(backupCondition(), 'unknown');
+  assert.equal(backupCondition(backup), 'waiting');
+  assert.equal(backupCondition(backup, false), 'paused');
+  backup.history.push({ key: 'record', at: 1, hash: 'hash', count: 1, articles: 0, size: 12 });
+  const now = Date.now();
+  assert.equal(backupCondition(backup, true, now), 'overdue');
+  backup.checked = now - 86400000;
+  assert.equal(backupCondition(backup, true, now), 'on');
+  assert.equal(backupCondition(backup, true, now + 86400001), 'overdue');
+  backup.problem = 'folder';
+  assert.equal(backupCondition(backup), 'folder-error');
+  backup.problem = 'archive';
+  assert.equal(backupCondition(backup), 'archive-error');
+  backup.enabled = false;
+  assert.equal(backupCondition(backup), 'off');
+});
+
+test('ローカル保存や起動中の待機は未同期として警告しない', () => {
+  assert(!usesSync({ status: 'local' }));
+  assert(!usesSync({ status: 'standby' }));
+  assert(!usesSync({ status: 'standby', otherTab: 'local' }));
+  assert(!usesSync({ status: 'standby', otherTab: 'unknown' }));
+  assert(usesSync({ status: 'standby', otherTab: 'connected' }));
+  assert(usesSync({ status: 'error', provider: 'googledrive', needsReconnect: true }));
+});
+
+test('送信待ちは同じメモを1件とし、削除した変更も含める', async () => {
+  assert.equal(indexedDB, fakeDb);
+  const before = await countPending();
+  const first = await saveNote({ memo: '待ち件数の試験' });
+  assert.equal(await countPending(), before + 1);
+  const updated = await saveNote({ memo: '待ち件数の試験続き' }, first);
+  assert.equal(await countPending(), before + 1);
+  await markSynced(updated.id, updated.updatedAt);
+  assert.equal(await countPending(), before);
+  await removePosts([updated.id]);
+  assert.equal(await countPending(), before + 1);
+});
+
+test('診断情報は既知の分類だけに絞り、保存した値・エラー内容・生の利用環境を含めない', () => {
+  const privateValue = 'https://user@example.invalid/?credential=secret#個人用カード';
+  const info = {
+    version: '0.19.3',
+    web: true,
+    supported: true,
+    loadFailed: false,
+    sync: {
+      status: 'error',
+      provider: 'googledrive',
+      address: privateValue,
+      message: privateValue,
+      lastSynced: privateValue,
+      pendingMemoCount: 1927,
+      needsReconnect: true,
+    } as SyncState,
+    userAgent: 'Windows NT 10.0 Chrome/223.3829.52.53 ' + privateValue,
+    backup: {
+      enabled: true,
+      problem: 'folder',
+      history: [],
+      mirrors: [{ name: privateValue, hash: privateValue, size: 217, modified: 3 }],
+    } as BackupState,
+    pending: 5843,
+    percent: 96,
+  };
+  rememberFailure(new DOMException(privateValue, 'QuotaExceededError'));
+  assert.equal(
+    diagnosticReport(info),
+    [
+      'TrueFav 0.19.3 / web',
+      'Platform: Windows / Chromium',
+      'Library: no-read-error',
+      'Sync: error / googledrive / reconnect / review',
+      'Sync queue: yes',
+      'Auto backup: folder-error',
+      'Browser storage: low',
+      'Last operation error (tab): quota',
+    ].join('\n'),
+  );
+  const malformed = {
+    ...info,
+    version: privateValue,
+    sync: { status: privateValue, provider: privateValue } as unknown as SyncState,
+  };
+  rememberFailure(new Error(privateValue));
+  assert.doesNotMatch(
+    diagnosticReport(malformed),
+    /example|credential|5843|1927|3829|secret|個人用カード|96/,
+  );
+  assert.match(diagnosticReport(malformed), /error \(tab\): other/);
+});

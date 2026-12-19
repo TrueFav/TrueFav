@@ -16,7 +16,13 @@ function cookie(response) {
     .map((h) => h.split(';')[0])
     .join('; ');
 }
-export async function setup({ authLimit = 20, toolLimit = 60, beforeUpgrade, clientRedirects = redirect } = {}) {
+export async function setup({
+  authLimit = 20,
+  toolLimit = 60,
+  beforeUpgrade,
+  clientRedirects = redirect,
+  googleToken,
+} = {}) {
   const cloud = dropboxFixture();
   const limits = {
     AUTH_LIMIT: { namespace_id: '4201', simple: { limit: authLimit, period: 60 } },
@@ -36,9 +42,13 @@ export async function setup({ authLimit = 20, toolLimit = 60, beforeUpgrade, cli
         PUBLISHER_ORIGINS: app,
         CLIENT_REDIRECTS: clientRedirects,
         DROPBOX_ID: 'mock-app',
+        ...(googleToken && { GOOGLE_ID: 'mock-google-id', GOOGLE_SECRET: 'mock-google-secret' }),
         WRAPPING_KEY: randomBytes(32).toString('hex'),
       },
-      outboundService: (req) => cloud.handle(req),
+      outboundService: (req) =>
+        googleToken && req.url === 'https://oauth2.googleapis.com/token'
+          ? googleToken(req)
+          : cloud.handle(req),
     }),
   );
   try {

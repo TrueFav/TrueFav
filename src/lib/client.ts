@@ -11,6 +11,7 @@ export {
   expiredInTrash,
   TRASH_TTL,
   listPosts,
+  countPending,
   saveBookmark,
   saveNote,
   loadLocalFile,

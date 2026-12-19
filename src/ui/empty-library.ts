@@ -1,5 +1,6 @@
 import { currentLanguage, uiText } from '../lib/i18n';
-import { button, el, guideLink, icon, sampleLink } from './elements';
+import { button, el, guideLink, icon } from './elements';
+import { syncGuidance } from './sync-guidance';
 
 interface EmptyLibraryOptions {
   web: boolean;
@@ -15,7 +16,7 @@ export function emptyLibrary(options: EmptyLibraryOptions) {
   const { web, loadFailed, trashCount, addBookmark, openTrash, openSettings } = options;
   const empty = el('div', 'empty-state');
   const actions = el('div', 'empty-actions');
-  const guide = web && guideLink(uiText('使い方を見る', 'View guide (Japanese)'));
+  const guide = web && guideLink(uiText('使い方を見る', 'View guide'));
 
   // 読み込み失敗を初回起動と区別し、再試行と別に保存された復元履歴へ案内する。
   if (loadFailed) {
@@ -63,7 +64,10 @@ export function emptyLibrary(options: EmptyLibraryOptions) {
       el(
         'p',
         '',
-        uiText('お気に入りはこのブラウザに保存されます。', 'Your favorites are saved in this browser.'),
+        uiText(
+          'お気に入りはこのブラウザに保存されます。同期は任意です。',
+          'Your favorites are saved in this browser. Sync is optional.',
+        ),
       ),
       el(
         'p',
@@ -123,13 +127,21 @@ export function emptyLibrary(options: EmptyLibraryOptions) {
 
   if (!trashCount) {
     const demo = el('div', 'empty-demo');
+    const tour = el(
+      'a',
+      'demo-link',
+      uiText('保存・検索・AI活用を3ステップで試す', 'Try saving, searching and AI in three steps'),
+    );
+    tour.href = './index.html?demo=1&tour=1&lang=' + currentLanguage();
+    tour.append(icon('arrow'));
     demo.append(
-      sampleLink(),
+      tour,
       el('small', '', uiText('デモでの変更は保存されません。', 'Changes in the demo won’t be saved.')),
     );
     empty.append(demo);
 
     // 開いた時点ではクラウドに接続しない。引き継ぎ方法は利用者が選ぶ。
+    const { recommendation, benefits } = syncGuidance(web);
     const transfer = el('section', 'empty-transfer');
     const choices = el('div', 'empty-actions');
     if (options.handoff) {
@@ -146,7 +158,10 @@ export function emptyLibrary(options: EmptyLibraryOptions) {
       backup,
     );
     transfer.append(
-      el('h3', '', uiText('すでにTrueFavをお使いですか？', 'Already using TrueFav?')),
+      el('h3', '', recommendation ?? uiText('すでにTrueFavをお使いですか？', 'Already using TrueFav?')),
+    );
+    if (recommendation) transfer.append(el('p', '', benefits));
+    transfer.append(
       el(
         'p',
         '',

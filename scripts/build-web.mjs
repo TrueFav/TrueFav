@@ -2,10 +2,38 @@
 
 import { mkdir, readFile, readdir, writeFile, rm } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
-import { publicBase, withMetadata } from './web-metadata.mjs';
+import {
+  localePath,
+  officialSearchFiles,
+  officialSite,
+  pageLocales,
+  publicBase,
+  withLanguages,
+  withMetadata,
+} from './web-metadata.mjs';
 
 const out = new URL('../web-dist/', import.meta.url);
 const site = publicBase(process.env.TRUEFAV_WEB_PUBLIC_URL);
+// 共有先が固定されたショートカットは、実機確認したリンクを指定した公式配布だけで使う。
+const shortcut = process.env.TRUEFAV_IOS_SHORTCUT_URL?.trim();
+if (
+  shortcut &&
+  (site !== officialSite || !/^https:\/\/www\.icloud\.com\/shortcuts\/[a-f0-9]{32}$/i.test(shortcut))
+)
+  throw Error('公式サイト用のiCloudショートカット共有URLを指定してください。');
+// 折り畳みの外に追加ボタンを置き、手動の手順も残す。タップするまでAppleには接続しない。
+function installShortcut(html, lang) {
+  if (!shortcut) return html;
+  const labels = {
+    ja: 'iPhone・iPadに「TrueFavに保存」を追加',
+    en: 'Get Save to TrueFav for iPhone or iPad',
+    ko: 'iPhone 또는 iPad에 ‘TrueFav에 저장’ 추가',
+    'zh-CN': '在 iPhone 或 iPad 上添加“保存到 TrueFav”',
+    'zh-TW': '在 iPhone 或 iPad 加入「儲存到 TrueFav」',
+  };
+  const link = `<a class="demo install-shortcut" href="${shortcut}" rel="noopener noreferrer" target="_blank">${labels[lang]} ↗</a>`;
+  return html.replace('<details id="iphone"', link + '\n            <details id="iphone"');
+}
 const webClient = (process.env.TRUEFAV_WEB_GOOGLE_CLIENT_ID || '').trim();
 if (webClient && !/^[a-zA-Z0-9_-]+\.apps\.googleusercontent\.com$/.test(webClient))
   throw Error('Web用GoogleクライアントIDの形式が正しくありません。');
@@ -25,6 +53,7 @@ const app = (await readFile('dist/index.html', 'utf8'))
         '<meta name="referrer" content="no-referrer">',
         "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'self'; script-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; img-src 'self' https: data: blob:; frame-src https://www.instagram.com; connect-src 'self' https:; style-src 'self' 'unsafe-inline'; media-src 'self' blob: https:\">",
         '<meta name="truefav-google-client" content="' + webClient + '">',
+        ...(shortcut ? ['<meta name="truefav-ios-shortcut" content="' + shortcut + '">'] : []),
         '<link rel="manifest" href="./manifest.webmanifest">',
         '<link rel="apple-touch-icon" href="./icons/180.png">',
         '<link rel="icon" href="./icons/192.png">',
@@ -61,15 +90,32 @@ const sw = worker
 await mkdir(new URL('assets/', out), { recursive: true });
 await mkdir(new URL('icons/', out), { recursive: true });
 // 紹介と使い方は静的ページ。アプリの起動時には画像を読み込まない。
+// 公式用の検索設定は別のホストやサブパスに持ち込まない。同じ出力先を再利用する場合も確認する。
+for (const [name, data] of Object.entries(officialSearchFiles())) {
+  const target = new URL(name, out);
+  if (site === officialSite) {
+    await writeFile(target, data);
+  } else {
+    const old = await readFile(target, 'utf8').catch((e) => {
+      if (e.code !== 'ENOENT') throw e;
+    });
+    if (old === data) await rm(target);
+  }
+}
+await writeFile(new URL('languages.css', out), await readFile('web/languages.css'));
 for (const [dir, images] of Object.entries({
   'about/': ['preview.png', 'gallery.png'],
   'guide/': ['save.png', 'search.png', 'sync.png'],
 })) {
-  await mkdir(new URL(dir, out), { recursive: true });
-  const page = await readFile('web/' + dir + 'index.html', 'utf8');
-  await writeFile(new URL(dir + 'index.html', out), withMetadata(page, site, dir));
-  for (const file of ['style.css', ...images]) {
-    await writeFile(new URL(dir + file, out), await readFile('web/' + dir + file));
+  for (const lang of pageLocales) {
+    const path = dir + localePath(lang);
+    await mkdir(new URL(path, out), { recursive: true });
+    const html = await readFile('web/' + path + 'index.html', 'utf8');
+    const page = dir === 'guide/' ? installShortcut(html, lang) : html;
+    await writeFile(new URL(path + 'index.html', out), withMetadata(withLanguages(page, lang), site, path));
+    const files = lang === 'ja' ? ['style.css', ...images] : dir === 'about/' ? images : ['search.png'];
+    for (const file of files)
+      await writeFile(new URL(path + file, out), await readFile('web/' + path + file));
   }
 }
 for (const [name, data] of shell) await writeFile(new URL(name, out), data);

@@ -1,4 +1,5 @@
 import { userErrorMessage } from '../lib/user-error';
+import { rememberFailure } from '../lib/storage-health';
 import { uiText } from '../lib/i18n';
 import { type McpState } from '../lib/mcp-export';
 import { type BackupState } from '../lib/auto-backup';
@@ -35,6 +36,7 @@ export async function action(fn: () => Promise<void>) {
   try {
     await fn();
   } catch (error) {
+    rememberFailure(error);
     toast(
       userErrorMessage(
         error,

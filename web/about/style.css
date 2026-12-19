@@ -66,6 +66,54 @@ footer strong {
 }
 nav {
   gap: 32px;
+  flex-wrap: wrap;
+}
+header {
+  gap: 12px;
+  flex-wrap: wrap;
+}
+header .language {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+html[lang='en'] h1,
+html[lang='en'] h2 {
+  letter-spacing: -0.035em;
+  line-height: 1.12;
+  text-wrap: balance;
+}
+html[lang='en'] .summary {
+  max-width: 37ch;
+}
+html[lang='en'] .album .note {
+  font-size: 14px;
+}
+/* 共有画像でも韓国語の単語や漢字の画が詰まらないようにする。 */
+html:lang(ko) .lead {
+  word-break: keep-all;
+}
+html:lang(ko) :is(.lead, .label, h1, h2, .photo p, .note, .search) {
+  font-family: 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans CJK KR', sans-serif;
+}
+html:lang(zh-CN) {
+  --chinese-font: 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif;
+}
+html:lang(zh-TW) {
+  --chinese-font: 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans CJK TC', sans-serif;
+}
+html:lang(zh) :is(.lead, .label, h1, h2, .photo p, .note, .search) {
+  font-family: var(--chinese-font);
+}
+html:lang(zh) :is(h1, h2) {
+  letter-spacing: 0.02em;
+}
+body[data-preview] .summary {
+  text-wrap: balance;
+}
+@media (max-width: 1120px) {
+  nav {
+    gap: 16px;
+  }
 }
 nav a,
 .actions a,
@@ -159,11 +207,23 @@ small {
   color: #6a6259;
   font-size: 13px;
 }
-.extension-link {
-  display: block;
-  width: fit-content;
+.extension-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 20px;
   margin-top: 16px;
   font-size: 14px;
+}
+.extension-link {
+  padding: 7px 16px;
+  border: 1px solid currentColor;
+  border-radius: 8px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.extension-link:hover {
+  background: #f5e9db;
 }
 .album {
   position: relative;
@@ -466,7 +526,7 @@ article a,
 body[data-preview] nav,
 body[data-preview] .summary a,
 body[data-preview] .actions,
-body[data-preview] .extension-link,
+body[data-preview] .extension-links,
 body[data-preview] small {
   display: none;
 }
@@ -491,10 +551,12 @@ body[data-preview] .brand img {
   width: 50px;
   height: 50px;
 }
-@media (max-width: 970px) {
+@media (max-width: 1060px) {
   nav {
     gap: 18px;
   }
+}
+@media (max-width: 970px) {
   .example,
   .example + .example {
     grid-template-columns: 1fr minmax(0, 1.2fr);
@@ -519,7 +581,12 @@ body[data-preview] .brand img {
     max-width: 95%;
   }
 }
-@media (max-width: 840px) {
+@media (min-width: 621px) and (max-width: 800px) {
+  header nav a[href='#developers'] {
+    display: none;
+  }
+}
+@media (max-width: 1000px) {
   nav a[href='#features'],
   nav a[href='#faq'] {
     display: none;
@@ -620,15 +687,29 @@ body[data-preview] .brand img {
     font-size: 13px;
   }
 }
-@media (max-width: 510px) {
-  .open {
-    display: none;
+@media (max-width: 620px) {
+  header {
+    position: relative;
+    flex-direction: column;
+    align-items: start;
+    gap: 10px;
+    padding: 12px 0;
   }
   nav {
+    width: 100%;
+    justify-content: space-between;
     gap: 14px;
+  }
+  .open {
+    position: absolute;
+    top: 10px;
+    right: 0;
   }
 }
 @media (max-width: 360px) {
+  .brand {
+    font-size: 23px;
+  }
   .actions {
     gap: 12px;
   }

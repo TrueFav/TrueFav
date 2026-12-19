@@ -1,51 +1,54 @@
 # TrueFav
 
-SNSの投稿、Web記事、クラウドの資料へのリンク、URLのないメモを一緒に保存できます。保存するときにマイタグを付けておけば、あとからタグや本文、メモで探せます。端末内で使うならアカウント登録は不要です。
+[English](README.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md)
 
-**[Web版を開く](https://truefav.github.io/)** · [Chrome拡張の案内](https://truefav.github.io/guide/#chrome) · [画面で見る使い方](https://truefav.github.io/guide/) · [サンプル24件で試す](https://truefav.github.io/index.html?demo=1)
+Save social posts, articles, links to cloud files and your own notes in one searchable library. Tag a card or jot down why you kept it. **No account is required to save and search in your browser.**
 
-![架空のサンプルで見るTrueFavの一覧画面](https://truefav.github.io/about/gallery.png)
+**[Open the web app](https://truefav.github.io/)** · **[Add to Chrome](https://chromewebstore.google.com/detail/truefav/fccbmenenimjnpoimmbdpjmdbelmikeo?hl=en)** · [Take the guided tour](https://truefav.github.io/index.html?demo=1&tour=1&lang=en) · [About TrueFav](https://truefav.github.io/about/en/) · [User guide](https://truefav.github.io/guide/en/)
 
-## 集めた「好き」を、AIの外部記憶に
+On the tour, save a fictional café, find it by searching for “window seat” and see what an AI assistant might infer about your taste. The 24 sample cards stay separate from your library. The reply is prewritten and the tour never contacts an AI service.
 
-「表紙の参考に集めた絵を見返して、私のメモから好きな配色を整理して」「前に読んだ解説から、元の資料に戻りたい」。TrueFavで選んだカードをAIから検索できるようにすると、新しい会話でも、集めてきた作品や情報源を手がかりに相談できます。
+Watch on YouTube in [English](https://youtu.be/fPPxbu9TdSM) or [Japanese](https://youtu.be/g6xLjA_367w).
 
-- **[公式Web版をChatGPTやClaudeにつなぐ](https://truefav.github.io/guide/#cloud-mcp)**　自分のGoogle DriveかDropboxに検索用データを保存します。「設定とデータ管理」→「AI連携」で共有を始めると、PCを閉じたあとも最後の更新から7日間は検索できます。対応サーバーでは、新規接続時に30日間または90日間も選べます。最初はマイタグで対象を絞ります。「すべてのカード」を選ぶと、タグのないカードも今後の保存分も対象です。メモとファイルカードの共有はそれぞれ任意です。取得済みの記事本文は[分割保存](https://truefav.github.io/guide/#split)で個別に許可したときだけ共有します。添付画像とファイルの原本は送りません。
-- **[PCでTrueFav MCPを使う](mcp/README.md)**　CodexやClaude Desktopから、マイタグで選んだカードを検索できます。許可すればメモや記事本文も検索できます。
+![The English TrueFav demo showing saved posts, articles and notes as cards](web/about/en/gallery.png)
 
-**AIへの共有は初期設定でオフです。** 接続したAIは共有対象のカードをすべて取得できます。取得した情報は、接続を解除してもAIサービスの履歴に残ることがあります。
+## Give your AI assistant an external memory
 
-書き込み依頼の受付を許可すると、会話の要点をAIにまとめてもらい、メモとして残せます。追加や追記は選んでまとめて承認できます。メモの置き換えは1件ずつ確認します。
+With TrueFav MCP (Model Context Protocol), your assistant can search the cards you choose, even in a new conversation. Try tagging a few illustrations **Cover ideas** and noting what you like about each one. Share that tag and your notes, then try this prompt.
 
-## 使い始める
+> Which color combinations keep coming up in my notes on “Cover ideas”? Link to each example and suggest two palettes for my next book.
 
-- **[ブラウザ拡張](docs/browsers.md)**　右クリックでページを保存。[SNS連携](docs/sites.md)でXの「いいね」も記録できます。
-- **[Web版](docs/phase-2.md)**　URLを貼り付けて保存。スマホの共有メニューも使えます。
+**AI sharing is off by default.** Start with one non-sensitive card in **Settings → AI integration**. In the card editor, open **AI sharing for this card** to preview what you’re sharing.
 
-[最初の1件を保存する](docs/start.md#最初の1件を保存する) · [操作ガイド](docs/guide.md) · [よくある質問](docs/faq.md)
+- **[Connect ChatGPT or Claude through the cloud](https://truefav.github.io/guide/en/#cloud-mcp).** TrueFav puts a searchable copy in your Google Drive or Dropbox. You can search it for 7 days after the last successful update, even when your computer is off. New connections to the official server also offer 30 or 90 days. The server processes shared content temporarily.
+- **[Use Codex or Claude Desktop on your computer](https://truefav.github.io/guide/en/#mcp).** Export selected cards to a dedicated file and point the [local MCP server](mcp/README.md) at it. Start with read-only access. Your AI app may still send results to its provider.
 
-## 目的から探す
+Choosing **All cards** includes untagged and future cards. Notes and file cards are separate options. To share captured article text in the cloud, enable [split storage](https://truefav.github.io/guide/en/#split) and grant permission for article text. Cloud AI sharing excludes image attachments and original files. **A connected assistant can retrieve every shared card.** Results may remain in chat history after you disconnect.
 
-| こんなとき | 使い方 |
-| --- | --- |
-| 記事のタイトルを忘れた | [本文で検索](docs/guide.md#記事の全文検索) |
-| いつものブックマークから右クリックで保存したカードを見たい | [Chromeでいつも開く一覧を選ぶ](docs/guide.md#chromeでいつも開く一覧を選ぶ) |
-| 別の端末でPDFを開きたい | [ファイルを登録](docs/guide.md#ファイルを保存する) |
-| PCとスマホで同じカードを見たい | [同期を設定](docs/storage.md#保存先と同期) |
-| ChatGPTやClaudeからカードを探したい | [クラウドでAIと共有する](https://truefav.github.io/guide/#cloud-mcp) |
-| PCのファイルをCodexやClaude Desktopなどで検索したい | [MCPの共有範囲を選ぶ](mcp/README.md) |
+Enable write requests to let your assistant propose a note summarizing a conversation. You can approve additions and appended text together. Review each replacement individually.
 
-カードはブラウザ内に保存します。**拡張版とWeb版の保存先は別です。** 同じChromeで公式Web版からストア版に移るときは、拡張版の[「Web版から引き継ぐ」](docs/guide.md#web版からchrome拡張へ引き継ぐ)から、一度だけコピーするか、両方を同じクラウドに接続して使い続けるかを選べます。別のブラウザへの引っ越しにはJSONLも使えます。
+## Save your first card
 
-**削除も同期されます。** 初回接続や更新の前に[バックアップ](docs/storage.md#バックアップと引っ越し)を取ってください。
+- **[Web app](https://truefav.github.io/guide/en/#save)** — Paste a link in **Add URL**, or use **Add note** without a link. You can also [share from your phone](https://truefav.github.io/guide/en/#mobile) or [save a file link](https://truefav.github.io/guide/en/#files).
+- **[Chrome extension](https://truefav.github.io/guide/en/#chrome)** — Right-click a page to save it. [Social integrations](https://truefav.github.io/guide/en/#social) can prompt you to save new likes on X. [Search](https://truefav.github.io/guide/en/#search) by title, author, tag, note or article text captured by the extension.
+
+**The web app and extension store cards separately.** In the same Chrome profile, copy cards from the official web app once or [sync both libraries](https://truefav.github.io/guide/en/#sync) with the same cloud account. With version 0.19.2 or later on both sides, choosing a default library changes which one opens without moving cards.
+
+## Use your cards across devices
+
+To use your cards on your phone and other devices, we recommend [syncing with Google Drive or Dropbox](https://truefav.github.io/guide/en/#sync). Sync is off by default. If your computer breaks, connect TrueFav to the same account on a new device to recover cards that finished syncing.
+
+**Deletions sync both ways.** Keep a separate [JSONL backup](https://truefav.github.io/guide/en/#backup) of each library, especially before syncing or updating. Keep originals of linked files separately. Loading previews may contact external sites even before you save.
+
+[FAQ](https://truefav.github.io/about/en/#faq) · [Offline guides in Japanese](docs/start.md) · [Supported browsers](docs/browsers.md)
 
 <!-- source-only -->
 
-## ソースから試す
+## Run from source
 
-公式Web版とこのリポジトリのソースは **0.19.2** です。Chrome拡張のストア版には0.19.1を審査に提出済みです。いつも開く一覧の選択には、拡張版も0.19.2以降が必要です。[変更履歴](CHANGELOG.md)に各版の対応内容をまとめています。
+This source tree is for **0.19.3**. Version **0.19.2** is available in the Chrome Web Store. See the [changelog](CHANGELOG.md).
 
-Node.js 22.18以上で、プロジェクトの直下から実行します。端末内での保存と検索は、接続設定を空欄のまま試せます。
+Use Node.js 22.18 or later. From the project root, run the following commands. Leave the connection settings blank for local saving and search.
 
 ```sh
 npm run setup:config
@@ -53,20 +56,18 @@ npm ci
 npm run dev
 ```
 
-表示されたURLの末尾に `?demo=1` を付けて開きます。サンプル24件で検索やタグ付けを試せます。
+Append `?demo=1&tour=1&lang=en` to the displayed URL. Use `?demo=1` to explore without the tour. The demo language does not change your saved preference.
 
-拡張版は `npm run build` で作成し、[Chromeに `dist` を読み込みます](docs/guide.md#chromeに読み込む)。Web版も作成するには `npm run build:web`、一通り検証するには `npm run verify` を実行します。
+Run `npm run build` and [load `dist` in Chrome](docs/guide.md#chromeに読み込む). Run `npm run build:web` for the web app or `npm run verify` for the full checks.
 
-[SNS連携を追加する](docs/integrations.md) · [新しい機能を追加する](docs/features.md) · [クラウド用MCPサーバーを設置する](remote/README.md)
+Developer guides in Japanese cover [setup](docs/development.md), [social integrations](docs/integrations.md), [new features](docs/features.md), [hosting an MCP server](remote/README.md) and [releases](docs/release.md).
 
-[開発ガイド](docs/development.md) · [配布手順](docs/release.md) · [変更履歴](CHANGELOG.md)
+## Feedback
 
-## 不具合や改善の提案
+[Report a bug](https://github.com/TrueFav/TrueFav/issues/new?template=bug_report.yml) · [Suggest a feature](https://github.com/TrueFav/TrueFav/issues/new?template=feature_request.yml)
 
-[不具合を報告する](https://github.com/TrueFav/TrueFav/issues/new?template=bug_report.yml) · [機能を提案する](https://github.com/TrueFav/TrueFav/issues/new?template=feature_request.yml)
-
-報告内容は公開されます。再現には架空のデータを使い、認証コード、共有リンク、バックアップや個人情報は載せないでください。
+Issues are public. Use fictional examples and omit personal data, authorization codes, private links and backups.
 
 <!-- /source-only -->
 
-[プライバシー](docs/privacy.md) · [保守方針とデータ移行](docs/continuity.md) · [MITライセンス](LICENSE.txt) · [名称・ロゴと素材](ASSETS.md)
+[Privacy policy](docs/privacy.en.md) · [Maintenance and data migration](docs/continuity.md) · [MIT license](LICENSE.txt) · [Name, logo and assets](ASSETS.md)

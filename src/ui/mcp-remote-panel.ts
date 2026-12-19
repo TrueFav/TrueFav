@@ -22,7 +22,7 @@ import {
 import type { WriteOp } from '../lib/mcp-request';
 import { matchesRemoteCard } from '../lib/mcp-scope';
 import { action, panelUpdates } from './dialogs';
-import { button, el, guideLink, icon } from './elements';
+import { button, el, guideLink, helpPath, icon } from './elements';
 import { library, web } from './library-state';
 import { reviewRequests, label, conflict } from './mcp-review';
 
@@ -110,7 +110,7 @@ function inviteGuides() {
 function inviteDestination() {
   const destination = el('div', 'mcp-invite-destination');
   destination.id = 'remote-invite-destination';
-  // 許可画面は日本語なので、どの表示言語でも実際の見出しと入力欄を示す。
+  // AI側で開く許可画面の見出し・入力欄・ボタンと同じ表記にする。
   destination.append(
     el('strong', '', uiText('AI接続コードの貼り付け先', 'Where to paste the AI connection code')),
     el(
@@ -119,9 +119,9 @@ function inviteDestination() {
       uiText(
         'MCPの「{0}」画面で「{1}」欄に貼り付け、「{2}」を押します。',
         'On the MCP consent page “{0}”, paste the code into “{1}” and select “{2}”.',
-        'AIに共有を許可しますか？',
-        'TrueFavで発行したAI接続コード',
-        '接続を許可',
+        uiText('AIに共有を許可しますか？', 'Allow AI access to your shared cards?'),
+        uiText('TrueFavで発行したAI接続コード', 'AI connection code from TrueFav'),
+        uiText('接続を許可', 'Allow connection'),
       ),
     ),
     el(
@@ -294,12 +294,9 @@ export function remoteControls(panel: HTMLElement, enabled: boolean) {
   );
   if (web || store) {
     const guide = guideLink(
-      uiText(
-        'ChatGPT・Claude・Claude Code・Codexの接続手順',
-        'ChatGPT, Claude, Claude Code and Codex setup (Japanese)',
-      ),
+      uiText('ChatGPT・Claude・Claude Code・Codexの接続手順', 'ChatGPT, Claude, Claude Code and Codex setup'),
     );
-    if (store) guide.href = siteOrigin + '/guide/';
+    if (store) guide.href = new URL(helpPath('guide'), siteOrigin + '/').href;
     guide.hash = 'cloud-mcp';
     box.append(guide);
   }
@@ -758,7 +755,7 @@ export function remoteControls(panel: HTMLElement, enabled: boolean) {
       preview();
       if (!origin.trim()) return;
       try {
-        const urls = await connectRemoteLinks(origin);
+        const urls = await connectRemoteLinks(origin, currentLanguage());
         if (origin !== server.input.value) return;
         links.replaceChildren();
         for (const provider of ['google', 'dropbox'] as const) {
