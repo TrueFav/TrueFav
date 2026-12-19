@@ -2262,11 +2262,12 @@ export const translations: Readonly<Record<string, readonly [string, string, str
       '透過社群平台操作、右鍵選單或快速鍵儲存時，可以先加入標籤和備註。點選「儲存」後才會儲存並同步。即使關閉此選項，有候選縮圖等情況時仍會要求確認。',
     ],
   'Show editor after saving': ['저장 후 편집창 표시', '保存后显示编辑框', '儲存後顯示編輯欄'],
-  'Changes to author, text, notes and tags are saved automatically.': [
-    '작성자, 본문, 메모, 태그 변경 사항이 자동 저장됩니다.',
-    '对作者、正文、笔记和标签的更改会自动保存。',
-    '對作者、正文、筆記和標籤的更改會自動儲存。',
-  ],
+  'When off, only a save notification appears. Turn this on to edit the author, text, notes and tags after saving. Changes are saved automatically.':
+    [
+      '끄면 저장 알림만 표시됩니다. 켜면 저장 후 편집창이 열리고 작성자, 본문, 메모, 태그 변경 사항이 자동으로 저장됩니다.',
+      '关闭时仅显示保存通知。开启后，保存时会打开编辑框，对作者、正文、笔记和标签的更改会自动保存。',
+      '關閉時只顯示儲存通知。開啟後，儲存時會顯示編輯欄，對作者、正文、筆記和標籤的變更會自動儲存。',
+    ],
   'Actions that save items': ['저장할 동작', '触发保存的操作', '觸發儲存的操作'],
   'Choose sites and actions for this device. TrueFav may read the page and public information from the service before you confirm. It won’t import past activity.':
     [

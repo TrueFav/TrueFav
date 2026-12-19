@@ -31,7 +31,12 @@ if (web && !isDemo)
     installPrompt = event as typeof installPrompt;
   });
 
-export function switchRow(label: string, description: string, key: keyof Settings): HTMLElement {
+export function switchRow(
+  label: string,
+  description: string,
+  key: keyof Settings,
+  syncPair?: (saving: boolean) => void,
+): HTMLElement {
   const row = el('label', 'setting-row');
   const wording = el('span');
   wording.append(el('strong', '', label), el('small', '', description));
@@ -45,9 +50,13 @@ export function switchRow(label: string, description: string, key: keyof Setting
     () =>
       void action(async () => {
         input.disabled = true;
+        syncPair?.(true);
         try {
-          if (isDemo) library.settings = { ...library.settings, [key]: input.checked };
-          else library.settings = await updateSettings({ [key]: input.checked });
+          const changes: Partial<Settings> = { [key]: input.checked };
+          // 即時保存へ切り替える操作でだけ編集欄もオフにし、両方を一度に通知する。
+          if (key === 'confirmBeforeSave' && !input.checked) changes.tagPromptEnabled = false;
+          if (isDemo) library.settings = { ...library.settings, ...changes };
+          else library.settings = await updateSettings(changes);
           toast(
             isDemo
               ? uiText('デモの設定を変更しました', 'Demo settings changed')
@@ -58,6 +67,7 @@ export function switchRow(label: string, description: string, key: keyof Setting
           throw error;
         } finally {
           input.disabled = false;
+          syncPair?.(false);
         }
       }),
   );
@@ -334,22 +344,29 @@ export function socialSettings(panel: HTMLElement) {
       'Add tags or notes before saving from social actions, the context menu or a shortcut. Nothing is saved or synced until you click Save. Even when off, some saves still ask for confirmation, for example when a thumbnail is available.',
     ),
     'confirmBeforeSave',
+    syncSaveMode,
   );
   const after = switchRow(
     uiText('即時保存後に編集欄を表示', 'Show editor after saving'),
     uiText(
-      '投稿者名、本文、メモ、タグの変更は自動保存されます。',
-      'Changes to author, text, notes and tags are saved automatically.',
+      'オフのときは保存の通知だけを表示します。オンにすると編集欄が開き、投稿者名、本文、メモ、タグの変更を自動保存します。',
+      'When off, only a save notification appears. Turn this on to edit the author, text, notes and tags after saving. Changes are saved automatically.',
     ),
     'tagPromptEnabled',
+    syncSaveMode,
   );
 
-  // 保存前に確認する場合は、即時保存の後に出す編集欄の設定を隠す。
   const mode = confirm.querySelector('input')!;
-  after.hidden = mode.checked;
-  mode.addEventListener('change', () => {
+  const editor = after.querySelector('input')!;
+  // 保存中の二重操作を防ぎ、失敗した場合も保存済みの組み合わせに戻す。
+  function syncSaveMode(saving: boolean) {
+    mode.disabled = editor.disabled = saving;
+    if (saving) return;
+    mode.checked = library.settings.confirmBeforeSave;
+    editor.checked = library.settings.tagPromptEnabled;
     after.hidden = mode.checked;
-  });
+  }
+  syncSaveMode(false);
 
   panel.append(
     confirm,

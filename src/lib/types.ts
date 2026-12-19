@@ -152,7 +152,7 @@ export interface Settings {
 export const DEFAULT_SETTINGS: Settings = {
   captureEnabled: true,
   confirmBeforeSave: true,
-  tagPromptEnabled: true,
+  tagPromptEnabled: false,
   indexArticles: true,
   domainTags: true,
 };

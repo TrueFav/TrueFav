@@ -293,13 +293,13 @@ export function showSettings(view: LibraryView, tab: SettingsTab, suggested?: Cl
         web
           ? uiText('スマホから保存', 'Save from phone')
           : uiText('SNSの連携を設定する', 'Set up social sites'),
-        'button secondary small',
+        'button secondary small settings-social-link',
         () => select(options.findIndex(([id]) => id === 'social')),
         'link',
       ),
     );
     panel.append(
-      el('strong', '', uiText('データの保存先', 'Where your data is stored')),
+      el('h3', 'settings-data-title', uiText('データの保存先', 'Where your data is stored')),
       el(
         'p',
         'field-hint',
