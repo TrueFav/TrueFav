@@ -16,7 +16,7 @@ const content = new Script(
   }).outputFiles[0].text,
 );
 
-async function openTab(updateDuringSettings = false) {
+async function openTab(updateDuringSettings = false, failures = 0) {
   const location = new URL('https://x.com/home');
   const page = new EventEmitter();
   const window = {
@@ -41,6 +41,7 @@ async function openTab(updateDuringSettings = false) {
       onMessage: event('onMessage'),
       async sendMessage() {
         requests++;
+        if (requests <= failures) throw new Error('設定の読み取りが一時的に失敗');
         if (updateDuringSettings) invalidate();
         return { ok: true, data: { captureEnabled: true, actions: ['like'] } };
       },
@@ -51,12 +52,20 @@ async function openTab(updateDuringSettings = false) {
     Object.assign(chrome, { storage: undefined, runtime: undefined });
   }
 
-  const tab = { chrome, window, document, location, URL };
+  const timers: (() => void)[] = [];
+  const tab = { chrome, window, document, location, URL, setTimeout: (run: () => void) => timers.push(run) };
   content.runInNewContext(tab);
   await setImmediate();
   assert.equal(requests, 1);
   return {
     invalidate,
+    async retry() {
+      assert.equal(timers.length, 1);
+      timers.shift()!();
+      await setImmediate();
+      return requests;
+    },
+    noRetry: () => assert.equal(timers.length, 0),
     diagnose(id: string) {
       let result: unknown;
       page.emit('onMessage', { type: 'CHECK_SOCIAL_CONNECTION' }, { id }, (reply: unknown) => {
@@ -79,6 +88,30 @@ async function openTab(updateDuringSettings = false) {
     },
   };
 }
+
+test('Xの初期設定が一度途切れても、再読み込みなしで一度だけ監視を開始する', async () => {
+  const tab = await openTab(false, 1);
+  tab.checkStopped();
+  assert.equal(await tab.retry(), 2);
+  tab.check(1);
+  tab.noRetry();
+  assert.deepEqual(tab.diagnose('truefav'), { network: 'x', actions: ['like'] });
+});
+
+test('Xの設定の再試行は2回までとし、タブを離れた場合・拡張更新後は中止する', async () => {
+  const tab = await openTab(false, 4);
+  assert.equal(await tab.retry(), 2);
+  assert.equal(await tab.retry(), 3);
+  tab.noRetry();
+  tab.check(0);
+  for (const action of ['hide', 'invalidate'] as const) {
+    const other = await openTab(false, 1);
+    other[action]();
+    assert.equal(await other.retry(), 1);
+    other.noRetry();
+    other.checkStopped();
+  }
+});
 
 test('連携の診断には同じ拡張にだけ操作の設定を返し、監視停止後は応答しない', async () => {
   const tab = await openTab();

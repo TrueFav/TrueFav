@@ -12,10 +12,10 @@ export const IMPORT_CHAR_LIMIT = 25_000_000;
 export const IMPORT_ROW_LIMIT = 50_000;
 
 export function createTransfer(registry: readonly TransferFormat[]) {
-  // JSONL は本体専用。拡張子が重なっても、書き出しと取り込みで別の形式を選ばない。
+  // 復元・移行専用の形式と拡張子が重なっても、書き出しと取り込みで別の形式を選ばない。
   const formats = registry.filter(
     ({ extension }, index) =>
-      extension !== 'jsonl' &&
+      !['jsonl', 'html', 'htm', 'enex'].includes(extension) &&
       /^[a-z0-9]+$/.test(extension) &&
       registry.findIndex((format) => format.extension === extension) === index,
   );

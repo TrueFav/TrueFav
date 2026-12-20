@@ -21,7 +21,8 @@ YouTube에서 보기　[영어](https://youtu.be/fPPxbu9TdSM) · [일본어](htt
 ## 일단 저장하고 나중에 찾기
 
 - **[웹 앱](https://truefav.github.io/guide/ko/#save)** — ‘URL 추가’에 링크를 붙여 넣으세요. 링크가 없는 아이디어는 ‘메모 추가’로 남기세요. [스마트폰에서 공유](https://truefav.github.io/guide/ko/#mobile)하거나 [파일 링크를 저장](https://truefav.github.io/guide/ko/#files)할 수도 있습니다.
-- **[Chrome 확장 프로그램](https://truefav.github.io/guide/ko/#chrome)** — 페이지에서 마우스 오른쪽 버튼을 눌러 저장하세요. [SNS 연동](https://truefav.github.io/guide/ko/#social)을 켜면 X에서 새로 좋아요를 누른 게시물을 저장할지 선택할 수 있습니다.
+- **[Chrome 확장 프로그램](https://truefav.github.io/guide/ko/#chrome)** — 페이지에서 마우스 오른쪽 버튼을 눌러 저장하세요. [SNS 연동](https://truefav.github.io/guide/ko/#social)에서 X 게시물에 좋아요를 누르거나 북마크할 때 저장하도록 설정할 수 있습니다.
+- **[다른 앱에서 가져오기](https://truefav.github.io/guide/ko/#backup)** — **가져올 파일 선택**에서 브라우저 북마크 HTML이나 Evernote의 ENEX 파일을 선택하세요. TrueFav의 오프라인 열람용 HTML에서도 바로 복원할 수 있습니다.
 
 제목, 작성자, 저장한 게시물 내용, 확장 프로그램이 가져온 글 본문과 내 메모에서 [검색](https://truefav.github.io/guide/ko/#search)할 수 있습니다. 나중에 태그를 추가해 결과를 좁힐 수도 있습니다.
 
@@ -56,7 +57,7 @@ TrueFav MCP(Model Context Protocol)를 연결하면 새 대화에서도 AI가 �
 
 ## 소스에서 실행하기
 
-웹 앱과 공개 소스의 버전은 **0.19.6**입니다. 스토어 배포 시점은 심사 상황에 따라 다릅니다. 이전 후 웹 앱에서 저장 공간을 확보하려면 양쪽 모두 0.19.4 이상이어야 합니다. [변경 기록](CHANGELOG.md)
+웹 앱과 공개 소스의 버전은 **0.19.7**입니다. 스토어 배포 시점은 심사 상황에 따라 다릅니다. 이전 후 웹 앱에서 저장 공간을 확보하려면 양쪽 모두 0.19.4 이상이어야 합니다. [변경 기록](CHANGELOG.md)
 
 Node.js 22.18 이상을 사용해 프로젝트 최상위 폴더에서 다음 명령을 실행하세요. 이 기기에서 저장하고 검색할 때는 연결 설정을 비워 두어도 됩니다.
 

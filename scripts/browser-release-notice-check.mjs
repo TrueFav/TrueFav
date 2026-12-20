@@ -12,7 +12,7 @@ const context = await launchFixture('', resolve(process.env.TRUEFAV_BUILD || 'di
   height: 900,
 });
 const errors = [];
-const version = '0.19.6';
+const version = '0.19.7';
 const key = 'truefav:notice:' + version;
 const notice = '#release-notice';
 try {
@@ -49,16 +49,19 @@ try {
   // 旧版のお知らせだけ既読の端末。
   await web.evaluate((k) => {
     localStorage.removeItem(k);
-    localStorage.setItem('truefav:notice:0.19.5', '1');
+    localStorage.setItem('truefav:notice:0.19.6', '1');
   }, key);
   await web.goto(fixture + '/index.html');
   await web.reload();
   await web.locator(notice).waitFor();
+  assert.match(await web.locator(notice).textContent(), /Evernote.*ENEX.*ブックマーク.*TrueFav.*HTML.*復元/s);
+  assert.doesNotMatch(await web.locator(notice).textContent(), /Xの「いいね」/);
   assert.equal(await web.locator(notice + ' .release-social').count(), 0);
   await web.locator(notice + ' .release-data').click();
   await web.locator('#settings-tab-data[aria-selected=true]').waitFor();
   await web.locator('#protection-count').waitFor();
-  assert.equal(await web.evaluate(() => localStorage.getItem('truefav:notice:0.19.5')), '1');
+  assert.match(await web.locator('.upload-area input').getAttribute('accept'), /\.enex/);
+  assert.equal(await web.evaluate(() => localStorage.getItem('truefav:notice:0.19.6')), '1');
   await web.close();
   const page = await context.newPage();
   await page.goto(index);
@@ -81,8 +84,9 @@ try {
     const panel = page.locator(notice);
     await panel.waitFor();
     assert.ok((await panel.locator('h2').textContent()).includes(version));
-    assert.match(await panel.textContent(), /HTML/);
+    assert.match(await panel.textContent(), /Evernote.*ENEX.*HTML.*TrueFav.*HTML.*X/s);
     await panel.locator('.release-data').waitFor();
+    await panel.locator('.release-social').waitFor();
     assert.equal(await page.locator('html').getAttribute('lang'), lang);
     assert.equal(await page.locator('#social-start').count(), 0);
     for (const width of [320, 1280]) {
@@ -115,12 +119,15 @@ try {
   await page.locator('.release-history > summary').click();
   assert.match(
     await page.locator('.release-history > .release-details').textContent(),
-    /検索条件.*ピン留め.*再同期/s,
+    /ENEX.*フォルダー名.*暗号化.*HTML.*復元.*Xの「いいね」/s,
   );
   const previous = page.locator('.release-previous summary');
-  assert.ok((await previous.textContent()).includes('0.19.5'));
+  assert.ok((await previous.textContent()).includes('0.19.6'));
   await previous.click();
-  await page.locator('.release-history .release-social').click();
+  assert.match(await page.locator('.release-previous').textContent(), /検索条件.*ピン留め.*再同期/s);
+  await page.locator('.release-earlier summary').click();
+  assert.match(await page.locator('.release-earlier').textContent(), /両方を0\.19\.5以降/);
+  await page.locator('.release-history > .release-details .release-social').click();
   await page.locator('#settings-tab-social[aria-selected=true]').waitFor();
   assert.deepEqual(errors, []);
   console.log('PASS 更新案内、5言語、320/1280px、別タブで閉じる、設定から再確認、初回非表示');

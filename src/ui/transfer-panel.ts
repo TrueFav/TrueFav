@@ -5,6 +5,9 @@ import { listPosts } from '../lib/client';
 import { currentLanguage, uiText } from '../lib/i18n';
 import { writeBackup } from '../lib/backup';
 import { writeOfflineHtml } from '../lib/offline-viewer';
+import { extractOfflineBackup } from '../lib/offline-import';
+import { migrateLibrary } from '../lib/migration';
+import { previewMigration } from './migration-preview';
 import { noteDownload, trackFile } from '../lib/backup-record';
 import {
   confirmBackupRestore,
@@ -351,15 +354,23 @@ export function backupControls(panel: HTMLElement, { refresh }: LibraryView, tra
       'p',
       'panel-description',
       uiText(
-        '保存済みのカードは上書きしません。JSONLでは未取得の本文も補います。削除したカードや本文は復活しません。',
-        'Existing cards are preserved. JSONL can restore missing article text. Deleted cards and deleted article text stay deleted.',
+        'TrueFavの閲覧用HTMLはそのまま復元できます。JSONLと同様、未取得の記事本文を補い、既存のカードは上書きしません。削除したカードや本文は復活しません。',
+        'Restore directly from TrueFav offline HTML or JSONL. Missing articles can be restored without overwriting existing cards or bringing back deleted cards or text.',
+      ),
+    ),
+    el(
+      'p',
+      'field-hint',
+      uiText(
+        'EvernoteのENEXやブラウザのブックマークHTMLも選べます。追加件数や移せない内容を確認してから取り込めます。',
+        'Choose an Evernote ENEX file or a browser bookmarks HTML file to preview new items and exclusions before importing.',
       ),
     ),
   );
 
   const sharing = el('p', 'field-hint', importSharingNotice());
   sharing.id = 'transfer-sharing-notice';
-  const accepted = formatList(['JSONL', ...labels], uiText('・', ' or '));
+  const accepted = formatList(['JSONL', 'HTML', 'ENEX', ...labels], uiText('・', ' or '));
   const upload = el('label', 'upload-area');
   upload.append(
     icon('upload'),
@@ -370,7 +381,14 @@ export function backupControls(panel: HTMLElement, { refresh }: LibraryView, tra
   file.type = 'file';
   const extensions = transfer.formats.map((format) => '.' + format.extension);
   const mimeTypes = transfer.formats.map((format) => format.mimeType.split(';')[0]);
-  file.accept = ['.jsonl', ...extensions, ...new Set(mimeTypes)].join(',');
+  file.accept = [
+    '.jsonl',
+    '.html',
+    '.htm',
+    '.enex',
+    ...extensions,
+    ...new Set(['text/html', ...mimeTypes]),
+  ].join(',');
   file.setAttribute('aria-label', uiText('取り込む{0}ファイル', '{0} file to import', accepted));
   file.disabled = isDemo;
 
@@ -382,10 +400,42 @@ export function backupControls(panel: HTMLElement, { refresh }: LibraryView, tra
     void run('import', uiText('ファイルを確認しています…', 'Checking file…'), async (progress) => {
       const name = picked.name.toLowerCase();
       let message: string;
-      if (name.endsWith('.jsonl')) {
-        const restored = await restoreLibrary(picked, confirmBackupRestore, progress);
+      const html = /\.html?$/.test(name);
+      // ブラウザが書き出したブックマークだけを別の形式として扱う。
+      // 閲覧用HTMLの検査に失敗しても、そのままリンクの取り込みには回さない。
+      const bookmarks =
+        html && /^\s*<!DOCTYPE\s+NETSCAPE-Bookmark-file-1\s*>/i.test(await picked.slice(0, 4096).text());
+      if (name.endsWith('.jsonl') || (html && !bookmarks)) {
+        const content = html ? await extractOfflineBackup(picked) : picked;
+        const restored = await restoreLibrary(content, confirmBackupRestore, progress);
         if (!restored) return uiText('取り込みをキャンセルしました。', 'Import canceled.');
         message = restored;
+      } else if (bookmarks || name.endsWith('.enex')) {
+        const result = await migrateLibrary(
+          picked,
+          bookmarks ? 'bookmarks' : 'enex',
+          previewMigration,
+          (phase, n, total) => {
+            progress(
+              phase === 'check'
+                ? uiText('ファイルを確認中… {0}件を確認しました。', 'Checking file… {0} checked.', count(n))
+                : uiText(
+                    '取り込み中… {1}件中{0}件を処理しました。',
+                    'Importing… {0} of {1} processed.',
+                    count(n),
+                    count(total),
+                  ),
+              n <= 32,
+            );
+          },
+        );
+        if (!result) return uiText('カードは追加されませんでした。', 'No cards were added.');
+        message = uiText(
+          '{0}件を取り込みました（{1}件をスキップ）。',
+          'Imported ({0}) · Skipped ({1})',
+          count(result.imported),
+          count(result.skipped),
+        );
       } else {
         // ファイル選択欄の絞り込みを外した場合も、未登録の形式は読み込まない。
         const format = transfer.formatForFile(name);

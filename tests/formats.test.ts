@@ -31,7 +31,11 @@ test('登録がないときは他の形式での読み込みを試さず、JSONL
   assert.throws(() => empty.exportData([card], 'json'));
   assert.throws(() => empty.parseImport(jsonFormat.encode([card]), 'json'));
 
-  const jsonOnly = createTransfer([jsonFormat, { ...csvFormat, extension: 'jsonl' }, jsonFormat]);
+  const jsonOnly = createTransfer([
+    jsonFormat,
+    ...['jsonl', 'htm', 'html', 'enex'].map((extension) => ({ ...csvFormat, extension })),
+    jsonFormat,
+  ]);
   assert.deepEqual(jsonOnly.formats, [jsonFormat]);
   assert.equal(jsonOnly.formatForFile('test.cards.JSON'), jsonFormat);
   for (const name of ['cards', 'json', 'cards.jsonl', 'cards.csv', 'cards.json.bak'])
@@ -95,11 +99,11 @@ test('登録を変えると書き出し・取り込みの案内が切り替わ�
   const standard = render([jsonFormat, csvFormat]);
   assert.equal(
     standard.querySelector<HTMLInputElement>('.upload-area input')?.accept,
-    '.jsonl,.json,.csv,application/json,text/csv',
+    '.jsonl,.html,.htm,.enex,.json,.csv,text/html,application/json,text/csv',
   );
   assert.equal(
     standard.querySelector('.upload-area input')?.getAttribute('aria-label'),
-    '取り込むJSONL・JSON・CSVファイル',
+    '取り込むJSONL・HTML・ENEX・JSON・CSVファイル',
   );
   assert.match(standard.textContent!, /JSON・CSVは添付画像を含み/);
   assert.match(standard.textContent!, /暗号化されない/);
@@ -108,8 +112,11 @@ test('登録を変えると書き出し・取り込みの案内が切り替わ�
   for (const language of Object.keys(languages)) {
     setLanguage(language);
     const empty = render([]);
-    assert.equal(empty.querySelector<HTMLInputElement>('.upload-area input')?.accept, '.jsonl');
-    assert.equal(empty.querySelector('.upload-area span')?.textContent, 'JSONL');
+    assert.equal(
+      empty.querySelector<HTMLInputElement>('.upload-area input')?.accept,
+      '.jsonl,.html,.htm,.enex,text/html',
+    );
+    assert.match(empty.querySelector('.upload-area span')?.textContent ?? '', /JSONL.*HTML.*ENEX/);
     assert.equal(empty.querySelector('.export-actions'), null);
     // JSONLとその閲覧用HTMLは追加のデータ交換形式を外しても使える。
     assert.equal(empty.querySelectorAll('.backup-actions button').length, 2);
@@ -119,7 +126,10 @@ test('登録を変えると書き出し・取り込みの案内が切り替わ�
     for (const format of [jsonFormat, csvFormat, exampleFormat]) {
       const panel = render([format]);
       const file = panel.querySelector<HTMLInputElement>('.upload-area input')!;
-      assert.equal(file.accept, '.jsonl,.' + format.extension + ',' + format.mimeType.split(';')[0]);
+      assert.equal(
+        file.accept,
+        '.jsonl,.html,.htm,.enex,.' + format.extension + ',text/html,' + format.mimeType.split(';')[0],
+      );
       assert.ok(file.getAttribute('aria-label')?.includes(format.label));
       assert.ok(panel.querySelector('.export-actions button')?.textContent?.includes(format.label));
       if (format !== jsonFormat) assert.doesNotMatch(panel.textContent!, /JSON(?!L)/);

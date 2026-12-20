@@ -73,6 +73,7 @@ import { createTrashView } from './trash';
 import { watchWebUpdates } from './web-update';
 import './style.css';
 import './styles/settings.css';
+import './styles/migration.css';
 import './styles/author-filter.css';
 
 document.documentElement.lang = currentLanguage();

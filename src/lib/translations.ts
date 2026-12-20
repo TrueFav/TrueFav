@@ -1,5 +1,6 @@
 import { launcherTranslations } from './launcher-translations';
 import { libraryShortcutTranslations } from './library-shortcut-translations';
+import { migrationTranslations } from './migration-translations';
 import { offlineViewerTranslations } from './offline-viewer-translations';
 import { protectionTranslations } from './protection-translations';
 import { phixivTranslations } from './phixiv-translations';
@@ -15,6 +16,7 @@ import { welcomeTranslations } from './welcome-translations';
 export const translations: Readonly<Record<string, readonly [string, string, string]>> = {
   ...launcherTranslations,
   ...libraryShortcutTranslations,
+  ...migrationTranslations,
   ...offlineViewerTranslations,
   ...protectionTranslations,
   'Show saved items by {0}': [

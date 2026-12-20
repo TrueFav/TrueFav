@@ -383,7 +383,14 @@ try {
   assert.ok(
     (await cards.locator('.social-label').allTextContents()).includes('pixiv · いいね・ブックマーク'),
   );
+
+  // 「未整理」は保存元と併用できる。保存元だけを外すとYouTubeの動画も対象になる。
   await ui.locator('.nav-item').filter({ hasText: '未整理' }).click();
+  await ui.locator('.selected-untagged').waitFor();
+  assert.equal(await cards.count(), 2);
+  await ui.locator('.selected-site').filter({ hasText: 'pixiv.net' }).click();
+  await videoCard.waitFor();
+  assert.equal(await ui.locator('.selected-untagged').count(), 1);
   assert.equal(await cards.count(), 3);
   await ui.locator('.nav-item').filter({ hasText: 'お気に入り一覧' }).click();
   await ui.getByRole('searchbox').fill('高評価 木の棚 本棚工房 @sample.shelf');

@@ -1,6 +1,6 @@
 import type { CapturedPost, MediaItem, TextLink } from '../../lib/types';
 
-const TWEET = '[data-testid="tweet"]';
+export const TWEET = '[data-testid="tweet"],article,[role="article"]';
 const QUOTE = '[data-testid="quoteTweet"], [data-testid="quotedTweet"], [data-testid="card.wrapper"]';
 
 /** X では引用投稿が同じ記事要素の中に入る場合がある。引用に属する要素は除外する。 */
@@ -34,14 +34,30 @@ export function safeWebURL(value: string | null | undefined, base = 'https://x.c
   }
 }
 
-function statusParts(value: string | null): { id: string; handle: string } | undefined {
+function xPath(value: string | null) {
   const urlValue = safeWebURL(value);
   if (!urlValue) return;
   const url = new URL(urlValue);
-  if (!['x.com', 'www.x.com', 'twitter.com', 'www.twitter.com'].includes(url.hostname)) return;
+  if (!/^(?:(?:www|mobile)\.)?(?:x|twitter)\.com$/.test(url.hostname) || url.port) return;
+  return url.pathname;
+}
 
-  const match = url.pathname.match(/^\/(\w{1,15})\/status\/(\d{1,25})(?:\/|$)/);
-  return match ? { handle: match[1], id: match[2] } : undefined;
+// /i/status/… や /i/web/status/… の「i」を投稿者として保存しない。
+// 投稿者欄のプロフィールが一人に絞れるときだけ補う。本文のメンションは使わない。
+function profileHandle(article: Element) {
+  const handles = new Map<string, string>();
+  for (const link of primaryElements(article, '[data-testid="User-Name"] a[href]')) {
+    const handle = xPath(link.getAttribute('href'))?.match(/^\/(\w{1,15})\/?$/)?.[1];
+    if (handle && handle.toLowerCase() !== 'i') handles.set(handle.toLowerCase(), handle);
+  }
+  if (handles.size === 1) return [...handles.values()][0];
+}
+
+function statusParts(value: string | null, article: Element) {
+  const match = xPath(value)?.match(/^\/(i\/web|\w{1,15})\/status\/(\d{1,25})(?:\/|$)/);
+  if (!match) return;
+  const handle = /^(i|i\/web)$/i.test(match[1]) ? profileHandle(article) : match[1];
+  return handle ? { handle, id: match[2] } : undefined;
 }
 
 function destination(link: Element): string | undefined {
@@ -114,16 +130,35 @@ function readText(root: Element, textLinks?: TextLink[]): string {
 
 // 投稿日時のリンクを優先し、見つからなければ投稿者欄のリンクから投稿 ID を読む。
 export function postIdentity(article: Element) {
-  const time = primaryElements<HTMLTimeElement>(article, 'time').find((t) =>
-    statusParts(t.closest('a')?.getAttribute('href') ?? null),
+  const times = primaryElements<HTMLTimeElement>(article, 'time').filter(
+    (time) => !time.closest('[data-testid="tweetText"]'),
   );
-  const permalink =
-    time?.closest('a') ??
-    primaryElements<HTMLAnchorElement>(article, '[data-testid="User-Name"] a[href*="/status/"]').find((a) =>
-      statusParts(a.getAttribute('href')),
-    );
-  const identity = statusParts(permalink?.getAttribute('href') ?? null);
-  return identity && { ...identity, time };
+  for (const time of times) {
+    const identity = statusParts(time.closest('a')?.getAttribute('href') ?? null, article);
+    if (identity) return { ...identity, time };
+  }
+  for (const link of primaryElements(article, '[data-testid="User-Name"] a[href*="/status/"]')) {
+    const identity = statusParts(link.getAttribute('href'), article);
+    if (identity) return { ...identity, time: undefined };
+  }
+
+  // 時刻がリンクになっていないときは、同じ投稿者の写真・動画の固有リンクで照合する。
+  // ページ全体のURLは、返信やおすすめの投稿にも同じ値となるので使わない。
+  const handle = profileHandle(article);
+  if (!handle || times.length !== 1 || times[0].closest('a[href]')) return;
+  let id: string | undefined;
+  for (const link of primaryElements(article, 'a[href*="/status/"]')) {
+    if (link.closest('[data-testid="tweetText"]')) continue;
+    const media = '[data-testid="tweetPhoto"],[data-testid="videoPlayer"],[data-testid="videoComponent"]';
+    if (!link.closest(media) && !link.querySelector(media)) continue;
+    const href = link.getAttribute('href');
+    if (!/\/status\/\d+\/(?:photo|video)\/[1-9]\d*\/?$/.test(xPath(href) ?? '')) continue;
+    const identity = statusParts(href, article);
+    if (!identity || identity.handle.toLowerCase() !== handle.toLowerCase() || (id && id !== identity.id))
+      return;
+    id = identity.id;
+  }
+  if (id) return { handle, id, time: times[0] };
 }
 
 function readAuthor(article: Element, handle: string) {

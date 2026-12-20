@@ -32,21 +32,41 @@ async function request<T>(message: ExtensionRequest): Promise<T> {
 const active = globalThis as typeof globalThis & { truefavStop?: () => void };
 const onX = ['x.com', 'twitter.com'].includes(location.hostname);
 
+// 起動時に拡張の応答が一度途切れても、開き直すまで監視が止まったままにならないようにする。
+// 再試行するのは設定の読み取りだけ。ページを離れた後や、旧版が失効した後は開始しない。
+async function initialSettings() {
+  let left = false;
+  const leave = () => {
+    left = true;
+  };
+  window.addEventListener('pagehide', leave, { once: true });
+  try {
+    try {
+      setLanguage((await webext().storage.local.get(languageKey))[languageKey]);
+    } catch {
+      /* 設定が読めない場合はブラウザの言語を使う。 */
+    }
+    for (const wait of [0, 250, 1000]) {
+      if (wait) await new Promise((resolve) => setTimeout(resolve, wait));
+      if (left || active.truefavStop || !webext()?.runtime?.id) return;
+      try {
+        const settings = await request<CaptureSettings>({ type: 'GET_SETTINGS' });
+        return left ? undefined : settings;
+      } catch {
+        if (!onX || left || !webext()?.runtime?.id) return;
+      }
+    }
+  } finally {
+    window.removeEventListener('pagehide', leave);
+  }
+}
+
 async function main() {
   if (active.truefavStop || isManualOnlyUrl(location.href) || !webext()?.runtime?.id) return;
 
-  try {
-    setLanguage((await webext().storage.local.get(languageKey))[languageKey]);
-  } catch {
-    /* 設定が読めない場合はブラウザの言語を使う。 */
-  }
-
-  let settings: CaptureSettings;
-  try {
-    settings = await request<CaptureSettings>({ type: 'GET_SETTINGS' });
-  } catch {
-    return;
-  }
+  const initial = await initialSettings();
+  if (!initial) return;
+  let settings: CaptureSettings = initial;
 
   // 設定の返信を待つ間に拡張が更新されたり、別のスクリプトが先に起動したりする。
   const api = webext();
@@ -63,7 +83,7 @@ async function main() {
   // X は投稿の内容を、ほかのサイトは投稿の URL と操作の種類を拡張機能に渡す。
   const stop = onX
     ? postAdapters.x?.(document, {
-        settings: () => settings,
+        settings: () => (webext()?.runtime?.id ? settings : { ...settings, captureEnabled: false }),
         save: (post) => request<Reviewable<Post>>({ type: 'CAPTURE', post }),
         saved: (post, anchor, prompt) => popover.showCapture(post, anchor, prompt),
         failed: (error, retry, anchor) => popover.showError(error, retry, anchor),

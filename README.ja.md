@@ -21,7 +21,8 @@ YouTubeで見る　[日本語版](https://youtu.be/g6xLjA_367w) · [英語版](h
 ## 気軽に保存して、あとから探す
 
 - **[Web版](https://truefav.github.io/guide/#save)**　「URLを追加」にリンクを貼り付けます。リンクのないアイデアは「メモを追加」から。[スマホの共有メニュー](https://truefav.github.io/guide/#mobile)や[ファイルのリンクの登録](https://truefav.github.io/guide/#files)も使えます。
-- **[Chrome拡張](https://truefav.github.io/guide/#chrome)**　ページを右クリックして保存できます。[SNS連携](docs/sites.md)を使うと、Xで新しく「いいね」した投稿も記録できます。
+- **[Chrome拡張](https://truefav.github.io/guide/#chrome)**　ページを右クリックして保存できます。[SNS連携](docs/sites.md)で、Xの「いいね」やブックマークを保存のきっかけに選べます。
+- **[ほかのアプリから移行](docs/storage.md#ブラウザやevernoteから移行する)**　「ファイルを選んで取り込む」でブラウザのブックマークHTMLやEvernoteのENEXを選びます。TrueFavの閲覧用HTMLからも直接復元できます。
 
 タイトル、投稿者、保存した投稿文、[取得済みの記事本文](docs/guide.md#記事の全文検索)、メモから検索できます。マイタグを付けて絞り込むこともできます。
 
@@ -56,7 +57,7 @@ TrueFav MCP（Model Context Protocol）を使うと、新しい会話でもAIが
 
 ## ソースから試す
 
-Web版と公開ソースは **0.19.6** です。ストアでの配信時期は審査状況によって異なります。引き継ぎ後にWeb版の容量を解放するには、両方で0.19.4以降が必要です。[変更履歴](CHANGELOG.md)
+Web版と公開ソースは **0.19.7** です。ストアでの配信時期は審査状況によって異なります。引き継ぎ後にWeb版の容量を解放するには、両方で0.19.4以降が必要です。[変更履歴](CHANGELOG.md)
 
 Node.js 22.18以上で、プロジェクトの直下から実行します。端末内での保存と検索は、接続設定を空欄のまま試せます。
 

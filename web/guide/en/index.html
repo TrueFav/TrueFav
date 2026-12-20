@@ -666,6 +666,32 @@
               diagnostic summary before copying. Never include private links, codes, backups or screenshots of
               personal cards in a public issue.
             </p>
+            <h3>Import browser bookmarks or Evernote notes</h3>
+            <p>
+              In 0.19.7 or later, go to <strong>Backups &amp; data → Choose file to import</strong>. TrueFav
+              recognizes a bookmarks HTML file exported by your browser or an ENEX file from Evernote. Review
+              the counts and sample cards, then choose whether to include tags.
+              <strong>Your current sync and AI sharing settings apply.</strong> Check whether imported tags
+              match tags you share with AI.
+            </p>
+            <details>
+              <summary>What transfers and how much you can import</summary>
+              <p>
+                For bookmarks from Chrome, Edge, Firefox, Safari and similar browsers, TrueFav imports HTTP
+                and HTTPS links. It keeps the first entry for each URL in the file. If you include tags, it
+                combines tags from duplicate entries and makes each folder name a separate tag.
+              </p>
+              <p>
+                Evernote notes become plain text notes. TrueFav keeps the title and creation and modification
+                dates when available and appends the source URL. Keep your original file for attachments and
+                encrypted sections, which TrueFav skips.
+              </p>
+              <p>
+                Existing cards stay unchanged and deleted cards stay deleted. Both formats allow up to 50,000
+                items and 25 million characters per import, excluding ENEX attachments. The preview counts
+                skipped items with titles over 2,048 characters or notes over 100,000.
+              </p>
+            </details>
             <h3>Check for copies outside this browser</h3>
             <p>
               In 0.19.6 or later, <strong>Data protection</strong> under Backups &amp; data counts cards whose
@@ -694,10 +720,11 @@
                 to the original site requires an internet connection.
               </p>
               <p>
-                To restore your cards, open the HTML file and select <strong>Save restore JSONL</strong>.
-                Import the resulting <code>.jsonl</code> file into TrueFav. You can't import HTML directly.
-                For large libraries, prefer a regular JSONL backup because the browser loads the entire HTML
-                file into memory.
+                In 0.19.7 or later, use <strong>Choose file to import</strong> to restore directly from a
+                TrueFav offline HTML file. You can also open the file, select
+                <strong>Save restore JSONL</strong> and import the resulting <code>.jsonl</code> file. For
+                large libraries, prefer a regular JSONL backup because the browser loads the entire HTML file
+                into memory.
               </p>
             </details>
             <a class="demo" href="../../">Open TrueFav <span aria-hidden="true">↗</span></a>

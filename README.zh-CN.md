@@ -21,7 +21,8 @@
 ## 随手保存，想用时再找
 
 - **[网页版](https://truefav.github.io/guide/zh-CN/#save)**　在“添加网址”里粘贴链接。没有链接的想法可以用“添加笔记”记下来。还可以[从手机分享](https://truefav.github.io/guide/zh-CN/#mobile)或[保存文件链接](https://truefav.github.io/guide/zh-CN/#files)。
-- **[Chrome 扩展](https://truefav.github.io/guide/zh-CN/#chrome)**　右键点击网页即可保存。启用[社交网站关联](https://truefav.github.io/guide/zh-CN/#social)后，在 X 点赞时可以选择是否保存该帖子。
+- **[Chrome 扩展](https://truefav.github.io/guide/zh-CN/#chrome)**　右键点击网页即可保存。在[社交网站关联](https://truefav.github.io/guide/zh-CN/#social)中，可选择在 X 上点赞或添加书签时保存帖子。
+- **[从其他应用导入](https://truefav.github.io/guide/zh-CN/#backup)**　在“选择文件导入”中选取浏览器导出的书签 HTML 或 Evernote 导出的 ENEX 文件。也可以直接从 TrueFav 的离线阅读 HTML 文件还原。
 
 你可以在标题、作者、已保存的帖子内容、扩展已获取的文章正文和笔记中[搜索](https://truefav.github.io/guide/zh-CN/#search)。也可以事后加上标签，按标签筛选。
 
@@ -56,7 +57,7 @@
 
 ## 从源码运行
 
-网页版和公开源码的版本均为 **0.19.6**。商店版的发布时间取决于审核进度。迁移后要释放网页版占用的空间，双方版本均须为 0.19.4 或更高。详见[更新日志](CHANGELOG.md)。
+网页版和公开源码的版本均为 **0.19.7**。商店版的发布时间取决于审核进度。迁移后要释放网页版占用的空间，双方版本均须为 0.19.4 或更高。详见[更新日志](CHANGELOG.md)。
 
 请使用 Node.js 22.18 或更高版本，在项目根目录运行以下命令。在本地保存和搜索时，连接设置可以留空。
 

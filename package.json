@@ -1,6 +1,6 @@
 {
   "name": "truefav",
-  "version": "0.19.6",
+  "version": "0.19.7",
   "license": "MIT",
   "private": true,
   "type": "module",
@@ -19,6 +19,8 @@
     "prepare:media": "node --import tsx scripts/prepare-media.mjs",
     "check:backup": "node scripts/browser-backup-check.mjs",
     "check:offline-viewer": "node scripts/browser-offline-viewer-check.mjs",
+    "check:migration": "node scripts/browser-migration-check.mjs",
+    "check:x-capture": "node scripts/browser-x-capture-check.mjs",
     "check:media": "node scripts/browser-media-check.mjs",
     "check:files": "node scripts/browser-files-check.mjs",
     "check:cloud-files": "node scripts/browser-cloud-files-check.mjs",

@@ -71,6 +71,52 @@ test('requires primary status identity and does not fall back to a quoted post',
   }
 });
 
+test('Xの投稿者名がない時刻リンクは同じ投稿の一意なプロフィールと組み合わせる', async (t) => {
+  const { document, window } = fixture();
+  t.after(() => window.happyDOM.close());
+  const article = document.querySelector('article')!;
+  const link = article.querySelector('time')!.closest('a')!;
+  for (const href of [
+    '/i/web/status/123',
+    '/i/status/123?ref=test',
+    'https://mobile.twitter.com/i/status/123',
+  ]) {
+    link.setAttribute('href', href);
+    const post = extractPost(article);
+    assert.equal(post?.url, 'https://x.com/alice/status/123');
+    assert.equal(post.author.name, 'Alice');
+  }
+  link.setAttribute('href', 'https://example.com/i/web/status/123');
+  assert.equal(extractPost(article), null);
+  link.setAttribute('href', '/i/web/status/123');
+  link.before(Object.assign(document.createElement('a'), { href: '/different' }));
+  assert.equal(extractPost(article), null);
+  for (const profile of article.querySelectorAll('[data-testid="User-Name"] a:not([href*="/status/"])'))
+    profile.remove();
+  assert.equal(extractPost(article), null);
+});
+
+test('時刻がリンク外なら主投稿と投稿者が一致する一意な写真のURLだけを使う', async (t) => {
+  const { document, window } = fixture('https://x.com/other/status/456');
+  t.after(() => window.happyDOM.close());
+  const article = document.querySelector('article')!;
+  const time = article.querySelector('time')!;
+  time.closest('a')!.replaceWith(time);
+  const photo = article.querySelector('[data-testid="tweetPhoto"]')!;
+  const anchor = document.createElement('a');
+  photo.before(anchor);
+  anchor.append(photo);
+  anchor.href = '/other/status/456/photo/1';
+  assert.equal(extractPost(article), null);
+  anchor.href = '/alice/status/123/photo/1';
+  assert.equal(extractPost(article)?.url, 'https://x.com/alice/status/123');
+  anchor.insertAdjacentHTML(
+    'afterend',
+    '<a href="/alice/status/333/photo/2"><div data-testid="tweetPhoto"></div></a>',
+  );
+  assert.equal(extractPost(article), null);
+});
+
 test('captures a full destination exposed on t.co links, falling back to the short URL', async () => {
   const { document, window } = fixture();
   try {
@@ -415,6 +461,106 @@ test('Xは別のボタンでの選択を無視し、押したボタンが描き�
   await sleep(45);
   assert.equal(posts.length, 1);
   assert.equal(posts[0].id, '1900000000000000001');
+});
+
+test('Xは非表示の複製を除外し、複数表示中の候補や非表示の切り替えでは保存しない', async (t) => {
+  const { document, window } = fixture();
+  const posts: CapturedPost[] = [];
+  const stop = startCapture(
+    document,
+    {
+      settings: () => ({ captureEnabled: true, tagPromptEnabled: false, actions: ['like', 'bookmark'] }),
+      save: async (post) => {
+        posts.push(post);
+        return stored(post);
+      },
+      saved() {},
+      failed(error) {
+        throw error;
+      },
+    },
+    10,
+  );
+  t.after(async () => {
+    stop();
+    await window.happyDOM.close();
+  });
+  const button = document.getElementById('bookmark')!;
+  const twin = document.createElement('button');
+  twin.dataset.testid = 'bookmark';
+  button.after(twin);
+  userClick(button);
+  button.dataset.testid = 'removeBookmark';
+  await sleep(45);
+  assert.equal(posts.length, 0);
+  button.dataset.testid = 'bookmark';
+  twin.hidden = true;
+  userClick(button);
+  twin.dataset.testid = 'removeBookmark';
+  await sleep(45);
+  assert.equal(posts.length, 0);
+  const replacement = document.createElement('button');
+  replacement.dataset.testid = 'removeBookmark';
+  button.replaceWith(replacement);
+  await sleep(45);
+  assert.deepEqual(
+    posts.map((post) => post.source),
+    ['bookmark'],
+  );
+  const like = document.getElementById('like')!;
+  like.insertAdjacentHTML('afterend', '<div style="display:none"><button data-testid="like"></button></div>');
+  userClick(like);
+  like.setAttribute('aria-checked', 'true');
+  await sleep(45);
+  assert.deepEqual(
+    posts.map((post) => post.source),
+    ['bookmark', 'like'],
+  );
+});
+
+test('Xのボタン名を使う場合も、件数・解除・メニューや引用内の操作だけでは取り込まない', async (t) => {
+  const { document, window } = fixture();
+  const actions: string[] = [];
+  const stop = startCapture(
+    document,
+    {
+      settings: () => ({ captureEnabled: true, tagPromptEnabled: false, actions: ['like', 'bookmark'] }),
+      save: async (post) => {
+        actions.push(post.source);
+        return stored(post);
+      },
+      saved() {},
+      failed(error) {
+        throw error;
+      },
+    },
+    10,
+  );
+  t.after(async () => {
+    stop();
+    await window.happyDOM.close();
+  });
+  const article = document.querySelector('article')!;
+  article.removeAttribute('data-testid');
+  const toggle = (button: Element, before: string, after: string) => {
+    button.removeAttribute('data-testid');
+    button.setAttribute('aria-label', before);
+    userClick(button);
+    button.setAttribute('aria-label', after);
+  };
+  const like = document.getElementById('like')!;
+  const bookmark = document.getElementById('bookmark')!;
+  toggle(like, '1件のいいね。いいねする', '2件のいいね。いいねする');
+  toggle(bookmark, '2件のブックマーク。ブックマークに追加済み', 'ブックマーク');
+  toggle(document.getElementById('quoted-like')!, 'Like', 'Unlike');
+  article.insertAdjacentHTML('afterbegin', '<div role="menu"><button></button></div>');
+  toggle(article.querySelector('[role="menu"] button')!, 'Bookmark', 'Remove Bookmark');
+  await sleep(55);
+  assert.deepEqual(actions, []);
+  toggle(like, '2 Likes. Like', '3 Likes. Unlike');
+  toggle(bookmark, 'ブックマーク', '3件のブックマーク。ブックマークに追加済み');
+  await sleep(55);
+  assert.deepEqual(actions.sort(), ['bookmark', 'like']);
 });
 
 test('X cannot capture existing or newly loaded likes without a click', async () => {

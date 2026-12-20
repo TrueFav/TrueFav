@@ -17,7 +17,7 @@ const readJSON = async (path) => JSON.parse(await readFile(path, 'utf8'));
 const key = keyFile && (await readJSON(keyFile)).key;
 const before = await readJSON(join(oldDir, 'manifest.json'));
 const after = await readJSON(join(newDir, 'manifest.json'));
-const versions = ['0.19.2', '0.19.4', '0.19.5', '0.19.6'];
+const versions = ['0.19.2', '0.19.4', '0.19.5', '0.19.6', '0.19.7'];
 assert.ok(
   versions.includes(before.version) && versions.indexOf(before.version) < versions.indexOf(after.version),
 );
@@ -126,8 +126,9 @@ async function checkSocial(page, setup = false) {
   await page.getByRole('button', { name: '設定とデータ管理', exact: true }).click();
   if (!setup && after.version !== '0.19.4') {
     await page.locator('.release-history > summary').click();
-    await page.locator('.release-history > .release-details .release-storage').click();
-    await page.locator('#settings-tab-storage[aria-selected=true]').waitFor();
+    const tab = after.version === '0.19.7' ? 'data' : 'storage';
+    await page.locator('.release-history > .release-details .release-' + tab).click();
+    await page.locator('#settings-tab-' + tab + '[aria-selected=true]').waitFor();
   }
   await page.getByRole('tab', { name: 'SNS連携', exact: true }).click();
   await page.waitForFunction(() => document.querySelectorAll('.social-site .switch:enabled').length === 9);
@@ -215,11 +216,14 @@ try {
     }, after.version);
     const notice = page.locator('#release-notice');
     if (after.version !== '0.19.4') {
-      const tab = after.version === '0.19.6' ? 'data' : 'social';
+      const tab = after.version === '0.19.5' ? 'social' : 'data';
       await notice.locator('.release-' + tab).waitFor();
       assert.ok((await notice.locator('h2').textContent()).includes(after.version));
-      if (after.version === '0.19.6') assert.match(await notice.textContent(), /HTML/);
-      await notice.locator('.release-storage').waitFor();
+      if (tab === 'data') assert.match(await notice.textContent(), /HTML/);
+      if (after.version === '0.19.7') {
+        assert.match(await notice.textContent(), /ENEX.*HTML.*復元.*Xの「いいね」/s);
+        await notice.locator('.release-social').waitFor();
+      } else await notice.locator('.release-storage').waitFor();
       if (before.version !== '0.19.4') {
         await notice.locator('.release-' + tab).click();
         await page.locator('#settings-tab-' + tab + '[aria-selected=true]').waitFor();

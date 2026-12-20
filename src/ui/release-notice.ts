@@ -15,14 +15,86 @@ import './styles/release-notice.css';
 type Open = (tab: 'data' | 'storage' | 'social') => void;
 const heading = (version = noticeVersion) => uiText('{0}の更新内容', 'What’s new in {0}', version);
 
+function dataButton(open: Open) {
+  return button(
+    uiText('バックアップとデータ管理', 'Backups & data'),
+    'button secondary small release-data',
+    () => open('data'),
+    'download',
+  );
+}
+
+function socialButton(open: Open) {
+  return button(
+    uiText('SNS連携を確認', 'Review social sites'),
+    'button secondary small release-social',
+    () => open('social'),
+    'link',
+  );
+}
+
 function releaseDetails(open: Open, dismiss?: () => void) {
   const body = el('div', 'release-details');
   const actions = el('div', 'release-actions');
-  function go(tab: 'data' | 'storage') {
+  const go: Open = (tab) => {
     open(tab);
     dismiss?.();
-  }
+  };
   body.append(
+    el(
+      'p',
+      '',
+      uiText(
+        'Evernoteのノート（ENEX）やブラウザのブックマーク（HTML）を、件数を確認してから取り込めます。',
+        'Preview and import Evernote notes (ENEX) or browser bookmarks (HTML).',
+      ),
+    ),
+  );
+  if (!dismiss)
+    body.append(
+      el(
+        'p',
+        '',
+        uiText(
+          'タグやフォルダー名をマイタグにするか選べます。Evernoteの添付ファイルと暗号化部分は除きます。',
+          'Choose whether to import tags and folder names as tags. Evernote attachments and encrypted text are excluded.',
+        ),
+      ),
+    );
+  body.append(
+    el(
+      'p',
+      '',
+      uiText(
+        'TrueFavのオフライン閲覧用HTMLから直接カードを復元できます。',
+        'Restore your cards directly from a TrueFav offline HTML file.',
+      ),
+    ),
+  );
+  actions.append(dataButton(go));
+  if (!web) {
+    body.append(
+      el(
+        'p',
+        '',
+        uiText(
+          'Xの「いいね」と「ブックマーク」を、より多くの画面で検出できるようになりました。',
+          'TrueFav now detects likes and bookmarks in more views on X.',
+        ),
+      ),
+    );
+    actions.append(socialButton(go));
+  }
+  body.append(actions);
+  return body;
+}
+
+// 以前の案内は設定からだけ見直せるようにする。
+function previousDetails(open: Open) {
+  const body = el('details', 'release-previous');
+  const actions = el('div', 'release-actions');
+  body.append(
+    el('summary', '', heading(previousNoticeVersion)),
     el(
       'p',
       '',
@@ -39,37 +111,29 @@ function releaseDetails(open: Open, dismiss?: () => void) {
         'Select several cards and preview the tags to add or remove before applying changes.',
       ),
     ),
-  );
-  if (!dismiss)
-    body.append(
-      el(
-        'p',
-        '',
-        uiText(
-          '保存した検索条件とタグのピン留めは、選んだときだけバックアップやWeb版からのコピーに含められます。',
-          'Choose whether to include saved searches and pinned tags when backing up or copying from the web app. They are excluded by default.',
-        ),
+    el(
+      'p',
+      '',
+      uiText(
+        '保存した検索条件とタグのピン留めは、選んだときだけバックアップやWeb版からのコピーに含められます。',
+        'Choose whether to include saved searches and pinned tags when backing up or copying from the web app. They are excluded by default.',
       ),
-      el(
-        'p',
-        '',
-        uiText(
-          '変更のないカードの再同期を速くし、同期中に記事本文だけを変更すると送信されないことがある問題を修正しました。',
-          'Unchanged cards sync faster. We fixed an issue that could leave edits to article text unsent during sync.',
-        ),
-      ),
-    );
-  actions.append(
-    button(
-      uiText('バックアップとデータ管理', 'Backups & data'),
-      'button secondary small release-data',
-      () => go('data'),
-      'download',
     ),
+    el(
+      'p',
+      '',
+      uiText(
+        '変更のないカードの再同期を速くし、同期中に記事本文だけを変更すると送信されないことがある問題を修正しました。',
+        'Unchanged cards sync faster. We fixed an issue that could leave edits to article text unsent during sync.',
+      ),
+    ),
+  );
+  actions.append(
+    dataButton(open),
     button(
       uiText('保存先と同期', 'Storage & sync'),
       'button secondary small release-storage',
-      () => go('storage'),
+      () => open('storage'),
       'cloud',
     ),
   );
@@ -77,10 +141,10 @@ function releaseDetails(open: Open, dismiss?: () => void) {
   return body;
 }
 
-// 旧版の案内は設定からだけ見直せるようにし、必要な版番号を更新のたびに変えない。
-function previousDetails(open: Open) {
-  const body = el('details', 'release-previous');
-  body.append(el('summary', '', heading(previousNoticeVersion)));
+function earlierDetails(open: Open) {
+  const version = '0.19.5';
+  const body = el('details', 'release-earlier');
+  body.append(el('summary', '', heading(version)));
   const actions = el('div', 'release-actions');
   if (!web) {
     const editor = !library.settings.confirmBeforeSave && library.settings.tagPromptEnabled;
@@ -99,14 +163,7 @@ function previousDetails(open: Open) {
             ),
       ),
     );
-    actions.append(
-      button(
-        uiText('SNS連携を確認', 'Review social sites'),
-        'button secondary small release-social',
-        () => open('social'),
-        'link',
-      ),
-    );
+    actions.append(socialButton(open));
     body.append(
       el(
         'p',
@@ -114,7 +171,7 @@ function previousDetails(open: Open) {
         uiText(
           '引き継ぎ後の容量解放で、Web版と拡張版のどの項目が違うかを確認できます。両方を{0}以降に更新してください。',
           'Before freeing up space after a transfer, you can now see which fields differ between the web app and extension. Update both to {0} or later.',
-          previousNoticeVersion,
+          version,
         ),
       ),
     );
@@ -143,7 +200,12 @@ function previousDetails(open: Open) {
 
 export function releaseHistory(open: Open) {
   const history = el('details', 'release-history');
-  history.append(el('summary', '', heading()), releaseDetails(open), previousDetails(open));
+  history.append(
+    el('summary', '', heading()),
+    releaseDetails(open),
+    previousDetails(open),
+    earlierDetails(open),
+  );
   return history;
 }
 

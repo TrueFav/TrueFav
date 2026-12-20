@@ -398,6 +398,12 @@ export async function pendingIds() {
   return new Set(await request(store.getAllKeys()));
 }
 
+// 移行前の重複確認には、ゴミ箱と削除記録も含める。添付画像や本文は読み込まない。
+export async function existingCardIds() {
+  const store = (await db()).transaction('posts').objectStore('posts');
+  return new Set(await request(store.getAllKeys()));
+}
+
 export async function listPending(): Promise<Favorite[]> {
   const d = await db(),
     tx = d.transaction(['pending', 'posts']);

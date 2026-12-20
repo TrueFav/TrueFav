@@ -1,15 +1,58 @@
 import type { CapturedPost } from '../../lib/types';
 import type { CaptureHooks } from '../capture';
-import { extractPost, isPrimaryElement, postIdentity, primaryElements } from './extract';
+import { extractPost, isPrimaryElement, postIdentity, primaryElements, TWEET } from './extract';
 
 const controls = {
   like: '[data-testid="like"],[data-testid="unlike"]',
   bookmark: '[data-testid="bookmark"],[data-testid="removeBookmark"],[data-testid="unbookmark"]',
 };
 type Action = keyof typeof controls;
+const known = controls.like + ',' + controls.bookmark;
+const control = known + ',button[aria-label],[role="button"][aria-label]';
+
+// 操作名はボタンの読み上げ用ラベルだけで調べる。件数や「いいね」の文字が本文に
+// 含まれても反応せず、件数が増えただけでは選択済みと判定しない。
+function labelState(button: Element): { action: Action; selected: boolean } | undefined {
+  const label = (button.getAttribute('aria-label') ?? '')
+    .trim()
+    .replace(/^[\d.,万億]+\s*件の(?:いいね|ブックマーク)。\s*/, '')
+    .replace(/^[\d.,KM]+\s+(?:likes?|bookmarks?)\.\s*/i, '');
+  if (/^(?:いいね(?:する)?|like)$/i.test(label)) return { action: 'like', selected: false };
+  if (/^(?:いいね(?:済み|を取り消す|を取り消し|を解除)|unlike)$/i.test(label))
+    return { action: 'like', selected: true };
+  if (/^(?:ブックマーク(?:する|に追加)?|bookmark)$/i.test(label))
+    return { action: 'bookmark', selected: false };
+  if (/^(?:ブックマーク(?:に追加済み|済み|を解除|から削除)|remove bookmark|bookmarked)$/i.test(label))
+    return { action: 'bookmark', selected: true };
+  if (/^[\d.,万億]+\s*件のいいね$/.test(label) && button.hasAttribute('aria-pressed'))
+    return { action: 'like', selected: button.getAttribute('aria-pressed') === 'true' };
+}
+
+function actionOf(button: Element) {
+  if (button.matches(controls.like)) return 'like';
+  if (button.matches(controls.bookmark)) return 'bookmark';
+  // 元の操作ボタンを内包する要素やメニューは重複して数えない。
+  if (button.closest(known + ',a,[role="menu"],[data-testid="tweetText"]') || button.querySelector(known))
+    return;
+  return labelState(button)?.action;
+}
 
 function selected(button: Element, action: Action) {
-  return button.getAttribute('data-testid') !== action || button.getAttribute('aria-pressed') === 'true';
+  if (button.matches(controls[action]) && button.getAttribute('data-testid') !== action) return true;
+  if (button.matches('[aria-pressed="true"],[aria-checked="true"]')) return true;
+  if (button.matches('[aria-pressed="false"],[aria-checked="false"]')) return false;
+  const state = labelState(button);
+  return state?.action === action && state.selected;
+}
+
+// 同じ投稿に表示幅別のボタンが残っても、隠れている複製を別の操作として数えない。
+function visible(button: Element) {
+  if (button.closest('[hidden],[aria-hidden="true"],[inert]')) return false;
+  return button.checkVisibility?.({ visibilityProperty: true }) ?? true;
+}
+
+function candidates(article: Element, action: Action) {
+  return primaryElements(article, control).filter((button) => actionOf(button) === action && visible(button));
 }
 
 /** X の操作を監視し、同じ投稿のボタンが選択されたままになったら保存する。 */
@@ -46,13 +89,18 @@ export function startCapture(document: Document, hooks: CaptureHooks, settleMs =
     if (stopped || !event.isTrusted || event.button !== 0 || !hooks.settings().captureEnabled) return;
 
     const target = event.target instanceof window.Element ? event.target : null;
-    const button = target?.closest(controls.like + ',' + controls.bookmark);
-    const article = button?.closest('[data-testid="tweet"]');
+    const button = target?.closest(known) ?? target?.closest(control);
+    const article = button?.closest(TWEET);
     if (!button || !article || !isPrimaryElement(button, article)) return;
-    if (button.closest('[disabled],[aria-disabled="true"],[hidden],[aria-hidden="true"]')) return;
+    if (button.closest('[disabled],[aria-disabled="true"]') || !visible(button)) return;
 
-    const action = button.matches(controls.like) ? 'like' : 'bookmark';
-    if (!enabled(action)) return;
+    const action = actionOf(button);
+    if (!action || !enabled(action)) return;
+    if (
+      !article.matches('[data-testid="tweet"]') &&
+      !primaryElements(article, '[data-testid="User-Name"]').length
+    )
+      return;
 
     const id = postIdentity(article)?.id;
     if (!id) return;
@@ -60,7 +108,7 @@ export function startCapture(document: Document, hooks: CaptureHooks, settleMs =
     // 同じ操作が続いたときは前回の監視を止める。選択済みなら今回のクリックは取り消し。
     const key = id + ':' + action;
     pending.get(key)?.();
-    if (selected(button, action) || primaryElements(article, controls[action]).length !== 1) return;
+    if (selected(button, action) || candidates(article, action).length !== 1) return;
 
     // X が画面を描き直す前に、クリックした時点の投稿を控えておく。
     const snapshot = extractPost(article, action);
@@ -96,10 +144,13 @@ export function startCapture(document: Document, hooks: CaptureHooks, settleMs =
       // 再描画で要素が入れ替わった場合は、同じ投稿の候補が1個だけのときに限る。
       if (button.isConnected)
         return (
-          isPrimaryElement(button, article) && button.matches(controls[action]) && selected(button, action)
+          isPrimaryElement(button, article) &&
+          visible(button) &&
+          actionOf(button) === action &&
+          selected(button, action)
         );
-      const candidates = primaryElements(article, controls[action]);
-      return candidates.length === 1 && selected(candidates[0], action);
+      const available = candidates(article, action);
+      return available.length === 1 && selected(available[0], action);
     };
 
     const check = () => {
@@ -131,7 +182,15 @@ export function startCapture(document: Document, hooks: CaptureHooks, settleMs =
       subtree: true,
       attributes: true,
       childList: true,
-      attributeFilter: ['data-testid', 'aria-pressed'],
+      attributeFilter: [
+        'data-testid',
+        'aria-label',
+        'aria-pressed',
+        'aria-checked',
+        'hidden',
+        'aria-hidden',
+        'inert',
+      ],
     });
 
     timeout = setTimeout(cleanup, 8000);

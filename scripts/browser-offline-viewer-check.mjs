@@ -79,7 +79,7 @@ async function webPage() {
   return page;
 }
 
-async function restore(page, url, buffer) {
+async function restore(page, url, buffer, html = false) {
   page.setDefaultTimeout(10000);
   await page.goto(url);
   await page.locator('.empty-state').waitFor();
@@ -87,8 +87,8 @@ async function restore(page, url, buffer) {
   await page.locator('#settings-tab-data').click();
   page.once('dialog', (d) => d.accept());
   await page.locator('.upload-area input').setInputFiles({
-    name: 'walk.jsonl',
-    mimeType: 'application/x-ndjson',
+    name: html ? 'walk.HTML' : 'walk.jsonl',
+    mimeType: html ? 'text/html' : 'application/x-ndjson',
     buffer,
   });
   const status = page.locator('#transfer-import-status:is([data-state="done"], [data-state="error"])');
@@ -232,6 +232,25 @@ async function check(page, url, name) {
   const html = await exportHtml(page, url, name === 'web');
   assert.match(html.name, /^truefav-\d{4}-\d{2}-\d{2}\.html$/);
   await page.close();
+  // 閲覧スクリプトを書き換えられたファイルでも、取り込みではコードや画像を実行しない。
+  const direct = await webPage();
+  const probe = html.buffer
+    .toString('utf8')
+    .replace(
+      '<script>',
+      '<script>globalThis.ranViewer = true;</script><img src="https://example.invalid/probe"><script>',
+    );
+  const external = [];
+  direct.on('request', (r) => {
+    if (r.url().startsWith('https://example.invalid/')) external.push(r.url());
+  });
+  await restore(direct, origin + '/index.html', Buffer.from(probe), true);
+  assert.ok(probe.includes('globalThis.ranViewer'));
+  assert.equal(await direct.evaluate(() => globalThis.ranViewer), undefined);
+  assert.deepEqual(external, []);
+  assert.equal((await shortcutFixture(direct)).searches[0].query.text, '小径');
+  assert.match(await direct.locator('#transfer-import-status').textContent(), /検索条件1件とピン留め1件/);
+  await direct.close();
   const dir = await mkdtemp(join(tmpdir(), 'truefav-viewer-'));
   const path = join(dir, html.name);
   try {

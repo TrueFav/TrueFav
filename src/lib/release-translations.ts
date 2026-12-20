@@ -1,5 +1,26 @@
 export const releaseTranslations: Readonly<Record<string, readonly [string, string, string]>> = {
   'What’s new in {0}': ['{0}의 새로운 기능', '{0} 更新内容', '{0} 更新內容'],
+  'Preview and import Evernote notes (ENEX) or browser bookmarks (HTML).': [
+    'Evernote 노트(ENEX)나 브라우저 북마크(HTML)를 미리 확인하고 가져올 수 있습니다.',
+    '导入 Evernote 笔记（ENEX）或浏览器书签（HTML）前可先预览。',
+    '匯入 Evernote 筆記（ENEX）或瀏覽器書籤（HTML）前可先預覽。',
+  ],
+  'Choose whether to import tags and folder names as tags. Evernote attachments and encrypted text are excluded.':
+    [
+      '태그와 폴더 이름을 내 태그로 가져올지 선택할 수 있습니다. Evernote 첨부 파일과 암호화된 텍스트는 제외됩니다.',
+      '可选择是否将标签和文件夹名称导入“我的标签”。Evernote 附件和加密文字不会导入。',
+      '可選擇是否將標籤和資料夾名稱匯入「我的標籤」。Evernote 附件和加密文字不會匯入。',
+    ],
+  'Restore your cards directly from a TrueFav offline HTML file.': [
+    'TrueFav 오프라인 열람용 HTML 파일에서 카드를 바로 복원할 수 있습니다.',
+    '可直接从 TrueFav 离线阅读 HTML 文件恢复卡片。',
+    '可直接從 TrueFav 離線閱讀用 HTML 檔案還原卡片。',
+  ],
+  'TrueFav now detects likes and bookmarks in more views on X.': [
+    '이제 X의 더 많은 화면에서 좋아요와 북마크를 감지합니다.',
+    '现在可以在 X 的更多页面上识别点赞和添加书签操作。',
+    '現在可以在 X 的更多頁面上偵測按讚和加入書籤的操作。',
+  ],
   'Check your backup and sync status and save an HTML file to read offline.': [
     '카드의 백업 및 동기화 상태를 확인하고 오프라인에서 읽을 수 있는 HTML 파일을 저장하세요.',
     '查看卡片的备份和同步状态，还可保存 HTML 文件供离线阅读。',
