@@ -323,10 +323,38 @@
 }
 
 /* 書き出しとファイルの取り込み */
+.backup-shortcuts {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 10px 0 3px;
+  color: #765840;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.backup-shortcuts input {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  margin: 2px 0;
+  accent-color: #aa6041;
+}
+.backup-actions,
 .export-actions {
   display: flex;
   gap: 9px;
   margin-top: 17px;
+}
+.backup-actions {
+  flex-wrap: wrap;
+}
+.backup-actions .button {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .section-divider {
   height: 0;

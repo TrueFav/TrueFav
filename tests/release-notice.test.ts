@@ -1,6 +1,20 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { releaseNoticeState } from '../src/lib/release-notice';
+import {
+  dismissedKey,
+  noticeVersion,
+  previousNoticeVersion,
+  releaseNoticeState,
+} from '../src/lib/release-notice';
+
+test('0.19.5の既読状態を保持し、新しい更新案内を別に扱う', () => {
+  const flags = new Set(['truefav:notice:0.19.5']);
+  assert.equal(noticeVersion, '0.19.6');
+  assert.ok(flags.has('truefav:notice:' + previousNoticeVersion));
+  assert.equal(releaseNoticeState(true, false, false, flags.has(dismissedKey)), 'show');
+  flags.add(dismissedKey);
+  assert.equal(releaseNoticeState(true, false, false, flags.has(dismissedKey)), 'hidden');
+});
 
 test('更新後は設定を見直せる。新規利用と既読時には案内を重ねない', () => {
   assert.equal(releaseNoticeState(false, false, false, false), 'skip');

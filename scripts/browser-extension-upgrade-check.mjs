@@ -17,8 +17,10 @@ const readJSON = async (path) => JSON.parse(await readFile(path, 'utf8'));
 const key = keyFile && (await readJSON(keyFile)).key;
 const before = await readJSON(join(oldDir, 'manifest.json'));
 const after = await readJSON(join(newDir, 'manifest.json'));
-assert.ok(['0.19.2', '0.19.4'].includes(before.version));
-assert.ok(['0.19.4', '0.19.5'].includes(after.version) && before.version !== after.version);
+const versions = ['0.19.2', '0.19.4', '0.19.5', '0.19.6'];
+assert.ok(
+  versions.includes(before.version) && versions.indexOf(before.version) < versions.indexOf(after.version),
+);
 for (const manifest of [before, after]) {
   manifest.key ??= key;
   assert.ok(manifest.key, 'ストア版の公開鍵が必要です');
@@ -122,10 +124,9 @@ async function verifyCard(card) {
 
 async function checkSocial(page, setup = false) {
   await page.getByRole('button', { name: '設定とデータ管理', exact: true }).click();
-  if (!setup && after.version === '0.19.5') {
-    const history = page.locator('.release-history');
-    await history.locator('summary').click();
-    await history.locator('.release-storage').click();
+  if (!setup && after.version !== '0.19.4') {
+    await page.locator('.release-history > summary').click();
+    await page.locator('.release-history > .release-details .release-storage').click();
     await page.locator('#settings-tab-storage[aria-selected=true]').waitFor();
   }
   await page.getByRole('tab', { name: 'SNS連携', exact: true }).click();
@@ -159,7 +160,7 @@ try {
     await page.locator('.empty-state').waitFor();
     // 空の一覧より後に初回案内が表示される。案内の予約がある場合は完了まで待つ。
     const firstRun = 'truefav-social-start';
-    if (before.version === '0.19.4') {
+    if (before.version !== '0.19.2') {
       await page.waitForFunction(
         async (key) => (await chrome.storage.local.get(key))[key] === true,
         firstRun,
@@ -213,12 +214,15 @@ try {
       );
     }, after.version);
     const notice = page.locator('#release-notice');
-    if (after.version === '0.19.5') {
-      await notice.locator('.release-social').waitFor();
+    if (after.version !== '0.19.4') {
+      const tab = after.version === '0.19.6' ? 'data' : 'social';
+      await notice.locator('.release-' + tab).waitFor();
+      assert.ok((await notice.locator('h2').textContent()).includes(after.version));
+      if (after.version === '0.19.6') assert.match(await notice.textContent(), /HTML/);
       await notice.locator('.release-storage').waitFor();
-      if (before.version === '0.19.2') {
-        await notice.locator('.release-social').click();
-        await page.locator('#settings-tab-social[aria-selected=true]').waitFor();
+      if (before.version !== '0.19.4') {
+        await notice.locator('.release-' + tab).click();
+        await page.locator('#settings-tab-' + tab + '[aria-selected=true]').waitFor();
         await page.getByRole('dialog').getByRole('button', { name: '閉じる', exact: true }).last().click();
       } else await notice.locator('.release-close').click();
       await notice.waitFor({ state: 'hidden' });
@@ -236,12 +240,12 @@ try {
     await card.locator('.memo-text mark').filter({ hasText: '絵葉書' }).waitFor();
     assert.equal(await verifyCard(card), initial.savedAt);
 
-    if (before.version === '0.19.4') {
+    if (before.version !== '0.19.2') {
       // 初回のSNS選択を終えずに更新した状態も、同じ架空データで再現する。
-      await page.evaluate(async () => {
-        localStorage.removeItem('truefav:notice:0.19.5');
+      await page.evaluate(async (version) => {
+        localStorage.removeItem('truefav:notice:' + version);
         await chrome.storage.local.set({ 'truefav-social-start': true });
-      });
+      }, after.version);
       await page.reload();
       await page.locator('#social-start-later').waitFor();
       assert.equal(await notice.isVisible(), false);

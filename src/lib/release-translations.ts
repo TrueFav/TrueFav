@@ -1,5 +1,27 @@
 export const releaseTranslations: Readonly<Record<string, readonly [string, string, string]>> = {
   'What’s new in {0}': ['{0}의 새로운 기능', '{0} 更新内容', '{0} 更新內容'],
+  'Check your backup and sync status and save an HTML file to read offline.': [
+    '카드의 백업 및 동기화 상태를 확인하고 오프라인에서 읽을 수 있는 HTML 파일을 저장하세요.',
+    '查看卡片的备份和同步状态，还可保存 HTML 文件供离线阅读。',
+    '查看卡片的備份和同步狀態，還可儲存 HTML 檔案供離線閱讀。',
+  ],
+  'Select several cards and preview the tags to add or remove before applying changes.': [
+    '여러 카드를 선택하고 추가하거나 제거할 태그를 미리 확인한 후 한 번에 적용할 수 있습니다.',
+    '选择多张卡片，预览要添加或移除的标签后，即可批量应用更改。',
+    '選取多張卡片，預覽要新增或移除的標籤後，即可一次套用變更。',
+  ],
+  'Choose whether to include saved searches and pinned tags when backing up or copying from the web app. They are excluded by default.':
+    [
+      '저장한 검색 조건과 고정한 태그는 직접 선택한 경우에만 백업하거나 웹 앱에서 복사할 수 있습니다.',
+      '只有勾选相应选项，备份或从网页版复制时才会包含保存的搜索条件和置顶标签。',
+      '只有勾選相應選項，備份或從網頁版複製時才會包含儲存的搜尋條件和釘選的標籤。',
+    ],
+  'Unchanged cards sync faster. We fixed an issue that could leave edits to article text unsent during sync.':
+    [
+      '변경되지 않은 카드를 더 빠르게 다시 동기화합니다. 동기화 중에 기사 본문만 변경하면 전송되지 않던 문제도 해결했습니다.',
+      '未更改的卡片重新同步更快了。修复了同步期间仅更改文章正文时可能未上传的问题。',
+      '未變更的卡片重新同步更快了。修正了同步期間僅變更文章內文時可能未上傳的問題。',
+    ],
   'Review social sites': ['소셜 연동 확인', '检查社交网站设置', '檢查社交網站設定'],
   'See which sites can save and which tabs need a reload. Your save settings are unchanged.': [
     '어느 사이트에서 저장할 수 있는지, 어떤 탭을 새로고침해야 하는지 확인하세요. 기존 저장 설정은 유지됩니다.',

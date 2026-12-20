@@ -1,6 +1,6 @@
 {
   "name": "truefav",
-  "version": "0.19.5",
+  "version": "0.19.6",
   "license": "MIT",
   "private": true,
   "type": "module",
@@ -18,6 +18,7 @@
     "check:codex": "node scripts/check-codex.mjs",
     "prepare:media": "node --import tsx scripts/prepare-media.mjs",
     "check:backup": "node scripts/browser-backup-check.mjs",
+    "check:offline-viewer": "node scripts/browser-offline-viewer-check.mjs",
     "check:media": "node scripts/browser-media-check.mjs",
     "check:files": "node scripts/browser-files-check.mjs",
     "check:cloud-files": "node scripts/browser-cloud-files-check.mjs",
@@ -35,6 +36,7 @@
     "check:ai": "node scripts/browser-ai-check.mjs",
     "check:phixiv": "node scripts/browser-phixiv-check.mjs",
     "check:library-filters": "node scripts/browser-library-filters-check.mjs",
+    "check:batch-tags": "node scripts/browser-batch-tags-check.mjs",
     "check:split": "node scripts/browser-split-check.mjs",
     "check:notes": "node scripts/browser-notes-check.mjs",
     "check:mcp-write": "node scripts/browser-mcp-write-check.mjs",

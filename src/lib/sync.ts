@@ -10,16 +10,20 @@ import {
   listPending,
   markSynced,
   markAllPending,
+  articleChangeStamp,
   commitSyncResult,
   LAST_SYNC_KEY,
   rememberOutgoingMemos,
   mergeRemote,
+  unchangedRemoteIds,
   resolveMemoConflict,
   type PendingMemoConflict,
   getMeta,
   setMeta,
+  metaTransaction,
   subscribe,
 } from './repository';
+import { commitWrites } from './indexed-db';
 import { normalizePost } from './validation';
 import { syncArticles } from './article-sync';
 import { articleDigest } from './article-search';
@@ -62,6 +66,12 @@ export function articleAccount(account: Credentials) {
     account.provider === 'remotestorage' ? account.href : account.clientId,
   ];
   return articleDigest(JSON.stringify(scope), false);
+}
+export async function activeSyncAccount(sync: SyncState) {
+  if (sync.status !== 'connected' || !sync.provider || !sync.lastSynced) return;
+  const credentials = await getMeta<Credentials>(CREDENTIALS_KEY);
+  if (credentials?.provider === sync.provider && credentials.address === sync.address)
+    return articleAccount(credentials);
 }
 // 引き継ぎ画面では同期を起動しない。設定済みのサービス名だけを返す。
 export async function savedSyncProvider() {
@@ -178,7 +188,7 @@ class SyncOwner {
     this.changingConnection = true;
     try {
       this.credentials = await getMeta<Credentials>(CREDENTIALS_KEY);
-      this.lastSynced = await getMeta<string>(LAST_SYNC_KEY);
+      if (this.credentials) this.lastSynced = await getMeta<string>(LAST_SYNC_KEY);
       if (this.stopped) return;
 
       if (!this.credentials && !login) {
@@ -659,9 +669,11 @@ class SyncOwner {
     await this.completedCycle();
     const remote = await this.readRemote();
     const conflicts = new Map<string, PendingMemoConflict>();
+    const unchanged = await unchangedRemoteIds(remote);
 
     for (const post of remote.values()) {
       this.checkTransfer();
+      if (unchanged.has(post.id)) continue;
       await mergeRemote(post, {
         onUnverified,
         onConflict: (conflict) => conflicts.set(post.id, conflict),
@@ -722,14 +734,15 @@ class SyncOwner {
   // 同期の全体の流れ。カードと本文の両方が揃ってから最終同期日時を更新する。
   private async runSync() {
     this.show('syncing');
-    // 本文の転送中にカードが編集されたときも、今回の同期内で照合し直す。
+    // 本文の転送中にカードや本文が編集されたときも、今回の同期内で照合し直す。
     for (let attempt = 0; attempt < MAX_MERGE_ATTEMPTS; attempt++) {
       this.alive();
       await this.refreshCredentials();
       const posts = await this.reconcilePosts();
+      const articleStamp = await articleChangeStamp();
       await this.syncArticleBodies(posts);
       this.checkTransfer();
-      if (await this.saveSyncResult()) return;
+      if (await this.saveSyncResult(articleStamp)) return;
     }
     throw ongoingChanges();
   }
@@ -895,7 +908,7 @@ class SyncOwner {
     }
   }
 
-  private async saveSyncResult() {
+  private async saveSyncResult(articleStamp: string | undefined) {
     const account = this.credentials!;
     const next = cloudAdapter(account.provider).afterSync?.(this.rs!, account);
     if (next && next !== account) {
@@ -906,7 +919,7 @@ class SyncOwner {
 
     // 空き容量不足で記録できなかった場合は、画面にも前回の成功日時を残す。
     const completedAt = new Date().toISOString();
-    if (!(await commitSyncResult(completedAt, this.memoConflicts))) return false;
+    if (!(await commitSyncResult(completedAt, this.memoConflicts, articleStamp))) return false;
     if (this.memoConflicts.size) {
       this.showConflicts();
       return true;
@@ -1005,7 +1018,12 @@ class SyncOwner {
       clearTimeout(this.timer);
 
       // キャッシュの消去に失敗しても次回起動時に再接続しないよう、先に認証情報を消す。
-      await setMeta(CREDENTIALS_KEY, null);
+      const tx = await metaTransaction();
+      await commitWrites(tx, () => {
+        tx.objectStore('meta').put(null, CREDENTIALS_KEY);
+        tx.objectStore('meta').delete(LAST_SYNC_KEY);
+      });
+      this.lastSynced = undefined;
       this.credentials = undefined;
       this.webReconnect = undefined;
       this.authInvalid = false;

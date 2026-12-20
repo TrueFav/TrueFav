@@ -4,6 +4,7 @@ import {
   enableBackups,
   runAutoBackup,
   setBackupFolder,
+  setBackupShortcuts,
   type BackupFolder,
 } from '../../lib/auto-backup';
 import { uiText } from '../../lib/i18n';
@@ -11,6 +12,7 @@ import { panelUpdates, toast } from '../../ui/dialogs';
 import { button, el } from '../../ui/elements';
 import { isDemo, library } from '../../ui/library-state';
 import type { BackupJob } from './contract';
+import { shortcutChoice } from '../../ui/backup-flow';
 
 let backupBusy = false;
 let backupTimer: ReturnType<typeof setTimeout> | undefined;
@@ -99,6 +101,15 @@ export const automaticBackups: BackupJob = {
     }
 
     if (state.enabled) {
+      const extras = shortcutChoice('automatic-shortcuts');
+      extras.input.checked = !!state.includeShortcuts;
+      extras.input.addEventListener('change', () =>
+        run(async () => {
+          await setBackupShortcuts(extras.input.checked);
+          if (!library.loadFailed) await autoBackup(true);
+        }),
+      );
+      box.append(extras.label);
       const options = el('div', 'recovery-actions');
       const check = button(uiText('今すぐ確認', 'Check now'), 'button secondary small', () =>
         run(async () => {

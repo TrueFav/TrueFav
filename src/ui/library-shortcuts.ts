@@ -162,8 +162,8 @@ export function createLibraryShortcuts(options: Options) {
       isDemo
         ? demoHint()
         : uiText(
-            '検索条件とピン留めはこの端末のこの一覧だけに保存し、同期や引き継ぎには含めません。ファイルの検索情報を使う許可は保存しません。',
-            'Saved searches and pins stay in this library on this device. They are not synced or transferred. Permission to use file search data is not saved.',
+            '検索条件とピン留めは、選んだ場合だけバックアップや引き継ぎに含めます。同期やAI共有には含めません。ファイルの検索情報を使う許可は保存しません。',
+            'Include searches and pins in backups or transfers by choice. They are excluded from sync and AI sharing. Permission to use file search data is not saved.',
           ),
     );
     modal.box.classList.add('saved-search-dialog');

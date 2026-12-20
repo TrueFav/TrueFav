@@ -5,6 +5,8 @@ import {
   createShortcutStore,
   hasSearch,
   libraryShortcutsKey,
+  mergeShortcuts,
+  portableShortcuts,
   pinnedFirst,
   searchCriteria,
   searchKey,
@@ -106,6 +108,21 @@ test('concurrent tabs keep independent edits, reject stale changes and clear the
   assert.deepEqual(await first.load(), { searches: [], pinned: ['読書'] });
   await second.change({ type: 'pin', tag: '読書', pinned: false });
   assert.equal(await getMeta(libraryShortcutsKey), undefined);
+});
+
+test('restore keeps different names for the same search and skips repeats even after resolving a name collision', async () => {
+  const store = createShortcutStore(false);
+  const search = (name: string, text: string) => ({ id: name, name, query: searchCriteria({ text }) });
+  await setMeta(libraryShortcutsKey, { searches: [search('旅行', '国内')], pinned: [] });
+  const source = { searches: [search('旅行', '日帰り'), search('旅行 (2)', '日帰り')], pinned: [] };
+  assert.deepEqual(await mergeShortcuts(source), { searches: 2, pinned: 0 });
+  assert.deepEqual(await mergeShortcuts(source), { searches: 0, pinned: 0 });
+  assert.deepEqual(
+    (await store.load()).searches.map((s) => s.name),
+    ['旅行', '旅行 (3)', '旅行 (2)'],
+  );
+  assert.throws(() => portableShortcuts({ searches: [search('\u0344'.repeat(42), 'test')], pinned: [] }));
+  await setMeta(libraryShortcutsKey, undefined);
 });
 
 test('a damaged saved filter is never silently broadened or overwritten', async () => {

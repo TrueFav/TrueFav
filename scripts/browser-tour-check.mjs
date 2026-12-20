@@ -12,7 +12,8 @@ const browser = await chromium.launch({ executablePath: process.env.TRUEFAV_CHRO
 try {
   // 公開前でも公式配布のリンクがある場合だけを再現する。iCloudへは接続しない。
   const app = 'https://truefav.github.io/';
-  const shortcut = 'https://www.icloud.com/shortcuts/' + '1234'.repeat(8);
+  const configured = process.env.TRUEFAV_IOS_SHORTCUT_URL?.trim();
+  const shortcut = configured || 'https://www.icloud.com/shortcuts/' + '1234'.repeat(8);
   const phone = await browser.newContext({
     locale: 'fr-FR',
     userAgent: 'Mozilla/5.0 (iPhone)',
@@ -20,17 +21,26 @@ try {
     serviceWorkers: 'block',
   });
   const requests = [];
+  let includeShortcut = false;
+  await phone.addInitScript(() => {
+    window.shares = [];
+    Object.defineProperty(navigator, 'share', {
+      value: async (data) => window.shares.push(data),
+    });
+  });
   await phone.route('**/*', async (route) => {
     const url = new URL(route.request().url());
     if (url.href.startsWith(app) && !url.pathname.includes('..')) {
       const path = url.pathname.slice(1);
       if (path === 'index.html') {
         const html = await readFile(resolve(root, 'index.html'), 'utf8');
+        if (includeShortcut && configured) return route.fulfill({ contentType: 'text/html', body: html });
+        const meta = includeShortcut ? '<meta name="truefav-ios-shortcut" content="' + shortcut + '">' : '';
         return route.fulfill({
           contentType: 'text/html',
           body: html
             .replace(/<meta name="truefav-ios-shortcut"[^>]*>/, '')
-            .replace('</head>', '<meta name="truefav-ios-shortcut" content="' + shortcut + '"></head>'),
+            .replace('</head>', meta + '</head>'),
         });
       }
       if (/^(assets|icons)\/[\w.-]+$/.test(path) || path === 'manifest.webmanifest')
@@ -45,7 +55,32 @@ try {
   const install = setup.locator('.shortcut-guide');
   await install.waitFor();
   assert.equal(await setup.locator('html').getAttribute('lang'), 'en');
+  assert.equal(await install.locator('a.primary').count(), 0);
+  assert.ok(await install.locator('input').isVisible());
+  assert.equal(await install.locator('.shortcut-example').textContent(), '…#share=&text=URL Encode result');
+  assert.deepEqual(await setup.evaluate(() => window.shares), []);
+  await install.getByRole('button', { name: 'Test with text' }).click();
+  const text = 'A+B & #1\n' + app + 'guide/en/#mobile';
+  assert.deepEqual(await setup.evaluate(() => window.shares), [{ text }]);
+  // 共有シートの先は実機で確認する。ここでは1回エンコードして同じ入力をWeb版に戻す。
+  const preview = await phone.newPage();
+  await preview.goto((await install.locator('input').inputValue()) + encodeURIComponent(text));
+  const form = preview.locator('dialog[open] #bookmark-form');
+  await form.waitFor();
+  assert.equal(await form.locator('input[type=url]').inputValue(), app + 'guide/en/#mobile');
+  assert.equal(await form.locator('textarea[name=text]').inputValue(), 'A+B & #1');
+  await preview.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await form.waitFor({ state: 'detached' });
+  assert.equal(await preview.locator('.post-card').count(), 0);
+  await preview.close();
+  includeShortcut = true;
+  await setup.goto('about:blank');
+  await setup.goto(app + 'index.html#phone-setup');
+  await install.waitFor();
   assert.equal(await install.locator('a.primary').getAttribute('href'), shortcut);
+  assert.equal(await install.locator('a.primary').getAttribute('rel'), 'noopener noreferrer');
+  await setup.screenshot({ path: resolve(out, 'ios-install.png') });
+  assert.ok(await install.getByRole('button', { name: 'Test with text' }).isVisible());
   assert.equal(await install.locator('input').isVisible(), false);
   await install.locator('summary').click();
   assert.equal(await install.locator('input').inputValue(), app + 'index.html#share=&text=');

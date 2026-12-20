@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto';
-import { indexedDB as memory } from 'fake-indexeddb';
+import { forceCloseDatabase, indexedDB as memory } from 'fake-indexeddb';
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import RemoteStorage from 'remotestoragejs';
@@ -31,13 +31,15 @@ import {
   listArticleIndexes,
   readArticleBodies,
   articleSnapshot,
+  metaTransaction,
+  restoreBatch,
   getMeta,
   setMeta,
 } from '../src/lib/repository';
 import { syncArticles } from '../src/lib/article-sync';
 import { matchesRemoteCard } from '../src/lib/mcp-scope';
 import { isNoteUrl } from '../src/lib/note';
-import { searchArticles, unpack } from '../src/lib/article-search';
+import { prepareArticle, searchArticles, unpack } from '../src/lib/article-search';
 import { attached } from './image-fixture';
 import { gunzipSync } from 'node:zlib';
 import configured from '../truefav.config.json';
@@ -331,6 +333,118 @@ async function checkNoteConflict(
   assert.equal(state().status, 'connected');
   assert.equal(remoteVersion(), saved);
   assert.deepEqual((await listRecords()).find((item) => item.id === id)?.tags, remote.tags);
+}
+
+// 端末ごとに別の IndexedDB を保ち、同じ模擬クラウドに交互に接続する。
+// 両方がオフラインの間も、削除記録や編集前の版を含む実際の送信待ちを使う。
+async function checkTwoDevices(
+  t: TestContext,
+  remoteVersion: () => number,
+  reopen: (account?: CloudCredentials, offline?: () => Promise<void>) => Promise<void>,
+) {
+  const second = new IDBFactory();
+  const open = memory.open.bind(memory);
+  let tablet = false;
+  t.mock.method(memory, 'open', (name: string, version?: number) =>
+    tablet && name === 'truefav' ? second.open(name, version) : open(name, version),
+  );
+  async function switchTo(device: 'pc' | 'tablet') {
+    const connection = (await metaTransaction()).db;
+    const closed = new Promise<void>((resolve) => connection.addEventListener('close', () => resolve()));
+    // fake-indexeddb 6 の型宣言だけはインスタンスの代わりにコンストラクターを要求する。
+    (forceCloseDatabase as unknown as (db: IDBDatabase) => void)(connection);
+    await closed;
+    tablet = device === 'tablet';
+  }
+  const day = 86_400_000;
+  const start = Date.now() - 90 * day;
+  const account = await getMeta<CloudCredentials>('truefav:sync-credentials');
+  assert.ok(account);
+  const draft = (title: string) => ({ title, url: 'https://devices.example/' + title, text: '' });
+  const capture = (title: string, text: string) =>
+    saveBookmark(draft(title), 'capture', { text, truncated: false });
+  const row = async (id: string) => {
+    const item = (await listRecords()).find((post) => post.id === id);
+    assert.ok(item);
+    return item;
+  };
+
+  t.mock.timers.enable({ apis: ['Date'], now: start });
+  const restored = await capture('restore', '復元前の本文');
+  const purged = await capture('purge', '削除前の本文');
+  const edited = await capture('edit', '更新前の本文');
+  await updateTags([edited.id], ['旅行', 'AI用']);
+  assert.equal(await updateTrash([restored, purged], 'move'), 2);
+  t.mock.timers.reset();
+  await syncNow();
+  await reopen(account, async () => {
+    await switchTo('tablet');
+    assert.deepEqual(await listRecords(), []);
+  });
+  assert.deepEqual((await row(edited.id)).tags, ['旅行', 'AI用']);
+  const initial = remoteVersion();
+
+  await reopen(undefined, async () => {
+    // PCはゴミ箱の一方を復元。もう一方は長期間使わずに自動削除まで進む。
+    await switchTo('pc');
+    t.mock.timers.enable({ apis: ['Date'], now: start + day });
+    assert.equal(await updateTrash([await row(purged.id)], 'restore'), 1);
+    await updateMemo(purged.id, '古い端末で復元して編集');
+    await capture('purge', '古い端末の未送信本文');
+    t.mock.timers.reset();
+    await updateMemo(edited.id, 'PCで保存したメモ');
+    await capture('edit', 'PCの最新版');
+    assert.equal(await updateTrash([await row(restored.id)], 'expire'), 1);
+    assert.equal((await listPending()).length, 3);
+
+    // タブレットは復元と手動の完全削除を逆に選び、別のカードのAI共有タグも外す。
+    await switchTo('tablet');
+    t.mock.timers.enable({ apis: ['Date'], now: start + 7 * day });
+    assert.equal(await updateTrash([await row(restored.id)], 'restore'), 1);
+    await capture('restore', '復元後の新しい本文');
+    assert.equal(await updateTrash([await row(purged.id)], 'purge'), 1);
+    await updateTags([edited.id], ['旅行', '現地']);
+    await capture('edit', 'タブレットの旧版');
+    t.mock.timers.reset();
+    assert.equal((await listPending()).length, 3);
+    assert.equal(remoteVersion(), initial);
+  });
+  assert.deepEqual(await listPending(), []);
+  assert.deepEqual((await row(edited.id)).tags, ['旅行', '現地']);
+
+  async function verify() {
+    assert.deepEqual(await listPending(), []);
+    const page = await row(edited.id);
+    assert.ok(page.kind === 'bookmark');
+    assert.equal(page.memo, 'PCで保存したメモ');
+    assert.deepEqual(page.tags, ['旅行', '現地']);
+    assert.equal(matchesRemoteCard(page, { tag: 'AI用', memos: true }), false);
+    assert.ok((await row(purged.id)).purged);
+    assert.equal((await row(restored.id)).trashedAt, undefined);
+    const [updated, recovered, deleted] = await readArticleBodies([edited.id, restored.id, purged.id]);
+    assert.ok(updated && recovered);
+    assert.equal(await unpack(updated), 'PCの最新版');
+    assert.equal(await unpack(recovered), '復元後の新しい本文');
+    assert.equal(deleted, undefined);
+    const indexes = await listArticleIndexes();
+    assert.equal(indexes.has(purged.id), false);
+    const hits = await searchArticles(
+      [page],
+      indexes,
+      '最新版',
+      readArticleBodies,
+      new AbortController().signal,
+    );
+    assert.match(hits.get(page.id)?.excerpt ?? '', /PCの最新版/);
+  }
+  await reopen(undefined, () => switchTo('pc'));
+  await verify();
+  const settled = remoteVersion();
+  await reopen(undefined, () => switchTo('tablet'));
+  await verify();
+  await reopen(undefined, () => switchTo('pc'));
+  await verify();
+  assert.equal(remoteVersion(), settled, '両端末で再同期しても同じ版を書き直さない');
 }
 
 // 長く使っていなかった端末では、同期先を読めるようになる前にゴミ箱の期限が来る。
@@ -854,10 +968,11 @@ async function runSyncLifecycle(
     }
 
     // 端末の保存領域を残して起動し直す。認証画面から戻る場合だけ新しい接続情報を渡す。
-    async function reopen(account?: CloudCredentials) {
+    async function reopen(account?: CloudCredentials, offline?: () => Promise<void>) {
       stop();
       for (let i = 0; i < 200 && !lockReleased; i++) await new Promise((resolve) => setTimeout(resolve, 5));
       assert.ok(lockReleased);
+      await offline?.();
       lockReleased = false;
       stop = startSync(receiveState, account ? async () => account : undefined);
       await waitFor(() => state.status === 'connected' || state.status === 'error');
@@ -1164,13 +1279,62 @@ async function runSyncLifecycle(
         assert.ok((await listRecords()).find((row) => row.id === id)?.deletedAt);
       });
     }
-    if (web)
+    if (web) {
+      await context.test(
+        `${provider} で照合中に本文だけ復元・変更・削除しても今回の同期で反映する`,
+        async (t) => {
+          const draft = { url: 'https://body-only.example/' + provider, title: '再訪', text: '概要' };
+          const page = await saveBookmark(draft);
+          const remote = scope.mock.calls.at(-1)?.result?.storage.remote;
+          assert.ok(remote);
+          await syncNow();
+          for (const revision of [article, { text: '再訪して取得した本文', truncated: false }, null]) {
+            const before = remoteVersion();
+            duringArticleSync(t, async () => {
+              if (revision === article) {
+                const item = await prepareArticle(page.id, article);
+                const result = await restoreBatch([
+                  { post: page, article: { item, updatedAt: page.updatedAt } },
+                ]);
+                assert.equal(result.restored, 1);
+              } else {
+                const latest = await saveBookmark(draft, 'capture', revision);
+                assert.equal(latest.updatedAt, page.updatedAt);
+              }
+              assert.deepEqual(await listPending(), []);
+            });
+            await syncNow();
+            assert.equal(remoteVersion(), before + 1);
+            assert.ok((await articleSnapshot()).get(page.id)?.confirmed);
+            const { body }: { body?: unknown } = await remote.get('/truefav/articles/' + page.id + '.json');
+            const value = (typeof body === 'string' ? JSON.parse(body) : body) as {
+              digest: string | null;
+              gzip?: string;
+            };
+            if (revision) {
+              assert.ok(value.gzip);
+              assert.equal(gunzipSync(Buffer.from(value.gzip, 'base64')).toString(), revision.text);
+            } else {
+              assert.equal(value.digest, null);
+              assert.equal(value.gzip, undefined);
+            }
+            await syncNow();
+            assert.equal(remoteVersion(), before + 1);
+          }
+        },
+      );
       await context.test(`${provider} に45日ぶりに再接続し、復元・期限切れ・両端末の編集を照合する`, (t) =>
         checkOfflineTrash(t, readUploaded, editRemote, remoteVersion, () => state, reopen),
       );
+      await context.test(`${provider} で2台の端末が90日間の編集・復元・完全削除を突き合わせる`, (t) =>
+        checkTwoDevices(t, remoteVersion, reopen),
+      );
+    }
     await disconnectStorage();
     assert.equal(state.status, 'local');
     assert.equal(await getMeta('truefav:sync-credentials'), null, 'disconnect clears saved credentials');
+    assert.equal(state.lastSynced, undefined);
+    assert.equal(await getMeta('truefav:last-sync'), undefined);
     assert.equal(
       (await listRecords()).some((record) => record.id === id),
       true,

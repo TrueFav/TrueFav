@@ -26,6 +26,7 @@ export {
   getCaptureActions,
   setCaptureActions,
   updateTags,
+  applyBatchTags,
   MemoConflictError,
   updateMemo,
   updateAnnotations,

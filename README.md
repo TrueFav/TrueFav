@@ -9,7 +9,7 @@ Save social posts, articles, cloud file links and notes in one place with TrueFa
 **[Open the web app](https://truefav.github.io/)** · **[Add to Chrome](https://chromewebstore.google.com/detail/truefav/fccbmenenimjnpoimmbdpjmdbelmikeo?hl=en&utm_source=github&utm_medium=referral&utm_campaign=chrome_extension)** · [Take the guided tour](https://truefav.github.io/index.html?demo=1&tour=1&lang=en) · [About TrueFav](https://truefav.github.io/about/en/) · [User guide](https://truefav.github.io/guide/en/)
 
 - **TrueFav’s servers don’t store the contents of your cards or notes.** Your browser saves them on your device. If you enable sync, it sends them directly to your own cloud storage.
-- **You can read your backup without TrueFav.** Export a [JSONL backup](docs/continuity.md) in advance. You can open it in a text editor to see saved text and URLs even if the service shuts down.
+- **You can still read your cards if TrueFav goes offline.** Save [an offline HTML file](docs/continuity.md) to search notes and articles and view attached images in a browser. You can also extract a JSONL backup from the file.
 - **Anyone can continue development.** You can modify and redistribute TrueFav’s original open-source code under the [MIT License](LICENSE.txt).
 
 Remember the quiet window seat where you could read, but not the café’s name? In the tour, save a fictional café and search for **window seat**. Then see what your saved cafés might reveal about your taste. The 24 sample cards stay separate from your library. The AI reply is prewritten and nothing is sent to an AI service.
@@ -56,7 +56,7 @@ If you enable write requests, your assistant can propose saving a chat summary a
 
 ## Run from source
 
-The web app and this source tree are at **0.19.5**. The Chrome Web Store release may follow later. Freeing up space in the web app after transfer requires 0.19.4 or later in both apps. See the [changelog](CHANGELOG.md).
+The web app and this source tree are at **0.19.6**. The Chrome Web Store release may follow later. Freeing up space in the web app after transfer requires 0.19.4 or later in both apps. See the [changelog](CHANGELOG.md).
 
 Use Node.js 22.18 or later. From the project root, run the following commands. Leave the connection settings blank for local saving and search.
 
@@ -80,4 +80,4 @@ Issues are public. Use fictional examples and omit personal data, authorization 
 
 <!-- /source-only -->
 
-[Privacy policy](docs/privacy.en.md) · [Maintenance and data migration](docs/continuity.md) · [MIT license](LICENSE.txt) · [Name, logo and assets](ASSETS.md)
+- **You can still read your cards if TrueFav goes offline.** Save [an offline HTML file](docs/continuity.md) to search notes and articles and view attached images in a browser. You can also extract a JSONL backup from the file.

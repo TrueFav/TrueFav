@@ -9,7 +9,7 @@ TrueFavは、SNSの投稿やWeb記事、クラウドのファイルへのリン�
 **[Web版を開く](https://truefav.github.io/)** · **[Chromeに追加](https://chromewebstore.google.com/detail/truefav/fccbmenenimjnpoimmbdpjmdbelmikeo?hl=ja&utm_source=github&utm_medium=referral&utm_campaign=chrome_extension)** · [3ステップで試す](https://truefav.github.io/index.html?demo=1&tour=1&lang=ja) · [TrueFavとは](https://truefav.github.io/about/) · [画面で見る使い方](https://truefav.github.io/guide/)
 
 - **カードやメモの内容を公式サーバーに保管しません。** 端末のブラウザに保存し、同期する場合はご自身のクラウドに直接送ります。
-- **TrueFavの配信終了後も、バックアップを読めます。** 事前に書き出した[JSONLファイル](docs/continuity.md)をテキストエディターで開くと、保存した文章やURLを確認できます。
+- **TrueFavの配信終了後も、保存した情報を読めます。** [閲覧用HTML](docs/continuity.md)を書き出しておけば、ブラウザでメモや記事を検索し、添付画像も見られます。復元用のJSONLも取り出せます。
 - **誰でも開発を引き継げます。** [MITライセンス](LICENSE.txt)で公開しているTrueFav独自のコードを改良し、再配布できます。
 
 窓際の席で静かに本を読める、あの喫茶店。名前を忘れても、「**窓際**」で探せます。デモでは架空のお店を保存して検索し、AIに好みを聞く例も見られます。サンプル24件は自分の一覧に残りません。回答は用意した例で、AIとの通信はありません。
@@ -56,7 +56,7 @@ TrueFav MCP（Model Context Protocol）を使うと、新しい会話でもAIが
 
 ## ソースから試す
 
-Web版と公開ソースは **0.19.5** です。ストアでの配信時期は審査状況によって異なります。引き継ぎ後にWeb版の容量を解放するには、両方で0.19.4以降が必要です。[変更履歴](CHANGELOG.md)
+Web版と公開ソースは **0.19.6** です。ストアでの配信時期は審査状況によって異なります。引き継ぎ後にWeb版の容量を解放するには、両方で0.19.4以降が必要です。[変更履歴](CHANGELOG.md)
 
 Node.js 22.18以上で、プロジェクトの直下から実行します。端末内での保存と検索は、接続設定を空欄のまま試せます。
 
@@ -80,4 +80,4 @@ npm run dev
 
 <!-- /source-only -->
 
-[プライバシー](docs/privacy.md) · [保守方針とデータ移行](docs/continuity.md) · [MITライセンス](LICENSE.txt) · [名称・ロゴと素材](ASSETS.md)
+- **TrueFavの配信終了後も、保存した情報を読めます。** [閲覧用HTML](docs/continuity.md)を書き出しておけば、ブラウザでメモや記事を検索し、添付画像も見られます。復元用のJSONLも取り出せます。

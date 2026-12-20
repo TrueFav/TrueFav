@@ -8,11 +8,11 @@ export const libraryShortcutTranslations: Readonly<Record<string, readonly [stri
     '請輸入關鍵字或選取篩選條件。',
   ],
   'Edit saved search': ['저장한 검색 조건 편집', '编辑已保存的搜索条件', '編輯已儲存的搜尋條件'],
-  'Saved searches and pins stay in this library on this device. They are not synced or transferred. Permission to use file search data is not saved.':
+  'Include searches and pins in backups or transfers by choice. They are excluded from sync and AI sharing. Permission to use file search data is not saved.':
     [
-      '검색 조건과 고정한 태그는 이 기기의 이 목록에만 저장됩니다. 동기화하거나 이전할 때는 포함되지 않습니다. 파일 검색 정보 사용 권한은 저장되지 않습니다.',
-      '搜索条件和置顶标签仅保存在此设备的当前列表中，不会同步或迁移。使用文件搜索信息的权限不会保存。',
-      '搜尋條件和置頂標籤只會儲存在這部裝置的目前清單中，不會同步或移轉。使用檔案搜尋資訊的權限不會儲存。',
+      '검색 조건과 고정 태그는 선택할 때만 백업과 이전에 포함됩니다. 동기화 및 AI 공유에서는 제외됩니다. 파일 검색 정보 사용 권한은 저장되지 않습니다.',
+      '仅在选中时将搜索条件和置顶标签纳入备份或迁移。不会用于同步或 AI 共享。不会保存使用文件搜索信息的权限。',
+      '只有勾選時才會將搜尋條件和置頂標籤納入備份或移轉。不會用於同步或 AI 分享。不會儲存使用檔案搜尋資訊的權限。',
     ],
   'Search name': ['검색 조건 이름', '搜索条件名称', '搜尋條件名稱'],
   'Search deleted': ['검색 조건을 삭제했습니다', '已删除搜索条件', '已刪除搜尋條件'],

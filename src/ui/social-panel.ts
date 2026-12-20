@@ -251,30 +251,53 @@ export function webSharing(panel: HTMLElement) {
     controls,
   );
   const steps = el('ol');
-  for (const step of [
+  const step = (label: string) => {
+    const item = el('li', '', label);
+    steps.append(item);
+    return item;
+  };
+  step(
     uiText(
-      '「ショートカット」で「TrueFavに保存」を作り、詳細の「共有シートに表示」をオンにします。受け取る種類にURLとテキストを選びます。',
-      'In Shortcuts, create “Save to TrueFav”. Turn on Show in Share Sheet in Details and accept URLs and text.',
+      '「ショートカット」の「＋」で「TrueFavに保存」を作ります。「詳細」で「共有シートに表示」をオンにします。',
+      'In Shortcuts, tap + and name it “Save to TrueFav”. In Details, turn on Show in Share Sheet.',
     ),
+  );
+  step(
+    uiText(
+      '先頭の「すべて」をタップし、URLとテキストだけを選びます。入力がない場合は「停止して応答」を選びます。',
+      'Tap Any at the top and select only URLs and Text. For no input, choose Stop and Respond.',
+    ),
+  );
+  step(
     uiText(
       '「URLエンコード」で「ショートカットの入力」全体を1回だけ変換します。',
       'Use URL Encode once on the entire Shortcut Input.',
     ),
+  );
+  const textStep = step(
     uiText(
-      '「テキスト」に設定用URLを貼り、空白や改行を入れずに「URLエンコード」の結果を変数として追加します。',
-      'Paste the setup URL into Text. Insert the URL Encode result as a variable right after it, with no spaces or line breaks.',
+      '「テキスト」に設定用URLを貼ります。最後の「=」の直後で「変数を選択」を押し、「URLエンコード」の下の青い変数を選びます。空白や改行は不要です。',
+      'Paste the setup URL into Text. Just after the last =, tap Select Variable and choose the blue result below URL Encode. Leave no spaces or line breaks.',
     ),
+  );
+  const example = el('div', 'shortcut-example');
+  example.setAttribute('aria-hidden', 'true');
+  example.append(
+    el('code', '', '…#share=&text='),
+    el('span', '', uiText('URLエンコードの結果', 'URL Encode result')),
+  );
+  textStep.append(example);
+  step(
     uiText(
       '「URLを開く」にそのテキストを渡します。以降は共有メニューの「TrueFavに保存」から開けます。',
       'Pass the text to Open URLs. Next time, choose Save to TrueFav from the share sheet.',
     ),
-  ])
-    steps.append(el('li', '', step));
+  );
 
   const test = el('div', 'shortcut-test');
   const manual = uiText(
-    'ブラウザで開いたページの共有メニューから「TrueFavに保存」を選び、URLが表示されたらキャンセルしてください。',
-    'In your browser, share a page to Save to TrueFav. Check that the URL appears, then cancel.',
+    'ブラウザで開いたページの共有メニューから試せます。公開の使い方ガイドで「TrueFavに保存」を選び、URLが表示されたらキャンセルしてください。',
+    'Open the public guide in your browser and share it to Save to TrueFav. Check that the URL appears, then cancel.',
   );
   if (appleMobile && !isDemo && typeof navigator.share === 'function') {
     // 開いている画面のURLやカードではなく、公開の使い方ガイドだけを本人の操作で渡す。
@@ -282,27 +305,31 @@ export function webSharing(panel: HTMLElement) {
       'p',
       '',
       uiText(
-        '使い方ガイドのURLで試せます。共有先で「TrueFavに保存」を選び、URLが表示されたらキャンセルしてください。',
-        'Try sharing the guide URL to Save to TrueFav. Check that the URL appears, then cancel.',
+        '共有先で「TrueFavに保存」を選びます。使い方ガイドのURLと、文章付きの場合は「A+B & #1」が表示されたら、保存せずキャンセルしてください。',
+        'Choose Save to TrueFav. Check for the guide URL and, in the text test, “A+B & #1”. Tap Cancel to finish without saving.',
       ),
     );
     hint.setAttribute('role', 'status');
-    const share = button(
-      uiText('共有メニューで試す', 'Test in Share Sheet'),
-      'button secondary small',
-      async () => {
-        try {
-          await navigator.share({
-            url: new URL(helpPath('guide') + '#mobile', 'https://truefav.github.io/').href,
-          });
-        } catch (error) {
-          if (error instanceof DOMException && error.name === 'AbortError') return;
-          hint.textContent = manual;
-          share.remove();
-        }
-      },
+    const actions = el('div', 'shortcut-actions');
+    const url = new URL(helpPath('guide') + '#mobile', 'https://truefav.github.io/').href;
+    async function tryShare(data: ShareData) {
+      try {
+        await navigator.share(data);
+      } catch (error) {
+        if (error instanceof DOMException && error.name === 'AbortError') return;
+        hint.textContent = manual;
+        actions.remove();
+      }
+    }
+    actions.append(
+      button(uiText('共有メニューで試す', 'Test in Share Sheet'), 'button secondary small', () =>
+        tryShare({ url }),
+      ),
+      button(uiText('文章付きで試す', 'Test with text'), 'button secondary small', () =>
+        tryShare({ text: 'A+B & #1\n' + url }),
+      ),
     );
-    test.append(hint, share);
+    test.append(hint, actions);
   } else test.append(el('p', '', manual));
 
   manualSetup.append(steps);

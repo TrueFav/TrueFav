@@ -9,7 +9,7 @@ TrueFav에 SNS 게시물, 웹 문서, 클라우드 파일 링크와 내 메모�
 **[웹 앱 열기](https://truefav.github.io/)** · **[Chrome에 추가](https://chromewebstore.google.com/detail/truefav/fccbmenenimjnpoimmbdpjmdbelmikeo?hl=ko&utm_source=github&utm_medium=referral&utm_campaign=chrome_extension)** · [3단계로 체험하기](https://truefav.github.io/index.html?demo=1&tour=1&lang=ko) · [TrueFav 소개](https://truefav.github.io/about/ko/) · [사용 방법](https://truefav.github.io/guide/ko/)
 
 - **TrueFav 공식 서버는 카드와 메모의 내용을 보관하지 않습니다.** 기기의 브라우저에 저장하며, 동기화를 켜면 브라우저에서 내 클라우드로 직접 보냅니다.
-- **공식 서비스가 종료돼도 백업을 읽을 수 있습니다.** 미리 내보낸 [JSONL 백업 파일](docs/continuity.md)을 텍스트 편집기로 열면 저장한 글과 URL을 확인할 수 있습니다.
+- **공식 서비스가 종료돼도 저장한 내용을 읽을 수 있습니다.** [오프라인 열람용 HTML](docs/continuity.md)을 미리 저장하면 브라우저에서 메모와 기사를 검색하고 첨부 이미지를 볼 수 있습니다. 복원용 JSONL도 추출할 수 있습니다.
 - **누구나 개발을 이어갈 수 있습니다.** TrueFav가 직접 작성한 코드는 [MIT 라이선스](LICENSE.txt)로 공개되어 있어 수정하고 재배포할 수 있습니다.
 
 창가에서 조용히 책을 읽을 수 있던 그 카페, 이름이 뭐였더라? 데모에서 가상의 카페를 저장한 뒤 ‘**창가**’로 검색해 보세요. 모아 둔 카페에서 AI가 어떤 취향을 읽어 내는지도 예시로 볼 수 있습니다. 예시 카드 24장은 내 라이브러리에 남지 않습니다. 답변은 미리 작성해 두었으며 AI에 데이터를 보내지 않습니다.
@@ -56,7 +56,7 @@ TrueFav MCP(Model Context Protocol)를 연결하면 새 대화에서도 AI가 �
 
 ## 소스에서 실행하기
 
-웹 앱과 공개 소스의 버전은 **0.19.5**입니다. 스토어 배포 시점은 심사 상황에 따라 다릅니다. 이전 후 웹 앱에서 저장 공간을 확보하려면 양쪽 모두 0.19.4 이상이어야 합니다. [변경 기록](CHANGELOG.md)
+웹 앱과 공개 소스의 버전은 **0.19.6**입니다. 스토어 배포 시점은 심사 상황에 따라 다릅니다. 이전 후 웹 앱에서 저장 공간을 확보하려면 양쪽 모두 0.19.4 이상이어야 합니다. [변경 기록](CHANGELOG.md)
 
 Node.js 22.18 이상을 사용해 프로젝트 최상위 폴더에서 다음 명령을 실행하세요. 이 기기에서 저장하고 검색할 때는 연결 설정을 비워 두어도 됩니다.
 
@@ -80,4 +80,4 @@ npm run dev
 
 <!-- /source-only -->
 
-[개인정보 처리방침](docs/privacy.ko.md) · [유지보수와 데이터 이전](docs/continuity.md) · [MIT 라이선스](LICENSE.txt) · [명칭, 로고 및 자료 이용 조건](ASSETS.md)
+- **공식 서비스가 종료돼도 저장한 내용을 읽을 수 있습니다.** [오프라인 열람용 HTML](docs/continuity.md)을 미리 저장하면 브라우저에서 메모와 기사를 검색하고 첨부 이미지를 볼 수 있습니다. 복원용 JSONL도 추출할 수 있습니다.

@@ -811,6 +811,7 @@ function renderStatus() {
   };
 
   panelUpdates.sync?.();
+  panelUpdates.protection?.();
 }
 
 function renderFilters() {
@@ -1129,7 +1130,7 @@ function renderSelection() {
       }),
       el('strong', '', uiText('{0}件を選択中', '{0} selected', selected.size)),
       button(
-        uiText('タグを付ける', 'Add tags'),
+        uiText('タグを編集', 'Edit tags'),
         'button primary small',
         () => openTags([...selected], true),
         'tag',

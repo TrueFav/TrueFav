@@ -1,0 +1,138 @@
+/* 一括編集では対象件数と確定ボタンを残して、タグとプレビューだけをスクロールする。 */
+.batch-tag-dialog[open] {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.batch-tag-dialog .dialog-body {
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.batch-tag-dialog fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.batch-tag-dialog .field-label {
+  color: var(--ink);
+  font-weight: 600;
+}
+.batch-tag-dialog legend.field-label,
+.batch-tag-dialog .tag-fields:first-child .field-label:first-child {
+  margin-top: 0;
+}
+.batch-tag-dialog .edit-tags:empty {
+  display: none;
+}
+.batch-tag-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-height: 145px;
+  overflow: auto;
+  padding: 3px;
+}
+.batch-tag-list label {
+  display: flex;
+  align-items: center;
+  max-width: 100%;
+  gap: 7px;
+  cursor: pointer;
+  color: #73583e;
+  background: #fff;
+  border: 1px solid #e5d9c9;
+  border-radius: 8px;
+  min-height: 36px;
+  padding: 5px 10px;
+  overflow-wrap: anywhere;
+}
+.batch-tag-list label:has(:checked) {
+  border-color: #b15b42;
+  background: #fff1ec;
+  color: #8c3a29;
+}
+.batch-tag-list input {
+  accent-color: #a14630;
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+.batch-tag-list small {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.batch-tag-details {
+  margin-top: 18px;
+  border-top: 1px solid var(--line);
+  color: #685543;
+}
+.batch-tag-details summary {
+  padding-top: 14px;
+  cursor: pointer;
+  font-weight: 600;
+}
+.batch-tag-details ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.batch-tag-details li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  padding: 11px 0;
+  overflow-wrap: anywhere;
+}
+.batch-tag-details li + li {
+  border-top: 1px solid var(--line);
+}
+.batch-tag-details li span:first-child {
+  flex-basis: 100%;
+  font-weight: 500;
+}
+.batch-tag-minus,
+.batch-tag-limit,
+.batch-tag-status.invalid {
+  color: #923c2e;
+}
+.batch-tag-plus {
+  color: #3d6c43;
+}
+.batch-tag-dialog .dialog-footer {
+  flex-wrap: wrap;
+}
+.batch-tag-status {
+  flex: 1 0 100%;
+  font-size: 13px;
+  color: #69513a;
+  overflow-wrap: anywhere;
+}
+.batch-tag-dialog .tag-pill {
+  min-height: 32px;
+}
+@media (max-width: 600px) {
+  .batch-tag-list label,
+  .batch-tag-dialog .tag-pill,
+  .batch-tag-dialog .editable-tag {
+    min-height: 40px;
+  }
+  .batch-tag-dialog .dialog-heading,
+  .batch-tag-dialog .dialog-body,
+  .batch-tag-dialog .dialog-footer {
+    padding: 14px;
+  }
+  .batch-tag-dialog .dialog-footer .button {
+    white-space: normal;
+    padding: 8px 11px;
+  }
+  .batch-tag-dialog .text-input {
+    font-size: 16px;
+  }
+}
+@media (max-height: 510px) {
+  .batch-tag-dialog[open] {
+    display: block;
+    overflow: auto;
+  }
+}

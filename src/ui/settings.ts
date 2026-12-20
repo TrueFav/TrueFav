@@ -8,6 +8,7 @@ import { recoveryControls } from './backup-panel';
 import { issuePreview } from './diagnostics';
 import { storageHealth } from './storage-health';
 import { storageSizePanel } from './storage-size';
+import { protectionPanel } from './protection';
 import { action, clearPanelUpdates, dialog, toast } from './dialogs';
 import { button, el, sampleLink } from './elements';
 import { isDemo, library, sampleBodies, web, type LibraryView } from './library-state';
@@ -401,7 +402,11 @@ export function showSettings(view: LibraryView, tab: SettingsTab, suggested?: Cl
   }
 
   function showData() {
-    if (!isDemo) panel.append(storageSizePanel());
+    if (!isDemo)
+      panel.append(
+        protectionPanel(() => select(options.findIndex(([id]) => id === 'storage'))),
+        storageSizePanel(),
+      );
     // 取得や検索を外しても、保存済みの本文は確認・削除できる。
     if (articles.search || articles.capture || library.indexes.size) showSavedArticles();
     if (!isDemo) recoveryControls(panel, view, automations.backups);

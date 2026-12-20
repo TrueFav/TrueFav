@@ -1,6 +1,9 @@
 import { launcherTranslations } from './launcher-translations';
 import { libraryShortcutTranslations } from './library-shortcut-translations';
+import { offlineViewerTranslations } from './offline-viewer-translations';
+import { protectionTranslations } from './protection-translations';
 import { phixivTranslations } from './phixiv-translations';
+import { batchTagTranslations } from './batch-tag-translations';
 import { releaseTranslations } from './release-translations';
 import { socialStartTranslations } from './social-start-translations';
 import { socialDiagnosticsTranslations } from './social-diagnostics-translations';
@@ -12,6 +15,8 @@ import { welcomeTranslations } from './welcome-translations';
 export const translations: Readonly<Record<string, readonly [string, string, string]>> = {
   ...launcherTranslations,
   ...libraryShortcutTranslations,
+  ...offlineViewerTranslations,
+  ...protectionTranslations,
   'Show saved items by {0}': [
     '{0}의 저장된 게시물 보기',
     '查看已保存的“{0}”的作品',
@@ -21,6 +26,7 @@ export const translations: Readonly<Record<string, readonly [string, string, str
   'Clear untagged filter': ['태그 없음 필터 해제', '取消无标签筛选', '清除未加標籤篩選'],
   'Saved items by {0}': ['{0}의 저장된 게시물', '已保存的“{0}”的作品', '已收藏的「{0}」作品'],
   ...phixivTranslations,
+  ...batchTagTranslations,
   ...releaseTranslations,
   ...socialStartTranslations,
   ...socialDiagnosticsTranslations,
@@ -2035,12 +2041,6 @@ export const translations: Readonly<Record<string, readonly [string, string, str
   'Already saved.': ['이미 저장되었습니다.', '已保存过。', '已儲存過。'],
   'Bookmark updated': ['북마크 업데이트됨', '书签已更新', '書籤已更新'],
   'Bookmark saved': ['북마크 저장됨', '书签已保存', '書籤已儲存'],
-  'Tag {0} selected': ['태그 {0} 선택됨', '已选择标签 {0}', '已選擇標籤 {0}'],
-  'Keep existing tags and add new ones to the selection.': [
-    '기존 태그를 유지하고 선택한 항목에 새 태그를 추가합니다.',
-    '保留原有标签，并为所选项目添加新标签。',
-    '保留原有標籤，并為所選項目新增新標籤。',
-  ],
   'Use tags to find this again.': [
     '태그를 달면 나중에 찾기 쉽습니다.',
     '添加标签方便以后查找。',
@@ -2192,17 +2192,20 @@ export const translations: Readonly<Record<string, readonly [string, string, str
     '同一条快捷指令可保存单个链接，也可保存含一个链接的文字。请先复制设置网址。',
     '同一個捷徑可儲存單一連結，也可儲存含一個連結的文字。請先複製設定網址。',
   ],
-  'In your browser, share a page to Save to TrueFav. Check that the URL appears, then cancel.': [
-    '브라우저에서 페이지를 열고 공유 메뉴에서 ‘TrueFav에 저장’을 선택하세요. URL이 표시되면 취소하세요.',
-    '在浏览器的共享菜单中选择「保存到 TrueFav」。确认网址已显示后点「取消」。',
-    '在瀏覽器的分享選單中選擇「儲存到 TrueFav」。確認網址已顯示後點「取消」。',
-  ],
-  'Try sharing the guide URL to Save to TrueFav. Check that the URL appears, then cancel.': [
-    '사용 안내 페이지의 URL로 테스트할 수 있습니다. 공유 메뉴에서 ‘TrueFav에 저장’을 선택하고 URL이 표시되면 취소하세요.',
-    '可用使用指南的网址测试。在共享菜单中选择「保存到 TrueFav」，确认网址已显示后点「取消」。',
-    '可用使用指南的網址測試。在分享選單中選擇「儲存到 TrueFav」，確認網址已顯示後點「取消」。',
-  ],
+  'Open the public guide in your browser and share it to Save to TrueFav. Check that the URL appears, then cancel.':
+    [
+      '브라우저에서 공개 사용 안내를 열고 공유 메뉴에서 ‘TrueFav에 저장’을 선택하세요. URL이 표시되면 취소하세요.',
+      '用浏览器打开公开的使用指南，在共享菜单中选择「保存到 TrueFav」。确认网址已显示后点「取消」。',
+      '用瀏覽器開啟公開的使用指南，在分享選單中選擇「儲存到 TrueFav」。確認網址已顯示後點「取消」。',
+    ],
+  'Choose Save to TrueFav. Check for the guide URL and, in the text test, “A+B & #1”. Tap Cancel to finish without saving.':
+    [
+      '공유 메뉴에서 ‘TrueFav에 저장’을 선택하세요. 사용 안내 URL과 텍스트 테스트의 경우 ‘A+B & #1’도 보이는지 확인한 다음 저장하지 말고 취소하세요.',
+      '选择「保存到 TrueFav」。确认使用指南的网址已显示。测试包含文字时，还应看到「A+B & #1」。点「取消」即可结束，不会保存。',
+      '選擇「儲存到 TrueFav」。確認使用指南的網址已顯示。測試包含文字時，還應看到「A+B & #1」。點「取消」即可結束，不會儲存。',
+    ],
   'Test in Share Sheet': ['공유 시트에서 테스트', '在共享表单中测试', '在分享選單中測試'],
+  'Test with text': ['텍스트와 함께 테스트', '测试带文字的链接', '測試含文字的連結'],
   'Author, images, date and more': ['작성자, 이미지, 날짜 등', '作者、图片、日期等', '作者、圖片、日期等'],
   'Kept your text and pasted only the URL.': [
     '입력한 글은 그대로 두고 URL만 붙여넣었습니다.',
@@ -2226,23 +2229,28 @@ export const translations: Readonly<Record<string, readonly [string, string, str
     '從 Chrome 選單安裝 TrueFav 并打開一次。在其他應用程式中點「分享」，選擇 TrueFav。',
   ],
   'Install TrueFav': ['TrueFav 설치', '安装 TrueFav', '安裝 TrueFav'],
-  'In Shortcuts, create “Save to TrueFav”. Turn on Show in Share Sheet in Details and accept URLs and text.':
-    [
-      '단축어에서 ‘TrueFav에 저장’을 만들고 세부사항에서 공유 시트 보기를 켠 다음 URL과 텍스트를 받으세요.',
-      '在「快捷指令」中创建「保存到 TrueFav」。在详细信息中开启「在共享表单中显示」，并接收网址和文本。',
-      '在「捷徑」中建立「儲存到 TrueFav」。在詳細資訊中開啟「在共享表單中顯示」，并接收網址和文本。',
-    ],
+  'In Shortcuts, tap + and name it “Save to TrueFav”. In Details, turn on Show in Share Sheet.': [
+    '단축어에서 +를 탭하고 이름을 ‘TrueFav에 저장’으로 지정하세요. 세부사항에서 ‘공유 시트에서 보기’를 켜세요.',
+    '在「快捷指令」中轻点「+」，命名为「保存到 TrueFav」。在详细信息中开启「在共享表单中显示」。',
+    '在「捷徑」中點一下「+」，命名為「儲存到 TrueFav」。在詳細資訊中開啟「在分享表單中顯示」。',
+  ],
+  'Tap Any at the top and select only URLs and Text. For no input, choose Stop and Respond.': [
+    '맨 위의 ‘모두’를 탭하여 URL과 텍스트만 선택하세요. 입력이 없을 때는 ‘중단 및 응답하기’를 선택하세요.',
+    '轻点顶部的「任何」，仅选择网址和文本。没有输入时，选择「停止并回应」。',
+    '點一下頂端的「任何」，只選取網址和文字。沒有輸入時，選擇「停止並回應」。',
+  ],
   'Use URL Encode once on the entire Shortcut Input.': [
     '‘URL 인코딩’으로 ‘단축어 입력’ 전체를 한 번만 변환하세요.',
     '用「URL 编码」对整个「快捷指令输入」编码一次。',
     '用「URL 編碼」將整個「捷徑輸入」編碼一次。',
   ],
-  'Paste the setup URL into Text. Insert the URL Encode result as a variable right after it, with no spaces or line breaks.':
+  'Paste the setup URL into Text. Just after the last =, tap Select Variable and choose the blue result below URL Encode. Leave no spaces or line breaks.':
     [
-      '‘텍스트’에 설정용 URL을 붙여넣고, 바로 뒤에 공백이나 줄바꿈 없이 ‘URL 인코딩’ 결과를 변수로 추가하세요.',
-      '把设置网址粘贴到「文本」，紧接着插入「URL 编码」的结果变量，之间不留空格或换行。',
-      '將設定網址貼到「文字」，緊接著插入「URL 編碼」的結果變數，兩者之間不要加空格或換行。',
+      '‘텍스트’에 설정용 URL을 붙여넣으세요. 마지막 = 바로 뒤에서 ‘변수 선택’을 탭하고 ‘URL 인코딩’ 아래의 파란색 결과를 선택하세요. 공백이나 줄바꿈은 넣지 마세요.',
+      '把设置网址粘贴到「文本」。在最后一个 = 后点「选择变量」，选择「URL 编码」下方的蓝色结果。不要插入空格或换行。',
+      '將設定網址貼到「文字」。在最後一個 = 後點「選取變數」，選擇「URL 編碼」下方的藍色結果。不要插入空格或換行。',
     ],
+  'URL Encode result': ['URL 인코딩 결과', 'URL 编码结果', 'URL 編碼結果'],
   'Pass the text to Open URLs. Next time, choose Save to TrueFav from the share sheet.': [
     '텍스트를 ‘URL 열기’로 전달하세요. 다음부터 공유 메뉴에서 ‘TrueFav에 저장’을 선택하세요.',
     '把文本传给「打开 URL」。以后从分享菜单选择「保存到 TrueFav」即可。',

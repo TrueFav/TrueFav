@@ -36,7 +36,7 @@ async function setup(t: TestContext) {
     const panel = document.createElement('div');
     document.body.replaceChildren(panel);
     backupControls(panel, view);
-    const input = panel.querySelector('input')!;
+    const input = panel.querySelector<HTMLInputElement>('.upload-area input')!;
     const backup = panel.querySelector<HTMLButtonElement>('.button.primary')!;
     const read = panel.querySelector('#transfer-import-status')!;
     const write = panel.querySelector('.backup-result')!;
@@ -70,7 +70,7 @@ test('保存先の選択中は取り込みと全形式の書き出しを止め�
   Object.assign(window, { showSaveFilePicker: pick });
   const first = open();
   first.backup.click();
-  assert.equal(first.controls.length, 4);
+  assert.equal(first.controls.length, 6);
   assert.ok(first.controls.every((node) => node.disabled));
 
   const next = open();
@@ -87,6 +87,34 @@ test('保存先の選択中は取り込みと全形式の書き出しを止め�
   assert.ok(next.controls.every((node) => !node.disabled));
   assert.equal(next.backup.hasAttribute('aria-busy'), false);
   assert.equal(next.write.textContent, 'キャンセルしました。');
+});
+
+test('閲覧用HTMLの保存中も同じ排他制御を使い、書き込みに失敗したらファイルを確定しない', async (t) => {
+  const { window, open, finish } = await setup(t);
+  const close = t.mock.fn(async () => {});
+  const abort = t.mock.fn(async () => {});
+  const write = t.mock.fn(async () => {
+    throw new DOMException('private path', 'QuotaExceededError');
+  });
+  const picker = t.mock.fn(async (_settings: { suggestedName: string }) => ({
+    createWritable: async () => ({ write, close, abort }),
+  }));
+  Object.assign(window, { showSaveFilePicker: picker });
+  const first = open();
+  first.controls.find((btn) => btn.textContent?.includes('オフライン閲覧用HTMLを保存'))!.click();
+  const next = open();
+  assert.ok(next.controls.every((item) => item.disabled));
+  assert.equal(
+    next.controls.find((btn) => btn.getAttribute('aria-busy'))?.textContent,
+    'オフライン閲覧用HTMLを保存',
+  );
+  await finish();
+  assert.match(picker.mock.calls[0].arguments[0].suggestedName, /^truefav-\d{4}-\d{2}-\d{2}\.html$/);
+  assert.equal(abort.mock.callCount(), 1);
+  assert.equal(close.mock.callCount(), 0);
+  assert.equal(next.write.getAttribute('data-state'), 'error');
+  assert.doesNotMatch(next.write.textContent!, /private path/);
+  assert.ok(next.controls.every((item) => !item.disabled));
 });
 
 test('保存先を選んだ後の書き込み中断はキャンセルとして扱わず、再試行を案内する', async (t) => {

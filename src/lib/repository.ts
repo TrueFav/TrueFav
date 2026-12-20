@@ -20,6 +20,7 @@ import { prepareArticle, type ArticleBody, type ArticleIndex, type PreparedArtic
 import type { ArticleText } from './article';
 import { DEFAULT_SETTINGS } from './types';
 import { isManualOnlyUrl, withDomainTag } from './domain-tags';
+import { checkedBatchTags, type TagChange } from './batch-tags';
 import { isFileService } from './file-links';
 import { normalizePageImage } from './page-image';
 import {
@@ -391,6 +392,12 @@ export async function countPending(): Promise<number> {
   return request(tx.objectStore('pending').count());
 }
 
+// バックアップ状況ではゴミ箱を除き、現在の一覧にあるIDだけを照合する。画像は読み直さない。
+export async function pendingIds() {
+  const store = (await db()).transaction('pending').objectStore('pending');
+  return new Set(await request(store.getAllKeys()));
+}
+
 export async function listPending(): Promise<Favorite[]> {
   const d = await db(),
     tx = d.transaction(['pending', 'posts']);
@@ -493,6 +500,7 @@ async function validatedRecord(input: Favorite): Promise<Favorite> {
 const indexPrefix = 'article-index:';
 const bodyPrefix = 'article-body:';
 const versionPrefix = 'article-version:';
+const articleChangeKey = 'truefav:article-change';
 const prefixRange = (prefix: string) => IDBKeyRange.bound(prefix, prefix + '\uffff');
 
 export interface ArticleVersion {
@@ -514,6 +522,19 @@ function putBody(local: IDBObjectStore, item: PreparedArticle) {
   local.put(item.body, bodyPrefix + item.index.id);
 }
 
+// 本文だけの変更はカードの送信待ちに入らない。別タブからの変更も見つけられるよう
+// 一括削除・復元を含め、本文を変更したトランザクションごとに一度だけ印を更新する。
+const articleChanges = new WeakSet<IDBTransaction>();
+function noteArticleChange(tx: IDBTransaction) {
+  if (articleChanges.has(tx)) return;
+  tx.objectStore('meta').put(crypto.randomUUID(), articleChangeKey);
+  articleChanges.add(tx);
+}
+
+export function articleChangeStamp() {
+  return getMeta<string>(articleChangeKey);
+}
+
 async function changeArticle(tx: IDBTransaction, id: string, item?: PreparedArticle, deletedAt?: string) {
   const local = tx.objectStore('meta');
   const previous: ArticleVersion | undefined = await request(local.get(versionPrefix + id));
@@ -528,6 +549,7 @@ async function changeArticle(tx: IDBTransaction, id: string, item?: PreparedArti
   // 未送信のまま何度編集しても、比較の基準は最後に同期した版のままにする。
   const base = previous?.confirmed ?? previous?.base;
   local.put({ id, updatedAt, digest, base } satisfies ArticleVersion, versionPrefix + id);
+  noteArticleChange(tx);
   return updatedAt;
 }
 
@@ -659,6 +681,7 @@ export async function restoreBatch(entries: RestoreEntry[]) {
           { id, updatedAt, digest: item?.digest ?? null } satisfies ArticleVersion,
           versionPrefix + id,
         );
+        noteArticleChange(tx);
       } else if (old) skipped++;
     }
   });
@@ -1523,20 +1546,35 @@ export async function updateTags(
   tags: string[],
   mode: 'replace' | 'add' = 'replace',
 ): Promise<void> {
-  const targets = new Set(ids);
+  const clean = normalizeTags(tags);
+  return writeTags(new Set(ids), (item) => {
+    if (!item || item.deletedAt || item.trashedAt) return;
+    return mode === 'add' ? normalizeTags([...item.tags, ...clean]) : clean;
+  });
+}
+
+export async function applyBatchTags(changes: ReadonlyMap<string, TagChange>) {
+  if (!changes.size) return;
+  // 表示した対象だけを書き込み、確認後に1件でも変更されていたら全件をロールバックする。
+  return writeTags(new Set(changes.keys()), (item, id) => checkedBatchTags(item, changes.get(id)!));
+}
+
+async function writeTags(
+  targets: Set<string>,
+  next: (item: Favorite | undefined, id: string) => string[] | undefined,
+) {
   const edits = new Map<string, { previous: string; item: Favorite }>();
-  const clean = normalizeTags(tags),
-    d = await db(),
-    tx = d.transaction(['posts', 'pending'], 'readwrite');
+  const tx = (await db()).transaction(['posts', 'pending'], 'readwrite');
 
   await commitWrites(tx, async () => {
     const store = tx.objectStore('posts');
     for (const id of targets) {
       const item: Favorite | undefined = await request(store.get(id));
-      if (!item || item.deletedAt || item.trashedAt) continue;
+      const tags = next(item, id);
+      if (!item || !tags) continue;
       const previous = item.updatedAt;
       const before = memoBase(item);
-      item.tags = mode === 'add' ? normalizeTags([...item.tags, ...clean]) : clean;
+      item.tags = tags;
       item.updatedAt = nextDate(previous);
       await saveLocalChange(tx, item, before);
       edits.set(id, { previous, item: libraryRow(item) });
@@ -1911,6 +1949,38 @@ async function mergePendingMemo(
   return true;
 }
 
+// 受信済みの一覧と同じカードに毎回1件ずつ書き込み用トランザクションを開かない。
+// 端末内のカードと同期待ちのIDを同じ時点で読み、時刻だけでなく内容まで照合する。
+// 編集・削除の保留中はメモの競合や期限切れの処理があるので、必ず mergeRemote に渡す。
+export async function unchangedRemoteIds(remote: ReadonlyMap<string, Favorite>) {
+  const same = new Set<string>();
+  if (remote.size < 128) return same;
+  const tx = (await db()).transaction(['posts', 'pending']);
+  const posts = tx.objectStore('posts');
+  const total = await request(posts.count());
+  if (!total || total > remote.size * 2) return same;
+  const pending = new Set(await request(tx.objectStore('pending').getAllKeys()));
+  if (pending.size >= total) return same;
+
+  await scanRecords(posts, (local) => {
+    if (pending.has(local.id)) return;
+    const received = remote.get(local.id);
+    if (received && JSON.stringify(received) === JSON.stringify(local)) same.add(local.id);
+  });
+
+  // 一致する場合もURLとIDの検査は省かない。画像を含むカードの複製を全件保持しない。
+  let batch: Promise<Favorite>[] = [];
+  for (const id of same) {
+    batch.push(validatedRecord(remote.get(id)!));
+    if (batch.length === 32) {
+      await Promise.all(batch);
+      batch = [];
+    }
+  }
+  await Promise.all(batch);
+  return same;
+}
+
 export async function mergeRemote(input: Favorite, options: MergeOptions = {}): Promise<boolean> {
   const remote = await validatedRecord(input);
   const tx = (await db()).transaction(['posts', 'pending', 'meta'], 'readwrite');
@@ -2035,12 +2105,14 @@ export const LAST_SYNC_KEY = 'truefav:last-sync';
 export async function commitSyncResult(
   completedAt: string,
   conflicts: ReadonlyMap<string, PendingMemoConflict>,
+  articleStamp: string | undefined,
 ): Promise<boolean> {
   const tx = (await db()).transaction(['pending', 'meta'], 'readwrite');
   const pending = tx.objectStore('pending');
   let ready = false;
   await commitWrites(tx, async () => {
     if ((await request(pending.count())) !== conflicts.size) return;
+    if ((await request(tx.objectStore('meta').get(articleChangeKey))) !== articleStamp) return;
     if (conflicts.size) {
       // 表示予定の競合だけが残る場合は再送せず、前回の完了日時を維持する。
       const edits = await request<PendingChange[]>(pending.getAll());

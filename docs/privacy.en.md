@@ -1,6 +1,6 @@
 # TrueFav Privacy Policy
 
-This policy covers the web app, browser extensions and development builds of TrueFav 0.19.5, 0.19.4, 0.19.3, 0.19.2, 0.19.1 and 0.19.0, the Chrome extensions for TrueFav 0.18.5, 0.18.4 and 0.18.3, the browser extensions for TrueFav 0.18.2, the live web app and PWA, the standalone demo and TrueFav MCP. Created 2026-12-15. Updated 2026-12-20.
+This policy covers the web app, browser extensions and development builds of TrueFav 0.19.6, 0.19.5, 0.19.4, 0.19.3, 0.19.2, 0.19.1 and 0.19.0, the Chrome extensions for TrueFav 0.18.5, 0.18.4 and 0.18.3, the browser extensions for TrueFav 0.18.2, the live web app and PWA, the standalone demo and TrueFav MCP. Created 2026-12-15. Updated 2026-12-20.
 
 **When you save items normally or search your library, TrueFav does not send the contents of your cards or notes, or your search terms, to the developer.** Your browser stores your cards and the article text used for search. Cloud sync, automatic backups, AI sharing, automatic MCP file updates and weekly link checks are off by default.
 
@@ -13,14 +13,16 @@ This policy covers the web app, browser extensions and development builds of Tru
 - **Saving, organizing and searching.** To display, find, link and edit cards, TrueFav uses page URLs and titles, posts or selected text, descriptions, authors’ names and identifiers, profile image and media URLs, links, the action that triggered a save, save and publication dates, tags, notes, manually attached images and their sharing settings, among other details. A saved URL may include search terms or a string that grants access to an unlisted resource.
 - **Full-text article search.** When you save a supported article, the extension captures up to 50,000 characters of the text displayed on the page. This is on by default and may include information visible after sign-in. Turning it off in General (called “How to use” in earlier versions) stops new captures and updates on subsequent visits. Previously captured text remains available for search and sync.
 - **Device settings.** To provide the features you use, TrueFav keeps your language and card layout, permitted sites and save actions, link check results, automatic backup history and access information for files or folders you choose. It uses browser storage such as IndexedDB, extension storage and Web Storage. The extension and web app have separate storage.
+- **Saved searches and pins.** Each library stores search names, terms, filters and pinned tags in your browser. Regular sync, AI sharing exports, JSON and CSV exclude these preferences. Tags on cards do sync. Adding or removing a sharing tag, including in a batch edit, can change which cards AI can access.
+- **Data protection.** From 0.19.6, the browser records the type and time of the last confirmed external backup, along with the card IDs, update times and article text hashes it included. These records help check whether your latest data was written outside the browser. They exclude card contents and file paths. For ordinary downloads, only the start time is recorded. TrueFav cannot verify completion or detect if you later move or delete a file.
 
 ### Suggested page images
 
-In web versions 0.18.2, 0.18.5, 0.19.0, 0.19.1, 0.19.2, 0.19.3, 0.19.4 and 0.19.5, your browser contacts the destination directly when you paste a public HTTPS page URL on its own or select the option to look for a page image, even before you save. It sends no cookies or referrer when looking for image URLs near the beginning of the page. Automatic lookup is on by default. Turn off image lookup on URL paste before pasting to disable it in this browser.
+In web versions 0.18.2, 0.18.5, 0.19.0, 0.19.1, 0.19.2, 0.19.3, 0.19.4, 0.19.5 and 0.19.6, your browser contacts the destination directly when you paste a public HTTPS page URL on its own or select the option to look for a page image, even before you save. It sends no cookies or referrer when looking for image URLs near the beginning of the page. Automatic lookup is on by default. Turn off image lookup on URL paste before pasting to disable it in this browser.
 
-In web versions 0.18.5, 0.19.0, 0.19.1, 0.19.2, 0.19.3, 0.19.4 and 0.19.5, TrueFav can extract a single link locally from text you paste into the URL field. Extracting a link from text does not trigger automatic image lookup. Review the content and remove any text you do not want to keep before saving.
+In web versions 0.18.5, 0.19.0, 0.19.1, 0.19.2, 0.19.3, 0.19.4, 0.19.5 and 0.19.6, TrueFav can extract a single link locally from text you paste into the URL field. Extracting a link from text does not trigger automatic image lookup. Review the content and remove any text you do not want to keep before saving.
 
-In Chrome extension versions 0.18.4, 0.18.5, 0.19.0, 0.19.1, 0.19.2, 0.19.3, 0.19.4 and 0.19.5, saving a page via the context menu or a keyboard shortcut reads image URLs from the open page’s metadata. The extension does not fetch the page again to look for images. Chrome extension 0.18.3 does not include this feature.
+In Chrome extension versions 0.18.4, 0.18.5, 0.19.0, 0.19.1, 0.19.2, 0.19.3, 0.19.4, 0.19.5 and 0.19.6, saving a page via the context menu or a keyboard shortcut reads image URLs from the open page’s metadata. The extension does not fetch the page again to look for images. Chrome extension 0.18.3 does not include this feature.
 
 **Displaying a suggested image contacts the image host, even before you save.** Displaying the chosen image on a card also contacts the host. No referrer is sent, but the browser may send cookies depending on its settings.
 
@@ -96,6 +98,7 @@ In Chrome Web Store version 0.19.1 or later, choosing to bring over data from th
 
 - If you choose to use the same cloud storage, only the sync provider’s name passes from the web app to the extension. Connecting the extension to the same account starts the cloud sync described below.
 - When you choose to copy cards, the web app transfers the same data as a JSONL backup with article text to the extension on your device. This includes URLs, notes, tags, manually attached images and their sharing settings, and saved article text. Original files are excluded. The extension imports the cards after you check the count and approve. Your cards remain in the web app.
+- When both apps are on 0.19.6 or later, copying cards also transfers saved searches (including search terms) and pinned tags to the extension if you select that option.
 - In extension version 0.19.2 or later, you can retry an interrupted copy on that screen. Closing it makes the retry copy unavailable. Cards already imported remain.
 
 **Imported cards may become eligible for cloud sync and AI sharing under the extension’s settings.** Check Storage & sync and AI integration before importing.
@@ -132,6 +135,8 @@ Disconnecting stops sync in that environment. Your local cards and cloud files r
 - The AI inbox on your computer is off by default. Requests for permitted operations go into a separate local JSONL file. It can contain URLs, titles, tags, proposed notes, card IDs, timestamps and similar details. The inbox is unencrypted and the file remains after you stop using it. When you no longer need it, disable writes in MCP and delete the file.
 - The inbox also accepts requests from applications that can write to it. You can choose to apply permitted new entries, tag additions and appended text automatically. Replacing a note always requires review. Regular sync, backup and AI sharing settings apply to the resulting cards. TrueFav keeps the latest 100 changes on this device for undo. History may contain the previous note or tags.
 - JSONL, JSON and CSV exports include notes and manually attached images even when excluded from sharing. JSONL includes article text used for search. Exported files are unencrypted. If you choose a synced folder as the destination, its provider may receive a copy.
+- Offline HTML contains a JSONL backup for recovery. It can reveal private notes, attachments and article text. Keep the unencrypted file somewhere only you can access. The viewer does not load external images automatically. Opening an original link connects to its site.
+- From 0.19.6, JSONL and offline HTML include saved searches, search terms and pinned tags only if you opt in. Automatic backups have a separate option. Search terms may contain personal information. Turning these options off leaves earlier files and backup history unchanged.
 - A JSONL restore backup includes unshared cards and notes. Use a separate file for MCP. Where TrueFav can select a destination directly, it cancels a manual JSONL save if it cannot verify that the destination differs from the file currently registered for MCP in that storage area. This check does not cover ordinary downloads, another browser or application, or files no longer registered.
 - Automatic MCP file updates export cards with the personal tag you select when you open the library and after changes while it is open. The export includes URLs, post text or descriptions, authors, other tags and related details. Article text, notes and individually approved image attachments are included only if you select those options.
 - If TrueFav cannot confirm the first export, it stops automatic updates and displays the file name. Shared content may already have been saved. Disconnect the AI client and check the file. Removing the settings leaves the file in place.
@@ -143,7 +148,7 @@ Disconnecting stops sync in that environment. Your local cards and cloud files r
 
 ## Sharing with AI through the cloud
 
-“Share with AI via cloud storage (MCP)” in AI integration (Data management in earlier versions) is optional. The official web app and Chrome Web Store versions 0.18.5, 0.19.0, 0.19.1, 0.19.2, 0.19.3, 0.19.4 and 0.19.5 have the official server URL filled in. Opening settings alone does not connect or share anything. If you select 30 or 90 days or split storage and click “Start sharing”, TrueFav checks that the specified server supports your settings before sending a connection code.
+“Share with AI via cloud storage (MCP)” in AI integration (Data management in earlier versions) is optional. The official web app and Chrome Web Store versions 0.18.5, 0.19.0, 0.19.1, 0.19.2, 0.19.3, 0.19.4, 0.19.5 and 0.19.6 have the official server URL filled in. Opening settings alone does not connect or share anything. If you select 30 or 90 days or split storage and click “Start sharing”, TrueFav checks that the specified server supports your settings before sending a connection code.
 
 You authorize TrueFav MCP to connect to Google Drive or Dropbox separately from regular sync. Only use a server run by someone you trust. The server processes shared content, AI search queries, results and write requests. It returns results and other information to AI apps you authorize. The services you contact receive information such as your IP address. The AI service may retain results and requests. Before connecting, check its terms and settings for training and history.
 
@@ -159,7 +164,7 @@ You authorize TrueFav MCP to connect to Google Drive or Dropbox separately from 
 
 ### Splitting search data across files
 
-In the official web app and Chrome Web Store versions 0.19.1, 0.19.2, 0.19.3, 0.19.4 and 0.19.5, you can select “Split search data into files” for a new cloud AI connection. This is off by default. Earlier versions and existing connections keep their sharing scope.
+In the official web app and Chrome Web Store versions 0.19.1, 0.19.2, 0.19.3, 0.19.4, 0.19.5 and 0.19.6, you can select “Split search data into files” for a new cloud AI connection. This is off by default. Earlier versions and existing connections keep their sharing scope.
 
 **Once you click “Start sharing” and confirm, TrueFav saves the index and permitted details to your cloud in plain text before AI reads them.** It saves them again when sharing is updated. The server reads the index for searches. When AI asks for details of a specific card, the server also reads the relevant detail file as needed.
 
@@ -182,6 +187,8 @@ When creating a new split storage file, the official MCP server (0.19.2 and late
 ## Web app and hosting
 
 The web app loads startup files and guidance from its host and caches them for offline use. The host may log your IP address, request destinations and similar information. On supported systems, a service worker processes URLs and text from the share menu on your device. In some cases, such as before the app has started, the host may receive share requests or query parameters from authentication redirects. The host’s policies govern log management and retention.
+
+Opening the link to add the iPhone or iPad shortcut connects to Apple’s iCloud. The TrueFav shortcut opens the official web app in your browser with the shared URL or text after the `#` in the address. This part stays out of the page request. Handle the resulting address carefully because the original content can be read from it.
 
 The standalone demo uses sample cards. Reloading discards edits. Opening an external link connects to that service.
 

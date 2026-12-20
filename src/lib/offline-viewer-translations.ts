@@ -1,0 +1,51 @@
+export const offlineViewerTranslations: Readonly<Record<string, readonly [string, string, string]>> = {
+  'Save offline HTML': ['오프라인 열람용 HTML 저장', '保存离线阅读 HTML', '儲存離線閱讀用 HTML'],
+  'Open this HTML file in a browser to search your cards and read saved articles and attachments offline. It includes a restore JSONL. Keep it private. For large libraries, use JSONL directly.':
+    [
+      '브라우저에서 이 HTML 파일을 열면 오프라인에서도 카드를 검색하고 저장한 글과 첨부 이미지를 볼 수 있습니다. 복원용 JSONL이 포함되어 있으니 다른 사람이 볼 수 없는 곳에 보관하세요. 라이브러리가 크면 JSONL로 직접 백업하세요.',
+      '在浏览器中打开此 HTML 文件，即可离线搜索卡片、阅读已保存的文章和查看附图。文件包含用于恢复数据的 JSONL，请妥善保管，避免他人访问。收藏库较大时，建议直接备份为 JSONL。',
+      '在瀏覽器中開啟這個 HTML 檔案，即可離線搜尋卡片、閱讀已儲存的文章及查看附圖。檔案包含用於還原資料的 JSONL，請妥善保管，避免他人存取。收藏庫較大時，建議直接備份為 JSONL。',
+    ],
+  'Offline HTML saved ({0} cards). Open it in your browser to read or save a restore JSONL.': [
+    '오프라인 열람용 HTML을 저장했습니다(카드 {0}개). 브라우저에서 열어 내용을 보거나 복원용 JSONL을 저장하세요.',
+    '已保存离线阅读 HTML（{0} 张卡片）。可在浏览器中打开阅读，或从中保存恢复用 JSONL。',
+    '已儲存離線閱讀用 HTML（{0} 張卡片）。可在瀏覽器中開啟閱讀，或從中儲存還原用 JSONL。',
+  ],
+  'Offline library': ['오프라인 라이브러리', '离线收藏库', '離線收藏庫'],
+  'Save restore JSONL': ['복원용 JSONL 저장', '保存恢复用 JSONL', '儲存還原用 JSONL'],
+  'Open this file in a browser with JavaScript enabled.': [
+    'JavaScript가 활성화된 브라우저에서 이 파일을 여세요.',
+    '请在已启用 JavaScript 的浏览器中打开此文件。',
+    '請在已啟用 JavaScript 的瀏覽器中開啟此檔案。',
+  ],
+  'This copy may be incomplete or damaged. Export a new copy from TrueFav.': [
+    '이 파일이 불완전하거나 손상되었을 수 있습니다. TrueFav에서 다시 내보내세요.',
+    '此副本可能不完整或已损坏。请从 TrueFav 重新导出。',
+    '此副本可能不完整或已損毀。請從 TrueFav 重新匯出。',
+  ],
+  'Search titles, authors, text, notes and tags': [
+    '제목, 작성자, 본문, 메모, 태그 검색',
+    '搜索标题、作者、正文、笔记和标签',
+    '搜尋標題、作者、正文、筆記和標籤',
+  ],
+  'All tags': ['모든 태그', '所有标签', '所有標籤'],
+  'Saved article': ['저장한 글', '已保存的文章', '已儲存的文章'],
+  'Saved excerpt': ['저장한 발췌문', '已保存的节选', '已儲存的節錄'],
+  'Open original': ['원본 열기', '打开原始链接', '開啟原始連結'],
+  'Attached image': ['첨부 이미지', '附图', '附圖'],
+  'No matching cards': ['일치하는 카드가 없습니다', '没有符合条件的卡片', '沒有符合條件的卡片'],
+  'This library is empty.': ['라이브러리가 비어 있습니다.', '收藏库为空。', '收藏庫是空的。'],
+  'This private copy is unencrypted. Only opening an original link connects to an external site.': [
+    '이 개인용 사본은 암호화되어 있지 않습니다. 원본 링크를 열 때만 외부 사이트에 연결합니다.',
+    '这份个人副本未加密。只有打开原始链接时才会连接到外部网站。',
+    '這份個人副本未加密。只有開啟原始連結時才會連線至外部網站。',
+  ],
+  Cards: ['카드', '卡片', '卡片'],
+  'Saved on': ['저장일', '保存日期', '儲存日期'],
+  'Exported on': ['내보낸 날짜', '导出日期', '匯出日期'],
+  'Previous page': ['이전 페이지', '上一页', '上一頁'],
+  'Next page': ['다음 페이지', '下一页', '下一頁'],
+  Note: ['메모', '笔记', '筆記'],
+  'Web page': ['웹페이지', '网页', '網頁'],
+  File: ['파일', '文件', '檔案'],
+};

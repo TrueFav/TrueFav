@@ -1,28 +1,94 @@
 import { webext } from '../lib/extension';
 import { uiText } from '../lib/i18n';
-import { dismissedKey, noticeVersion, releaseNoticeState, updatedKey } from '../lib/release-notice';
+import {
+  dismissedKey,
+  noticeVersion,
+  previousNoticeVersion,
+  releaseNoticeState,
+  updatedKey,
+} from '../lib/release-notice';
 import { socialStartKey } from '../lib/social-sites';
 import { button, el, iconButton } from './elements';
 import { isDemo, library, web } from './library-state';
 import './styles/release-notice.css';
 
-type Open = (tab: 'storage' | 'social') => void;
-const heading = () => uiText('{0}の更新内容', 'What’s new in {0}', noticeVersion);
+type Open = (tab: 'data' | 'storage' | 'social') => void;
+const heading = (version = noticeVersion) => uiText('{0}の更新内容', 'What’s new in {0}', version);
 
 function releaseDetails(open: Open, dismiss?: () => void) {
   const body = el('div', 'release-details');
   const actions = el('div', 'release-actions');
-  function go(tab: 'storage' | 'social') {
+  function go(tab: 'data' | 'storage') {
     open(tab);
     dismiss?.();
   }
+  body.append(
+    el(
+      'p',
+      '',
+      uiText(
+        'カードの保護状況を確認して、オフラインで読めるHTMLを保存できます。',
+        'Check your backup and sync status and save an HTML file to read offline.',
+      ),
+    ),
+    el(
+      'p',
+      '',
+      uiText(
+        '複数のカードを選び、タグの追加・解除を確認してからまとめて反映できます。',
+        'Select several cards and preview the tags to add or remove before applying changes.',
+      ),
+    ),
+  );
+  if (!dismiss)
+    body.append(
+      el(
+        'p',
+        '',
+        uiText(
+          '保存した検索条件とタグのピン留めは、選んだときだけバックアップやWeb版からのコピーに含められます。',
+          'Choose whether to include saved searches and pinned tags when backing up or copying from the web app. They are excluded by default.',
+        ),
+      ),
+      el(
+        'p',
+        '',
+        uiText(
+          '変更のないカードの再同期を速くし、同期中に記事本文だけを変更すると送信されないことがある問題を修正しました。',
+          'Unchanged cards sync faster. We fixed an issue that could leave edits to article text unsent during sync.',
+        ),
+      ),
+    );
+  actions.append(
+    button(
+      uiText('バックアップとデータ管理', 'Backups & data'),
+      'button secondary small release-data',
+      () => go('data'),
+      'download',
+    ),
+    button(
+      uiText('保存先と同期', 'Storage & sync'),
+      'button secondary small release-storage',
+      () => go('storage'),
+      'cloud',
+    ),
+  );
+  body.append(actions);
+  return body;
+}
+
+// 旧版の案内は設定からだけ見直せるようにし、必要な版番号を更新のたびに変えない。
+function previousDetails(open: Open) {
+  const body = el('details', 'release-previous');
+  body.append(el('summary', '', heading(previousNoticeVersion)));
+  const actions = el('div', 'release-actions');
   if (!web) {
     const editor = !library.settings.confirmBeforeSave && library.settings.tagPromptEnabled;
     body.append(
       el(
         'p',
         '',
-        editor && dismiss
+        editor
           ? uiText(
               '保存後に通知だけを表示するには、SNS連携で「即時保存後に編集欄を表示」をオフにできます。',
               'To see only a notification after saving, turn off the editor for instant saves in Social sites.',
@@ -37,39 +103,37 @@ function releaseDetails(open: Open, dismiss?: () => void) {
       button(
         uiText('SNS連携を確認', 'Review social sites'),
         'button secondary small release-social',
-        () => go('social'),
+        () => open('social'),
         'link',
       ),
     );
-    if (!dismiss)
-      body.append(
-        el(
-          'p',
-          '',
-          uiText(
-            '引き継ぎ後の容量解放で、Web版と拡張版のどの項目が違うかを確認できます。両方を{0}以降に更新してください。',
-            'Before freeing up space after a transfer, you can now see which fields differ between the web app and extension. Update both to {0} or later.',
-            noticeVersion,
-          ),
-        ),
-      );
-  }
-  if (web || !dismiss)
     body.append(
       el(
         'p',
         '',
         uiText(
-          'この端末がオフラインの間に別の端末で復元したカードを、同期後も残せるようにしました。',
-          'Sync now keeps cards restored on another device while this device was offline.',
+          '引き継ぎ後の容量解放で、Web版と拡張版のどの項目が違うかを確認できます。両方を{0}以降に更新してください。',
+          'Before freeing up space after a transfer, you can now see which fields differ between the web app and extension. Update both to {0} or later.',
+          previousNoticeVersion,
         ),
       ),
     );
+  }
+  body.append(
+    el(
+      'p',
+      '',
+      uiText(
+        'この端末がオフラインの間に別の端末で復元したカードを、同期後も残せるようにしました。',
+        'Sync now keeps cards restored on another device while this device was offline.',
+      ),
+    ),
+  );
   actions.append(
     button(
       uiText('保存先と同期', 'Storage & sync'),
       'button secondary small release-storage',
-      () => go('storage'),
+      () => open('storage'),
       'cloud',
     ),
   );
@@ -79,7 +143,7 @@ function releaseDetails(open: Open, dismiss?: () => void) {
 
 export function releaseHistory(open: Open) {
   const history = el('details', 'release-history');
-  history.append(el('summary', '', heading()), releaseDetails(open));
+  history.append(el('summary', '', heading()), releaseDetails(open), previousDetails(open));
   return history;
 }
 

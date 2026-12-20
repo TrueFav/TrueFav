@@ -9,14 +9,37 @@ import {
   recoveryFile,
   runAutoBackup,
   setBackupFolder,
+  setBackupShortcuts,
   type BackupFolder,
 } from '../src/lib/auto-backup';
 import { listPosts, saveBookmark, setMeta, updateMemo, updateTrash } from '../src/lib/repository';
 import { readBackupSnapshot, restoreBackup } from '../src/lib/backup';
 import { attached } from './image-fixture';
+import { createShortcutStore, libraryShortcutsKey } from '../src/lib/library-shortcuts';
 
 const day = 86_400_000;
 const now = Date.UTC(2026, 11, 15);
+test('検索条件の自動バックアップは初期オフで、ピンだけの変更も新しい世代になる', async () => {
+  await clearRecoveryHistory();
+  await saveBookmark({ url: 'https://auto.example/pins', title: 'pins', text: '' });
+  const store = createShortcutStore(false);
+  await store.change({ type: 'pin', tag: '読書', pinned: true });
+  await enableBackups(true);
+  const latest = async () => {
+    const state = await runAutoBackup(true, now);
+    const file = await recoveryFile(state.history[0]);
+    return JSON.parse((await file.text()).split('\n')[0]).shortcuts;
+  };
+  assert.equal(await latest(), undefined);
+  await setBackupShortcuts(true);
+  assert.deepEqual((await latest()).pinned, ['読書']);
+  await store.change({ type: 'pin', tag: '散歩', pinned: true });
+  assert.deepEqual((await latest()).pinned, ['散歩', '読書']);
+  await setBackupShortcuts(false);
+  assert.equal(await latest(), undefined);
+  await clearRecoveryHistory();
+  await setMeta(libraryShortcutsKey, { pinned: [], searches: [] });
+});
 test('automatic recovery is opt in, daily, deduplicated, bounded and recoverable with the main DB unavailable', async () => {
   await clearRecoveryHistory();
   const saved = await saveBookmark(

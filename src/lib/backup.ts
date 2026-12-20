@@ -13,8 +13,19 @@ import {
 } from './repository';
 import { normalizePost } from './validation';
 import type { Favorite } from './types';
+import {
+  createShortcutStore,
+  mergeShortcuts,
+  portableShortcuts,
+  type LibraryShortcuts,
+} from './library-shortcuts';
 
 type Stats = { count: number; articles: number };
+type Counts = { searches: number; pinned: number };
+export interface BackupExtras {
+  includeShortcuts?: boolean;
+  record?: (id: string, updatedAt: string, articleDigest?: string | null) => void;
+}
 type Progress = (count: number) => void;
 type Write = (chunk: Blob) => Promise<void>;
 
@@ -40,12 +51,18 @@ export class InterruptedRestore extends UserError {
 }
 
 // ダウンロードとタブ間のコピーは、同じ形式の検査済みブロックを使う。
-export async function backupBlob(progress?: Progress, signal?: AbortSignal) {
+export async function backupBlob(progress?: Progress, signal?: AbortSignal, options?: BackupExtras) {
   const chunks: Blob[] = [];
-  const stats = await writeBackup(async (chunk) => {
-    signal?.throwIfAborted();
-    chunks.push(chunk);
-  }, progress);
+  const stats = await writeBackup(
+    async (chunk) => {
+      signal?.throwIfAborted();
+      chunks.push(chunk);
+    },
+    progress,
+    undefined,
+    undefined,
+    options,
+  );
   signal?.throwIfAborted();
   return { file: new Blob(chunks), stats };
 }
@@ -81,17 +98,25 @@ export async function writeBackup(
   progress?: Progress,
   fingerprint?: (hash: string) => void,
   projection?: (BackupProjection & { phixiv?: boolean }) | 'empty',
+  options?: BackupExtras,
 ): Promise<Stats> {
+  // MCPの投影時は設定が渡されても検索履歴・ピンを読まず、通常バックアップの保存実績も残さない。
+  const saved =
+    !projection && options?.includeShortcuts ? await createShortcutStore(false).load() : undefined;
+  const shortcuts =
+    saved && (saved.pinned.length || saved.searches.length) ? portableShortcuts(saved) : undefined;
   const header = JSON.stringify({
     app: 'TrueFav',
     format: 'library',
     version: 1,
     exportedAt: new Date().toISOString(),
+    ...(shortcuts && { shortcuts }),
     // 自動共有先にだけ許可の有無を記録する。通常のバックアップや復元後の設定には引き継がない。
     ...(projection && projection !== 'empty' && { mcp: { phixiv: projection.phixiv === true } }),
   });
+  if (header.length > MAX_LINE) throw invalid();
   let hash = await chain('', header);
-  let contentHash = '';
+  let contentHash = shortcuts && fingerprint ? await chain('', JSON.stringify(shortcuts)) : '';
   await write(new Blob([header + '\n']));
 
   let cursor: string | undefined;
@@ -146,6 +171,7 @@ export async function writeBackup(
       const encoded = encoder.encode(hash + line + '\n');
       lines.push(encoded.subarray(hash.length));
       hash = await checksum(encoded);
+      if (!projection) options?.record?.(post.id, post.updatedAt, article?.digest);
       stats.count++;
     }
 
@@ -226,6 +252,7 @@ interface ScanOptions {
 // 検査だけなら commit を省略する。復元時は、検査済みの区切りと照合してから保存する。
 async function scan(file: Blob, { progress, commit, indexBody, checkpoint }: ScanOptions = {}) {
   let phixiv: boolean | undefined;
+  let shortcuts: LibraryShortcuts | undefined;
   let hash = '',
     ended = false,
     lastId = '';
@@ -245,6 +272,14 @@ async function scan(file: Blob, { progress, commit, indexBody, checkpoint }: Sca
       )
         throw invalid();
       if (Object.hasOwn(row, 'mcp')) phixiv = row.mcp?.phixiv === true;
+      if (Object.hasOwn(row, 'shortcuts')) {
+        if (phixiv !== undefined) throw invalid();
+        try {
+          shortcuts = portableShortcuts(row.shortcuts);
+        } catch {
+          throw invalid();
+        }
+      }
       hash = await chain('', line);
       continue;
     }
@@ -316,7 +351,7 @@ async function scan(file: Blob, { progress, commit, indexBody, checkpoint }: Sca
   if (!ended) throw invalid();
   if (stats.count % 32 !== 0 || !stats.count) checkpoint?.(stats.count, hash);
   if (commit && batch.length) await commit(batch);
-  return { stats, checksum: hash, phixiv };
+  return { stats, checksum: hash, phixiv, shortcuts };
 }
 
 export async function verifyBackup(file: Blob) {
@@ -347,7 +382,7 @@ export async function readBackupSnapshot(
 // 最初の読み込みではファイル全体を検査し、書き込みはしない。
 export async function restoreBackup(
   file: Blob,
-  approve: (stats: Stats) => boolean | Promise<boolean> = () => true,
+  approve: (stats: Stats & { shortcuts?: Counts }) => boolean | Promise<boolean> = () => true,
   progress?: (phase: 'check' | 'restore', count: number) => void,
 ) {
   // 各32件の末尾と最終行の照合値だけを記憶する。本文や画像は検査後に保持しない。
@@ -356,10 +391,21 @@ export async function restoreBackup(
     progress: (n) => progress?.('check', n),
     checkpoint: (count, hash) => checkpoints.set(count, hash),
   });
-  if (!(await approve({ ...checked.stats }))) return;
+  const info = checked.shortcuts;
+  if (
+    !(await approve({
+      ...checked.stats,
+      ...(info && { shortcuts: { searches: info.searches.length, pinned: info.pinned.length } }),
+    }))
+  )
+    return;
 
   // 確認が済んだ同じファイルをもう一度読み、ここから端末に書き込む。
-  const result = { imported: 0, restored: 0, skipped: 0 };
+  const result: { imported: number; restored: number; skipped: number; shortcuts?: Counts } = {
+    imported: 0,
+    restored: 0,
+    skipped: 0,
+  };
   // 処理中にタブが閉じられると finally に到達しない。別タブで保存済みの分を読み直す。
   // 通常の取り込みは全件が終わったときに一度だけ通知する。
   const onHide = () => {
@@ -380,6 +426,8 @@ export async function restoreBackup(
       },
     });
     if (restored.checksum !== checked.checksum) throw invalid();
+    // データ全体の検査と取り込みの両方が終わった後にだけ一覧の設定を追加する。
+    if (info) result.shortcuts = await mergeShortcuts(info);
     return result;
   } catch (error) {
     if (!result.imported && !result.restored) throw error;

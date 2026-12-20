@@ -1,6 +1,7 @@
 import { UserError } from './user-error';
 import { verifyBackup, writeBackup } from './backup';
 import { uiText } from './i18n';
+import { trackFile } from './backup-record';
 
 // 復元用の履歴は、普段使うライブラリとは別のデータベースに保存する。
 // 履歴、設定、保存先のフォルダー情報はこのブラウザにだけ残し、同期しない。
@@ -26,6 +27,7 @@ export type RecoveryPoint = {
 
 export type BackupState = {
   enabled: boolean;
+  includeShortcuts?: boolean;
   checked?: number;
   history: RecoveryPoint[];
   folder?: BackupFolder;
@@ -139,6 +141,7 @@ export function enableBackups(enabled: boolean) {
     // 自動保存を止めても、作成済みのバックアップは消さない。
     if (!enabled) {
       delete state.folder;
+      delete state.includeShortcuts;
       state.mirrors = [];
     }
     return saveState(state);
@@ -154,6 +157,17 @@ export function setBackupFolder(folder?: BackupFolder) {
     state.folder = folder;
     state.checked = undefined;
     state.problem = undefined;
+    return saveState(state);
+  });
+}
+
+export function setBackupShortcuts(include: boolean) {
+  return exclusive(async () => {
+    const state = await backupState();
+    if (!state.enabled) return state;
+    if (include) state.includeShortcuts = true;
+    else delete state.includeShortcuts;
+    state.checked = undefined;
     return saveState(state);
   });
 }
@@ -251,6 +265,7 @@ export function runAutoBackup(force = false, now = Date.now()) {
     state.checked = now;
     const previous = state.history[0];
     let file: Blob | undefined;
+    const receipt = state.folder ? trackFile('folder') : undefined;
 
     try {
       const stats = await writeBackup(
@@ -261,6 +276,8 @@ export function runAutoBackup(force = false, now = Date.now()) {
         (value) => {
           hash = value;
         },
+        undefined,
+        { includeShortcuts: state.includeShortcuts, record: receipt?.record },
       );
 
       // 空のライブラリで過去のバックアップを押し出さない。
@@ -300,6 +317,7 @@ export function runAutoBackup(force = false, now = Date.now()) {
     // 先にブラウザ内の保存を完了させておくと、フォルダーへの書き込みに失敗しても復元できる。
     if (state.folder) {
       try {
+        const previousMirror = state.mirrors[0];
         state.mirrors = await mirrorBackup(
           state.folder,
           state.mirrors,
@@ -307,6 +325,7 @@ export function runAutoBackup(force = false, now = Date.now()) {
           hash,
           state.history[0].checksum,
         );
+        if (state.mirrors[0] !== previousMirror) await receipt?.completed();
       } catch {
         state.problem = 'folder';
         return saveState(state);

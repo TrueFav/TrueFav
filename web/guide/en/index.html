@@ -169,9 +169,23 @@
                 </li>
               </ul>
               <p>
-                Each device and browser keeps separate saved searches and pins for the web app and extension.
-                TrueFav excludes them from sync, transfers, backups and AI sharing. Saved searches don’t
-                retain permission to use file search data.
+                Each library keeps its own searches and pins. In 0.19.6 or later, selecting the option for
+                JSONL or offline HTML also saves search terms, which can contain personal information.
+                Automatic backups have a separate option. You can opt in when copying cards from the web app
+                if both versions support it. Sync and AI sharing exclude searches and pins. Permission to
+                search file data is never saved.
+              </p>
+            </details>
+            <details>
+              <summary>How do I replace tags on several cards at once?</summary>
+              <p>
+                Select the cards and choose <strong>Edit tags</strong>. Enter tags to add and select tags to
+                remove from the list with card counts. Review the changes for each card, then choose Apply.
+                Changing a sharing tag can change what AI can access.
+              </p>
+              <p>
+                In 0.19.6 or later, if a card would exceed the tag limit or a card you are editing changes
+                during review, the whole batch is canceled. Select the cards again and adjust the tags.
               </p>
             </details>
           </section>
@@ -266,6 +280,11 @@
                   file and point your AI app to it. Keep the web copy until the AI can find a shared card.
                 </li>
               </ol>
+              <p>
+                The iCloud shortcut may appear as “TrueFavに保存”. Under Save from phone, tap “Test with text”
+                and choose the shortcut. Check that the guide URL and “A+B &amp; #1” appear in separate
+                fields, then cancel.
+              </p>
             </details>
             <ol>
               <li>
@@ -339,9 +358,9 @@
               Opening the library does not request additional access. Upgrades keep your existing settings.
             </p>
             <p>
-              In 0.19.5 or later, select <strong>Review social sites</strong> in the update notice. If saving
-              fails, check site access in Social sites, reload the affected tabs and select
-              <strong>Check status again</strong>. Some browsers cannot verify X tabs.
+              If saving fails, open <strong>Social sites</strong> in the extension settings, check site
+              access, reload the affected tabs and select <strong>Check status again</strong>. Some browsers
+              cannot verify X tabs.
             </p>
             <p>
               Choose from X, pixiv, YouTube, Bluesky, misskey.io, TikTok, Niconico Video, Niconico Seiga and
@@ -647,6 +666,40 @@
               diagnostic summary before copying. Never include private links, codes, backups or screenshots of
               personal cards in a public issue.
             </p>
+            <h3>Check for copies outside this browser</h3>
+            <p>
+              In 0.19.6 or later, <strong>Data protection</strong> under Backups &amp; data counts cards whose
+              latest version could not be confirmed in the current sync account or the last file successfully
+              written. It checks saved article text too. In-browser backups appear separately. The count
+              excludes trash, saved searches, pins and original files behind links.
+            </p>
+            <p>
+              The browser keeps a record of the write. TrueFav cannot confirm that normal downloads finished
+              or tell if you later moved or deleted a file. Open the file to check it.
+            </p>
+            <h3>Read your cards offline in a browser</h3>
+            <p>
+              Go to <strong>Backups &amp; data</strong> and select <strong>Save offline HTML</strong>. Open
+              the <code>.html</code> file in a browser to search posts, notes and saved article text, filter
+              by tag and view images you attached. Everything you need is in that one file.
+            </p>
+            <p>
+              The file is unencrypted. Keep it private and open only trusted HTML files you exported yourself.
+            </p>
+            <details>
+              <summary>Open the file or restore your cards</summary>
+              <p>
+                Use a browser with JavaScript enabled. A phone's file preview may not run the viewer. It makes
+                no automatic connections and leaves out remote thumbnails and original files. Opening a link
+                to the original site requires an internet connection.
+              </p>
+              <p>
+                To restore your cards, open the HTML file and select <strong>Save restore JSONL</strong>.
+                Import the resulting <code>.jsonl</code> file into TrueFav. You can't import HTML directly.
+                For large libraries, prefer a regular JSONL backup because the browser loads the entire HTML
+                file into memory.
+              </p>
+            </details>
             <a class="demo" href="../../">Open TrueFav <span aria-hidden="true">↗</span></a>
           </section>
         </div>

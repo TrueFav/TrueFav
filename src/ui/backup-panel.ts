@@ -18,6 +18,7 @@ export function recoveryControls(panel: HTMLElement, { refresh }: LibraryView, j
   panel.append(box);
 
   const show = (state: BackupState) => {
+    panelUpdates.protection?.();
     box.replaceChildren();
     // 復元や保存先の選択を二重に実行しない。キャンセル時も保存済みの設定から画面を戻す。
     const run = (work: () => Promise<void>) =>

@@ -1,0 +1,55 @@
+export const protectionTranslations = {
+  'Download started for {0} cards. Check your downloads for the file.': [
+    '카드 {0}개의 다운로드를 시작했습니다. 다운로드 폴더에서 파일을 확인하세요.',
+    '已开始下载 {0} 张卡片。请在下载目录中确认文件。',
+    '已開始下載 {0} 張卡片。請在下載目錄中確認檔案。',
+  ],
+  'Data protection': ['데이터 보호 상태', '数据保护情况', '資料保護狀態'],
+  'Sync settings': ['동기화 설정', '同步设置', '同步設定'],
+  'Go to backup': ['백업으로 이동', '前往备份', '前往備份'],
+  Unavailable: ['확인할 수 없음', '无法确认', '無法確認'],
+  'Last sync · {0}': ['마지막 동기화 · {0}', '上次同步 · {0}', '上次同步 · {0}'],
+  'Last file saved · {0}': ['마지막 파일 저장 · {0}', '上次保存文件 · {0}', '上次儲存檔案 · {0}'],
+  'Automatic backup in this browser · {0}': [
+    '이 브라우저의 자동 백업 · {0}',
+    '此浏览器内的自动备份 · {0}',
+    '此瀏覽器內的自動備份 · {0}',
+  ],
+  'Based on the current sync account and the last confirmed file write. TrueFav cannot check if that file still exists. Backups inside this browser do not count.':
+    [
+      '현재 동기화 계정과 마지막으로 저장이 확인된 파일을 기준으로 집계합니다. 파일이 지금도 있는지는 확인할 수 없습니다. 이 브라우저 내부의 백업은 제외합니다.',
+      '按当前同步账号和最近一次确认写入的文件统计。无法确认文件现在是否仍存在。此浏览器内的自动备份不计入。',
+      '依目前同步帳號和最近一次確認寫入的檔案統計。無法確認檔案現在是否仍存在。此瀏覽器內的自動備份不計入。',
+    ],
+  'Download started · {0}. Check your downloads to confirm it finished.': [
+    '다운로드 시작 · {0}. 다운로드 목록에서 완료 여부를 확인하세요.',
+    '下载已开始 · {0}。请查看下载记录，确认是否完成。',
+    '下載已開始 · {0}。請檢查下載記錄，確認是否完成。',
+  ],
+  'Could not check copies outside this browser.': [
+    '브라우저 외부의 저장 상태를 확인할 수 없습니다.',
+    '无法确认浏览器外的保存情况。',
+    '無法確認瀏覽器外的儲存情形。',
+  ],
+  'Cards without a confirmed copy outside this browser · {0} of {1}': [
+    '브라우저 외부에 저장되었는지 확인할 수 없는 카드 · {0}개 / 전체 {1}개',
+    '未确认已在浏览器外保存的卡片 · {0} 张，共 {1} 张',
+    '未確認已在瀏覽器外儲存的卡片 · {0} 張，共 {1} 張',
+  ],
+  'Include saved searches (including search terms) and pinned tags': [
+    '저장한 검색 조건(검색어 포함)과 고정한 태그도 포함',
+    '同时包含已保存的搜索条件（含搜索词）和置顶标签',
+    '也包含已儲存的搜尋條件（含搜尋字詞）和置頂標籤',
+  ],
+  'Also import saved searches ({0}) and pinned tags ({1}). Existing searches are kept and duplicates skipped.':
+    [
+      '저장한 검색 조건 {0}개와 고정 태그 {1}개도 가져옵니다. 기존 조건을 유지하고 중복은 건너뜁니다.',
+      '同时导入 {0} 个搜索条件和 {1} 个置顶标签。保留已有条件并跳过重复项。',
+      '一併匯入 {0} 個搜尋條件和 {1} 個置頂標籤。保留原有條件並略過重複項目。',
+    ],
+  'Added saved searches ({0}) and pins ({1}).': [
+    '검색 조건 {0}개와 고정 태그 {1}개를 추가했습니다.',
+    '已添加 {0} 个搜索条件和 {1} 个置顶标签。',
+    '已新增 {0} 個搜尋條件和 {1} 個置頂標籤。',
+  ],
+} as const;

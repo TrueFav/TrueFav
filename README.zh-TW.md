@@ -9,7 +9,7 @@
 **[開啟網頁版](https://truefav.github.io/)** · **[加到 Chrome](https://chromewebstore.google.com/detail/truefav/fccbmenenimjnpoimmbdpjmdbelmikeo?hl=zh-TW&utm_source=github&utm_medium=referral&utm_campaign=chrome_extension)** · [三步體驗](https://truefav.github.io/index.html?demo=1&tour=1&lang=zh-TW) · [認識 TrueFav](https://truefav.github.io/about/zh-TW/) · [使用指南](https://truefav.github.io/guide/zh-TW/)
 
 - **TrueFav 官方伺服器不會儲存卡片和筆記的內容。** 這些內容儲存在裝置的瀏覽器裡。開啟同步後，瀏覽器會直接將內容傳送到你自己的雲端儲存空間。
-- **即使官方服務停止，你仍能在自己的裝置上查看備份。** 用文字編輯器開啟事先匯出的 [JSONL 備份檔](docs/continuity.md)，就能查看儲存的文字和網址。
+- **即使官方服務停止，仍可閱讀儲存的內容。** 事先匯出[離線閱讀用 HTML](docs/continuity.md)，就能在瀏覽器中搜尋筆記和文章，查看附加的圖片。也可從中取出用於還原的 JSONL 檔案。
 - **任何人都可以接手開發。** TrueFav 自行撰寫的原始碼以 [MIT 授權條款](LICENSE.txt)公開，允許修改與再散布。
 
 那家能坐在窗邊安靜看書的咖啡店叫什麼名字？跟著導覽收藏一家虛構的咖啡店，搜尋「**窗邊**」就能找回來。你還能看看 AI 如何從收藏的店家看出你的喜好。24 張範例卡片不會存入你的收藏庫。回答是事先寫好的，導覽不會傳送資料給 AI。
@@ -56,7 +56,7 @@
 
 ## 從原始碼執行
 
-網頁版和公開原始碼的版本均為 **0.19.5**。商店版的推出時間取決於審查進度。移轉後若要釋放網頁版占用的空間，兩邊都必須是 0.19.4 以上版本。詳見[更新紀錄](CHANGELOG.md)。
+網頁版和公開原始碼的版本均為 **0.19.6**。商店版的推出時間取決於審查進度。移轉後若要釋放網頁版占用的空間，兩邊都必須是 0.19.4 以上版本。詳見[更新紀錄](CHANGELOG.md)。
 
 請使用 Node.js 22.18 以上版本，在專案根目錄執行以下指令。在本機儲存與搜尋時，連線設定可以留空。
 
@@ -80,4 +80,4 @@ npm run dev
 
 <!-- /source-only -->
 
-[隱私權政策](docs/privacy.zh-TW.md) · [維護與資料移轉](docs/continuity.md) · [MIT 授權條款](LICENSE.txt) · [名稱、標誌與素材使用條款](ASSETS.md)
+- **即使官方服務停止，仍可閱讀儲存的內容。** 事先匯出[離線閱讀用 HTML](docs/continuity.md)，就能在瀏覽器中搜尋筆記和文章，查看附加的圖片。也可從中取出用於還原的 JSONL 檔案。

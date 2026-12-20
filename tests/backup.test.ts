@@ -3,6 +3,12 @@ import assert from 'node:assert/strict';
 import 'fake-indexeddb/auto';
 import { forceCloseDatabase, indexedDB as memory } from 'fake-indexeddb';
 import { InterruptedRestore, restoreBackup, verifyBackup, writeBackup } from '../src/lib/backup';
+import { writeOfflineHtml } from '../src/lib/offline-viewer';
+import { backupBlob } from '../src/lib/backup';
+import { countUnconfirmed, fileRecords, trackFile, noteDownload } from '../src/lib/backup-record';
+import { createShortcutStore, portableShortcuts } from '../src/lib/library-shortcuts';
+import { createHash } from 'node:crypto';
+import { currentLanguage, languages, setLanguage } from '../src/lib/i18n';
 import { syncArticles } from '../src/lib/article-sync';
 import type { Remote } from 'remotestoragejs/release/types/remote';
 import {
@@ -55,6 +61,145 @@ const draft = {
   postedAt: '2024-01-01',
 };
 const article = { text: '検索の手がかりは珈琲豆\n' + 'あ'.repeat(4000), truncated: true };
+
+test('検索条件とピンは任意でコピーし、取消や破損では反映せず、既存の条件を残す', async () => {
+  await fresh();
+  const store = createShortcutStore(false);
+  await saveBookmark(draft);
+  await store.change({ type: 'save', name: '散歩', query: { text: 'private search', tags: ['散歩'] } });
+  await store.change({ type: 'pin', tag: '散歩', pinned: true });
+  assert.doesNotMatch(await (await backupBlob()).file.text(), /private search|shortcuts/);
+  const options = { includeShortcuts: true };
+  const { file } = await backupBlob(undefined, undefined, options);
+  const content = await file.text();
+  const saved = JSON.parse(content.split('\n')[0]).shortcuts;
+  assert.equal(saved.searches[0].query.text, 'private search');
+  saved.searches[0].query.futureFilter = true;
+  assert.throws(() => portableShortcuts(saved));
+  const parts: Blob[] = [];
+  await writeBackup(
+    async (part) => {
+      parts.push(part);
+    },
+    undefined,
+    undefined,
+    { project: (post) => post, articles: false },
+    options,
+  );
+  assert.doesNotMatch(await new Blob(parts).text(), /private search|shortcuts/);
+  await fresh();
+  await store.change({ type: 'save', name: '散歩', query: { text: 'local' } });
+  await store.change({ type: 'pin', tag: '本', pinned: true });
+  const before = await store.load();
+  const counts = { searches: 1, pinned: 1 };
+  assert.equal(
+    await restoreBackup(file, (stats) => {
+      assert.deepEqual(stats.shortcuts, counts);
+      return false;
+    }),
+    undefined,
+  );
+  await assert.rejects(restoreBackup(new Blob([content.replace('private search', 'changed')])));
+  assert.deepEqual(await store.load(), before);
+  assert.equal((await listPosts()).length, 0);
+  assert.deepEqual((await restoreBackup(file))?.shortcuts, counts);
+  assert.deepEqual((await restoreBackup(file))?.shortcuts, { searches: 0, pinned: 0 });
+  const after = await store.load();
+  assert.deepEqual(after.pinned, ['本', '散歩']);
+  assert.deepEqual(
+    after.searches.map((s) => [s.name, s.query.text]),
+    [
+      ['散歩', 'local'],
+      ['散歩 (2)', 'private search'],
+    ],
+  );
+});
+
+test('ファイルを閉じた時点のカードと記事だけを数え、ダウンロード開始と未送信の本文は区別する', async () => {
+  await fresh();
+  const saved = await saveBookmark(draft, 'capture', article);
+  const posts = await listPosts();
+  const versions = await articleSnapshot();
+  const pending = new Set([saved.id]);
+  const track = trackFile('jsonl');
+  await backupBlob(undefined, undefined, track);
+  await noteDownload();
+  const before = await fileRecords();
+  assert.ok(before.download);
+  assert.equal(before.receipt, undefined);
+  assert.equal(countUnconfirmed(posts, versions, pending, 'drive'), 1);
+  assert.equal(countUnconfirmed(posts, versions, new Set(), 'drive'), 1);
+  await track.completed();
+  const { receipt } = await fileRecords();
+  assert.equal(countUnconfirmed(posts, versions, pending, undefined, receipt), 0);
+  assert.equal(
+    countUnconfirmed([{ id: saved.id, updatedAt: 'newer' }], versions, pending, undefined, receipt),
+    1,
+  );
+  const v = versions.get(saved.id)!;
+  v.digest = 'newer';
+  assert.equal(countUnconfirmed(posts, versions, pending, 'drive', receipt), 1);
+  v.confirmed = { account: 'drive', etag: 'v2' };
+  assert.equal(countUnconfirmed(posts, versions, new Set(), 'dropbox', receipt), 1);
+  assert.equal(countUnconfirmed(posts, versions, new Set(), 'drive', receipt), 0);
+  assert.equal(countUnconfirmed(posts, versions, pending, 'drive', receipt), 1);
+});
+
+test('閲覧用HTMLは5言語で空の一覧、複数ブロック、本文と画像を復元可能なまま保持する', async (t) => {
+  await fresh();
+  const original = currentLanguage();
+  t.after(async () => {
+    setLanguage(original);
+    await fresh();
+  });
+  const digest = (s: string) => createHash('sha256').update(s).digest('base64');
+  const prepare = async () => {
+    const chunks: Blob[] = [];
+    const stats = await writeOfflineHtml(async (chunk) => {
+      chunks.push(chunk);
+    });
+    const html = await new Blob(chunks).text();
+    assert.match(html, /default-src 'none'/);
+    for (const name of ['script', 'style']) {
+      const [match] = [...html.matchAll(new RegExp('<' + name + '>([\\s\\S]+?)</' + name + '>', 'g'))];
+      assert.ok(match);
+      assert.ok(html.includes(name + "-src 'sha256-" + digest(match[1]) + "'"));
+    }
+    const parts = [...html.matchAll(/<pre hidden data-hash="([^"]+)">([^<]+)<\/pre>/g)].map((m) => {
+      const text = m[2].replaceAll('&lt;', '<').replaceAll('&amp;', '&');
+      assert.equal(digest(text), m[1]);
+      return text;
+    });
+    const file = new Blob(parts);
+    const checked = await verifyBackup(file);
+    assert.equal(checked.count, stats.count);
+    assert.equal(checked.articles, stats.articles);
+    return { file, html, stats, blocks: parts.length };
+  };
+  for (const lang of Object.keys(languages)) {
+    setLanguage(lang);
+    const { html, stats } = await prepare();
+    assert.ok(html.includes('<html lang="' + lang + '">'));
+    assert.deepEqual(stats, { count: 0, articles: 0 });
+  }
+
+  const literal = '</pre><script>untrusted()</script>&lt; 漢字 🍵\n\u2028 &amp; &#60;';
+  const saved = await saveBookmark({ ...draft, attachments: attached(), memo: literal }, 'capture', article);
+  for (let i = 0; i < 33; i++) await saveBookmark({ ...draft, url: draft.url + i });
+  const trash = await saveBookmark({ ...draft, title: 'hidden-in-bin', url: draft.url + 'x' });
+  await updateTrash([trash], 'move');
+  await setMeta('truefav:sync-credentials', { token: 'unrelated-credential' });
+  const { file, html, stats, blocks } = await prepare();
+  assert.deepEqual(stats, { count: 34, articles: 1 });
+  assert.equal(blocks, 4);
+  assert.doesNotMatch(html, /hidden-in-bin|unrelated-credential|<script>untrusted/);
+  await fresh();
+  assert.deepEqual(await restoreBackup(file), { imported: 34, restored: 1, skipped: 0 });
+  const restored = (await listPosts()).find((entry) => entry.id === saved.id)!;
+  assert.equal(restored.memo, saved.memo);
+  assert.equal(restored.attachments?.images[0].data, red);
+  assert.equal(await unpack((await readArticleBodies([saved.id]))[0]!), article.text);
+});
 
 test('保存領域が一時的に開けない場合も、接続が強制終了した場合も次の操作で復旧する', async (t) => {
   await fresh();

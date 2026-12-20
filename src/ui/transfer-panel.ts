@@ -3,16 +3,19 @@ import { rememberFailure } from '../lib/storage-health';
 import { attachmentSummary, hasDeferredImages } from '../lib/attachment-summary';
 import { listPosts } from '../lib/client';
 import { currentLanguage, uiText } from '../lib/i18n';
-import { backupBlob, writeBackup } from '../lib/backup';
+import { writeBackup } from '../lib/backup';
+import { writeOfflineHtml } from '../lib/offline-viewer';
+import { noteDownload, trackFile } from '../lib/backup-record';
 import {
   confirmBackupRestore,
   importSharingNotice,
   restoreLibrary,
+  shortcutChoice,
   type RestoreProgress as Progress,
 } from './backup-flow';
 import { writeOutsideMcpFile } from '../lib/mcp-export';
 import { cardTransfer, IMPORT_CHAR_LIMIT, IMPORT_ROW_LIMIT } from '../lib/transfer';
-import { toast } from './dialogs';
+import { toast, panelUpdates } from './dialogs';
 import { button, download, el, icon } from './elements';
 import { isDemo, library, type LibraryView } from './library-state';
 
@@ -22,12 +25,23 @@ function formatList(labels: string[], conjunction: string) {
   return labels.slice(0, -1).join(uiText('・', ', ')) + conjunction + labels.at(-1);
 }
 
-async function saveBackup(name: string, progress: (count: number) => void) {
+async function saveBackup(
+  name: string,
+  progress: (count: number) => void,
+  html: boolean,
+  includeShortcuts: boolean,
+) {
   const picker = (
     window as Window & {
       showSaveFilePicker?: (options: { suggestedName: string }) => Promise<FileSystemFileHandle>;
     }
   ).showSaveFilePicker;
+  const receipt = picker ? trackFile(html ? 'html' : 'jsonl') : undefined;
+  const options = { includeShortcuts, record: receipt?.record };
+  const write = (sink: (part: Blob) => Promise<void>) =>
+    html
+      ? writeOfflineHtml(sink, progress, options)
+      : writeBackup(sink, progress, undefined, undefined, options);
 
   // 保存先を直接選べる環境では、MCP共有先との重複を確認してから少しずつ書き込む。
   if (picker) {
@@ -39,16 +53,22 @@ async function saveBackup(name: string, progress: (count: number) => void) {
       if (error instanceof DOMException && error.name === 'AbortError') return;
       throw error;
     }
-    return writeOutsideMcpFile(target, (stream) => writeBackup((chunk) => stream.write(chunk), progress));
+    const stats = await writeOutsideMcpFile(target, (stream) => write((chunk) => stream.write(chunk)));
+    await receipt?.completed();
+    return stats;
   }
 
   // 直接書き込めない環境では、完成したファイルをまとめてダウンロードする。
-  const { file, stats } = await backupBlob(progress);
-  download(file, name, 'application/octet-stream');
-  return stats;
+  const parts: Blob[] = [];
+  const stats = await write(async (chunk) => {
+    parts.push(chunk);
+  });
+  download(new Blob(parts), name, html ? 'text/html;charset=utf-8' : 'application/octet-stream');
+  await noteDownload();
+  return { ...stats, download: true };
 }
 
-type Operation = 'backup' | 'export' | 'import';
+type Operation = 'backup' | 'html' | 'export' | 'import';
 type Report = (operation: Operation, message: string, state: 'busy' | 'done' | 'error') => void;
 
 // タブを切り替えると設定欄が作り直される。作業中だけ、最新の欄に進捗を引き継ぐ。
@@ -93,6 +113,7 @@ export function backupControls(panel: HTMLElement, { refresh }: LibraryView, tra
     target.setAttribute('aria-atomic', 'true');
   }
   const file = el('input');
+  const extras = shortcutChoice('backup-shortcuts');
   const exports = el('div', 'export-actions');
 
   const report: Report = (operation, message, state) => {
@@ -102,9 +123,9 @@ export function backupControls(panel: HTMLElement, { refresh }: LibraryView, tra
     other.textContent = '';
     target.textContent = message;
     target.dataset.state = state;
-    file.disabled = backup.disabled = busy || isDemo;
+    file.disabled = backup.disabled = offline.disabled = extras.input.disabled = busy || isDemo;
     for (const btn of exports.querySelectorAll('button')) btn.disabled = busy;
-    const control = operation === 'import' ? file : operation === 'backup' ? backup : exports;
+    const control = { import: file, backup, html: offline, export: exports }[operation];
     if (busy) control.setAttribute('aria-busy', 'true');
     else control.removeAttribute('aria-busy');
 
@@ -121,7 +142,7 @@ export function backupControls(panel: HTMLElement, { refresh }: LibraryView, tra
       return;
     }
 
-    const focused = [file, backup, ...exports.querySelectorAll('button')].find(
+    const focused = [file, backup, offline, ...exports.querySelectorAll('button')].find(
       (node) => node === document.activeElement,
     );
     const job = { operation, report, message: initial };
@@ -144,6 +165,7 @@ export function backupControls(panel: HTMLElement, { refresh }: LibraryView, tra
     } finally {
       active = undefined;
       library.transferring = false;
+      panelUpdates.protection?.();
       // 同じファイルでの再試行を可能にし、処理中に移動したフォーカスは奪わない。
       file.value = '';
       if (focused?.isConnected && document.activeElement === document.body)
@@ -151,27 +173,66 @@ export function backupControls(panel: HTMLElement, { refresh }: LibraryView, tra
     }
   }
 
+  function exportLibrary(format: 'backup' | 'html') {
+    void run(format, uiText('バックアップを準備しています…', 'Preparing backup…'), async (progress) => {
+      const html = format === 'html';
+      const name = 'truefav-' + date() + (html ? '.html' : '.jsonl');
+      const stats = await saveBackup(
+        name,
+        (n) => {
+          progress(uiText('書き出し中… {0}件を処理しました。', 'Exporting… {0} processed.', count(n)));
+        },
+        html,
+        extras.input.checked,
+      );
+      if (!stats) return uiText('キャンセルしました。', 'Canceled.');
+      if ('download' in stats)
+        return uiText(
+          'カード{0}件のダウンロードを開始しました。保存先でファイルを確認してください。',
+          'Download started for {0} cards. Check your downloads for the file.',
+          count(stats.count),
+        );
+      if (html)
+        return uiText(
+          '閲覧用HTMLにカード{0}件を保存しました。ブラウザで開くと閲覧や復元用JSONLの保存ができます。',
+          'Offline HTML saved ({0} cards). Open it in your browser to read or save a restore JSONL.',
+          count(stats.count),
+        );
+      return uiText(
+        'カード{0}件、記事本文{1}件を書き出しました。',
+        'Export complete. Cards ({0}) · Articles ({1})',
+        count(stats.count),
+        count(stats.articles),
+      );
+    });
+  }
+
   const backup = button(
     uiText('本文を含めてバックアップ', 'Back up with article text'),
     'button primary',
-    () =>
-      void run('backup', uiText('バックアップを準備しています…', 'Preparing backup…'), async (progress) => {
-        const name = 'truefav-' + date() + '.jsonl';
-        const stats = await saveBackup(name, (n) => {
-          progress(uiText('書き出し中… {0}件を処理しました。', 'Exporting… {0} processed.', count(n)));
-        });
-        if (!stats) return uiText('キャンセルしました。', 'Canceled.');
-        return uiText(
-          'カード{0}件、記事本文{1}件を書き出しました。',
-          'Export complete. Cards ({0}) · Articles ({1})',
-          count(stats.count),
-          count(stats.articles),
-        );
-      }),
+    () => exportLibrary('backup'),
     'download',
   );
-  backup.disabled = isDemo;
+  const offline = button(
+    uiText('オフライン閲覧用HTMLを保存', 'Save offline HTML'),
+    'button secondary',
+    () => exportLibrary('html'),
+    'download',
+  );
+  backup.disabled = offline.disabled = extras.input.disabled = isDemo;
   backup.setAttribute('aria-describedby', result.id);
+  const offlineHint = el(
+    'p',
+    'field-hint',
+    uiText(
+      'HTMLをブラウザで開くと、オフラインでカードを検索し、保存済みの本文や添付画像を読めます。復元用JSONLを含むため、非公開の場所に保管してください。大容量の場合はJSONLでの保存をおすすめします。',
+      'Open this HTML file in a browser to search your cards and read saved articles and attachments offline. It includes a restore JSONL. Keep it private. For large libraries, use JSONL directly.',
+    ),
+  );
+  offlineHint.id = 'offline-viewer-hint';
+  offline.setAttribute('aria-describedby', offlineHint.id + ' ' + result.id);
+  const backupActions = el('div', 'backup-actions');
+  backupActions.append(backup, offline);
 
   // 添付画像はJSON内で文字列になる。元の画像ファイルとは容量が異なるので、文字列の長さで見積もる。
   let imageBytes = 0,
@@ -211,7 +272,9 @@ export function backupControls(panel: HTMLElement, { refresh }: LibraryView, tra
         'Create a JSONL file with searchable articles, attached images, notes and tags. Keep it safe as it is unencrypted.',
       ),
     ),
-    backup,
+    extras.label,
+    backupActions,
+    offlineHint,
     result,
     el(
       'p',

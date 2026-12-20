@@ -4,6 +4,7 @@ import { checkHandoffCache, clearHandoffCache } from './handoff-cache';
 import { commitWrites, request } from './indexed-db';
 import { handoffTransaction, LAST_SYNC_KEY, supportsArticle, type ArticleVersion } from './repository';
 import { CREDENTIALS_KEY, LOCK_NAME, articleAccount } from './sync';
+import { fileReceiptKey, downloadAttemptKey } from './backup-record';
 import { LAST_HANDOFF_CLEANUP_KEY, type Credentials } from './web-auth';
 import { preferredLibraryKey } from './launcher-protocol';
 import { isNoteUrl } from './note';
@@ -386,6 +387,8 @@ export async function reviewWebCopy(
         // 接続情報とカードを同じトランザクションで取り除く。通常の削除・同期通知は発行しない。
         meta.delete(CREDENTIALS_KEY);
         meta.delete(LAST_SYNC_KEY);
+        meta.delete(fileReceiptKey);
+        meta.delete(downloadAttemptKey);
         meta.put(Date.now(), LAST_HANDOFF_CLEANUP_KEY);
         meta.delete('truefav-mcp-history');
         for (const prefix of [

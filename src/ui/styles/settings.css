@@ -70,6 +70,9 @@
 .health-heading span {
   font-size: 12px;
 }
+#protection-count {
+  text-wrap: balance;
+}
 .storage-health .health-warning,
 .connection-status .pending-changes.health-warning {
   font-weight: 600;
@@ -178,7 +181,7 @@
 @media (max-width: 650px) {
   .settings-dialog .settings-tabs {
     display: grid;
-    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.25fr) minmax(0, 1.1fr);
+    grid-template-columns: minmax(0, 1.08fr) minmax(0, 1.12fr) minmax(0, 1.1fr);
     gap: 0 6px;
   }
   .settings-dialog .settings-tab {

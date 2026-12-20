@@ -78,6 +78,9 @@ python3 scripts/make-demo-video.py
 | `npm run check:page-image` | Web版のPC幅とスマホ幅で、貼り付け時の画像取得、取得拒否時のURL保存、候補の選択・解除、手動添付の優先と自動取得オフを模擬サイトで確認 |
 | `npm run check:page-image-review` | 拡張のテスト用コピーで右クリック操作を模擬し、確認画面でのキャンセル・採用・棄却と再読み込み後の表示を確認 |
 | `npm run prepare:media`、`npm run check:backup` | [大きなJSONLの復元試験](release.md)で破損時の拒否、中断、再試行、再出力の一致を確認 |
+| `npm run check:offline-viewer` | Web版と拡張版の閲覧用HTMLを別のオフライン環境で開き、検索、絞り込み、添付画像、外部通信の有無、JSONLの取り出しと復元を確認 |
+| `npm run check:batch-tags` | 複数カードへのタグ追加・解除・入れ替え、件数の確認、上限と狭い画面での表示を5言語と拡張版で検査 |
+| `node scripts/browser-handoff-check.mjs shortcuts` | ストアと同じ公開鍵の検査用ビルドで検索条件とピン留めの選択、取り込み前の確認、キャンセルとコピーを検査 |
 | `npm run prepare:media`、`npm run check:media` | 記事の試験データを用意し、ビルド済みWeb版の画像表示と本文検索を確認 |
 | `npm run check:cloud-files` | ビルド済みWeb版を空のChromeで開き、架空のDrive応答でアップロードと検索情報の再作成を検査する。実アカウントは使わない |
 | `node scripts/browser-drive-reconnect-check.mjs` | ビルド済みWeb版でGoogleの認証画面とDriveの応答を模擬する。ブラウザの時刻を進め、一覧からの再接続、別アカウントの拒否、他タブへの引き継ぎと接続解除、下書きの保持を検査する |

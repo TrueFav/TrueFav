@@ -186,13 +186,26 @@
   text-align: center;
   white-space: normal;
 }
+.shortcut-guide .shortcut-example {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-top: 4px;
+  user-select: none;
+}
+.shortcut-guide .shortcut-example span {
+  padding: 0 6px;
+  border-radius: 6px;
+  background: #e3f0ff;
+  color: #164a83;
+}
 .shortcut-guide .shortcut-test {
   margin-top: 14px;
   padding-top: 12px;
   border-top: 1px solid var(--line);
 }
-.shortcut-guide .shortcut-test button {
-  margin-top: 8px;
+.shortcut-guide .shortcut-test .shortcut-actions {
+  margin: 8px 0 0;
 }
 .sharing-guide button {
   max-width: 100%;

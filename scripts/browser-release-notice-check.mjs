@@ -12,7 +12,8 @@ const context = await launchFixture('', resolve(process.env.TRUEFAV_BUILD || 'di
   height: 900,
 });
 const errors = [];
-const key = 'truefav:notice:0.19.5';
+const version = '0.19.6';
+const key = 'truefav:notice:' + version;
 const notice = '#release-notice';
 try {
   context.on('weberror', (e) => errors.push(e.error().message));
@@ -45,24 +46,29 @@ try {
   await web.reload();
   await web.locator('.post-card').first().waitFor();
   assert.equal(await web.locator(notice).count(), 0);
-  // 既存のカードがあり、まだお知らせを読んでいない端末。
-  await web.evaluate((k) => localStorage.removeItem(k), key);
+  // 旧版のお知らせだけ既読の端末。
+  await web.evaluate((k) => {
+    localStorage.removeItem(k);
+    localStorage.setItem('truefav:notice:0.19.5', '1');
+  }, key);
   await web.goto(fixture + '/index.html');
   await web.reload();
   await web.locator(notice).waitFor();
   assert.equal(await web.locator(notice + ' .release-social').count(), 0);
-  await web.locator(notice + ' .release-storage').click();
-  await web.locator('#settings-tab-storage[aria-selected=true]').waitFor();
+  await web.locator(notice + ' .release-data').click();
+  await web.locator('#settings-tab-data[aria-selected=true]').waitFor();
+  await web.locator('#protection-count').waitFor();
+  assert.equal(await web.evaluate(() => localStorage.getItem('truefav:notice:0.19.5')), '1');
   await web.close();
   const page = await context.newPage();
   await page.goto(index);
   await page.locator('.empty-state').waitFor();
   await page.waitForFunction((k) => localStorage.getItem(k) === '1', key);
   assert.equal(await page.locator(notice).count(), 0);
-  await page.evaluate(async () => {
+  await page.evaluate(async (v) => {
     await chrome.storage.local.remove('truefav-social-start');
-    await chrome.storage.local.set({ 'truefav-updated-to': '0.19.5' });
-  });
+    await chrome.storage.local.set({ 'truefav-updated-to': v });
+  }, version);
   for (const lang of ['en', 'ko', 'zh-CN', 'zh-TW', 'ja']) {
     await page.evaluate(
       ([k, lang]) => {
@@ -74,6 +80,9 @@ try {
     await page.reload();
     const panel = page.locator(notice);
     await panel.waitFor();
+    assert.ok((await panel.locator('h2').textContent()).includes(version));
+    assert.match(await panel.textContent(), /HTML/);
+    await panel.locator('.release-data').waitFor();
     assert.equal(await page.locator('html').getAttribute('lang'), lang);
     assert.equal(await page.locator('#social-start').count(), 0);
     for (const width of [320, 1280]) {
@@ -103,7 +112,14 @@ try {
   await page.locator('.empty-state').waitFor();
   assert.equal(await page.locator(notice).count(), 0);
   await page.locator('.settings-button').click();
-  await page.locator('.release-history summary').click();
+  await page.locator('.release-history > summary').click();
+  assert.match(
+    await page.locator('.release-history > .release-details').textContent(),
+    /検索条件.*ピン留め.*再同期/s,
+  );
+  const previous = page.locator('.release-previous summary');
+  assert.ok((await previous.textContent()).includes('0.19.5'));
+  await previous.click();
   await page.locator('.release-history .release-social').click();
   await page.locator('#settings-tab-social[aria-selected=true]').waitFor();
   assert.deepEqual(errors, []);

@@ -6,7 +6,7 @@ import { officialSite as website, storeId } from '../lib/launcher-protocol';
 import { countLibraryPosts, subscribe } from '../lib/repository';
 import { savedSyncProvider } from '../lib/sync';
 import { userErrorMessage } from '../lib/user-error';
-import { restoreLibrary } from './backup-flow';
+import { restoreLibrary, shortcutChoice, shortcutSummary } from './backup-flow';
 import { dialog, toast } from './dialogs';
 import { button, el, icon } from './elements';
 import { cleanupTitle, offerCleanup, serveCleanup } from './handoff-cleanup';
@@ -20,6 +20,8 @@ const accept = 'truefav:handoff-accept:1';
 // 旧版でもコピーと同期先の引き継ぎはできる。容量解放だけは双方の対応を確認する。
 const readyWithCleanup = 'truefav:handoff-ready:2';
 const acceptWithCleanup = 'truefav:handoff-accept:2';
+const readyWithShortcuts = 'truefav:handoff-ready:3';
+const acceptWithShortcuts = 'truefav:handoff-accept:3';
 const cleanupAccept = 'truefav:handoff-cleanup:1';
 const received = 'truefav:handoff-received:1';
 const count = (n: number) => n.toLocaleString(currentLanguage());
@@ -84,7 +86,10 @@ export function handoffPage(app: HTMLElement) {
       !event.isTrusted ||
       event.source !== opener ||
       event.origin !== extension ||
-      (event.data !== accept && event.data !== acceptWithCleanup && event.data !== cleanupAccept) ||
+      (event.data !== accept &&
+        event.data !== acceptWithCleanup &&
+        event.data !== acceptWithShortcuts &&
+        event.data !== cleanupAccept) ||
       event.ports.length !== 1
     )
       return;
@@ -108,12 +113,13 @@ export function handoffPage(app: HTMLElement) {
       notice.id = 'handoff-update-extension';
       choices.before(notice);
     }
-    void offerTransfer(event.ports[0], choices, status);
+    void offerTransfer(event.ports[0], choices, status, event.data === acceptWithShortcuts);
   }
   window.addEventListener('message', connect);
   // 合図に件数・設定などを含めない。相手の確認が済むまでは保存領域も読まない。
   if (opener) {
     // 同じ相手には送信した順で届く。新版は最初の合図でポートを確定し、旧版は次の合図だけを扱う。
+    opener.postMessage(readyWithShortcuts, extension);
     opener.postMessage(readyWithCleanup, extension);
     opener.postMessage(ready, extension);
   } else {
@@ -123,7 +129,12 @@ export function handoffPage(app: HTMLElement) {
   return true;
 }
 
-async function offerTransfer(port: MessagePort, choices: HTMLElement, status: HTMLElement) {
+async function offerTransfer(
+  port: MessagePort,
+  choices: HTMLElement,
+  status: HTMLElement,
+  supportsShortcuts: boolean,
+) {
   let ended = false;
   const transfer = new AbortController();
   const finish = (text: string, sent = false) => {
@@ -207,6 +218,7 @@ async function offerTransfer(port: MessagePort, choices: HTMLElement, status: HT
       'arrow',
     );
     copy.id = 'handoff-copy';
+    const extras = shortcutChoice('handoff-shortcuts');
     choices.append(
       el(
         'p',
@@ -216,6 +228,7 @@ async function offerTransfer(port: MessagePort, choices: HTMLElement, status: HT
           'Copy cards once on this device, including notes, tags, articles and attached images. The originals stay in the web app. Settings and sign-in details are excluded.',
         ),
       ),
+      ...(supportsShortcuts ? [extras.label] : []),
       copy,
       aiHandoffHelp(false),
     );
@@ -228,13 +241,17 @@ async function offerTransfer(port: MessagePort, choices: HTMLElement, status: HT
       const unsubscribe = subscribe(() => transfer.abort());
       try {
         // バックアップと同じ範囲・形式を使い、端末内の専用ポートだけに渡す。
-        const { file, stats } = await backupBlob((n) => {
-          status.textContent = uiText(
-            '書き出し中… {0}件を処理しました。',
-            'Exporting… {0} processed.',
-            count(n),
-          );
-        }, transfer.signal);
+        const { file, stats } = await backupBlob(
+          (n) => {
+            status.textContent = uiText(
+              '書き出し中… {0}件を処理しました。',
+              'Exporting… {0} processed.',
+              count(n),
+            );
+          },
+          transfer.signal,
+          { includeShortcuts: supportsShortcuts && extras.input.checked },
+        );
         if (ended || transfer.signal.aborted || stats.count !== total) throw new Error();
         port.postMessage({ file, returnOnReceipt: true });
         finish(returnToExtension(), true);
@@ -350,11 +367,11 @@ function startTransfer(view: LibraryView, select?: SelectProvider) {
       !event.isTrusted ||
       event.source !== child ||
       event.origin !== website ||
-      (event.data !== ready && event.data !== readyWithCleanup) ||
+      (event.data !== ready && event.data !== readyWithCleanup && event.data !== readyWithShortcuts) ||
       port
     )
       return;
-    const compatible = event.data === readyWithCleanup;
+    const compatible = event.data !== ready;
     if (!select && !compatible) {
       // 旧Web版に削除や取り込みを要求しない。専用タブだけ閉じて、拡張版で次の手順を案内する。
       stop();
@@ -409,7 +426,11 @@ function startTransfer(view: LibraryView, select?: SelectProvider) {
         void importCopy(data.file, view, panel, status);
       } else status.textContent = failed();
     };
-    child.postMessage(compatible ? acceptWithCleanup : accept, website, [channel.port2]);
+    child.postMessage(
+      event.data === readyWithShortcuts ? acceptWithShortcuts : compatible ? acceptWithCleanup : accept,
+      website,
+      [channel.port2],
+    );
   }
   box.addEventListener('close', () => stop(), { once: true });
   window.addEventListener('pagehide', expire);
@@ -455,6 +476,7 @@ async function importCopy(
               ),
             ),
           );
+          if (stats.shortcuts) body.append(el('p', '', shortcutSummary(stats)));
           const cancel = () => resolve(false);
           const confirm = button(uiText('取り込む', 'Import'), 'button primary', () => {
             if (!box.open || committing) return;

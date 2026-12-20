@@ -4,7 +4,7 @@ import { getMeta, metaTransaction } from './repository';
 import { QUERY_KINDS, type Query } from './types';
 import { UserError } from './user-error';
 
-// 同期、引き継ぎ、JSONLの対象にならない、このブラウザの一覧専用の設定。
+// 自動同期・AI共有には含めない。一覧ごとに保管し、選択したバックアップでのみ移す。
 export const libraryShortcutsKey = 'truefav-library-shortcuts-v1';
 export const searchNameLimit = 80;
 export type SavedSearch = { id: string; name: string; query: Query };
@@ -107,6 +107,77 @@ function read(data?: LibraryShortcuts): LibraryShortcuts {
       query: searchCriteria(query),
     })),
   };
+}
+
+// 復元時は未知の絞り込みを黙って捨てない。ファイルへのアクセス許可や実行中の状態は持ち込めない。
+export function portableShortcuts(data: unknown) {
+  const value = data as LibraryShortcuts;
+  const checked = read(value);
+  const distinct = new Set(checked.searches.map((s) => s.name.trim().normalize('NFC')));
+  const allowed = new Set(['text', 'tags', 'sourceSite', 'author', 'workTag', 'kind', 'sort', 'untagged']);
+  if (
+    !value ||
+    distinct.size !== checked.searches.length ||
+    checked.searches.some(
+      (s, i) =>
+        !hasSearch(s.query) ||
+        !s.name.trim() ||
+        s.name.trim().normalize('NFC').length > searchNameLimit ||
+        s.id.length > 256 ||
+        Object.keys(value.searches[i].query).some((key) => !allowed.has(key)),
+    )
+  )
+    throw new Error('Invalid library shortcuts');
+  return checked;
+}
+
+// 現在の並びを維持し、別の端末で同じ名前に異なる条件を保存していても両方残す。
+export async function mergeShortcuts(input: LibraryShortcuts) {
+  const incoming = portableShortcuts(input);
+  const tx = await metaTransaction();
+  const store = tx.objectStore('meta');
+  const added = { searches: 0, pinned: 0 };
+  await commitWrites(tx, async () => {
+    const local = read(await request(store.get(libraryShortcutsKey)));
+    const tags = new Set(local.pinned);
+    for (const tag of incoming.pinned) {
+      if (tags.has(tag)) continue;
+      tags.add(tag);
+      local.pinned.push(tag);
+      added.pinned++;
+    }
+    const names = new Map(local.searches.map((s) => [s.name, searchKey(s.query)]));
+    // 同じ条件に別名を付けた場合も残す。枝番が元の別名と重ならないよう先に確保する。
+    const reserved = new Set(incoming.searches.map((s) => s.name.trim().normalize('NFC')));
+    for (const { name, query } of incoming.searches) {
+      const key = searchKey(query);
+      const base = name.trim().normalize('NFC');
+      let candidate = base;
+      let n = 2;
+      while (
+        (names.has(candidate) && names.get(candidate) !== key) ||
+        (candidate !== base && reserved.has(candidate))
+      ) {
+        const suffix = ' (' + n++ + ')';
+        candidate = base.slice(0, searchNameLimit - suffix.length).replace(/[\ud800-\udbff]$/, '') + suffix;
+      }
+      if (names.get(candidate) === key) continue;
+      names.set(candidate, key);
+      local.searches.push({ id: crypto.randomUUID(), name: candidate, query });
+      added.searches++;
+    }
+    if (added.searches || added.pinned) store.put(local, libraryShortcutsKey);
+  });
+  if (added.searches || added.pinned) {
+    try {
+      const channel = new BroadcastChannel(libraryShortcutsKey);
+      channel.postMessage('changed');
+      channel.close();
+    } catch {
+      if (typeof window !== 'undefined') window.dispatchEvent(new Event('focus'));
+    }
+  }
+  return added;
 }
 
 function applyEdit(state: LibraryShortcuts, edit: Edit) {

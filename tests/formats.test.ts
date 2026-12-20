@@ -93,9 +93,12 @@ test('登録を変えると書き出し・取り込みの案内が切り替わ�
 
   setLanguage('ja');
   const standard = render([jsonFormat, csvFormat]);
-  assert.equal(standard.querySelector('input')?.accept, '.jsonl,.json,.csv,application/json,text/csv');
   assert.equal(
-    standard.querySelector('input')?.getAttribute('aria-label'),
+    standard.querySelector<HTMLInputElement>('.upload-area input')?.accept,
+    '.jsonl,.json,.csv,application/json,text/csv',
+  );
+  assert.equal(
+    standard.querySelector('.upload-area input')?.getAttribute('aria-label'),
     '取り込むJSONL・JSON・CSVファイル',
   );
   assert.match(standard.textContent!, /JSON・CSVは添付画像を含み/);
@@ -105,15 +108,17 @@ test('登録を変えると書き出し・取り込みの案内が切り替わ�
   for (const language of Object.keys(languages)) {
     setLanguage(language);
     const empty = render([]);
-    assert.equal(empty.querySelector('input')?.accept, '.jsonl');
+    assert.equal(empty.querySelector<HTMLInputElement>('.upload-area input')?.accept, '.jsonl');
     assert.equal(empty.querySelector('.upload-area span')?.textContent, 'JSONL');
     assert.equal(empty.querySelector('.export-actions'), null);
-    assert.equal(empty.querySelectorAll('button').length, 1);
+    // JSONLとその閲覧用HTMLは追加のデータ交換形式を外しても使える。
+    assert.equal(empty.querySelectorAll('.backup-actions button').length, 2);
+    assert.equal(empty.querySelectorAll('button').length, 2);
     assert.doesNotMatch(empty.textContent!, /CSV|JSON(?!L)/);
 
     for (const format of [jsonFormat, csvFormat, exampleFormat]) {
       const panel = render([format]);
-      const file = panel.querySelector('input')!;
+      const file = panel.querySelector<HTMLInputElement>('.upload-area input')!;
       assert.equal(file.accept, '.jsonl,.' + format.extension + ',' + format.mimeType.split(';')[0]);
       assert.ok(file.getAttribute('aria-label')?.includes(format.label));
       assert.ok(panel.querySelector('.export-actions button')?.textContent?.includes(format.label));

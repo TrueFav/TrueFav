@@ -1,11 +1,13 @@
 // ストア版と同じ公開鍵の拡張を一時プロファイルに読み込み、Web版も手元のビルドだけを使う。
 import assert from 'node:assert/strict';
+import { shortcutFixture } from './shortcut-fixture.mjs';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { launchFixture } from './extension-fixture.mjs';
 
 const site = 'https://truefav.github.io';
 const legacy = process.argv[2] === 'legacy';
+const shortcuts = process.argv[2] === 'shortcuts';
 const stress = process.argv[2] === 'stress';
 const cleanup = process.argv[2] === 'cleanup';
 // 一方が 0.19.4 の組み合わせでは、従来の見出しだけの一覧を検証する。
@@ -365,6 +367,7 @@ async function run() {
   }
   await saveNote(web, first);
   await saveNote(web, second);
+  const savedFilters = shortcuts ? await shortcutFixture(web, true) : undefined;
   const initial = await snapshot(web);
 
   // URLを直接開いたタブには、件数やコピーの選択肢を出さない。
@@ -383,6 +386,10 @@ async function run() {
     const before = await snapshot(ext);
     const popup = await start(settings);
     await popup.locator('#handoff-copy').waitFor();
+    if (shortcuts) {
+      assert.equal(await popup.locator('#handoff-shortcuts').isChecked(), false);
+      await popup.locator('#handoff-shortcuts').check();
+    }
     if (cancel) {
       await popup.setViewportSize({ width: 320, height: 760 });
       if (cleanup) {
@@ -395,6 +402,10 @@ async function run() {
     assert.deepEqual(await snapshot(ext), before);
     await choose(popup, '#handoff-copy');
     await confirm.waitFor();
+    if (shortcuts) {
+      assert.match(await modal.textContent(), /検索条件1件とピン留め1件/);
+      assert.equal(await shortcutFixture(ext), undefined);
+    }
     if (cancel) await shot(ext, 'confirm');
     assert.deepEqual(await snapshot(ext), before, '拡張版での承認前に保存した');
     await (cancel ? ext.locator('#handoff-cancel') : confirm).click();
@@ -417,6 +428,11 @@ async function run() {
   await card(ext, second).waitFor();
   assert.equal(await cards(ext).count(), 2);
   assert.deepEqual(await snapshot(web), initial);
+  if (shortcuts) {
+    assert.deepEqual(await shortcutFixture(ext), savedFilters);
+    assert.deepEqual(await shortcutFixture(web), savedFilters);
+    return 'PASS: optional searches and pins, preview, cancellation and confirmed copy.';
+  }
   if (cleanup) return checkCleanup(web, ext, start);
 
   // 再度コピーするときに、追記したメモとゴミ箱を維持し、新しい1件だけを追加する。
