@@ -1,6 +1,14 @@
 import type { CapturedPost } from '../../lib/types';
 import type { CaptureHooks } from '../capture';
-import { extractPost, isPrimaryElement, postIdentity, primaryElements, TWEET } from './extract';
+import {
+  extractPost,
+  hasTweetMarkers,
+  insidePostSection,
+  isPrimaryElement,
+  postIdentity,
+  primaryElements,
+  TWEET,
+} from './extract';
 
 const controls = {
   like: '[data-testid="like"],[data-testid="unlike"]',
@@ -8,7 +16,8 @@ const controls = {
 };
 type Action = keyof typeof controls;
 const known = controls.like + ',' + controls.bookmark;
-const control = known + ',button[aria-label],[role="button"][aria-label]';
+const control =
+  known + ',button[aria-label],[role="button"][aria-label],[data-engagement-action] button[aria-pressed]';
 
 // 操作名はボタンの読み上げ用ラベルだけで調べる。件数や「いいね」の文字が本文に
 // 含まれても反応せず、件数が増えただけでは選択済みと判定しない。
@@ -34,6 +43,15 @@ function actionOf(button: Element) {
   // 元の操作ボタンを内包する要素やメニューは重複して数えない。
   if (button.closest(known + ',a,[role="menu"],[data-testid="tweetText"]') || button.querySelector(known))
     return;
+  // 新しいXはボタンの親に操作名があり、選択状態はボタン自身にある。
+  // 表示言語や件数に左右されないように、明示された操作を優先する。
+  const slot = button.closest('[data-engagement-action]');
+  if (slot) {
+    const action = slot.getAttribute('data-engagement-action');
+    if (action !== 'like' && action !== 'bookmark') return;
+    if (button.matches('button[aria-pressed]') && slot.closest(TWEET) === button.closest(TWEET))
+      return action;
+  }
   return labelState(button)?.action;
 }
 
@@ -96,11 +114,15 @@ export function startCapture(document: Document, hooks: CaptureHooks, settleMs =
 
     const action = actionOf(button);
     if (!action || !enabled(action)) return;
-    if (
-      !article.matches('[data-testid="tweet"]') &&
-      !primaryElements(article, '[data-testid="User-Name"]').length
-    )
-      return;
+    if (!hasTweetMarkers(article)) {
+      const group = button.closest('[role="group"]');
+      if (
+        !group ||
+        !article.contains(group) ||
+        insidePostSection(button, article, 'a,[role="menu"],[dir="auto"][lang]')
+      )
+        return;
+    }
 
     const id = postIdentity(article)?.id;
     if (!id) return;
@@ -184,6 +206,7 @@ export function startCapture(document: Document, hooks: CaptureHooks, settleMs =
       childList: true,
       attributeFilter: [
         'data-testid',
+        'data-engagement-action',
         'aria-label',
         'aria-pressed',
         'aria-checked',

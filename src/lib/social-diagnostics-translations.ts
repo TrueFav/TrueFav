@@ -26,10 +26,21 @@ export const socialDiagnosticsTranslations: Readonly<Record<string, readonly [st
     '已设置。请在普通标签页中打开网站，然后重新检查。',
     '已設定。請在一般分頁中開啟網站，然後重新檢查。',
   ],
-  'Configured. Some browsers hide X tabs from this check. Reload X if saving fails.': [
-    '설정 완료. 브라우저에 따라 X 탭을 확인할 수 없습니다. 저장에 실패하면 X를 새로고침하세요.',
-    '已设置。某些浏览器不允许检查 X 标签页。如果无法保存，请刷新 X。',
-    '已設定。部分瀏覽器不允許檢查 X 分頁。如果無法儲存，請重新載入 X。',
+  'X tabs are unconfirmed. Reload X and click Check status again.': [
+    'X 탭을 확인하지 못했습니다. X를 새로고침한 뒤 상태를 다시 확인하세요.',
+    '尚未确认 X 标签页。请刷新 X，再次检查状态。',
+    '尚未確認 X 分頁。請重新載入 X，再次檢查狀態。',
+  ],
+  'No reply from X. Open X in a regular tab in this browser and check that the extension has access to x.com.':
+    [
+      'X에서 응답이 없습니다. 같은 브라우저의 일반 탭에서 X를 열고 확장 프로그램의 x.com 접근 권한을 확인하세요.',
+      'X 没有响应。请在同一浏览器的普通标签页中打开 X，并确认扩展程序有权访问 x.com。',
+      'X 沒有回應。請在同一瀏覽器的一般分頁中開啟 X，並確認擴充功能有權存取 x.com。',
+    ],
+  'An X tab responded with matching settings. Saving has not been tested.': [
+    'X 탭이 응답했고 설정이 일치합니다. 실제 저장은 확인하지 않았습니다.',
+    'X 标签页已响应，操作设置一致。尚未测试实际保存。',
+    'X 分頁已回應，操作設定相符。尚未測試實際儲存。',
   ],
   'Waiting for the tab. View the site, then check again.': [
     '탭이 로드되기를 기다리는 중입니다. 사이트를 표시한 후 다시 확인하세요.',

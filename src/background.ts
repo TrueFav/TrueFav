@@ -805,6 +805,7 @@ const requestTypes: ExtensionRequest['type'][] = [
 
 webext().runtime.onMessage.addListener(
   (message: ExtensionRequest, sender, respond: (r: ExtensionResponse) => void) => {
+    if (!message || !requestTypes.includes(message.type)) return false;
     if (sender.id !== webext().runtime.id || !sender.url || sender.frameId !== 0 || !sender.tab) return false;
 
     const pageUrl = sender.url;
@@ -814,7 +815,6 @@ webext().runtime.onMessage.addListener(
 
     const onX = origin === 'https://x.com' || origin === 'https://twitter.com';
     if (!onX && sender.tab.incognito) return false;
-    if (!requestTypes.includes(message.type)) return false;
 
     handleRequest(message, sender, pageUrl, origin, onX).then(
       (data) => {

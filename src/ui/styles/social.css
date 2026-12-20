@@ -196,7 +196,7 @@
 ) {
   color: #806b56;
 }
-.social-site-status[data-status='ready'] {
+.social-site-status:is([data-status='ready'], [data-status='xResponded']) {
   color: #376756;
 }
 

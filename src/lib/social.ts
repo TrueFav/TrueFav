@@ -146,6 +146,8 @@ export const socialOrigins = Object.fromEntries(
 ) as Record<SocialNetwork, string>;
 
 export const captureOrigins = { x: 'https://x.com', ...socialOrigins };
+// 手動診断の間だけ使う。URLや投稿情報は入れず、問い合わせごとに新しい値を使う。
+export const xProbeKey = 'truefav-x-check';
 const knownDomains = new Set(Object.values(captureOrigins).map(domainTag));
 
 export const socialInfo: Record<CaptureService, SocialInfo> = {

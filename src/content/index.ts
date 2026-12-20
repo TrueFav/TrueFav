@@ -9,7 +9,7 @@ import type {
   CaptureSettings,
   Reviewable,
 } from '../lib/types';
-import { actionSettingsKey } from '../lib/social';
+import { actionSettingsKey, xProbeKey } from '../lib/social';
 import { isManualOnlyUrl } from '../lib/domain-tags';
 import type { AuthorChoice } from '../lib/author-history';
 import { postAdapters } from '../integrations/capture';
@@ -111,6 +111,19 @@ async function main() {
 
   // 開いているタブでも、次のクリックから新しい設定を使えるようにする。
   const settingsChanged = (changes: Record<string, chrome.storage.StorageChange>, area: string) => {
+    // Chromeでは固定のコンテンツスクリプトのみだと、設定画面からXのタブを検索できない。
+    // 拡張内の手動診断にだけ応答し、ここではページや投稿の内容は調べない。
+    const probe = changes[xProbeKey]?.newValue;
+    if (
+      onX &&
+      area === 'local' &&
+      api.runtime?.id &&
+      !api.extension?.inIncognitoContext &&
+      typeof probe === 'string' &&
+      /^[0-9a-f-]{36}$/.test(probe)
+    ) {
+      void api.runtime.sendMessage({ type: 'X_CHECK_REPLY', probe }).catch(() => {});
+    }
     if (area === 'local' && changes[languageKey]) setLanguage(changes[languageKey].newValue);
     if (area !== 'local' || (!changes['truefav-settings'] && !changes[actionSettingsKey(location.origin)]))
       return;

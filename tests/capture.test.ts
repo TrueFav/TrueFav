@@ -600,3 +600,186 @@ test('X cannot capture existing or newly loaded likes without a click', async ()
     await window.happyDOM.close();
   }
 });
+
+test('Xでdata-testidがなくても主投稿のいいねとブックマークだけを保存する', async (t) => {
+  const { document, window } = fixture();
+  document.body.innerHTML = `
+    <section role="group"><article>
+      <a href="/alice"><img alt="" src="https://pbs.twimg.com/avatar.jpg"></a>
+      <a href="/alice">Alice</a><a href="/alice">@alice</a>
+      <a href="/alice/status/123"><time datetime="2026-10-30T03:00:00Z">1時間</time></a>
+      <div dir="auto" lang="ja">主投稿の本文</div>
+      <div role="link" tabindex="0">
+        <a href="/bob">Bob</a>
+        <a href="/bob/status/456"><time datetime="2026-10-30T02:00:00Z">2時間</time></a>
+        <div dir="auto" lang="ja">引用元の本文</div>
+        <div role="group">
+          <button id="quoted" aria-label="0件のいいね。いいねする" aria-pressed="false"></button>
+        </div>
+      </div>
+      <div role="group" aria-label="1件の返信、2件のいいね">
+        <button id="like" aria-label="2件のいいね。いいねする" aria-pressed="false"></button>
+        <button id="bookmark" aria-label="ブックマーク" aria-pressed="false"></button>
+      </div>
+    </article></section>`;
+  const posts: CapturedPost[] = [];
+  const stop = startCapture(
+    document,
+    {
+      settings: () => ({ captureEnabled: true, tagPromptEnabled: false, actions: ['like', 'bookmark'] }),
+      save: async (post) => {
+        posts.push(post);
+        return stored(post);
+      },
+      saved() {},
+      failed(error) {
+        throw error;
+      },
+    },
+    10,
+  );
+  t.after(async () => {
+    stop();
+    await window.happyDOM.close();
+  });
+
+  const toggle = (id: string, pressed: boolean, label: string) => {
+    const button = document.getElementById(id)!;
+    userClick(button);
+    button.setAttribute('aria-pressed', String(pressed));
+    button.setAttribute('aria-label', label);
+  };
+  toggle('quoted', true, '1件のいいね');
+  await sleep(45);
+  assert.equal(posts.length, 0, '引用元の操作は保存しない');
+
+  toggle('like', true, '3件のいいね');
+  toggle('bookmark', true, '1件のブックマーク。ブックマークに追加済み');
+  await sleep(45);
+  assert.deepEqual(posts.map((post) => post.source).sort(), ['bookmark', 'like']);
+  for (const post of posts) {
+    assert.equal(post.id, '123');
+    assert.equal(post.url, 'https://x.com/alice/status/123');
+    assert.equal(post.author.handle, 'alice');
+    assert.equal(post.author.name, 'Alice');
+    assert.equal(post.text, '主投稿の本文');
+  }
+
+  toggle('like', false, '2件のいいね。いいねする');
+  toggle('bookmark', false, 'ブックマーク');
+  await sleep(45);
+  assert.equal(posts.length, 2, '解除は保存しない');
+
+  document
+    .querySelector('a[href="/alice/status/123"]')!
+    .insertAdjacentHTML(
+      'afterend',
+      '<a href="/alice/status/789"><time datetime="2026-10-30T03:10:00Z">50分</time></a>',
+    );
+  toggle('like', true, '3件のいいね');
+  await sleep(45);
+  assert.equal(posts.length, 2, '同じ投稿者でも主投稿の時刻リンクが競合したら保存しない');
+});
+
+test('Xの時刻要素がない一覧で、投稿のリンクと操作の種類を照合して保存する', async (t) => {
+  const { document, window } = fixture();
+  const timeline = `
+    <div role="article" data-href="/alice/status/123">
+      <a aria-hidden="true" href="/alice/status/123"></a>
+      <article role="none">
+        <a href="/alice">Alice</a><a href="/alice">@alice</a>
+        <span><a id="base-ui-stamp" href="/alice/status/123">1時間</a></span>
+        <div lang="ja" dir="auto">時刻リンクのある投稿</div>
+        <div role="group" aria-label="2 réponses, 3 mentions J’aime">
+          <div data-engagement-action="like">
+            <button id="base-ui-like" aria-pressed="false" aria-label="J’aime"></button>
+          </div>
+          <div data-engagement-action="bookmark">
+            <button id="base-ui-bookmark" aria-pressed="false" aria-label="Ajouter aux signets"></button>
+          </div>
+        </div>
+      </article>
+    </div>`;
+  const posts: CapturedPost[] = [];
+  const stop = startCapture(
+    document,
+    {
+      settings: () => ({ captureEnabled: true, tagPromptEnabled: false, actions: ['like', 'bookmark'] }),
+      save: async (post) => {
+        posts.push(post);
+        return stored(post);
+      },
+      saved() {},
+      failed(error) {
+        throw error;
+      },
+    },
+    10,
+  );
+  t.after(async () => {
+    stop();
+    await window.happyDOM.close();
+  });
+
+  document.body.innerHTML = timeline;
+  const like = document.getElementById('base-ui-like')!;
+  userClick(like);
+  like.setAttribute('aria-label', '4 mentions J’aime');
+  await sleep(45);
+  assert.equal(posts.length, 0, '件数の変化だけでは選択したとみなさない');
+
+  userClick(like);
+  like.setAttribute('aria-pressed', 'true');
+  const bookmark = document.getElementById('base-ui-bookmark')!;
+  userClick(bookmark);
+  const replacement = bookmark.cloneNode(true) as Element;
+  replacement.setAttribute('aria-label', 'Retirer des signets');
+  replacement.setAttribute('aria-pressed', 'true');
+  bookmark.replaceWith(replacement);
+  await sleep(45);
+  assert.deepEqual(posts.map((post) => post.source).sort(), ['bookmark', 'like']);
+  for (const post of posts) {
+    assert.equal(post.url, 'https://x.com/alice/status/123');
+    assert.equal(post.author.handle, 'alice');
+    assert.equal(post.text, '時刻リンクのある投稿');
+  }
+
+  // 一覧のコンテナに残ったリンクを、再描画中の別の投稿に使わない。
+  document.body.innerHTML = timeline;
+  document.getElementById('base-ui-stamp')!.setAttribute('href', '/alice/status/789');
+  const mismatch = document.getElementById('base-ui-like')!;
+  userClick(mismatch);
+  mismatch.setAttribute('aria-pressed', 'true');
+  await sleep(45);
+  assert.equal(posts.length, 2, 'data-hrefと時刻リンクが異なる');
+
+  document.body.innerHTML = timeline;
+  document.getElementById('base-ui-stamp')!.parentElement!.outerHTML = `
+    <div role="link" tabindex="0">
+      <a href="/bob">Bob</a>
+      <span><a id="base-ui-quoted" href="/bob/status/456">2時間</a></span>
+    </div>`;
+  const quoted = document.getElementById('base-ui-bookmark')!;
+  userClick(quoted);
+  quoted.setAttribute('aria-pressed', 'true');
+  await sleep(45);
+  assert.equal(posts.length, 2, '時刻リンクが引用先にしかない');
+});
+
+test('Xの単独投稿で時刻の文字を直接含む現在ページのリンクを識別する', async (t) => {
+  const { document, window } = fixture('https://x.com/alice/status/123');
+  t.after(() => window.happyDOM.close());
+  document.body.innerHTML = `
+    <article>
+      <a href="/alice">Alice</a><a href="/alice">@alice</a>
+      <div lang="ja" dir="auto">単独表示した投稿</div>
+      <a href="/alice/status/123/photo/1"><img src="https://pbs.twimg.com/media/own.jpg"></a>
+      <a href="/alice/status/456/photo/1"><img src="https://pbs.twimg.com/media/other.jpg"></a>
+      <a id="base-ui-current" aria-current="page" href="/alice/status/123">午後3:00 · 2026年12月20日</a>
+    </article>`;
+  const post = extractPost(document.querySelector('article')!);
+  assert.equal(post?.url, 'https://x.com/alice/status/123');
+  assert.equal(post.author.handle, 'alice');
+  assert.equal(post.text, '単独表示した投稿');
+  assert.deepEqual(post.media, [{ type: 'image', url: 'https://pbs.twimg.com/media/own.jpg' }]);
+});

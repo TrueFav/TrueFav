@@ -32,8 +32,18 @@ function statusText(state: SocialStatus | 'checking') {
       );
     case 'xUnverified':
       return uiText(
-        '設定済み。ブラウザによってはXのタブを確認できません。保存できない場合はXを再読み込みしてください。',
-        'Configured. Some browsers hide X tabs from this check. Reload X if saving fails.',
+        'Xのタブは未確認です。Xを再読み込みし、「状態を再確認」を押してください。',
+        'X tabs are unconfirmed. Reload X and click Check status again.',
+      );
+    case 'xNoReply':
+      return uiText(
+        'Xから応答がありません。同じブラウザの通常タブでXを開き、拡張機能の設定でx.comへのアクセスが許可されているか確認してください。',
+        'No reply from X. Open X in a regular tab in this browser and check that the extension has access to x.com.',
+      );
+    case 'xResponded':
+      return uiText(
+        'Xのタブから応答があり、操作設定が一致しました。実際の保存は未確認です。',
+        'An X tab responded with matching settings. Saving has not been tested.',
       );
     case 'loading':
       return uiText(

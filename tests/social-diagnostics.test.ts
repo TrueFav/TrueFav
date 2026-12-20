@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
-import { captureOrigins } from '../src/lib/social';
+import { captureOrigins, xProbeKey } from '../src/lib/social';
 import { diagnoseSocialSite } from '../src/lib/social-diagnostics';
 
 type Selection = Parameters<typeof diagnoseSocialSite>[0];
@@ -115,4 +115,59 @@ test('X と旧ドメインでは追加権限を要求せず、判定不能なら
     throw Error('unavailable');
   });
   assert.equal(await diagnoseSocialSite(x), 'unknown');
+});
+
+test('Xの手動診断は応答した通常タブだけを調べ、一時キーや受信処理を残さない', async (t) => {
+  const { api, state } = fixture(t);
+  let listener: ((msg: unknown, sender: unknown) => void) | undefined;
+  const remove = t.mock.fn(async (key: string) => assert.equal(key, xProbeKey));
+  const set = t.mock.fn(async (data: Record<string, string>) => {
+    assert.deepEqual(Object.keys(data), [xProbeKey]);
+    const probe = data[xProbeKey];
+    assert.match(probe, /^[a-f0-9-]{36}$/);
+    const msg = { type: 'X_CHECK_REPLY', probe };
+    const sender = { id: 'app', origin: captureOrigins.x, frameId: 0, tab: { id: 15, incognito: false } };
+    assert.ok(listener);
+    listener(msg, { ...sender, id: 'foreign' });
+    listener(msg, { ...sender, origin: 'https://example.org' });
+    listener(msg, { ...sender, frameId: 1 });
+    listener(msg, { ...sender, tab: { id: 3, incognito: true } });
+    listener({ ...msg, probe: 'old' }, sender);
+    assert.equal(api.tabs.sendMessage.mock.callCount(), 0);
+    listener(msg, { ...sender, tab: { id: 42 } });
+    listener(msg, { ...sender, tab: { id: 42 } });
+  });
+  Object.assign(api, {
+    runtime: {
+      id: 'app',
+      onMessage: {
+        addListener: (fn: typeof listener) => {
+          listener = fn;
+        },
+        removeListener: (fn: typeof listener) => {
+          assert.equal(listener, fn);
+          listener = undefined;
+        },
+      },
+    },
+    storage: { local: { set, remove } },
+  });
+  state.reply = async (id) => (id === 42 ? { network: 'x', actions: ['like'] } : undefined);
+  assert.equal(await diagnoseSocialSite(x), 'xUnverified');
+  assert.equal(set.mock.callCount(), 0);
+  assert.equal(await diagnoseSocialSite(x, false, true), 'xResponded');
+  assert.equal(api.tabs.sendMessage.mock.callCount(), 1);
+  assert.equal(api.tabs.sendMessage.mock.calls[0].arguments[0], 42);
+  assert.equal(remove.mock.callCount(), 1);
+  assert.equal(listener, undefined);
+  set.mock.mockImplementation(async () => {});
+  assert.equal(await diagnoseSocialSite(x, false, true), 'xNoReply');
+  assert.equal(api.tabs.sendMessage.mock.callCount(), 1);
+  assert.equal(listener, undefined);
+  set.mock.mockImplementation(async () => {
+    throw Error('unavailable');
+  });
+  assert.equal(await diagnoseSocialSite(x, false, true), 'unknown');
+  assert.equal(remove.mock.callCount(), 3);
+  assert.equal(listener, undefined);
 });

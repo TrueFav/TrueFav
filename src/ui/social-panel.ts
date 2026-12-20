@@ -459,7 +459,7 @@ export function socialSettings(panel: HTMLElement) {
     const selectedActions = () => [...boxes].filter(([, box]) => box.checked).map(([key]) => key);
     let revision = 0;
     let failedEnable = false;
-    const updateHint = async (changed = false) => {
+    const updateHint = async (changed = false, manual = false) => {
       const actions = selectedActions();
       if (!diagnostics) {
         hint.hidden = !input.checked || actions.length > 0;
@@ -476,13 +476,14 @@ export function socialSettings(panel: HTMLElement) {
       const state = await diagnoseSocialSite(
         { origin, network, enabled: input.checked, actions },
         failedEnable,
+        manual,
       );
       if (current === revision) showSocialStatus(hint, state);
     };
     if (diagnostics) {
       hint.className = 'social-site-status';
       showSocialStatus(hint, 'checking');
-      checks.push(updateHint);
+      checks.push(() => updateHint(false, true));
     }
 
     for (const key of supportedActions(network)) {

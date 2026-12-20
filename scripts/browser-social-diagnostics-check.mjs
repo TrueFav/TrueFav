@@ -60,6 +60,11 @@ try {
   }, id);
   assert.ok(ready, 'isolated X fixture responds to the extension');
   await app.bringToFront();
+  // タブのURLがChromeから見えない場合も、X自身からの応答で設定を照合できる。
+  await check.click();
+  await status('xResponded');
+  assert.deepEqual(await app.evaluate(() => chrome.storage.local.get('truefav-x-check')), {});
+  assert.equal(await app.locator('.post-card').count(), 0);
   await app.evaluate(
     ([id, url]) => {
       const api = window.browser?.runtime?.id ? window.browser : chrome;
@@ -95,7 +100,8 @@ try {
   await status('reload');
   await app.evaluate(() => window.restoreQuery());
   await check.click();
-  await status('xUnverified');
+  await status('xNoReply');
+  assert.deepEqual(await app.evaluate(() => chrome.storage.local.get('truefav-x-check')), {});
   assert.equal(await app.locator('.post-card').count(), 0);
   assert.deepEqual(errors, []);
   console.log('PASS: SNS diagnostics reflect open tabs and action changes without saving posts.');

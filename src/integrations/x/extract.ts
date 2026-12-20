@@ -10,7 +10,11 @@ export function isPrimaryElement(element: Element, article: Element): boolean {
   let parent: Element | null = element;
   while (parent && parent !== article) {
     if (parent.matches(QUOTE)) return false;
-    if (parent.getAttribute('role') === 'link' && parent.querySelector('[data-testid="User-Name"]'))
+    if (
+      parent.getAttribute('role') === 'link' &&
+      (parent.querySelector('[data-testid="User-Name"]') ||
+        (!parent.matches('a[href]') && parent.querySelector('time,[role="group"],a[href*="/status/"]')))
+    )
       return false;
     parent = parent.parentElement;
   }
@@ -128,11 +132,79 @@ function readText(root: Element, textLinks?: TextLink[]): string {
   return text;
 }
 
+// タイムライン全体もグループになっていることがある。投稿内部の要素だけを除外する。
+export function insidePostSection(node: Element, article: Element, selector: string) {
+  const parent = node.closest(selector);
+  return parent !== null && parent !== article && article.contains(parent);
+}
+
+// 投稿欄の識別子がない形式では、引用や本文のリンクを投稿者の根拠にしない。
+function authorLinks(article: Element, handle: string) {
+  return primaryElements<HTMLAnchorElement>(article, 'a[href]').filter((link) => {
+    if (
+      insidePostSection(
+        link,
+        article,
+        '[role="group"],[role="menu"],[data-testid="tweetText"],[dir="auto"][lang]',
+      )
+    )
+      return false;
+    const path = xPath(link.getAttribute('href'));
+    return path?.replace(/\/$/, '').toLowerCase() === '/' + handle.toLowerCase();
+  });
+}
+
+export function hasTweetMarkers(article: Element) {
+  return (
+    article.matches('[data-testid="tweet"]') || !!primaryElements(article, '[data-testid="User-Name"]').length
+  );
+}
+
+// 詳細画面では現在ページのリンク、一覧では投稿枠の data-href と一致する
+// リンクに日時が直接書かれる。本文や引用、閲覧数・写真のリンクは採用しない。
+function unmarkedIdentity(article: Element, times: HTMLTimeElement[]) {
+  const excluded =
+    '[role="group"],[role="menu"],[dir="auto"][lang],[data-testid="tweetText"],[aria-hidden="true"],[hidden]';
+  const stamps = times.filter((time) => !insidePostSection(time, article, excluded));
+  if (stamps.length > 1) return;
+  const time = stamps.length ? stamps[0] : undefined;
+  const outer = article.matches('[role="article"][data-href]')
+    ? article
+    : article.parentElement?.closest(TWEET);
+  const wrapper = outer?.matches('[role="article"][data-href]') ? outer : undefined;
+  const canonical = (value: string | null) => {
+    const path = xPath(value);
+    if (path && /^\/\w{1,15}\/status\/\d{1,25}\/?$/.test(path)) return path.replace(/\/$/, '');
+  };
+  const claimed = wrapper && canonical(wrapper.getAttribute('data-href'));
+  if (wrapper && !claimed) return;
+
+  let path: string | undefined;
+  if (time) {
+    path = canonical(time.closest('a[href]')?.getAttribute('href') ?? null);
+  } else {
+    for (const link of primaryElements(article, 'a[href*="/status/"]')) {
+      if (insidePostSection(link, article, excluded) || !link.textContent?.trim()) continue;
+      const candidate = canonical(link.getAttribute('href'));
+      if (!candidate) continue;
+      if (!claimed && !link.matches('[aria-current="page"],[aria-current="true"],[data-status="active"]'))
+        continue;
+      if (path && path !== candidate) return;
+      path = candidate;
+    }
+  }
+  if (!path || (claimed && claimed.toLowerCase() !== path.toLowerCase())) return;
+  const identity = statusParts(path, article);
+  if (!identity || !authorLinks(article, identity.handle).length) return;
+  return { ...identity, time };
+}
+
 // 投稿日時のリンクを優先し、見つからなければ投稿者欄のリンクから投稿 ID を読む。
 export function postIdentity(article: Element) {
   const times = primaryElements<HTMLTimeElement>(article, 'time').filter(
     (time) => !time.closest('[data-testid="tweetText"]'),
   );
+  if (!hasTweetMarkers(article)) return unmarkedIdentity(article, times);
   for (const time of times) {
     const identity = statusParts(time.closest('a')?.getAttribute('href') ?? null, article);
     if (identity) return { ...identity, time };
@@ -163,23 +235,40 @@ export function postIdentity(article: Element) {
 
 function readAuthor(article: Element, handle: string) {
   const nameGroup = primaryElements(article, '[data-testid="User-Name"]')[0];
-  const profileLinks = nameGroup ? Array.from(nameGroup.querySelectorAll<HTMLAnchorElement>('a[href]')) : [];
+  const fallback = nameGroup ? [] : authorLinks(article, handle);
+  const profileLinks = nameGroup
+    ? Array.from(nameGroup.querySelectorAll<HTMLAnchorElement>('a[href]'))
+    : fallback.filter((link) => !link.querySelector('img') && link.textContent?.trim());
   const profileLink = profileLinks.find((link) => {
     const raw = safeWebURL(link.getAttribute('href'));
     return raw && new URL(raw).pathname.toLowerCase() === `/${handle.toLowerCase()}`;
   });
   const authorName = profileLink ? readText(profileLink) : handle;
 
-  const avatar = primaryElements<HTMLImageElement>(
-    article,
-    '[data-testid="Tweet-User-Avatar"] img, [data-testid^="UserAvatar-Container"] img',
-  )[0];
+  const avatar =
+    primaryElements<HTMLImageElement>(
+      article,
+      '[data-testid="Tweet-User-Avatar"] img, [data-testid^="UserAvatar-Container"] img',
+    )[0] ??
+    fallback.flatMap((link) =>
+      Array.from(
+        link.querySelectorAll<HTMLImageElement>('img[src^="https://pbs.twimg.com/profile_images/"]'),
+      ),
+    )[0];
   const avatarUrl = safeWebURL(avatar?.getAttribute('src'));
   return { name: authorName || handle, handle, ...(avatarUrl ? { avatarUrl } : {}) };
 }
 
 function readPostText(article: Element) {
-  const textElement = primaryElements(article, '[data-testid="tweetText"]')[0];
+  let textElement: Element | undefined = primaryElements(article, '[data-testid="tweetText"]')[0];
+  if (!textElement && !hasTweetMarkers(article)) {
+    const blocks = primaryElements(article, '[dir="auto"][lang]').filter(
+      (node) =>
+        !insidePostSection(node, article, 'a,button,[role="button"],[role="group"],[role="menu"]') &&
+        !node.querySelector('time,button'),
+    );
+    if (blocks.length === 1) textElement = blocks[0];
+  }
   const anchors: TextLink[] = [];
   const text = textElement ? readText(textElement, anchors) : '';
   const links = anchors.map((link) => link.url);
@@ -236,6 +325,20 @@ function readMedia(article: Element, postUrl: string): MediaItem[] {
     if (image.closest('[data-testid="videoPlayer"], [data-testid="videoComponent"]')) continue;
     const url = safeWebURL(image.getAttribute('src'));
     if (url && !media.some((item) => item.url === url)) media.push({ type: 'image', url });
+  }
+  // 新しい表示では投稿自身の写真リンクと照合できる画像だけを補う。
+  if (!hasTweetMarkers(article)) {
+    const postPath = new URL(postUrl).pathname.toLowerCase();
+    for (const image of primaryElements(
+      article,
+      'a[href*="/photo/"] img[src^="https://pbs.twimg.com/media/"]',
+    )) {
+      const path = xPath(image.closest('a')?.getAttribute('href') ?? null);
+      const owner = path?.match(/^(\/\w+\/status\/\d+)\/photo\/[1-9]\d*\/?$/)?.[1];
+      if (owner?.toLowerCase() !== postPath) continue;
+      const url = safeWebURL(image.getAttribute('src'));
+      if (url && !media.some((item) => item.url === url)) media.push({ type: 'image', url });
+    }
   }
   return media;
 }
