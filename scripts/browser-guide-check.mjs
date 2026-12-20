@@ -18,6 +18,7 @@ const sections = [
   'cloud-mcp',
   'mcp',
   'sync',
+  'migration',
   'backup',
 ];
 const viewport = (width) => ({ width, height: 900 });
@@ -30,7 +31,7 @@ async function serve(route) {
   const path = url.pathname.slice('/sub/'.length);
   if (request.method() === 'GET' && url.href.startsWith(base)) {
     const file = path === '' || path.endsWith('/') ? path + 'index.html' : path;
-    if (/^(?:(?:about|guide|assets|icons)\/)?[\w-][\w.-]*$/.test(file)) {
+    if (/^(?:(?:about|guide|assets|icons)\/|guide\/(?:en|ko|zh-CN|zh-TW)\/)?[\w-][\w.-]*$/.test(file)) {
       try {
         return await route.fulfill({ path: resolve(root, file) });
       } catch {
@@ -60,6 +61,52 @@ async function capture(page, name, width) {
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.mouse.move(1, 1);
   await page.screenshot({ path: resolve(output, name + '-' + width + '.png'), animations: 'disabled' });
+}
+
+// 取り込み前の共有案内と、通知を閉じた後の対処法を各言語の目次から探せること。
+async function checkImportGuides(browser) {
+  const context = await browser.newContext({
+    offline: true,
+    serviceWorkers: 'block',
+    viewport: viewport(320),
+  });
+  context.setDefaultTimeout(8000);
+  await context.route('**/*', serve);
+  const page = await context.newPage();
+  for (const [lang, importLabel, manualSave, check] of [
+    ['ja', 'Markdownを取り込む', 'URLを追加', '状態を再確認'],
+    ['en', 'Import Markdown', 'Add URL', 'Check status again'],
+    ['ko', 'Markdown 가져오기', 'URL 추가', '상태 다시 확인'],
+    ['zh-CN', '导入 Markdown', '添加网址', '重新检查状态'],
+    ['zh-TW', '匯入 Markdown', '新增網址', '重新檢查狀態'],
+  ]) {
+    const url = guide + (lang === 'ja' ? '' : lang + '/');
+    await page.setViewportSize(viewport(320));
+    await page.goto(url);
+    assert.equal(await page.locator('html').getAttribute('lang'), lang);
+    await page.locator('#contents a[href="#migration"]').click();
+    await page.waitForURL(url + '#migration');
+    const migration = page.locator('#migration');
+    assert.match(await migration.locator('aside').innerText(), /AI/);
+    const visible = (await migration.innerText()).replace(/\s+/g, ' ');
+    for (const text of [importLabel, 'Evernote', 'ENEX', 'Obsidian', '.md', '.markdown', 'UTF-8', '50 MB'])
+      assert.ok(visible.includes(text), lang + ' ' + text);
+    await migration.locator('summary').click();
+    await page.locator('#contents a[href="#social"]').click();
+    await page.waitForURL(url + '#social');
+    const warning = page.locator('#capture-warning');
+    await warning.waitFor();
+    assert.ok((await page.locator('#capture-warning + p').innerText()).includes(manualSave));
+    await page.locator('#capture-warning + p + details summary').click();
+    const details = (await page.locator('#capture-warning + p + details').innerText()).replace(/\s+/g, ' ');
+    assert.ok(details.includes(check) && details.includes('10'), lang);
+    for (const width of [320, 1280]) {
+      await page.setViewportSize(viewport(width));
+      await checkWidth(page, width);
+    }
+  }
+  await context.close();
+  assert.deepEqual(errors, []);
 }
 
 // 遅延読み込みの画像もスクロールして検査する。リンク切れや代替テキストだけの表示を見逃さない。
@@ -352,6 +399,8 @@ const browser = await chromium.launch({
   args: ['--disable-background-networking', '--host-resolver-rules=MAP * ~NOTFOUND'],
 });
 try {
+  await checkImportGuides(browser);
+  console.log('PASS: import guidance and auto-save warnings in five languages at 320/1280px.');
   for (const width of [320, 390, 768]) await checkPhoneSetup(browser, width);
   console.log('PASS: phone shortcut setup, manual copy, share cancellation and fallback at 320/390/768px.');
   for (const width of [1280, 390]) await checkApp(browser, width);

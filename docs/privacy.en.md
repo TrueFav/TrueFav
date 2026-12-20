@@ -1,6 +1,6 @@
 # TrueFav Privacy Policy
 
-This policy covers the web app, browser extensions and development builds of TrueFav 0.19.7, 0.19.6, 0.19.5, 0.19.4, 0.19.3, 0.19.2, 0.19.1 and 0.19.0, the Chrome extensions for TrueFav 0.18.5, 0.18.4 and 0.18.3, the browser extensions for TrueFav 0.18.2, the live web app and PWA, the standalone demo and TrueFav MCP. Created 2026-12-15. Updated 2026-12-20.
+This policy covers the web app and browser extensions for TrueFav 0.19.8, 0.19.7, 0.19.6, 0.19.5, 0.19.4, 0.19.3, 0.19.2, 0.19.1 and 0.19.0, the Chrome extensions for TrueFav 0.18.5, 0.18.4 and 0.18.3, the browser extensions for TrueFav 0.18.2, the live web app and PWA, the standalone demo and TrueFav MCP. Created 2026-12-15. Updated 2026-12-21.
 
 **When you save items normally or search your library, TrueFav does not send the contents of your cards or notes, or your search terms, to the developer.** Your browser stores your cards and the article text used for search. Cloud sync, automatic backups, AI sharing, automatic MCP file updates and weekly link checks are off by default.
 
@@ -18,11 +18,11 @@ This policy covers the web app, browser extensions and development builds of Tru
 
 ### Suggested page images
 
-In web versions 0.18.2, 0.18.5, 0.19.0, 0.19.1, 0.19.2, 0.19.3, 0.19.4, 0.19.5, 0.19.6 and 0.19.7, your browser contacts the destination directly when you paste a public HTTPS page URL on its own or select the option to look for a page image, even before you save. It sends no cookies or referrer when looking for image URLs near the beginning of the page. Automatic lookup is on by default. Turn off image lookup on URL paste before pasting to disable it in this browser.
+In web versions 0.18.2, 0.18.5, 0.19.0, 0.19.1, 0.19.2, 0.19.3, 0.19.4, 0.19.5, 0.19.6, 0.19.7 and 0.19.8, your browser contacts the destination directly when you paste a public HTTPS page URL on its own or select the option to look for a page image, even before you save. It sends no cookies or referrer when looking for image URLs near the beginning of the page. Automatic lookup is on by default. Turn off image lookup on URL paste before pasting to disable it in this browser.
 
-In web versions 0.18.5, 0.19.0, 0.19.1, 0.19.2, 0.19.3, 0.19.4, 0.19.5, 0.19.6 and 0.19.7, TrueFav can extract a single link locally from text you paste into the URL field. Extracting a link from text does not trigger automatic image lookup. Review the content and remove any text you do not want to keep before saving.
+In web versions 0.18.5, 0.19.0, 0.19.1, 0.19.2, 0.19.3, 0.19.4, 0.19.5, 0.19.6, 0.19.7 and 0.19.8, TrueFav can extract a single link locally from text you paste into the URL field. Extracting a link from text does not trigger automatic image lookup. Review the content and remove any text you do not want to keep before saving.
 
-In Chrome extension versions 0.18.4, 0.18.5, 0.19.0, 0.19.1, 0.19.2, 0.19.3, 0.19.4, 0.19.5, 0.19.6 and 0.19.7, saving a page via the context menu or a keyboard shortcut reads image URLs from the open page’s metadata. The extension does not fetch the page again to look for images. Chrome extension 0.18.3 does not include this feature.
+In Chrome extension versions 0.18.4, 0.18.5, 0.19.0, 0.19.1, 0.19.2, 0.19.3, 0.19.4, 0.19.5, 0.19.6, 0.19.7 and 0.19.8, saving a page via the context menu or a keyboard shortcut reads image URLs from the open page’s metadata. The extension does not fetch the page again to look for images. Chrome extension 0.18.3 does not include this feature.
 
 **Displaying a suggested image contacts the image host, even before you save.** Displaying the chosen image on a card also contacts the host. No referrer is sent, but the browser may send cookies depending on its settings.
 
@@ -53,11 +53,19 @@ After setting a cloud link, you can remove a copy or reference saved by an older
 
 ### pixiv covers
 
-When you save an illustration or manga in the extension, or revisit the work while integration is enabled, TrueFav records the thumbnail URL for that work from the page’s metadata. The URL is included in sync and regular backups and excluded from AI sharing. TrueFav does not automatically attach the image file.
+When you save an illustration or manga in the extension, or revisit the work while integration is enabled, TrueFav records the thumbnail URL for that work from the images or metadata on the page. The URL is included in sync and regular backups and excluded from AI sharing. TrueFav does not automatically attach the image file.
 
-Displaying the card contacts the image host (embed.pixiv.net or i.pximg.net). If the URL is missing or the image cannot be opened, TrueFav loads the sharing image using the work ID. Displaying a card can still cause a request after you turn off integration. TrueFav skips this request if you attached an image manually or removed the cover.
+By default, displaying the card contacts the image host (embed.pixiv.net or i.pximg.net). If the URL is missing or the image cannot be opened, TrueFav loads the sharing image using the work ID. Displaying a card can still cause a request after you turn off integration. TrueFav skips this request if you attached an image manually or removed the cover.
 
-Links to view pixiv artwork in AI integration are off by default. If enabled, TrueFav uses only the artwork ID from each shared work’s URL to build a link to phixiv, a third-party service. AI receives that link alongside the original URL. TrueFav does not open the link. When an AI app or browser opens it, phixiv receives the artwork ID and connection details such as the requester’s IP address. The request may be redirected to pixiv.
+In 0.19.8 or later, you can opt in to the third-party service phixiv in the initial prompt or turn on “Show pixiv covers via phixiv” in General. This applies to automatic covers for past and future saves in this browser. You can turn the option off in General. Original pixiv links, manually selected covers and hidden covers stay unchanged.
+
+When you turn this on in the Chrome extension, it requests additional access only to `www.phixiv.net`. If the image location is unknown, the extension sends the artwork ID directly to phixiv when displaying the card. It uses only the path to the first image from the response. The web app uses phixiv only when it already knows the image location.
+
+The lookup sends the artwork ID and your IP address to phixiv. Loading the cover also sends the image path. These requests go directly to phixiv without passing through TrueFav servers. If the image is unavailable, TrueFav uses the usual preview.
+
+Links for AI to view pixiv artwork have a separate setting from covers. In 0.19.8 or later, the option is selected when you first set up AI integration. You can uncheck it before sharing. Existing connections and sharing choices stay the same.
+
+If enabled, TrueFav uses only the artwork ID from each shared work’s URL to build a link to phixiv, a third-party service. AI receives that link alongside the original URL. TrueFav does not open the link. When an AI app or browser opens it, phixiv receives the artwork ID and connection details such as the requester’s IP address. The request may be redirected to pixiv.
 
 ### Author names and icons
 
@@ -73,6 +81,7 @@ For YouTube videos, you can confirm and register a channel you enter or select v
 
 - On a fresh install of TrueFav for Chrome 0.19.4 or later, only X is enabled by default. Opening the extension library for the first time shows “Choose your social sites” without requesting additional access. When you select “Apply selection”, the extension requests only the additional permissions needed for your chosen sites. “Not now” keeps the defaults. Upgrades preserve your settings. Use “Social sites” to change sites or add individual Misskey or Mastodon servers later.
 - When you open Social sites, change a setting or check again, the extension checks site access and whether relevant regular tabs have the current settings on your device. This check does not retrieve posts, save a list of tabs or send that list anywhere.
+- From 0.19.8, the extension briefly checks the state of buttons you press in regular tabs to warn you about possible missed saves. Warning status stays in that tab’s memory for up to 10 minutes. Settings diagnostics receive only a flag indicating whether a warning is present. The check does not log posts or URLs or send them to the developer.
 - Starting in 0.19.5, links to the Chrome Web Store include fixed values such as the link location and language. When you follow a link, Google receives those values for store listing analytics. We do not add cards, search terms or individual user identifiers to those links.
 - The extension runs a script on X (Twitter). By default, liking a post opens a confirmation screen before saving. You can also enable bookmarks. The extension checks the button label, its selection state and the associated post on your device. If you turn off confirmation, a supported action saves the item immediately. Undoing the action on the original site does not delete the saved card. The web app does not save posts automatically in response to actions on social sites.
 - The extension uses the open tab, context menu, keyboard shortcuts and scripts on the page to read the pages and posts you specify. Revisiting sites you have allowed may refresh saved article text or fill in missing details about a work or post. TrueFav has no feature that reads your entire browsing history.
@@ -137,6 +146,7 @@ Disconnecting stops sync in that environment. Your local cards and cloud files r
 - JSONL, JSON and CSV exports include notes and manually attached images even when excluded from sharing. JSONL includes article text used for search. Exported files are unencrypted. If you choose a synced folder as the destination, its provider may receive a copy.
 - Offline HTML contains a JSONL backup for recovery. It can reveal private notes, attachments and article text. Keep the unencrypted file somewhere only you can access. The viewer does not load external images automatically. Opening an original link connects to its site.
 - From 0.19.7, TrueFav can restore its offline HTML files and import browser bookmarks in HTML or Evernote notes in ENEX. It processes these files on your device without running scripts from the HTML. It skips ENEX attachments and encrypted sections. Your current sync and AI sharing settings apply to imported cards.
+- From 0.19.8, you can select bookmarks by folder and Evernote notes by tag. For Markdown imports, TrueFav reads the files you select on your device. For each item you confirm, the file name becomes the title and the contents become a note. Check for private information and secrets in the text, including properties and links. Your current sync and AI sharing settings apply to imported items.
 - From 0.19.6, JSONL and offline HTML include saved searches, search terms and pinned tags only if you opt in. Automatic backups have a separate option. Search terms may contain personal information. Turning these options off leaves earlier files and backup history unchanged.
 - A JSONL restore backup includes unshared cards and notes. Use a separate file for MCP. Where TrueFav can select a destination directly, it cancels a manual JSONL save if it cannot verify that the destination differs from the file currently registered for MCP in that storage area. This check does not cover ordinary downloads, another browser or application, or files no longer registered.
 - Automatic MCP file updates export cards with the personal tag you select when you open the library and after changes while it is open. The export includes URLs, post text or descriptions, authors, other tags and related details. Article text, notes and individually approved image attachments are included only if you select those options.
@@ -149,7 +159,7 @@ Disconnecting stops sync in that environment. Your local cards and cloud files r
 
 ## Sharing with AI through the cloud
 
-“Share with AI via cloud storage (MCP)” in AI integration (Data management in earlier versions) is optional. The official web app and Chrome Web Store versions 0.18.5, 0.19.0, 0.19.1, 0.19.2, 0.19.3, 0.19.4, 0.19.5, 0.19.6 and 0.19.7 have the official server URL filled in. Opening settings alone does not connect or share anything. If you select 30 or 90 days or split storage and click “Start sharing”, TrueFav checks that the specified server supports your settings before sending a connection code.
+“Share with AI via cloud storage (MCP)” in AI integration (Data management in earlier versions) is optional. The official web app and Chrome Web Store versions 0.18.5, 0.19.0, 0.19.1, 0.19.2, 0.19.3, 0.19.4, 0.19.5, 0.19.6, 0.19.7 and 0.19.8 have the official server URL filled in. Opening settings alone does not connect or share anything. If you select 30 or 90 days or split storage and click “Start sharing”, TrueFav checks that the specified server supports your settings before sending a connection code.
 
 You authorize TrueFav MCP to connect to Google Drive or Dropbox separately from regular sync. Only use a server run by someone you trust. The server processes shared content, AI search queries, results and write requests. It returns results and other information to AI apps you authorize. The services you contact receive information such as your IP address. The AI service may retain results and requests. Before connecting, check its terms and settings for training and history.
 
@@ -165,7 +175,7 @@ You authorize TrueFav MCP to connect to Google Drive or Dropbox separately from 
 
 ### Splitting search data across files
 
-In the official web app and Chrome Web Store versions 0.19.1, 0.19.2, 0.19.3, 0.19.4, 0.19.5, 0.19.6 and 0.19.7, you can select “Split search data into files” for a new cloud AI connection. This is off by default. Earlier versions and existing connections keep their sharing scope.
+In the official web app and Chrome Web Store versions 0.19.1, 0.19.2, 0.19.3, 0.19.4, 0.19.5, 0.19.6, 0.19.7 and 0.19.8, you can select “Split search data into files” for a new cloud AI connection. This is off by default. Earlier versions and existing connections keep their sharing scope.
 
 **Once you click “Start sharing” and confirm, TrueFav saves the index and permitted details to your cloud in plain text before AI reads them.** It saves them again when sharing is updated. The server reads the index for searches. When AI asks for details of a specific card, the server also reads the relevant detail file as needed.
 

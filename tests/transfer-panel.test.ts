@@ -70,7 +70,9 @@ test('保存先の選択中は取り込みと全形式の書き出しを止め�
   Object.assign(window, { showSaveFilePicker: pick });
   const first = open();
   first.backup.click();
-  assert.equal(first.controls.length, 6);
+  assert.equal(first.controls.length, 8);
+  assert.ok(first.controls.some((control) => control.id === 'import-markdown'));
+  assert.ok(first.controls.some((control) => control.matches('input[type=file][multiple]')));
   assert.ok(first.controls.every((node) => node.disabled));
 
   const next = open();

@@ -21,12 +21,16 @@ export type SocialStatus =
   | 'xResponded'
   | 'loading'
   | 'ready'
+  | 'captureWarning'
   | 'partial'
   | 'reload'
   | 'unknown';
 
-// ページの情報は受け取らず、対象のタブで現在の保存操作が有効かどうかだけを確認する。
-async function checkTab(id: number, { network, actions }: Selection) {
+// 投稿やURLは受け取らない。警告は、このサイトの現在の操作設定と一致するタブだけを採用する。
+async function checkTab(
+  id: number,
+  { network, actions }: Selection,
+): Promise<'ready' | 'captureWarning' | 'reload'> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     const reply = await Promise.race([
@@ -35,18 +39,33 @@ async function checkTab(id: number, { network, actions }: Selection) {
         timer = setTimeout(() => resolve(undefined), 1500);
       }),
     ]);
-    return (
-      reply?.network === network &&
-      Array.isArray(reply.actions) &&
-      reply.actions.length === actions.length &&
-      actions.every((action) => reply.actions.includes(action))
-    );
+    if (
+      reply?.network !== network ||
+      !Array.isArray(reply.actions) ||
+      reply.actions.length !== actions.length ||
+      !actions.every((action) => reply.actions.includes(action))
+    )
+      return 'reload';
+    return reply.captureWarning === true ? 'captureWarning' : 'ready';
   } catch {
     // 拡張の更新前に開いたタブ、または確認中に閉じたタブ。
-    return false;
+    return 'reload';
   } finally {
     clearTimeout(timer);
   }
+}
+
+async function checkTabs(
+  selection: Selection,
+  ids: number[],
+  readyStatus: 'ready' | 'xResponded',
+  total = ids.length,
+): Promise<SocialStatus> {
+  const results = await Promise.all(ids.map((id) => checkTab(id, selection)));
+  // 別のタブで設定を確認できても、保存を取りこぼした可能性を優先して知らせる。
+  if (results.includes('captureWarning')) return 'captureWarning';
+  if (!results.includes('ready')) return 'reload';
+  return results.length === total && !results.includes('reload') ? readyStatus : 'partial';
 }
 
 // 権限を追加せず、応答したXのタブだけに操作設定を問い合わせる。手動操作時のみ実行する。
@@ -85,9 +104,7 @@ async function probeX(selection: Selection): Promise<SocialStatus> {
     await api.storage.local.remove(xProbeKey).catch(() => {});
   }
   if (!tabs.size) return 'xNoReply';
-  const matches = await Promise.all([...tabs].map((id) => checkTab(id, selection)));
-  if (!matches.some(Boolean)) return 'reload';
-  return matches.every(Boolean) ? 'xResponded' : 'partial';
+  return checkTabs(selection, [...tabs], 'xResponded');
 }
 
 export async function diagnoseSocialSite(
@@ -121,9 +138,12 @@ export async function diagnoseSocialSite(
     }
     const loaded = tabs.filter((tab) => !tab.discarded && tab.status === 'complete');
     if (!loaded.length) return 'loading';
-    const responses = await Promise.all(loaded.map((tab) => checkTab(tab.id!, selection)));
-    if (!responses.some(Boolean)) return 'reload';
-    return responses.length === tabs.length && responses.every(Boolean) ? 'ready' : 'partial';
+    return await checkTabs(
+      selection,
+      loaded.map((tab) => tab.id!),
+      'ready',
+      tabs.length,
+    );
   } catch {
     return 'unknown';
   }

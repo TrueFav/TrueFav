@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import 'fake-indexeddb/auto';
 import { indexedDB as memory } from 'fake-indexeddb';
-import { migrateLibrary } from '../src/lib/migration';
+import { migrateLibrary, migrateMarkdown, type MigrationSummary } from '../src/lib/migration';
 import { readMigrationText } from '../src/lib/migration-file';
 import {
   listPosts,
@@ -13,7 +13,7 @@ import {
   pendingIds,
 } from '../src/lib/repository';
 import { isNoteUrl } from '../src/lib/note-url';
-import { verifyBackup, backupBlob } from '../src/lib/backup';
+import { verifyBackup, backupBlob, restoreBackup } from '../src/lib/backup';
 import { bookmarkId } from '../src/lib/bookmark';
 
 async function fresh() {
@@ -35,6 +35,187 @@ const note = (title: string, body: string, rest = '') =>
   rest +
   '</note>';
 const exportFile = (s: string) => new Blob(['<?xml version="1.0"?><en-export>', s, '</en-export>']);
+
+function select(summary: MigrationSummary, ...paths: string[][]) {
+  return new Set(
+    paths.map((path) => {
+      const group = summary.groups.find(
+        ({ names }) => names.length === path.length && names.every((name, i) => name === path[i]),
+      );
+      assert.ok(group, '候補がありません: ' + JSON.stringify(path));
+      return group.id;
+    }),
+  );
+}
+
+test('ブックマークはフォルダーを選んでから重複をまとめ、対象外のタイトル・メモ・タグを混ぜない', async () => {
+  await fresh();
+  const file = book(
+    '<DT><A HREF="https://walk.example/root">直下</A>' +
+      '<DT><H3>仕事</H3><DL><DT><H3>地図</H3><DL><DT><A HREF="https://walk.example/park" TAGS="社内">会場</A><DD>職場</DL></DL>' +
+      '<DT><H3>休日 › 地図</H3><DL><DT><A HREF="https://walk.example/other">別の場所</A></DL>' +
+      '<DT><H3>休日</H3><DL><DT><H3>地図</H3><DL>' +
+      '<DT><A HREF="https://walk.example/park" TAGS="花見" ADD_DATE="1704067200">公園</A><DD>桜並木' +
+      '<DT><A HREF="https://walk.example/park" TAGS="散歩">同じ公園</A></DL></DL>',
+  );
+  const result = await migrateLibrary(file, 'bookmarks', async (s) => {
+    assert.deepEqual([s.groups.length, s.total, s.added, s.repeated], [4, 5, 3, 2]);
+    assert.equal(s.preview(select(s, [])).samples[0].title, '直下');
+    const groups = select(s, ['休日', '地図']);
+    const planned = s.preview(groups);
+    assert.deepEqual(planned.samples, [{ title: '公園', tags: ['花見', '休日', '地図', '散歩'] }]);
+    assert.equal(planned.repeated, 1);
+    assert.equal(s.preview(select(s, ['仕事', '地図'])).samples[0].title, '会場');
+    assert.deepEqual(s.preview(groups), planned);
+    return { tags: true, groups };
+  });
+  assert.deepEqual(result, { imported: 1, skipped: 1, unselected: 3 });
+  const cards = await listPosts();
+  assert.equal(cards.length, 1);
+  const [saved] = cards;
+  assert.equal(saved.kind === 'bookmark' && saved.title, '公園');
+  assert.equal(saved.memo, '桜並木');
+  assert.equal(saved.savedAt, '2024-01-01T00:00:00.000Z');
+  assert.deepEqual(saved.tags, ['花見', '休日', '地図', '散歩']);
+  assert.deepEqual(await pendingIds(), new Set([saved.id]));
+});
+
+test('同じ階層の同名フォルダーと無名の子を個別に選び、選択した直下のリンクだけを取り込む', async () => {
+  await fresh();
+  const file = book(
+    '<DT><H3>バー</H3><DL>' +
+      '<DT><H3>資料</H3><DL><DT><A HREF="https://docs.example/private">個人用</A></DL>' +
+      '<DT><H3>資料</H3><DL><DT><A HREF="https://docs.example/start" TAGS="仕事">前半</A>' +
+      '<DT><H3></H3><DL><DT><A HREF="https://docs.example/inner">無名の子</A></DL>' +
+      '<DT><A HREF="https://docs.example/end">後半</A></DL></DL>',
+  );
+  const result = await migrateLibrary(file, 'bookmarks', async (s) => {
+    assert.deepEqual(
+      s.groups.map(({ count }) => count),
+      [1, 2, 1],
+    );
+    for (const group of s.groups) assert.deepEqual(group.names, ['バー', '資料']);
+    const groups = new Set([s.groups[1].id]);
+    assert.deepEqual(s.preview(groups).samples, [
+      { title: '前半', tags: ['仕事', 'バー', '資料'] },
+      { title: '後半', tags: ['バー', '資料'] },
+    ]);
+    return { tags: true, groups };
+  });
+  assert.deepEqual(result, { imported: 2, skipped: 0, unselected: 2 });
+  const cards = await listPosts();
+  assert.deepEqual(cards.map((p) => p.url).sort(), [
+    'https://docs.example/end',
+    'https://docs.example/start',
+  ]);
+  assert.deepEqual(cards.find((p) => p.url.endsWith('/start'))?.tags, ['仕事', 'バー', '資料']);
+  assert.deepEqual(await pendingIds(), new Set(cards.map((p) => p.id)));
+});
+
+test('ENEXの選択はタグのいずれかに一致すれば1件。タグなしと全解除も区別する', async () => {
+  await fresh();
+  const file = exportFile(
+    note('山', '登山口', '<tag>旅行</tag><tag>散歩</tag>') +
+      note('海', '港', '<tag>旅行</tag>') +
+      note('川', '橋', '<tag>散歩</tag>') +
+      note('本', '駅前') +
+      note('仕事', '会場', '<tag>会議</tag>'),
+  );
+  assert.equal(
+    await migrateLibrary(file, 'enex', async (s) => {
+      const groups = new Set<number>();
+      assert.equal(s.preview(groups).added, 0);
+      return { tags: true, groups };
+    }),
+    undefined,
+  );
+  assert.equal((await listRecords()).length, 0);
+  assert.equal((await pendingIds()).size, 0);
+  const result = await migrateLibrary(file, 'enex', async (s) => {
+    const groups = select(s, ['旅行'], ['散歩']);
+    const planned = s.preview(groups);
+    assert.deepEqual([planned.added, planned.repeated], [3, 0]);
+    assert.deepEqual(
+      planned.samples.map(({ title }) => title),
+      ['山', '海', '川'],
+    );
+    return { tags: false, groups };
+  });
+  assert.deepEqual(result, { imported: 3, skipped: 0, unselected: 2 });
+  assert.ok((await listPosts()).every((p) => !p.tags.length));
+  const untagged = await migrateLibrary(file, 'enex', async (s) => {
+    assert.equal(s.existing, 3);
+    const groups = select(s, []);
+    assert.deepEqual(s.preview(groups).samples, [{ title: '本', tags: [] }]);
+    return { tags: true, groups };
+  });
+  assert.deepEqual(untagged, { imported: 1, skipped: 3, unselected: 1 });
+  assert.deepEqual((await listPosts()).map((p) => p.memo).sort(), ['登山口', '港', '橋', '駅前'].sort());
+});
+
+test('Markdownは同名ファイルも個別に選択でき、キャンセルでは記録を残さず、選んだ原稿だけをバックアップから復元できる', async () => {
+  await fresh();
+  const memo = '---\ntags: [旅]\n---\n# 旅支度\n[[行き先]] ![[地図.png]]';
+  const date = '2025-03-02T10:00:00.000Z';
+  const files = [
+    new File(['対象外の原稿'], '旅行.md'),
+    new File([memo], '旅行.md', { lastModified: Date.parse(date) }),
+    new File(['未選択'], '仕事.markdown'),
+    new File(['無効'], '画像.png'),
+  ];
+  assert.equal(await migrateMarkdown(files, async () => undefined), undefined);
+  assert.equal((await listRecords()).length, 0);
+  assert.equal((await pendingIds()).size, 0);
+  const result = await migrateMarkdown(files, async (s) => {
+    assert.equal(s.kind, 'markdown');
+    const matching = s.groups.filter(({ names }) => names[0] === '旅行.md');
+    assert.equal(matching.length, 2);
+    assert.notEqual(matching[0].id, matching[1].id);
+    const groups = new Set([matching[1].id]);
+    assert.deepEqual(s.preview(groups).samples, [{ title: '旅行', tags: [] }]);
+    return { tags: true, groups };
+  });
+  assert.deepEqual(result, { imported: 1, skipped: 1, unselected: 2 });
+  const [saved] = await listPosts();
+  assert.ok(isNoteUrl(saved.url));
+  assert.equal(saved.memo, memo);
+  assert.equal(saved.savedAt, date);
+  assert.deepEqual(saved.tags, []);
+  const { file } = await backupBlob();
+  assert.equal((await verifyBackup(file)).count, 1);
+  await fresh();
+  assert.equal((await restoreBackup(file))?.imported, 1);
+  assert.deepEqual(await listPosts(), [saved]);
+});
+
+test('Markdownを再選択しても同一原稿や削除済み原稿を戻さず、変更された本文だけを別メモにする', async () => {
+  await fresh();
+  const original = new File(['# 予定\n初稿'], '手帳.md', { lastModified: 1704067200000 });
+  const copy = new File(['# 予定\r\n初稿'], '手帳.md', { lastModified: 1714067200000 });
+  const edit = new File(['# 予定\n改訂稿'], '手帳.md');
+  assert.deepEqual(await migrateMarkdown([original, copy], yes), { imported: 1, skipped: 1 });
+  const [saved] = await listPosts();
+  assert.deepEqual(await migrateMarkdown([copy, edit], yes), { imported: 1, skipped: 1 });
+  const cards = await listPosts();
+  assert.equal(cards.length, 2);
+  assert.deepEqual(
+    cards.find((p) => p.id === saved.id),
+    saved,
+  );
+  const revised = cards.find((p) => p.id !== saved.id)!;
+  assert.equal(revised.memo, '# 予定\n改訂稿');
+  await updateTrash([saved], 'move');
+  await removePosts([revised.id]);
+  assert.equal(
+    await migrateMarkdown([copy, edit], async (s) => {
+      assert.deepEqual([s.existing, s.added, s.groups.length], [2, 0, 0]);
+      return { tags: true };
+    }),
+    undefined,
+  );
+  assert.equal((await listPosts()).length, 0);
+  assert.equal((await listRecords()).length, 2);
+});
 
 test('ENEXでは同じ参照元の別メモを残す。付属物を除外し、キャンセル・再取り込み・削除済みを区別する', async () => {
   await fresh();

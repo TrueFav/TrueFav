@@ -45,8 +45,8 @@ function releaseDetails(open: Open, dismiss?: () => void) {
       'p',
       '',
       uiText(
-        'Evernoteのノート（ENEX）やブラウザのブックマーク（HTML）を、件数を確認してから取り込めます。',
-        'Preview and import Evernote notes (ENEX) or browser bookmarks (HTML).',
+        'ブックマークはフォルダー別、Evernoteのノートはタグ別に選んで取り込めます。ObsidianなどのMarkdownファイルもメモにできます。',
+        'Import bookmarks by folder or Evernote notes by tag. You can also turn Markdown files from Obsidian or other apps into notes.',
       ),
     ),
   );
@@ -56,8 +56,8 @@ function releaseDetails(open: Open, dismiss?: () => void) {
         'p',
         '',
         uiText(
-          'タグやフォルダー名をマイタグにするか選べます。Evernoteの添付ファイルと暗号化部分は除きます。',
-          'Choose whether to import tags and folder names as tags. Evernote attachments and encrypted text are excluded.',
+          '取り込み前に件数と内容の例を確認できます。Markdownの画像や添付ファイルは取り込みません。',
+          'Preview the count and a few examples before importing. Markdown imports exclude images and attachments.',
         ),
       ),
     );
@@ -66,11 +66,30 @@ function releaseDetails(open: Open, dismiss?: () => void) {
       'p',
       '',
       uiText(
-        'TrueFavのオフライン閲覧用HTMLから直接カードを復元できます。',
-        'Restore your cards directly from a TrueFav offline HTML file.',
+        '基本設定で外部サービスのphixivを選ぶと、対応するpixiv作品の表紙を切り抜かずに表示できます。',
+        'In General settings, you can use the external service phixiv to show uncropped covers for supported pixiv works.',
+      ),
+    ),
+    el(
+      'p',
+      '',
+      uiText(
+        '新しいAI連携では、pixiv作品の閲覧用リンク（phixiv）が選択済みです。不要な場合は接続前に外せます。',
+        'New AI connections include phixiv viewing links for pixiv works by default. You can uncheck this option before connecting.',
       ),
     ),
   );
+  if (!dismiss)
+    body.append(
+      el(
+        'p',
+        '',
+        uiText(
+          '表紙の表示とAIへのリンク共有は別々に設定できます。AIがリンクを開くと、phixivに作品IDが伝わります。既存の接続設定は変わりません。',
+          'Cover display and sharing links with AI are separate settings. When AI opens a link, phixiv receives the artwork ID. Existing connections are unchanged.',
+        ),
+      ),
+    );
   actions.append(dataButton(go));
   if (!web) {
     body.append(
@@ -78,11 +97,22 @@ function releaseDetails(open: Open, dismiss?: () => void) {
         'p',
         '',
         uiText(
-          'Xの「いいね」と「ブックマーク」を、より多くの画面で検出できるようになりました。',
-          'TrueFav now detects likes and bookmarks in more views on X.',
+          'SNSの画面変更で自動保存に失敗した可能性を検知すると、その場でお知らせします。',
+          'TrueFav warns you on the social site if it detects that a layout change may have prevented an automatic save.',
         ),
       ),
     );
+    if (!dismiss)
+      body.append(
+        el(
+          'p',
+          '',
+          uiText(
+            '一覧に投稿がなければ、「URLを追加」に投稿のリンクを貼り付けてください。',
+            'If the post is missing from your list, paste its link in Add URL.',
+          ),
+        ),
+      );
     actions.append(socialButton(go));
   }
   body.append(actions);
@@ -95,6 +125,54 @@ function previousDetails(open: Open) {
   const actions = el('div', 'release-actions');
   body.append(
     el('summary', '', heading(previousNoticeVersion)),
+    el(
+      'p',
+      '',
+      uiText(
+        'Evernoteのノート（ENEX）やブラウザのブックマーク（HTML）を、件数を確認してから取り込めます。',
+        'Preview and import Evernote notes (ENEX) or browser bookmarks (HTML).',
+      ),
+    ),
+    el(
+      'p',
+      '',
+      uiText(
+        'タグやフォルダー名をマイタグにするか選べます。Evernoteの添付ファイルと暗号化部分は除きます。',
+        'Choose whether to import tags and folder names as tags. Evernote attachments and encrypted text are excluded.',
+      ),
+    ),
+    el(
+      'p',
+      '',
+      uiText(
+        'TrueFavのオフライン閲覧用HTMLから直接カードを復元できます。',
+        'Restore your cards directly from a TrueFav offline HTML file.',
+      ),
+    ),
+  );
+  actions.append(dataButton(open));
+  if (!web) {
+    body.append(
+      el(
+        'p',
+        '',
+        uiText(
+          'Xの「いいね」と「ブックマーク」を、より多くの画面で検出できるようになりました。',
+          'TrueFav now detects likes and bookmarks in more views on X.',
+        ),
+      ),
+    );
+    actions.append(socialButton(open));
+  }
+  body.append(actions);
+  return body;
+}
+
+function olderDetails(open: Open) {
+  const body = el('details', 'release-older');
+  const actions = el('div', 'release-actions');
+  body.append(
+    el('summary', '', heading('0.19.6')),
     el(
       'p',
       '',
@@ -204,6 +282,7 @@ export function releaseHistory(open: Open) {
     el('summary', '', heading()),
     releaseDetails(open),
     previousDetails(open),
+    olderDetails(open),
     earlierDetails(open),
   );
   return history;

@@ -52,6 +52,11 @@ function statusText(state: SocialStatus | 'checking') {
       );
     case 'ready':
       return uiText('連携中のタブで設定を確認しました。', 'Settings confirmed in open tabs.');
+    case 'captureWarning':
+      return uiText(
+        'SNSの表示変更で自動保存できなかった可能性があります。TrueFavの一覧を確認し、投稿がなければ「URLを追加」に投稿のリンクを貼り付けてください。',
+        'A change to the site may have prevented auto-save. Check your TrueFav list. If the post is missing, paste its link into Add URL.',
+      );
     case 'partial':
       return uiText(
         '一部のタブで未確認です。サイトを再読み込みしてから再確認してください。',
@@ -72,6 +77,8 @@ function statusText(state: SocialStatus | 'checking') {
 
 export function showSocialStatus(element: HTMLElement, state: SocialStatus | 'checking') {
   element.dataset.status = state;
+  if (state === 'captureWarning') element.setAttribute('role', 'status');
+  else element.removeAttribute('role');
   element.textContent = statusText(state);
 }
 
@@ -81,8 +88,8 @@ export function socialCheckBar(checks: (() => Promise<void>)[]) {
     'p',
     'field-hint',
     uiText(
-      '通常のタブに連携設定が反映されたかを確認します。投稿の読み取りやテスト保存は行いません。',
-      'Check whether regular tabs have the current settings. This check does not read or save posts.',
+      '通常のタブで連携設定と自動保存の警告を確認します。投稿の読み取りやテスト保存は行いません。',
+      'Check integration settings and auto-save warnings in regular tabs. This check does not read or save posts.',
     ),
   );
   const check = button(uiText('状態を再確認', 'Check status again'), 'button secondary small', async () => {

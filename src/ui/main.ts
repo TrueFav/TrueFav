@@ -3,6 +3,7 @@
 
 import { userErrorMessage } from '../lib/user-error';
 import { spaceNotice } from './storage-health';
+import { createPhixivNotice, phixivCoversEnabled, phixivPreference } from './phixiv-covers';
 import { articles } from '../integrations/articles';
 import { automations } from '../integrations/automation';
 import { createJobs } from '../integrations/automation/jobs';
@@ -111,6 +112,15 @@ const tagsNav = el('nav', 'tags-nav');
 tagsNav.setAttribute('aria-label', uiText('マイタグ', 'My tags'));
 
 const grid = el('div', 'post-grid');
+const phixivNotice = createPhixivNotice(grid, renderGrid);
+if (!isDemo)
+  window.addEventListener('storage', (event) => {
+    if ((event.key === phixivPreference || event.key === null) && grid.isConnected) {
+      renderGrid();
+      const input = document.querySelector<HTMLInputElement>('#phixiv-covers');
+      if (input) input.checked = phixivCoversEnabled() === true;
+    }
+  });
 const emptyArea = el('div', 'empty-area');
 const loadMoreArea = el('div', 'load-more-area');
 const resultLabel = el('p', 'result-label');
@@ -587,6 +597,7 @@ function buildLayout() {
     buildSearchArea(),
     filterRow,
     buildToolbar(),
+    phixivNotice.notice,
     grid,
     emptyArea,
     loadMoreArea,
@@ -996,6 +1007,7 @@ function renderGrid() {
       releaseCardImages(grid);
       releaseCardText(grid, true);
       grid.replaceChildren();
+      phixivNotice.update();
       emptyArea.replaceChildren();
       fileResultsSource = undefined;
     }
@@ -1038,6 +1050,7 @@ function renderGrid() {
   grid.replaceChildren();
   emptyArea.replaceChildren();
   visible.slice(0, pageLimit).forEach((post) => grid.append(postCard(post)));
+  phixivNotice.update();
   if (focusedMemo?.isConnected) focusedMemo.focus({ preventScroll: true });
 
   renderPagination(visible);
@@ -1060,6 +1073,7 @@ function renderPagination(visible: Favorite[]) {
           const next = visible.slice(pageLimit, pageLimit + 60);
           pageLimit += 60;
           for (const post of next) grid.append(postCard(post));
+          phixivNotice.update();
           renderPagination(visible);
         },
         'plus',

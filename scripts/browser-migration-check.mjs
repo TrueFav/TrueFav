@@ -1,4 +1,4 @@
-// Web版と拡張版の一時プロファイルで、ファイル選択欄からENEXとブックマークを取り込む。
+// Web版と拡張版の一時プロファイルで、ENEX・ブックマーク・Markdownの取り込みを確認する。
 import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 import { chromium } from 'playwright';
@@ -57,8 +57,45 @@ const files = [
   },
 ];
 
+// 同じURLでも、対象外のフォルダーにある名前やタグを引き継がない。
+const folders = {
+  name: 'folders.html',
+  mimeType: 'text/html',
+  text: `<!DOCTYPE NETSCAPE-Bookmark-file-1>
+    <DL>
+      <DT><A HREF="https://walk.example/root">直下のリンク</A>
+      <DT><H3>仕事</H3><DL><DT><H3>資料</H3><DL>
+        <DT><A HREF="https://walk.example/shared" TAGS="社内">仕事のリンク</A>
+      </DL></DL>
+      <DT><H3>休日</H3><DL>
+        <DT><A HREF="https://walk.example/parent">親のリンク</A>
+        <DT><H3>資料</H3><DL>
+          <DT><A HREF="https://walk.example/shared" TAGS="散策">休日のリンク</A>
+        </DL>
+      </DL>
+    </DL>`,
+};
+const taggedNotes = {
+  name: 'tags.enex',
+  mimeType: 'application/xml',
+  text: `<en-export>
+    <note><title>山の計画</title><content>&lt;en-note&gt;昼食&lt;/en-note&gt;</content><tag>近場</tag><tag>旅行</tag></note>
+    <note><title>帰りの電車</title><content>&lt;en-note&gt;午後&lt;/en-note&gt;</content><tag>旅行</tag></note>
+    <note><title>勤務予定</title><content>&lt;en-note&gt;午前&lt;/en-note&gt;</content><tag>仕事</tag></note>
+    <note><title>未整理</title><content>&lt;en-note&gt;買い物&lt;/en-note&gt;</content></note>
+  </en-export>`,
+};
+const markdown = [
+  ['山歩き.md', '---\ntags: [外出]\n---\n# 準備\n[[山の計画]]\n![[地図.png]]'],
+  [
+    'route.markdown',
+    '<script>window.importedScript = true</script>\n<img data-migration-image src="https://images.example/route">',
+  ],
+  ...Array.from({ length: 8 }, (_, i) => ['保留' + i + '.md', '取り込まないメモ' + i]),
+];
+
 async function webPage(browser, width) {
-  const mobile = width === 320;
+  const mobile = width <= 390;
   const page = await browser.newPage({
     locale: 'ja-JP',
     viewport: { width, height: desktop.height },
@@ -98,7 +135,7 @@ async function check(page, entry, target) {
       path: 'test-results/migration/' + prefix + '-' + name + '.png',
       animations: 'disabled',
     });
-  const input = page.locator('.upload-area input');
+  const input = page.locator('.upload-area input:not([multiple])');
   const status = page.locator('#transfer-import-status:is([data-state=done], [data-state=error])');
   const preview = page.locator('dialog.migration-preview[open]');
   const tags = preview.locator('.migration-tags input');
@@ -114,7 +151,11 @@ async function check(page, entry, target) {
     await page.locator('#settings-tab-data').click();
     const extensions = (await input.getAttribute('accept')).split(',');
     for (const ext of ['.enex', '.html', '.htm']) assert.ok(extensions.includes(ext));
-    assert.ok(await page.locator('.upload-area').evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
+    assert.ok(
+      await page
+        .locator('.upload-area')
+        .evaluateAll((areas) => areas.every((el) => el.scrollWidth <= el.clientWidth + 1)),
+    );
   }
 
   async function finish(message, state = 'done') {
@@ -147,19 +188,139 @@ async function check(page, entry, target) {
     assert.equal(await samples.locator('span').textContent(), file.tags.join(' · '));
     assert.match(await preview.locator('.migration-privacy').textContent(), /AI/);
     if (file === files[0]) assert.match(await preview.textContent(), /添付ファイルは1件、暗号化部分は1か所/);
+    await checkLayout(file.name);
+  }
+
+  async function checkLayout(name) {
     const fits = await preview.evaluate((box) => {
-      const nodes = [box, ...box.querySelectorAll('.dialog-body, .dialog-footer, .dialog-footer button')];
+      const nodes = [
+        box,
+        ...box.querySelectorAll(
+          '.dialog-body, .dialog-footer, .dialog-footer button, .migration-filter, .migration-search',
+        ),
+      ];
       return nodes.every((node) => {
         const rect = node.getBoundingClientRect();
         return (
-          node.scrollWidth <= node.clientWidth + 1 &&
+          (node.matches('input') || node.scrollWidth <= node.clientWidth + 1) &&
           rect.left >= 0 &&
           rect.right <= innerWidth + 1 &&
-          rect.bottom <= innerHeight + 1
+          (node.matches('.dialog-body *') || rect.bottom <= innerHeight + 1)
         );
       });
     });
-    assert.ok(fits, width + 'px ' + file.name);
+    assert.ok(fits, width + 'px ' + name);
+  }
+
+  async function checkSelection() {
+    await dataPanel();
+    const options = preview.locator('.migration-option');
+    const option = (text) => options.filter({ hasText: text }).locator('input[type="checkbox"]');
+    const submit = preview.locator('.dialog-footer .primary');
+    async function count(n, titles) {
+      assert.equal(await preview.locator('.migration-counts strong').first().textContent(), String(n));
+      assert.equal(await submit.isDisabled(), n === 0);
+      if (n) assert.equal(await submit.textContent(), n + '件を取り込む');
+      if (titles)
+        assert.deepEqual((await samples.locator('strong').allTextContents()).sort(), titles.slice().sort());
+    }
+    async function clearSelection(size) {
+      await preview.locator('.migration-filter').waitFor();
+      assert.equal(await options.locator('input:checked').count(), size);
+      await preview.locator('.migration-select-none').click();
+      assert.equal(await options.locator('input:checked').count(), 0);
+      await count(0, []);
+    }
+
+    await choose(folders);
+    await clearSelection(4);
+    await options
+      .filter({ hasNotText: /仕事|休日/ })
+      .locator('input')
+      .check();
+    await count(1, ['直下のリンク']);
+    await preview.locator('.migration-select-all').click();
+    await count(3);
+    await preview.locator('.migration-select-none').click();
+    await option(/休日.*資料/).check();
+    await count(1, ['休日のリンク']);
+    assert.equal(await samples.locator('span').textContent(), '散策 · 休日 · 資料');
+    await checkLayout(folders.name);
+    await shot('folders');
+    await submit.click();
+    await finish(/1件を取り込みました/);
+
+    // 複数タグに一致したノートは1件。タグを保存するかどうかは、選択した範囲と独立。
+    await choose(taggedNotes);
+    await clearSelection(4);
+    const untagged = options.filter({ hasNotText: /近場|旅行|仕事/ }).locator('input');
+    await untagged.check();
+    await count(1, ['未整理']);
+    await untagged.uncheck();
+    await option('近場').check();
+    await count(1, ['山の計画']);
+    await option('旅行').check();
+    await count(2, ['山の計画', '帰りの電車']);
+    await option('近場').uncheck();
+    await tags.uncheck();
+    await count(2, ['山の計画', '帰りの電車']);
+    await checkLayout(taggedNotes.name);
+    await shot('tags');
+    await submit.click();
+    await finish(/2件を取り込みました/);
+
+    // Markdown専用ボタンから複数選択。検索結果にないファイルの選択も維持する。
+    const [picker] = await Promise.all([
+      page.waitForEvent('filechooser'),
+      page.locator('#import-markdown').click(),
+    ]);
+    assert.ok(picker.isMultiple());
+    await picker.setFiles(
+      markdown.map(([name, text]) => ({ name, mimeType: 'text/markdown', buffer: Buffer.from(text) })),
+    );
+    await clearSelection(markdown.length);
+    assert.equal(await tags.count(), 0);
+    await option('山歩き.md').check();
+    const search = preview.locator('.migration-search');
+    await search.fill('route');
+    await option('山歩き.md').waitFor({ state: 'hidden' });
+    await count(1, ['山歩き']);
+    await option('route.markdown').check();
+    await search.fill('');
+    await option('山歩き.md').waitFor();
+    assert.ok(await option('山歩き.md').isChecked());
+    await count(2, ['山歩き', 'route']);
+    await checkLayout('Markdown');
+    await shot('markdown');
+    await submit.click();
+    await finish(/2件を取り込みました/);
+
+    // 読み込み直し後の一覧で、対象外の項目や同じリンクに付いた別のタグが混ざらないことも確認。
+    await page.reload();
+    const cards = page.locator('.post-grid .post-card');
+    const expected = [
+      files[0].title,
+      files[1].title,
+      '休日のリンク',
+      '山の計画',
+      '帰りの電車',
+      '山歩き',
+      'route',
+    ];
+    await cards.nth(expected.length - 1).waitFor();
+    assert.deepEqual((await cards.locator('.page-title').allTextContents()).sort(), expected.sort());
+    const card = (title) => cards.filter({ has: page.getByText(title, { exact: true }) });
+    assert.deepEqual(await card('休日のリンク').locator('.card-tags .tag-pill').allTextContents(), [
+      '散策',
+      '休日',
+      '資料',
+    ]);
+    for (const title of ['山の計画', '帰りの電車', '山歩き', 'route'])
+      assert.equal(await card(title).locator('.card-tags .tag-pill').count(), 0);
+    for (const [i, title] of ['山歩き', 'route'].entries())
+      assert.equal(await card(title).locator('.post-text').textContent(), markdown[i][1]);
+    assert.equal(await page.locator('[data-migration-image]').count(), 0);
+    assert.equal(await page.evaluate(() => window.importedScript), undefined);
   }
 
   try {
@@ -219,12 +380,13 @@ async function check(page, entry, target) {
     );
     assert.equal(await page.locator('[data-migration-image]').count(), 0);
     await shot('saved');
+    await checkSelection();
     assert.deepEqual(errors, []);
     console.log(
       'PASS',
       target,
       width,
-      'ENEX and bookmarks, cancel, invalid file, preview, tags, duplicates, persistence, no external requests',
+      'ENEX, bookmarks, Markdown, selection, cancel, invalid file, preview, tags, duplicates, persistence, no external requests',
     );
   } finally {
     await page.close();
@@ -237,7 +399,7 @@ const browser = await chromium.launch({
   args: ['--disable-background-networking', '--host-resolver-rules=MAP * ~NOTFOUND'],
 });
 try {
-  for (const width of [desktop.width, 320])
+  for (const width of [desktop.width, 390, 320])
     await check(await webPage(browser, width), origin + '/index.html', 'web');
 } finally {
   await browser.close();

@@ -1,4 +1,5 @@
 import type { CapturedPost } from '../../lib/types';
+import { innerLabel } from '../../content/social-controls';
 import type { CaptureHooks } from '../capture';
 import {
   extractPost,
@@ -17,12 +18,18 @@ const controls = {
 type Action = keyof typeof controls;
 const known = controls.like + ',' + controls.bookmark;
 const control =
-  known + ',button[aria-label],[role="button"][aria-label],[data-engagement-action] button[aria-pressed]';
+  known +
+  ',:is(button,[role="button"]):is([aria-label],[aria-labelledby],[title],[aria-pressed],[aria-checked])';
 
-// 操作名はボタンの読み上げ用ラベルだけで調べる。件数や「いいね」の文字が本文に
+// 操作名はボタンの読み上げ用ラベルやツールチップで調べる。件数や「いいね」の文字が本文に
 // 含まれても反応せず、件数が増えただけでは選択済みと判定しない。
 function labelState(button: Element): { action: Action; selected: boolean } | undefined {
-  const label = (button.getAttribute('aria-label') ?? '')
+  const label = (
+    button.getAttribute('aria-label') ||
+    innerLabel(button) ||
+    button.getAttribute('title') ||
+    ''
+  )
     .trim()
     .replace(/^[\d.,万億]+\s*件の(?:いいね|ブックマーク)。\s*/, '')
     .replace(/^[\d.,KM]+\s+(?:likes?|bookmarks?)\.\s*/i, '');
@@ -37,30 +44,41 @@ function labelState(button: Element): { action: Action; selected: boolean } | un
     return { action: 'like', selected: button.getAttribute('aria-pressed') === 'true' };
 }
 
-function actionOf(button: Element) {
-  if (button.matches(controls.like)) return 'like';
-  if (button.matches(controls.bookmark)) return 'bookmark';
-  // 元の操作ボタンを内包する要素やメニューは重複して数えない。
-  if (button.closest(known + ',a,[role="menu"],[data-testid="tweetText"]') || button.querySelector(known))
+function actionOf(button: Element, article: Element): Action | undefined {
+  if (insidePostSection(button, article, 'a,[role="menu"],[data-testid="tweetText"],[dir="auto"][lang]'))
     return;
-  // 新しいXはボタンの親に操作名があり、選択状態はボタン自身にある。
-  // 表示言語や件数に左右されないように、明示された操作を優先する。
+  const marker = button.matches(controls.like)
+    ? 'like'
+    : button.matches(controls.bookmark)
+      ? 'bookmark'
+      : undefined;
+  // 元の操作ボタンを内包する要素やメニューは重複して数えない。
+  if (!marker && (button.closest(known) || button.querySelector(known))) return;
+  const name = labelState(button)?.action;
+  if (marker && name && marker !== name) return;
+
+  // 操作名が親からボタン自身に移っても扱う。手がかりが矛盾するときはどれも採用しない。
   const slot = button.closest('[data-engagement-action]');
   if (slot) {
     const action = slot.getAttribute('data-engagement-action');
     if (action !== 'like' && action !== 'bookmark') return;
-    if (button.matches('button[aria-pressed]') && slot.closest(TWEET) === button.closest(TWEET))
-      return action;
+    if ((marker && marker !== action) || (name && name !== action) || slot.closest(TWEET) !== article) return;
+    if (button.matches('[aria-pressed],[aria-checked]')) return action;
   }
-  return labelState(button)?.action;
+  return marker ?? name;
 }
 
 function selected(button: Element, action: Action) {
-  if (button.matches(controls[action]) && button.getAttribute('data-testid') !== action) return true;
-  if (button.matches('[aria-pressed="true"],[aria-checked="true"]')) return true;
-  if (button.matches('[aria-pressed="false"],[aria-checked="false"]')) return false;
+  const values = ['aria-pressed', 'aria-checked']
+    .map((attr) => button.getAttribute(attr))
+    .filter((value) => value !== null);
+  if (values.some((value) => value !== 'true' && value !== 'false') || new Set(values).size > 1) return;
+  if (button.matches(controls[action]) && button.getAttribute('data-testid') !== action)
+    return values[0] === 'false' ? undefined : true;
+  if (values.length) return values[0] === 'true';
   const state = labelState(button);
-  return state?.action === action && state.selected;
+  if (state?.action === action) return state.selected;
+  if (button.matches(controls[action])) return false;
 }
 
 // 同じ投稿に表示幅別のボタンが残っても、隠れている複製を別の操作として数えない。
@@ -70,7 +88,14 @@ function visible(button: Element) {
 }
 
 function candidates(article: Element, action: Action) {
-  return primaryElements(article, control).filter((button) => actionOf(button) === action && visible(button));
+  const marked = hasTweetMarkers(article);
+  return primaryElements(article, control).filter(
+    (button) =>
+      actionOf(button, article) === action &&
+      visible(button) &&
+      (marked ||
+        insidePostSection(button, article, '[role="group"],[role="toolbar"],[data-engagement-action]')),
+  );
 }
 
 /** X の操作を監視し、同じ投稿のボタンが選択されたままになったら保存する。 */
@@ -107,30 +132,23 @@ export function startCapture(document: Document, hooks: CaptureHooks, settleMs =
     if (stopped || !event.isTrusted || event.button !== 0 || !hooks.settings().captureEnabled) return;
 
     const target = event.target instanceof window.Element ? event.target : null;
+    if (target) hooks.health?.watch(target);
     const button = target?.closest(known) ?? target?.closest(control);
     const article = button?.closest(TWEET);
     if (!button || !article || !isPrimaryElement(button, article)) return;
     if (button.closest('[disabled],[aria-disabled="true"]') || !visible(button)) return;
 
-    const action = actionOf(button);
+    const action = actionOf(button, article);
     if (!action || !enabled(action)) return;
-    if (!hasTweetMarkers(article)) {
-      const group = button.closest('[role="group"]');
-      if (
-        !group ||
-        !article.contains(group) ||
-        insidePostSection(button, article, 'a,[role="menu"],[dir="auto"][lang]')
-      )
-        return;
-    }
-
     const id = postIdentity(article)?.id;
     if (!id) return;
 
     // 同じ操作が続いたときは前回の監視を止める。選択済みなら今回のクリックは取り消し。
     const key = id + ':' + action;
     pending.get(key)?.();
-    if (selected(button, action) || candidates(article, action).length !== 1) return;
+    if (selected(button, action) !== false) return;
+    const available = candidates(article, action);
+    if (available.length !== 1 || available[0] !== button) return;
 
     // X が画面を描き直す前に、クリックした時点の投稿を控えておく。
     const snapshot = extractPost(article, action);
@@ -160,28 +178,30 @@ export function startCapture(document: Document, hooks: CaptureHooks, settleMs =
     };
 
     // スクロールで記事要素が再利用されたり、ボタン自体が再作成されたりする。
-    const sameArticle = () => article.isConnected && postIdentity(article)?.id === snapshot.id;
-    const isSelected = () => {
+    const sameArticle = () => {
+      const identity = article.isConnected && postIdentity(article);
+      return (
+        identity &&
+        identity.id === snapshot.id &&
+        identity.handle.toLowerCase() === snapshot.author.handle.toLowerCase()
+      );
+    };
+    const selectedButton = () => {
       // 別のボタンが選択済みになっても、押したボタンの成功とは限らない。
       // 再描画で要素が入れ替わった場合は、同じ投稿の候補が1個だけのときに限る。
-      if (button.isConnected)
-        return (
-          isPrimaryElement(button, article) &&
-          visible(button) &&
-          actionOf(button) === action &&
-          selected(button, action)
-        );
       const available = candidates(article, action);
-      return available.length === 1 && selected(available[0], action);
+      if (available.length !== 1 || (button.isConnected && available[0] !== button)) return;
+      if (selected(available[0], action)) return available[0];
     };
 
     const check = () => {
+      if (done) return;
       if (!sameArticle() || !enabled(action)) {
         cleanup();
         return;
       }
 
-      if (!isSelected()) {
+      if (!selectedButton()) {
         clearTimeout(stableTimer);
         stableTimer = undefined;
         return;
@@ -190,11 +210,12 @@ export function startCapture(document: Document, hooks: CaptureHooks, settleMs =
       // 選択が一定時間続いたら保存する。表示が更新されるたびにタイマーを設定し直すと、保存が遅れる。
       if (stableTimer) return;
       stableTimer = setTimeout(() => {
-        if (sameArticle() && isSelected() && enabled(action)) {
-          cleanup();
-          void persist(snapshot, button, action);
-        } else {
-          cleanup();
+        const anchor = enabled(action) && sameArticle() && selectedButton();
+        cleanup();
+        if (anchor) {
+          // 確認画面でのキャンセルや通信エラーは、操作の検知失敗とは区別する。
+          hooks.health?.handled(button, action);
+          void persist(snapshot, anchor, action);
         }
       }, settleMs);
     };
@@ -204,9 +225,17 @@ export function startCapture(document: Document, hooks: CaptureHooks, settleMs =
       subtree: true,
       attributes: true,
       childList: true,
+      characterData: true,
       attributeFilter: [
         'data-testid',
         'data-engagement-action',
+        'href',
+        'data-href',
+        'aria-current',
+        'data-status',
+        'role',
+        'title',
+        'aria-labelledby',
         'aria-label',
         'aria-pressed',
         'aria-checked',

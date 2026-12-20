@@ -2,6 +2,7 @@ import { imageSrc, type Attachments } from '../lib/attachments';
 import { uiText } from '../lib/i18n';
 import { button, el, icon } from './elements';
 import { releaseFileThumbnails } from './file-preview';
+import { releasePhixivCovers } from './phixiv-lookup';
 
 // 全件の画像を先に読み込んでから img.loading に任せると、画面外の画像もメモリに残る。
 // 表紙のボタンが画面に近づいたときだけ読み込み、遠ざかったら画像を取り除く。
@@ -25,6 +26,7 @@ function watchCover(open: HTMLButtonElement) {
 
 export function releaseCardImages(container: HTMLElement) {
   releaseFileThumbnails(container);
+  releasePhixivCovers(container);
   for (const open of container.querySelectorAll('.attached-preview')) {
     observer?.unobserve(open);
     previews.get(open)?.(false);

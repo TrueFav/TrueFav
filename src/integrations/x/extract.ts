@@ -5,7 +5,7 @@ const QUOTE = '[data-testid="quoteTweet"], [data-testid="quotedTweet"], [data-te
 
 /** X では引用投稿が同じ記事要素の中に入る場合がある。引用に属する要素は除外する。 */
 export function isPrimaryElement(element: Element, article: Element): boolean {
-  if (element.closest(TWEET) !== article) return false;
+  if (element.closest(TWEET) !== article || article.closest(QUOTE)) return false;
 
   let parent: Element | null = element;
   while (parent && parent !== article) {
@@ -145,7 +145,7 @@ function authorLinks(article: Element, handle: string) {
       insidePostSection(
         link,
         article,
-        '[role="group"],[role="menu"],[data-testid="tweetText"],[dir="auto"][lang]',
+        '[role="group"],[role="toolbar"],[role="menu"],[data-testid="tweetText"],[dir="auto"][lang]',
       )
     )
       return false;
@@ -160,18 +160,20 @@ export function hasTweetMarkers(article: Element) {
   );
 }
 
+function postWrapper(article: Element) {
+  if (article.hasAttribute('data-href')) return article;
+  const parent = article.parentElement?.closest(TWEET);
+  if (parent?.matches('[role="article"][data-href]')) return parent;
+}
+
 // 詳細画面では現在ページのリンク、一覧では投稿枠の data-href と一致する
 // リンクに日時が直接書かれる。本文や引用、閲覧数・写真のリンクは採用しない。
-function unmarkedIdentity(article: Element, times: HTMLTimeElement[]) {
+function linkedIdentity(article: Element, times: HTMLTimeElement[], wrapper?: Element) {
   const excluded =
-    '[role="group"],[role="menu"],[dir="auto"][lang],[data-testid="tweetText"],[aria-hidden="true"],[hidden]';
+    '[role="group"],[role="toolbar"],[role="menu"],[dir="auto"][lang],[data-testid="tweetText"],[aria-hidden="true"],[hidden]';
   const stamps = times.filter((time) => !insidePostSection(time, article, excluded));
   if (stamps.length > 1) return;
   const time = stamps.length ? stamps[0] : undefined;
-  const outer = article.matches('[role="article"][data-href]')
-    ? article
-    : article.parentElement?.closest(TWEET);
-  const wrapper = outer?.matches('[role="article"][data-href]') ? outer : undefined;
   const canonical = (value: string | null) => {
     const path = xPath(value);
     if (path && /^\/\w{1,15}\/status\/\d{1,25}\/?$/.test(path)) return path.replace(/\/$/, '');
@@ -202,17 +204,40 @@ function unmarkedIdentity(article: Element, times: HTMLTimeElement[]) {
 // 投稿日時のリンクを優先し、見つからなければ投稿者欄のリンクから投稿 ID を読む。
 export function postIdentity(article: Element) {
   const times = primaryElements<HTMLTimeElement>(article, 'time').filter(
-    (time) => !time.closest('[data-testid="tweetText"]'),
+    (time) =>
+      !insidePostSection(
+        time,
+        article,
+        '[data-testid="tweetText"],[dir="auto"][lang],[role="menu"],[role="toolbar"],[aria-hidden="true"],[hidden]',
+      ),
   );
-  if (!hasTweetMarkers(article)) return unmarkedIdentity(article, times);
+  const wrapper = postWrapper(article);
+  if (wrapper || !hasTweetMarkers(article)) return linkedIdentity(article, times, wrapper);
+
+  // 旧表示の識別子が一部残っても、最初のリンクだけで決めず、投稿者欄と時刻の一致を確認する。
+  let match: { handle: string; id: string; time: HTMLTimeElement | undefined } | undefined;
+  const links = primaryElements(article, '[data-testid="User-Name"] a[href*="/status/"]');
   for (const time of times) {
-    const identity = statusParts(time.closest('a')?.getAttribute('href') ?? null, article);
-    if (identity) return { ...identity, time };
+    const anchor = time.closest('a[href]');
+    if (anchor && !links.includes(anchor)) links.push(anchor);
   }
-  for (const link of primaryElements(article, '[data-testid="User-Name"] a[href*="/status/"]')) {
+  for (const link of links) {
+    if (
+      insidePostSection(
+        link,
+        article,
+        '[aria-hidden="true"],[hidden],[role="menu"],[data-testid="tweetText"]',
+      )
+    )
+      continue;
     const identity = statusParts(link.getAttribute('href'), article);
-    if (identity) return { ...identity, time: undefined };
+    if (!identity) continue;
+    if (match && (match.id !== identity.id || match.handle.toLowerCase() !== identity.handle.toLowerCase()))
+      return;
+    match = { ...identity, time: times.find((time) => link.contains(time)) ?? match?.time };
   }
+  if (match) return match;
+  if (!times.length) return linkedIdentity(article, times);
 
   // 時刻がリンクになっていないときは、同じ投稿者の写真・動画の固有リンクで照合する。
   // ページ全体のURLは、返信やおすすめの投稿にも同じ値となるので使わない。
@@ -261,11 +286,14 @@ function readAuthor(article: Element, handle: string) {
 
 function readPostText(article: Element) {
   let textElement: Element | undefined = primaryElements(article, '[data-testid="tweetText"]')[0];
-  if (!textElement && !hasTweetMarkers(article)) {
+  if (!textElement) {
     const blocks = primaryElements(article, '[dir="auto"][lang]').filter(
       (node) =>
-        !insidePostSection(node, article, 'a,button,[role="button"],[role="group"],[role="menu"]') &&
-        !node.querySelector('time,button'),
+        !insidePostSection(
+          node,
+          article,
+          'a,button,[role="button"],[role="group"],[role="toolbar"],[role="menu"],[data-testid="User-Name"]',
+        ) && !node.querySelector('time,button'),
     );
     if (blocks.length === 1) textElement = blocks[0];
   }

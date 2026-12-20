@@ -84,8 +84,8 @@ const socialDescriptions: Record<CaptureService, string> = {
     'Save text, author and image URLs from the visible post.',
   ),
   pixiv: uiText(
-    '作品名、作者、タグを保存します。サムネイルはpixivから直接表示します。',
-    'Save the title, creator and tags. Previews load directly from pixiv.',
+    '作品名、作者、タグを保存します。基本設定で表紙の表示にphixivを使えます。',
+    'Save the title, creator and tags. You can use phixiv for covers in General settings.',
   ),
   youtube: uiText(
     '動画のURLとタイトルを保存します。再生ページでチャンネルのリンクを右クリックすると、投稿者を登録できます。',

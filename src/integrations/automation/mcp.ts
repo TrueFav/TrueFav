@@ -128,7 +128,7 @@ export const mcpUpdates: McpJob = {
     const memos = option(uiText('メモ', 'My note'), state?.memos);
     const images = option(uiText('共有を許可した添付画像', 'Approved attachments'), state?.images);
     const files = option(uiText('ファイルカード', 'File cards'), state?.files);
-    const phixiv = option(phixivLabel(), state?.phixiv === true);
+    const phixiv = option(phixivLabel(), !active || state?.phixiv === true);
     phixiv.id = 'mcp-phixiv';
     phixiv.autocomplete = 'off';
     const fileHint = el(

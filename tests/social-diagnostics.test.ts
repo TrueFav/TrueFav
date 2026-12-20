@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
+import { Window } from 'happy-dom';
+import { currentLanguage, setLanguage } from '../src/lib/i18n';
 import { captureOrigins, xProbeKey } from '../src/lib/social';
 import { diagnoseSocialSite } from '../src/lib/social-diagnostics';
+import { showSocialStatus } from '../src/ui/social-diagnostics';
 
 type Selection = Parameters<typeof diagnoseSocialSite>[0];
 const pixiv: Selection = {
@@ -100,6 +103,62 @@ test('古い設定・別サービス・失効したタブは確認済みにせ�
   assert.equal(await diagnoseSocialSite(pixiv), 'partial');
 });
 
+test('設定の一致する通常タブの保存警告だけを優先し、次の確認で解消を反映する', async (t) => {
+  const { api, state } = fixture(t);
+  const settings = { network: pixiv.network, actions: ['bookmark', 'like'] };
+  state.tabs = [
+    tab,
+    { ...tab, id: 2 },
+    { ...tab, id: 3, status: 'loading' },
+    { ...tab, id: 4, incognito: true },
+    { ...tab, id: 5, url: 'https://www.pixiv.net.example.org/' },
+    { ...tab, id: 6, discarded: true },
+  ];
+  state.reply = async (id) => ({ ...settings, captureWarning: id !== 1 });
+  assert.equal(await diagnoseSocialSite(pixiv), 'captureWarning');
+  assert.deepEqual(
+    api.tabs.sendMessage.mock.calls.map((call) => call.arguments[0]),
+    [1, 2],
+  );
+  state.reply = async (id) =>
+    id === 1 ? settings : { ...settings, actions: ['like'], captureWarning: true };
+  assert.equal(await diagnoseSocialSite(pixiv), 'partial');
+  state.tabs = [tab];
+  state.reply = async () => ({ ...settings, network: 'youtube', captureWarning: true });
+  assert.equal(await diagnoseSocialSite(pixiv), 'reload');
+  for (const captureWarning of ['true', 1, false, undefined]) {
+    state.reply = async () => ({ ...settings, captureWarning });
+    assert.equal(await diagnoseSocialSite(pixiv), 'ready');
+  }
+});
+
+test('SNS保存警告は5言語で手動保存の案内を出し、再確認で消える', async (t) => {
+  const win = new Window();
+  const language = currentLanguage();
+  t.after(() => {
+    setLanguage(language);
+    return win.happyDOM.close();
+  });
+  const status = win.document.createElement('small') as unknown as HTMLElement;
+  for (const [lang, label] of Object.entries({
+    ja: 'URLを追加',
+    en: 'Add URL',
+    ko: 'URL 추가',
+    'zh-CN': '添加网址',
+    'zh-TW': '新增網址',
+  })) {
+    setLanguage(lang);
+    showSocialStatus(status, 'captureWarning');
+    assert.equal(status.dataset.status, 'captureWarning');
+    assert.equal(status.getAttribute('role'), 'status');
+    assert.ok(status.textContent?.includes(label), lang);
+    showSocialStatus(status, 'ready');
+    assert.equal(status.dataset.status, 'ready');
+    assert.equal(status.hasAttribute('role'), false);
+    assert.ok(!status.textContent?.includes(label), lang);
+  }
+});
+
 test('X と旧ドメインでは追加権限を要求せず、判定不能ならその旨を返す', async (t) => {
   const { api, state } = fixture(t);
   assert.equal(await diagnoseSocialSite(x), 'xUnverified');
@@ -160,6 +219,13 @@ test('Xの手動診断は応答した通常タブだけを調べ、一時キー�
   assert.equal(api.tabs.sendMessage.mock.calls[0].arguments[0], 42);
   assert.equal(remove.mock.callCount(), 1);
   assert.equal(listener, undefined);
+  state.reply = async () => ({ network: 'x', actions: ['like'], captureWarning: true });
+  api.tabs.sendMessage.mock.resetCalls();
+  assert.equal(await diagnoseSocialSite(x, false, true), 'captureWarning');
+  assert.equal(api.tabs.sendMessage.mock.callCount(), 1);
+  assert.equal(api.tabs.sendMessage.mock.calls[0].arguments[0], 42);
+  assert.equal(remove.mock.callCount(), 2);
+  assert.equal(listener, undefined);
   set.mock.mockImplementation(async () => {});
   assert.equal(await diagnoseSocialSite(x, false, true), 'xNoReply');
   assert.equal(api.tabs.sendMessage.mock.callCount(), 1);
@@ -168,6 +234,6 @@ test('Xの手動診断は応答した通常タブだけを調べ、一時キー�
     throw Error('unavailable');
   });
   assert.equal(await diagnoseSocialSite(x, false, true), 'unknown');
-  assert.equal(remove.mock.callCount(), 3);
+  assert.equal(remove.mock.callCount(), 4);
   assert.equal(listener, undefined);
 });

@@ -1,4 +1,33 @@
 export const phixivTranslations: Readonly<Record<string, readonly [string, string, string]>> = {
+  'Access to phixiv was not granted.': [
+    'phixiv 접근이 허용되지 않았습니다.',
+    '未获准访问 phixiv。',
+    '未獲准存取 phixiv。',
+  ],
+  'The extension asks for access to www.phixiv.net. If an image path is missing, it asks phixiv directly for that artwork ID when the card comes into view.':
+    [
+      '확장 프로그램에서 www.phixiv.net 접근 권한을 요청합니다. 이미지 경로를 모르면 카드가 보일 때 작품 ID로 phixiv에 직접 문의합니다.',
+      '扩展程序会请求访问 www.phixiv.net 的权限。缺少图片路径时，会在卡片出现在屏幕上时用作品 ID 直接向 phixiv 查询。',
+      '擴充功能會要求存取 www.phixiv.net 的權限。缺少圖片路徑時，會在卡片出現在畫面上時以作品 ID 直接向 phixiv 查詢。',
+    ],
+  'Show pixiv covers via phixiv': [
+    'phixiv로 pixiv 표지 표시',
+    '通过 phixiv 显示 pixiv 封面',
+    '透過 phixiv 顯示 pixiv 封面',
+  ],
+  'Show the full first image for existing and new works when its path is available. Loading it shares the artwork ID, image path and your IP address with the external service phixiv. This applies only in this browser and keeps custom and hidden covers.':
+    [
+      '이미지 경로를 알 수 있는 기존 작품과 새 작품의 첫 번째 이미지를 자르지 않고 표시합니다. 불러올 때 외부 서비스인 phixiv에 작품 ID, 이미지 경로와 IP 주소가 전달됩니다. 이 브라우저에만 적용되며 직접 선택하거나 숨긴 표지는 유지됩니다.',
+      '对于已保存和新保存的作品，如果有图片路径，就会完整显示第一张图。加载时，外部服务 phixiv 会收到作品 ID、图片路径和你的 IP 地址。仅对本浏览器生效，保留手动选择或隐藏的封面。',
+      '對於已儲存和新儲存的作品，若有圖片路徑，就會完整顯示第一張圖。載入時，外部服務 phixiv 會收到作品 ID、圖片路徑和你的 IP 位址。僅對此瀏覽器生效，保留手動選取或隱藏的封面。',
+    ],
+  'Show uncropped pixiv covers?': [
+    'pixiv 표지를 자르지 않고 표시할까요?',
+    '完整显示 pixiv 封面吗？',
+    '完整顯示 pixiv 封面嗎？',
+  ],
+  'Use phixiv': ['phixiv 사용', '使用 phixiv', '使用 phixiv'],
+  'Keep current previews': ['현재 미리보기 유지', '保留当前预览', '保留目前的預覽'],
   'Give AI links to view pixiv artwork': [
     'AI에 pixiv 작품 감상용 링크 제공',
     '向 AI 提供查看 pixiv 作品的链接',

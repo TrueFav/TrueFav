@@ -1,18 +1,21 @@
-import { socialLink, socialOrigins, type SocialAction } from '../../lib/social';
+import { socialLink, socialOrigins } from '../../lib/social';
+import { innerLabel, videoSelection } from '../../content/social-controls';
 import type { CaptureAdapter, SocialIntent } from '../capture';
 
-const item = 'article,[role="article"],[data-e2e="recommend-list-item-container"],[data-testid="reel-item"]';
+const item =
+  'article,[role="article"],[data-e2e="recommend-list-item-container"],[data-testid="recommend-list-item-container"],[data-testid="reel-item"],[data-video-id]';
 const comments =
   '[data-e2e*="comment" i],[data-testid*="comment" i],[data-comment-id],[aria-label="Comments" i],[aria-label="コメント"]';
 
 const buttons = 'button,[role="button"]';
-const likeMarker = '[data-e2e="like-icon"],[data-e2e="browse-like-icon"]';
-const saveMarker =
-  '[data-e2e="favorite-icon"],[data-e2e="browse-favorite-icon"],[data-e2e="collect-icon"],[data-e2e="browse-collect-icon"]';
+const markerFor = (...names: string[]) =>
+  names.map((name) => '[data-e2e="' + name + '"],[data-testid="' + name + '"]').join(',');
+const likeMarker = markerFor('like-icon', 'browse-like-icon');
+const saveMarker = markerFor('favorite-icon', 'browse-favorite-icon', 'collect-icon', 'browse-collect-icon');
 const markers = likeMarker + ',' + saveMarker;
 
 // TikTok のボタン名から操作の種類と選択状態を読む。「いいねを取り消す」なら選択済み。
-function labelState(raw: string): [SocialAction, boolean] | undefined {
+function labelState(raw: string): ['like' | 'bookmark', boolean] | undefined {
   const label = raw
     .trim()
     .toLowerCase()
@@ -47,35 +50,40 @@ function labelState(raw: string): [SocialAction, boolean] | undefined {
 }
 
 function controlState(control: Element) {
-  const marker = control.matches(markers) ? control : control.querySelector(markers);
-  const icon = control.querySelector('svg');
-  let action: SocialAction | undefined;
-  if (marker) action = marker.matches(likeMarker) ? 'like' : 'bookmark';
+  const nodes = [control, ...control.querySelectorAll(markers + ',svg')];
+  let action: 'like' | 'bookmark' | undefined;
 
   let fromLabel: boolean | undefined;
-  let pressed: boolean | undefined;
 
   // アイコンとラベルで操作の種類が食い違う場合は、どちらの操作とも判断しない。
-  for (const node of [control, marker, icon]) {
-    if (!node) continue;
-    const value = node.getAttribute('aria-pressed') ?? node.getAttribute('aria-checked');
-    if (value === 'true' || value === 'false') pressed ??= value === 'true';
-
-    const state = labelState(
+  for (const node of nodes) {
+    for (const kind of ['like', 'bookmark'] as const) {
+      if (!node.matches(kind === 'like' ? likeMarker : saveMarker)) continue;
+      if (action && action !== kind) return;
+      action = kind;
+    }
+    const raw =
       node.getAttribute('aria-label') ||
-        node.getAttribute('title') ||
-        node.querySelector('svg title')?.textContent ||
-        '',
-    );
+      innerLabel(node) ||
+      node.getAttribute('title') ||
+      node.getAttribute('data-tooltip') ||
+      node.querySelector('svg title')?.textContent ||
+      '';
+    if (/\bcomments?\b|コメント|\bdislike\b/i.test(raw)) return;
+    const state = labelState(raw);
     if (state) {
       if (action && action !== state[0]) return;
+      if (fromLabel !== undefined && state[1] !== fromLabel) return;
       action = state[0];
       fromLabel = state[1];
     }
   }
 
+  if (!action) return;
+  const pressed = videoSelection(nodes, action);
+  if (pressed === null) return;
   const active = pressed ?? fromLabel;
-  if (!action || active === undefined) return;
+  if (active === undefined) return;
   return { action, active };
 }
 
@@ -98,22 +106,33 @@ function postLink(control: Element): { url: string } | undefined {
     if (url && url !== link) return;
     url = link;
   }
-  if (url) return { url };
-
-  // リンクがないカードでは、投稿者のプロフィールと動画 ID から URL を組み立てる。
   const id = card.getAttribute('data-video-id');
-  const author = card.querySelector<HTMLAnchorElement>(
-    'a[data-e2e="video-author-uniqueid"],a[data-e2e="video-author-avatar"]',
-  );
-  if (
-    id &&
-    /^[1-9]\d{0,19}$/.test(id) &&
-    author?.origin === origin &&
-    author.closest(item) === card &&
-    /^\/@[\w.]+\/?$/.test(author.pathname)
-  ) {
-    const video = socialLink(origin, origin + author.pathname.replace(/\/$/, '') + '/video/' + id);
-    if (video) return { url: video };
+  if (id !== null && !/^[1-9]\d{0,19}$/.test(id)) return;
+  if (url) return !id || url.endsWith('/' + id) ? { url } : undefined;
+
+  // リンクがないカードでは投稿者のプロフィールが一人に絞れる場合だけ補う。
+  if (id) {
+    let author: string | undefined;
+    for (const anchor of card.querySelectorAll<HTMLAnchorElement>(
+      'a:is(' + markerFor('video-author-uniqueid', 'video-author-avatar') + ')',
+    )) {
+      if (anchor.closest(item) !== card || anchor.closest(comments)) continue;
+      if (
+        anchor.origin !== origin ||
+        anchor.username ||
+        anchor.password ||
+        !/^\/@[\w.]+\/?$/.test(anchor.pathname)
+      )
+        return;
+      const path = anchor.pathname.replace(/\/$/, '');
+      if (author && author !== path) return;
+      author = path;
+    }
+    if (author) {
+      const video = socialLink(origin, origin + author + '/video/' + id);
+      if (video) return { url: video };
+    }
+    if (!detail?.endsWith('/' + id)) return;
   }
   return detail ? { url: detail } : undefined;
 }
@@ -136,30 +155,14 @@ function tiktokTarget(target: Element): SocialIntent | undefined {
   const { url } = link;
   const { action } = state;
 
-  // 押下後にボタン全体が交換された場合は、そのボタン専用の親要素の中だけを探す。
-  const parent = control.parentElement;
-  const wrapper =
-    parent?.matches('span,div') && parent.childElementCount === 1 && !parent.matches(item + ',' + buttons)
-      ? parent
-      : undefined;
-
-  const currentControl = () => {
-    if (!wrapper) return control;
-    const child = wrapper.firstElementChild;
-    return wrapper.childElementCount === 1 && child?.matches(buttons + ',' + markers) ? child : undefined;
-  };
-
   return {
     url,
     action,
-    element: wrapper ?? control,
-    current: () => {
-      const button = currentControl();
-      return !!button?.isConnected && postLink(button)?.url === url;
-    },
+    element: control,
+    followReplacement: true,
+    current: () => control.isConnected && postLink(control)?.url === url,
     active: () => {
-      const button = currentControl();
-      const updated = button && controlState(button);
+      const updated = controlState(control);
       return updated?.action === action && updated.active;
     },
   };
@@ -167,5 +170,5 @@ function tiktokTarget(target: Element): SocialIntent | undefined {
 
 export const tiktok: CaptureAdapter = {
   target: tiktokTarget,
-  cardSelector: 'article,[role="article"],[data-e2e="recommend-list-item-container"]',
+  cardSelector: item,
 };

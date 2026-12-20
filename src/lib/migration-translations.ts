@@ -1,16 +1,65 @@
 export const migrationTranslations: Readonly<Record<string, readonly [string, string, string]>> = {
+  '{0} items outside these results are also selected.': [
+    '검색 결과 외에 {0}개가 더 선택되어 있습니다.',
+    '搜索结果以外另有 {0} 项已选中。',
+    '搜尋結果以外另有 {0} 項已選取。',
+  ],
   'Restore directly from TrueFav offline HTML or JSONL. Missing articles can be restored without overwriting existing cards or bringing back deleted cards or text.':
     [
       'TrueFav 오프라인 열람용 HTML이나 JSONL에서 바로 복원할 수 있습니다. 기존 카드를 덮어쓰지 않고 누락된 글 본문을 채웁니다. 삭제한 카드나 본문은 복원되지 않습니다.',
       '可直接从 TrueFav 离线阅读 HTML 或 JSONL 恢复数据。缺失的文章正文会补齐，已有卡片不会被覆盖，已删除的卡片或正文也不会恢复。',
       '可直接從 TrueFav 離線閱讀用 HTML 或 JSONL 還原資料。缺少的文章正文會補齊，現有卡片不會被覆寫，已刪除的卡片或正文也不會還原。',
     ],
-  'Choose an Evernote ENEX file or a browser bookmarks HTML file to preview new items and exclusions before importing.':
+  'Preview and select browser bookmarks by folder (HTML) or Evernote notes by tag (ENEX).': [
+    '브라우저 북마크(HTML)는 폴더별로, Evernote 메모(ENEX)는 태그별로 선택하고 추가할 항목을 미리 확인하세요.',
+    '按文件夹选择浏览器书签（HTML），或按标签选择 Evernote 笔记（ENEX），并预览要导入的内容。',
+    '依資料夾選取瀏覽器書籤（HTML），或依標籤選取 Evernote 筆記（ENEX），並預覽要匯入的內容。',
+  ],
+  'Files to import': ['가져올 파일', '要导入的文件', '要匯入的檔案'],
+  'Folders to import': ['가져올 폴더', '要导入的文件夹', '要匯入的資料夾'],
+  'Tags to include': ['가져올 메모의 태그', '选择笔记标签', '選取筆記標籤'],
+  'Each folder includes only its direct links. Select subfolders separately.': [
+    '선택한 폴더 바로 아래의 링크만 가져옵니다. 하위 폴더는 따로 선택하세요.',
+    '只导入直接保存在所选文件夹中的链接。请另选需要的子文件夹。',
+    '只匯入直接存放在所選資料夾中的連結。請另行選取所需的子資料夾。',
+  ],
+  'Notes matching any selected tag are included. Importing tags keeps their other tags too.': [
+    '선택한 태그가 하나라도 있는 메모를 가져옵니다. 태그를 가져오면 해당 메모의 다른 태그도 유지됩니다.',
+    '笔记只需匹配任一所选标签。选择导入标签时，这些笔记的其他标签也会保留。',
+    '筆記只需符合任一所選標籤。選擇匯入標籤時，這些筆記的其他標籤也會保留。',
+  ],
+  'No tags': ['태그 없음', '无标签', '無標籤'],
+  'No folder': ['폴더 없음', '无文件夹', '無資料夾'],
+  'Select all': ['모두 선택', '全选', '全選'],
+  'Search by name': ['이름으로 검색', '按名称搜索', '依名稱搜尋'],
+  'Previous page': ['이전 페이지', '上一页', '上一頁'],
+  'Next page': ['다음 페이지', '下一页', '下一頁'],
+  '{0} of {1} selected': ['{1}개 중 {0}개 선택', '已选 {0} 项，共 {1} 项', '已選 {0} 項，共 {1} 項'],
+  'Select all {0} matches': ['검색 결과 {0}개 모두 선택', '全选 {0} 项搜索结果', '全選 {0} 項搜尋結果'],
+  'No matching items.': ['일치하는 항목이 없습니다.', '没有匹配的项目。', '沒有符合的項目。'],
+  'Import Markdown': ['Markdown 가져오기', '导入 Markdown', '匯入 Markdown'],
+  'File names become titles. Notes keep the Markdown text, including properties and internal links. Images and attachments are excluded.':
     [
-      'Evernote의 ENEX 파일이나 브라우저에서 내보낸 북마크 HTML 파일을 선택하면 가져오기 전에 추가할 항목 수와 제외할 내용을 확인할 수 있습니다.',
-      '选择 Evernote 的 ENEX 文件或浏览器导出的书签 HTML 文件，即可在导入前查看将新增的项目数和要排除的内容。',
-      '選擇 Evernote 的 ENEX 檔案或瀏覽器匯出的書籤 HTML 檔案，即可在匯入前查看將新增的項目數和要排除的內容。',
+      '파일 이름을 제목으로 사용하고 속성과 내부 링크를 포함한 Markdown 원문을 메모로 저장합니다. 이미지와 첨부 파일은 제외됩니다.',
+      '文件名将用作标题。笔记以文本形式保留 Markdown 内容，包括属性和内部链接。不会导入图片和附件。',
+      '檔名會用作標題。筆記以文字形式保留 Markdown 內容，包含屬性和內部連結。不匯入圖片和附件。',
     ],
+  'Select up to 1,000 Markdown files totaling no more than 50 MB.': [
+    '한 번에 Markdown 파일을 최대 1,000개, 총 50 MB까지 선택하세요.',
+    '每次最多选择 1,000 个 Markdown 文件，总大小不得超过 50 MB。',
+    '每次最多選取 1,000 個 Markdown 檔案，總大小不得超過 50 MB。',
+  ],
+  'Choose notes from Obsidian or other apps. Select up to 1,000 UTF-8 .md or .markdown files (50 MB total).':
+    [
+      'Obsidian 등에서 작성한 메모를 선택하세요. UTF-8 형식의 .md 또는 .markdown 파일을 한 번에 최대 1,000개, 총 50 MB까지 가져올 수 있습니다.',
+      '可批量选择 Obsidian 等应用的笔记。每次最多导入 1,000 个 UTF-8 编码的 .md 或 .markdown 文件，总计不超过 50 MB。',
+      '可一次選取多份 Obsidian 等應用程式的筆記。每次最多匯入 1,000 個 UTF-8 編碼的 .md 或 .markdown 檔案，合計不超過 50 MB。',
+    ],
+  'Imported ({0}) · Not selected ({1}) · Skipped ({2})': [
+    '{0}개 가져옴 · {1}개 미선택 · {2}개 건너뜀',
+    '已导入 {0} 项，未选 {1} 项，跳过 {2} 项',
+    '已匯入 {0} 項，未選 {1} 項，略過 {2} 項',
+  ],
   'Import up to 25 million characters excluding attachments. Export smaller files and try again.': [
     '첨부 파일을 제외하고 한 번에 최대 2,500만 자까지 가져올 수 있습니다. 여러 파일로 나누어 내보낸 후 다시 시도하세요.',
     '每次最多导入 2,500 万个字符，不含附件。请分成多个文件导出后重试。',

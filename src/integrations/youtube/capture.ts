@@ -1,10 +1,10 @@
 import { socialLink, type SocialAction } from '../../lib/social';
-import { label, pressed } from '../../content/social-controls';
+import { buttonName, label, pressed, videoSelection } from '../../content/social-controls';
 import type { CaptureAdapter, SocialIntent } from '../capture';
 
 const controls = 'button,[role="button"],ytd-menu-service-item-renderer,[role="menuitem"]';
 const playerControls =
-  'ytd-watch-metadata,#top-level-buttons-computed,#above-the-fold,ytd-reel-video-renderer,#shorts-player';
+  'ytd-watch-metadata,#top-level-buttons-computed,#above-the-fold,ytd-reel-video-renderer,#shorts-player,ytd-watch-flexy[video-id] #actions';
 const popup = 'ytd-menu-popup-renderer,yt-sheet-view-model,[role="menu"]';
 const options = [
   'ytd-playlist-add-to-option-renderer',
@@ -40,6 +40,11 @@ const exclude = [
   'ytd-playlist-panel-video-renderer',
   'yt-live-chat-renderer',
   '#comments',
+  '[data-comment-id]',
+  '#related',
+  '[hidden]',
+  '[aria-hidden="true"]',
+  '[inert]',
 ].join(',');
 
 const watchLater =
@@ -120,12 +125,45 @@ function playlistSelection(target: Element, url: string): SocialIntent | undefin
   };
 }
 
+function sameVideo(target: Element, url: string) {
+  const id = new URL(url).searchParams.get('v');
+  let owner = target.closest('[video-id],[data-video-id]');
+  while (owner) {
+    for (const attr of ['video-id', 'data-video-id']) {
+      if (owner.hasAttribute(attr) && owner.getAttribute(attr) !== id) return false;
+    }
+    owner = owner.parentElement?.closest('[video-id],[data-video-id]') ?? null;
+  }
+  return true;
+}
+
+// Shortsでは次の動画も描画済みの場合がある。動画枠の中に異なる固定リンクがあれば見送る。
+function currentShort(button: Element, url: string) {
+  const reel = button.closest('ytd-reel-video-renderer');
+  if (!reel) return !!button.closest('#shorts-player');
+  if (reel.matches('[is-active="false"],[active="false"]')) return false;
+  const links = reel.querySelectorAll<HTMLAnchorElement>(
+    '#shorts-player a.ytp-title-link[href],#shorts-player a[href*="/shorts/"]',
+  );
+  for (const link of links) {
+    if (
+      link.closest('ytd-reel-video-renderer') !== reel ||
+      socialLink(button.ownerDocument.location.origin, link.href) !== url
+    )
+      return false;
+  }
+  return (
+    !!links.length ||
+    reel.matches('[is-active],[active],[data-video-id],[video-id]') ||
+    !!button.closest('#shorts-player')
+  );
+}
+
 function youtubeTarget(target: Element, menuUrl?: string): SocialIntent | undefined {
   const { origin, href, pathname } = target.ownerDocument.location;
   const url = socialLink(origin, href);
   if (!url || target.closest(exclude) || target.closest('[disabled],[aria-disabled="true"]')) return;
-  const player = target.closest('ytd-watch-flexy[video-id]');
-  if (player && player.getAttribute('video-id') !== new URL(url).searchParams.get('v')) return;
+  if (!sameVideo(target, url)) return;
   const button = target.closest(controls);
 
   // 再生リストの選択は、そのメニューを開いた動画と対応するときだけ採用する。
@@ -146,25 +184,22 @@ function youtubeTarget(target: Element, menuUrl?: string): SocialIntent | undefi
   const onPlayer = button.closest(playerControls);
   if (!onPlayer && !(menuUrl === url && button.closest(popup))) return;
 
-  // Shortsは前後の動画も残る。操作欄がプレーヤーの外にある表示では、
-  // 同じ動画枠のタイトルリンクを照合し、別の動画への切り替え中は記録しない。
-  if (onPlayer && pathname.startsWith('/shorts/')) {
-    const reel = button.closest('ytd-reel-video-renderer');
-    const title = reel?.querySelector<HTMLAnchorElement>('#shorts-player a.ytp-title-link[href]');
-    if (title) {
-      if (title.closest('ytd-reel-video-renderer') !== reel || socialLink(origin, title.href) !== url) return;
-    } else if (!reel?.matches('[is-active],[active]') && !button.closest('#shorts-player')) return;
-  }
-  const name = label(button) || button.textContent?.trim() || '';
-  if (button.closest('dislike-button-view-model,#dislike-button') || /低評価|dislike/i.test(name)) return;
+  if (onPlayer && pathname.startsWith('/shorts/') && !currentShort(button, url)) return;
+  const name = buttonName(button);
+  if (
+    button.closest('dislike-button-view-model,#dislike-button') ||
+    /低く?評価|dislike|コメント|\bcomments?\b/i.test(name)
+  )
+    return;
   const active = () => pressed(button) === true;
 
   if (
     button.closest('like-button-view-model,#like-button') ||
-    /高く評価|高評価|^like(?: this video)?\b/i.test(name)
+    /高く評価|高評価|^(?:un)?like(?: this video)?(?:[.,! ]|$)/i.test(name)
   ) {
-    if (!onPlayer || pressed(button) === undefined) return;
-    return { url, action: 'like', element: button, active };
+    const state = () => videoSelection([button], 'like');
+    if (!onPlayer || state() == null) return;
+    return { url, action: 'like', element: button, followReplacement: true, active: () => state() === true };
   }
 
   // 「…」から直接「後で見る」に追加する場合は、保存先の一覧が開かない。

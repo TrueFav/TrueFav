@@ -1,4 +1,5 @@
 import type { SocialAction, SocialNetwork } from '../lib/social';
+import type { CaptureHealth } from '../content/capture-health';
 import type { CapturedPost, CaptureSettings, Post, Reviewable } from '../lib/types';
 import { startCapture } from './x/capture';
 import { pixiv } from './pixiv/capture';
@@ -12,6 +13,7 @@ import { mastodon } from './mastodon/capture';
 
 // X はURLの代わりに投稿そのものを渡す。既存の投稿ID・画像・リンクをそのまま使う。
 export interface CaptureHooks {
+  health?: CaptureHealth;
   settings(): Pick<CaptureSettings, 'captureEnabled' | 'tagPromptEnabled' | 'actions'>;
   save(post: CapturedPost): Promise<Reviewable<Post>>;
   saved(post: Reviewable<Post>, anchor: Element, prompt: boolean): void;
@@ -32,7 +34,8 @@ export interface SocialIntent {
   current?(): boolean;
   // 項目が描き直されるメニューでは、選択状態を読み直せる範囲を監視する。
   watchRoot?: Element;
-  // 選択時にボタン自体が描き直される場合だけ、同じ親の同じ位置で操作を再判定する。
+  // 選択済みのボタンでも target() が同じURL・操作を返す場合に使う。
+  // 置換時は同じ親の同じ位置に限り、新しい要素の current() と active() で確認する。
   followReplacement?: boolean;
   // メニューを開いた段階では、次の選択にURLだけ引き継ぐ。
   menu?: boolean;

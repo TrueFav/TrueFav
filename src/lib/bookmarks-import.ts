@@ -5,6 +5,7 @@ interface ImportedBookmark {
   title: string;
   tags: string[];
   folders: string[];
+  folderId?: number;
   savedAt?: string;
   description?: string;
 }
@@ -47,7 +48,10 @@ function readBookmark(attributes: string, folders: string[]): ImportedBookmark |
   return bookmark;
 }
 
-export function parseBookmarksHtml(text: string): { bookmarks: ImportedBookmark[]; skipped: number } {
+export function parseBookmarksHtml(
+  text: string,
+  { includeFolderIds = false } = {},
+): { bookmarks: ImportedBookmark[]; skipped: number } {
   // 通常のWebページやTrueFavの閲覧用HTMLからリンクを取り込まない。
   const header = /^\s*<!DOCTYPE\s+NETSCAPE-Bookmark-file-1\s*>/i.exec(text);
   if (!header) throw new SyntaxError();
@@ -55,6 +59,7 @@ export function parseBookmarksHtml(text: string): { bookmarks: ImportedBookmark[
   const bookmarks: ImportedBookmark[] = [];
   let skipped = 0;
   const folders: string[] = [];
+  const folderIds: number[] = [];
   let pendingFolder: string | undefined;
   let hasList = false;
   let awaitingItem = false;
@@ -106,8 +111,11 @@ export function parseBookmarksHtml(text: string): { bookmarks: ImportedBookmark[
       if (tag === 'a') {
         if (bookmarks.length + skipped >= 50_000) throw new SyntaxError();
         current = readBookmark(attributes, folders);
-        if (current) bookmarks.push(current);
-        else skipped++;
+        if (current) {
+          // 選択用に直上のDLの開始位置を使う。DLの外にある最上位リンクは0にまとめる。
+          if (includeFolderIds) current.folderId = folderIds.at(-1) ?? 0;
+          bookmarks.push(current);
+        } else skipped++;
       }
       continue;
     }
@@ -128,9 +136,11 @@ export function parseBookmarksHtml(text: string): { bookmarks: ImportedBookmark[
       if (folders.length >= 256) throw new SyntaxError();
       hasList = true;
       folders.push(pendingFolder ?? '');
+      folderIds.push(match.index);
     } else if (tag === '/dl') {
       if (!folders.length) throw new SyntaxError();
       folders.pop();
+      folderIds.pop();
     }
     pendingFolder = undefined;
   }

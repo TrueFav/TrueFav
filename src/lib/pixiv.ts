@@ -7,7 +7,7 @@ export interface PixivWork {
   author?: string;
   authorId?: string;
   tags?: string[];
-  /** pixiv が共有用に指定した画像。画像ファイルは取り込まない。 */
+  /** 作品の1枚目の縮小画像または共有用の画像。画像ファイルは取り込まない。 */
   previewUrl?: string;
   /** 自分で表紙を外した作品には、再訪しても自動で付け直さない。 */
   coverCleared?: true;
@@ -71,19 +71,44 @@ export function bookmarkCardTitle(page: Bookmark): string {
   return pixiv?.title || (title === new URL(url).hostname ? (clipPost(url)?.title ?? url) : title);
 }
 
+function masterImage(value: string) {
+  const first =
+    /^https:\/\/i\.pximg\.net\/(c\/\d+x\d+(?:_\d+)?(?:_webp)?\/)?img-master\/img\/([1-9]\d{3}(?:\/\d{2}){5})\/(\d+)_p0_master\d+\.(?:jpe?g|png|webp)$/.exec(
+      value,
+    );
+  if (!first) return;
+  const [y, m, d, h, min, s] = first[2].split('/');
+  const iso = y + '-' + m + '-' + d + 'T' + h + ':' + min + ':' + s + '.000Z';
+  const time = Date.parse(iso);
+  if (!Number.isFinite(time) || new Date(time).toISOString() !== iso) return;
+  return { resized: !!first[1], time, id: first[3], datePath: first[2] };
+}
+
+// 公開日時まで検証できたものだけ、切り抜きやサイズの指定を外す。
+export function pixivMasterPath(id: string, previewUrl?: string) {
+  if (!previewUrl || previewUrl.length > 512 || !/^[1-9]\d{0,19}$/.test(id)) return;
+  const meta = masterImage(previewUrl);
+  if (meta?.id === id) return 'img-master/img/' + meta.datePath + '/' + id + '_p0_master1200.jpg';
+}
+
 // 読み込み元は、ページ・同期・バックアップのどれでも同じ条件で確認する。
 // 任意の外部サイトや、別作品・原寸画像・署名付きURLをカードから読み込ませない。
 function previewForArtwork(id: string, value: unknown) {
   if (typeof value !== 'string' || value.length > 512 || !/^[1-9]\d{0,19}$/.test(id)) return;
 
   const shared = /^https:\/\/embed\.pixiv\.net\/(?:artwork|decorate)\.php\?illust_id=(\d+)$/.exec(value);
-  if (shared?.[1] === id) return value;
+  if (shared?.[1] === id || masterImage(value)?.id === id) return value;
+}
 
-  const first =
-    /^https:\/\/i\.pximg\.net\/(?:c\/\d+x\d+(?:_\d+)?(?:_webp)?\/)?img-master\/img\/\d{4}(?:\/\d{2}){5}\/(\d+)_p0_master\d+\.(?:jpe?g|png|webp)$/.exec(
-      value,
-    );
-  if (first?.[1] === id) return value;
+// 同一作品の検証済み候補を比較する。再描画中の共有画像や古い画像で新しい1枚目を失わない。
+export function preferredPixivPreview(previous: string | undefined, next: string | undefined) {
+  if (!previous || !next) return next ?? previous;
+  const old = masterImage(previous);
+  if (!old) return next;
+  const incoming = masterImage(next);
+  if (!incoming || old.id !== incoming.id || incoming.time < old.time) return previous;
+  if (incoming.time === old.time && incoming.resized && !old.resized) return previous;
+  return next;
 }
 
 // メタタグが記録されていない旧カードでも、作品を開き直さずプレビューを表示する。
@@ -152,9 +177,10 @@ export function pixivWorkFromPage(url: string, page?: PixivPage): PixivWork | un
   const authorId = page.authorId || (ids.size === 1 ? matches[0].id : undefined);
   const title = page.title ? pageLabel(page.title, author, page.tags).title : label.title;
   const id = pixivArtworkId(url);
-  // 作品ページの共有画像に付く更新時刻は保存しない。別の引数や署名は取り除かず候補から外す。
-  let previewUrl: string | undefined;
-  if (id) {
+  // 表示中の作品の縮小画像を、切り抜かれていることがある共有用画像より優先する。
+  let previewUrl = id && previewForArtwork(id, page.previewUrl);
+  if (id && !previewUrl) {
+    // 共有画像に付く更新時刻は保存しない。別の引数や署名は取り除かず候補から外す。
     const decorated = 'https://embed.pixiv.net/decorate.php?illust_id=' + id;
     for (const src of page.previews ?? []) {
       if (typeof src !== 'string' || src.length > 512) continue;
@@ -209,6 +235,72 @@ export function readPixivWork(expected: string, doc: Document = document): Pixiv
   // ページ内で作品を切り替えると、head に前の作品の情報が残ることがある。
   const currentHead = !canonical || matches(canonical);
   if (!currentHead && !owner) return;
+
+  // URLの解決で「../」などが消える前の文字列で判定する。原寸や正方形のURLは返さない。
+  const artworkPreview = (src: string | null) => {
+    if (!src || src.length > 512) return;
+    const match =
+      /^https:\/\/i\.pximg\.net\/(c\/[1-9]\d{0,3}x[1-9]\d{0,3}(?:_(?:[1-9]\d?|100))?(?:_a2)?(?:_webp)?\/)?(img-master|img-original)\/img\/([1-9]\d{3}(?:\/\d{2}){5})\/([1-9]\d{0,19})_p0(_master1200|_square1200)?\.(?:jpe?g|png|webp)$/.exec(
+        src,
+      );
+    if (!match || match[4] !== id) return;
+    const [, resize, kind, date, , suffix] = match;
+    if (kind === 'img-original' ? resize || suffix : !suffix) return;
+
+    // Date.parse は存在しない日を翌月に繰り越すことがあるので、日時を往復させる。
+    const [y, m, d, h, min, s] = date.split('/');
+    const iso = y + '-' + m + '-' + d + 'T' + h + ':' + min + ':' + s + '.000Z';
+    const time = Date.parse(iso);
+    if (!Number.isFinite(time) || new Date(time).toISOString() !== iso) return;
+    if (!resize && suffix === '_master1200') return src;
+    return 'https://i.pximg.net/img-master/img/' + date + '/' + id + '_p0_master1200.jpg';
+  };
+
+  let previewUrl: string | undefined;
+  if (main && id && expected.includes('/artworks/')) {
+    const unrelated =
+      excluded +
+      ', aside, header, footer, figcaption, blockquote, [inert], [itemprop="author"], [itemprop="description"], [rel~="author"], [data-user-id], [data-comment-id], .comment, .comments, .related, .recommend, [data-ga4-label*="related" i], [data-ga4-label*="user" i], [data-testid*="comment" i], [data-testid*="recommend" i]';
+    const headingFigure = heading?.closest('figure');
+    const scope = '[data-illust-id],[data-artwork-id],[data-novel-id]';
+    for (const node of main.querySelectorAll('img, a[href^="https://i.pximg.net/"]')) {
+      // 画像を包むリンクは、その画像の表示状態とURLも照合する。
+      if (node.localName === 'a' && node.querySelector('img')) continue;
+      const image = node.localName === 'img' ? (node as HTMLImageElement) : undefined;
+      const link = node.closest('a[href]');
+      const linked = artworkPreview(link?.getAttribute('href') ?? null);
+      if (link && !linked) continue;
+      // picture・srcset はブラウザが選んだ画像だけを使う。未表示の候補を探しに行かない。
+      const src =
+        image && image.currentSrc && image.currentSrc !== image.src
+          ? image.currentSrc
+          : image?.getAttribute('src');
+      const shown = artworkPreview(src ?? null);
+      if ((src && !shown) || (shown && linked && shown !== linked)) continue;
+      const candidate = shown ?? linked;
+      if (!candidate || node.closest(unrelated)) continue;
+      if (node.checkVisibility?.({ checkVisibilityCSS: true, checkOpacity: true }) === false) continue;
+      const figure = node.closest('figure');
+      if (headingFigure && figure && figure !== headingFigure) continue;
+      if (heading && node.closest('article') !== heading.closest('article')) continue;
+      if (!figure && node.closest('li,[role="listitem"]')) continue;
+      // 描き直し途中で内外の作品番号が食い違う場合、どちらの作品にも帰属させない。
+      let container = node.closest(scope);
+      if (!currentHead && !container) continue;
+      while (container) {
+        if (
+          container.hasAttribute('data-novel-id') ||
+          (container.getAttribute('data-illust-id') ?? id) !== id ||
+          (container.getAttribute('data-artwork-id') ?? id) !== id
+        )
+          break;
+        container = container.parentElement?.closest(scope) ?? null;
+      }
+      if (container) continue;
+      previewUrl = candidate;
+      break;
+    }
+  }
 
   const text = (el: Element | null | undefined) =>
     el && !el.closest(excluded) ? el.textContent?.trim() || '' : '';
@@ -341,13 +433,15 @@ export function readPixivWork(expected: string, doc: Document = document): Pixiv
     profiles.push({ name, id: user[1], byline: byline && !!visibleName });
   }
 
-  if (!title && !author && !profiles.length && !tags.size && !pageTitle && !previews.length) return;
+  if (!title && !author && !profiles.length && !tags.size && !pageTitle && !previewUrl && !previews.length)
+    return;
   return {
     title: title.slice(0, 2048),
     author: author.slice(0, 300),
     ...(profiles.length && { profiles }),
     tags: [...tags],
     pageTitle,
+    ...(previewUrl && { previewUrl }),
     ...(previews.length && { previews }),
   };
 }

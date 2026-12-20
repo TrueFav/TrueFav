@@ -228,6 +228,7 @@ async function check(browser, width, large = false, paged = false) {
     await option('dropbox').waitFor();
     await option('code').fill(mock.code);
     await option('next').click();
+    await option('phixiv').uncheck();
     await box.getByRole('checkbox', { name: '検索用データを分割保存', exact: true }).waitFor();
     assert.equal(await option('split').isChecked(), false);
     assert.ok(await option('full-memos').isDisabled());

@@ -4,7 +4,10 @@ import { imageSrc, type Attachments } from '../lib/attachments';
 import { loadAttachments } from '../lib/client';
 import { instagramEmbed } from '../lib/instagram';
 import { normalizePageImage } from '../lib/page-image';
-import { bookmarkCardTitle, pixivPreviewUrls } from '../lib/pixiv';
+import { bookmarkCardTitle } from '../lib/pixiv';
+import { pixivCoverUrls } from '../lib/pixiv-cover';
+import { phixivCoversEnabled } from './phixiv-covers';
+import { canLookUpCovers, lookupOnDisplay } from './phixiv-lookup';
 import { authorProfile, postAuthor, postAvatar, postText } from '../lib/post-details';
 import { fold, searchTerms, workTagGroup } from '../lib/query';
 import { pixivArtworkId, socialInfo } from '../lib/social';
@@ -422,9 +425,15 @@ export function createCardMedia(
   const failedPreviews = new Set<string>();
 
   function pixivPreview(post: Bookmark, artwork: string, title: string, choose?: () => HTMLElement) {
-    // メタ画像が開けなければ共有画像を一度だけ試す。
-    const urls = pixivPreviewUrls(artwork, post.pixiv?.previewUrl);
-    return previewLink(post, title, 'pixiv-preview', urls, choose);
+    const enabled = phixivCoversEnabled();
+    const urls = pixivCoverUrls(artwork, post.pixiv?.previewUrl, enabled === true);
+    const missing = urls[0]?.startsWith('https://embed.pixiv.net/');
+    const lookup = enabled && missing && canLookUpCovers() ? artwork : undefined;
+    const frame = previewLink(post, title, 'pixiv-preview', urls, choose, lookup);
+    if (enabled === undefined && (!missing || canLookUpCovers())) {
+      frame.dataset.phixivCover = '';
+    }
+    return frame;
   }
 
   function pageImagePreview(post: Bookmark, title: string) {
@@ -438,6 +447,7 @@ export function createCardMedia(
     className: string,
     urls: string[],
     choose?: () => HTMLElement,
+    lookup?: string,
   ) {
     const frame = el('a', className);
     frame.href = safeUrl(post.url);
@@ -469,7 +479,13 @@ export function createCardMedia(
       img.src = src;
     }
     frame.append(img);
-    requestAnimationFrame(showNext);
+    requestAnimationFrame(() => {
+      if (!lookup || !frame.isConnected) return showNext();
+      lookupOnDisplay(frame, lookup, (image) => {
+        if (image && phixivCoversEnabled()) urls.unshift(image);
+        showNext();
+      });
+    });
     return frame;
   }
 

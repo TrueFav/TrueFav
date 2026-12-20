@@ -21,6 +21,7 @@ import { launcherSettings } from './library-launcher';
 import { releaseHistory } from './release-notice';
 import type { CloudProvider } from '../lib/cloud-auth';
 import { backupControls } from './transfer-panel';
+import { phixivCoverSetting } from './phixiv-covers';
 
 export type SettingsTab = 'general' | 'social' | 'storage' | 'ai' | 'data';
 
@@ -221,6 +222,8 @@ export function showSettings(view: LibraryView, tab: SettingsTab, suggested?: Cl
           },
         ),
       );
+
+    if (!isDemo) panel.append(phixivCoverSetting(renderGrid));
 
     // Web版では、拡張で取得した本文の利用方法を案内する。
     if (web && articles.search) {

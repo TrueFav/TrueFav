@@ -6,7 +6,7 @@ import { currentLanguage, uiText } from '../lib/i18n';
 import { writeBackup } from '../lib/backup';
 import { writeOfflineHtml } from '../lib/offline-viewer';
 import { extractOfflineBackup } from '../lib/offline-import';
-import { migrateLibrary } from '../lib/migration';
+import { migrateLibrary, migrateMarkdown } from '../lib/migration';
 import { previewMigration } from './migration-preview';
 import { noteDownload, trackFile } from '../lib/backup-record';
 import {
@@ -116,6 +116,19 @@ export function backupControls(panel: HTMLElement, { refresh }: LibraryView, tra
     target.setAttribute('aria-atomic', 'true');
   }
   const file = el('input');
+  const markdownFiles = el('input');
+  markdownFiles.type = 'file';
+  markdownFiles.accept = '.md,.markdown';
+  markdownFiles.multiple = true;
+  markdownFiles.hidden = true;
+  const markdownButton = button(
+    uiText('Markdownを取り込む', 'Import Markdown'),
+    'button secondary',
+    () => markdownFiles.click(),
+    'upload',
+  );
+  markdownButton.id = 'import-markdown';
+  markdownFiles.disabled = markdownButton.disabled = isDemo;
   const extras = shortcutChoice('backup-shortcuts');
   const exports = el('div', 'export-actions');
 
@@ -127,6 +140,7 @@ export function backupControls(panel: HTMLElement, { refresh }: LibraryView, tra
     target.textContent = message;
     target.dataset.state = state;
     file.disabled = backup.disabled = offline.disabled = extras.input.disabled = busy || isDemo;
+    markdownFiles.disabled = markdownButton.disabled = busy || isDemo;
     for (const btn of exports.querySelectorAll('button')) btn.disabled = busy;
     const control = { import: file, backup, html: offline, export: exports }[operation];
     if (busy) control.setAttribute('aria-busy', 'true');
@@ -141,11 +155,12 @@ export function backupControls(panel: HTMLElement, { refresh }: LibraryView, tra
     if (isDemo && operation !== 'export') return;
     if (library.transferring) {
       file.value = '';
+      markdownFiles.value = '';
       toast(uiText('バックアップの処理が終わるまでお待ちください。', 'Wait for the backup to finish.'));
       return;
     }
 
-    const focused = [file, backup, offline, ...exports.querySelectorAll('button')].find(
+    const focused = [file, markdownButton, backup, offline, ...exports.querySelectorAll('button')].find(
       (node) => node === document.activeElement,
     );
     const job = { operation, report, message: initial };
@@ -171,6 +186,7 @@ export function backupControls(panel: HTMLElement, { refresh }: LibraryView, tra
       panelUpdates.protection?.();
       // 同じファイルでの再試行を可能にし、処理中に移動したフォーカスは奪わない。
       file.value = '';
+      markdownFiles.value = '';
       if (focused?.isConnected && document.activeElement === document.body)
         focused.focus({ preventScroll: true });
     }
@@ -362,8 +378,8 @@ export function backupControls(panel: HTMLElement, { refresh }: LibraryView, tra
       'p',
       'field-hint',
       uiText(
-        'EvernoteのENEXやブラウザのブックマークHTMLも選べます。追加件数や移せない内容を確認してから取り込めます。',
-        'Choose an Evernote ENEX file or a browser bookmarks HTML file to preview new items and exclusions before importing.',
+        'ブラウザのブックマークHTMLはフォルダー別、EvernoteのENEXはタグ別に選び、追加件数を確認できます。',
+        'Preview and select browser bookmarks by folder (HTML) or Evernote notes by tag (ENEX).',
       ),
     ),
   );
@@ -394,6 +410,52 @@ export function backupControls(panel: HTMLElement, { refresh }: LibraryView, tra
 
   file.setAttribute('aria-describedby', sharing.id + ' ' + status.id);
 
+  async function importSelection(
+    source: { kind: 'markdown'; files: File[] } | { kind: 'bookmarks' | 'enex'; file: File },
+    progress: Progress,
+  ) {
+    const report = (phase: 'check' | 'restore', n: number, total: number) => {
+      progress(
+        phase === 'check'
+          ? uiText('ファイルを確認中… {0}件を確認しました。', 'Checking file… {0} checked.', count(n))
+          : uiText(
+              '取り込み中… {1}件中{0}件を処理しました。',
+              'Importing… {0} of {1} processed.',
+              count(n),
+              count(total),
+            ),
+        n <= 32,
+      );
+    };
+    const result =
+      source.kind === 'markdown'
+        ? await migrateMarkdown(source.files, previewMigration, report)
+        : await migrateLibrary(source.file, source.kind, previewMigration, report);
+    if (!result) return uiText('カードは追加されませんでした。', 'No cards were added.');
+    await refresh();
+    return result.unselected
+      ? uiText(
+          '{0}件を取り込みました（選択外{1}件、スキップ{2}件）。',
+          'Imported ({0}) · Not selected ({1}) · Skipped ({2})',
+          count(result.imported),
+          count(result.unselected),
+          count(result.skipped),
+        )
+      : uiText(
+          '{0}件を取り込みました（{1}件をスキップ）。',
+          'Imported ({0}) · Skipped ({1})',
+          count(result.imported),
+          count(result.skipped),
+        );
+  }
+  markdownFiles.addEventListener('change', () => {
+    const files = Array.from(markdownFiles.files ?? []);
+    if (files.length)
+      void run('import', uiText('ファイルを確認しています…', 'Checking file…'), (progress) =>
+        importSelection({ kind: 'markdown', files }, progress),
+      );
+  });
+
   file.addEventListener('change', () => {
     const picked = file.files?.[0];
     if (!picked) return;
@@ -411,31 +473,7 @@ export function backupControls(panel: HTMLElement, { refresh }: LibraryView, tra
         if (!restored) return uiText('取り込みをキャンセルしました。', 'Import canceled.');
         message = restored;
       } else if (bookmarks || name.endsWith('.enex')) {
-        const result = await migrateLibrary(
-          picked,
-          bookmarks ? 'bookmarks' : 'enex',
-          previewMigration,
-          (phase, n, total) => {
-            progress(
-              phase === 'check'
-                ? uiText('ファイルを確認中… {0}件を確認しました。', 'Checking file… {0} checked.', count(n))
-                : uiText(
-                    '取り込み中… {1}件中{0}件を処理しました。',
-                    'Importing… {0} of {1} processed.',
-                    count(n),
-                    count(total),
-                  ),
-              n <= 32,
-            );
-          },
-        );
-        if (!result) return uiText('カードは追加されませんでした。', 'No cards were added.');
-        message = uiText(
-          '{0}件を取り込みました（{1}件をスキップ）。',
-          'Imported ({0}) · Skipped ({1})',
-          count(result.imported),
-          count(result.skipped),
-        );
+        return importSelection({ kind: bookmarks ? 'bookmarks' : 'enex', file: picked }, progress);
       } else {
         // ファイル選択欄の絞り込みを外した場合も、未登録の形式は読み込まない。
         const format = transfer.formatForFile(name);
@@ -464,7 +502,19 @@ export function backupControls(panel: HTMLElement, { refresh }: LibraryView, tra
   });
 
   upload.append(file);
-  panel.append(sharing, upload, status);
+  const markdown = el('div', 'markdown-import');
+  const hint = el(
+    'p',
+    'field-hint',
+    uiText(
+      'Obsidianなどのメモを複数選べます。UTF-8の.md・.markdownファイルを1回に1,000件、合計50 MBまで取り込めます。',
+      'Choose notes from Obsidian or other apps. Select up to 1,000 UTF-8 .md or .markdown files (50 MB total).',
+    ),
+  );
+  hint.id = 'markdown-import-hint';
+  markdownButton.setAttribute('aria-describedby', [hint.id, sharing.id, status.id].join(' '));
+  markdown.append(markdownButton, markdownFiles, hint);
+  panel.append(sharing, upload, markdown, status);
   if (active) {
     active.report = report;
     report(active.operation, active.message, 'busy');

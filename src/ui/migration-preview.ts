@@ -1,7 +1,8 @@
 import { currentLanguage, uiText } from '../lib/i18n';
-import type { MigrationSummary } from '../lib/migration';
+import type { MigrationChoice, MigrationSummary } from '../lib/migration';
 import { importSharingNotice } from './backup-flow';
 import { button, el } from './elements';
+import { migrationFilter } from './migration-filter';
 
 const count = (value: number) => value.toLocaleString(currentLanguage());
 
@@ -13,9 +14,11 @@ export function previewMigration(info: MigrationSummary) {
   const title = el(
     'h2',
     '',
-    info.kind === 'enex'
-      ? uiText('Evernoteからメモを取り込む', 'Import notes from Evernote')
-      : uiText('ブラウザからブックマークを取り込む', 'Import browser bookmarks'),
+    info.kind === 'markdown'
+      ? uiText('Markdownを取り込む', 'Import Markdown')
+      : info.kind === 'enex'
+        ? uiText('Evernoteからメモを取り込む', 'Import notes from Evernote')
+        : uiText('ブラウザからブックマークを取り込む', 'Import browser bookmarks'),
   );
   title.id = 'migration-title';
   heading.append(title);
@@ -25,6 +28,7 @@ export function previewMigration(info: MigrationSummary) {
   overlay.append(heading, body, footer);
 
   const summary = el('div', 'migration-counts');
+  const numbers = [];
   for (const [label, value] of [
     [uiText('新規追加', 'New items'), info.added],
     [uiText('登録済み・削除済み', 'Existing or deleted'), info.existing],
@@ -32,12 +36,21 @@ export function previewMigration(info: MigrationSummary) {
     [uiText('取り込み対象外', 'Unsupported items'), info.skipped + info.oversized],
   ] as const) {
     const item = el('div');
-    item.append(el('strong', '', count(value)), el('span', '', label));
+    const number = el('strong', '', count(value));
+    numbers.push(number);
+    item.append(number, el('span', '', label));
     summary.append(item);
   }
   body.append(summary);
   const explain = (message: string) => body.append(el('p', '', message));
-  if (info.kind === 'enex') {
+  if (info.kind === 'markdown') {
+    explain(
+      uiText(
+        'ファイル名をタイトルにし、本文をメモとして保存します。設定や内部リンクも文字として残ります。画像や添付ファイルは取り込みません。',
+        'File names become titles. Notes keep the Markdown text, including properties and internal links. Images and attachments are excluded.',
+      ),
+    );
+  } else if (info.kind === 'enex') {
     explain(
       uiText(
         '本文をプレーンテキストで保存し、元のURLがあれば末尾に残します。添付ファイルと暗号化部分は除きます。',
@@ -71,8 +84,19 @@ export function previewMigration(info: MigrationSummary) {
     );
   const include = el('input');
   include.type = 'checkbox';
-  include.checked = true;
+  include.checked = info.kind !== 'markdown';
+  const selected = new Set(info.groups.map(({ id }) => id));
+  const submit = button('', 'button primary', () => {
+    if (selected.size && !submit.disabled) overlay.close('import');
+  });
+  const [added, , repeated] = numbers;
   if (info.added) {
+    let current = info;
+    const filter = migrationFilter(info, selected, () => {
+      current = { ...info, ...info.preview(selected) };
+      refresh();
+    });
+    body.append(filter);
     const choice = el('label', 'migration-tags');
     choice.append(
       include,
@@ -84,39 +108,52 @@ export function previewMigration(info: MigrationSummary) {
           : uiText('フォルダー名とタグをマイタグに取り込む', 'Import folder names and tags as my tags'),
       ),
     );
-    body.append(choice);
-    if (info.omittedTags)
-      explain(
-        uiText(
+    const omitted = el('p');
+    if (info.kind !== 'markdown') body.append(choice, omitted);
+    const examples = el('p', 'migration-example-title', uiText('追加予定のカード例', 'Sample of new cards'));
+    const samples = el('ul', 'migration-samples');
+    function refresh() {
+      added.textContent = count(current.added);
+      repeated.textContent = count(current.repeated);
+      submit.disabled = !current.added;
+      submit.textContent = uiText('{0}件を取り込む', 'Import {0} items', count(current.added));
+      omitted.hidden = !include.checked || !current.omittedTags;
+      if (!omitted.hidden)
+        omitted.textContent = uiText(
           '1件32個・各80文字を超えるタグは省きます（{0}個）。',
           'Tags over 80 characters or beyond 32 per card are omitted ({0}).',
-          count(info.omittedTags),
-        ),
-      );
-    const samples = el('ul', 'migration-samples');
-    for (const card of info.samples) {
-      const li = el('li');
-      li.append(el('strong', '', card.title));
-      if (card.tags.length) li.append(el('span', '', card.tags.join(' · ')));
-      samples.append(li);
+          count(current.omittedTags),
+        );
+      examples.hidden = samples.hidden = !current.added;
+      samples.replaceChildren();
+      for (const card of current.samples) {
+        const li = el('li');
+        li.append(el('strong', '', card.title));
+        if (card.tags.length) li.append(el('span', '', card.tags.join(' · ')));
+        samples.append(li);
+      }
+      samples.classList.toggle('without-tags', !include.checked);
     }
-    include.addEventListener('change', () => samples.classList.toggle('without-tags', !include.checked));
-    body.append(el('p', '', uiText('追加予定のカード例', 'Sample of new cards')), samples);
+    include.addEventListener('change', refresh);
+    refresh();
+    body.append(examples, samples);
     body.append(
       el(
         'p',
         'migration-privacy',
         importSharingNotice() +
-          ' ' +
-          uiText(
-            '共有用タグが一致するとAIの共有対象になる場合があります。',
-            'Matching tags may make imported cards available to AI.',
-          ),
+          (info.kind === 'markdown'
+            ? ''
+            : ' ' +
+              uiText(
+                '共有用タグが一致するとAIの共有対象になる場合があります。',
+                'Matching tags may make imported cards available to AI.',
+              )),
       ),
     );
   } else explain(uiText('新しく取り込めるデータはありません。', 'There are no new items to import.'));
 
-  return new Promise<{ tags: boolean } | undefined>((resolve) => {
+  return new Promise<MigrationChoice | undefined>((resolve) => {
     const dismiss = button(
       info.added ? uiText('キャンセル', 'Cancel') : uiText('閉じる', 'Close'),
       'button secondary',
@@ -124,17 +161,16 @@ export function previewMigration(info: MigrationSummary) {
     );
     dismiss.autofocus = true;
     footer.append(dismiss);
-    if (info.added)
-      footer.append(
-        button(uiText('{0}件を取り込む', 'Import {0} items', count(info.added)), 'button primary', () =>
-          overlay.close('import'),
-        ),
-      );
+    if (info.added) footer.append(submit);
     overlay.addEventListener(
       'close',
       () => {
         overlay.remove();
-        resolve(overlay.returnValue === 'import' ? { tags: include.checked } : undefined);
+        resolve(
+          overlay.returnValue === 'import' && selected.size
+            ? { tags: include.checked, groups: selected }
+            : undefined,
+        );
       },
       { once: true },
     );

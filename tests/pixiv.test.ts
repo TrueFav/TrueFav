@@ -442,11 +442,65 @@ test('作品情報が揃ったpixivカードでもメタ画像URLの変更だけ
   );
 });
 
+test('pixivの再訪と自動保存は同じ作品の新しい1枚目を保ち、古い画像や共有用画像に戻さない', async (t) => {
+  const id = 889015;
+  const url = origin + '/artworks/' + id;
+  const image = 'https://i.pximg.net/img-master/img/2026/02/01/00/00/00/889015_p0_master1200.jpg';
+  const thumb = image.replace('/img-master/', '/c/600x1200_90_webp/img-master/');
+  const draft = { url, title: '自分の題名', text: '', memo: '手書き' };
+  const capture = (previewUrl: string, preview = false) =>
+    saveBookmark({ ...draft, pixiv: { previewUrl } }, 'capture', undefined, 'like', undefined, preview);
+  const first = await capture(thumb);
+  t.after(() => removePosts([first.id]));
+  assert.equal(first.pixiv?.previewUrl, thumb);
+
+  const win = new Window({ url, settings: { enableImageFileLoading: false } });
+  t.after(() => win.happyDOM.close());
+  const doc = win.document as unknown as Document;
+  doc.body.innerHTML = '<main><figure><img src="' + image + '"></figure></main>';
+  await fillSavedPixiv(url + '?ref=example', async (canonical) => extract(canonical, doc));
+  const upgraded = await savedWork(first.id);
+  assert.equal(upgraded.pixiv?.previewUrl, image);
+  assert.equal(upgraded.url, first.url);
+  assert.equal(upgraded.savedAt, first.savedAt);
+  assert.equal(upgraded.memo, first.memo);
+  assert.equal(upgraded.title, first.title);
+  await markSynced(upgraded.id, upgraded.updatedAt);
+
+  for (const previewUrl of [
+    metaPreview(id).previewUrl,
+    thumb,
+    image.replace('/2026/', '/2025/'),
+    image.replace('/02/01/', '/02/31/'),
+    image.replace('889015', '889016'),
+    image + '?signature=secret',
+  ]) {
+    await fillSavedPixiv(url, async () => ({ previewUrl }));
+    assert.deepEqual(await capture(previewUrl), upgraded);
+  }
+  assert.equal(
+    (await listPending()).some((post) => post.id === first.id),
+    false,
+  );
+  const latest = image.replace('/02/01/', '/02/02/');
+  const pending = await capture(latest, true);
+  assert.equal(pending.pixiv?.previewUrl, latest);
+  assert.deepEqual(await savedWork(first.id), upgraded);
+  await commitReview(pending, {});
+  assert.equal((await savedWork(first.id)).pixiv?.previewUrl, latest);
+  await fillSavedPixiv(url, async () => ({ previewUrl: image }));
+  assert.equal((await savedWork(first.id)).pixiv?.previewUrl, latest);
+});
+
 test('pixivの手動添付を優先し、表紙を外したカードでは作品情報だけを補う', async (t) => {
   const draft = { url: origin + '/artworks/889012', title: '絵', text: '' };
   const first = await saveBookmark({ ...draft, attachments: attached() });
   t.after(() => removePosts([first.id]));
-  const read = async () => ({ ...work, authorId: '567', ...metaPreview(889012) });
+  const read = async () => ({
+    ...work,
+    authorId: '567',
+    previewUrl: 'https://i.pximg.net/img-master/img/2026/01/01/00/00/00/889012_p0_master1200.jpg',
+  });
   await fillSavedPixiv(first.url, read);
   const saved = await savedWork(first.id);
   assert.deepEqual(saved.attachments, attached());

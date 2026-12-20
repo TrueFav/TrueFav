@@ -37,7 +37,7 @@ import {
   type SocialSource,
 } from './social';
 import type { PublicPost } from './social-api';
-import { normalizePixivWork, type PixivWork } from './pixiv';
+import { normalizePixivWork, preferredPixivPreview, type PixivWork } from './pixiv';
 import {
   deletionMarker,
   normalizeAuthorName,
@@ -965,7 +965,9 @@ export async function fillSavedPixiv(
       const merged = normalizePixivWork(page.url, {
         ...work,
         ...page.pixiv,
-        previewUrl: (canRefreshPixivPreview(page) && work.previewUrl) || page.pixiv?.previewUrl,
+        previewUrl: canRefreshPixivPreview(page)
+          ? preferredPixivPreview(page.pixiv?.previewUrl, work.previewUrl)
+          : page.pixiv?.previewUrl,
         coverCleared: page.pixiv?.coverCleared,
       });
       if (merged && page.pixiv?.author && !page.pixiv.authorId && page.pixiv.author !== work.author)
@@ -1079,7 +1081,10 @@ function memoForEdit(current: string | undefined, input: string | undefined, bas
 function mergeWorkDetails(page: Bookmark, old: Bookmark, input: BookmarkDraft, editing: boolean) {
   if (old.pixiv || page.pixiv?.previewUrl) {
     const merged = { ...old.pixiv, ...page.pixiv };
-    if (editing || !canRefreshPixivPreview(old)) merged.previewUrl = old.pixiv?.previewUrl;
+    merged.previewUrl =
+      editing || !canRefreshPixivPreview(old)
+        ? old.pixiv?.previewUrl
+        : preferredPixivPreview(old.pixiv?.previewUrl, page.pixiv?.previewUrl);
     // 作者名が変わったときに、前の作者のIDを使い回さない。
     if (!page.pixiv?.authorId && old.pixiv?.author !== merged.author) delete merged.authorId;
     page.pixiv = normalizePixivWork(page.url, merged);

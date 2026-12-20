@@ -12,9 +12,40 @@ const context = await launchFixture('', resolve(process.env.TRUEFAV_BUILD || 'di
   height: 900,
 });
 const errors = [];
-const version = '0.19.7';
+const version = '0.19.8';
 const key = 'truefav:notice:' + version;
 const notice = '#release-notice';
+const phrases = {
+  en: ['bookmarks by folder', 'uncropped covers', 'before connecting', 'automatic save'],
+  ko: ['폴더별로', '표지 전체', '연결 전에', '자동 저장'],
+  'zh-CN': ['按文件夹', '完整封面', '连接前取消勾选', '自动保存'],
+  'zh-TW': ['依資料夾', '完整封面', '連線前取消勾選', '自動儲存'],
+  ja: ['フォルダー別', '切り抜かず', '接続前に外せます', '自動保存'],
+};
+async function checkNotice(page, lang, extension) {
+  await page.evaluate(
+    ([k, lang]) => {
+      localStorage.removeItem(k);
+      localStorage.setItem('truefav-language', lang);
+    },
+    [key, lang],
+  );
+  await page.reload();
+  const panel = page.locator(notice);
+  await panel.waitFor();
+  assert.equal(await page.locator('html').getAttribute('lang'), lang);
+  assert.ok((await panel.locator('h2').textContent()).includes(version));
+  const text = await panel.textContent();
+  for (const term of ['Evernote', 'Obsidian', 'Markdown', 'phixiv', 'pixiv', 'AI']) {
+    assert.ok(text.includes(term), lang + ' ' + term);
+  }
+  const [folders, covers, sharing, warning] = phrases[lang];
+  for (const phrase of [folders, covers, sharing]) assert.ok(text.includes(phrase), lang + ' ' + phrase);
+  assert.equal(text.includes(warning), extension);
+  assert.equal(await panel.locator('.release-social').count(), extension ? 1 : 0);
+  await panel.locator('.release-data').waitFor();
+  return panel;
+}
 try {
   context.on('weberror', (e) => errors.push(e.error().message));
   await context.setOffline(true);
@@ -49,19 +80,16 @@ try {
   // 旧版のお知らせだけ既読の端末。
   await web.evaluate((k) => {
     localStorage.removeItem(k);
-    localStorage.setItem('truefav:notice:0.19.6', '1');
+    localStorage.setItem('truefav:notice:0.19.7', '1');
   }, key);
   await web.goto(fixture + '/index.html');
-  await web.reload();
-  await web.locator(notice).waitFor();
-  assert.match(await web.locator(notice).textContent(), /Evernote.*ENEX.*ブックマーク.*TrueFav.*HTML.*復元/s);
-  assert.doesNotMatch(await web.locator(notice).textContent(), /Xの「いいね」/);
-  assert.equal(await web.locator(notice + ' .release-social').count(), 0);
+  for (const lang of Object.keys(phrases)) await checkNotice(web, lang, false);
   await web.locator(notice + ' .release-data').click();
   await web.locator('#settings-tab-data[aria-selected=true]').waitFor();
   await web.locator('#protection-count').waitFor();
   assert.match(await web.locator('.upload-area input').getAttribute('accept'), /\.enex/);
-  assert.equal(await web.evaluate(() => localStorage.getItem('truefav:notice:0.19.6')), '1');
+  await web.locator('#import-markdown').waitFor();
+  assert.equal(await web.evaluate(() => localStorage.getItem('truefav:notice:0.19.7')), '1');
   await web.close();
   const page = await context.newPage();
   await page.goto(index);
@@ -72,22 +100,9 @@ try {
     await chrome.storage.local.remove('truefav-social-start');
     await chrome.storage.local.set({ 'truefav-updated-to': v });
   }, version);
-  for (const lang of ['en', 'ko', 'zh-CN', 'zh-TW', 'ja']) {
-    await page.evaluate(
-      ([k, lang]) => {
-        localStorage.removeItem(k);
-        localStorage.setItem('truefav-language', lang);
-      },
-      [key, lang],
-    );
-    await page.reload();
-    const panel = page.locator(notice);
-    await panel.waitFor();
-    assert.ok((await panel.locator('h2').textContent()).includes(version));
-    assert.match(await panel.textContent(), /Evernote.*ENEX.*HTML.*TrueFav.*HTML.*X/s);
-    await panel.locator('.release-data').waitFor();
+  for (const lang of Object.keys(phrases)) {
+    const panel = await checkNotice(page, lang, true);
     await panel.locator('.release-social').waitFor();
-    assert.equal(await page.locator('html').getAttribute('lang'), lang);
     assert.equal(await page.locator('#social-start').count(), 0);
     for (const width of [320, 1280]) {
       await page.setViewportSize({ width, height: 900 });
@@ -119,12 +134,17 @@ try {
   await page.locator('.release-history > summary').click();
   assert.match(
     await page.locator('.release-history > .release-details').textContent(),
-    /ENEX.*フォルダー名.*暗号化.*HTML.*復元.*Xの「いいね」/s,
+    /フォルダー別.*タグ別.*Markdown.*添付ファイル.*phixiv.*AI連携.*作品ID.*既存の接続設定.*自動保存.*URLを追加/s,
   );
   const previous = page.locator('.release-previous summary');
-  assert.ok((await previous.textContent()).includes('0.19.6'));
+  assert.ok((await previous.textContent()).includes('0.19.7'));
   await previous.click();
-  assert.match(await page.locator('.release-previous').textContent(), /検索条件.*ピン留め.*再同期/s);
+  assert.match(
+    await page.locator('.release-previous').textContent(),
+    /ENEX.*フォルダー名.*暗号化.*HTML.*復元.*Xの「いいね」/s,
+  );
+  await page.locator('.release-older summary').click();
+  assert.match(await page.locator('.release-older').textContent(), /0\.19\.6.*検索条件.*ピン留め.*再同期/s);
   await page.locator('.release-earlier summary').click();
   assert.match(await page.locator('.release-earlier').textContent(), /両方を0\.19\.5以降/);
   await page.locator('.release-history > .release-details .release-social').click();

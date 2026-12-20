@@ -76,7 +76,7 @@ async function check(locale, width) {
     await remote.locator('#remote-code').fill('a'.repeat(43));
     await remote.locator('#remote-next').click();
     await cloudOption.waitFor();
-    assert.equal(await cloudOption.isChecked(), false);
+    assert.equal(await cloudOption.isChecked(), true);
   };
   const fit = async (selector = '.settings-dialog') =>
     assert.ok(await page.locator(selector).evaluate((el) => el.scrollWidth <= el.clientWidth + 2));
@@ -91,7 +91,7 @@ async function check(locale, width) {
     } else await page.locator('.empty-state').waitFor();
     await open();
     await page.locator('#ai-setup-local').click();
-    assert.equal(await localOption.isChecked(), false);
+    assert.equal(await localOption.isChecked(), true);
     await fit();
     await page.locator('#ai-setup-search').click();
     await next();
@@ -112,7 +112,6 @@ async function check(locale, width) {
     assert.deepEqual(calls, []);
     if (japanese) {
       // 非対応のサーバーにはコードもカードも渡さず、設定画面からやり直せる。
-      await cloudOption.check();
       await press(remote, '共有を開始');
       await remote.getByText(/phixivへのリンクに対応/).waitFor();
       assert.deepEqual(calls, ['capabilities']);
@@ -122,8 +121,7 @@ async function check(locale, width) {
       assert.equal(uploads.at(-1).scope.phixiv, true);
       assert.equal(uploads.at(-1).items[0].url, artwork);
       assert.ok(!JSON.stringify(uploads).includes(viewing));
-      assert.equal(await localOption.isChecked(), false);
-      await localOption.check();
+      assert.equal(await localOption.isChecked(), true);
       await press(local, '新しいファイルを選んで開始');
       await local.getByText('自動更新を停止', { exact: true }).waitFor();
       assert.ok(await localOption.isChecked());
@@ -149,6 +147,7 @@ async function check(locale, width) {
       await remote.locator('summary').click();
       await press(remote, '接続を解除');
       await next();
+      await cloudOption.uncheck();
       await press(remote, '共有を開始');
       await remote.getByText(/画像閲覧用リンクはオフ/).waitFor();
       assert.ok(!Object.hasOwn(uploads.at(-1).scope, 'phixiv'));
@@ -156,7 +155,7 @@ async function check(locale, width) {
       assert.ok(await localOption.isChecked());
       await press(local, '自動更新を停止');
       await local.getByRole('button', { name: '新しいファイルを選んで開始', exact: true }).waitFor();
-      assert.equal(await localOption.isChecked(), false);
+      assert.equal(await localOption.isChecked(), true);
     }
     assert.deepEqual(errors, []);
     console.log(locale, width, 'OK');

@@ -36,6 +36,10 @@ const cases = [
     skip: true,
   },
   { id: '124', label: '本文のリンクだけ', action: 'like', engagement: 'body', skip: true },
+  { id: '127', label: '新旧が混在しボタン自体を再描画', action: 'like', engagement: 'mixed' },
+  { id: '128', label: 'ボタン名が子要素に移動', action: 'bookmark', engagement: 'label' },
+  { id: '129', label: '操作の種類と読み上げ名が矛盾', action: 'like', engagement: 'conflict', skip: true },
+  { id: '130', label: '再描画中に投稿のリンクが変化', action: 'like', engagement: 'recycled', skip: true },
 ];
 const selected = { like: 'unlike', bookmark: 'removeBookmark' };
 const postText = (id) => '架空の投稿 ' + id;
@@ -69,6 +73,26 @@ function article({
   if (engagement) {
     const detail = engagement === 'detail';
     const stamp = `<span><a id="base-ui-stamp-${id}" ${detail ? 'aria-current="page" data-status="active"' : ''} href="${permalink}">${detail ? '午後4:15 · 2026年12月20日' : '1時間'}</a></span>`;
+    if (['mixed', 'label', 'conflict', 'recycled'].includes(engagement)) {
+      const attributes = {
+        mixed: 'data-engagement-action="like"',
+        label: 'aria-labelledby="name-' + id + '"',
+        conflict: 'data-engagement-action="bookmark" aria-label="Like"',
+        recycled: 'title="Like"',
+      };
+      const update =
+        engagement === 'mixed'
+          ? 'this.replaceWith(this.cloneNode(true))'
+          : engagement === 'recycled'
+            ? "this.closest('article').dataset.href='/other/status/999'"
+            : '';
+      return `<article ${engagement === 'mixed' ? 'data-testid="tweet"' : ''} data-href="${permalink}">
+        <a href="/fixture">架空の投稿者</a>${stamp}
+        <div dir="auto" lang="ja">${postText(id)}</div>
+        <div role="toolbar"><span id="action-${id}" role="button" ${attributes[engagement]} aria-pressed="false"
+          onclick="this.setAttribute('aria-pressed','true');${update}"><span id="name-${id}">${action}</span></span></div>
+      </article>`;
+    }
     const inner = `<article ${detail ? '' : 'role="none"'}>
       <a href="/fixture">架空の投稿者</a><a href="/fixture">@fixture</a>
       ${engagement === 'body' ? '' : stamp}

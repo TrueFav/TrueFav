@@ -52,6 +52,12 @@ export const socialDiagnosticsTranslations: Readonly<Record<string, readonly [st
     '已在打开的标签页中确认设置。',
     '已在開啟的分頁中確認設定。',
   ],
+  'A change to the site may have prevented auto-save. Check your TrueFav list. If the post is missing, paste its link into Add URL.':
+    [
+      '사이트 화면이 바뀌어 자동 저장이 되지 않았을 수 있습니다. TrueFav 목록을 확인하고 게시물이 없으면 ‘URL 추가’에 게시물 링크를 붙여 넣으세요.',
+      '网站界面变化可能导致自动保存失败。请检查 TrueFav 列表。如果找不到帖子，请将帖子链接粘贴到“添加网址”中。',
+      '網站介面變更可能導致自動儲存失敗。請檢查 TrueFav 清單。如果找不到貼文，請將貼文連結貼到「新增網址」中。',
+    ],
   'Some tabs are unconfirmed. Reload the site and check again.': [
     '일부 탭에서 설정을 확인할 수 없습니다. 사이트를 새로고침하고 다시 확인하세요.',
     '部分标签页尚未确认。请刷新网站后重新检查。',
@@ -67,10 +73,11 @@ export const socialDiagnosticsTranslations: Readonly<Record<string, readonly [st
     '无法获取状态。请重新打开社交网站设置。',
     '無法取得狀態。請重新開啟社群網站設定。',
   ],
-  'Check whether regular tabs have the current settings. This check does not read or save posts.': [
-    '일반 탭에 연동 설정이 적용되었는지 확인합니다. 확인 중에는 게시물을 읽거나 저장하지 않습니다.',
-    '检查普通标签页是否已应用当前关联设置。检查时不会读取或保存帖子。',
-    '檢查一般分頁是否已套用目前的連結設定。檢查時不會讀取或儲存貼文。',
-  ],
+  'Check integration settings and auto-save warnings in regular tabs. This check does not read or save posts.':
+    [
+      '일반 탭에서 연동 설정과 자동 저장 경고를 확인합니다. 확인 중에는 게시물을 읽거나 저장하지 않습니다.',
+      '检查普通标签页中的关联设置和自动保存警告。检查时不会读取或保存帖子。',
+      '檢查一般分頁中的連結設定與自動儲存警告。檢查時不會讀取或儲存貼文。',
+    ],
   'Check status again': ['상태 다시 확인', '重新检查状态', '重新檢查狀態'],
 };

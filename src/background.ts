@@ -53,7 +53,7 @@ import {
   type SocialNetwork,
 } from './lib/social';
 import { hasPublicReader, readPublicPost } from './lib/social-api';
-import { isPixivWorkBookmark, pixivWorkFromPage, readPixivWork } from './lib/pixiv';
+import { isPixivWorkBookmark, pixivWorkFromPage, preferredPixivPreview, readPixivWork } from './lib/pixiv';
 
 import { youtubeChannelDraft, youtubeDescriptionDraft, youtubeTabTitle } from './lib/youtube';
 import {
@@ -544,11 +544,18 @@ async function refreshSocialItem(tabId: number, url: string, signal: AbortSignal
         await wait();
         if (!(await enabled())) return;
         let work = await pixivInTab(tabId, workUrl);
-        // 作品名の後に作者欄が表示されることがある。再訪時だけ少し待ち、同じ作品を再確認する。
-        if (!work?.authorId) {
+        // 作者欄や作品画像が遅れて表示されることがある。再訪時だけ同じ作品をもう一度確認する。
+        const needsImage =
+          workUrl.includes('/artworks/') && !work?.previewUrl?.startsWith('https://i.pximg.net/img-master/');
+        if (!work?.authorId || needsImage) {
           await new Promise((resolve) => setTimeout(resolve, 1500));
           if (signal.aborted || !(await enabled())) return;
-          work = await pixivInTab(tabId, workUrl);
+          const later = await pixivInTab(tabId, workUrl);
+          if (!later) return;
+          work = {
+            ...(work?.authorId && !later.authorId ? work : later),
+            previewUrl: preferredPixivPreview(work?.previewUrl, later.previewUrl),
+          };
         }
         if (work && (await enabled())) return work;
       },

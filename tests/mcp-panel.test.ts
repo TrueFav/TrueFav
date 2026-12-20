@@ -75,9 +75,10 @@ test('ファイル共有は初期状態でオフ。確認用の件数と注意�
   }
 
   const { files, hint, phixiv } = panel();
-  assert.equal(phixiv.checked, false);
-  phixiv.click();
+  // 新規設定では閲覧用リンクだけが選択済み。ファイルの共有とは別に外せる。
   assert.equal(phixiv.checked, true);
+  phixiv.click();
+  assert.equal(phixiv.checked, false);
   assert.equal(files.checked, false);
   assert.equal(hint.hidden, true);
   assert.match(message, /対象は1件/);

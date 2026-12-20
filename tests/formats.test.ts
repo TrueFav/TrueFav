@@ -120,7 +120,9 @@ test('登録を変えると書き出し・取り込みの案内が切り替わ�
     assert.equal(empty.querySelector('.export-actions'), null);
     // JSONLとその閲覧用HTMLは追加のデータ交換形式を外しても使える。
     assert.equal(empty.querySelectorAll('.backup-actions button').length, 2);
-    assert.equal(empty.querySelectorAll('button').length, 2);
+    // Markdownは複数選択用の独立した入口。形式の登録を外しても他の復元操作と共存する。
+    assert.equal(empty.querySelectorAll('button#import-markdown').length, 1);
+    assert.equal(empty.querySelectorAll('button').length, 3);
     assert.doesNotMatch(empty.textContent!, /CSV|JSON(?!L)/);
 
     for (const format of [jsonFormat, csvFormat, exampleFormat]) {

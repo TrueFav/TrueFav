@@ -1,5 +1,45 @@
 export const releaseTranslations: Readonly<Record<string, readonly [string, string, string]>> = {
   'What’s new in {0}': ['{0}의 새로운 기능', '{0} 更新内容', '{0} 更新內容'],
+  'Import bookmarks by folder or Evernote notes by tag. You can also turn Markdown files from Obsidian or other apps into notes.':
+    [
+      '북마크는 폴더별로, Evernote 노트는 태그별로 골라 가져올 수 있습니다. Obsidian 등에서 만든 Markdown 파일도 메모로 가져올 수 있습니다.',
+      '可以按文件夹选择要导入的书签，或按标签选择 Evernote 笔记。也可以将 Obsidian 等应用中的 Markdown 文件导入为笔记。',
+      '可以依資料夾選擇要匯入的書籤，或依標籤選擇 Evernote 筆記。也可以將 Obsidian 等應用程式中的 Markdown 檔案匯入為筆記。',
+    ],
+  'Preview the count and a few examples before importing. Markdown imports exclude images and attachments.': [
+    '가져오기 전에 항목 수와 예시를 확인할 수 있습니다. Markdown 파일을 가져올 때는 이미지와 첨부 파일이 제외됩니다.',
+    '导入前可以查看数量和部分示例。导入 Markdown 时不包含图片和附件。',
+    '匯入前可以查看數量和部分範例。匯入 Markdown 時不包含圖片和附件。',
+  ],
+  'In General settings, you can use the external service phixiv to show uncropped covers for supported pixiv works.':
+    [
+      '일반 설정에서 외부 서비스인 phixiv를 선택하면 지원되는 pixiv 작품의 표지 전체를 볼 수 있습니다.',
+      '在“常规”设置中选择外部服务 phixiv，即可显示支持此功能的 pixiv 作品的完整封面。',
+      '在「常規」設定中選擇外部服務 phixiv，即可顯示支援此功能的 pixiv 作品的完整封面。',
+    ],
+  'New AI connections include phixiv viewing links for pixiv works by default. You can uncheck this option before connecting.':
+    [
+      'AI를 새로 연결할 때는 pixiv 작품을 볼 수 있는 phixiv 링크 공유가 기본으로 선택됩니다. 연결 전에 선택을 해제할 수 있습니다.',
+      '新建 AI 连接时，默认勾选分享 pixiv 作品的 phixiv 浏览链接。可以在连接前取消勾选。',
+      '建立新的 AI 連線時，預設勾選分享 pixiv 作品的 phixiv 瀏覽連結。可以在連線前取消勾選。',
+    ],
+  'Cover display and sharing links with AI are separate settings. When AI opens a link, phixiv receives the artwork ID. Existing connections are unchanged.':
+    [
+      '표지 표시와 AI 링크 공유는 따로 설정할 수 있습니다. AI가 링크를 열면 phixiv에 작품 ID가 전달됩니다. 기존 연결 설정은 그대로 유지됩니다.',
+      '封面显示和向 AI 分享链接可以分别设置。AI 打开链接时，phixiv 会收到作品 ID。现有连接设置保持不变。',
+      '封面顯示和向 AI 分享連結可以分別設定。AI 開啟連結時，phixiv 會收到作品 ID。現有連線設定維持不變。',
+    ],
+  'TrueFav warns you on the social site if it detects that a layout change may have prevented an automatic save.':
+    [
+      '소셜 사이트의 화면 변경으로 자동 저장에 실패했을 가능성이 감지되면 해당 사이트에서 바로 알려드립니다.',
+      '如果检测到社交网站的页面布局变化可能导致自动保存失败，TrueFav 会在该网站上提醒你。',
+      '如果偵測到社交網站的頁面配置變更可能導致自動儲存失敗，TrueFav 會在該網站上提醒你。',
+    ],
+  'If the post is missing from your list, paste its link in Add URL.': [
+    '목록에 게시물이 없으면 ‘URL 추가’에 게시물 링크를 붙여넣으세요.',
+    '如果列表中没有这条帖子，请将帖子链接粘贴到“添加网址”中。',
+    '如果清單中沒有這則貼文，請將貼文連結貼到「新增網址」中。',
+  ],
   'Preview and import Evernote notes (ENEX) or browser bookmarks (HTML).': [
     'Evernote 노트(ENEX)나 브라우저 북마크(HTML)를 미리 확인하고 가져올 수 있습니다.',
     '导入 Evernote 笔记（ENEX）或浏览器书签（HTML）前可先预览。',

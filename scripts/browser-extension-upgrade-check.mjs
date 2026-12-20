@@ -17,7 +17,7 @@ const readJSON = async (path) => JSON.parse(await readFile(path, 'utf8'));
 const key = keyFile && (await readJSON(keyFile)).key;
 const before = await readJSON(join(oldDir, 'manifest.json'));
 const after = await readJSON(join(newDir, 'manifest.json'));
-const versions = ['0.19.2', '0.19.4', '0.19.5', '0.19.6', '0.19.7'];
+const versions = ['0.19.2', '0.19.4', '0.19.5', '0.19.6', '0.19.7', '0.19.8'];
 assert.ok(
   versions.includes(before.version) && versions.indexOf(before.version) < versions.indexOf(after.version),
 );
@@ -126,7 +126,7 @@ async function checkSocial(page, setup = false) {
   await page.getByRole('button', { name: '設定とデータ管理', exact: true }).click();
   if (!setup && after.version !== '0.19.4') {
     await page.locator('.release-history > summary').click();
-    const tab = after.version === '0.19.7' ? 'data' : 'storage';
+    const tab = ['0.19.7', '0.19.8'].includes(after.version) ? 'data' : 'storage';
     await page.locator('.release-history > .release-details .release-' + tab).click();
     await page.locator('#settings-tab-' + tab + '[aria-selected=true]').waitFor();
   }
@@ -219,8 +219,11 @@ try {
       const tab = after.version === '0.19.5' ? 'social' : 'data';
       await notice.locator('.release-' + tab).waitFor();
       assert.ok((await notice.locator('h2').textContent()).includes(after.version));
-      if (tab === 'data') assert.match(await notice.textContent(), /HTML/);
-      if (after.version === '0.19.7') {
+      if (tab === 'data' && after.version !== '0.19.8') assert.match(await notice.textContent(), /HTML/);
+      if (after.version === '0.19.8') {
+        assert.match(await notice.textContent(), /Markdown/);
+        await notice.locator('.release-social').waitFor();
+      } else if (after.version === '0.19.7') {
         assert.match(await notice.textContent(), /ENEX.*HTML.*復元.*Xの「いいね」/s);
         await notice.locator('.release-social').waitFor();
       } else await notice.locator('.release-storage').waitFor();

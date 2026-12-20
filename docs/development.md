@@ -88,6 +88,7 @@ python3 scripts/make-demo-video.py
 | `node scripts/browser-extension-upgrade-check.mjs 旧版のフォルダー 新版のフォルダー 公開鍵入りmanifest.json` | ストアと同じIDの検証用コピーを一時プロファイル内で更新する。カード・検索・未送信の変更、期限切れの模擬接続、SNS設定と権限の維持、更新案内を検査する。公開鍵はテスト用コピーだけに加える |
 | `node scripts/browser-release-notice-check.mjs` | 5言語の更新案内、初回の非表示、320pxと1280px幅、別タブとの既読状態の共有、設定への移動を検査する |
 | `node scripts/browser-social-diagnostics-check.mjs` | 設定と連携中のタブの応答を確認する。実サイトには接続せず、架空のXタブを使う |
+| `npm run check:capture-warning` | 架空のXで投稿のリンクが欠けたときの警告と設定への反映を確認する。解除・キャンセルでの誤警告と、通常の保存確認に戻った後も調べる |
 | `node scripts/browser-immediate-save-check.mjs` | 即時保存の通知の自動終了、マウス操作中の一時停止、編集欄の選択と再起動後の動作を検査する |
 | `node scripts/browser-drive-pair-check.mjs` | `npm run build:web` の後、PC幅とスマホ幅の独立したブラウザ環境で、同じ模擬Driveを使ってカードが自動表示されるか確認する。手動同期や再読み込みをせずに待つ |
 | `node scripts/browser-drive-pair-check.mjs --concurrent` | 同じリンクの同時初回登録を再現する。画面上は1件でも模擬Drive上のカードJSONが重複すれば終了コード1を返す |
@@ -102,6 +103,7 @@ python3 scripts/make-demo-video.py
 | `npm run check:codex` | MCPのZIPをインストール済みのCodexで検索。準備と[共有範囲の確認](data-review.md)は[配布手順](release.md)を参照 |
 | `npm run build:mcp`、`npm run check:mcp` | MCPのZIPとnpmパッケージの中身、起動と通信を検査 |
 | `npm run check:phixiv` | AI連携でのpixiv閲覧用リンクの設定と共有プレビューを確認。外部サービスでの画像表示は別に確認する |
+| `npm run check:pixiv-cover` | Web版と拡張で架空のpixiv作品を表示し、phixivを使うかの選択、一覧の表示、旧カードの補完、読み込みに失敗した場合の動作を確認する |
 | `npm run check:notes` | URLなしメモの追加、編集、検索、タグ、ゴミ箱からの復元をWeb版と拡張で確認 |
 | `npm run check:mcp-write` | 共有用ファイル・受信箱を隔離し、MCPサーバーへの依頼から確認、反映、一括取消までを検査。`npm run check:mcp-write -- --auto` は自動反映も確認 |
 | `npm run verify` | 書式検査、自動テスト、ビルド、Web・拡張・MCPの検査をまとめて実行 |

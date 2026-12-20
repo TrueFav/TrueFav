@@ -2,16 +2,46 @@ import { pixivArtworkId, socialLink, type SocialAction } from '../../lib/social'
 import { buttonName, buttons, pressed } from '../../content/social-controls';
 import type { CaptureAdapter, SocialIntent } from '../capture';
 
-const bookmarkMarker = '[data-ga4-label="bookmark_button"],[data-click-label="bookmark"],.gtm-main-bookmark';
-const likeMarker = '[data-ga4-label="like_button"],[data-click-label="like"]';
+// 計測用の属性が変わっても、操作名そのものが同じなら使える。関連作品用の名前とは部分一致させない。
+function actionMarker(action: 'like' | 'bookmark') {
+  return ['data-ga4-label', 'data-click-label', 'data-testid', 'data-action']
+    .flatMap((attr) =>
+      [action, action + '_button', action + '-button'].map((value) => `[${attr}="${value}" i]`),
+    )
+    .join(',');
+}
+const bookmarkMarker = actionMarker('bookmark') + ',.gtm-main-bookmark';
+const likeMarker = actionMarker('like');
 const exclude =
-  '#comments,[data-comment-id],[data-ga4-label*="comment" i],[data-ga4-label*="recommend" i],[data-ga4-label*="thumbnail"],.gtm-illust-recommend-bookmark';
+  '#comments,[data-comment-id],.gtm-illust-recommend-bookmark,' +
+  ['data-ga4-label', 'data-click-label', 'data-testid', 'data-action']
+    .flatMap((attr) => ['comment', 'recommend', 'thumbnail'].map((value) => `[${attr}*="${value}" i]`))
+    .join(',');
 
 const bookmarkName =
   /^(?:ブックマーク(?:する|に追加|を追加|を解除|を削除|済み|を編集|しました)?|bookmark(?:ed)?|add to bookmarks|remove (?:bookmark|from bookmarks))$/i;
 const bookmarkedName =
   /^(?:ブックマーク(?:を解除|を削除|済み|を編集|しました)|remove (?:bookmark|from bookmarks)|bookmarked)$/i;
 const heartColor = /^(?:#ff4060|rgb\(255,\s*64,\s*96\))$/i;
+const likeName = /^(?:いいね(?:する|しました|済み|を解除|を取り消す)?|like|liked|unlike)$/i;
+
+// 再描画の途中で外枠とボタンが別の作品を指すときは、近い方を採用せず両方の一致を待つ。
+function matchesWork(target: Element, url: string) {
+  const selector = '[data-illust-id],[data-artwork-id],[data-novel-id]';
+  let owner = target.closest(selector);
+  while (owner) {
+    for (const attr of ['data-illust-id', 'data-artwork-id', 'data-novel-id']) {
+      const id = owner.getAttribute(attr);
+      if (
+        id !== null &&
+        (!/^[1-9]\d*$/.test(id) || !url.endsWith((attr === 'data-novel-id' ? '?id=' : '/') + id))
+      )
+        return false;
+    }
+    owner = owner.parentElement?.closest(selector) ?? null;
+  }
+  return true;
+}
 
 // 登録後のハートは作品ページではなく、ブックマーク編集画面にリンクする。
 // 関連作品のハートを拾わないように、リンク先の作品 ID まで確かめる。
@@ -62,10 +92,29 @@ function bookmarkActive(button: Element, named: boolean) {
   );
 }
 
+function likeActive(button: Element) {
+  const selected = pressed(button);
+  if (
+    selected === false ||
+    button.matches('[data-liked="false"],[data-state="off"],[data-state="unchecked"]')
+  )
+    return false;
+  const name = buttonName(button);
+  if (/^(?:いいねを(?:解除|取り消)しました|like removed|unliked)$/i.test(name)) return false;
+  return (
+    !!selected ||
+    /^(?:いいね(?:を解除|を取り消す|済み|しました)|liked|unlike)$/i.test(name) ||
+    button.matches(
+      ':disabled,[aria-disabled="true"],[data-liked="true"],[data-state="on"],[data-state="checked"]',
+    ) ||
+    redHeart(button)
+  );
+}
+
 function pixivTarget(target: Element): SocialIntent | undefined {
   const { origin, href } = target.ownerDocument.location;
   const url = socialLink(origin, href);
-  if (!url || target.closest(exclude)) return;
+  if (!url || target.closest(exclude) || !matchesWork(target, url)) return;
 
   // 作品詳細の下に並ぶ、同じ作者の別作品を誤って保存しないようにする。
   if (
@@ -83,8 +132,15 @@ function pixivTarget(target: Element): SocialIntent | undefined {
 
   const name = buttonName(button) || buttonName(target);
   const marker = (selector: string) => !!(button.closest(selector) || button.querySelector(selector));
-  const like = marker(likeMarker) || /^(?:いいね(?:しました|済み)?|like|liked)$/i.test(name);
-  const bookmark = !!editLink || marker(bookmarkMarker) || bookmarkName.test(name);
+  const like =
+    marker(likeMarker) ||
+    likeName.test(name) ||
+    (!name && button.matches('[data-liked="true"],[data-liked="false"]'));
+  const bookmark =
+    !!editLink ||
+    marker(bookmarkMarker) ||
+    bookmarkName.test(name) ||
+    (!name && button.matches('[data-bookmarked="true"],[data-bookmarked="false"]'));
   if (like && bookmark) return;
 
   let action: SocialAction;
@@ -100,32 +156,13 @@ function pixivTarget(target: Element): SocialIntent | undefined {
     action = 'bookmark';
   else return;
 
-  const owner = button.closest('[data-illust-id],[data-novel-id]');
-  if (
-    owner &&
-    !url.endsWith(
-      (owner.hasAttribute('data-novel-id') ? '?id=' : '/') +
-        (owner.getAttribute('data-illust-id') ?? owner.getAttribute('data-novel-id')),
-    )
-  )
-    return;
-
-  if (action === 'bookmark') {
-    return {
-      url,
-      action,
-      element: button,
-      followReplacement: true,
-      active: () => bookmarkActive(button, bookmark),
-    };
-  }
-
-  const active = () =>
-    pressed(button) ??
-    (/(?:解除|済み|しました|liked)/i.test(buttonName(button)) ||
-      button.matches(':disabled,[aria-disabled="true"],[data-liked="true"]') ||
-      redHeart(button));
-  return { url, action, element: button, active };
+  return {
+    url,
+    action,
+    element: button,
+    followReplacement: true,
+    active: () => (action === 'like' ? likeActive(button) : bookmarkActive(button, bookmark)),
+  };
 }
 
 export const pixiv: CaptureAdapter = { target: pixivTarget };

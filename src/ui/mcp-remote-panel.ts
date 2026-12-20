@@ -535,6 +535,8 @@ export function remoteControls(panel: HTMLElement, enabled: boolean) {
       'files',
     );
     const phixiv = option(phixivLabel(), 'phixiv');
+    // 接続前の選択欄のみ。既存の接続・共有ファイルの設定には触れない。
+    phixiv.checked = true;
     options.append(phixivHint(phixiv));
     const split = option(splitLabel(), 'split');
     const extra = el('div', 'inbox-options mcp-split-options');

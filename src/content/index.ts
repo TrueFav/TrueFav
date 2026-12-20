@@ -9,12 +9,14 @@ import type {
   CaptureSettings,
   Reviewable,
 } from '../lib/types';
-import { actionSettingsKey, xProbeKey } from '../lib/social';
+import { actionSettingsKey, networkForOrigin, xProbeKey } from '../lib/social';
 import { isManualOnlyUrl } from '../lib/domain-tags';
 import type { AuthorChoice } from '../lib/author-history';
 import { postAdapters } from '../integrations/capture';
 import { startSocialCapture } from './social';
 import { CapturePopover } from './popover';
+import { captureHealth } from './capture-health';
+import { showCaptureWarning } from './capture-warning';
 
 async function request<T>(message: ExtensionRequest): Promise<T> {
   const result = (await webext().runtime.sendMessage(message)) as ExtensionResponse<T> | undefined;
@@ -80,9 +82,22 @@ async function main() {
     confirm: (draft, changes) => request<void>({ type: 'CONFIRM_CAPTURE', draft, changes }),
   });
 
+  const site = onX ? 'x' : networkForOrigin(location.origin, settings.network);
+  const health =
+    site && !api.extension?.inIncognitoContext
+      ? captureHealth(
+          document,
+          site,
+          (action) =>
+            !!webext()?.runtime?.id && (!onX || settings.captureEnabled) && settings.actions.includes(action),
+          () => showCaptureWarning(document),
+        )
+      : undefined;
+
   // X は投稿の内容を、ほかのサイトは投稿の URL と操作の種類を拡張機能に渡す。
   const stop = onX
     ? postAdapters.x?.(document, {
+        health,
         settings: () => (webext()?.runtime?.id ? settings : { ...settings, captureEnabled: false }),
         save: (post) => request<Reviewable<Post>>({ type: 'CAPTURE', post }),
         saved: (post, anchor, prompt) => popover.showCapture(post, anchor, prompt),
@@ -91,6 +106,7 @@ async function main() {
     : startSocialCapture(
         document,
         {
+          health,
           // 更新前から開いているタブで、新旧の監視が同じクリックに反応するのを防ぐ。
           enabled: (action) => !!webext()?.runtime?.id && settings.actions.includes(action),
           save: (url, action, postedAt) =>
@@ -131,6 +147,7 @@ async function main() {
     void request<CaptureSettings>({ type: 'GET_SETTINGS' })
       .then((value) => {
         settings = value;
+        health?.refresh();
         if ((onX && !settings.captureEnabled) || !settings.actions.length) popover.close();
       })
       .catch(() => {});
@@ -142,16 +159,18 @@ async function main() {
     respond: (result: unknown) => void,
   ) => {
     if (!onX && message?.type === 'STOP_SOCIAL') cleanup();
-    // 連携設定からの診断には、実行中の操作設定だけを返す。ページや投稿の内容は読まない。
+    // 診断には実行中の設定と自動保存の警告の有無だけを返す。ページや投稿の内容は読まない。
     if (message?.type === 'CHECK_SOCIAL_CONNECTION' && api.runtime?.id && sender.id === api.runtime.id)
       respond({
         network: onX ? 'x' : settings.network,
         actions: onX && !settings.captureEnabled ? [] : settings.actions,
+        ...(health?.refresh() ? { captureWarning: true } : {}),
       });
   };
 
   const cleanup = () => {
     stop();
+    health?.stop();
     popover.close();
     window.removeEventListener('pagehide', cleanup);
     delete active.truefavStop;

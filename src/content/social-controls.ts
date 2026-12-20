@@ -8,14 +8,52 @@ export function pressed(e: Element): boolean | undefined {
   if (e.matches('tp-yt-paper-checkbox')) return e.hasAttribute('checked');
 }
 
+// 動画のボタンでは選択状態がアイコンに移る場合もある。矛盾や中間状態は未選択と区別する。
+// undefined は状態表示なし、null は表示の競合なのでラベルによる補完も行わない。
+export function videoSelection(nodes: Element[], action: 'like' | 'bookmark'): boolean | undefined | null {
+  let state: boolean | undefined;
+  for (const node of nodes) {
+    for (const attr of [
+      'aria-pressed',
+      'aria-checked',
+      action === 'like' ? 'data-liked' : 'data-bookmarked',
+      'data-state',
+    ]) {
+      const raw = node.getAttribute(attr);
+      if (raw === null) continue;
+      if (attr === 'data-state' && !['on', 'off', 'checked', 'unchecked'].includes(raw)) continue;
+      if (attr !== 'data-state' && raw !== 'true' && raw !== 'false') return null;
+      const active = raw === 'true' || raw === 'on' || raw === 'checked';
+      if (state !== undefined && state !== active) return null;
+      state = active;
+    }
+  }
+  return state;
+}
+
 export const buttons = 'button,[role="button"],[role="menuitem"],[role="menuitemcheckbox"]';
 export const blocked = 'nav,aside,[aria-disabled="true"],[disabled],[data-comment-id]';
+
+// ラベルがアイコンや件数と別の要素になっていても、ボタン内で完結する参照だけを使う。
+export function innerLabel(el: Element) {
+  const ids = el.getAttribute('aria-labelledby')?.trim();
+  if (!ids) return;
+  const parts = Array.from(el.querySelectorAll('[id]'));
+  const labels: string[] = [];
+  for (const id of ids.split(/\s+/)) {
+    const matches = parts.filter((part) => part.id === id);
+    if (matches.length !== 1) return;
+    labels.push(matches[0].textContent?.trim() ?? '');
+  }
+  return labels.join(' ').trim();
+}
 
 // ボタン名に含まれる件数や記号を除き、件数が変わっても同じ操作と判定できるようにする。
 export function buttonName(el: Element) {
   const icon = el.querySelector('svg');
   return (
     el.getAttribute('aria-label') ||
+    innerLabel(el) ||
     el.getAttribute('title') ||
     el.getAttribute('data-tooltip') ||
     icon?.getAttribute('aria-label') ||

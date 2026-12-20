@@ -32,6 +32,17 @@ export const translations: Readonly<Record<string, readonly [string, string, str
   ...releaseTranslations,
   ...socialStartTranslations,
   ...socialDiagnosticsTranslations,
+  'Couldn’t confirm the automatic save': [
+    '자동 저장 여부를 확인할 수 없습니다',
+    '无法确认是否已自动保存',
+    '無法確認是否已自動儲存',
+  ],
+  'The site’s layout may have changed. Check your TrueFav list. If the post is missing, paste its link in Add URL.':
+    [
+      '사이트 화면이 바뀌어 저장되지 않았을 수 있습니다. TrueFav 목록을 확인하고 게시물이 없으면 ‘URL 추가’에 게시물 링크를 붙여넣으세요.',
+      '网站布局可能已更改，导致帖子未能保存。请查看 TrueFav 列表。如果找不到帖子，请在「添加网址」中粘贴帖子链接。',
+      '網站版面可能已變更，導致貼文未能儲存。請查看 TrueFav 清單。如果找不到貼文，請在「新增網址」中貼上貼文連結。',
+    ],
   ...storageSizeTranslations,
   ...welcomeTranslations,
   'Get Save to TrueFav': ['‘TrueFav에 저장’ 추가', '添加“保存到 TrueFav”', '加入「儲存到 TrueFav」'],
@@ -2106,10 +2117,10 @@ export const translations: Readonly<Record<string, readonly [string, string, str
     '保存当前帖子的正文、作者及图片网址。',
     '儲存目前貼文的正文、作者及圖片網址。',
   ],
-  'Save the title, creator and tags. Previews load directly from pixiv.': [
-    '작품 제목, 작가, 태그를 저장합니다. 미리보기 이미지는 pixiv에서 직접 불러옵니다.',
-    '保存作品标题、作者和标签。缩略图直接从 pixiv 加载。',
-    '儲存作品標題、作者和標籤。縮圖直接從 pixiv 載入。',
+  'Save the title, creator and tags. You can use phixiv for covers in General settings.': [
+    '작품 제목, 작가, 태그를 저장합니다. 일반 설정에서 표지에 phixiv를 사용할 수 있습니다.',
+    '保存作品标题、作者和标签。可在常规设置中选择通过 phixiv 显示封面。',
+    '儲存作品標題、作者和標籤。可在常規設定中選擇透過 phixiv 顯示封面。',
   ],
   'Set this channel as the video creator': [
     '이 채널을 동영상 게시자로 등록',

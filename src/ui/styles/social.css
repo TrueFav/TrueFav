@@ -199,6 +199,16 @@
 .social-site-status:is([data-status='ready'], [data-status='xResponded']) {
   color: #376756;
 }
+.social-site-status[data-status='captureWarning'] {
+  padding: 9px 12px;
+  border-radius: 7px;
+  border: 1px solid #e6baa5;
+  background: #fff3ed;
+  color: #813f29;
+  font-size: 13px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
 
 .social-policy {
   background: #fbf4e6;

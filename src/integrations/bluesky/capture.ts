@@ -1,24 +1,35 @@
-import { socialLink, socialOrigins, type SocialAction } from '../../lib/social';
+import { blocked, label } from '../../content/social-controls';
+import { socialLink, socialOrigins } from '../../lib/social';
 import type { CaptureAdapter, SocialIntent } from '../capture';
 
-const blueskyItem = '[data-testid^="feedItem-by-"],[data-testid^="postThreadItem-by-"]';
-const blueskyContent = '[data-testid="contentHider-post"],[data-testid="postText"],[data-testid="quotePost"]';
+const namedItem = '[data-testid^="feedItem-by-"],[data-testid^="postThreadItem-by-"]';
+const blueskyItem = namedItem + ',article,[role="article"]';
+const quote = '[data-testid="quotePost"],[data-testid="quoted-post"],blockquote';
+const blueskyContent = quote + ',[data-testid="contentHider-post"],[data-testid="postText"]';
 
 function blueskyUrl(item: Element) {
   const doc = item.ownerDocument;
   const id = item.getAttribute('data-testid') ?? '';
-  const handle = id.replace(/^(feedItem|postThreadItem)-by-/, '').toLowerCase();
+  const handle = item.matches(namedItem)
+    ? id.replace(/^(feedItem|postThreadItem)-by-/, '').toLowerCase()
+    : undefined;
 
   // 展開された投稿だけは自身へのリンクがない。返信やフィードにページURLを代用しない。
   const expanded = id.startsWith('postThreadItem-by-') && !item.matches('[role="link"],a[href]');
   const page = expanded ? socialLink(socialOrigins.bluesky, doc.location.href) : undefined;
-  const anchors = item.matches('a[href]')
-    ? [item]
-    : item.querySelectorAll('a[href*="/post/"]:is([aria-label],[title])');
+  const anchors = item.matches('a[href]') ? [item] : item.querySelectorAll('a[href*="/post/"]');
 
   let url: string | undefined;
   for (const anchor of anchors) {
     if (anchor.closest(blueskyItem) !== item || anchor.closest(blueskyContent)) continue;
+    // 投稿者を示す属性が消えた場合、日時または固定リンクの明示がないリンクは使わない。
+    if (
+      anchor !== item &&
+      !anchor.matches('a[rel~="bookmark"]') &&
+      !anchor.querySelector('time') &&
+      !(handle && anchor.matches('[aria-label],[title]'))
+    )
+      continue;
     const href = anchor.getAttribute('href')?.trim();
     if (!href) return;
     let link: URL;
@@ -36,48 +47,65 @@ function blueskyUrl(item: Element) {
       if (socialLink(socialOrigins.bluesky, link.href) !== page) return;
       candidate = page;
     }
-    if (!candidate || (url && url !== candidate)) return;
+    if (!candidate || (url && url !== candidate) || (page && page !== candidate)) return;
     url = candidate;
   }
 
   url ??= page;
   const actor = url?.split('/')[4];
-  if (actor === handle || actor?.startsWith('did:')) return url;
+  if (handle === undefined || actor === handle || actor?.startsWith('did:')) return url;
 }
 
-function blueskyState(button: Element, action: SocialAction) {
+function blueskyControl(button: Element): { action: 'like' | 'bookmark'; active: boolean } | undefined {
+  const id = button.getAttribute('data-testid');
+  const action = id === 'likeBtn' ? 'like' : id === 'postBookmarkBtn' ? 'bookmark' : undefined;
   // Bluesky では指を置いただけで aria-pressed が変わる。
-  // 実際の状態に合わせて変わる操作ラベルを優先する。
-  const name = (button.getAttribute('aria-label') || button.getAttribute('title') || '').trim();
-  if (action === 'like') {
-    if (/^(?:unlike\b|いいね(?:を外す|を取り消す|を解除|済み))/i.test(name)) return true;
-    if (/^(?:like\b|いいね(?:する|[（(]|$))/i.test(name)) return false;
-  } else {
-    if (/^(?:remove from saved posts|保存済(?:み)?投稿から削除|保存を解除)/i.test(name)) return true;
-    if (/^(?:add to saved posts|保存済(?:み)?投稿[へに]追加|保存する)/i.test(name)) return false;
+  // テスト用の属性が変わっても、件数を除いた操作名で判定する。別の操作を示す属性とは併用しない。
+  const name = label(button).replace(/\s*[（(][\d,.]+[万kKmM]?(?:件のいいね|\s+likes?)?[）)]$/i, '');
+  const like = /^(?:(?:un)?like\b(?: this post)?|いいね(?:する|[（(]|を外す|を取り消す|を解除|済み|$))/i.exec(
+    name,
+  );
+  if (like && (action || like[0] === name)) {
+    if (action === 'bookmark') return;
+    return { action: 'like' as const, active: /^(?:unlike|いいね(?:を|済み))/i.test(name) };
+  }
+  const save =
+    /^(?:(?:add to|remove from) saved posts|保存済み?投稿(?:から削除|[へに]追加)|保存する|保存を解除)/i.exec(
+      name,
+    );
+  if (save && (action || save[0] === name)) {
+    if (action === 'like') return;
+    return {
+      action: 'bookmark' as const,
+      active: /^(?:remove from|保存済み?投稿から削除|保存を解除)/i.test(name),
+    };
   }
 
   const checked = button.getAttribute('aria-checked');
-  if (checked === 'true' || checked === 'false') return checked === 'true';
+  if (action && (checked === 'true' || checked === 'false')) return { action, active: checked === 'true' };
 }
 
 function blueskyTarget(target: Element): SocialIntent | undefined {
-  const button = target.closest('[data-testid="likeBtn"],[data-testid="postBookmarkBtn"]');
-  if (!button) return;
-  const owner = () => !button.closest('[data-testid="quotePost"]') && button.closest(blueskyItem);
+  const button = target.closest(
+    '[data-testid="likeBtn"],[data-testid="postBookmarkBtn"],button,[role="button"]',
+  );
+  if (!button || button.closest(blocked)) return;
+  const action = blueskyControl(button)?.action;
+  if (!action) return;
+  const owner = () => !button.closest(quote + ',[data-testid="postText"]') && button.closest(blueskyItem);
   const item = owner();
   if (!item) return;
 
-  const action = button.getAttribute('data-testid') === 'likeBtn' ? 'like' : 'bookmark';
   const url = blueskyUrl(item);
-  if (!url || blueskyState(button, action) === undefined) return;
+  if (!url) return;
 
   return {
     url,
     action,
     element: button,
-    active: () => blueskyState(button, action) === true,
-    current: () => owner() === item && blueskyUrl(item) === url,
+    followReplacement: true,
+    active: () => blueskyControl(button)?.active === true,
+    current: () => owner() === item && blueskyControl(button)?.action === action && blueskyUrl(item) === url,
   };
 }
 

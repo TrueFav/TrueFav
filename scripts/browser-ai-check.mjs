@@ -89,7 +89,10 @@ try {
       await box.locator('#remote-code').fill('a'.repeat(43));
       await box.locator('#remote-next').click();
       await box.locator('#remote-usage').filter({ hasText: 'KiB' }).waitFor();
-      assert.equal(await box.locator('input[type=checkbox]:checked').count(), 0);
+      assert.equal(await box.locator('input[type=checkbox]:checked').count(), 1);
+      // この試験の旧サーバーは閲覧用リンクに対応しない。
+      assert.ok(await box.locator('#remote-phixiv').isChecked());
+      await box.locator('#remote-phixiv').uncheck();
       await box.locator('#remote-memos').check();
       await box.locator('#remote-allow-note').check();
       await box.locator('#remote-days').selectOption('90');

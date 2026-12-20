@@ -4,6 +4,7 @@ import type { Bookmark, Reviewable } from '../lib/types';
 import { captureAdapters, type SocialIntent } from '../integrations/capture';
 import { pressed, successNotice } from './social-controls';
 import { cardPublication } from './publication';
+import type { CaptureHealth } from './capture-health';
 
 // サイト側の構造が変わって判定できない場合は、その操作を見送る。
 // 保存エラーはここに含めず、従来どおり利用者が再試行できるようにする。
@@ -29,6 +30,7 @@ export function socialTarget(
 }
 
 interface SocialHooks {
+  health?: CaptureHealth;
   enabled?(action: SocialAction): boolean;
   save(url: string, action: SocialAction, postedAt?: string): Promise<Reviewable<Bookmark>>;
   saved(page: Reviewable<Bookmark>, anchor: Element): void;
@@ -47,7 +49,7 @@ export function startSocialCapture(document: Document, hooks: SocialHooks, hint?
   const { inMenu } = adapter;
 
   const pendingNotices = new Map<SocialAction, MutationObserver>();
-  const pending = new Map<Element, () => void>();
+  const pending = new Set<{ matches(next: SocialIntent): boolean; cancel(): void }>();
   let stopped = false;
   let menu: { url: string; until: number } | undefined;
   const enabled = (action: SocialAction) => !stopped && (hooks.enabled?.(action) ?? true);
@@ -72,7 +74,10 @@ export function startSocialCapture(document: Document, hooks: SocialHooks, hint?
   const stopBookmarks = detect(() =>
     adapter.watchBookmarks?.(
       document,
-      (url, element) => saveSelection(url, 'bookmark', element),
+      (url, element) => {
+        hooks.health?.handled(element, 'bookmark');
+        saveSelection(url, 'bookmark', element);
+      },
       () => enabled('bookmark'),
     ),
   );
@@ -84,6 +89,7 @@ export function startSocialCapture(document: Document, hooks: SocialHooks, hint?
     const elementClicked = event.target;
     const target = socialTarget(elementClicked, menu && now < menu.until ? menu.url : undefined, network);
     if (!target) {
+      if (!menu || now >= menu.until) hooks.health?.watch(elementClicked);
       if (menu && !detect(() => inMenu?.(elementClicked))) menu = undefined;
       return;
     }
@@ -97,24 +103,40 @@ export function startSocialCapture(document: Document, hooks: SocialHooks, hint?
     if (action === 'like') menu = undefined;
 
     // 描き直されたボタンで解除したときも、直前の保存待ちを取り消す。
-    const parent = target.followReplacement ? element.parentElement : null;
-    pending.get(parent ?? element)?.();
+    for (const operation of pending) if (operation.matches(target)) operation.cancel();
     if (!enabled(action)) return;
+    if (element.closest('[hidden],[aria-hidden="true"],[inert]')) return;
 
     // 標準のチェックボックスだけは click を受け取る前に状態が切り替わる。
     const isNativeCheckbox = element.matches('input[type="checkbox"]');
+    // メニューを開くだけの操作や、保存先の選択に時間がかかる場合は診断しない。
+    if (!target.watchRoot && (!target.notice || action === 'like') && !isNativeCheckbox)
+      hooks.health?.watch(element, action);
     const selected = detect(active);
     if (selected === undefined || (isNativeCheckbox ? !selected : selected)) return;
-
-    watchSelection(target, parent);
+    watchSelection(target, target.followReplacement ? element.parentElement : null);
   }
 
   function watchSelection(target: SocialIntent, parent: Element | null) {
     const { url, action, element } = target;
 
-    // ボタンが置き換わったら、元の位置にある同じ作品・操作だけを引き継ぐ。
+    // 同じ親の「いいね」と「保存」は独立。取り消すのは元のボタンか、置換後の同じ操作だけ。
     const before = element.previousElementSibling;
     const after = element.nextElementSibling;
+    function matches(next: SocialIntent) {
+      return (
+        next.element === element ||
+        (!!parent &&
+          !element.isConnected &&
+          next.element.parentElement === parent &&
+          next.action === action &&
+          next.url === url &&
+          next.element.previousElementSibling === before &&
+          next.element.nextElementSibling === after)
+      );
+    }
+
+    // null はボタンが消え、両隣だけが残っている一時的な空き。位置や投稿が変われば追跡しない。
     function currentControl() {
       if (!parent) return target;
       if (!parent.isConnected) return;
@@ -123,14 +145,24 @@ export function startSocialCapture(document: Document, hooks: SocialHooks, hint?
         if (element.parentElement !== parent) return;
       } else {
         if (before && before.parentElement !== parent) return;
+        if (after && after.parentElement !== parent) return;
         button = before ? before.nextElementSibling : parent.firstElementChild;
+        if (button === after) return null;
         if (!button || button.nextElementSibling !== after) return;
       }
 
       // 同じボタンが別の作品に再利用された場合も除く。
+      if (button.closest('[hidden],[aria-hidden="true"],[inert]')) return;
       const replacement = socialTarget(button, undefined, network);
-      if (replacement?.element === button && replacement.action === action && replacement.url === url)
-        return replacement;
+      if (
+        replacement?.element === button &&
+        replacement.action === action &&
+        replacement.url === url &&
+        !replacement.menu &&
+        replacement.followReplacement &&
+        !!target.current === !!replacement.current
+      )
+        return button === element && target.current ? target : replacement;
     }
 
     // 成功通知を根拠にできるのは直近の操作だけ。各ボタンの状態は別々に監視する。
@@ -138,6 +170,7 @@ export function startSocialCapture(document: Document, hooks: SocialHooks, hint?
     let confirmed = false;
     let cancelled = false;
     let timer: number | undefined;
+    let gapTimer: number | undefined;
 
     const cancel = () => {
       cancelled = true;
@@ -147,34 +180,53 @@ export function startSocialCapture(document: Document, hooks: SocialHooks, hint?
       if (pendingNotices.get(action) === noticeObserver) pendingNotices.delete(action);
       win.clearTimeout(timeout);
       win.clearTimeout(timer);
-      pending.delete(parent ?? element);
+      win.clearTimeout(gapTimer);
+      pending.delete(operation);
     };
 
-    const samePage =
-      target.current ?? (() => socialLink(win.location.origin, win.location.href, network) === url);
+    // 再描画後の current は新しいボタンに紐づく。古いボタンでは投稿を再確認できない。
+    function verifiedControl() {
+      const control = currentControl();
+      if (!control) return control;
+      const same = control.current
+        ? control.current()
+        : socialLink(win.location.origin, win.location.href, network) === url;
+      return same ? control : undefined;
+    }
 
     const saveIfStable = () => {
       cancel();
-      if (!enabled(action) || !detect(samePage)) return;
-      const control = detect(currentControl);
+      if (!enabled(action)) return;
+      const control = detect(verifiedControl);
       if (!control || (!confirmed && !detect(control.active))) return;
 
       // 選択後にメニューが閉じることがある。選択状態を再確認できた項目は残す。
       const anchor = control.element;
       const menuItem = action !== 'like' && (target.watchRoot || pressed(anchor) !== undefined);
       if (!confirmed && !anchor.isConnected && !menuItem) return;
+      hooks.health?.handled(element, action);
       saveSelection(url, action, anchor);
     };
 
     const check = () => {
       // 同じ操作の取り消し後でも、すでに予約したマイクロタスクは実行される。
       if (cancelled) return;
-      if (!enabled(action) || !detect(samePage)) {
+      if (!enabled(action)) {
         cancel();
         return;
       }
 
-      const selected = confirmed || detect(() => currentControl()?.active());
+      const control = detect(verifiedControl);
+      if (control === null) {
+        // 2回に分けて描き直す画面だけ短く待ち、新しいボタンで確定時間を測り直す。
+        win.clearTimeout(timer);
+        timer = undefined;
+        gapTimer ??= win.setTimeout(cancel, 400);
+        return;
+      }
+      win.clearTimeout(gapTimer);
+      gapTimer = undefined;
+      const selected = control && (confirmed || detect(control.active));
       if (selected === undefined) {
         cancel();
         return;
@@ -212,18 +264,39 @@ export function startSocialCapture(document: Document, hooks: SocialHooks, hint?
     }
 
     const timeout = win.setTimeout(cancel, target.wait ?? 8000);
-    pending.set(parent ?? element, cancel);
+    const operation = { matches, cancel };
+    pending.add(operation);
     // 色の切り替えにアニメーションがあると、属性変更の直後はまだ元の色。
     parent?.addEventListener('transitionend', check);
     observer.observe(target.watchRoot ?? parent ?? element, {
       attributes: true,
       childList: true,
       subtree: true,
-      characterData: !!target.notice || !!parent,
+      characterData: true,
       attributeFilter: [
         'class',
-        ...(parent ? ['style', 'color', 'hidden', 'data-illust-id', 'data-novel-id'] : []),
+        ...(parent ? ['style', 'color'] : []),
+        'hidden',
+        'aria-hidden',
+        'inert',
+        'href',
+        'role',
+        'data-testid',
+        'data-e2e',
+        'data-action',
+        'data-ga4-label',
+        'data-click-label',
+        'data-anchor',
+        'data-href',
+        'data-illust-id',
+        'data-artwork-id',
+        'data-novel-id',
+        'data-video-id',
+        'video-id',
+        'is-active',
+        'active',
         'aria-label',
+        'aria-labelledby',
         'aria-pressed',
         'aria-checked',
         'aria-selected',
@@ -252,6 +325,6 @@ export function startSocialCapture(document: Document, hooks: SocialHooks, hint?
     stopped = true;
     if (stopBookmarks) detect(stopBookmarks);
     document.removeEventListener('click', click, true);
-    for (const cancel of pending.values()) cancel();
+    for (const operation of pending) operation.cancel();
   };
 }

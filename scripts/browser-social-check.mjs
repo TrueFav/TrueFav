@@ -235,7 +235,8 @@ try {
       body: `<!doctype html><meta charset="utf-8">
     <title>(3) 木の棚 - YouTube</title>
     <ytd-watch-metadata>
-    <like-button-view-model><button aria-pressed="false" onclick="this.ariaPressed=this.ariaPressed==='false'?'true':'false'">高評価</button></like-button-view-model>
+    <like-button-view-model><button aria-pressed="false"
+      onclick="const parent=this.parentElement;this.remove();setTimeout(()=>{this.ariaPressed='true';parent.append(this.cloneNode(true))},40)">高評価</button></like-button-view-model>
     <button aria-label="再生リストに保存" onclick="document.querySelector('[role=group]').hidden=false">保存</button>
     </ytd-watch-metadata>
     <div role="group" aria-label="動画の保存先..." hidden>

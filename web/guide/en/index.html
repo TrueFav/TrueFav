@@ -94,6 +94,7 @@
             <li><a href="#cloud-mcp">Cloud AI</a></li>
             <li><a href="#mcp">Local AI</a></li>
             <li><a href="#sync">Sync devices</a></li>
+            <li><a href="#migration">Import from other apps</a></li>
             <li><a href="#backup">Backups</a></li>
           </ol>
         </nav>
@@ -358,11 +359,6 @@
               Opening the library does not request additional access. Upgrades keep your existing settings.
             </p>
             <p>
-              If saving fails, open <strong>Social sites</strong> in the extension settings, check site
-              access, reload the affected tabs and select <strong>Check status again</strong>. Some browsers
-              cannot verify X tabs.
-            </p>
-            <p>
               Choose from X, pixiv, YouTube, Bluesky, misskey.io, TikTok, Niconico Video, Niconico Seiga and
               mastodon.social. Select <strong>Apply selection</strong> to let Chrome ask for any additional
               access needed for those sites only. <strong>Not now</strong> keeps the defaults.
@@ -382,6 +378,56 @@
               add tags and notes first. Removing a like on the original site leaves your TrueFav card in
               place.
             </p>
+            <details id="pixiv-covers">
+              <summary>How can I see the full pixiv image in my library?</summary>
+              <p>
+                In 0.19.8 or later, choose <strong>Use phixiv</strong> when an eligible cover first appears.
+                You can also turn on
+                <strong>Settings &amp; data → General → Show pixiv covers via phixiv</strong>. Your choice
+                applies to past and future saves in this browser.
+              </p>
+              <p>
+                <strong>In the Chrome extension,</strong> turning this on requests additional access only to
+                <code>www.phixiv.net</code>. When you view an older card with no known image location, the
+                extension asks phixiv directly using the artwork ID. It uses only the path to the first image
+                from the response.
+              </p>
+              <p>
+                <strong>The web app</strong> uses phixiv only when it already knows the image location. Both
+                versions try to show the full first image for automatic covers and fall back to the usual
+                preview if needed. Original links, manually chosen covers and hidden covers stay unchanged.
+              </p>
+              <p>
+                The third-party service phixiv receives the artwork ID and your IP address during a lookup,
+                plus the image path when loading the cover. These requests go directly to phixiv without
+                passing through TrueFav servers. You can turn this option off in General at any time.
+                <a href="#cloud-mcp">Viewing links for AI</a> have a separate setting.
+              </p>
+            </details>
+            <h3 id="capture-warning">“Couldn’t confirm the automatic save”</h3>
+            <p>
+              In TrueFav for Chrome 0.19.8 or later, this warning can appear if a site shows your like or
+              bookmark but TrueFav never starts saving.
+              <strong
+                >Check the extension library. If the post is missing, paste its link into Add URL.</strong
+              >
+              You can keep your like in place.
+            </p>
+            <details>
+              <summary>What if I closed the warning or nothing happened?</summary>
+              <p>
+                Keep the original tab open. <strong>Before reloading</strong>, go to
+                <strong>Settings &amp; data → Social sites → Check status again</strong>. The warning stays
+                available for up to 10 minutes. It clears when TrueFav detects the same action successfully in
+                that tab, you turn off the integration or you reload the page. A missed post still needs to be
+                saved manually.
+              </p>
+              <p>
+                If the site changes its buttons or the extension is inactive, you may see no warning. Check
+                the site, selected actions and access permissions, then reload the tab. Some browsers cannot
+                verify X tabs. Diagnostics never record posts or URLs or send them to the developer.
+              </p>
+            </details>
           </section>
           <section id="files">
             <h2>Keep a file link</h2>
@@ -564,19 +610,32 @@
             <details>
               <summary>Can AI see the whole pixiv artwork?</summary>
               <p>
-                Turn on “Give AI links to view pixiv artwork” when you choose what to share in the cloud or
-                set up automatic updates on your PC. Only shared artwork gets a phixiv link alongside the
-                original URL. To change this setting, disconnect cloud sharing or stop local updates, then set
-                up sharing again.
+                In 0.19.8 or later, “Give AI links to view pixiv artwork” is selected when you first set up
+                cloud sharing or automatic updates on your PC. To leave out these links, uncheck the box
+                before you start sharing.
+              </p>
+              <p>
+                Your existing connections and sharing choices stay the same. While connected to the cloud,
+                look for <strong>“Viewing links for pixiv are on.”</strong> under AI integration.
+              </p>
+              <p>
+                Your saved cards, library and regular sync still use the original pixiv URL. Only when AI
+                finds a shared artwork in an MCP search or requests its details does it receive a phixiv
+                viewing link (<code>phixivUrl</code>) alongside the original URL.
               </p>
               <p>
                 Try asking “Look at this artwork and tell me how much of the image you can see.” Some AI apps
                 may be redirected to pixiv or see only a title or a cropped preview.
               </p>
               <p>
-                This option is off by default. When AI opens the link, phixiv, a third-party service, receives
-                the artwork ID. To share an image directly, use local MCP on your PC with an attachment you
-                have permission to share. Cloud AI sharing excludes attachments.
+                When AI opens the viewing link, the third-party service phixiv receives the artwork ID.
+                TrueFav does not fetch the image from this link. To share an image directly, use local MCP on
+                your PC with an attachment you have permission to share. Cloud AI sharing excludes
+                attachments.
+              </p>
+              <p>
+                To change this setting, disconnect and reconnect cloud sharing, or stop automatic updates on
+                your PC and set them up again.
               </p>
             </details>
             <details id="split" open>
@@ -639,6 +698,78 @@
               even when excluded from AI sharing. Connecting an AI assistant requires separate permission.
             </p>
           </section>
+          <section id="migration">
+            <h2>Import from other apps</h2>
+            <p>
+              In the library you want to use, open <strong>Settings &amp; data → Backups &amp; data</strong>.
+              In 0.19.8 or later, you can try a small selection first, such as just your travel bookmarks.
+            </p>
+            <aside>
+              <strong>Check sync and AI sharing before importing.</strong> If you share all cards with AI, new
+              bookmarks are included. Imported notes are included if you also allow note sharing. If you share
+              by tag, check whether any tags you bring over match your sharing settings.
+            </aside>
+            <h3>Browser bookmarks and Evernote notes</h3>
+            <ol class="steps">
+              <li>
+                Export your browser bookmarks as HTML or your Evernote notes as ENEX. Select
+                <strong>Choose file to import</strong>. TrueFav 0.19.7 or later recognizes both formats
+                automatically.
+              </li>
+              <li>
+                <strong>For bookmarks, select folders.</strong> You can select Travel and Travel › Kyoto
+                separately, as well as bookmarks outside any folder.
+                <strong>For Evernote, select tags.</strong> A note with any of the selected tags qualifies.
+                You can also include untagged notes.
+              </li>
+              <li>
+                Choose whether to add folder names and tags to <strong>My tags</strong>. This choice leaves
+                your selection intact. If you include tags, other tags on the selected notes come over too.
+              </li>
+            </ol>
+            <details>
+              <summary>What transfers and how much you can import</summary>
+              <p>
+                TrueFav imports HTTP and HTTPS bookmarks. It keeps the first selected entry for each URL. If
+                you include tags, it combines tags from selected duplicates and makes each folder name a
+                separate tag.
+              </p>
+              <p>
+                Evernote notes become plain text notes. TrueFav keeps the title and creation and modification
+                dates when available and appends the source URL. Keep your original file for attachments and
+                encrypted sections, which TrueFav skips.
+              </p>
+              <p>
+                Both formats allow up to 50,000 items and 25 million characters per import, excluding ENEX
+                attachments. The preview counts skipped items with titles over 2,048 characters or notes over
+                100,000.
+              </p>
+            </details>
+            <h3>Markdown files from Obsidian and other apps</h3>
+            <p>
+              Select <strong>Import Markdown</strong> and choose the <code>.md</code> or
+              <code>.markdown</code> files you want from your vault. You can select several at once and narrow
+              the list by file. Extract ZIP archives first.
+            </p>
+            <p>
+              For example, <code>Kyoto cafés.md</code> becomes a note titled “Kyoto cafés”. The note keeps the
+              original text, including properties at the top, tags and <code>[[internal links]]</code>.
+              TrueFav leaves tags as text, skips attachments and images, and does not fetch linked content.
+              Choose up to 1,000 UTF-8 files totaling 50 MB per import, with up to 100,000 characters per
+              note.
+            </p>
+            <p>
+              Importing the same title and text again adds no duplicates. Changing either creates a new note
+              when you import again.
+            </p>
+            <h3>Review your selection</h3>
+            <p>
+              To start small, choose <strong>Clear selection</strong> and check just the items you want.
+              Searching preserves your selection, even for hidden items. <strong>Select all</strong> restores
+              the full selection. Check the <strong>number of new cards and the examples</strong> before you
+              import. Existing cards stay unchanged and deleted cards stay deleted.
+            </p>
+          </section>
           <section id="backup">
             <h2>Back up and restore</h2>
             <p>
@@ -666,32 +797,7 @@
               diagnostic summary before copying. Never include private links, codes, backups or screenshots of
               personal cards in a public issue.
             </p>
-            <h3>Import browser bookmarks or Evernote notes</h3>
-            <p>
-              In 0.19.7 or later, go to <strong>Backups &amp; data → Choose file to import</strong>. TrueFav
-              recognizes a bookmarks HTML file exported by your browser or an ENEX file from Evernote. Review
-              the counts and sample cards, then choose whether to include tags.
-              <strong>Your current sync and AI sharing settings apply.</strong> Check whether imported tags
-              match tags you share with AI.
-            </p>
-            <details>
-              <summary>What transfers and how much you can import</summary>
-              <p>
-                For bookmarks from Chrome, Edge, Firefox, Safari and similar browsers, TrueFav imports HTTP
-                and HTTPS links. It keeps the first entry for each URL in the file. If you include tags, it
-                combines tags from duplicate entries and makes each folder name a separate tag.
-              </p>
-              <p>
-                Evernote notes become plain text notes. TrueFav keeps the title and creation and modification
-                dates when available and appends the source URL. Keep your original file for attachments and
-                encrypted sections, which TrueFav skips.
-              </p>
-              <p>
-                Existing cards stay unchanged and deleted cards stay deleted. Both formats allow up to 50,000
-                items and 25 million characters per import, excluding ENEX attachments. The preview counts
-                skipped items with titles over 2,048 characters or notes over 100,000.
-              </p>
-            </details>
+            <p>For bookmarks and notes, see <a href="#migration">Import from other apps</a>.</p>
             <h3>Check for copies outside this browser</h3>
             <p>
               In 0.19.6 or later, <strong>Data protection</strong> under Backups &amp; data counts cards whose

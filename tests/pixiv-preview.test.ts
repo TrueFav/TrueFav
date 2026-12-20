@@ -10,6 +10,108 @@ const shared = 'https://embed.pixiv.net/artwork.php?illust_id=123';
 const decorated = 'https://embed.pixiv.net/decorate.php?illust_id=123';
 const small =
   'https://i.pximg.net/c/600x1200_90_webp/img-master/img/2026/01/01/12/00/00/123_p0_master1200.jpg';
+const master = small.replace('c/600x1200_90_webp/', '');
+const original = master.replace('/img-master/', '/img-original/').replace('_master1200.jpg', '.png');
+const square = small.replace('600x1200_90_webp', '250x250_80_a2').replace('_master1200', '_square1200');
+
+test('pixivの作品画面で表示した1枚目の画像を共有用のメタ画像より優先する', async (t) => {
+  const win = new Window({ url, settings: { enableImageFileLoading: false } });
+  t.after(() => win.happyDOM.close());
+  const doc = win.document as unknown as Document;
+  doc.head.innerHTML = `<meta property="og:image" content="${decorated}"><meta name="twitter:image" content="${small}">`;
+  doc.body.innerHTML = `<main><figure><picture><source srcset="${master}"><img src="${square}"></picture>
+    <figcaption><h1>朝焼け</h1></figcaption></figure></main>`;
+  const before = doc.body.innerHTML;
+  const chosen = master.replace('2026/01/01', '2024/02/29');
+  // pictureの選択結果はブラウザが決定する。未選択のsrcsetや代替srcより優先する。
+  Object.defineProperty(doc.querySelector('img')!, 'currentSrc', { value: chosen });
+  const page = readPixivWork(url, doc);
+  assert.deepEqual(page?.previews, [decorated, small]);
+  assert.deepEqual(pixivWorkFromPage(url, page), { title: '朝焼け', previewUrl: chosen });
+  assert.equal(doc.body.innerHTML, before);
+  assert.equal(pixivWorkFromPage(url, { ...page, previewUrl: original })?.previewUrl, decorated);
+  assert.equal(pixivWorkFromPage(url, { ...page, previewUrl: chosen + '?secret' })?.previewUrl, decorated);
+});
+
+test('表示中の原寸リンクや正方形画像からは同じ作品の縮小画像URLだけを返す', async (t) => {
+  const win = new Window({ url, settings: { enableImageFileLoading: false } });
+  t.after(() => win.happyDOM.close());
+  const doc = win.document as unknown as Document;
+  for (const tag of [
+    `<img src="${master}">`,
+    `<img src="${small}">`,
+    `<figure><picture><img src="${square}"></picture></figure>`,
+    `<figure><a href="${original}">原寸</a></figure>`,
+    `<a href="${original}"><img src="${small}"></a>`,
+    `<figure><img src="${original}"></figure>`,
+  ]) {
+    doc.body.innerHTML = `<main>${tag}</main>`;
+    const page = readPixivWork(url, doc);
+    assert.equal(page?.previewUrl, master, tag);
+    assert.deepEqual(pixivWorkFromPage(url, page), { previewUrl: master });
+    assert.doesNotMatch(JSON.stringify(page), /img-original|square1200/);
+  }
+});
+
+test('異なる投稿や日時、不正な画像パス・署名付きの画像から縮小URLを組み立てない', async (t) => {
+  const win = new Window({ url, settings: { enableImageFileLoading: false } });
+  t.after(() => win.happyDOM.close());
+  const doc = win.document as unknown as Document;
+  doc.head.innerHTML = `<meta property="og:image" content="${shared}">`;
+  for (const src of [
+    original.replace('123_p0', '1234_p0'),
+    master.replace('123_p0', '0123_p0'),
+    original.replace('_p0', '_p1'),
+    original.replace('2026/01/01', '2025/02/29'),
+    square.replace('12/00/00', '24/00/00'),
+    master.replace('12/00/00', '12/60/00'),
+    original.replace('https:', 'http:'),
+    master.replace('.net/', '.net.evil.example/'),
+    master.replace('.net/', '.net/../'),
+    original.replace('i.pximg.net', 'user@i.pximg.net'),
+    original.replace('img-original', 'img-master'),
+    square.replace('img-master', 'img-original'),
+    square.replace('250x250_80_a2', 'unknown'),
+    original + '?token=secret',
+    master + '?signed=1',
+    square + '#private',
+  ]) {
+    doc.body.innerHTML = `<main><figure><img src="${src}"><a href="${src}">原寸</a></figure></main>`;
+    const page = readPixivWork(url, doc);
+    assert.equal(page?.previewUrl, undefined, src);
+    assert.equal(pixivWorkFromPage(url, page)?.previewUrl, shared, src);
+  }
+});
+
+test('コメント、関連作品、作者欄、非表示、別の作品と混在したリンクは作品の表紙にしない', async (t) => {
+  const win = new Window({ url, settings: { enableImageFileLoading: false } });
+  t.after(() => win.happyDOM.close());
+  const doc = win.document as unknown as Document;
+  const img = `<img src="${master}">`;
+  for (const body of [
+    `<div id="comments">${img}</div>`,
+    `<div data-ga4-label="recommend_works">${img}</div>`,
+    `<a href="/users/123">${img}</a>`,
+    `<aside>${img}</aside>`,
+    `<section hidden>${img}</section>`,
+    `<div aria-hidden="true">${img}</div>`,
+    `<figure style="display: none">${img}</figure>`,
+    `<div style="opacity: 0">${img}</div>`,
+    `<div data-illust-id="456"><figure data-artwork-id="123">${img}</figure></div>`,
+    `<a href="${original.replace('123_p0', '456_p0')}">${img}</a>`,
+    `<a href="${original}"><img src="${master.replace('_p0', '_p1')}"></a>`,
+    `<a href="${original}"><img hidden src="${master}"></a>`,
+    `<a href="${original}"><img src="${master.replace('2026/', '2025/')}"></a>`,
+    `<picture><source srcset="${master}"><img src="about:blank"></picture>`,
+  ]) {
+    doc.body.innerHTML = `<main>${body}</main>`;
+    assert.equal(readPixivWork(url, doc)?.previewUrl, undefined, body);
+  }
+  const novel = 'https://www.pixiv.net/novel/show.php?id=123';
+  win.happyDOM.setURL(novel);
+  doc.body.innerHTML = `<main>${img}</main>`;
+  assert.equal(readPixivWork(novel, doc)?.previewUrl, undefined);
+});
 
 test('pixiv prefers the current work’s Open Graph image, even if Twitter metadata comes first', async () => {
   const win = new Window({ url });

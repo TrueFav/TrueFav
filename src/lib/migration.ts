@@ -1,6 +1,7 @@
 import { bookmarkId, createBookmark } from './bookmark';
 import { parseBookmarksHtml } from './bookmarks-import';
 import { parseEnex } from './enex-import';
+import { parseMarkdownFiles } from './markdown-import';
 import { readMigrationText } from './migration-file';
 import { noteUrl } from './note-url';
 import { existingCardIds, notifyArticleChanges, restoreBatch } from './repository';
@@ -11,20 +12,37 @@ import { InterruptedRestore } from './backup';
 
 type EnexNote = ReturnType<typeof parseEnex>['notes'][number];
 type Link = ReturnType<typeof parseBookmarksHtml>['bookmarks'][number];
+type MarkdownNote = Awaited<ReturnType<typeof parseMarkdownFiles>>['notes'][number];
+type Entry = Link | EnexNote | MarkdownNote;
 
-export interface MigrationSummary {
-  kind: 'enex' | 'bookmarks';
-  total: number;
+interface Preview {
   added: number;
-  existing: number;
   repeated: number;
+  omittedTags: number;
+  samples: Pick<Bookmark, 'title' | 'tags'>[];
+}
+export interface MigrationGroup {
+  id: number;
+  names: string[];
+  count: number;
+}
+export interface MigrationSummary extends Preview {
+  kind: 'enex' | 'bookmarks' | 'markdown';
+  groups: MigrationGroup[];
+  preview(selected: ReadonlySet<number>): Preview;
+  total: number;
+  existing: number;
   skipped: number;
   resources: number;
   encrypted: number;
-  omittedTags: number;
   oversized: number;
-  samples: Pick<Bookmark, 'title' | 'tags'>[];
 }
+export interface MigrationChoice {
+  tags: boolean;
+  groups?: ReadonlySet<number>;
+}
+type Approve = (summary: MigrationSummary) => Promise<MigrationChoice | undefined>;
+type Progress = (phase: 'check' | 'restore', count: number, total: number) => void;
 
 // タイトルや本文が同じでも、作成時刻や元のリンクが異なるノートは別に扱う。
 // ENEXには通常GUIDがない。同じファイルでの再試行に備え、内容から安定した内部キーを得る。
@@ -36,7 +54,11 @@ async function enexCard(entry: EnexNote): Promise<Bookmark> {
     .filter(Boolean)
     .join('\n\n');
   const key = entry.guid ? ['guid', entry.guid] : ['content', entry.created, entry.title, memo];
-  const hex = (await bookmarkId('truefav:enex:1:' + JSON.stringify(key))).slice(4);
+  return noteCard(entry, memo, 'truefav:enex:1:' + JSON.stringify(key));
+}
+
+async function noteCard(entry: EnexNote | MarkdownNote, memo: string, identity: string): Promise<Bookmark> {
+  const hex = (await bookmarkId(identity)).slice(4);
   const url = noteUrl(
     [
       hex.slice(0, 8),
@@ -46,7 +68,7 @@ async function enexCard(entry: EnexNote): Promise<Bookmark> {
       hex.slice(20, 32),
     ].join('-'),
   );
-  const savedAt = entry.created || entry.updated || new Date().toISOString();
+  const savedAt = ('created' in entry && entry.created) || entry.updated || new Date().toISOString();
   const card = normalizePost({
     kind: 'bookmark',
     id: await bookmarkId(url),
@@ -58,6 +80,17 @@ async function enexCard(entry: EnexNote): Promise<Bookmark> {
   });
   if (card.kind !== 'bookmark') throw new SyntaxError();
   return card;
+}
+
+function makeCard(entry: Entry) {
+  if ('folders' in entry) return linkCard(entry);
+  if (!('fileName' in entry)) return enexCard(entry);
+  // コピー日時が変わっても同じ原稿は重ねない。編集した原稿は以前のメモを上書きしない。
+  return noteCard(
+    entry,
+    entry.body,
+    'truefav:markdown:1:' + JSON.stringify([entry.title, entry.body.trim()]),
+  );
 }
 
 async function linkCard(entry: Link) {
@@ -84,29 +117,82 @@ function addTags(card: Bookmark, tags: string[]) {
 
 export async function migrateLibrary(
   file: Blob,
-  kind: MigrationSummary['kind'],
-  approve: (summary: MigrationSummary) => Promise<{ tags: boolean } | undefined>,
-  progress?: (phase: 'check' | 'restore', count: number, total: number) => void,
+  kind: 'enex' | 'bookmarks',
+  approve: Approve,
+  progress?: Progress,
 ) {
   const text = await readMigrationText(file, kind === 'enex');
-  const parsed = kind === 'enex' ? parseEnex(text) : parseBookmarksHtml(text);
-  const entries = 'notes' in parsed ? parsed.notes : parsed.bookmarks;
-  const stats: MigrationSummary = {
+  const parsed = kind === 'enex' ? parseEnex(text) : parseBookmarksHtml(text, { includeFolderIds: true });
+  return prepareMigration(
+    'notes' in parsed ? parsed.notes : parsed.bookmarks,
     kind,
-    total: entries.length + parsed.skipped,
-    added: 0,
+    parsed,
+    approve,
+    progress,
+  );
+}
+
+export async function migrateMarkdown(files: readonly File[], approve: Approve, progress?: Progress) {
+  const parsed = await parseMarkdownFiles(files);
+  return prepareMigration(parsed.notes, 'markdown', parsed, approve, progress);
+}
+
+type Row = { card: Bookmark; groups: number[]; tags: string[] };
+
+// 選択外の同一URLからタイトルやタグが混ざらないように、重複をまとめる前に範囲を絞る。
+// 元のカードは変更しない。何度選び直してもプレビューと確定時に同じ処理を使う。
+function collect(rows: Row[], selected?: ReadonlySet<number>) {
+  const fresh = new Map<string, Bookmark>();
+  let repeated = 0,
+    omittedTags = 0;
+  for (const row of rows) {
+    if (selected && !row.groups.some((id) => selected.has(id))) continue;
+    let item = fresh.get(row.card.id);
+    if (item) repeated++;
+    else {
+      item = { ...row.card, tags: [...row.card.tags] };
+      fresh.set(item.id, item);
+    }
+    omittedTags += addTags(item, row.tags);
+  }
+  const cards = [...fresh.values()];
+  const samples = cards.slice(0, 4).map(({ title, tags }) => ({ title, tags: [...tags] }));
+  return { cards, preview: { added: cards.length, repeated, omittedTags, samples } };
+}
+
+async function prepareMigration(
+  entries: Entry[],
+  kind: MigrationSummary['kind'],
+  parsed: { skipped: number; oversized?: number; resources?: number; encrypted?: number },
+  approve: Approve,
+  progress?: Progress,
+) {
+  const stats = {
+    kind,
+    total: entries.length + parsed.skipped + (parsed.oversized ?? 0),
     existing: 0,
-    repeated: 0,
     skipped: parsed.skipped,
-    oversized: 0,
-    omittedTags: 0,
-    resources: 'resources' in parsed ? parsed.resources : 0,
-    encrypted: 'encrypted' in parsed ? parsed.encrypted : 0,
-    samples: [],
+    oversized: parsed.oversized ?? 0,
+    resources: parsed.resources ?? 0,
+    encrypted: parsed.encrypted ?? 0,
   };
   // 確認を終えるまで、カードの保存も共有先への送信も開始しない。
   const existing = await existingCardIds();
-  const fresh = new Map<string, Bookmark>();
+  const rows: Row[] = [];
+  const groups: MigrationGroup[] = [];
+  const byKey = new Map<string | number, MigrationGroup>();
+  // 同じ階層に同名や無名のフォルダーが並んでも、選択は別々に扱う。
+  function group(names: string[], folderId?: number) {
+    const key = folderId ?? JSON.stringify(names);
+    let found = byKey.get(key);
+    if (!found || kind === 'markdown') {
+      found = { id: groups.length, names, count: 0 };
+      groups.push(found);
+      byKey.set(key, found);
+    }
+    found.count++;
+    return found.id;
+  }
   for (let i = 0; i < entries.length; i += 32) {
     const batch = await Promise.all(
       entries.slice(i, i + 32).map(async (entry) => {
@@ -118,11 +204,15 @@ export async function migrateLibrary(
           return;
         }
         try {
-          const card = 'body' in entry ? await enexCard(entry) : await linkCard(entry);
+          const card = await makeCard(entry);
           return { card, entry };
         } catch (error) {
           if (!(error instanceof UserError || error instanceof SyntaxError)) throw error;
-          if ('body' in entry && entry.sourceUrl && entry.sourceUrl.length + entry.body.length + 2 > 100000)
+          if (
+            'sourceUrl' in entry &&
+            entry.sourceUrl &&
+            entry.sourceUrl.length + entry.body.length + 2 > 100000
+          )
             stats.oversized++;
           else stats.skipped++;
         }
@@ -135,21 +225,35 @@ export async function migrateLibrary(
         stats.existing++;
         continue;
       }
-      const first = fresh.get(card.id);
-      if (first) stats.repeated++;
-      else fresh.set(card.id, card);
-      stats.omittedTags += addTags(
-        first ?? card,
-        'folders' in entry ? [...entry.tags, ...entry.folders] : entry.tags,
-      );
+      if ('folders' in entry) {
+        rows.push({
+          card,
+          groups: [group(entry.folders, entry.folderId)],
+          tags: [...entry.tags, ...entry.folders],
+        });
+      } else if ('fileName' in entry) {
+        rows.push({ card, groups: [group([entry.fileName])], tags: [] });
+      } else {
+        rows.push({
+          card,
+          groups: entry.tags.length ? entry.tags.map((tag) => group([tag])) : [group([])],
+          tags: entry.tags,
+        });
+      }
     }
     progress?.('check', Math.min(i + 32, entries.length), entries.length);
   }
-  const cards = [...fresh.values()];
-  stats.added = cards.length;
-  stats.samples = cards.slice(0, 4).map(({ title, tags }) => ({ title, tags: [...tags] }));
-  const choice = await approve(stats);
-  if (!choice || !cards.length) return;
+  const initial = collect(rows).preview;
+  const choice = await approve({
+    ...stats,
+    ...initial,
+    groups,
+    preview: (selected) => collect(rows, selected).preview,
+  });
+  if (!choice) return;
+  const { cards, preview } = collect(rows, choice.groups);
+  if (!cards.length) return;
+  const unselected = rows.length - cards.length - preview.repeated;
 
   // restoreBatch はID昇順を前提とし、確認中に追加・削除されたIDも書き込み時に再確認する。
   cards.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
@@ -163,7 +267,7 @@ export async function migrateLibrary(
       imported += result.imported;
       progress?.('restore', i + chunk.length, cards.length);
     }
-    return { imported, skipped: stats.total - imported };
+    return { imported, skipped: stats.total - imported - unselected, ...(unselected ? { unselected } : {}) };
   } catch (error) {
     if (imported) throw new InterruptedRestore(imported, 0);
     throw error;
