@@ -270,6 +270,21 @@ async function checkApp(browser, width) {
     await page.locator('dialog .version-label').innerText(),
     'TrueFav ' + JSON.parse(await readFile('package.json', 'utf8')).version,
   );
+  // 保存先の説明はプライバシーに限定し、支援は基本設定から別タブで案内する。
+  const support = page.locator('.policy-links a[href="./about/#support"]');
+  assert.equal(await support.count(), 0);
+  await page.locator('#settings-tab-general').click();
+  assert.equal(await support.innerText(), '開発を支援する');
+  assert.equal(await support.getAttribute('rel'), 'noopener noreferrer');
+  await support.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: resolve(output, 'settings-' + width + '.png') });
+  const [about] = await Promise.all([context.waitForEvent('page'), support.click()]);
+  await about.waitForURL(base + 'about/#support');
+  await about.locator('#support h2').waitFor();
+  assert.ok(await about.evaluate(() => window.opener === null && !document.referrer));
+  assert.ok(await about.locator('#support h2').evaluate((h) => h.getBoundingClientRect().top < innerHeight));
+  assert.equal(page.url(), base);
+  await about.close();
   await page.keyboard.press('Escape');
   await page.locator('dialog').waitFor({ state: 'detached' });
   const tab = await openGuide(page, '.empty-state');

@@ -247,8 +247,8 @@ async function testLibrary(root) {
   await evaluate('document.querySelector("dialog")?.close()');
   await click('.settings-button');
   const extension = root.startsWith('moz-extension:');
-  assert.equal(await evaluate('document.querySelectorAll(".policy-links a").length'), extension ? 4 : 5);
-  for (const href of ['./about/']) {
+  assert.equal(await evaluate('document.querySelectorAll(".policy-links a").length'), extension ? 4 : 6);
+  for (const href of ['./about/', './about/#support']) {
     assert.equal(await evaluate('!!' + node('.policy-links a[href="' + href + '"]')), !extension);
   }
   assert.equal(

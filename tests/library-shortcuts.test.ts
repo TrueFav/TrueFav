@@ -1,0 +1,122 @@
+import 'fake-indexeddb/auto';
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  createShortcutStore,
+  hasSearch,
+  libraryShortcutsKey,
+  pinnedFirst,
+  searchCriteria,
+  searchKey,
+  searchNameLimit,
+} from '../src/lib/library-shortcuts';
+import { getMeta, setMeta } from '../src/lib/repository';
+import { UserError } from '../src/lib/user-error';
+
+test('saved search clones filter fields and excludes file permissions and unrelated data', () => {
+  const input = {
+    text: '窓際',
+    tags: ['喫茶店', '本'],
+    sourceSite: 'example.com',
+    includeFiles: true,
+    author: { key: 'https://example.com/author', label: '名前', extra: 'other' },
+    workTag: { site: 'pixiv' as const, name: 'カフェ', extra: 'info' },
+    sort: 'posted-asc' as const,
+    kind: 'image' as const,
+  };
+  const query = searchCriteria(input);
+  input.author.label = '変更後';
+  input.workTag.name = '変更後';
+  input.tags.pop();
+  assert.deepEqual(query, {
+    text: '窓際',
+    tags: ['喫茶店', '本'],
+    sourceSite: 'example.com',
+    author: { key: 'https://example.com/author', label: '名前' },
+    workTag: { site: 'pixiv', name: 'カフェ' },
+    sort: 'posted-asc',
+    kind: 'image',
+  });
+  assert.equal(searchKey(query), searchKey({ ...query, tags: ['本', '喫茶店'], author: input.author }));
+  assert.notEqual(searchKey(query), searchKey({ ...query, author: undefined }));
+  assert.equal(hasSearch(searchCriteria({ text: '   ' })), false);
+  assert.equal(hasSearch(searchCriteria({ sort: 'posted-desc' })), true);
+  assert.equal(hasSearch(searchCriteria({ untagged: true })), true);
+  assert.deepEqual(searchCriteria({ kind: 'untagged' }), searchCriteria({ kind: 'all', untagged: true }));
+  assert.equal(searchCriteria({ kind: 'articles', untagged: true }).kind, 'articles');
+});
+
+test('pinning preserves counts and keeps missing tags available to unpin', () => {
+  const rows = [
+    { tag: '散歩', count: 5 },
+    { tag: 'お店', count: 3 },
+    { tag: '本', count: 1 },
+  ];
+  assert.deepEqual(pinnedFirst(rows, ['本', '読書']), [
+    { tag: '本', count: 1 },
+    { tag: '読書', count: 0 },
+    { tag: '散歩', count: 5 },
+    { tag: 'お店', count: 3 },
+  ]);
+  assert.equal(pinnedFirst(rows, []), rows);
+  assert.equal(rows[0].tag, '散歩');
+});
+
+test('demo edits stay in memory and never read or modify this device’s saved searches', async () => {
+  const demo = createShortcutStore(true);
+  const device = createShortcutStore(false);
+  await device.change({ type: 'pin', tag: '個人', pinned: true });
+  assert.deepEqual(await demo.load(), { searches: [], pinned: [] });
+  await demo.change({ type: 'pin', tag: '店', pinned: true });
+  const query = { text: '窓際' };
+  const first = await demo.change({ type: 'save', query, name: '  Cafe\u0301 ' });
+  assert.equal(first.searches[0].name, 'Café');
+  query.text = '変更';
+  first.searches[0].query.text = '変更2';
+  assert.equal((await demo.load()).searches[0].query.text, '窓際');
+  for (const name of ['   ', 'Café', 'a'.repeat(searchNameLimit + 1)]) {
+    await assert.rejects(demo.change({ type: 'save', query, name }), UserError);
+  }
+  assert.deepEqual(await createShortcutStore(true).load(), { searches: [], pinned: [] });
+  assert.deepEqual(await device.load(), { searches: [], pinned: ['個人'] });
+  await device.change({ type: 'pin', tag: '個人', pinned: false });
+});
+
+test('concurrent tabs keep independent edits, reject stale changes and clear the last entry', async () => {
+  const first = createShortcutStore(false),
+    second = createShortcutStore(false);
+  await Promise.all([
+    first.change({ type: 'save', name: 'メモ', query: { kind: 'text' } }),
+    second.change({ type: 'save', name: '後で読む', query: { kind: 'articles', untagged: true } }),
+    second.change({ type: 'pin', tag: '読書', pinned: true }),
+    first.change({ type: 'pin', tag: '読書', pinned: true }),
+  ]);
+  const state = await createShortcutStore(false).load();
+  assert.deepEqual(state.pinned, ['読書']);
+  assert.equal(state.searches.length, 2);
+  const [search, other] = state.searches;
+  await assert.rejects(first.change({ type: 'rename', search, name: other.name }), UserError);
+  const next = await second.change({ type: 'rename', search, name: '夜に読む' });
+  assert.equal(next.searches[0].name, '夜に読む');
+  assert.deepEqual(next.searches[0].query, search.query);
+  await assert.rejects(first.change({ type: 'delete', search }), UserError);
+  await assert.rejects(first.change({ type: 'rename', search, name: 'やり直し' }), UserError);
+  await first.change({ type: 'delete', search: other });
+  await second.change({ type: 'delete', search: next.searches[0] });
+  assert.deepEqual(await first.load(), { searches: [], pinned: ['読書'] });
+  await second.change({ type: 'pin', tag: '読書', pinned: false });
+  assert.equal(await getMeta(libraryShortcutsKey), undefined);
+});
+
+test('a damaged saved filter is never silently broadened or overwritten', async () => {
+  const invalid = {
+    searches: [{ id: 'a', name: '検索', query: { ...searchCriteria({ text: '窓際' }), author: {} } }],
+    pinned: [],
+  };
+  await setMeta(libraryShortcutsKey, invalid);
+  const store = createShortcutStore(false);
+  await assert.rejects(store.load(), UserError);
+  await assert.rejects(store.change({ type: 'pin', tag: '旅行', pinned: true }), UserError);
+  assert.deepEqual(await getMeta(libraryShortcutsKey), invalid);
+  await setMeta(libraryShortcutsKey, undefined);
+});

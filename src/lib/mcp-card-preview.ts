@@ -6,6 +6,7 @@ import { projectRemote, verifyRemoteScope, type RemoteItem } from './mcp-remote-
 import { matchesMcpTag, matchesRemoteCard, requiresFilePermission } from './mcp-scope';
 import { projectSplitEntry, savedArticle, verifyOptions } from './mcp-split';
 import { isNoteUrl } from './note-url';
+import { phixivLink } from './phixiv';
 import { postAuthor, postText } from './post-details';
 import { readBackupBatch, supportsArticle } from './repository';
 import type { Favorite } from './types';
@@ -15,6 +16,7 @@ type Target = { kind: 'cloud'; state: Cloud } | { kind: 'local'; state: McpState
 type Fields = Pick<RemoteItem, 'title' | 'author' | 'tags' | 'url' | 'text' | 'memo' | 'fileName'> & {
   article?: string;
   images?: number;
+  phixivUrl?: string;
 };
 type Entry = Awaited<ReturnType<typeof readBackupBatch>>['entries'][number];
 
@@ -86,6 +88,7 @@ async function preview(entry: Entry, target: Target): Promise<Fields> {
       author,
       tags,
       url,
+      ...(item.kind === 'bookmark' && phixivLink(url, state.phixiv)),
       fileName,
       text: detail?.text ?? item.text,
       memo: detail?.memo ?? item.memo,
@@ -102,6 +105,7 @@ async function preview(entry: Entry, target: Target): Promise<Fields> {
     author: postAuthor(card),
     tags: card.tags.filter((tag) => !isSiteTag(tag, domainTag(card.url))),
     url: !isNoteUrl(card.url) && !file ? card.url : undefined,
+    ...(card.kind === 'bookmark' && !file && phixivLink(card.url, target.state.phixiv)),
     fileName: file?.name,
     text: postText(card),
     memo: card.memo,
@@ -119,8 +123,8 @@ export async function cardSharing(
   const [cloud, local] = await Promise.all([remoteState(), mcpState()]);
   const targets: Target[] = [];
   if (cloud) {
-    const { tag, all, memos, files, allowed, split } = cloud;
-    const scope = { tag, all, memos, files, allowed };
+    const { tag, all, memos, files, phixiv, allowed, split } = cloud;
+    const scope = { tag, all, memos, files, phixiv, allowed };
     // 壊れた設定や不正な値をメモ・本文の共有許可として扱わない。
     if (split !== undefined) verifyOptions(scope, split);
     else verifyRemoteScope(scope);

@@ -59,6 +59,15 @@ test('初回はブラウザへの保存とデモの扱いを案内し、Web版�
   assert.doesNotMatch(web.textContent!, /SNS連携|右クリック/);
   assert.match(web.textContent!, /バックアップを取り込む/);
   for (const screen of [extension, web]) {
+    const privacy = screen.querySelector('.empty-privacy')!;
+    assert.equal(privacy.querySelector('h3')?.textContent, 'あなたのお気に入りを、私たちは預かりません。');
+    assert.match(privacy.textContent!, /このブラウザに保存し、端末内で検索/);
+    assert.match(privacy.textContent!, /内容や検索語を開発者に送らず、TrueFavの公式サーバーにも保存しません/);
+    assert.match(privacy.textContent!, /ご自身のクラウドに直接/);
+    assert.match(
+      privacy.textContent!,
+      /クラウドAI連携を選んだときだけ.*一時的に処理.*認証情報・有効期限・照合情報/,
+    );
     const transfer = screen.querySelector('.empty-transfer')!;
     assert.match(transfer.textContent!, /Web版と拡張版は別々に保存/);
     assert.match(transfer.textContent!, /JSONL/);
@@ -70,6 +79,7 @@ test('初回はブラウザへの保存とデモの扱いを案内し、Web版�
 test('ゴミ箱にだけ残るときと読み込み失敗時は、初回の案内と区別する', (t) => {
   const options = { ...fixture(t), trashCount: 3 };
   const trashed = emptyLibrary(options);
+  assert.equal(trashed.querySelector('.empty-privacy'), null);
   assert.equal(trashed.querySelector('.empty-transfer'), null);
   assert.doesNotMatch(trashed.textContent!, /最初の「好き」/);
   assert.match(trashed.textContent!, /ゴミ箱に3件/);
@@ -77,6 +87,7 @@ test('ゴミ箱にだけ残るときと読み込み失敗時は、初回の案�
   assert.equal(options.openTrash.mock.callCount(), 1);
 
   const failed = emptyLibrary({ ...options, loadFailed: true });
+  assert.equal(failed.querySelector('.empty-privacy'), null);
   assert.equal(failed.querySelector('.empty-transfer'), null);
   assert.match(failed.textContent!, /ライブラリを読み込めませんでした/);
   assert.doesNotMatch(failed.textContent!, /ゴミ箱|最初の「好き」|URLを貼り付ける/);

@@ -1,4 +1,5 @@
 import { currentLanguage, uiText } from '../lib/i18n';
+import type { Difference } from '../lib/handoff-cleanup';
 import { button, el } from './elements';
 
 export type HandoffTarget = 'storage' | 'data' | 'ai';
@@ -84,8 +85,21 @@ export function backupWarning(leave: (target: HandoffTarget) => void) {
   return warning;
 }
 
+export type CardDifference = { label: string; reasons?: Difference[] };
+
 // 表示は利用者が開いたときだけ。タイトルやメモはこのタブの保存内容から作ったテキストで描画する。
-export function differenceList(labels: string[]) {
+export function differenceList(cards: CardDifference[]) {
+  const names: Record<Difference, string> = {
+    missing: uiText('拡張版の一覧にありません', 'Not in the extension library'),
+    memo: uiText('メモ', 'Note text'),
+    tags: uiText('マイタグ', 'My tags'),
+    images: uiText('画像・動画', 'Images and videos'),
+    text: uiText('タイトル・投稿文・概要', 'Title, post or summary'),
+    article: uiText('記事本文', 'Article text'),
+    time: uiText('保存・更新日時', 'Saved or updated time'),
+    other: uiText('その他のカード情報', 'Other card details'),
+  };
+  const format = new Intl.ListFormat(currentLanguage(), { type: 'unit' });
   const details = el('details', 'handoff-help');
   details.id = 'cleanup-differences';
   const summary = el(
@@ -94,21 +108,35 @@ export function differenceList(labels: string[]) {
     uiText(
       '一致しなかったWeb版のカードを確認（{0}件）',
       'Review unmatched web app cards ({0})',
-      labels.length.toLocaleString(currentLanguage()),
+      cards.length.toLocaleString(currentLanguage()),
     ),
   );
   const list = el('ol');
   const more = button(uiText('さらに表示', 'Show more'), 'button secondary small', show);
   const limit = 10;
-  let results = labels;
+  let results = cards;
   let offset = 0;
   function show() {
-    for (const label of results.slice(offset, offset + limit)) list.append(el('li', '', label));
+    for (const { label, reasons } of results.slice(offset, offset + limit)) {
+      const item = el('li', '', label);
+      if (reasons) {
+        const row = el('div', 'cleanup-reasons');
+        if (reasons[0] === 'missing') row.append(el('strong', '', names.missing));
+        else {
+          row.append(
+            el('strong', '', uiText('異なる項目', 'Fields that differ')),
+            el('span', '', format.format(reasons.map((key) => names[key]))),
+          );
+        }
+        item.append(row);
+      }
+      list.append(item);
+    }
     offset += limit;
     more.hidden = offset >= results.length;
   }
   details.append(summary);
-  if (labels.length > limit) {
+  if (cards.length > limit) {
     const query = el('input', 'cleanup-filter');
     query.type = 'search';
     query.autocomplete = 'off';
@@ -119,7 +147,7 @@ export function differenceList(labels: string[]) {
     count.setAttribute('aria-live', 'polite');
     query.addEventListener('input', () => {
       const text = query.value.trim().toLowerCase();
-      results = text ? labels.filter((label) => label.toLowerCase().includes(text)) : labels;
+      results = text ? cards.filter(({ label }) => label.toLowerCase().includes(text)) : cards;
       count.textContent = text
         ? uiText(
             '該当するカード {0}件',

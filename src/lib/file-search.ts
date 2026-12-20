@@ -100,7 +100,15 @@ export function createFileSearch({ read, cache, renderGrid }: Options) {
     if (!enabled) return false;
     source = posts;
     const text = query.text?.trim() ?? '';
-    const key = JSON.stringify([text, query.tags, query.sourceSite, query.workTag, query.kind]);
+    const key = JSON.stringify([
+      text,
+      query.tags,
+      query.sourceSite,
+      query.workTag,
+      query.kind,
+      query.untagged,
+      query.author?.key,
+    ]);
     if (scope === key) return !!controller;
     cancel();
     scope = key;
@@ -111,7 +119,7 @@ export function createFileSearch({ read, cache, renderGrid }: Options) {
     candidates ??= posts.filter(searchableFile);
     const all = !query.kind || query.kind === 'all' || query.kind === 'files';
     const pages =
-      all && !query.tags?.length && !query.sourceSite
+      all && !query.tags?.length && !query.sourceSite && !query.untagged && !query.author
         ? candidates
         : filterPosts(candidates, { ...query, text: '' }, undefined, indexes);
     if (!pages.length) return false;

@@ -523,7 +523,9 @@ try {
   await store.waitFor();
   assert.equal(
     await store.getAttribute('href'),
-    'https://chromewebstore.google.com/detail/truefav/' + id + '?hl=ja',
+    'https://chromewebstore.google.com/detail/truefav/' +
+      id +
+      '?hl=ja&utm_source=truefav_web&utm_medium=referral&utm_campaign=chrome_extension',
   );
   assert.equal(await store.getAttribute('target'), '_blank');
   assert.match(await store.getAttribute('rel'), /noreferrer/);

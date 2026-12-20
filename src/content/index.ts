@@ -103,8 +103,18 @@ async function main() {
       .catch(() => {});
   };
 
-  const disable = (message: { type?: string }) => {
+  const handleMessage = (
+    message: { type?: string },
+    sender: chrome.runtime.MessageSender,
+    respond: (result: unknown) => void,
+  ) => {
     if (!onX && message?.type === 'STOP_SOCIAL') cleanup();
+    // 連携設定からの診断には、実行中の操作設定だけを返す。ページや投稿の内容は読まない。
+    if (message?.type === 'CHECK_SOCIAL_CONNECTION' && api.runtime?.id && sender.id === api.runtime.id)
+      respond({
+        network: onX ? 'x' : settings.network,
+        actions: onX && !settings.captureEnabled ? [] : settings.actions,
+      });
   };
 
   const cleanup = () => {
@@ -117,12 +127,12 @@ async function main() {
     const current = webext();
     if (!current?.runtime?.id) return;
     current.storage?.onChanged?.removeListener(settingsChanged);
-    current.runtime.onMessage?.removeListener(disable);
+    current.runtime.onMessage?.removeListener(handleMessage);
   };
 
   active.truefavStop = cleanup;
   api.storage.onChanged.addListener(settingsChanged);
-  api.runtime.onMessage.addListener(disable);
+  api.runtime.onMessage.addListener(handleMessage);
   window.addEventListener('pagehide', cleanup, { once: true });
 }
 

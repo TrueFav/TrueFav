@@ -17,11 +17,13 @@ import {
   type SocialAction,
 } from '../lib/social';
 import { restoreSocialSites, setSocialSite, socialStartKey } from '../lib/social-sites';
+import { diagnoseSocialSite } from '../lib/social-diagnostics';
 import type { Settings } from '../lib/types';
 import { shortcutInstallUrl, shortcutPrefix } from '../lib/web-share';
 import { action, toast } from './dialogs';
 import { button, el, helpPath } from './elements';
 import { isDemo, library, web } from './library-state';
+import { showSocialStatus, socialCheckBar } from './social-diagnostics';
 
 // ブラウザから届くインストールの案内は、設定画面でボタンが押されるまで取っておく。
 let installPrompt: (Event & { prompt(): Promise<void> }) | undefined;
@@ -392,6 +394,9 @@ export function socialSettings(panel: HTMLElement) {
 
   const sites = el('div', 'social-sites');
   const inputs = new Map<string, HTMLInputElement>();
+  const diagnostics = !isDemo && !web && !!webext()?.runtime?.id;
+  const checks: (() => Promise<void>)[] = [];
+  if (diagnostics) panel.append(socialCheckBar(checks));
   // 登録済みサイトの一覧は一度だけ取得し、各行の初期表示と追加サーバーの確認で共用する。
   const registrations =
     isDemo || typeof webext() === 'undefined' || !webext().runtime?.id
@@ -424,14 +429,34 @@ export function socialSettings(panel: HTMLElement) {
       uiText('保存する操作が選ばれていません。', 'No save actions selected.'),
     );
 
-    const updateHint = () => {
-      hint.hidden = !input.checked || [...boxes.values()].some((box) => box.checked);
+    const selectedActions = () => [...boxes].filter(([, box]) => box.checked).map(([key]) => key);
+    let revision = 0;
+    let failedEnable = false;
+    const updateHint = async (changed = false) => {
+      const actions = selectedActions();
+      if (!diagnostics) {
+        hint.hidden = !input.checked || actions.length > 0;
+        return;
+      }
+      if (input.disabled || [...boxes.values()].some((box) => box.disabled)) return;
+      const current = ++revision;
+      showSocialStatus(hint, 'checking');
+      // すでに開いているタブで新しい設定の受信または監視の開始を待つ。
+      if (changed && input.checked && actions.length) {
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        if (current !== revision) return;
+      }
+      const state = await diagnoseSocialSite(
+        { origin, network, enabled: input.checked, actions },
+        failedEnable,
+      );
+      if (current === revision) showSocialStatus(hint, state);
     };
-
-    const displayActions = (actions: SocialAction[]) => {
-      for (const [key, box] of boxes) box.checked = actions.includes(key);
-      updateHint();
-    };
+    if (diagnostics) {
+      hint.className = 'social-site-status';
+      showSocialStatus(hint, 'checking');
+      checks.push(updateHint);
+    }
 
     for (const key of supportedActions(network)) {
       const option = el('label', 'social-action');
@@ -445,7 +470,7 @@ export function socialSettings(panel: HTMLElement) {
         'change',
         () =>
           void action(async () => {
-            const selected = [...boxes].filter(([, control]) => control.checked).map(([key]) => key);
+            const selected = selectedActions();
             // 選択内容をまとめて保存する間は、同じサイトのほかの操作も変更できないようにする。
             for (const other of boxes.values()) other.disabled = true;
             try {
@@ -461,7 +486,7 @@ export function socialSettings(panel: HTMLElement) {
               throw error;
             } finally {
               for (const other of boxes.values()) other.disabled = false;
-              updateHint();
+              void updateHint(true);
             }
           }),
       );
@@ -477,6 +502,7 @@ export function socialSettings(panel: HTMLElement) {
         void action(async () => {
           input.disabled = true;
           const enabled = input.checked;
+          failedEnable = false;
           try {
             if (isDemo) demoSites.set(origin, enabled);
             else if (network === 'x') library.settings = await updateSettings({ captureEnabled: enabled });
@@ -491,10 +517,11 @@ export function socialSettings(panel: HTMLElement) {
             );
           } catch (error) {
             input.checked = !enabled;
+            failedEnable = enabled && network !== 'x';
             throw error;
           } finally {
             input.disabled = false;
-            updateHint();
+            void updateHint(true);
           }
         }),
     );
@@ -521,20 +548,28 @@ export function socialSettings(panel: HTMLElement) {
 
     // 設定の読み込みで利用者の選択を上書きしないよう、読み終えるまで操作を待つ。
     void action(async () => {
-      const [enabled, selected] = isDemo
-        ? [
-            demoSites.get(origin) ?? (network === 'x' && library.settings.captureEnabled),
-            demoActions.get(origin) ?? captureActions(network),
-          ]
-        : await Promise.all([
-            network === 'x' ? library.settings.captureEnabled : newlyConnected || connected(origin),
-            getCaptureActions(network, origin),
-          ]);
+      try {
+        const [enabled, selected] = isDemo
+          ? [
+              demoSites.get(origin) ?? (network === 'x' && library.settings.captureEnabled),
+              demoActions.get(origin) ?? captureActions(network),
+            ]
+          : await Promise.all([
+              network === 'x' ? library.settings.captureEnabled : newlyConnected || connected(origin),
+              getCaptureActions(network, origin),
+            ]);
 
-      input.checked = enabled;
-      displayActions(selected);
-      input.disabled = false;
-      for (const box of boxes.values()) box.disabled = false;
+        input.checked = enabled;
+        input.disabled = false;
+        for (const [key, box] of boxes) {
+          box.checked = selected.includes(key);
+          box.disabled = false;
+        }
+        void updateHint(newlyConnected);
+      } catch (error) {
+        if (diagnostics) showSocialStatus(hint, 'unknown');
+        throw error;
+      }
     });
     return input;
   }

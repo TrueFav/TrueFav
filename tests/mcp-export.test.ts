@@ -162,6 +162,7 @@ test('共有設定の欠落や不正な値を、記事本文・メモ・画像�
   entry.state.memos = 'false';
   entry.state.images = 1;
   entry.state.files = 'true';
+  entry.state.phixiv = 'true';
   await setMeta(key, entry);
   await updateAnnotations(card.id, { text: '変更した概要' });
 
@@ -173,6 +174,34 @@ test('共有設定の欠落や不正な値を、記事本文・メモ・画像�
   const state = await mcpState();
   assert.ok(state);
   assert.deepEqual([state.articles, state.memos, state.images, state.files], [false, false, false, false]);
+  assert.equal(state.phixiv, undefined);
+  assert.equal(JSON.parse(text.split('\n')[0]).mcp.phixiv, false);
+});
+
+test('phixivの許可は共有用ファイルだけに記録し、許可が欠けたらカードが同じでも取り消す', async (t) => {
+  mockHandles(t);
+  const target = new Destination();
+  const card = await saveBookmark({ ...draft, url: 'https://www.pixiv.net/artworks/24001122' });
+  t.after(() => removePosts([card.id]));
+  await updateTags([card.id], [scope.tag]);
+  await startMcpExport(target.handle, { ...scope, phixiv: true });
+  assert.equal((await mcpState())?.phixiv, true);
+  const text = await target.file.text();
+  assert.equal(JSON.parse(text.split('\n')[0]).mcp.phixiv, true);
+  assert.doesNotMatch(text, /phixivUrl|phixiv\.net/);
+  await refreshMcpExport();
+  assert.equal(target.commits, 1);
+
+  const key = 'truefav-mcp-export';
+  const entry = await getMeta<{ state: Record<string, unknown> }>(key);
+  assert.ok(entry);
+  delete entry.state.phixiv;
+  await setMeta(key, entry);
+  assert.equal((await refreshMcpExport())?.phixiv, undefined);
+  assert.equal(target.commits, 2);
+  assert.equal(JSON.parse((await target.file.text()).split('\n')[0]).mcp.phixiv, false);
+  await stopMcpExport();
+  assert.doesNotMatch(await target.file.text(), /phixiv|24001122/);
 });
 
 test('ファイルカードの自動更新にはマイタグと明示した許可が必要。照合用ハッシュは書き出さない', async (t) => {

@@ -8,6 +8,7 @@ import { postAuthor, postText } from './post-details';
 import { fileLink } from './file-links';
 import { describeFile } from './file-card';
 import { isNoteUrl } from './note-url';
+import { matchesAuthor } from './author-filter';
 
 export const fold = (s: string) => s.normalize('NFKC').toLocaleLowerCase('ja');
 
@@ -77,6 +78,11 @@ export function bookmarkKind(page: Bookmark, indexes?: ArticleIndexLookup) {
   if (isNoteArticleUrl(page.url) || indexes?.has(page.id)) return 'articles';
 }
 
+// 従来の「未整理」は種類の一つだった。新しい一覧では種類と独立に指定できる。
+export function onlyUntagged(q: Query) {
+  return q.untagged === true || q.kind === 'untagged';
+}
+
 export function canSearchArticleBody(kind: Query['kind']) {
   return !kind || kind === 'all' || kind === 'articles' || kind === 'files' || kind === 'untagged';
 }
@@ -117,11 +123,14 @@ function matchingPosts<T extends Favorite>(
   files?: FileMatches,
 ): T[] {
   const words = searchTerms(q.text);
+  const untagged = onlyUntagged(q);
 
   return posts.filter((p) => {
     if (p.deletedAt || p.trashedAt) return false;
     if (q.tags?.length && !q.tags.some((t) => p.tags.includes(t))) return false;
     if (q.sourceSite && sourceSite(p) !== q.sourceSite) return false;
+    if (untagged && !unorganized(p)) return false;
+    if (q.author && !matchesAuthor(p, q.author)) return false;
 
     // 同じ名前の作品タグでも、pixiv とニコニコでは別の絞り込みとして扱う。
     if (q.workTag) {
@@ -141,8 +150,7 @@ function matchingPosts<T extends Favorite>(
       if (words.some(({ negative, term }) => negative === contains(term))) return false;
     }
 
-    if (q.kind === 'untagged') return unorganized(p);
-    if (!q.kind || q.kind === 'all') return true;
+    if (!q.kind || q.kind === 'all' || q.kind === 'untagged') return true;
 
     // 後から画像を添付したカードは「画像」に含め、「テキスト」だけの一覧から外す。
     if ((q.kind === 'image' || q.kind === 'text') && attachmentSummary(p)) {

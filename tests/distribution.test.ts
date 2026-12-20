@@ -6,6 +6,76 @@ import { demoCover } from '../src/ui/demo-cover';
 
 const text = (path: string) => readFileSync(path, 'utf8');
 
+test('ストアへのリンクに付ける値は言語と固定の掲載場所だけ', () => {
+  const base = 'https://chromewebstore.google.com/detail/truefav/fccbmenenimjnpoimmbdpjmdbelmikeo?hl=';
+  const links = (path: string) =>
+    [
+      ...text(path)
+        .replaceAll('&amp;', '&')
+        .matchAll(/https:\/\/chromewebstore\.google\.com\/detail\/truefav\/[^"\s)]+/g),
+    ].map((m) => m[0]);
+  for (const lang of ['ja', 'en', 'ko', 'zh-CN', 'zh-TW']) {
+    const suffix = lang === 'ja' ? '' : lang + '/';
+    const expected = (source: string) =>
+      base + lang + '&utm_source=' + source + '&utm_medium=referral&utm_campaign=chrome_extension';
+    for (const page of ['about', 'guide'])
+      assert.deepEqual(links('web/' + page + '/' + suffix + 'index.html'), [expected('truefav_' + page)]);
+    assert.deepEqual(links(lang === 'en' ? 'README.md' : 'README.' + lang + '.md'), [expected('github')]);
+  }
+  assert.deepEqual(
+    links('docs/store-listing.md').filter((link) => link.includes('utm_source=')),
+    ['ja', 'en'].map(
+      (lang) => base + lang + '&utm_source=youtube&utm_medium=video&utm_campaign=chrome_extension',
+    ),
+  );
+});
+
+test('ストアの名称と短い紹介が拡張に一致し、5言語の掲載文が文字数に収まる', () => {
+  for (const locale of ['ja', 'en', 'ko', 'zh-CN', 'zh-TW']) {
+    const messages = JSON.parse(text(`public/_locales/${locale.replace('-', '_')}/messages.json`));
+    const suffix = locale === 'ja' ? '' : '.' + locale;
+    const doc = text(`docs/store-listing${suffix}.md`).replaceAll('\r', '');
+    const [header, details] = doc.split(/^---$/m);
+    const [intro, description] = locale === 'ja' ? header.split('## 詳しい紹介') : [header, details];
+    const [title, summary] = intro
+      .replace(/^# /, '')
+      .split('\n')
+      .filter((line) => line && !line.startsWith('##'))
+      .slice(-2);
+    assert.equal(title, messages.appName.message, locale);
+    assert.equal(summary, messages.appDescription.message, locale);
+    assert.ok(title.length <= 75 && summary.length <= 132, locale);
+    // コピー用の本文と同じく見出しの記号を外し、末尾まで改行をCRLFで数える。
+    const body = description.trim().replace(/^### /gm, '').replaceAll('\n', '\r\n');
+    assert.ok(body.length > 0 && body.length + 2 <= 4000, locale);
+  }
+});
+
+test('ストアの掲載文で対応SNSを6件以上まとめて列挙しない', () => {
+  // 初回設定にあるサイト名の長い列挙を検出する。個別の機能や通信先の説明は残せる。
+  const sites = [
+    /\bX\b/,
+    /pixiv/i,
+    /YouTube/i,
+    /Bluesky/i,
+    /Misskey/i,
+    /TikTok/i,
+    /ニコニコ動画|니코니코 동화|Niconico (?:動画|动画|動畫|Video)/i,
+    /ニコニコ静画|니코니코 정화|Niconico (?:静画|靜畫|Seiga)/i,
+    /Mastodon/i,
+  ];
+  for (const locale of ['ja', 'en', 'ko', 'zh-CN', 'zh-TW']) {
+    const suffix = locale === 'ja' ? '' : '.' + locale;
+    const doc = text(`docs/store-listing${suffix}.md`).split(/^---\s*$/m);
+    const description = doc[locale === 'ja' ? 0 : 1];
+    assert.ok(description?.trim(), locale);
+    for (const paragraph of description.split(/\r?\n\s*\r?\n/)) {
+      const count = sites.filter((site) => site.test(paragraph)).length;
+      assert.ok(count <= 5, `${locale}の説明に${count}サイトが集中しています。掲載文を確認してください。`);
+    }
+  }
+});
+
 test('本体のMIT表記と素材一覧は同じ版を対象にする', () => {
   const pkg = JSON.parse(text('package.json'));
   const lock = JSON.parse(text('package-lock.json')).packages[''];

@@ -166,6 +166,8 @@ interface PendingChange {
   updatedAt: string;
   memoBase?: MemoBase;
   unverifiedMemo?: MemoBase;
+  // 自動削除を送る前に、ほかの端末で元のゴミ箱の版が変わっていないか確認する。
+  expired?: { from: string; article?: string };
 }
 
 function memoBase(item: Favorite): MemoBase {
@@ -526,6 +528,7 @@ async function changeArticle(tx: IDBTransaction, id: string, item?: PreparedArti
   // 未送信のまま何度編集しても、比較の基準は最後に同期した版のままにする。
   const base = previous?.confirmed ?? previous?.base;
   local.put({ id, updatedAt, digest, base } satisfies ArticleVersion, versionPrefix + id);
+  return updatedAt;
 }
 
 export async function articleSnapshot() {
@@ -594,9 +597,20 @@ export type RestoreEntry = {
   article?: { updatedAt: string; item: PreparedArticle | null };
 };
 
+// 読み込み側でID昇順・重複なしを確認した最大32件。既存の添付画像を読み直さずに照合する。
+async function existingRestoreIds(posts: IDBObjectStore, entries: RestoreEntry[]) {
+  const range = IDBKeyRange.bound(entries[0].post.id, entries.at(-1)!.post.id);
+  const keys = await request(posts.getAllKeys(range, entries.length + 1));
+  if (keys.length <= entries.length) return new Set(keys);
+
+  // 移行先だけにあるカードが多いと範囲の末尾が欠ける。対象のIDだけを同じトランザクション内で照会する。
+  return new Set(await Promise.all(entries.map(({ post }) => request(posts.getKey(post.id)))));
+}
+
 // 検証とハッシュ計算は呼び出し前に済ませる。既存データや他端末から届いた削除記録は
 // 書き込みトランザクションの中で確認し、復元で上書きしない。
 export async function restoreBatch(entries: RestoreEntry[]) {
+  if (!entries.length) return { imported: 0, restored: 0, skipped: 0 };
   const tx = (await db()).transaction(['posts', 'pending', 'meta'], 'readwrite');
   const posts = tx.objectStore('posts'),
     meta = tx.objectStore('meta');
@@ -605,10 +619,16 @@ export async function restoreBatch(entries: RestoreEntry[]) {
     skipped = 0;
 
   await commitWrites(tx, async () => {
-    for (const { post, article } of entries) {
+    const [existing, versions] = await Promise.all([
+      existingRestoreIds(posts, entries),
+      Promise.all(
+        entries.map(({ post, article }) => article && request(meta.getKey(versionPrefix + post.id))),
+      ),
+    ]);
+    for (const [i, { post, article }] of entries.entries()) {
       const { id } = post;
-      const old: Favorite | undefined = await request(posts.get(id));
-      if (old?.deletedAt || old?.trashedAt || post.deletedAt || post.trashedAt) {
+      const old = existing.has(id);
+      if (post.deletedAt || post.trashedAt) {
         skipped++;
         continue;
       }
@@ -621,12 +641,15 @@ export async function restoreBatch(entries: RestoreEntry[]) {
       }
 
       // 既存のカードにも本文だけ補える。ただし本文の削除記録があれば復活させない。
-      if (
-        article &&
-        supportsArticle(post) &&
-        (!old || article.item) &&
-        !(await request(meta.get(versionPrefix + id)))
-      ) {
+      if (article && supportsArticle(post) && (!old || article.item) && versions[i] === undefined) {
+        // 既存のカードに本文を補う場合だけ、ゴミ箱や削除済みでないことを本体で確認する。
+        if (old) {
+          const saved: Favorite | undefined = await request(posts.get(id));
+          if (!saved || saved.deletedAt || saved.trashedAt) {
+            skipped++;
+            continue;
+          }
+        }
         const { item, updatedAt } = article;
         if (item) {
           putBody(meta, item);
@@ -768,7 +791,9 @@ export async function replaceOnRevisit(
     return false;
   }
 
-  await commitWrites(tx, () => changeArticle(tx, target.id, item));
+  await commitWrites(tx, async () => {
+    await changeArticle(tx, target.id, item);
+  });
   notify();
   return true;
 }
@@ -1582,12 +1607,16 @@ async function changeTrash(
           await saveLocalChange(tx, { ...item, updatedAt }, memoBase(item));
         } else {
           // 他の端末にも削除を伝えるため、内容を含まない削除記録だけ残す。
+          let article: string | undefined;
           if (item.kind === 'bookmark') {
             dropLocalFile(tx, id);
             if (!item.url.startsWith(localFileUrl) && !isNoteUrl(item.url))
-              await changeArticle(tx, id, undefined, updatedAt);
+              article = await changeArticle(tx, id, undefined, updatedAt);
           }
-          saveLocalChange(tx, deletionMarker(item.kind, id, updatedAt));
+          const deletion: PendingChange = { id, updatedAt };
+          if (action === 'expire') deletion.expired = { from: item.updatedAt, article };
+          store.put(deletionMarker(item.kind, id, updatedAt));
+          tx.objectStore('pending').put(deletion);
           removed.add(id);
         }
         changed++;
@@ -1892,7 +1921,14 @@ export async function mergeRemote(input: Favorite, options: MergeOptions = {}): 
     const merged = await mergePendingMemo(tx, local, remote, options);
     if (merged !== undefined) return merged;
   }
-  const useRemote = preferRemote(remote, local);
+  // 長期間オフラインの端末が古いゴミ箱を掃除しても、その間に他端末で
+  // 復元・再削除したカードを上書きしない。手動の完全削除は通常の日時順。
+  const deletion =
+    local?.deletedAt && !remote.deletedAt
+      ? await request<PendingChange | undefined>(tx.objectStore('pending').get(remote.id))
+      : undefined;
+  const expired = deletion && deletion.updatedAt === local?.updatedAt ? deletion.expired : undefined;
+  const useRemote = preferRemote(remote, local) || (expired && remote.updatedAt > expired.from);
   if (local) {
     // 手元の旧版を更新した直後は、同期先にだけ登録や解除の指定が残ることもある。
     const preferred = useRemote ? remote : local;
@@ -1927,6 +1963,13 @@ export async function mergeRemote(input: Favorite, options: MergeOptions = {}): 
       return;
     }
 
+    if (expired?.article) {
+      // 自動削除と一緒に作った本文の削除記録だけを取り消し、同期先から本文を取り直す。
+      const meta = tx.objectStore('meta');
+      const key = versionPrefix + remote.id;
+      const version = await request<ArticleVersion | undefined>(meta.get(key));
+      if (version?.digest === null && version.updatedAt === expired.article) meta.delete(key);
+    }
     if (remote.deletedAt && local) await dropMcpHistory(tx, new Set([remote.id]));
     if (remote.kind === 'bookmark' && remote.deletedAt) {
       dropLocalFile(tx, remote.id);
@@ -2008,6 +2051,11 @@ export async function commitSyncResult(
     ready = true;
   });
   return ready;
+}
+
+// 保存した検索条件などを、別のタブからの変更を上書きせず読み書きする。
+export async function metaTransaction() {
+  return (await db()).transaction('meta', 'readwrite');
 }
 
 export async function getMeta<T>(key: string): Promise<T | undefined> {

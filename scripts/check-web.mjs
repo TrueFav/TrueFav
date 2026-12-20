@@ -140,7 +140,11 @@ async function checkPageHead(file, expectedRules) {
         }
         const lang = language || 'ja';
         const storeURL =
-          'https://chromewebstore.google.com/detail/truefav/fccbmenenimjnpoimmbdpjmdbelmikeo?hl=' + lang;
+          'https://chromewebstore.google.com/detail/truefav/fccbmenenimjnpoimmbdpjmdbelmikeo?hl=' +
+          lang +
+          '&utm_source=truefav_' +
+          page +
+          '&utm_medium=referral&utm_campaign=chrome_extension';
         const install = doc.querySelector(
           (page === 'about' ? '.hero' : '#chrome') + ' a[href="' + storeURL + '"]',
         );
@@ -148,6 +152,26 @@ async function checkPageHead(file, expectedRules) {
         assert.equal(install.target, '_blank');
         assert.equal(install.rel, 'noopener noreferrer');
         const prefix = language ? '../../' : '../';
+        if (page === 'about') {
+          const note = doc.querySelector('.hero .privacy-note');
+          const title = note?.querySelector('#privacy-promise')?.textContent.trim();
+          assert.ok(title && !note.querySelector('details #privacy-promise'), file);
+          assert.equal(note.querySelectorAll('ul > li').length, 3, file);
+          const backup = prefix + 'guide/' + (language ? lang + '/' : '') + '#backup';
+          assert.equal(note.querySelector('ul a').getAttribute('href'), backup, file);
+          assert.ok(note.querySelector('ul a[href="#developers"]'), file);
+          assert.match(doc.querySelector('#developers').textContent, /MIT/, file);
+          assert.match(doc.querySelector('#continuity').textContent, /JSONL/, file);
+          assert.equal(doc.querySelector('#continuity a').getAttribute('href'), backup, file);
+          assert.ok(note.querySelector('details summary').textContent.trim());
+          const policy = note.querySelector('details a');
+          assert.equal(
+            policy.getAttribute('href'),
+            prefix + 'privacy.html#privacy' + (language ? '-' + lang : ''),
+          );
+          assert.equal(policy.hreflang, lang);
+          assert.ok(note.querySelector('details').textContent.includes('AI'));
+        }
         assert.equal(doc.documentElement.lang, lang);
         assert.ok(doc.querySelector('a[href="' + prefix + '"]'));
         assert.ok(doc.querySelector('a[href^="' + prefix + 'index.html?demo=1"]'));
@@ -203,6 +227,8 @@ async function checkPageHead(file, expectedRules) {
           assert.equal(Number(gallery.height), bytes.readUInt32BE(20));
           assert.ok(doc.querySelector('.hero a[href="../guide/#chrome"]'));
           assert.ok(doc.querySelector('#developers'));
+          assert.ok(doc.querySelector('#support a[href="https://github.com/sponsors/TrueFav"]'));
+          assert.ok(doc.querySelector('footer a[href="#support"]'));
           assert.ok(doc.querySelector('header a[href="../guide/"]'));
           // Googleのアプリ情報からも参照するため、公開済みのリンクと移動先を維持する。
           assert.ok(doc.querySelector('#truefav-mcp a[href="#mcp-terms"]'));
@@ -521,6 +547,10 @@ await open(
     assert.equal(doc.querySelector('#settings-tab-social').textContent.trim(), 'Save from phone');
     assert.equal(doc.querySelector('#settings-tab-ai').textContent.trim(), 'AI integration');
     assert.equal(doc.querySelector('#settings-tab-data').textContent.trim(), 'Backups & data');
+    assert.equal(
+      doc.querySelector('.policy-links a[href="./about/#support"]').textContent.trim(),
+      'Support development (Japanese)',
+    );
     doc.querySelector('dialog[open]').close();
     const remove = doc.querySelector('.post-card [aria-label="Move bookmark to trash"]');
     remove.click();
@@ -565,6 +595,8 @@ for (const [language, trash, aiTab, dataTab] of [
       assert.equal(doc.querySelector('#truefav-language').value, language);
       assert.equal(doc.querySelector('#settings-tab-ai').textContent.trim(), aiTab);
       assert.equal(doc.querySelector('#settings-tab-data').textContent.trim(), dataTab);
+      const support = doc.querySelector('.policy-links a[href="./about/#support"]').textContent;
+      assert.doesNotMatch(support, /Support development|開発を支援/);
     },
     language,
   );

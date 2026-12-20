@@ -17,6 +17,7 @@ import { socialSettings, switchRow, webSharing } from './social-panel';
 import { createStoragePanel } from './storage-panel';
 import { handoffButton, releaseButton } from './web-handoff';
 import { launcherSettings } from './library-launcher';
+import { releaseHistory } from './release-notice';
 import type { CloudProvider } from '../lib/cloud-auth';
 import { backupControls } from './transfer-panel';
 
@@ -150,7 +151,11 @@ export function showSettings(view: LibraryView, tab: SettingsTab, suggested?: Cl
           () => select(options.findIndex(([id]) => id === 'storage')),
         ),
       );
-    if (!isDemo) panel.append(sampleLink());
+    if (!isDemo)
+      panel.append(
+        sampleLink(),
+        releaseHistory((tab) => select(options.findIndex(([id]) => id === tab))),
+      );
 
     panel.append(
       switchRow(
@@ -304,8 +309,8 @@ export function showSettings(view: LibraryView, tab: SettingsTab, suggested?: Cl
         'p',
         'field-hint',
         uiText(
-          '保存と検索はブラウザ内で行います。同期を使うと、選んだクラウドに直接送ります。公式のクラウドAI連携では、TrueFavのサーバーが共有内容を一時的に読み取ります。カードやメモの内容はサーバーに保存せず、接続に必要な認証情報や期限を保管します。',
-          'Cards and notes are stored and searched in your browser. Sync sends them directly to your chosen cloud. The official TrueFav AI server processes shared content temporarily. It stores connection credentials and expiry dates, but does not keep copies of your cards or notes.',
+          '保存と検索はブラウザ内で行います。同期を使うと、選んだクラウドに直接送ります。公式のクラウドAI連携では、TrueFavのサーバーが共有内容を一時的に読み取ります。カードやメモの内容はサーバーに保存せず、接続に必要な認証情報や有効期限、ファイルの照合情報などを保管します。',
+          'Cards and notes are stored and searched in your browser. Sync sends them directly to your chosen cloud. The official TrueFav AI server processes shared content temporarily. It keeps credentials, expiry dates and file verification data. It does not store your cards or notes.',
         ),
       ),
       policyLinks(),

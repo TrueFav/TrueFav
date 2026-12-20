@@ -9,7 +9,14 @@ import { listLibraryPosts } from './repository';
 import type { Favorite } from './types';
 import { safeUrl } from './validation';
 
-export type RemoteScope = { tag: string; all?: true; memos: boolean; files: boolean; allowed: WriteOp[] };
+export type RemoteScope = {
+  tag: string;
+  all?: true;
+  memos: boolean;
+  files: boolean;
+  phixiv?: true;
+  allowed: WriteOp[];
+};
 export type RemoteItem = {
   id: string;
   kind: 'post' | 'bookmark' | 'file' | 'note';
@@ -50,9 +57,10 @@ function tag(value: string) {
 }
 
 export function verifyRemoteScope(scope: RemoteScope) {
-  only(scope, ['tag', 'all', 'memos', 'files', 'allowed']);
+  only(scope, ['tag', 'all', 'memos', 'files', 'phixiv', 'allowed']);
   check(scope.all === true ? scope.tag === '' : scope.all === undefined && tag(scope.tag));
   check(typeof scope.memos === 'boolean' && typeof scope.files === 'boolean');
+  check(scope.phixiv === undefined || scope.phixiv === true);
   check(Array.isArray(scope.allowed) && scope.allowed.length <= operations.length);
   check(scope.allowed.every((op) => operations.includes(op)));
   check(new Set(scope.allowed).size === scope.allowed.length);

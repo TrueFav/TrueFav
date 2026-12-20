@@ -57,6 +57,13 @@ async function openTab(updateDuringSettings = false) {
   assert.equal(requests, 1);
   return {
     invalidate,
+    diagnose(id: string) {
+      let result: unknown;
+      page.emit('onMessage', { type: 'CHECK_SOCIAL_CONNECTION' }, { id }, (reply: unknown) => {
+        result = structuredClone(reply);
+      });
+      return result;
+    },
     hide: () => page.emit('pagehide'),
     async restore() {
       page.emit('pageshow', { persisted: true });
@@ -72,6 +79,18 @@ async function openTab(updateDuringSettings = false) {
     },
   };
 }
+
+test('連携の診断には同じ拡張にだけ操作の設定を返し、監視停止後は応答しない', async () => {
+  const tab = await openTab();
+  assert.equal(tab.diagnose('other'), undefined);
+  assert.deepEqual(tab.diagnose('truefav'), { network: 'x', actions: ['like'] });
+  tab.hide();
+  assert.equal(tab.diagnose('truefav'), undefined);
+  await tab.restore();
+  assert.deepEqual(tab.diagnose('truefav'), { network: 'x', actions: ['like'] });
+  tab.invalidate();
+  assert.equal(tab.diagnose('truefav'), undefined);
+});
 
 test('X のタブを離れると監視を解除し、戻ると一度だけ再開する', async () => {
   const tab = await openTab();

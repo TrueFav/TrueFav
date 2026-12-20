@@ -107,7 +107,8 @@ html:lang(zh) :is(.lead, .label, h1, h2, .photo p, .note, .search) {
 html:lang(zh) :is(h1, h2) {
   letter-spacing: 0.02em;
 }
-body[data-preview] .summary {
+.summary,
+.privacy-note div > p {
   text-wrap: balance;
 }
 @media (max-width: 1120px) {
@@ -184,6 +185,15 @@ em {
   line-height: 1.95;
   color: #564d45;
 }
+.summary a {
+  display: block;
+  width: fit-content;
+  text-wrap: balance;
+}
+.lead small {
+  display: block;
+  text-wrap: pretty;
+}
 .actions {
   margin: 31px 0 10px;
   gap: 30px;
@@ -224,6 +234,57 @@ small {
 }
 .extension-link:hover {
   background: #f5e9db;
+}
+.privacy-note {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 10px;
+  max-width: min(475px, 94%);
+  margin-top: 24px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+  line-height: 1.7;
+  color: #564d45;
+}
+.privacy-note svg,
+.privacy-note strong {
+  color: #295d57;
+}
+.privacy-note strong {
+  display: block;
+  text-wrap: balance;
+  font-size: 16px;
+  line-height: 1.5;
+  margin-bottom: 5px;
+}
+.privacy-note ul {
+  padding-inline-start: 1.15em;
+  margin: 8px 0 4px;
+  text-wrap: pretty;
+}
+.privacy-note li + li {
+  margin-top: 4px;
+}
+.privacy-note li::marker {
+  color: #46766b;
+}
+.privacy-note details {
+  border: 0;
+  padding: 0;
+  font-size: inherit;
+}
+.privacy-note summary {
+  color: var(--red);
+  justify-content: flex-start;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  padding-top: 4px;
+}
+.privacy-note details p {
+  padding: 6px 0;
 }
 .album {
   position: relative;
@@ -354,9 +415,6 @@ h2 {
 .example h2 {
   margin: 16px 0 20px;
   font-size: clamp(26px, 2.85vw, 38px);
-}
-.example h2 span {
-  display: inline-block;
 }
 .example p + p {
   margin-top: 12px;
@@ -495,13 +553,43 @@ footer strong {
   margin-right: auto;
   font-size: 24px;
 }
+#support,
 #developers {
   border-top: 1px solid var(--line);
   padding: 60px 0;
 }
+#support {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(280px, 1fr);
+  align-items: start;
+  gap: 6%;
+}
+#support h2,
 #developers h2 {
   margin: 16px 0;
 }
+#support details {
+  margin-top: 18px;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
+#support details p {
+  font-size: 15px;
+  padding-right: 0;
+}
+.support-action {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 34px 12px;
+  background: #f5e9db;
+  border-radius: 14px;
+}
+.support-action .primary {
+  gap: 12px;
+  margin-bottom: 12px;
+}
+#support p:not(.label),
 #developers p:not(.label) {
   max-width: 52em;
   color: #514944;
@@ -527,6 +615,7 @@ body[data-preview] nav,
 body[data-preview] .summary a,
 body[data-preview] .actions,
 body[data-preview] .extension-links,
+body[data-preview] .privacy-note,
 body[data-preview] small {
   display: none;
 }
@@ -574,11 +663,13 @@ body[data-preview] .brand img {
   .hero {
     padding: 54px 0;
   }
-  .wide {
-    display: none;
-  }
   .summary {
     max-width: 95%;
+  }
+}
+@media (max-width: 379px), (min-width: 761px) and (max-width: 970px) {
+  .wide {
+    display: none;
   }
 }
 @media (min-width: 621px) and (max-width: 800px) {
@@ -590,6 +681,26 @@ body[data-preview] .brand img {
   nav a[href='#features'],
   nav a[href='#faq'] {
     display: none;
+  }
+}
+/* ノートPCでも保存先の案内が見えるよう、紹介部分の縦の余白を抑える。 */
+@media (min-width: 761px) and (max-height: 940px) {
+  body:not([data-preview]) .hero {
+    padding-top: clamp(24px, 4vh, 38px);
+  }
+  body:not([data-preview]) h1 {
+    font-size: clamp(44px, 5vw, 60px);
+    margin: 14px 0;
+  }
+  body:not([data-preview]) .summary {
+    line-height: 1.75;
+  }
+  .actions {
+    margin-top: 22px;
+  }
+  .privacy-note {
+    margin-top: 18px;
+    padding-top: 14px;
   }
 }
 @media (max-width: 760px) {
@@ -611,8 +722,16 @@ body[data-preview] .brand img {
     grid-template-columns: 1fr;
     gap: 24px;
   }
+  #support,
   #developers {
     padding: 44px 0;
+  }
+  #support {
+    grid-template-columns: 1fr;
+    gap: 24px;
+  }
+  .support-action {
+    padding-block: 24px;
   }
   .open {
     font-size: 13px;
@@ -645,6 +764,9 @@ body[data-preview] .brand img {
   .album {
     width: min(98%, 480px);
     margin: auto;
+  }
+  .privacy-note {
+    max-width: 100%;
   }
   #features,
   .mcp-intro,

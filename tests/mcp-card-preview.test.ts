@@ -124,6 +124,38 @@ test('クラウドの通常・分割とPC共有を区別し、下書き・非公
   assert.equal((await cardSharing(post))[0].fields, undefined);
 });
 
+test('pixiv閲覧リンクは共有範囲と各接続の許可に従い、通信せずに元のURLと並べる', async (t) => {
+  const ids = await isolated(t);
+  const url = 'https://www.pixiv.net/artworks/123456789';
+  const link = 'https://www.phixiv.net/artworks/123456789';
+  const post = await saveBookmark({ title: '作品', url, text: '', tags: [tag] }, 'new');
+  ids.push(post.id);
+  const updatedAt = Date.now() + 1000;
+  await cloud({ updatedAt });
+  await setMeta(local, {
+    digest: 'fake',
+    state: { ...fields, updatedAt, articles: false, images: false, phixiv: true },
+  });
+  const [normal, pc] = await cardSharing(post, true);
+  assert.equal(normal.fields?.url, url);
+  assert.equal(normal.fields?.phixivUrl, undefined);
+  assert.equal(pc.fields?.url, url);
+  assert.equal(pc.fields?.phixivUrl, link);
+  await setMeta(local, { digest: 'fake', state: { ...fields, updatedAt, articles: false, images: false } });
+  for (const split of [undefined, { articles: false, fullMemos: false }]) {
+    await cloud({ updatedAt, phixiv: true, split });
+    const [enabled, disabled] = await cardSharing(post, true);
+    assert.equal(enabled.fields?.url, url);
+    assert.equal(enabled.fields?.phixivUrl, link);
+    assert.equal(disabled.fields?.phixivUrl, undefined);
+    assert.equal((await cardSharing(post))[0].fields, undefined);
+  }
+  await cloud({ updatedAt, tag: 'other', phixiv: true });
+  assert.equal((await cardSharing(post, true))[0].fields, undefined);
+  await cloud({ updatedAt, phixiv: 'true' });
+  await assert.rejects(cardSharing(post, true), /Invalid TrueFav sharing index/);
+});
+
 test('共有対象と更新の遅れ、期限切れ、停止中、更新失敗を区別する', async (t) => {
   const ids = await isolated(t);
   const post = await saveNote({ memo: '状態のテスト', tags: [tag] });

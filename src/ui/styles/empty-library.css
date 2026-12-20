@@ -60,6 +60,37 @@
   font-size: 12px;
 }
 
+.empty-privacy {
+  max-width: 490px;
+  margin: 20px auto 0;
+  text-align: start;
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+  color: #695646;
+  font-size: 13px;
+  line-height: 1.65;
+}
+.empty-privacy h3 {
+  margin: 0;
+  color: #89442e;
+  font-size: 16px;
+  text-wrap: balance;
+}
+.empty-privacy p {
+  margin: 6px 0 0;
+}
+.empty-privacy-option {
+  display: flex;
+  gap: 8px;
+}
+.empty-privacy-option .icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 3px;
+  color: #985638;
+}
+
 .empty-transfer {
   max-width: 490px;
   margin: 22px auto 0;
@@ -202,6 +233,12 @@
   overflow-y: auto;
   overscroll-behavior: contain;
 }
+#cleanup-differences .cleanup-reasons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.6em;
+  color: #893b22;
+}
 .cleanup-filter {
   display: block;
   width: 100%;
@@ -306,6 +343,9 @@
   }
 }
 @media (min-width: 601px) and (max-height: 820px) {
+  .empty-privacy {
+    margin-top: 12px;
+  }
   .empty-transfer {
     margin-top: 12px;
     padding-block: 12px;

@@ -11,9 +11,9 @@
     <meta name="theme-color" content="#faf7f0" />
     <meta
       name="description"
-      content="收藏貼文、文章、檔案連結和自己的筆記。在瀏覽器裡搜尋，或請 AI 從收藏中找出你的喜好。免註冊就能體驗 TrueFav。"
+      content="那間咖啡店，上次在哪裡看到的？把社群貼文、文章、雲端檔案連結和筆記一起存進 TrueFav。免註冊，在瀏覽器輸入還記得的幾個字，就能一次搜尋。"
     />
-    <title>TrueFav｜集中收藏與搜尋社群貼文、網頁和筆記</title>
+    <title>TrueFav｜集中儲存與搜尋貼文、文章和筆記</title>
     <link rel="icon" href="../../icons/192.png" />
     <link rel="stylesheet" href="../style.css" />
   </head>
@@ -35,26 +35,62 @@
       <section class="hero" aria-labelledby="intro">
         <div class="lead">
           <p class="label">你的小小收藏庫</p>
-          <h1 id="intro">找回那些<br />讓你<em>心動的事</em></h1>
+          <h1 id="intro">上次在<em>哪裡</em><br />看到的？</h1>
           <p class="summary">
-            按過讚的照片、文章裡的一句話、想去的地方。把它們收在一起，只記得幾個字也能找回來。
+            把社群貼文、文章和自己的筆記都存進 TrueFav。只記得幾個字，也能一次搜尋。<a href="#mcp"
+              >問問 AI，你收藏的東西有哪些共同點。</a
+            >
           </p>
           <div class="actions">
             <a class="primary" href="../../index.html?demo=1&amp;tour=1&amp;lang=zh-TW"
               >體驗導覽<span aria-hidden="true">→</span></a
             ><a href="../../">開啟應用程式</a>
           </div>
-          <small>不用註冊，直接用虛構的範例卡片試試看。</small>
+          <small>免註冊。試著收藏一間虛構的咖啡店，再搜尋「窗邊」找回它。</small>
           <div class="extension-links">
             <a
               class="extension-link"
-              href="https://chromewebstore.google.com/detail/truefav/fccbmenenimjnpoimmbdpjmdbelmikeo?hl=zh-TW"
+              href="https://chromewebstore.google.com/detail/truefav/fccbmenenimjnpoimmbdpjmdbelmikeo?hl=zh-TW&amp;utm_source=truefav_about&amp;utm_medium=referral&amp;utm_campaign=chrome_extension"
               target="_blank"
               rel="noopener noreferrer"
               >加到 Chrome <span aria-hidden="true">↗</span></a
             >
             <a href="../../guide/zh-TW/#chrome">擴充功能指南 <span aria-hidden="true">→</span></a>
           </div>
+          <aside class="privacy-note" aria-labelledby="privacy-promise">
+            <svg
+              aria-hidden="true"
+              width="23"
+              height="24"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M12 2 3.5 5.5V11c0 5.1 3.1 8.5 8.5 11 5.4-2.5 8.5-5.9 8.5-11V5.5Z" />
+              <path d="m8 11.5 2.6 2.6L16 8.7" />
+            </svg>
+            <div>
+              <strong id="privacy-promise">你的收藏，由你保管。</strong>
+              <ul>
+                <li>卡片和筆記儲存在瀏覽器中，TrueFav 伺服器不保留副本。</li>
+                <li>就算官網關閉，你也能閱讀<a href="../../guide/zh-TW/#backup">事先匯出的筆記</a>。</li>
+                <li><a href="#developers">原始碼公開</a>，任何人都能接手開發。</li>
+              </ul>
+              <details>
+                <summary>開啟同步或 AI 分享後會怎樣？</summary>
+                <p>同步時，瀏覽器會將卡片和筆記直接傳送到你自己的雲端儲存空間，不會經過 TrueFav 伺服器。</p>
+                <p>
+                  使用官方雲端 AI
+                  分享時，伺服器會暫時處理你分享的內容。分享檔案儲存在你自己的雲端。伺服器會保留連線所需的憑證、有效期限和檔案驗證資訊等。搜尋結果可能會留在
+                  AI 應用程式的對話紀錄中。
+                </p>
+                <a href="../../privacy.html#privacy-zh-TW" hreflang="zh-TW">隱私權政策</a>
+              </details>
+            </div>
+          </aside>
         </div>
         <div class="album" aria-hidden="true">
           <div class="paper"></div>
@@ -138,12 +174,16 @@
         <div class="example">
           <div>
             <p class="label">你的收藏庫</p>
-            <h2 id="steps">一趟旅行，<span>線索散落各處。</span></h2>
+            <h2 id="steps">隨手收藏，<br />有空再整理。</h2>
             <p>
-              社群網站上的湖畔照片、Google Drive
-              裡的行程表連結，還有朋友推薦的小車站名稱。把它們存起來，加上同一個標籤。
+              在社群上看到的湖畔影片、海邊遊記、雲端行程表的連結，看到就先存下來。之後再一起加上<strong>「旅行」</strong>標籤。
             </p>
-            <p>沒有網址也可以單獨寫筆記，或直接在卡片上記下當初收藏的理由。</p>
+            <p>
+              透過 Chrome 擴充功能連結支援的社群網站，按讚時就能收藏。手機上可以用<a
+                href="../../guide/zh-TW/#mobile"
+                >分享選單</a
+              >。你可以在卡片上寫下心得，也能單獨列一份行李清單，不用附上網址。
+            </p>
             <a class="guide-link" href="../../guide/zh-TW/#save"
               >儲存第一張卡片<span aria-hidden="true">→</span></a
             >
@@ -160,9 +200,13 @@
         <div class="example">
           <div>
             <p class="label">搜尋</p>
-            <h2>只記得<span>那片晚霞？</span></h2>
+            <h2>忘了咖啡店的名字？</h2>
             <p>
-              搜尋筆記裡的字句，或是已擷取的文章內容。用標籤或網站縮小搜尋範圍，先試一個關鍵字，再加一個，找得更準。
+              記得有人推薦過那裡的咖啡，卻想不起來是在貼文還是遊記裡看到的？在示範版搜尋<strong>「咖啡」</strong>，就能找到三張相關的卡片。
+            </p>
+            <p>
+              輸入關鍵字，就能一次搜尋標題、作者、儲存的貼文內容和自己的筆記。用電腦上的
+              <a href="../../guide/zh-TW/#chrome">Chrome 擴充功能</a>擷取的文章內文，在網頁版也能搜尋。
             </p>
             <p>
               在裝置上儲存和搜尋時，TrueFav 不會把你的卡片、筆記或搜尋字詞傳給開發者。<a href="#faq"
@@ -268,6 +312,15 @@
             >。原始檔案不會同步。
           </p>
         </details>
+        <details id="continuity">
+          <summary>如果 TrueFav 停止服務，我還能查看儲存的內容嗎？</summary>
+          <p>
+            可以。請先<a href="../../guide/zh-TW/#backup">匯出備份</a
+            >。即使無法連上官網，仍能用文字編輯器開啟手邊的 JSONL
+            檔案，查看筆記和網址。若也想保留已儲存的文章內文，請在匯出時選擇包含內文。
+          </p>
+          <p>如果原網站移除了網頁或外部圖片，你可能就無法再查看這些內容。請另外保管原始檔案。</p>
+        </details>
         <details>
           <summary>開發者會收到哪些資料？</summary>
           <p>
@@ -292,6 +345,9 @@
       <section id="developers" aria-labelledby="dev">
         <p class="label">開放原始碼</p>
         <h2 id="dev">一起擴充 TrueFav</h2>
+        <p>
+          TrueFav 自行撰寫的程式碼以 MIT 授權條款釋出。即使我們停止維護，任何人仍可修改並重新散布這些程式碼。
+        </p>
         <p>
           TrueFav
           採用外掛架構。你可以在自己的版本裡加入新的資料來源或收藏庫功能，再執行測試。開發者指南以日文撰寫。

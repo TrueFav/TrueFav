@@ -1,0 +1,65 @@
+export const socialDiagnosticsTranslations: Readonly<Record<string, readonly [string, string, string]>> = {
+  'Checking integration…': ['연동 확인 중…', '正在检查关联状态…', '正在檢查連結狀態…'],
+  'Integration off': ['연동 꺼짐', '关联已关闭', '連結已關閉'],
+  'No site access. Turn on the switch and allow access to connect.': [
+    '사이트 접근 권한이 없습니다. 연동하려면 스위치를 켜고 접근을 허용하세요.',
+    '尚未授权访问。请打开开关并允许访问以启用关联。',
+    '尚未授權存取。請開啟開關並允許存取以啟用連結。',
+  ],
+  'Site access is missing. Switch off, then on again and allow access.': [
+    '사이트 접근 권한이 없습니다. 스위치를 껐다가 다시 켜고 접근을 허용하세요.',
+    '缺少网站访问权限。请关闭开关后重新打开，并允许访问。',
+    '缺少網站存取權限。請關閉開關後重新開啟，並允許存取。',
+  ],
+  'Integration not registered. Switch off, then on again.': [
+    '연동이 등록되지 않았습니다. 스위치를 껐다가 다시 켜세요.',
+    '关联尚未注册。请关闭开关后重新打开。',
+    '連結尚未註冊。請關閉開關後重新開啟。',
+  ],
+  'Choose at least one save action.': [
+    '저장 동작을 하나 이상 선택하세요.',
+    '请至少选择一种保存操作。',
+    '請至少選擇一種儲存動作。',
+  ],
+  'Configured. Open the site in a regular tab and check again.': [
+    '설정 완료. 일반 탭에서 사이트를 열고 다시 확인하세요.',
+    '已设置。请在普通标签页中打开网站，然后重新检查。',
+    '已設定。請在一般分頁中開啟網站，然後重新檢查。',
+  ],
+  'Configured. Some browsers hide X tabs from this check. Reload X if saving fails.': [
+    '설정 완료. 브라우저에 따라 X 탭을 확인할 수 없습니다. 저장에 실패하면 X를 새로고침하세요.',
+    '已设置。某些浏览器不允许检查 X 标签页。如果无法保存，请刷新 X。',
+    '已設定。部分瀏覽器不允許檢查 X 分頁。如果無法儲存，請重新載入 X。',
+  ],
+  'Waiting for the tab. View the site, then check again.': [
+    '탭이 로드되기를 기다리는 중입니다. 사이트를 표시한 후 다시 확인하세요.',
+    '正在等待标签页加载。请显示网站后重新检查。',
+    '正在等候分頁載入。請顯示網站後重新檢查。',
+  ],
+  'Settings confirmed in open tabs.': [
+    '열려 있는 탭에 설정이 적용되었습니다.',
+    '已在打开的标签页中确认设置。',
+    '已在開啟的分頁中確認設定。',
+  ],
+  'Some tabs are unconfirmed. Reload the site and check again.': [
+    '일부 탭에서 설정을 확인할 수 없습니다. 사이트를 새로고침하고 다시 확인하세요.',
+    '部分标签页尚未确认。请刷新网站后重新检查。',
+    '部分分頁尚未確認。請重新載入網站後再檢查。',
+  ],
+  'Tab settings unconfirmed. Reload the site and check again.': [
+    '탭에서 설정을 확인할 수 없습니다. 사이트를 새로고침하고 다시 확인하세요.',
+    '无法确认标签页中的设置。请刷新网站后重新检查。',
+    '無法確認分頁中的設定。請重新載入網站後再檢查。',
+  ],
+  'Status unavailable. Reopen Social sites.': [
+    '상태를 확인할 수 없습니다. 소셜 사이트 설정을 다시 여세요.',
+    '无法获取状态。请重新打开社交网站设置。',
+    '無法取得狀態。請重新開啟社群網站設定。',
+  ],
+  'Check whether regular tabs have the current settings. This check does not read or save posts.': [
+    '일반 탭에 연동 설정이 적용되었는지 확인합니다. 확인 중에는 게시물을 읽거나 저장하지 않습니다.',
+    '检查普通标签页是否已应用当前关联设置。检查时不会读取或保存帖子。',
+    '檢查一般分頁是否已套用目前的連結設定。檢查時不會讀取或儲存貼文。',
+  ],
+  'Check status again': ['상태 다시 확인', '重新检查状态', '重新檢查狀態'],
+};

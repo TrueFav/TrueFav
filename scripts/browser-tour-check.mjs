@@ -97,6 +97,7 @@ try {
       assert.deepEqual(overflow, [], name + ' ' + width + ' ' + locale);
     }
     const segment = locale === 'ja' ? '' : locale + '/';
+    const tourTerm = { ja: '窓際', en: 'window seat', ko: '창가', 'zh-CN': '窗边', 'zh-TW': '窗邊' }[locale];
     const policyId = locale === 'ja' ? 'privacy' : 'privacy-' + locale;
     for (const name of ['about', 'guide']) {
       await page.goto(base + name + '/');
@@ -113,6 +114,15 @@ try {
       await menu.locator('a[hreflang="ja"]').click();
       assert.equal(page.url(), base + name + '/');
       await page.setViewportSize({ width, height: 900 });
+      // 紹介ページから、案内した言語の喫茶店デモに直接入れることを確かめる。
+      if (name === 'about') {
+        await page.goto(base + 'about/' + segment);
+        assert.ok((await page.locator('.hero small').innerText()).includes(tourTerm));
+        await page.locator('.hero a.primary').click();
+        await page.locator('.demo-tour').waitFor();
+        assert.equal(await page.locator('html').getAttribute('lang'), locale);
+        assert.equal(new URL(page.url()).searchParams.get('lang'), locale);
+      }
     }
     await page.goto(base + 'privacy.html#' + policyId);
     assert.equal(await page.locator('.policy:visible').count(), 1);
@@ -126,6 +136,18 @@ try {
     await page.goto(base);
     const first = page.locator('.empty-state');
     await first.waitFor();
+    const privacy = first.locator('.empty-privacy');
+    const heading = {
+      ja: 'あなたのお気に入りを、私たちは預かりません。',
+      en: 'Your favorites stay with you.',
+      ko: '내가 저장한 즐겨찾기는 내 손에.',
+      'zh-CN': '你的收藏，由你保管。',
+      'zh-TW': '你的收藏，由你保管。',
+    };
+    assert.equal(await privacy.locator('h3').innerText(), heading[locale]);
+    assert.match(await privacy.innerText(), /TrueFav[\s\S]*AI/);
+    await privacy.scrollIntoViewIfNeeded();
+    await inspect('welcome');
     const guide = first.locator('.guide-link');
     assert.equal(await guide.getAttribute('href'), './guide/' + segment);
     assert.equal(await guide.getAttribute('hreflang'), locale);
@@ -181,6 +203,7 @@ try {
     await panel.locator('.tour-actions button').click();
     await page.locator('dialog button[type=submit]').click();
     await panel.locator('.eyebrow').filter({ hasText: '2 / 3' }).waitFor();
+    assert.ok((await panel.locator('.tour-actions button').first().innerText()).includes(tourTerm));
     await panel.locator('.tour-actions button').first().click();
     await page.locator('.post-card').filter({ hasText: 'cafe.example' }).first().waitFor();
     await inspect('search');

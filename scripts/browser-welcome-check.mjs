@@ -16,7 +16,13 @@ try {
   await page.goto(new URL('index.html', worker.url()).href);
   const empty = page.locator('.empty-state');
   await empty.waitFor();
-  assert.match(await empty.innerText(), /カードやメモの内容、検索語を開発者に送りません/);
+  const privacy = empty.locator('.empty-privacy');
+  assert.equal(await privacy.locator('h3').innerText(), 'あなたのお気に入りを、私たちは預かりません。');
+  assert.match(
+    await privacy.innerText(),
+    /内容や検索語を開発者に送らず、TrueFavの公式サーバーにも保存しません/,
+  );
+  assert.match(await privacy.innerText(), /共有内容を一時的に処理.*認証情報・有効期限・照合情報/);
   assert.equal(await page.locator('.guide-link').count(), 0, '拡張にWeb版専用のリンクを表示しない');
   await mkdir('test-results', { recursive: true });
   await empty.getByRole('button', { name: '保存先と同期', exact: true }).click();
@@ -37,11 +43,14 @@ try {
       await page.waitForFunction(() => document.querySelector('.sidebar').getBoundingClientRect().right <= 1);
     const overflow = await empty.evaluate(async (panel) => {
       await document.fonts.ready;
-      return [document.documentElement, panel, ...panel.querySelectorAll('button, a')].some(
-        (node) => node.scrollWidth > node.clientWidth + 1,
-      );
+      return [
+        document.documentElement,
+        panel,
+        ...panel.querySelectorAll('button, a, .empty-privacy, .empty-privacy *'),
+      ].some((node) => node.scrollWidth > node.clientWidth + 1);
     });
     assert.equal(overflow, false, width + 'pxで初回案内が画面からはみ出しています。');
+    await privacy.scrollIntoViewIfNeeded();
     await page.screenshot({ path: 'test-results/welcome-' + width + '.png', animations: 'disabled' });
   }
 

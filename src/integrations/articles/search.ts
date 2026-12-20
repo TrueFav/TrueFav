@@ -1,11 +1,12 @@
 import { searchArticles } from '../../lib/article-search';
 import { sourceSite, unorganized } from '../../lib/domain-tags';
-import { canSearchArticleBody, type ArticleMatch } from '../../lib/query';
+import { canSearchArticleBody, onlyUntagged, type ArticleMatch } from '../../lib/query';
+import { matchesAuthor } from '../../lib/author-filter';
 import type { Favorite, Query } from '../../lib/types';
 import type { ArticleSearchContext } from './contract';
 
 function isLimited(query: Query) {
-  return !!query.sourceSite || query.kind === 'untagged' || !!query.tags?.length;
+  return !!query.sourceSite || onlyUntagged(query) || !!query.author || !!query.tags?.length;
 }
 
 // 本文検索を始める前に数万件のページを別の配列にコピーせず、条件に合う順に渡す。
@@ -13,7 +14,8 @@ function* pagesInScope(posts: readonly Favorite[], query: Query) {
   for (const page of posts) {
     if (page.kind !== 'bookmark') continue;
     if (query.sourceSite && sourceSite(page) !== query.sourceSite) continue;
-    if (query.kind === 'untagged' && !unorganized(page)) continue;
+    if (onlyUntagged(query) && !unorganized(page)) continue;
+    if (query.author && !matchesAuthor(page, query.author)) continue;
     if (query.tags?.length && !query.tags.some((tag) => page.tags.includes(tag))) continue;
     yield page;
   }
@@ -60,7 +62,8 @@ export function createArticleSearch({ library, read, cache, renderGrid, onError 
       text,
       query.tags,
       query.sourceSite,
-      query.kind === 'untagged',
+      onlyUntagged(query),
+      query.author?.key,
       includeFiles,
     ]);
     if (scope === library.searched) return false;

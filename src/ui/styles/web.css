@@ -280,10 +280,16 @@
 
   .web-app .filter-row {
     gap: 6px;
+    margin-bottom: 16px;
+  }
+  /* 横に送るのは種類だけ。選択済みの条件と解除ボタンは見える位置に残す。 */
+  .web-app .kind-filters {
+    display: flex;
+    gap: 6px;
+    width: 100%;
     flex-wrap: nowrap;
     overflow: auto;
     scrollbar-width: none;
-    margin-bottom: 16px;
   }
   .web-app .filter-chip {
     min-height: 36px;

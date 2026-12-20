@@ -1,0 +1,104 @@
+.saved-searches {
+  flex: none;
+}
+
+.shortcut-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+.shortcut-row .tag-nav-item,
+.saved-search {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.saved-search {
+  display: flex;
+  padding: 8px 12px;
+  border-radius: 7px;
+  color: #766b61;
+  font-size: 13px;
+  text-align: left;
+}
+.saved-search > span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.pin-tag,
+.shortcut-row .edit-search {
+  flex: 0 0 31px;
+  height: 31px;
+  display: grid;
+  place-items: center;
+  border-radius: 7px;
+  color: #988b7f;
+}
+.pin-tag svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  transform: rotate(30deg);
+}
+.pin-tag[aria-pressed='true'] svg {
+  fill: currentColor;
+  transform: none;
+}
+.pin-tag[aria-pressed='true'],
+.pin-tag:hover,
+.saved-search:hover,
+.saved-search[aria-current] {
+  color: #9c563b;
+  background: #f8f3ee;
+}
+
+.save-search {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 10px;
+  margin-inline-start: auto;
+  border-radius: 6px;
+  font-size: 12px;
+  color: #99543c;
+}
+.save-search .icon {
+  width: 15px;
+  height: 15px;
+}
+.save-search:enabled:hover {
+  background: #faece3;
+}
+.save-search:disabled {
+  color: #94877a;
+}
+.saved-search-dialog .dialog-footer {
+  flex-wrap: wrap;
+}
+.saved-search-dialog .delete-search {
+  margin-inline-end: auto;
+}
+.saved-search-dialog .field-hint {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 760px) {
+  .pin-tag,
+  .shortcut-row .edit-search {
+    height: 40px;
+    flex-basis: 40px;
+  }
+  .save-search {
+    min-height: 36px;
+  }
+  .web-app .save-search:disabled {
+    display: none;
+  }
+}

@@ -1,0 +1,52 @@
+.release-notice,
+.release-history {
+  font-size: 14px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.release-notice {
+  position: relative;
+  padding: 14px 52px 16px 18px;
+  margin: 16px 3%;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--white);
+}
+.release-notice h2 {
+  font-size: 16px;
+  margin: 0;
+}
+.release-close {
+  position: absolute;
+  right: 6px;
+  top: 6px;
+}
+.release-details p {
+  margin: 4px 0;
+}
+.release-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+  flex-wrap: wrap;
+}
+.release-actions .button {
+  max-width: 100%;
+  white-space: normal;
+}
+.release-history {
+  margin: 12px 0;
+}
+.release-history summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+@media (max-width: 540px) {
+  .release-notice {
+    padding-right: 14px;
+  }
+  .release-notice h2 {
+    padding-right: 38px;
+    min-height: 30px;
+  }
+}

@@ -1,12 +1,19 @@
 import {
   CleanupBlocked,
+  isDifferenceList,
   reviewWebCopy,
   verifyExtensionCopy,
   type CleanupProof,
 } from '../lib/handoff-cleanup';
 import { currentLanguage, uiText } from '../lib/i18n';
 import { button, el } from './elements';
-import { aiHandoffHelp, backupWarning, differenceList, type HandoffTarget } from './handoff-help';
+import {
+  aiHandoffHelp,
+  backupWarning,
+  differenceList,
+  type CardDifference,
+  type HandoffTarget,
+} from './handoff-help';
 import { library } from './library-state';
 
 export const cleanupTitle = () => uiText('Web版の容量を解放', 'Free up web app storage');
@@ -93,7 +100,8 @@ function nextMessage(port: MessagePort, signal: AbortSignal) {
   });
 }
 
-// 拡張版は一致しない照合値の位置と、同期・バックアップ案内が必要かだけを返す。
+// 拡張版は不一致の位置と同期・バックアップ案内の要否を返す。
+// 両方が fields: 1 に対応する場合だけ、不一致の項目名も返す。
 // 1つの専用ポートでプレビューと最終確認を1回ずつ。内容・ID・認証情報は渡さない。
 export function serveCleanup(
   port: MessagePort,
@@ -123,6 +131,7 @@ export function serveCleanup(
       salt = data.salt;
       const check = deadline(signal);
       let matched = false;
+      let explaining = false;
       let missing: number[] = [];
       let warn = true;
       await verifyExtensionCopy(
@@ -133,6 +142,18 @@ export function serveCleanup(
           matched = yes;
           missing = positions;
           warn = !syncReady || library.sync.status !== 'connected' || !!library.sync.pendingMemoCount;
+          if (!yes && missing.length && data.fields === 1) {
+            return {
+              receive: () => {
+                if (!explaining) {
+                  explaining = true;
+                  port.postMessage({ final, yes, missing, warn, fields: 1 });
+                }
+                return nextMessage(port, check);
+              },
+              send: (changes) => port.postMessage({ changes }),
+            };
+          }
           // 読み取りを終えるまで拡張版のデータは変更されない。操作待ちには持ち越さない。
           if (yes && final) {
             port.postMessage({ final, yes, missing, warn });
@@ -141,7 +162,7 @@ export function serveCleanup(
         },
         check,
       );
-      if (!final || !matched) port.postMessage({ final, yes: matched, missing, warn });
+      if (!explaining && (!final || !matched)) port.postMessage({ final, yes: matched, missing, warn });
       if (!matched) break;
     }
   })().catch(() => {
@@ -186,7 +207,7 @@ export function offerCleanup(port: MessagePort, choices: HTMLElement, status: HT
     },
     { once: true },
   );
-  let differences: string[] = [];
+  let differences: CardDifference[] = [];
   let warned = false;
   const blocked = (error: unknown) => {
     if (session.signal.aborted || status.id) return;
@@ -230,7 +251,7 @@ export function offerCleanup(port: MessagePort, choices: HTMLElement, status: HT
         expected,
         async (cards, labels) => {
           signal.throwIfAborted();
-          port.postMessage({ salt, cards, final });
+          port.postMessage({ salt, cards, final, fields: 1 });
           const result = await nextMessage(port, signal);
           if (
             result?.final !== final ||
@@ -238,12 +259,33 @@ export function offerCleanup(port: MessagePort, choices: HTMLElement, status: HT
             typeof result.warn !== 'boolean' ||
             !Array.isArray(result.missing) ||
             result.missing.length > labels.length ||
-            !result.missing.every((i: number) => Number.isInteger(i) && i >= 0 && i < labels.length) ||
-            (result.yes && result.missing.length)
+            !Array.from<number>(result.missing).every(
+              (i, j) =>
+                Number.isInteger(i) && i >= 0 && i < labels.length && (!j || i > result.missing[j - 1]),
+            ) ||
+            (result.yes && (result.missing.length || result.fields !== undefined))
           )
             throw new Error();
           matched = result.yes;
-          if (!matched) differences = result.missing.map((i: number) => labels[i]);
+          if (!matched) {
+            differences = result.missing.map((i: number) => ({ label: labels[i] }));
+            if (result.fields === 1 && differences.length) {
+              let offset = 0;
+              return {
+                positions: result.missing,
+                exchange: async (hashes) => {
+                  port.postMessage(hashes);
+                  const reply = await nextMessage(port, signal);
+                  if (!Array.isArray(reply?.changes) || reply.changes.length !== hashes.length)
+                    throw new Error();
+                  for (const reasons of reply.changes) {
+                    if (!isDifferenceList(reasons)) throw new Error();
+                    differences[offset++].reasons = reasons;
+                  }
+                },
+              };
+            }
+          }
           // 確認を読んでいる間に拡張版の同期が止まった場合も、警告を飛ばさない。
           if (final && matched && !warned && result.warn) throw new CleanupBlocked('syncChanged');
           warned = result.warn;

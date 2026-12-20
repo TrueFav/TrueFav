@@ -8,6 +8,8 @@ const site = 'https://truefav.github.io';
 const legacy = process.argv[2] === 'legacy';
 const stress = process.argv[2] === 'stress';
 const cleanup = process.argv[2] === 'cleanup';
+// 一方が 0.19.4 の組み合わせでは、従来の見出しだけの一覧を検証する。
+const legacyComparison = process.env.TRUEFAV_LEGACY_COMPARISON === '1';
 const handoff = site + '/handoff.html';
 const id = 'fccbmenenimjnpoimmbdpjmdbelmikeo';
 const root = resolve(process.env.TRUEFAV_WEB_BUILD || 'web-dist');
@@ -165,6 +167,12 @@ async function checkCleanup(web, ext, start) {
   await details.locator('li').waitFor();
   assert.ok((await details.locator('li').innerText()).includes(source.memo));
   assert.ok(!(await details.innerText()).includes(edited));
+  const reasons = details.locator('.cleanup-reasons');
+  if (legacyComparison) assert.equal(await reasons.count(), 0);
+  else {
+    assert.equal(await reasons.locator('strong').innerText(), '異なる項目');
+    assert.equal(await reasons.locator('span').innerText(), 'メモ');
+  }
   await blocked(different, original, mismatch);
   await changeFixture(ext, { post: destination });
 
@@ -251,7 +259,7 @@ async function checkCleanup(web, ext, start) {
   await home.locator('#launcher-opened').waitFor();
   await expectState({ posts: [], pending: [], connected: false, preferred: 'extension', wire: null });
   await home.close();
-  const extras = Array.from({ length: 12 }, (_, i) => ({
+  const extras = Array.from({ length: 18 }, (_, i) => ({
     ...source,
     id: 'fixture-id-' + i,
     title: '観測記録 ' + String(i + 1).padStart(2, '0'),
@@ -266,7 +274,16 @@ async function checkCleanup(web, ext, start) {
   await rows.first().waitFor();
   assert.equal(await rows.count(), 10);
   await missing.locator('button').click();
-  assert.equal(await rows.count(), 12);
+  assert.equal(await rows.count(), 18);
+  if (legacyComparison) assert.equal(await missing.locator('.cleanup-reasons').count(), 0);
+  else {
+    assert.deepEqual(
+      await missing.locator('.cleanup-reasons').allInnerTexts(),
+      Array(18).fill('拡張版の一覧にありません'),
+    );
+    await many.setViewportSize({ width: 320, height: 760 });
+    assert.ok(await many.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  }
   const filter = missing.locator('input[type=search]');
   await filter.fill('観測記録 12');
   assert.equal(await rows.count(), 1);

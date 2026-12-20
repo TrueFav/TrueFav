@@ -1,4 +1,5 @@
 import { uiText } from '../lib/i18n';
+import { authorFilter } from '../lib/author-filter';
 import { imageSrc, type Attachments } from '../lib/attachments';
 import { loadAttachments } from '../lib/client';
 import { instagramEmbed } from '../lib/instagram';
@@ -38,7 +39,10 @@ export function appendAvatarImage(avatar: HTMLElement, item: Favorite) {
   avatar.append(img);
 }
 
-export function createCardMedia(filterByWorkTag: (tag: NonNullable<Query['workTag']>) => void) {
+export function createCardMedia(
+  filterByWorkTag: (tag: NonNullable<Query['workTag']>) => void,
+  filterByAuthor: (author: NonNullable<Query['author']>) => void,
+) {
   // 通常の画像は HTTPS に限る。デモに埋め込んだ SVG だけは例外として扱う。
   function safeMediaUrl(value: string, demoImage = false): string | undefined {
     try {
@@ -91,7 +95,19 @@ export function createCardMedia(filterByWorkTag: (tag: NonNullable<Query['workTa
     return node;
   }
 
-  function postHeader(post: Post, header: HTMLElement) {
+  function authorGroup(item: Favorite, identity: HTMLElement, preview: boolean) {
+    // 関連カードの確認中は背後の一覧を切り替えない。投稿者名のリンクは従来どおり残す。
+    const target = !preview && authorFilter(item);
+    if (!target) return identity;
+    const group = el('div', 'author-filter-group');
+    const show = button('', 'author-filter', () => filterByAuthor(target), 'search');
+    show.title = uiText('「{0}」の保存一覧を表示', 'Show saved items by {0}', target.label);
+    show.setAttribute('aria-label', show.title);
+    group.append(identity, show);
+    return group;
+  }
+
+  function postHeader(post: Post, header: HTMLElement, preview: boolean) {
     const avatar = el('div', 'avatar');
     avatar.style.setProperty(
       '--avatar-hue',
@@ -108,8 +124,8 @@ export function createCardMedia(filterByWorkTag: (tag: NonNullable<Query['workTa
     if (published) {
       const identity = el('div', 'author-identity');
       identity.append(name, handle);
-      author.append(identity, published);
-    } else author.append(name, handle);
+      author.append(authorGroup(post, identity, preview), published);
+    } else author.append(authorGroup(post, name, preview), handle);
     header.append(avatar, author);
   }
 
@@ -522,6 +538,7 @@ export function createCardMedia(filterByWorkTag: (tag: NonNullable<Query['workTa
 
   return {
     authorLabel,
+    authorGroup,
     postHeader,
     attachedPreview,
     pageImagePreview,

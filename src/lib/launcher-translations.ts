@@ -1,5 +1,16 @@
 // 引き継ぎ時の更新確認と、引き継ぎ後に拡張版を開けない場合の案内。
 export const launcherTranslations: Readonly<Record<string, readonly [string, string, string]>> = {
+  'Not in the extension library': [
+    '확장 프로그램의 목록에 없습니다',
+    '扩展程序的列表中没有这张卡片',
+    '擴充功能的清單中沒有這張卡片',
+  ],
+  'Fields that differ': ['다른 항목', '不同的项目', '不同的項目'],
+  'Note text': ['메모', '笔记', '筆記'],
+  'Images and videos': ['이미지 및 동영상', '图片和视频', '圖片和影片'],
+  'Title, post or summary': ['제목·게시물·요약', '标题、帖子或摘要', '標題、貼文或摘要'],
+  'Saved or updated time': ['저장·수정 일시', '保存或更新时间', '儲存或更新時間'],
+  'Other card details': ['기타 카드 정보', '其他卡片信息', '其他卡片資訊'],
   'Filter by card heading': ['카드 제목으로 필터링', '按卡片标题筛选', '依卡片標題篩選'],
   'Matching cards: {0}': ['일치하는 카드 {0}개', '符合条件的卡片 {0} 张', '符合條件的卡片 {0} 張'],
   'You can still transfer cards. To free up web app storage, reopen the extension library once Chrome has updated TrueFav to 0.19.4 or later.':

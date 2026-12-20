@@ -1,0 +1,88 @@
+import { uiText } from '../lib/i18n';
+import type { SocialStatus } from '../lib/social-diagnostics';
+import { button, el } from './elements';
+
+function statusText(state: SocialStatus | 'checking') {
+  switch (state) {
+    case 'checking':
+      return uiText('連携を確認中…', 'Checking integration…');
+    case 'off':
+      return uiText('連携オフ', 'Integration off');
+    case 'denied':
+      return uiText(
+        'アクセス未許可。連携するにはスイッチをオンにして許可してください。',
+        'No site access. Turn on the switch and allow access to connect.',
+      );
+    case 'permission':
+      return uiText(
+        'アクセス権がありません。一度オフにし、再びオンにして許可してください。',
+        'Site access is missing. Switch off, then on again and allow access.',
+      );
+    case 'unregistered':
+      return uiText(
+        '連携が登録されていません。一度オフにしてから、もう一度オンにしてください。',
+        'Integration not registered. Switch off, then on again.',
+      );
+    case 'noActions':
+      return uiText('保存のきっかけにする操作を選んでください。', 'Choose at least one save action.');
+    case 'noTabs':
+      return uiText(
+        '設定済み。通常のタブでサイトを開き、再確認してください。',
+        'Configured. Open the site in a regular tab and check again.',
+      );
+    case 'xUnverified':
+      return uiText(
+        '設定済み。ブラウザによってはXのタブを確認できません。保存できない場合はXを再読み込みしてください。',
+        'Configured. Some browsers hide X tabs from this check. Reload X if saving fails.',
+      );
+    case 'loading':
+      return uiText(
+        'タブの読み込み待ちです。サイトを表示してから再確認してください。',
+        'Waiting for the tab. View the site, then check again.',
+      );
+    case 'ready':
+      return uiText('連携中のタブで設定を確認しました。', 'Settings confirmed in open tabs.');
+    case 'partial':
+      return uiText(
+        '一部のタブで未確認です。サイトを再読み込みしてから再確認してください。',
+        'Some tabs are unconfirmed. Reload the site and check again.',
+      );
+    case 'reload':
+      return uiText(
+        'タブで設定を確認できません。サイトを再読み込みしてから再確認してください。',
+        'Tab settings unconfirmed. Reload the site and check again.',
+      );
+    case 'unknown':
+      return uiText(
+        '状態を取得できません。SNS連携の設定を開き直してください。',
+        'Status unavailable. Reopen Social sites.',
+      );
+  }
+}
+
+export function showSocialStatus(element: HTMLElement, state: SocialStatus | 'checking') {
+  element.dataset.status = state;
+  element.textContent = statusText(state);
+}
+
+export function socialCheckBar(checks: (() => Promise<void>)[]) {
+  const bar = el('div', 'social-check-bar');
+  const hint = el(
+    'p',
+    'field-hint',
+    uiText(
+      '通常のタブに連携設定が反映されたかを確認します。投稿の読み取りやテスト保存は行いません。',
+      'Check whether regular tabs have the current settings. This check does not read or save posts.',
+    ),
+  );
+  const check = button(uiText('状態を再確認', 'Check status again'), 'button secondary small', async () => {
+    check.disabled = true;
+    try {
+      await Promise.all(checks.map((run) => run()));
+    } finally {
+      check.disabled = false;
+    }
+  });
+  bar.append(hint, check);
+  return bar;
+}

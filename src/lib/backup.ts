@@ -80,13 +80,15 @@ export async function writeBackup(
   write: Write,
   progress?: Progress,
   fingerprint?: (hash: string) => void,
-  projection?: BackupProjection | 'empty',
+  projection?: (BackupProjection & { phixiv?: boolean }) | 'empty',
 ): Promise<Stats> {
   const header = JSON.stringify({
     app: 'TrueFav',
     format: 'library',
     version: 1,
     exportedAt: new Date().toISOString(),
+    // 自動共有先にだけ許可の有無を記録する。通常のバックアップや復元後の設定には引き継がない。
+    ...(projection && projection !== 'empty' && { mcp: { phixiv: projection.phixiv === true } }),
   });
   let hash = await chain('', header);
   let contentHash = '';
@@ -223,6 +225,7 @@ interface ScanOptions {
 
 // 検査だけなら commit を省略する。復元時は、検査済みの区切りと照合してから保存する。
 async function scan(file: Blob, { progress, commit, indexBody, checkpoint }: ScanOptions = {}) {
+  let phixiv: boolean | undefined;
   let hash = '',
     ended = false,
     lastId = '';
@@ -241,6 +244,7 @@ async function scan(file: Blob, { progress, commit, indexBody, checkpoint }: Sca
         !validTime(row.exportedAt)
       )
         throw invalid();
+      if (Object.hasOwn(row, 'mcp')) phixiv = row.mcp?.phixiv === true;
       hash = await chain('', line);
       continue;
     }
@@ -260,13 +264,14 @@ async function scan(file: Blob, { progress, commit, indexBody, checkpoint }: Sca
       // 取り込み元の記録を、利用者が入力中のカードと取り違えないようにする。
       throw invalid();
     }
-    if (
-      post.deletedAt ||
-      post.trashedAt ||
-      post.id <= lastId ||
-      (post.kind === 'bookmark' && (await bookmarkId(post.url)) !== post.id)
-    )
-      throw invalid();
+    if (post.deletedAt || post.trashedAt || post.id <= lastId) throw invalid();
+    // URLとIDの照合は行の検査値から独立している。前の行との連鎖を保ち、両方の完了を待つ。
+    const [nextHash, expectedId] = await Promise.all([
+      chain(hash, line),
+      post.kind === 'bookmark' ? bookmarkId(post.url) : post.id,
+    ]);
+    if (expectedId !== post.id) throw invalid();
+    hash = nextHash;
     lastId = post.id;
 
     const entry: RestoreEntry = { post };
@@ -295,7 +300,6 @@ async function scan(file: Blob, { progress, commit, indexBody, checkpoint }: Sca
       }
     }
 
-    hash = await chain(hash, line);
     stats.count++;
 
     if (commit) batch.push(entry);
@@ -312,7 +316,7 @@ async function scan(file: Blob, { progress, commit, indexBody, checkpoint }: Sca
   if (!ended) throw invalid();
   if (stats.count % 32 !== 0 || !stats.count) checkpoint?.(stats.count, hash);
   if (commit && batch.length) await commit(batch);
-  return { stats, checksum: hash };
+  return { stats, checksum: hash, phixiv };
 }
 
 export async function verifyBackup(file: Blob) {
@@ -326,14 +330,16 @@ export async function readBackupSnapshot(
   file: Blob,
   select: (post: Favorite) => boolean,
   includeBodies: boolean,
+  onMcpSettings?: (settings: { phixiv: boolean | undefined }) => void,
 ) {
   const rows: RestoreEntry[] = [];
-  await scan(file, {
+  const { phixiv } = await scan(file, {
     commit: async (batch) => {
       for (const entry of batch) if (select(entry.post)) rows.push(entry);
     },
     indexBody: (post) => includeBodies && select(post),
   });
+  onMcpSettings?.({ phixiv });
   return rows;
 }
 

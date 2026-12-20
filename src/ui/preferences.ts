@@ -80,6 +80,7 @@ export function policyLinks(privacyOnly = false) {
   if (!privacyOnly) {
     if (web) {
       add('about', uiText('TrueFavについて', 'About TrueFav'), helpPath('about'));
+      add('support', uiText('開発を支援する', 'Support development (Japanese)'), './about/#support');
     }
     add('continuity', uiText('保守方針とデータ移行', 'Maintenance and data migration (Japanese)'));
     add('license', uiText('ライセンス', 'Licenses (Japanese)'));

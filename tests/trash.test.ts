@@ -8,6 +8,7 @@ import { normalizePost } from '../src/lib/validation';
 import { exportJSON, exportCSV } from '../src/lib/transfer';
 import { writeBackup } from '../src/lib/backup';
 import {
+  articleSnapshot,
   expiredInTrash,
   listPending,
   listPosts,
@@ -91,6 +92,31 @@ test('trash hides a card from queries and exports, and restores its memo, tags, 
     }),
     true,
   );
+});
+test('古い端末での期限切れを取り消すのは、同期前に新しい版を確認できた場合だけ', async (t) => {
+  const start = Date.now() - TRASH_TTL * 2;
+  t.mock.timers.enable({ apis: ['Date'], now: start });
+  const draft = { url: 'https://trash.example/no-body', title: '資料', text: '' };
+  const page = await saveBookmark(draft, 'capture', { text: '消した本文', truncated: false });
+  await saveBookmark(draft, 'capture', null);
+  const removed = (await articleSnapshot()).get(page.id);
+  assert.equal(removed?.digest, null);
+  const manual = await saveBookmark({ ...draft, url: 'https://trash.example/manual' });
+  const confirmed = await saveBookmark({ ...draft, url: 'https://trash.example/confirmed' });
+  assert.equal(await updateTrash([page, manual, confirmed], 'move'), 3);
+  const trash = await get(page.id);
+  t.mock.timers.reset();
+
+  const restored = (item: Favorite) => ({ ...item, updatedAt: new Date(start + 10_000).toISOString() });
+  await updateTrash([trash, await get(confirmed.id)], 'expire');
+  await updateTrash([await get(manual.id)], 'purge');
+  const marker = await get(confirmed.id);
+  await markSynced(marker.id, marker.updatedAt);
+  assert.equal(await mergeRemote({ ...page, updatedAt: trash.updatedAt }), false, '同時刻なら削除を優先');
+  assert.equal(await mergeRemote(restored(manual)), false, '手動の完全削除を取り消さない');
+  assert.equal(await mergeRemote(restored(confirmed)), false, '同期済みの完全削除を取り消さない');
+  assert.equal(await mergeRemote(restored(page)), true);
+  assert.deepEqual((await articleSnapshot()).get(page.id), removed, '個別に削除した本文を復元しない');
 });
 test('remote trash and manual permanent removal of an X post preserve only a deletion marker', async () => {
   const post = await savePost({

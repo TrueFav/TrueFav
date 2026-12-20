@@ -24,6 +24,7 @@ import {
   splitExcerpt,
   type SplitIndex,
 } from '../src/lib/mcp-split';
+import { phixivLink } from '../src/lib/phixiv';
 import { fold, searchTerms } from '../src/lib/query';
 
 type Store = {
@@ -222,7 +223,14 @@ function count(items: RemoteItem[], bySite: boolean) {
   return counts;
 }
 
-function search(items: IndexedCard[], args: Args) {
+// 保存済みのURLから応答時だけ組み立てる。共有ファイルや検索対象には追加しない。
+function artworkLinks(card: Pick<RemoteItem, 'kind' | 'url'>, enabled?: true) {
+  if (!enabled || card.kind !== 'bookmark') return {};
+  const link = phixivLink(card.url, enabled);
+  return link.phixivUrl ? { url: card.url, ...link } : {};
+}
+
+function search(items: IndexedCard[], args: Args, phixiv?: true) {
   const terms = searchTerms(args.query);
   const site = args.site && siteName(args.site);
   const author = args.author && fold(args.author);
@@ -240,6 +248,7 @@ function search(items: IndexedCard[], args: Args) {
     ...result,
     items: result.items.map(({ text, memo, title, part: _part, ...row }) => ({
       ...row,
+      ...artworkLinks(row, phixiv),
       title: title.slice(0, 280).replace(/[\uD800-\uDBFF]$/, ''),
       excerpt: (text || memo || '').slice(0, 180).replace(/[\uD800-\uDBFF]$/, ''),
     })),
@@ -335,7 +344,7 @@ async function callPaged(
   if (store.verified) await load(selected);
   if (name === 'search_bookmarks') {
     const items = selected.flatMap((p) => indexes.get(p)!.items);
-    const result = search(items, { ...args, offset: offset - skipped });
+    const result = search(items, { ...args, offset: offset - skipped }, scope.phixiv);
     if (countFor) return { ...result, total, nextOffset: end < total ? end : null };
     return result;
   }
@@ -382,6 +391,7 @@ async function getDetail(
   const end = offset + content.length;
   return {
     id: target.id,
+    ...artworkLinks(target, index.scope.phixiv),
     detail: field,
     offset,
     nextOffset: end < value.length ? end : null,
@@ -426,13 +436,13 @@ async function call(
   }
   switch (definition.name) {
     case 'search_bookmarks':
-      return search(items, args);
+      return search(items, args, index.scope.phixiv);
     case 'get_bookmark': {
       if (index.version === 2 && args.detail)
         return getDetail(index, target!, store, args.detail, args.offset ?? 0, pageSlot);
       if (args.offset !== undefined) throw new ToolError('offsetにはdetailの指定が必要です。');
       const { part: _part, ...card } = target! as IndexedCard;
-      return card;
+      return { ...card, ...artworkLinks(card, index.scope.phixiv) };
     }
     case 'get_statistics':
       return {
@@ -577,8 +587,19 @@ export async function handleMcp(request: Request, store: Store, allowWrite: bool
     const available = (split ? definitions.map(splitTool) : definitions).filter(
       ({ op }) => !op || (allowWrite && index.scope.allowed.includes(op)),
     );
-    if (method === 'tools/list')
-      return success({ tools: available.map(({ definition }) => definition), ...(modern && cache) });
+    if (method === 'tools/list') {
+      const tools = available.map(({ definition }) => {
+        if (!index.scope.phixiv || !['search_bookmarks', 'get_bookmark'].includes(definition.name))
+          return definition;
+        return {
+          ...definition,
+          description:
+            definition.description +
+            ' pixiv作品のphixivUrlは外部サービスへのリンクです。画像の確認を依頼された時だけ開き、作品全体が見えない場合はその旨を伝えてください。見えない部分を推測しないでください。',
+        };
+      });
+      return success({ tools, ...(modern && cache) });
+    }
     const entry = available.find(({ definition }) => definition.name === params.name);
     if (!entry) return error(-32602, 'Unknown tool');
     const { arguments: args = {} } = params;

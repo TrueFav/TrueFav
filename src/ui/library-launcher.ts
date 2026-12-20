@@ -358,7 +358,7 @@ export function launcherSettings(panel: HTMLElement) {
     if (!/Chrome\//.test(navigator.userAgent)) return;
     const link = launcherLink(
       'launcher-store',
-      `https://chromewebstore.google.com/detail/truefav/${storeId}?hl=${currentLanguage()}`,
+      `https://chromewebstore.google.com/detail/truefav/${storeId}?hl=${currentLanguage()}&utm_source=truefav_web&utm_medium=referral&utm_campaign=chrome_extension`,
       uiText('Chrome ウェブストアで見る', 'View in Chrome Web Store'),
     );
     link.hreflang = currentLanguage();

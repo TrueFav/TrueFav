@@ -173,6 +173,8 @@ export interface Query {
   text?: string;
   tags?: string[];
   sourceSite?: string;
+  untagged?: boolean;
+  author?: { key: string; label: string };
   workTag?: { site: WorkTagSite; name: string };
   kind?: (typeof QUERY_KINDS)[number];
   sort?: 'saved-desc' | 'saved-asc' | 'posted-desc' | 'posted-asc';

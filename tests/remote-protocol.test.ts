@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import 'fake-indexeddb/auto';
 import { handleMcp } from '../remote/protocol';
-import { splitDigest, type SplitIndex } from '../src/lib/mcp-split';
+import { describePage } from '../src/lib/mcp-catalog';
+import { encodeSplitIndex, splitDigest, type SplitIndex } from '../src/lib/mcp-split';
 import {
   buildRemoteIndex,
   parseRemoteIndex,
@@ -59,6 +60,52 @@ function fixture(snapshot: string | null = body(), write = false) {
   const call = (name: string, args: unknown = {}) => rpc('tools/call', { name, arguments: args });
   return { send, rpc, call, rows, store };
 }
+
+test('全共有形式で許可したpixiv作品だけにphixivのリンクを添え、検索・集計には元のURLを使う', async () => {
+  const url = 'https://www.pixiv.net/artworks/123?source=example#page';
+  const phixivUrl = 'https://www.phixiv.net/artworks/123';
+  const artwork = { ...item, url, site: 'pixiv.net' };
+  const items: RemoteItem[] = [
+    artwork,
+    { ...artwork, id: '123', kind: 'post' },
+    { ...artwork, id: 'web-' + 'b'.repeat(64), url: 'https://www.pixiv.net/users/123' },
+  ];
+  const details = { articles: false, fullMemos: false };
+  for (const enabled of [false, true]) {
+    const permission: RemoteScope = enabled ? { ...scope, phixiv: true } : scope;
+    const split: SplitIndex = { version: 2, scope: permission, items, details, parts: [] };
+    const compact = encodeSplitIndex(split, true);
+    const pages = [await describePage(split, compact)];
+    const catalog = JSON.stringify({ version: 3, scope: permission, details, pages });
+    const original = body(permission, items);
+    for (const snapshot of [original, encodeSplitIndex(split), compact, catalog]) {
+      const { rpc, call, store } = fixture(snapshot);
+      Object.assign(store, { readPages: async () => new Map([[0, compact]]) });
+      const tools = (await rpc('tools/list')).result.tools;
+      for (const tool of tools)
+        assert.equal(
+          tool.description.includes('phixivUrl'),
+          enabled && ['get_bookmark', 'search_bookmarks'].includes(tool.name),
+        );
+      const data = async (name: string, args: object = {}) => {
+        const { result } = await call(name, args);
+        assert.deepEqual(JSON.parse(result.content[0].text), result.structuredContent);
+        return result.structuredContent;
+      };
+      const hits = (await data('search_bookmarks')).items;
+      assert.equal(hits.length, 3);
+      const cards = [hits[0], await data('get_bookmark', { id: item.id })];
+      if (snapshot !== original) cards.push(await data('get_bookmark', { id: item.id, detail: 'text' }));
+      for (const card of cards) {
+        assert.equal(card.phixivUrl, enabled ? phixivUrl : undefined);
+        if (enabled || !card.detail) assert.equal(card.url, url);
+      }
+      for (const other of hits.slice(1)) assert.ok(!Object.hasOwn(other, 'phixivUrl'));
+      assert.equal((await data('search_bookmarks', { query: 'phixiv.net' })).total, 0);
+      assert.deepEqual((await data('list_sources')).items, [{ name: 'pixiv.net', count: 3 }]);
+    }
+  }
+});
 
 test('分割共有は検索・統計に索引だけを使い、要求されたカードの1項目だけを分割して返す', async () => {
   const memo = '海'.repeat(3999) + '🌊' + '末尾だけの語';
@@ -227,6 +274,9 @@ test('クラウド索引は権限と内容の不一致、重複、未知の欄�
     body({ ...scope, tag: '' }),
     body({ ...scope, all: true }),
     body({ ...scope, tag: '', all: 'true' as unknown as true }),
+    body({ ...scope, phixiv: false as unknown as true }),
+    body({ ...scope, phixiv: 'true' as unknown as true }),
+    body({ ...scope, phixiv: true }).replace('"title"', '"phixivUrl":"https://other.example/","title"'),
     body({ ...scope, tag: '', all: true }, [{ ...item, memo: '非共有' }]),
     body({ ...scope, tag: '', all: true }, [{ ...item, kind: 'file' }]),
     body(scope, [item, item]),

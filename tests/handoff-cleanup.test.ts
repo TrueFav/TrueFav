@@ -5,7 +5,13 @@ import { indexedDB as memory } from 'fake-indexeddb';
 import { articleDigest, prepareArticle } from '../src/lib/article-search';
 import { backupState, enableBackups, recoveryFile, runAutoBackup } from '../src/lib/auto-backup';
 import { backupBlob, restoreBackup, verifyBackup } from '../src/lib/backup';
-import { reviewWebCopy, verifyExtensionCopy, type CleanupProof } from '../src/lib/handoff-cleanup';
+import {
+  isDifferenceList,
+  reviewWebCopy,
+  verifyExtensionCopy,
+  type CleanupProof,
+  type Difference,
+} from '../src/lib/handoff-cleanup';
 import { commitWrites, request } from '../src/lib/indexed-db';
 import {
   articleSnapshot,
@@ -107,7 +113,7 @@ test('圧縮本文と添付画像を含むJSONLの復元後、拡張版だけの
   assert.equal(await matches([...proof.cards, ...proof.cards]), false);
 });
 
-test('照合結果は不一致の位置だけを返し、見出しを照合値に含めない', async (t) => {
+test('旧版と照合するときは不一致の位置だけを返し、見出しを照合値に含めない', async (t) => {
   await fixture(t);
   await saveNote({ memo: '無題メモの判別用テキスト' });
   const source = await reviewWebCopy(
@@ -133,6 +139,121 @@ test('照合結果は不一致の位置だけを返し、見出しを照合値�
     },
     signal,
   );
+});
+
+async function webDetails(proof: CleanupProof, key = salt, positions = proof.cards.map((_, i) => i)) {
+  const batches: string[][][] = [];
+  await assert.rejects(
+    reviewWebCopy(
+      key,
+      proof,
+      async () => ({
+        positions,
+        exchange: async (hashes) => {
+          batches.push(hashes);
+        },
+      }),
+      signal,
+    ),
+    { issue: 'mismatch' },
+  );
+  return batches;
+}
+
+async function extensionDetails(proof: CleanupProof, batches: string[][][]) {
+  let offset = 0;
+  const out: Difference[][] = [];
+  await verifyExtensionCopy(
+    salt,
+    proof.cards,
+    async (yes, missing) => {
+      assert.equal(yes, false);
+      assert.equal(missing.length, batches.flat().length);
+      return { receive: async () => batches[offset++], send: (changes) => out.push(...changes) };
+    },
+    signal,
+  );
+  assert.equal(offset, batches.length);
+  return out;
+}
+
+test('差異の説明は照合ごとに異なる値だけを使い、最終確認で不一致なら削除しない', async (t) => {
+  const post = await fixture(t);
+  const proof = await review();
+  const before = await webDetails(proof);
+  const other = await webDetails(
+    await reviewWebCopy('new-session', undefined, async () => true, signal),
+    'new-session',
+  );
+  assert.equal(before.length, 1);
+  assert.equal(before[0][0].length, 8);
+  for (const [i, hash] of before[0][0].entries()) {
+    assert.match(hash, /^[a-f0-9]{64}$/);
+    assert.notEqual(hash, other[0][0][i]);
+  }
+  assert.deepEqual(await listRecords(), [post]);
+  assert.equal(localStorage.getItem(preferredLibraryKey), null);
+  await assert.rejects(
+    reviewWebCopy(salt, proof, async () => false, signal),
+    { issue: 'mismatch' },
+  );
+
+  const tx = await handoffTransaction('readwrite');
+  await commitWrites(tx, () => {
+    tx.objectStore('posts').put({
+      ...post,
+      memo: '拡張版だけのメモ',
+      tags: [],
+      title: '別名',
+      attachments: undefined,
+      authorOverride: '変更',
+      updatedAt: '2030-01-01T00:00:00Z',
+    });
+  });
+  const version = (await articleSnapshot()).get(post.id)!;
+  const next = await prepareArticle(post.id, { ...article, text: article.text.replace('夕日', '朝日') });
+  assert.ok(await commitArticleSync(version, { ...version, digest: next.digest }, next));
+  assert.deepEqual(await extensionDetails(proof, before), [
+    ['memo', 'tags', 'images', 'text', 'article', 'time', 'other'],
+  ]);
+  await reset();
+  assert.deepEqual(await extensionDetails(proof, before), [['missing']]);
+  await assert.rejects(extensionDetails(proof, [[['bad']]]), { issue: 'mismatch' });
+});
+
+test('不一致のカードだけを複数回に分け、拡張版に存在しないカードと日時だけ異なるカードを区別する', async (t) => {
+  const post = await fixture(t);
+  const edits = await Promise.all(Array.from({ length: 22 }, (_, i) => saveNote({ memo: '架空の予定' + i })));
+  const proof = await review();
+  const cards = (await listRecords()).sort((a, b) => indexedDB.cmp(a.id, b.id));
+  const positions = cards.flatMap((p, i) => (p.id === post.id ? [] : [i]));
+  const batches = await webDetails(proof, salt, positions);
+  assert.ok(batches.length > 1);
+  const tx = await handoffTransaction('readwrite');
+  await commitWrites(tx, () => {
+    const posts = tx.objectStore('posts');
+    for (const item of edits) posts.put({ ...item, updatedAt: '2030-01-01T00:00:00Z' });
+    posts.put({ ...edits[0], trashedAt: '2030-01-01T00:00:00Z' });
+  });
+  assert.deepEqual(
+    await extensionDetails(proof, batches),
+    positions.map((i) => (cards[i].id === edits[0].id ? ['missing'] : ['time'])),
+  );
+});
+
+test('差異の説明に任意の内容や不正な項目の組み合わせを受け付けない', () => {
+  for (const value of [
+    null,
+    [],
+    ['note', 'memo'],
+    ['memo', 'memo'],
+    ['missing', 'tags'],
+    ['<img>'],
+    Array(1),
+  ])
+    assert.equal(isDifferenceList(value), false);
+  assert.ok(isDifferenceList(['missing']));
+  assert.ok(isDifferenceList(['tags', 'article']));
 });
 
 test('拡張版ではカードと本文の両方が現在のアカウントに同期できた場合だけ警告を省略できる', async (t) => {

@@ -1,4 +1,4 @@
-# TrueFav MCP 0.19.4
+# TrueFav MCP 0.19.5
 
 この手順はパソコンで動かすローカル版用です。Google DriveやDropboxを使ってAIと連携する方法は[公式ガイド](https://truefav.github.io/guide/#cloud-mcp)をご覧ください。自分でクラウド用サーバーを設置する場合は[サーバーの構築手順](https://github.com/TrueFav/TrueFav/blob/main/remote/README.md)を参照してください。ローカル版のZIPにサーバー用の認証情報は含まれません。
 
@@ -18,7 +18,7 @@ TrueFav MCPの独自コード、文書、オリジナルのデモ素材にはMIT
 
 Node.js 22.18以上が必要です。以降はPowerShellでの例です。
 
-**単体ZIPで始める場合**は `TrueFav-MCP-0.19.4.zip` を使います。TrueFav本体のZIPとは別です。必要に応じて `Get-FileHash .\TrueFav-MCP-0.19.4.zip -Algorithm SHA256` の結果を配布元の `TrueFav-MCP-0.19.4-SHA256.txt` と照合します。ZIPを展開し、`package.json` と `mcp` フォルダーがある場所で実行してください。ビルドや `npm install` は不要です。
+**単体ZIPで始める場合**は `TrueFav-MCP-0.19.5.zip` を使います。TrueFav本体のZIPとは別です。必要に応じて `Get-FileHash .\TrueFav-MCP-0.19.5.zip -Algorithm SHA256` の結果を配布元の `TrueFav-MCP-0.19.5-SHA256.txt` と照合します。ZIPを展開し、`package.json` と `mcp` フォルダーがある場所で実行してください。ビルドや `npm install` は不要です。
 
 ```powershell
 node mcp/server.mjs --demo --query "ネルドリップ"
@@ -32,23 +32,23 @@ node mcp/server.mjs --demo --query "ネルドリップ"
 
 自分のメモを使うには、自動更新で「メモ」を選び、サーバーの起動引数に `--memos` を加えます。AIは検索のたびに共有ファイルを参照できるので、別の会話でも同じ資料を手がかりにできます。
 
-**npmパッケージで試す場合**は、配布された `truefav-mcp-0.19.4.tgz` のあるフォルダーで次を実行します。サンプルが24件あれば成功です。
+**npmパッケージで試す場合**は、配布された `truefav-mcp-0.19.5.tgz` のあるフォルダーで次を実行します。サンプルが24件あれば成功です。
 
 ```powershell
-npx.cmd --offline --yes "--package=$PWD/truefav-mcp-0.19.4.tgz" truefav-mcp --demo --check
+npx.cmd --offline --yes "--package=$PWD/truefav-mcp-0.19.5.tgz" truefav-mcp --demo --check
 ```
 
 npmレジストリにこのバージョンが公開された後は、パッケージ名でも起動できます。初回の取得には通信が必要です。macOS・Linuxでは `npx.cmd` を `npx` に置き換えてください。
 
 ```powershell
-npx.cmd --yes truefav-mcp@0.19.4 --demo --query "ネルドリップ"
+npx.cmd --yes truefav-mcp@0.19.5 --demo --query "ネルドリップ"
 ```
 
 ## 2. AIクライアントに接続する
 
 単体ZIPの展開先で、利用するクライアントのコマンドを1つ実行します。`--config` は現在のPCに合わせた設定を表示します。ファイルは書き換えません。出力にはNode.jsとサーバーの絶対パスが入るため、展開先はそのまま残します。
 
-npmパッケージを使い続ける場合は、`.tgz` のあるフォルダーで `npm.cmd install --global --offline --ignore-scripts ./truefav-mcp-0.19.4.tgz` を実行し、以下の `node mcp/server.mjs` を `truefav-mcp.cmd` に置き換えます。macOS・Linuxでは `.cmd` を外してください。npxの一時キャッシュから生成した設定はキャッシュの削除で動かなくなることがあります。
+npmパッケージを使い続ける場合は、`.tgz` のあるフォルダーで `npm.cmd install --global --offline --ignore-scripts ./truefav-mcp-0.19.5.tgz` を実行し、以下の `node mcp/server.mjs` を `truefav-mcp.cmd` に置き換えます。macOS・Linuxでは `.cmd` を外してください。npxの一時キャッシュから生成した設定はキャッシュの削除で動かなくなることがあります。
 
 | クライアント | 設定を表示するコマンド | 追加先 |
 | --- | --- | --- |
@@ -88,7 +88,7 @@ claude --mcp-config "$HOME\truefav-mcp.json"
 
 ### A. 指定したマイタグのカードを自動で書き出す
 
-TrueFav 0.19.4では「設定とデータ管理」の「AI連携」に自動更新と受信箱があります。0.18.5では同じ設定とバックアップが「データ管理」にあります。初期設定はオフです。ファイルへの書き込みと排他制御に対応したブラウザ（File System Access APIとWeb Locks）が必要です。使えない場合は下の手動バックアップを利用してください。
+TrueFav 0.19.5では「設定とデータ管理」の「AI連携」に自動更新と受信箱があります。0.18.5では同じ設定とバックアップが「データ管理」にあります。初期設定はオフです。ファイルへの書き込みと排他制御に対応したブラウザ（File System Access APIとWeb Locks）が必要です。使えない場合は下の手動バックアップを利用してください。
 
 1. 「設定とデータ管理」→「AI連携」→「MCP用ファイルの自動更新」を開き、対象のマイタグを1つ指定します。初期値は「AI用」です。
 2. 必要に応じて「記事本文」「メモ」「共有を許可した添付画像」「ファイルカード」を選びます。
@@ -129,10 +129,20 @@ node mcp/server.mjs --file $file --tag "AI用" --config --client claude
 | `--memos` | 自分のメモを検索・分割取得 |
 | `--images` | 画像ごとにMCP共有を許可した手動添付画像を取得 |
 | `--files` | ファイルカードを検索・集計に含める。クラウドの共有リンクや端末のファイル名などを取得 |
+| `--phixiv` | 通常のバックアップと旧形式の共有ファイルから読み込んだpixiv作品に、外部サービスphixivへのリンクを追加 |
 
 `--tag` を複数回指定するといずれかのマイタグに一致するカードが対象です。`--site` も同様です。両方を指定すると、それぞれの条件を満たすカードだけを共有します。対象カードのほかのマイタグや作品タグも参照できます。
 
 自分のデータでは記事本文、メモ、添付画像、ファイルカードは初期状態で無効です。自動更新を使う場合は、TrueFavで書き出す項目とサーバーで有効にする項目の両方に含まれる内容だけを共有します。設定した範囲のカードは繰り返し検索すると全件取得できます。URLに含まれる個人情報や限定公開リンクも確認してください。
+
+### pixiv作品の全体を確認するためのリンクを添える
+
+初期設定はオフです。オンにすると、共有範囲内のpixiv作品の検索結果・詳細・関連カードに、元の `url` と一緒に `phixivUrl` が付きます。対応するMCPサーバーは0.19.5以降です。
+
+- **自動更新**では、TrueFavのAI連携でphixivのリンクを有効にしてから専用ファイルを作ります。設定を変更するには、共有をいったん停止し、新しいファイルを選び直してください。0.19.5以降の専用ファイルでは、起動引数よりファイルに記録した設定が優先されます。
+- **手動バックアップや旧形式の共有ファイル**では、起動引数に `--phixiv` を追加します。`--images` とは別の設定です。
+
+TrueFavは作品番号からリンクを組み立てるだけで、phixivへの接続や画像の取得は行いません。AIや利用者がリンクを開くと、作品番号や接続元の情報が外部サービスに伝わります。作品の公開範囲や権利、サービスの利用条件を確認してください。pixivに転送されたり、AIの閲覧機能や配信状況によって画像全体を確認できなかったりする場合があります。
 
 ### ファイルカードを共有する
 

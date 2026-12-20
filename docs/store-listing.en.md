@@ -1,50 +1,58 @@
 # TrueFav — Likes and bookmarks
 
-Save links to posts, videos, artwork, articles and cloud files in one place. Search your collection and organize it with tags.
+Save as you browse. Forgot where you saw it? Search posts, saved article text and notes with the words you remember.
 
 ---
 
-Search posts, art, articles, cloud file links and notes together. No TrueFav account needed.
+Where did you see that café with a quiet window seat for reading?
 
-Tag a sunset illustration “book cover.” Forgot the artist? Search for “cover” to find it and your tagged notes.
+Can’t remember the name or the site? Search “window seat” across saved posts, captured article text and your notes.
+
+Save as you browse with a like or a right-click. Keep artwork and cloud file links in the same library. No TrueFav account needed.
+
+Your favorites stay with you.
+
+Save and search on your device. Sync sends data directly to your cloud. TrueFav servers never store card or note content.
+
+With optional cloud AI sharing, our server briefly processes queries and shared content. It retains credentials, expiry dates and file verification data.
 
 ### Save what catches your eye
 
-On first launch, choose from nine social sites. Only X is on by default. TrueFav reads posts you like there and asks whether to save them. Click “Apply selection” to request access only to the sites you add. You can skip setup and change sites or triggers later in Social sites. Updates keep your settings.
+Choose social sites on first use. Only X is on by default. TrueFav reads posts you like there and asks whether to save them. “Apply selection” requests access to added sites. Skip setup or change triggers later in Social sites. Updates keep your settings.
 
 - Right-click a page, paste a URL or use a shortcut. Add tags, a note or a thumbnail before saving. Remove thumbnails anytime.
-- Save pixiv art and YouTube videos. Set a channel as the creator.
-- Save Google Drive, Dropbox or OneDrive links without reading files or changing permissions. Preview and index supported files. Drive uploads are optional.
+- On YouTube, right-click a channel link to set the creator of a video.
+- Save cloud links without opening files or changing permissions. Preview and index supported files. Google Drive uploads are optional.
 
 ### Find the source
 
-Search “cloth filter” to find the passage in a saved café article, then jump to the post that linked to it.
+Read the matching passage and jump to the post that linked to it if you saved both.
 
-### Ask AI about your collection
+### Optional AI
 
-“Looking at my notes and art descriptions, which colors do I keep coming back to?”
+“What do my saved cafés and notes say about my taste?”
 
-Use ChatGPT, Claude or another MCP client to search selected cards across chats. Preview sharing and update status locally.
+Connect an AI assistant via MCP to search selected cards across chats. Preview sharing and update status locally.
 
-Enable cloud requests to let AI propose notes. TrueFav only applies changes you approve. Approve new notes and additions in batches. Review replacements individually.
+If enabled, AI can propose notes. Approve new notes and additions in batches or review replacements individually. Only approved changes take effect.
 
 ### Switch or sync
 
-Right-click saves go to the extension. At https://truefav.github.io/ you can make it your default. The launcher only checks for the extension and asks it to open.
+Right-click saves go to the extension. At https://truefav.github.io/ you can make it the default. The launcher only checks for it and asks it to open.
 
-The libraries are separate. “Transfer from the web app” copies cards locally. Copies use the extension’s sync and AI settings. To use your phone or recover synced cards on a new PC, back up both libraries and sync with the same Google Drive or Dropbox account. Deletions sync too.
+“Transfer from the web app” copies cards locally into the extension’s separate library. Its sync and AI settings apply. For mobile access or PC recovery, back up both libraries and sync to the same Google Drive or Dropbox account. Deletions sync too.
 
-After a transfer, “Free up web app storage” checks for matching data. Confirm to stop web sync on this PC and remove only its web copy. Extension and cloud cards stay intact. Use version 0.19.4 or later of both apps in the same Chrome profile. See storage usage in Backups & data.
+After transfer, “Free up web app storage” checks for a match. Confirm to stop web sync and remove only this PC’s web copy. Both apps need version 0.19.4 or later in one Chrome profile. Check storage in Backups & data.
 
 ### Privacy
 
-Local saves and searches send no cards, notes or queries to the developer. Sync and AI sharing are off by default. Sync sends existing cards, article text, notes and attachments to your cloud, excluding original files.
+Local saves and searches send no cards, notes or queries to the developer. Sync and AI sharing are off by default. Sync includes existing cards, article text, notes and attachments. It excludes original files.
 
 Images and link checks can contact sites even without sync. Before saving, previews contact image hosts and public APIs like Bluesky’s may receive post IDs. By default, TrueFav saves up to 50,000 visible characters from supported articles, including signed-in content. Disable this in General.
 
 ### AI access
 
-- Connect Google Drive or Dropbox separately. Your cloud stores search data and requests in plain text. The official MCP server stores credentials and expiry dates. It processes queries and shared content temporarily without keeping cards or notes.
+- Connect Google Drive or Dropbox separately. Your cloud stores search data and requests in plain text.
 - Share by tag (default) or include all current and future cards. Notes and file cards need separate permission. Trash, attachments and originals are excluded.
 - Standard sharing allows 4 MiB. Search covers the first 2,000 characters per post, summary or permitted note. No article text.
 - Split storage allows a 4 MiB index and up to eight 4 MiB detail files. Search covers the first 240 characters per field. Opt into longer notes (100,000 characters) and saved article text (50,000) separately. Article text is not searchable by AI.

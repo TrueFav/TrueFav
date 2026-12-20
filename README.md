@@ -2,45 +2,53 @@
 
 [English](README.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md)
 
-Save social posts, articles, links to cloud files and your own notes in one searchable library. Tag a card or jot down why you kept it. **No account is required to save and search in your browser.**
+**Forgot where you saw it? Find it with the words you remember.**
 
-**[Open the web app](https://truefav.github.io/)** · **[Add to Chrome](https://chromewebstore.google.com/detail/truefav/fccbmenenimjnpoimmbdpjmdbelmikeo?hl=en)** · [Take the guided tour](https://truefav.github.io/index.html?demo=1&tour=1&lang=en) · [About TrueFav](https://truefav.github.io/about/en/) · [User guide](https://truefav.github.io/guide/en/)
+Save social posts, articles, cloud file links and notes in one place with TrueFav. Organize them whenever you’re ready. No account is needed to save and search in your browser.
 
-On the tour, save a fictional café, find it by searching for “window seat” and see what an AI assistant might infer about your taste. The 24 sample cards stay separate from your library. The reply is prewritten and the tour never contacts an AI service.
+**[Open the web app](https://truefav.github.io/)** · **[Add to Chrome](https://chromewebstore.google.com/detail/truefav/fccbmenenimjnpoimmbdpjmdbelmikeo?hl=en&utm_source=github&utm_medium=referral&utm_campaign=chrome_extension)** · [Take the guided tour](https://truefav.github.io/index.html?demo=1&tour=1&lang=en) · [About TrueFav](https://truefav.github.io/about/en/) · [User guide](https://truefav.github.io/guide/en/)
+
+- **TrueFav’s servers don’t store the contents of your cards or notes.** Your browser saves them on your device. If you enable sync, it sends them directly to your own cloud storage.
+- **You can read your backup without TrueFav.** Export a [JSONL backup](docs/continuity.md) in advance. You can open it in a text editor to see saved text and URLs even if the service shuts down.
+- **Anyone can continue development.** You can modify and redistribute TrueFav’s original open-source code under the [MIT License](LICENSE.txt).
+
+Remember the quiet window seat where you could read, but not the café’s name? In the tour, save a fictional café and search for **window seat**. Then see what your saved cafés might reveal about your taste. The 24 sample cards stay separate from your library. The AI reply is prewritten and nothing is sent to an AI service.
 
 Watch on YouTube in [English](https://youtu.be/fPPxbu9TdSM) or [Japanese](https://youtu.be/g6xLjA_367w).
 
 ![The English TrueFav demo showing saved posts, articles and notes as cards](web/about/en/gallery.png)
 
-## Give your AI assistant an external memory
-
-With TrueFav MCP (Model Context Protocol), your assistant can search the cards you choose, even in a new conversation. Try tagging a few illustrations **Cover ideas** and noting what you like about each one. Share that tag and your notes, then try this prompt.
-
-> Which color combinations keep coming up in my notes on “Cover ideas”? Link to each example and suggest two palettes for my next book.
-
-**AI sharing is off by default.** Start with one non-sensitive card in **Settings → AI integration**. In the card editor, open **AI sharing for this card** to preview what you’re sharing.
-
-- **[Connect ChatGPT or Claude through the cloud](https://truefav.github.io/guide/en/#cloud-mcp).** TrueFav puts a searchable copy in your Google Drive or Dropbox. You can search it for 7 days after the last successful update, even when your computer is off. New connections to the official server also offer 30 or 90 days. The server processes shared content temporarily.
-- **[Use Codex or Claude Desktop on your computer](https://truefav.github.io/guide/en/#mcp).** Export selected cards to a dedicated file and point the [local MCP server](mcp/README.md) at it. Start with read-only access. Your AI app may still send results to its provider.
-
-Choosing **All cards** includes untagged and future cards. Notes and file cards are separate options. To share captured article text in the cloud, enable [split storage](https://truefav.github.io/guide/en/#split) and grant permission for article text. Cloud AI sharing excludes image attachments and original files. **A connected assistant can retrieve every shared card.** Results may remain in chat history after you disconnect.
-
-Enable write requests to let your assistant propose a note summarizing a conversation. You can approve additions and appended text together. Review each replacement individually.
-
-## Save your first card
+## Save now, find it later
 
 - **[Web app](https://truefav.github.io/guide/en/#save)** — Paste a link in **Add URL**, or use **Add note** without a link. You can also [share from your phone](https://truefav.github.io/guide/en/#mobile) or [save a file link](https://truefav.github.io/guide/en/#files).
-- **[Chrome extension](https://truefav.github.io/guide/en/#chrome)** — Right-click a page to save it. [Social integrations](https://truefav.github.io/guide/en/#social) can prompt you to save new likes on X. [Search](https://truefav.github.io/guide/en/#search) by title, author, tag, note or article text captured by the extension.
+- **[Chrome extension](https://truefav.github.io/guide/en/#chrome)** — Right-click a page to save it. With [Social integrations](https://truefav.github.io/guide/en/#social), you can choose to save posts when you like them on X.
 
-The first time you open the library after installing the extension, choose the sites you use. Only X is on by default. You can skip this step and change your choices later in settings.
+[Search](https://truefav.github.io/guide/en/#search) across titles, authors, saved post text, captured article text and your notes. You can add tags at any time.
 
-**The web app and extension store cards separately.** In the same Chrome profile, copy cards from the official web app once or [sync both libraries](https://truefav.github.io/guide/en/#sync) with the same cloud account. With version 0.19.2 or later on both sides, choosing a default library changes which one opens without moving cards.
+Choose social sites on first launch or later in settings. Only X is on by default.
+
+**The web app and extension store cards separately.** In the same Chrome profile, copy cards from the official web app once or [sync both libraries](https://truefav.github.io/guide/en/#sync) with the same cloud account. With version 0.19.2 or later on both sides, you can also choose which library opens by default. This choice doesn’t move cards.
 
 ## Use your cards across devices
 
-To use your cards on your phone and other devices, we recommend [syncing with Google Drive or Dropbox](https://truefav.github.io/guide/en/#sync). Sync is off by default. If your computer breaks, connect TrueFav to the same account on a new device to recover cards that finished syncing.
+For access on other devices, we recommend [syncing with Google Drive or Dropbox](https://truefav.github.io/guide/en/#sync). Sync is off by default. If your computer breaks, reconnect on a new device to recover synced cards.
 
 **Deletions sync both ways.** Keep a separate [JSONL backup](https://truefav.github.io/guide/en/#backup) of each library, especially before syncing or updating. Keep originals of linked files separately. Loading previews may contact external sites even before you save.
+
+## Ask AI about the cards you choose
+
+With TrueFav MCP (Model Context Protocol), an AI assistant can search the cards you share, even in a new chat. Try sharing a few cards tagged **Cafés** and asking a question like this.
+
+> What do my saved cafés have in common? Give me two things to look for in my next reading spot and link to the cards behind each suggestion.
+
+**AI sharing is off by default.** In **Settings → AI integration**, start with a tag on one non-sensitive card. Preview the shared fields in the card editor under **AI sharing for this card**.
+
+- **[Connect ChatGPT or Claude through the cloud](https://truefav.github.io/guide/en/#cloud-mcp).** Search a copy in your Google Drive or Dropbox even when your computer is off. Access lasts 7 days after the last successful update, with 30 or 90 days also available on new connections to the official server. The official server processes shared content temporarily. It stores connection credentials, expiry dates and verification data, but no card or note contents.
+- **[Use Codex or Claude Desktop on your computer](https://truefav.github.io/guide/en/#mcp).** Export selected cards to a dedicated file and point the [local MCP server](mcp/README.md) at it. Start with read-only access. Your AI app may still send results to its provider.
+
+**A connected assistant can retrieve every shared card.** Choosing **All cards** includes untagged cards and future saves. Notes and file cards are separate options. Sharing captured article text in the cloud requires [split storage](https://truefav.github.io/guide/en/#split) and explicit permission. Cloud AI sharing excludes attached images and original files. Results may remain in chat history after you disconnect.
+
+If you enable write requests, your assistant can propose saving a chat summary as a note. Changes need your approval. You can approve additions and appended text in batches. Review each replacement individually.
 
 [FAQ](https://truefav.github.io/about/en/#faq) · [Offline guides in Japanese](docs/start.md) · [Supported browsers](docs/browsers.md)
 
@@ -48,7 +56,7 @@ To use your cards on your phone and other devices, we recommend [syncing with Go
 
 ## Run from source
 
-The web app and this source tree are on **0.19.4**. The Chrome Web Store release may follow later. Freeing up space in the web app after transfer requires 0.19.4 or later in both apps. See the [changelog](CHANGELOG.md).
+The web app and this source tree are at **0.19.5**. The Chrome Web Store release may follow later. Freeing up space in the web app after transfer requires 0.19.4 or later in both apps. See the [changelog](CHANGELOG.md).
 
 Use Node.js 22.18 or later. From the project root, run the following commands. Leave the connection settings blank for local saving and search.
 

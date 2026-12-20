@@ -68,10 +68,16 @@ test('ファイル共有は初期状態でオフ。確認用の件数と注意�
     });
     const files = controls.querySelector<HTMLInputElement>('[aria-describedby="mcp-files-hint"]')!;
     const hint = controls.querySelector<HTMLElement>('#mcp-files-hint')!;
-    return { files, hint };
+    const phixiv = controls.querySelector<HTMLInputElement>('#mcp-phixiv')!;
+    assert.equal(phixiv.getAttribute('aria-describedby'), 'mcp-phixiv-hint');
+    assert.match(controls.querySelector('#mcp-phixiv-hint')!.textContent!, /phixivに作品ID/);
+    return { files, hint, phixiv };
   }
 
-  const { files, hint } = panel();
+  const { files, hint, phixiv } = panel();
+  assert.equal(phixiv.checked, false);
+  phixiv.click();
+  assert.equal(phixiv.checked, true);
   assert.equal(files.checked, false);
   assert.equal(hint.hidden, true);
   assert.match(message, /対象は1件/);
@@ -92,8 +98,13 @@ test('ファイル共有は初期状態でオフ。確認用の件数と注意�
     articles: false,
     memos: false,
   };
-  assert.equal(panel(old).files.checked, false);
-  const active = panel({ ...old, files: true });
+  const legacy = panel(old);
+  assert.equal(legacy.files.checked, false);
+  assert.equal(legacy.phixiv.checked, false);
+  assert.equal(legacy.phixiv.disabled, true);
+  const active = panel({ ...old, files: true, phixiv: true });
+  assert.equal(active.phixiv.checked, true);
+  assert.equal(active.phixiv.disabled, true);
   assert.equal(active.files.checked, true);
   assert.equal(active.files.disabled, true);
   assert.equal(active.hint.hidden, false);

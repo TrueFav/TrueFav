@@ -14,6 +14,7 @@ import { describeFile } from '../src/lib/file-card';
 import { fileLink } from '../src/lib/file-links';
 import { postAuthor, postText } from '../src/lib/post-details';
 import { bookmarkCardTitle } from '../src/lib/pixiv';
+import { phixivLink } from '../src/lib/phixiv';
 import { MAX_IMAGES } from '../src/lib/attachments';
 import { canShareCard, requiresFilePermission, sharedCard } from '../src/lib/mcp-scope';
 import { parseMcpRequest } from '../src/lib/mcp-request';
@@ -41,6 +42,7 @@ export type Options = {
   articles: boolean;
   images: boolean;
   files?: boolean;
+  phixiv?: boolean;
   inbox?: string;
   allowCreate?: boolean;
   allowTags?: boolean;
@@ -376,6 +378,7 @@ type SharedData = {
   indexes: Map<string, ArticleIndex>;
   bodies: Map<string, ArticleBody>;
   images: boolean;
+  phixiv: boolean;
 };
 
 // 共有範囲を最初に適用する。検索、集計、関連カードの判定にも非公開の情報を渡さない。
@@ -408,10 +411,14 @@ async function loadSharedData(options: Options): Promise<SharedData> {
     }
   }
 
+  let phixiv = false;
   if (options.file) {
     if (!(await stat(options.file)).isFile()) throw new Error('Invalid file');
     const file = await openAsBlob(options.file);
-    const entries = await readBackupSnapshot(file, allowed, options.articles);
+    const entries = await readBackupSnapshot(file, allowed, options.articles, (settings) => {
+      // 自動共有の許可を優先し、通常のバックアップと旧形式は起動時の明示指定に限る。
+      phixiv = settings.phixiv ?? options.phixiv === true;
+    });
     for (const entry of entries) include(entry.post, entry.article?.item);
   } else {
     for (const post of demoPosts().filter(allowed)) {
@@ -421,7 +428,7 @@ async function loadSharedData(options: Options): Promise<SharedData> {
     }
   }
 
-  return { posts, indexes, bodies, images: options.images };
+  return { posts, indexes, bodies, images: options.images, phixiv };
 }
 
 // 同じカードに同じラベルが複数あっても、件数は1件と数える。
@@ -473,6 +480,7 @@ function summary(post: Favorite, data: SharedData, detail = false) {
     // 端末内の照合に使う内部URLを、開けるリンクとしてAIに渡さない。
     ...(note && { note: true }),
     ...(!note && !file?.local && { url: post.url, site: domainTag(post.url) }),
+    ...(post.kind === 'bookmark' && !file && phixivLink(post.url, data.phixiv)),
     ...(file && {
       file: {
         provider: file.provider,

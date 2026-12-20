@@ -25,6 +25,7 @@ import {
   savePost,
   updateMemo,
   updateTags,
+  updateTrash,
   listRecords,
   listPending,
   listArticleIndexes,
@@ -330,6 +331,70 @@ async function checkNoteConflict(
   assert.equal(state().status, 'connected');
   assert.equal(remoteVersion(), saved);
   assert.deepEqual((await listRecords()).find((item) => item.id === id)?.tags, remote.tags);
+}
+
+// 長く使っていなかった端末では、同期先を読めるようになる前にゴミ箱の期限が来る。
+async function checkOfflineTrash(
+  context: TestContext,
+  readUploaded: ReadCard,
+  editRemote: EditCard,
+  remoteVersion: () => number,
+  state: () => SyncState,
+  reopen: (account?: CloudCredentials) => Promise<void>,
+) {
+  const day = 86_400_000;
+  const start = Date.now() - 45 * day;
+  const create = (title: string) =>
+    saveBookmark({ url: 'https://offline.example/' + title, title, text: '' }, 'capture', article);
+  context.mock.timers.enable({ apis: ['Date'], now: start });
+  const restored = await create('restored');
+  const expired = await create('expired');
+  const edited = await create('edited');
+  assert.equal(await updateTrash([restored, expired], 'move'), 2);
+  context.mock.timers.reset();
+  await syncNow();
+  const account = await getMeta<CloudCredentials>('truefav:sync-credentials');
+  assert.ok(account?.expiresAt);
+  const trash = readUploaded(restored.id);
+  assert.ok(trash?.trashedAt);
+  const later = new Date(start + day).toISOString();
+  const remote = { ...trash, memo: '別の端末で復元', updatedAt: later };
+  delete remote.trashedAt;
+  editRemote(restored.id, remote);
+  editRemote(edited.id, { ...edited, title: '別の端末で改題', updatedAt: later });
+  const version = remoteVersion();
+
+  await updateMemo(edited.id, '手元で追記');
+  const stale = (await listRecords()).filter((item) => item.id === restored.id || item.id === expired.id);
+  assert.equal(await updateTrash(stale, 'expire'), 2);
+  assert.deepEqual(await readArticleBodies(stale.map((p) => p.id)), [undefined, undefined]);
+  await setMeta('truefav:sync-credentials', { ...account, expiresAt: Date.now() - 1 });
+  const offline = context.mock.method(globalThis, 'fetch', async () => new Response(null, { status: 401 }));
+  await reopen();
+  assert.equal(state().status, 'error');
+  assert.equal(remoteVersion(), version);
+  assert.equal((await listPending()).length, 3);
+  offline.mock.restore();
+  await reopen(account);
+  assert.equal(state().status, 'connected');
+  assert.deepEqual(await listPending(), []);
+  assert.equal(readUploaded(restored.id)?.memo, remote.memo, '手元の自動削除で別端末の復元を消さない');
+  const deletion = readUploaded(expired.id);
+  assert.ok(deletion?.purged, '復元されなかったカードは完全に削除する');
+  assert.equal(Object.hasOwn(deletion, 'expired'), false, '期限切れの照合情報は端末内にだけ残す');
+  const combined = readUploaded(edited.id);
+  assert.ok(combined?.kind === 'bookmark');
+  assert.equal(combined.memo, '手元で追記');
+  assert.equal(combined.title, '別の端末で改題');
+  const settled = remoteVersion();
+  await reopen();
+  assert.equal(state().status, 'connected');
+  assert.equal(remoteVersion(), settled, '再起動しても同じ変更を再送しない');
+  const [body, removed] = await readArticleBodies([restored.id, expired.id]);
+  assert.ok(body);
+  assert.equal(await unpack(body), article.text);
+  assert.equal(removed, undefined);
+  assert.equal((await listRecords()).find((p) => p.id === restored.id)?.memo, remote.memo);
 }
 
 // 原本の通信中に同期側でトークンが更新されることもある。古い応答と今の拒否を分けて試す。
@@ -1099,6 +1164,10 @@ async function runSyncLifecycle(
         assert.ok((await listRecords()).find((row) => row.id === id)?.deletedAt);
       });
     }
+    if (web)
+      await context.test(`${provider} に45日ぶりに再接続し、復元・期限切れ・両端末の編集を照合する`, (t) =>
+        checkOfflineTrash(t, readUploaded, editRemote, remoteVersion, () => state, reopen),
+      );
     await disconnectStorage();
     assert.equal(state.status, 'local');
     assert.equal(await getMeta('truefav:sync-credentials'), null, 'disconnect clears saved credentials');

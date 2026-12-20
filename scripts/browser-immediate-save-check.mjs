@@ -62,6 +62,22 @@ async function save(page, index, withEditor) {
         'tag editor available',
       );
     else assert.equal(fields.length, 0, 'save notification must have no editing fields');
+    const notification = x.locator('#truefav-capture-panel');
+    if (index === 0) {
+      for (let i = 0; i < 2; i++) {
+        await notification.hover({ position: { x: 25, y: 15 } });
+        await x.waitForTimeout(2700);
+        assert.ok(await notification.isVisible(), 'hover pauses dismissal, including repeated entry');
+        await x.mouse.move(3, 3);
+      }
+    }
+    if (!withEditor) await notification.waitFor({ state: 'detached', timeout: 4500 });
+    else {
+      await notification.hover({ position: { x: 25, y: 15 } });
+      await x.mouse.move(3, 3);
+      await x.waitForTimeout(2700);
+      assert.ok(await notification.isVisible(), 'the editor must stay open after leaving');
+    }
     await page.locator('.post-card').filter({ hasText: posts[index] }).waitFor();
     assert.equal(await page.locator('.post-card').count(), index + 1);
   } finally {

@@ -14,6 +14,7 @@ import {
   refreshRemote,
   remoteOrigin,
   remoteState,
+  UnsupportedPhixiv,
   UnsupportedSharingPeriod,
   type RemotePublisher,
 } from '../src/lib/mcp-remote';
@@ -53,6 +54,7 @@ async function mockRemote(t: TestContext) {
   const mock = {
     fail: '',
     supported: [7, 30, 90],
+    phixiv: undefined as unknown,
     rows: [] as McpRequest[],
     published: [] as string[],
     calls: [] as string[],
@@ -84,7 +86,7 @@ async function mockRemote(t: TestContext) {
     if (mock.fail === action) return new Response('DO NOT EXPOSE SERVER TEXT', { status: 502 });
     if (action === 'capabilities') {
       assert.deepEqual(body, {});
-      return Response.json({ shareDays: mock.supported });
+      return Response.json({ shareDays: mock.supported, phixiv: mock.phixiv });
     }
     if (action === 'pair' || action === 'pair-extended') {
       assert.equal(body.code, code);
@@ -320,6 +322,34 @@ test('延長非対応のサーバーにコード・検証値・カードを送�
   assert.equal(await remoteState(), undefined);
   await pairRemote(server, code, scope, 7);
   assert.deepEqual(mock.calls.slice(-2), ['pair', 'publish']);
+  assert.ok(!Object.hasOwn(JSON.parse(mock.published[0]).scope, 'phixiv'));
+});
+
+test('phixivは対応確認後にのみ接続し、再送でも許可を保つ。リンク自体は保存しない', async (t) => {
+  const mock = await mockRemote(t);
+  const settings = { ...scope, phixiv: true as const };
+  await assert.rejects(pairRemote(server, code, { ...scope, phixiv: 'true' as unknown as true }));
+  assert.deepEqual(mock.calls, []);
+  for (const response of [undefined, false, 'true']) {
+    mock.phixiv = response;
+    await assert.rejects(pairRemote(server, code, settings), UnsupportedPhixiv);
+    assert.equal(await remoteState(), undefined);
+  }
+  assert.deepEqual(mock.calls, ['capabilities', 'capabilities', 'capabilities']);
+  mock.phixiv = true;
+  const url = 'https://www.pixiv.net/artworks/195007007';
+  const card = await saveBookmark({ title: '共有対象', url, text: '', tags: [scope.tag] }, 'new');
+  t.after(() => removePosts([card.id]));
+  await pairRemote(server, code, settings);
+  const state = (await remoteState())!;
+  assert.equal(state.phixiv, true);
+  await refreshRemote(state.key);
+  assert.deepEqual(mock.calls.slice(-4), ['capabilities', 'pair', 'publish', 'publish']);
+  assert.equal(mock.published[0], mock.published[1]);
+  const index = JSON.parse(mock.published[0]);
+  assert.deepEqual(index.scope, settings);
+  assert.equal(index.items.find((row: { id: string }) => row.id === card.id).url, url);
+  assert.doesNotMatch(mock.published[0], /phixivUrl|phixiv\.net/);
 });
 
 for (const days of [30, 90] as const)

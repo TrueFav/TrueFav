@@ -1,13 +1,31 @@
 import { launcherTranslations } from './launcher-translations';
+import { libraryShortcutTranslations } from './library-shortcut-translations';
+import { phixivTranslations } from './phixiv-translations';
+import { releaseTranslations } from './release-translations';
 import { socialStartTranslations } from './social-start-translations';
+import { socialDiagnosticsTranslations } from './social-diagnostics-translations';
 import { storageSizeTranslations } from './storage-size-translations';
+import { welcomeTranslations } from './welcome-translations';
 
 // 英語の画面文言をキーに、韓国語、簡体字、繁体字の順に訳文を並べる。
 // 利用者が保存したタイトル、メモ、タグは翻訳しない。
 export const translations: Readonly<Record<string, readonly [string, string, string]>> = {
   ...launcherTranslations,
+  ...libraryShortcutTranslations,
+  'Show saved items by {0}': [
+    '{0}의 저장된 게시물 보기',
+    '查看已保存的“{0}”的作品',
+    '查看已收藏的「{0}」作品',
+  ],
+  'Clear author filter': ['작성자 필터 해제', '取消作者筛选', '清除作者篩選'],
+  'Clear untagged filter': ['태그 없음 필터 해제', '取消无标签筛选', '清除未加標籤篩選'],
+  'Saved items by {0}': ['{0}의 저장된 게시물', '已保存的“{0}”的作品', '已收藏的「{0}」作品'],
+  ...phixivTranslations,
+  ...releaseTranslations,
   ...socialStartTranslations,
+  ...socialDiagnosticsTranslations,
   ...storageSizeTranslations,
+  ...welcomeTranslations,
   'Get Save to TrueFav': ['‘TrueFav에 저장’ 추가', '添加“保存到 TrueFav”', '加入「儲存到 TrueFav」'],
   'Build the shortcut manually': ['단축어 직접 만들기', '手动创建快捷指令', '手動建立捷徑'],
   'Review the shortcut in iCloud and add it. Use it from the share sheet to review a link in the official web app.':
@@ -1143,6 +1161,7 @@ export const translations: Readonly<Record<string, readonly [string, string, str
   'Linked icon': ['링크된 아이콘', '外部头像', '外部頭像'],
   'Privacy policy': ['개인정보 처리방침', '隐私政策', '隱私權政策'],
   'About TrueFav': ['TrueFav 소개', '关于 TrueFav', '關於 TrueFav'],
+  'Support development (Japanese)': ['개발 후원하기(일본어)', '赞助开发（日语）', '贊助開發（日文）'],
   'View guide': ['사용 방법 보기', '查看使用指南', '查看使用指南'],
   'User guide': ['도움말', '使用帮助', '使用說明'],
   'Maintenance and data migration (Japanese)': [
@@ -1550,28 +1569,18 @@ export const translations: Readonly<Record<string, readonly [string, string, str
     '垃圾桶中有 {0} 個項目。永久刪除前可以還原。',
   ],
   'Open trash': ['휴지통 열기', '打开回收站', '開啟垃圾桶'],
-  'Your favorites are saved in this browser. Sync is optional.': [
-    '즐겨찾기는 이 브라우저에 저장됩니다. 동기화는 선택 사항입니다.',
-    '收藏保存在此浏览器中。您可以自行选择是否同步。',
-    '收藏會儲存在此瀏覽器中。您可以自行選擇是否同步。',
-  ],
-  'Saving and searching on this device does not send your cards, notes or search terms to the developer.': [
-    '이 기기에서 저장하거나 검색할 때 카드와 메모 내용, 검색어는 개발자에게 전송되지 않습니다.',
-    '在本设备上保存和搜索时，卡片、笔记内容和搜索词不会发送给开发者。',
-    '在此裝置上儲存和搜尋時，卡片、筆記內容及搜尋字詞不會傳送給開發者。',
-  ],
   'Where your data is stored': ['데이터 저장 위치', '数据保存位置', '資料儲存位置'],
-  'Cards and notes are stored and searched in your browser. Sync sends them directly to your chosen cloud. The official TrueFav AI server processes shared content temporarily. It stores connection credentials and expiry dates, but does not keep copies of your cards or notes.':
+  'Cards and notes are stored and searched in your browser. Sync sends them directly to your chosen cloud. The official TrueFav AI server processes shared content temporarily. It keeps credentials, expiry dates and file verification data. It does not store your cards or notes.':
     [
-      '카드와 메모는 브라우저에서 저장하고 검색합니다. 동기화 시 선택한 클라우드에 직접 전송합니다. TrueFav 공식 AI 서버는 공유 내용을 일시적으로 처리하며 카드나 메모 사본은 저장하지 않습니다. 연결에 필요한 인증 정보와 만료일을 보관합니다.',
-      '卡片和笔记在浏览器内保存和搜索。同步时直接发送到您选择的云端。TrueFav 官方 AI 服务器仅临时处理共享内容，不保存卡片和笔记的副本，但会保留连接所需的凭据和有效期。',
-      '卡片和筆記在瀏覽器中儲存和搜尋。同步時直接傳送到您選擇的雲端。TrueFav 官方 AI 伺服器暫時處理分享內容，不儲存卡片和筆記的副本，但會保留連線所需的憑證和有效期限。',
+      '카드와 메모는 브라우저에서 저장하고 검색합니다. 동기화 시 선택한 클라우드에 직접 전송합니다. TrueFav 공식 AI 서버는 공유 내용을 일시적으로 처리하며 카드나 메모 사본은 저장하지 않습니다. 연결에 필요한 인증 정보, 만료일, 파일 검증 정보 등을 보관합니다.',
+      '卡片和笔记在浏览器内保存和搜索。同步时直接发送到您选择的云端。TrueFav 官方 AI 服务器仅临时处理共享内容，不保存卡片和笔记的副本，但会保留连接所需的凭据、有效期和文件校验信息等。',
+      '卡片和筆記在瀏覽器中儲存和搜尋。同步時直接傳送到您選擇的雲端。TrueFav 官方 AI 伺服器暫時處理分享內容，不儲存卡片和筆記的副本，但會保留連線所需的憑證、有效期限和檔案驗證資訊等。',
     ],
-  'The official TrueFav server reads shared content temporarily to handle AI searches and change requests. It does not store your cards or notes. Shared files stay in your cloud. The server keeps credentials and expiry dates needed for the connection.':
+  'The official TrueFav server reads shared content temporarily to handle AI searches and change requests. It does not store your cards or notes. Shared files stay in your cloud. The server keeps credentials, expiry dates and file verification data for the connection.':
     [
-      'TrueFav 공식 서버는 공유 내용을 일시적으로 읽어 AI 검색과 변경 요청을 처리합니다. 카드나 메모 내용은 공식 서버에 저장하지 않습니다. 공유 파일은 사용자 클라우드에 저장되며 서버는 연결에 필요한 인증 정보와 만료일을 보관합니다.',
-      'TrueFav 官方服务器会临时读取共享内容，处理 AI 搜索和更改请求。卡片和笔记内容不会保存在官方服务器上。共享文件保存在您的云端，服务器保留连接所需的凭据和有效期。',
-      'TrueFav 官方伺服器會暫時讀取分享內容，處理 AI 搜尋及變更請求。卡片和筆記內容不會儲存在官方伺服器上。分享檔案儲存在您的雲端，伺服器會保留連線所需的憑證和有效期限。',
+      'TrueFav 공식 서버는 공유 내용을 일시적으로 읽어 AI 검색과 변경 요청을 처리합니다. 카드나 메모 내용은 공식 서버에 저장하지 않습니다. 공유 파일은 사용자 클라우드에 저장되며 서버는 연결에 필요한 인증 정보, 만료일, 파일 검증 정보 등을 보관합니다.',
+      'TrueFav 官方服务器会临时读取共享内容，处理 AI 搜索和更改请求。卡片和笔记内容不会保存在官方服务器上。共享文件保存在您的云端，服务器保留连接所需的凭据、有效期和文件校验信息等。',
+      'TrueFav 官方伺服器會暫時讀取分享內容，處理 AI 搜尋及變更請求。卡片和筆記內容不會儲存在官方伺服器上。分享檔案儲存在您的雲端，伺服器會保留連線所需的憑證、有效期限和檔案驗證資訊等。',
     ],
   'Choose TrueFav from your phone’s share menu or copy and paste a link.': [
     '휴대폰의 공유 메뉴에서 TrueFav를 선택하거나 링크를 복사하여 붙여넣으세요.',

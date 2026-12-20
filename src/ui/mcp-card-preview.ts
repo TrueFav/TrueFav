@@ -2,6 +2,7 @@ import { currentLanguage, uiText } from '../lib/i18n';
 import { cardSharing, type CardSharing } from '../lib/mcp-card-preview';
 import type { Favorite } from '../lib/types';
 import { el } from './elements';
+import { phixivNotice } from './mcp-phixiv';
 
 function status(row: CardSharing) {
   if (row.status === 'paused') return uiText('更新休止中', 'Updates paused');
@@ -61,6 +62,7 @@ function preview(row: CardSharing) {
     hint(uiText('メモの共有がオフのため、メモは除きます。', 'Note sharing is off. The note is excluded.'));
   if (row.articleExcluded) hint(uiText('記事本文は共有しません。', 'Article text is excluded.'));
   if (row.imagesExcluded) hint(uiText('添付画像は共有しません。', 'Attached images are excluded.'));
+  if (fields.phixivUrl) hint(phixivNotice());
   if (row.split)
     hint(
       uiText(
@@ -81,6 +83,7 @@ function preview(row: CardSharing) {
   }
   field(uiText('タイトル', 'Title'), fields.title);
   field('URL', fields.url);
+  field(uiText('画像閲覧用リンク（phixiv）', 'Viewing link (phixiv)'), fields.phixivUrl);
   field(uiText('ファイル名', 'File name'), fields.fileName);
   field(uiText('投稿者名', 'Author'), fields.author);
   field(uiText('マイタグ', 'My tags'), fields.tags.join(' · '));

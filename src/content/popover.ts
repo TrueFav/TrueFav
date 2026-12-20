@@ -349,11 +349,30 @@ export class CapturePopover {
     const { panel, close, isOpen } = this.frame(anchor, () => onClose?.());
     appendHeading(panel, post, close);
 
-    // 保存後の通知だけなら自動で閉じる。ポインターを重ねたら自動で閉じるのをやめる。
+    // 通知にポインターやキーボードのフォーカスがある間だけ自動で閉じるのを止める。
     if (!review && !prompt) {
-      const timer = setTimeout(close, 2400);
+      let hovered = false;
+      let focused = false;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const schedule = () => {
+        clearTimeout(timer);
+        if (isOpen() && !hovered && !focused) timer = setTimeout(close, 2400);
+      };
       onClose = () => clearTimeout(timer);
-      panel.addEventListener('pointerenter', () => clearTimeout(timer), { once: true });
+      const pointer = (event: PointerEvent) => {
+        hovered = event.type === 'pointerenter';
+        schedule();
+      };
+      const focus = (event: FocusEvent) => {
+        focused = event.type === 'focusin';
+        schedule();
+      };
+      panel.addEventListener('pointerenter', pointer);
+      panel.addEventListener('pointerleave', pointer);
+      panel.addEventListener('pointercancel', pointer);
+      panel.addEventListener('focusin', focus);
+      panel.addEventListener('focusout', focus);
+      schedule();
       return;
     }
 

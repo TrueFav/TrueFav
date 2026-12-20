@@ -380,6 +380,97 @@ test('通常バックアップのファイルカードは --files で許可さ�
   assert.equal(readFileSync(file, 'utf8'), raw);
 });
 
+test('phixivは共有済みの作品の検索・詳細・関連にだけ付く。自動更新はアプリの許可に従う', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'truefav-phixiv-'));
+  const file = join(dir, 'pixiv.jsonl');
+  const tag = '共有範囲のテストphixiv';
+  const artwork = await saveBookmark({
+    url: 'https://www.pixiv.net/artworks/24003344',
+    title: '風景の絵',
+    text: '',
+  });
+  const author = await saveBookmark({ url: 'https://www.pixiv.net/users/24003344', title: '作者', text: '' });
+  const hidden = await saveBookmark({
+    url: 'https://www.pixiv.net/artworks/24005566',
+    title: '未共有',
+    text: '',
+  });
+  const post = await savePost({
+    kind: 'post',
+    id: '3141592653588',
+    source: 'like',
+    text: '紹介',
+    links: [artwork.url],
+    media: [],
+    url: 'https://x.com/example/status/3141592653588',
+    author: { name: '例', handle: 'example' },
+    postedAt: null,
+  });
+  const shared = [artwork.id, author.id, post.id];
+  t.after(async () => {
+    await removePosts([...shared, hidden.id]);
+    unlinkSync(file);
+    rmdirSync(dir);
+  });
+  await updateTags(shared, [tag]);
+  async function snapshot(phixiv?: boolean) {
+    const parts: Blob[] = [];
+    await writeBackup(
+      async (part) => {
+        parts.push(part);
+      },
+      undefined,
+      undefined,
+      phixiv === undefined
+        ? undefined
+        : { articles: false, phixiv, project: (p) => (shared.includes(p.id) ? p : undefined) },
+    );
+    const contents = await new Blob(parts).text();
+    writeFileSync(file, contents);
+    return contents;
+  }
+
+  const args = ['--file', file, '--tag', tag];
+  const detail = tool('get_bookmark', { id: artwork.id });
+  const expected = 'https://www.phixiv.net/artworks/24003344';
+  const normal = await snapshot();
+  assert.equal(JSON.parse(normal.split('\n')[0]).mcp, undefined);
+  assert.equal(request([...args, '--images'], [detail])[0].result.structuredContent.phixivUrl, undefined);
+  const [results, card, related, blocked] = request(
+    [...args, '--phixiv'],
+    [
+      tool('search_bookmarks'),
+      detail,
+      tool('get_related', { id: post.id }),
+      tool('get_bookmark', { id: hidden.id }),
+    ],
+  ).map((reply) => reply.result);
+  const items = results.structuredContent.items;
+  assert.equal(items.length, 3);
+  assert.equal(blocked.isError, true);
+  for (const item of [
+    items.find((p: { id: string }) => p.id === artwork.id),
+    card.structuredContent,
+    related.structuredContent.items[0],
+  ]) {
+    assert.equal(item.url, artwork.url);
+    assert.equal(item.phixivUrl, expected);
+  }
+  assert.equal(items.filter((p: { phixivUrl?: string }) => p.phixivUrl).length, 1);
+  assert.equal(card.content.length, 1);
+
+  await snapshot(true);
+  await withSession([...args, '--follow'], async (call) => {
+    assert.equal((await call(detail)).structuredContent.phixivUrl, expected);
+    const disabled = await snapshot(false);
+    assert.equal((await call(detail)).structuredContent.phixivUrl, undefined);
+    writeFileSync(file, disabled.replace('"phixiv":false', '"phixiv":true'));
+    assert.equal((await call(detail)).isError, true);
+  });
+  await snapshot(false);
+  assert.equal(request([...args, '--phixiv'], [detail])[0].result.structuredContent.phixivUrl, undefined);
+});
+
 test('MCP revalidates changed files and respects sharing revocation across calls', async (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'truefav-follow-'));
   const file = join(dir, '更新 テスト.jsonl');
@@ -568,6 +659,7 @@ test('CLI defaults to demo and preserves sharing restrictions and --follow in cl
     'AI 用',
     '--articles',
     '--files',
+    '--phixiv',
     '--follow',
   ];
   const flags = ['--file', '実データ.jsonl', ...scope, '--config'];

@@ -94,6 +94,7 @@ function scope(input: RemoteScope): RemoteScope {
     (input.all === true ? input.tag !== '' : input.all !== undefined || !tag) ||
     typeof input.files !== 'boolean' ||
     typeof input.memos !== 'boolean' ||
+    (input.phixiv !== undefined && input.phixiv !== true) ||
     !Array.isArray(input.allowed) ||
     input.allowed.some((op) => !operations.includes(op)) ||
     (!input.memos && input.allowed.includes('replace'))
@@ -104,6 +105,7 @@ function scope(input: RemoteScope): RemoteScope {
     ...(input.all && { all: input.all }),
     files: input.files,
     memos: input.memos,
+    ...(input.phixiv === true && { phixiv: true as const }),
     allowed: [...new Set(input.allowed)],
   };
 }
@@ -287,6 +289,7 @@ async function publish(entry: RemotePublisher, force: boolean, prepared?: Prepar
 
 export class UnsupportedSharingPeriod extends Error {}
 export class UnsupportedSplit extends Error {}
+export class UnsupportedPhixiv extends Error {}
 export class DropboxStorageFull extends Error {}
 
 export function pairRemote(
@@ -308,9 +311,10 @@ export function pairRemote(
     let reuse = false;
     const credentials = { code: secret(code.trim()), verifier };
     if (!shareDaysOptions.includes(shareDays)) throw new UnsupportedSharingPeriod();
-    if (shareDays !== 7 || split) {
+    if (shareDays !== 7 || split || options.phixiv) {
       // 対応の確認が取れるまで、コードや共有データを送らない。
       const supported = await send(origin, 'capabilities', '{}').catch(() => undefined);
+      if (options.phixiv && supported?.phixiv !== true) throw new UnsupportedPhixiv();
       if (split && supported?.split !== 2) throw new UnsupportedSplit();
       compact = !!split && supported?.compact === true;
       paged = compact && supported?.paged === true;

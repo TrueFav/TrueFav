@@ -43,6 +43,7 @@ try {
     'index.html?demo=1',
     'privacy.html#privacy',
     'about/#developers',
+    'about/#support',
     'guide/',
     'about/#mcp',
     'guide/#mcp',
@@ -59,6 +60,13 @@ try {
   const cloud = await page.locator('#truefav-mcp article').first().innerText();
   assert.match(cloud, /一時的に読み取り.*カードやメモの内容は公式サーバーに保存しません.*認証情報.*保管/);
   assert.match(await page.locator('#truefav-mcp').innerText(), /会話履歴に残る/);
+  const support = page.locator('#support');
+  const sponsor = support.locator('a[href="https://github.com/sponsors/TrueFav"]');
+  assert.equal(await sponsor.count(), 1);
+  assert.ok(await sponsor.isVisible());
+  assert.equal(await sponsor.getAttribute('rel'), 'noreferrer');
+  assert.match(await support.innerText(), /無料/);
+  assert.match(await support.innerText(), /単発3米ドル.*月額3・10・30米ドル/);
   assert.equal(await page.locator('#mcp figure details').count(), 3);
   for (const image of await page.locator('img').all()) {
     await image.evaluate((img) => img.decode());
@@ -90,9 +98,46 @@ try {
       assert.equal(image.readUInt32BE(20), 630);
     }
     await mkdir(results, { recursive: true });
+    // 保存先の説明は展開前から読め、同期とクラウドAIの説明も同じ画面で確認できる。
+    for (const lang of pageLocales) {
+      await page.goto(base + 'about/' + localePath(lang));
+      const notice = page.locator('.hero .privacy-note');
+      const toggle = notice.locator('summary');
+      const policy = notice.locator('details a');
+      for (const width of [320, 390, 768, 1280]) {
+        await page.setViewportSize({ width, height: 860 });
+        await page.evaluate(() => window.scrollTo(0, 0));
+        assert.ok(await notice.locator('#privacy-promise').isVisible());
+        assert.equal(await notice.locator('ul > li:visible').count(), 3);
+        assert.ok(await notice.locator('li a[href$="#backup"]').isVisible());
+        assert.ok(await notice.locator('li a[href="#developers"]').isVisible());
+        assert.ok(!(await policy.isVisible()));
+        if (width === 390 || width === 1280)
+          await page.screenshot({ path: resolve(results, 'hero-' + lang + '-' + width + '.png') });
+        await toggle.click();
+        assert.ok(await policy.isVisible());
+        assert.equal(await policy.getAttribute('hreflang'), lang);
+        assert.ok(
+          await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+          lang + width,
+        );
+        if (lang === 'ja') {
+          assert.match(await notice.innerText(), /預かりません。/);
+          assert.match(await notice.innerText(), /一時的に処理.*認証情報.*照合情報/);
+        }
+        await toggle.click();
+        const continuity = page.locator('#continuity');
+        await continuity.locator('summary').click();
+        assert.match(await continuity.innerText(), /JSONL/);
+        assert.ok(await continuity.locator('a[href$="#backup"]').isVisible());
+        await continuity.locator('summary').click();
+      }
+    }
+    await page.goto(base + 'about/');
     for (const width of [320, 390, 511, 621, 761, 768, 931, 1061, 1280]) {
       await page.setViewportSize({ width, height: 860 });
       assert.ok(await page.locator('header a[href="../guide/"]').isVisible());
+      assert.ok(await page.locator('header a[href="#support"]').isVisible());
       assert.ok(await page.locator('header .open').isVisible());
       const brand = await page.locator('header .brand').boundingBox();
       const open = await page.locator('header .open').boundingBox();
@@ -110,6 +155,16 @@ try {
         'wrapped header ' + width,
       );
       if (width === 390 || width === 1280) {
+        const source = width === 390 ? 'header' : 'footer';
+        await page.locator(source + ' a[href="#support"]').click();
+        await page.waitForURL(base + 'about/#support');
+        await support.screenshot({ path: resolve(results, 'support-' + width + '.png') });
+        const summary = support.locator('summary');
+        await summary.click();
+        assert.match(await support.innerText(), /1アカウント1票/);
+        assert.match(await support.innerText(), /月額10米ドル.*月額30米ドル/);
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+        await summary.click();
         await page.evaluate(() => window.scrollTo(0, 0));
         await page.screenshot({ path: resolve(results, width + '.png'), fullPage: true });
         await page.locator('.hero a[href="#mcp"]').click();
@@ -129,7 +184,7 @@ try {
     assert.ok(await page.locator('#developers h2').isVisible());
     assert.equal(await page.locator('#developers a[href^="https://github.com/TrueFav/TrueFav"]').count(), 7);
     assert.deepEqual(errors, []);
-    console.log('PASS: links, local resources, preview, 320–1280 px');
+    console.log('PASS: links, support, local resources, preview, 320–1280 px');
   }
 } finally {
   await browser.close();

@@ -114,6 +114,27 @@ async function pagesFor(index) {
   return { catalog, files };
 }
 
+test('読み取り専用のAIでもphixivは許可中のみ応答に現れ、クラウドにリンクを残さない', async (t) => {
+  const { cloud, index, parts, checksum, fullUpload, query } = await splitSetup(t);
+  const url = 'https://www.pixiv.net/artworks/123';
+  const card = index.items[0];
+  Object.assign(card, { url, site: 'pixiv.net' });
+  delete parts[0][0].article;
+  index.parts[0] = checksum(parts[0]);
+  for (const enabled of [true, false]) {
+    if (enabled) index.scope.phixiv = true;
+    else delete index.scope.phixiv;
+    await fullUpload();
+    const search = await (await query('search_bookmarks', { site: 'pixiv.net' })).json();
+    const detail = await (await query('get_bookmark', { id: card.id })).json();
+    for (const row of [search.result.structuredContent.items[0], detail.result.structuredContent]) {
+      assert.equal(row.url, url);
+      assert.equal(row.phixivUrl, enabled ? 'https://www.phixiv.net/artworks/123' : undefined);
+    }
+    for (const file of cloud.files.values()) assert.doesNotMatch(file.data, /phixivUrl|phixiv\.net/);
+  }
+});
+
 test('目次の確定には全ページの照合が必要で、異なるページ・偽の集計・中断後の旧送信を拒否する', async (t) => {
   const { db, cloud, index, start, sendPart, finish, query, reuse, token, publish } = await splitSetup(t);
   const { catalog, files } = await pagesFor(index);
@@ -615,6 +636,7 @@ test('延長対応の確認と、正しい期間、コード、端末が揃っ�
     compact: true,
     reuse: true,
     paged: true,
+    phixiv: true,
   });
   const verifier = random(),
     code = await connect(digest(verifier));

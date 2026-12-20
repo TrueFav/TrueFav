@@ -12,6 +12,41 @@ interface EmptyLibraryOptions {
   openSettings(tab: 'social' | 'data' | 'storage'): void;
 }
 
+function privacyNotice() {
+  const section = el('section', 'empty-privacy');
+  section.append(
+    el('h3', '', uiText('あなたのお気に入りを、私たちは預かりません。', 'Your favorites stay with you.')),
+    el(
+      'p',
+      '',
+      uiText(
+        'カードやメモはこのブラウザに保存し、端末内で検索します。内容や検索語を開発者に送らず、TrueFavの公式サーバーにも保存しません。',
+        'TrueFav saves your cards and notes in this browser and searches them on this device. Local saves and searches never send your content or search terms to the developer. Our server does not store them.',
+      ),
+    ),
+  );
+  const option = (symbol: 'cloud' | 'sparkle', text: string) => {
+    const line = el('p', 'empty-privacy-option');
+    line.append(icon(symbol), el('span', '', text));
+    section.append(line);
+  };
+  option(
+    'cloud',
+    uiText(
+      '同期を選ぶと、データはご自身のクラウドに直接送られます。',
+      'If you turn on sync, your data goes directly to your own cloud storage.',
+    ),
+  );
+  option(
+    'sparkle',
+    uiText(
+      'クラウドAI連携を選んだときだけ、公式サーバーが共有内容を一時的に処理し、接続に必要な認証情報・有効期限・照合情報を保管します。',
+      'Our server briefly processes what you share only when you opt in to cloud AI sharing. It keeps credentials, expiry dates and verification data for that connection.',
+    ),
+  );
+  return section;
+}
+
 export function emptyLibrary(options: EmptyLibraryOptions) {
   const { web, loadFailed, trashCount, addBookmark, openTrash, openSettings } = options;
   const empty = el('div', 'empty-state');
@@ -61,22 +96,6 @@ export function emptyLibrary(options: EmptyLibraryOptions) {
     empty.append(
       illustration,
       el('h2', '', uiText('最初の「好き」を集めよう。', 'Save your first favorite')),
-      el(
-        'p',
-        '',
-        uiText(
-          'お気に入りはこのブラウザに保存されます。同期は任意です。',
-          'Your favorites are saved in this browser. Sync is optional.',
-        ),
-      ),
-      el(
-        'p',
-        '',
-        uiText(
-          'この端末での保存・検索では、カードやメモの内容、検索語を開発者に送りません。',
-          'Saving and searching on this device does not send your cards, notes or search terms to the developer.',
-        ),
-      ),
       el(
         'p',
         '',
@@ -138,7 +157,7 @@ export function emptyLibrary(options: EmptyLibraryOptions) {
       tour,
       el('small', '', uiText('デモでの変更は保存されません。', 'Changes in the demo won’t be saved.')),
     );
-    empty.append(demo);
+    empty.append(demo, privacyNotice());
 
     // 開いた時点ではクラウドに接続しない。引き継ぎ方法は利用者が選ぶ。
     const { recommendation, benefits } = syncGuidance(web);

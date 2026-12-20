@@ -15,6 +15,7 @@ import {
   pairRemote,
   inspectRemote,
   DropboxStorageFull,
+  UnsupportedPhixiv,
   UnsupportedSharingPeriod,
   UnsupportedSplit,
   detailUsage,
@@ -24,6 +25,7 @@ import { matchesRemoteCard } from '../lib/mcp-scope';
 import { action, panelUpdates } from './dialogs';
 import { button, el, guideLink, helpPath, icon } from './elements';
 import { library, web } from './library-state';
+import { phixivHint, phixivLabel, phixivNotice } from './mcp-phixiv';
 import { reviewRequests, label, conflict } from './mcp-review';
 
 type Remote = NonNullable<Awaited<ReturnType<typeof remoteState>>>;
@@ -343,6 +345,7 @@ export function remoteControls(panel: HTMLElement, enabled: boolean) {
         if (
           entry?.key !== rendered?.key ||
           entry?.paused !== rendered?.paused ||
+          entry?.phixiv !== rendered?.phixiv ||
           entry?.problem !== rendered?.problem ||
           entry?.unverified !== rendered?.unverified ||
           (entry &&
@@ -377,6 +380,16 @@ export function remoteControls(panel: HTMLElement, enabled: boolean) {
         if (entry) connected(entry);
         if (error instanceof DropboxStorageFull) {
           tell(dropboxFullMessage(), true);
+          return;
+        }
+        if (error instanceof UnsupportedPhixiv) {
+          tell(
+            uiText(
+              'このサーバーではphixivへのリンクに対応しているか確認できません。画像閲覧用リンクをオフにするか、接続先を確認してください。',
+              'Could not verify support for phixiv links. Turn off pixiv viewing links or check the server.',
+            ),
+            true,
+          );
           return;
         }
         tell(
@@ -521,6 +534,8 @@ export function remoteControls(panel: HTMLElement, enabled: boolean) {
       uiText('共有リンクを含むファイルカード', 'File cards including shared links'),
       'files',
     );
+    const phixiv = option(phixivLabel(), 'phixiv');
+    options.append(phixivHint(phixiv));
     const split = option(splitLabel(), 'split');
     const extra = el('div', 'inbox-options mcp-split-options');
     extra.hidden = true;
@@ -591,11 +606,12 @@ export function remoteControls(panel: HTMLElement, enabled: boolean) {
     };
     const allowedOps = () =>
       [...choices].filter(([, checkbox]) => checkbox.checked && !checkbox.disabled).map(([op]) => op);
-    function selectedScope(): Pick<Remote, 'tag' | 'all' | 'memos' | 'files'> {
+    function selectedScope(): Pick<Remote, 'tag' | 'all' | 'memos' | 'files' | 'phixiv'> {
       return {
         ...(all.checked ? { all: true as const, tag: '' } : { tag: tag.input.value.trim().normalize('NFC') }),
         files: files.checked,
         memos: memos.checked,
+        ...(phixiv.checked && { phixiv: true as const }),
       };
     }
     function selectedCount() {
@@ -792,8 +808,8 @@ export function remoteControls(panel: HTMLElement, enabled: boolean) {
       ),
       hint(
         uiText(
-          'TrueFavの公式サーバーは、共有内容を一時的に読み取り、AIからの検索や変更依頼を処理します。カードやメモの内容は公式サーバーに保存しません。共有ファイルはご自身のクラウドに保存し、公式サーバーは接続に必要な認証情報や有効期限を保管します。',
-          'The official TrueFav server reads shared content temporarily to handle AI searches and change requests. It does not store your cards or notes. Shared files stay in your cloud. The server keeps credentials and expiry dates needed for the connection.',
+          'TrueFavの公式サーバーは、共有内容を一時的に読み取り、AIからの検索や変更依頼を処理します。カードやメモの内容は公式サーバーに保存しません。共有ファイルはご自身のクラウドに保存し、公式サーバーは接続に必要な認証情報や有効期限、ファイルの照合情報などを保管します。',
+          'The official TrueFav server reads shared content temporarily to handle AI searches and change requests. It does not store your cards or notes. Shared files stay in your cloud. The server keeps credentials, expiry dates and file verification data for the connection.',
         ),
       ),
       server.label,
@@ -887,7 +903,24 @@ export function remoteControls(panel: HTMLElement, enabled: boolean) {
       ]
         .filter(Boolean)
         .join(' · ');
-      body.append(hint(scope), hint(interval(state.shareDays)));
+      body.append(
+        hint(scope),
+        hint(
+          state.phixiv === true
+            ? uiText('pixivの画像閲覧用リンクはオンです。', 'Viewing links for pixiv are on.')
+            : uiText('pixivの画像閲覧用リンクはオフです。', 'Viewing links for pixiv are off.'),
+        ),
+      );
+      if (state.phixiv === true) body.append(hint(phixivNotice()));
+      body.append(
+        hint(
+          uiText(
+            '共有する項目を変更するには、接続を解除し、再接続時に選び直してください。',
+            'To change what you share, disconnect and choose again when you reconnect.',
+          ),
+        ),
+        hint(interval(state.shareDays)),
+      );
       if (connectionExpired)
         body.append(
           el(

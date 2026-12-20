@@ -26,7 +26,7 @@ import {
 import { createFileSearch, searchableFile } from '../lib/file-search';
 import { currentLanguage, uiText } from '../lib/i18n';
 import { applyLocalEdits, type LocalEdits } from '../lib/library-edits';
-import { createLibraryQuery, summarizeTags } from '../lib/query';
+import { createLibraryQuery, onlyUntagged, summarizeTags } from '../lib/query';
 import { socialInfo } from '../lib/social';
 import { startSync, syncNow, type SyncState } from '../lib/sync';
 import type { Favorite, Query } from '../lib/types';
@@ -46,7 +46,9 @@ import { action, currentDialog, dialog, panelUpdates, toast, toastNode } from '.
 import { button, el, guideLink, icon, iconButton, type IconName } from './elements';
 import { emptyLibrary } from './empty-library';
 import { chooseStartupLibrary, showLauncherFallback } from './library-launcher';
+import { createLibraryShortcuts } from './library-shortcuts';
 import { showSocialStart } from './social-start';
+import { showReleaseNotice } from './release-notice';
 import { handoffPage, handoffButton } from './web-handoff';
 import {
   isDemo,
@@ -71,6 +73,7 @@ import { createTrashView } from './trash';
 import { watchWebUpdates } from './web-update';
 import './style.css';
 import './styles/settings.css';
+import './styles/author-filter.css';
 
 document.documentElement.lang = currentLanguage();
 if (currentLanguage() !== 'ja') document.title = uiText('TrueFav — お気に入り一覧', 'TrueFav — Favorites');
@@ -160,18 +163,46 @@ const filterRow = el('div', 'filter-row');
 const batchBar = el('div', 'batch-bar');
 batchBar.hidden = true;
 
-function setView(
-  kind: Query['kind'],
-  filter: { tag?: string; site?: string; workTag?: Query['workTag'] } = {},
-) {
-  query.kind = kind;
-  query.tags = filter.tag ? [filter.tag] : [];
-  query.sourceSite = filter.site;
-  query.workTag = filter.workTag;
+function setView(kind: Query['kind'], filter: { tag?: string; workTag?: Query['workTag'] } = {}) {
+  applyQuery({
+    text: query.text,
+    sort: query.sort,
+    kind,
+    tags: filter.tag ? [filter.tag] : [],
+    workTag: filter.workTag,
+  });
+}
 
+// 保存した検索や投稿者の一覧を開いたときも、表示中の条件と検索欄を一致させる。
+function applyQuery(next: Query) {
+  resetQuery();
+  Object.assign(query, next);
+  searchInput.value = query.text ?? '';
+  sort.value = query.sort ?? 'saved-desc';
   selected.clear();
   render();
   sidebar.classList.remove('open');
+}
+
+function refine(changes: Partial<Query>) {
+  applyQuery({ ...query, ...changes });
+}
+
+// 長い一覧の途中から別の一覧を開いた場合も、見出しと絞り込みを最初に見せる。
+function openQuery(next: Query) {
+  applyQuery(next);
+  window.scrollTo(0, 0);
+}
+
+function unfiltered() {
+  return (
+    query.kind === 'all' &&
+    !query.tags?.length &&
+    !query.sourceSite &&
+    !query.workTag &&
+    !query.author &&
+    !query.untagged
+  );
 }
 
 function buildSearchExamples() {
@@ -201,12 +232,7 @@ function buildSearchExamples() {
     'Reddit',
   ]) {
     const example = button(term, 'demo-term', () => {
-      const clear =
-        query.text === term &&
-        query.kind === 'all' &&
-        !query.tags?.length &&
-        !query.sourceSite &&
-        !query.workTag;
+      const clear = query.text === term && unfiltered();
 
       searchInput.value = query.text = clear ? '' : term;
       setView('all');
@@ -246,6 +272,9 @@ const postCard = createCards({
     searchInput.value = query.text = '';
     setView('all', { workTag });
   },
+  filterByAuthor(author) {
+    openQuery({ author, sort: query.sort });
+  },
 });
 
 function openSettings(tab: SettingsTab = 'general') {
@@ -283,10 +312,7 @@ function buildSidebar() {
     'brand',
     () => {
       // 検索条件を初期化しても、入力欄と並び順の表示は自動では戻らない。
-      resetQuery();
-      sort.value = query.sort ?? 'saved-desc';
-      searchInput.value = '';
-      render();
+      applyQuery({});
     },
     'heart',
   );
@@ -294,7 +320,7 @@ function buildSidebar() {
   sidebar.append(brand, el('p', 'brand-caption', 'YOUR LITTLE COLLECTION'));
 
   const libraryLabel = el('div', 'section-label', uiText('ライブラリ', 'Library'));
-  sidebar.append(libraryLabel, sideNav);
+  sidebar.append(libraryLabel, sideNav, shortcuts.section);
 
   const sitesHeading = el('div', 'tags-heading');
   sitesHeading.append(el('span', 'section-label', uiText('保存元サイト', 'Sources')), icon('link'));
@@ -583,6 +609,7 @@ function buildLayout() {
 }
 
 const searchInput = el('input');
+const shortcuts = createLibraryShortcuts({ apply: openQuery, redraw: renderSidebar });
 searchInput.type = 'search';
 searchInput.placeholder = !articles.search
   ? uiText(
@@ -614,13 +641,20 @@ function renderSidebar() {
   const all = button(uiText('お気に入り一覧', 'Favorites'), 'nav-item', () => setView('all'), 'grid');
   all.classList.toggle(
     'active',
-    query.kind !== 'untagged' && !query.tags?.length && !query.sourceSite && !query.workTag,
+    !onlyUntagged(query) && !query.tags?.length && !query.sourceSite && !query.workTag && !query.author,
   );
   all.append(el('span', 'nav-count', library.posts.length.toLocaleString()));
 
-  const untaggedBtn = button(uiText('未整理', 'Untagged'), 'nav-item', () => setView('untagged'), 'tag');
+  // 未整理とマイタグは同時には成立しない。保存元と種類は選ぶ順序を問わず維持する。
+  const untaggedBtn = button(
+    uiText('未整理', 'Untagged'),
+    'nav-item',
+    () => refine({ untagged: !onlyUntagged(query), tags: [] }),
+    'tag',
+  );
   untaggedBtn.title = uiText('マイタグが付いていないもの', 'Items without personal tags');
-  untaggedBtn.classList.toggle('active', query.kind === 'untagged');
+  untaggedBtn.classList.toggle('active', onlyUntagged(query));
+  untaggedBtn.setAttribute('aria-pressed', String(onlyUntagged(query)));
   untaggedBtn.append(el('span', 'nav-count', untagged.toLocaleString()));
   sideNav.append(all, untaggedBtn);
 
@@ -631,7 +665,8 @@ function renderSidebar() {
   sideNav.append(trashButton);
 
   // サイト一覧を折りたたんでも、選択中のサイトは見える位置に残す。
-  const { sites, tags } = library.groups;
+  const { sites } = library.groups;
+  const tags = shortcuts.order(library.groups.tags);
   sourceNav.replaceChildren();
   const limit = 4;
   const shown = showAllSites ? sites : sites.slice(0, limit);
@@ -641,7 +676,9 @@ function renderSidebar() {
   }
 
   for (const { tag: site, count } of shown) {
-    const btn = button(site, 'source-nav-item', () => setView('all', { site }));
+    const btn = button(site, 'source-nav-item', () =>
+      refine({ sourceSite: query.sourceSite === site ? undefined : site }),
+    );
     btn.title = site;
     btn.append(el('span', 'tag-count', count.toLocaleString()));
     if (query.sourceSite === site) btn.setAttribute('aria-current', 'true');
@@ -676,13 +713,18 @@ function renderSidebar() {
   }
 
   shownTags.forEach(({ tag, count }, i) => {
-    const btn = button(tag, 'tag-nav-item', () => setView('all', { tag }));
+    const btn = button(tag, 'tag-nav-item', () =>
+      refine({
+        tags: query.tags?.includes(tag) ? [] : [tag],
+        untagged: false,
+      }),
+    );
     const dot = el('span', 'tag-dot');
     dot.style.setProperty('--tag-color', ['#e59a83', '#a8ae8b', '#a69fc4', '#86aeb2', '#d5b77c'][i % 5]);
     btn.prepend(dot);
     btn.append(el('span', 'tag-count', String(count)));
     btn.classList.toggle('active', query.tags?.includes(tag) ?? false);
-    tagsNav.append(btn);
+    tagsNav.append(shortcuts.tagRow(btn, tag));
   });
 
   if (tags.length > tagLimit)
@@ -773,6 +815,8 @@ function renderStatus() {
 
 function renderFilters() {
   filterRow.replaceChildren();
+  const kinds = el('div', 'kind-filters');
+  filterRow.append(kinds);
   const filters: Array<[Query['kind'], string, IconName?]> = [
     ['all', uiText('すべて', 'All')],
     ['articles', uiText('記事', 'Articles'), 'memo'],
@@ -784,15 +828,7 @@ function renderFilters() {
   ];
 
   for (const [kind, label, name] of filters) {
-    const btn = button(
-      label,
-      'filter-chip',
-      () => {
-        query.kind = kind;
-        render();
-      },
-      name,
-    );
+    const btn = button(label, 'filter-chip', () => refine({ kind }), name);
 
     if (kind === 'articles')
       btn.title = uiText(
@@ -821,26 +857,43 @@ function renderFilters() {
 
     btn.classList.toggle('active', query.kind === kind);
     btn.setAttribute('aria-pressed', String(query.kind === kind));
-    filterRow.append(btn);
+    kinds.append(btn);
   }
 
-  // 種類のボタンの右に、今かかっている絞り込みを解除するボタンを並べる。
-  if (query.tags?.length) {
+  // 一つずつ解除できるようにする。長い条件名でも他のボタンは見失わない。
+  if (onlyUntagged(query)) {
     const current = button(
-      query.tags[0],
-      'filter-chip selected-tag',
-      () => {
-        query.tags = [];
-        render();
-      },
+      uiText('未整理', 'Untagged'),
+      'filter-chip selected-tag selected-untagged',
+      () => refine({ untagged: false }),
       'close',
     );
+    current.title = uiText('未整理の絞り込みを解除', 'Clear untagged filter');
+    filterRow.append(current);
+  }
+  if (query.author) {
+    const current = button(
+      query.author.label,
+      'filter-chip selected-tag selected-author',
+      () => refine({ author: undefined }),
+      'close',
+    );
+    current.title = uiText('投稿者の絞り込みを解除', 'Clear author filter');
+    filterRow.append(current);
+  }
+  if (query.tags?.length) {
+    const current = button(query.tags[0], 'filter-chip selected-tag', () => refine({ tags: [] }), 'close');
     current.title = uiText('タグの絞り込みを解除', 'Clear tag filter');
     filterRow.append(current);
   }
 
   if (query.sourceSite) {
-    const current = button(query.sourceSite, 'filter-chip selected-site', () => setView(query.kind), 'close');
+    const current = button(
+      query.sourceSite,
+      'filter-chip selected-tag selected-site',
+      () => refine({ sourceSite: undefined }),
+      'close',
+    );
     current.title = uiText('保存元サイトの絞り込みを解除', 'Clear source filter');
     filterRow.append(current);
   }
@@ -850,18 +903,28 @@ function renderFilters() {
     const current = button(
       site + ' #' + query.workTag.name,
       'filter-chip selected-tag',
-      () => setView(query.kind),
+      () => refine({ workTag: undefined }),
       'close',
     );
     current.title = site + uiText('のタグによる絞り込みを解除', ' · Clear tag filter');
     filterRow.append(current);
   }
+  filterRow.append(shortcuts.save);
+
+  // スマホで条件を呼び出したときも、選択中の種類を横スクロールの外に残さない。
+  if (web && query.kind !== 'all' && kinds.scrollWidth > kinds.clientWidth) {
+    const active = kinds.querySelector('.active')?.getBoundingClientRect();
+    const row = kinds.getBoundingClientRect();
+    if (active && active.right > row.right)
+      kinds.scrollLeft = active.left - row.left - (row.width - active.width) / 2;
+  }
 }
 
 function pageHeading() {
+  if (query.author) return uiText('{0}の保存済み投稿', 'Saved items by {0}', query.author.label);
   if (query.sourceSite) return query.sourceSite + uiText('の保存一覧', ' · Saved items');
   if (query.tags?.[0]) return uiText('{0}の保存一覧', 'Saved under {0}', query.tags[0]);
-  if (query.kind === 'untagged') return uiText('未整理', 'Untagged');
+  if (onlyUntagged(query)) return uiText('未整理', 'Untagged');
   return uiText('お気に入り一覧', 'Favorites');
 }
 
@@ -888,10 +951,9 @@ function render() {
   refreshTrash();
   pageTitle.textContent = pageHeading();
   if (!isDemo)
-    subTitle.textContent =
-      query.kind === 'untagged'
-        ? uiText('小さなタグで、見つけやすく。', 'Add tags to find things faster.')
-        : uiText('あの日の「好き」を、もう一度。', 'Find the things you loved again.');
+    subTitle.textContent = onlyUntagged(query)
+      ? uiText('小さなタグで、見つけやすく。', 'Add tags to find things faster.')
+      : uiText('あの日の「好き」を、もう一度。', 'Find the things you loved again.');
 
   renderSidebar();
   renderFilters();
@@ -917,6 +979,7 @@ const waitingForArticleSearch = articles.search?.({
 });
 
 function renderGrid() {
+  shortcuts.update();
   const includeFiles = !isDemo && !library.loadFailed && useFileData.checked;
   fileHint.hidden = !includeFiles;
   const searchingFiles = fileSearch.waiting(library.posts, query, includeFiles, library.indexes);
@@ -948,16 +1011,7 @@ function renderGrid() {
 
   if (isDemo)
     for (const btn of subTitle.querySelectorAll('button')) {
-      btn.setAttribute(
-        'aria-pressed',
-        String(
-          query.text === btn.textContent &&
-            query.kind === 'all' &&
-            !query.tags?.length &&
-            !query.sourceSite &&
-            !query.workTag,
-        ),
-      );
+      btn.setAttribute('aria-pressed', String(query.text === btn.textContent && unfiltered()));
     }
 
   // 絞り込みや並び順を変えたら先頭の60件に戻す。選択操作では表示件数を保つ。
@@ -1292,6 +1346,10 @@ async function init() {
       // SNSの初回案内を出せない環境でも、一覧と通常の設定は利用できる。
     });
   if (unavailable) void showLauncherFallback(main, openSettings);
+  else if (!login)
+    void showReleaseNotice(main, openSettings).catch(() => {
+      // 案内の既読状態が読めない場合も、通常の一覧と同期は利用できる。
+    });
   if (!library.loadFailed) features.start();
 
   if (web) {

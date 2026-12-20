@@ -5,6 +5,7 @@ import { UserError, userErrorMessage } from './lib/user-error';
 import { articles } from './integrations/articles';
 import { hasCaptureAdapter } from './integrations/available';
 import { webext } from './lib/extension';
+import { updatedKey } from './lib/release-notice';
 import { registerLibraryLauncher } from './lib/extension-launcher';
 import { languageKey, setLanguage, uiText } from './lib/i18n';
 import {
@@ -88,6 +89,13 @@ const languageReady = webext().storage?.local?.get
   : Promise.resolve();
 
 webext().runtime.onInstalled.addListener((details) => {
+  if (details?.reason === 'update' && details.previousVersion && webext().storage?.local) {
+    const current = webext().runtime.getManifest().version;
+    if (details.previousVersion !== current)
+      void webext()
+        .storage.local.set({ [updatedKey]: current })
+        .catch(() => {});
+  }
   void offerSocialStart(details?.reason).catch(reportSocialFailure);
   void restoreSocialSites(details?.reason === 'update').catch(reportSocialFailure);
   void languageReady.then(installMenus);

@@ -1,6 +1,9 @@
 import { UserError } from './user-error';
 import { uiText } from './i18n';
 import { domainTag, isManualOnlyUrl } from './domain-tags';
+import { artworkPath, pixivPath } from './pixiv-url';
+
+export { pixivArtworkId } from './pixiv-url';
 
 interface SocialInfo {
   name: string;
@@ -232,23 +235,6 @@ export function blueskyPost(path: string) {
 
   const actor = match[1].replace(/%3A/gi, ':').toLowerCase();
   if (blueskyDid.test(actor) || domain.test(actor)) return { actor, key: match[2] };
-}
-
-const pixivPath = (url: URL) =>
-  url.pathname.replace(/^\/(?:en|ja|ko|zh|zh-tw|zh-cn)(?=\/)/i, '').replace(/\/$/, '');
-const artworkPath = /^\/artworks\/([1-9]\d{0,19})$/;
-
-// 共有リンクや貼り付けた URL も作品として認識する。自動保存の対象は別に判定する。
-export function pixivArtworkId(href: string): string | undefined {
-  if (!/^https?:\/\/(?:(?:www|m)\.)?pixiv\.net\//i.test(href)) return;
-  const url = new URL(href);
-  const path = pixivPath(url);
-
-  if (path === '/member_illust.php') {
-    const ids = url.searchParams.getAll('illust_id');
-    return ids.length === 1 && /^[1-9]\d{0,19}$/.test(ids[0]) ? ids[0] : undefined;
-  }
-  return artworkPath.exec(path)?.[1] ?? /^\/i\/([1-9]\d{0,19})$/.exec(path)?.[1];
 }
 
 function youtubeWatchId(url: URL): string | undefined {

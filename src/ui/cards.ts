@@ -34,6 +34,7 @@ type CardActions = {
   deleteSelected(ids: string[]): Promise<void>;
   setView(kind: Query['kind'], filter?: { tag?: string }): void;
   filterByWorkTag(tag: NonNullable<Query['workTag']>): void;
+  filterByAuthor(author: NonNullable<Query['author']>): void;
 };
 
 export function createCards({
@@ -45,10 +46,12 @@ export function createCards({
   deleteSelected,
   setView,
   filterByWorkTag,
+  filterByAuthor,
 }: CardActions) {
   const mountMemo = createMemoEditor(view);
   const {
     authorLabel,
+    authorGroup,
     postHeader,
     attachedPreview,
     pageImagePreview,
@@ -60,7 +63,7 @@ export function createCards({
     sampleInlineLink,
     postLink,
     postAttachments,
-  } = createCardMedia(filterByWorkTag);
+  } = createCardMedia(filterByWorkTag, filterByAuthor);
 
   // 一覧と「関連するブックマーク」で同じカードを使う。関連画面では preview が true になる。
   function postCard(post: Favorite, preview = false): HTMLElement {
@@ -139,13 +142,12 @@ export function createCards({
       }
 
       const user = post.social?.author;
-      source.append(
-        authorLabel(
-          post,
-          name || file?.source || (instagram ? 'Instagram' : new URL(post.url).hostname),
-          name ? profile : undefined,
-        ),
+      const identity = authorLabel(
+        post,
+        name || file?.source || (instagram ? 'Instagram' : new URL(post.url).hostname),
+        name ? profile : undefined,
       );
+      source.append(authorGroup(post, identity, preview));
       if (user) {
         const handle = authorLabel(post, '@' + user.handle, profile, true);
         handle.classList.add('social-handle');
@@ -154,7 +156,7 @@ export function createCards({
       source.append(info);
       header.append(avatar, source);
     } else {
-      postHeader(post, header);
+      postHeader(post, header, preview);
     }
 
     // メモの編集中に別の編集画面を開いて下書きを失わないようにする。

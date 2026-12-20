@@ -6,6 +6,7 @@ import { panelUpdates, toast } from '../../ui/dialogs';
 import { button, el } from '../../ui/elements';
 import { isDemo, library } from '../../ui/library-state';
 import { mcpPaused, mcpWarning } from '../../ui/mcp-panel';
+import { phixivHint, phixivLabel } from '../../ui/mcp-phixiv';
 import { pollInbox } from '../../ui/mcp-inbox-panel';
 import { remoteWarning } from '../../ui/mcp-remote-panel';
 import type { McpJob } from './contract';
@@ -127,6 +128,9 @@ export const mcpUpdates: McpJob = {
     const memos = option(uiText('メモ', 'My note'), state?.memos);
     const images = option(uiText('共有を許可した添付画像', 'Approved attachments'), state?.images);
     const files = option(uiText('ファイルカード', 'File cards'), state?.files);
+    const phixiv = option(phixivLabel(), state?.phixiv === true);
+    phixiv.id = 'mcp-phixiv';
+    phixiv.autocomplete = 'off';
     const fileHint = el(
       'p',
       'field-hint',
@@ -138,7 +142,7 @@ export const mcpUpdates: McpJob = {
     fileHint.id = 'mcp-files-hint';
     fileHint.hidden = !files.checked;
     files.setAttribute('aria-describedby', fileHint.id);
-    controls.append(options, fileHint);
+    controls.append(options, fileHint, phixivHint(phixiv));
 
     if (!state) {
       const start = button(
@@ -152,6 +156,7 @@ export const mcpUpdates: McpJob = {
               memos: memos.checked,
               images: images.checked,
               files: files.checked,
+              ...(phixiv.checked && { phixiv: true as const }),
             };
 
             const file = await mcpPicker!.call(window, { suggestedName: 'truefav-mcp.jsonl' });
@@ -184,6 +189,16 @@ export const mcpUpdates: McpJob = {
       return;
     }
 
+    controls.append(
+      el(
+        'p',
+        'field-hint',
+        uiText(
+          '共有する項目を変更するには、いったん自動更新を止め、新しいファイルで再開してください。',
+          'To change what you share, stop automatic updates and start again with a new file.',
+        ),
+      ),
+    );
     const update = button(
       uiText('今すぐ更新', 'Update now'),
       'button secondary small',

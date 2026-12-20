@@ -1,0 +1,37 @@
+.author-filter-group {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 5px;
+}
+.author-filter-group > .author-identity {
+  min-width: 0;
+}
+.author-filter {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  margin-top: -4px;
+  padding: 0;
+  border-radius: 50%;
+  background: #f8f3ec;
+  color: #806653;
+}
+.author-filter .icon {
+  width: 15px;
+  height: 15px;
+}
+.author-filter:hover,
+.author-filter:focus-visible {
+  background: #f1e3d6;
+  color: #84452f;
+}
+@media (pointer: coarse) {
+  .author-filter {
+    width: 36px;
+    height: 36px;
+  }
+}

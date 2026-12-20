@@ -214,31 +214,117 @@ async function inspect(tx: IDBTransaction, source: boolean, salt: string, signal
   return { proof: result, ids, labels, syncReady };
 }
 
+// 詳細の照合は不一致が確定したときだけ。双方が対応している場合も、削除の可否は
+// fingerprint の完全一致だけで判断する。並びは fields: 1 の通信仕様。
+const fields = ['memo', 'tags', 'images', 'text', 'article', 'time', 'other'] as const;
+export type Difference = (typeof fields)[number] | 'missing';
+export function isDifferenceList(value: unknown): value is Difference[] {
+  return (
+    Array.isArray(value) &&
+    value.length > 0 &&
+    value.length <= fields.length &&
+    new Set(value).size === value.length &&
+    Array.from(value).every((key) => (key === 'missing' ? value.length === 1 : fields.includes(key)))
+  );
+}
+type Explain = { positions: number[]; exchange: (hashes: string[][]) => Promise<void> };
+type DetailPeer = { receive: () => Promise<unknown>; send: (changes: Difference[][]) => void };
+const batchSize = 16;
+const cardKey = (salt: string, id: string) => articleDigest(JSON.stringify([salt, 'card-id', id]), false);
+
+async function fieldProof(tx: IDBTransaction, id: string, salt: string) {
+  const [post, version] = await Promise.all([
+    request<Favorite>(tx.objectStore('posts').get(id)),
+    request<ArticleVersion | undefined>(tx.objectStore('meta').get('article-version:' + id)),
+  ]);
+  // 画像は再読込するが、記事は同じトランザクション内で本文と照合済みの値だけを使う。
+  const { memo, tags, attachments, savedAt, updatedAt, text, textEdited, ...rest } = post;
+  const { title, pageImage, media, ...other } = rest as typeof rest & {
+    title?: string;
+    pageImage?: string;
+    media?: unknown;
+  };
+  const groups = {
+    memo: { memo },
+    tags: { tags },
+    images: { attachments, pageImage, media },
+    text: { title, text, textEdited },
+    article: version?.digest ?? null,
+    time: { savedAt, updatedAt, articleUpdatedAt: version?.updatedAt },
+    other,
+  };
+  return Promise.all([
+    cardKey(salt, id),
+    ...fields.map((key) => articleDigest(JSON.stringify([salt, id, key, groups[key]], ordered), false)),
+  ]);
+}
+
+async function compareDetails(
+  tx: IDBTransaction,
+  salt: string,
+  candidates: string[],
+  count: number,
+  peer: DetailPeer,
+  signal: AbortSignal,
+) {
+  const meta = tx.objectStore('meta');
+  const lookup = new Map<string, string>();
+  for (let i = 0; i < candidates.length; i += 64) {
+    const ids = candidates.slice(i, i + 64);
+    const keys = await during(meta, Promise.all(ids.map((id) => cardKey(salt, id))), signal);
+    keys.forEach((key, j) => lookup.set(key, ids[j]));
+  }
+  for (let offset = 0; offset < count; offset += batchSize) {
+    const rows = await during(meta, peer.receive(), signal);
+    if (!Array.isArray(rows) || rows.length !== Math.min(batchSize, count - offset))
+      throw new CleanupBlocked('mismatch');
+    const checks = Array.from(rows, async (row): Promise<Difference[]> => {
+      if (
+        !Array.isArray(row) ||
+        row.length !== fields.length + 1 ||
+        !Array.from(row).every((hash) => typeof hash === 'string' && /^[a-f0-9]{64}$/.test(hash))
+      )
+        throw new CleanupBlocked('mismatch');
+      const id = lookup.get(row[0]);
+      if (!id) return ['missing'];
+      const mine = await fieldProof(tx, id, salt);
+      const changes = fields.filter((_, j) => row[j + 1] !== mine[j + 1]);
+      return changes.length ? changes : ['other'];
+    });
+    peer.send(await during(meta, Promise.all(checks), signal));
+  }
+}
+
 export async function verifyExtensionCopy(
   salt: string,
   cards: string[],
-  report: (matches: boolean, missing: number[], syncReady: boolean) => Promise<void>,
+  report: (matches: boolean, missing: number[], syncReady: boolean) => Promise<void | DetailPeer>,
   signal: AbortSignal,
 ) {
   const tx = await handoffTransaction('readonly');
   const meta = tx.objectStore('meta');
   await commitWrites(tx, async () => {
-    const { proof, syncReady } = await inspect(tx, false, salt, signal);
+    const { proof, syncReady, ids } = await inspect(tx, false, salt, signal);
     const hashes = new Set(proof.cards);
     const missing: number[] = [];
     cards.forEach((hash, i) => {
       if (!hashes.has(hash)) missing.push(i);
     });
-    const matches = cards.length > 0 && new Set(cards).size === cards.length && !missing.length;
+    const webHashes = new Set(cards);
+    const matches = cards.length > 0 && webHashes.size === cards.length && !missing.length;
     // 確定時はWeb版の完了通知まで拡張版への書き込みを待たせる。
-    await during(meta, report(matches, missing, syncReady), signal);
+    const peer = await during(meta, report(matches, missing, syncReady), signal);
+    if (peer && missing.length) {
+      const candidates = [...ids].filter((_, i) => !webHashes.has(proof.cards[i]));
+      await compareDetails(tx, salt, candidates, missing.length, peer, signal);
+    }
   });
 }
 
 export async function reviewWebCopy(
   salt: string,
   expected: CleanupProof | undefined,
-  match: (cards: string[], labels: string[]) => Promise<boolean>,
+  match: (cards: string[], labels: string[]) => Promise<boolean | Explain>,
   signal: AbortSignal,
 ) {
   if (!navigator.locks) throw new CleanupBlocked('open');
@@ -279,8 +365,19 @@ export async function reviewWebCopy(
             proof.cards.some((hash, i) => hash !== expected.cards[i]))
         )
           throw new CleanupBlocked('changed');
-        if (!(await during(meta, match(proof.cards, inspection.labels), signal)))
+        const result = await during(meta, match(proof.cards, inspection.labels), signal);
+        if (result !== true) {
+          if (result) {
+            const ids = [...inspection.ids];
+            for (let i = 0; i < result.positions.length; i += batchSize) {
+              const rows = result.positions.slice(i, i + batchSize);
+              const work = Promise.all(rows.map((pos) => fieldProof(tx, ids[pos], salt)));
+              const hashes = await during(meta, work, signal);
+              await during(meta, result.exchange(hashes), signal);
+            }
+          }
           throw new CleanupBlocked('mismatch');
+        }
         if (!expected) return;
         await during(meta, clearHandoffCache(), signal);
         signal.throwIfAborted();

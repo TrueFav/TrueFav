@@ -90,7 +90,7 @@ try {
   assert.equal(await panel.locator('input:checked').count(), 0);
   assert.equal(await panel.locator('#mcp-tag').inputValue(), 'AI用');
   await panel.getByText('新しいファイルを選んで開始').click();
-  await panel.getByText('自動更新を停止').waitFor();
+  await panel.getByRole('button', { name: '自動更新を停止', exact: true }).waitFor();
   await verify(0);
 
   // 通常のバックアップは非共有メモも含む。保存先を取り違えても共有先を上書きしない。
@@ -142,7 +142,7 @@ try {
   console.log('PASS: a tag chosen at save controls MCP inclusion, private notes stay out.');
   await open();
   assert.equal(await panel.locator('#mcp-tag').isDisabled(), true);
-  await panel.getByText('自動更新を停止').click();
+  await panel.getByRole('button', { name: '自動更新を停止', exact: true }).click();
   await panel.getByText('自動更新を停止し、MCP用ファイルを空にしました。').waitFor();
   await verify(0);
 

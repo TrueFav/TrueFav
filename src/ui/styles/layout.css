@@ -559,6 +559,9 @@ h1 {
   flex-wrap: wrap;
   margin-bottom: 27px;
 }
+.kind-filters {
+  display: contents;
+}
 .filter-chip {
   display: flex;
   align-items: center;

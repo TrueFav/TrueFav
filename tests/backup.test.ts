@@ -21,7 +21,9 @@ import {
   updateAnnotations,
   updateMemo,
   updateTags,
+  updateTrash,
 } from '../src/lib/repository';
+import { bookmarkId } from '../src/lib/bookmark';
 import { searchArticles, unpack } from '../src/lib/article-search';
 import { attached, red } from './image-fixture';
 import { authorProfile } from '../src/lib/post-details';
@@ -287,6 +289,68 @@ test('a backup fills absent text once, never overwrites edits or resurrects a de
   assert.equal((await restoreBackup(file))?.skipped, 1);
   assert.equal((await listPosts()).length, 0);
   assert.equal((await listArticleIndexes()).size, 0);
+  await fresh();
+});
+
+test('画像と本文が揃っているカードの再取り込みでカード本体を読み直さない', async (t) => {
+  await fresh();
+  for (let i = 0; i < 34; i++)
+    await saveBookmark({ ...draft, url: draft.url + i, attachments: attached() }, 'capture', article);
+  const { file } = await snapshot();
+  const before = await listPending();
+  await fresh();
+  const get = IDBObjectStore.prototype.get;
+  let reads = 0;
+  const spy = t.mock.method(
+    IDBObjectStore.prototype,
+    'get',
+    function (this: IDBObjectStore, ...args: Parameters<typeof get>) {
+      if (this.name === 'posts') reads++;
+      return get.apply(this, args);
+    },
+  );
+  assert.deepEqual(await restoreBackup(file), { imported: 34, restored: 34, skipped: 0 });
+  assert.deepEqual(await restoreBackup(file), { imported: 0, restored: 0, skipped: 34 });
+  assert.equal(reads, 0);
+  spy.mock.restore();
+  assert.deepEqual(await listPending(), before);
+  assert.deepEqual(await listPosts(), before);
+  await fresh();
+});
+
+test('移行先だけのカードが多数あっても末尾の編集・削除・ゴミ箱・送信待ちを残す', async () => {
+  await fresh();
+  const pages = await Promise.all(
+    Array.from({ length: 16 }, async (_, i) => {
+      const url = draft.url + i;
+      return { url, id: await bookmarkId(url) };
+    }),
+  );
+  pages.sort((a, b) => a.id.localeCompare(b.id));
+  const first = pages[0],
+    deleted = pages[13],
+    trash = pages[14],
+    edited = pages[15];
+  for (const { url } of [first, deleted, trash, edited]) {
+    await saveBookmark({ ...draft, url, attachments: attached() }, 'capture', article);
+  }
+  const { file } = await snapshot();
+  await fresh();
+  // 最初のIDだけが未登録。残る3件は一括取得の上限より後ろにある。
+  for (const { url } of pages.slice(1)) await saveBookmark({ ...draft, url });
+  await removePosts([deleted.id]);
+  const toTrash = (await listPosts()).find((row) => row.id === trash.id)!;
+  await updateTrash([toTrash], 'move');
+  await updateMemo(edited.id, '移行先での編集');
+  const previous = await listPending();
+  assert.deepEqual(await restoreBackup(file), { imported: 1, restored: 2, skipped: 2 });
+  const pending = await listPending();
+  assert.equal(pending[0].id, first.id);
+  assert.deepEqual(pending[0].attachments, attached());
+  assert.deepEqual(pending.slice(1), previous);
+  assert.deepEqual([...(await listArticleIndexes()).keys()].sort(), [first.id, edited.id]);
+  assert.deepEqual(await restoreBackup(file), { imported: 0, restored: 0, skipped: 4 });
+  assert.deepEqual(await listPending(), pending);
   await fresh();
 });
 

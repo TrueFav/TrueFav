@@ -82,6 +82,10 @@ python3 scripts/make-demo-video.py
 | `npm run check:cloud-files` | ビルド済みWeb版を空のChromeで開き、架空のDrive応答でアップロードと検索情報の再作成を検査する。実アカウントは使わない |
 | `node scripts/browser-drive-reconnect-check.mjs` | ビルド済みWeb版でGoogleの認証画面とDriveの応答を模擬する。ブラウザの時刻を進め、一覧からの再接続、別アカウントの拒否、他タブへの引き継ぎと接続解除、下書きの保持を検査する |
 | `node scripts/browser-web-upgrade-check.mjs 旧版のフォルダー` | 旧版から `web-dist` または `TRUEFAV_WEB_BUILD` で指定した更新候補に切り替え、オフラインでも未送信のメモと接続設定が残ること、回線が戻っても認証が勝手に始まらないことを確認する |
+| `node scripts/browser-extension-upgrade-check.mjs 旧版のフォルダー 新版のフォルダー 公開鍵入りmanifest.json` | ストアと同じIDの検証用コピーを一時プロファイル内で更新する。カード・検索・未送信の変更、期限切れの模擬接続、SNS設定と権限の維持、更新案内を検査する。公開鍵はテスト用コピーだけに加える |
+| `node scripts/browser-release-notice-check.mjs` | 5言語の更新案内、初回の非表示、320pxと1280px幅、別タブとの既読状態の共有、設定への移動を検査する |
+| `node scripts/browser-social-diagnostics-check.mjs` | 設定と連携中のタブの応答を確認する。実サイトには接続せず、架空のXタブを使う |
+| `node scripts/browser-immediate-save-check.mjs` | 即時保存の通知の自動終了、マウス操作中の一時停止、編集欄の選択と再起動後の動作を検査する |
 | `node scripts/browser-drive-pair-check.mjs` | `npm run build:web` の後、PC幅とスマホ幅の独立したブラウザ環境で、同じ模擬Driveを使ってカードが自動表示されるか確認する。手動同期や再読み込みをせずに待つ |
 | `node scripts/browser-drive-pair-check.mjs --concurrent` | 同じリンクの同時初回登録を再現する。画面上は1件でも模擬Drive上のカードJSONが重複すれば終了コード1を返す |
 | `node scripts/browser-drive-pair-check.mjs --recovery` | 通常版を独立した2画面で開く。模擬Driveの保存後に応答が届かなくても自動同期が再開し、同じメモを二度送らず両端末に反映されるか確認する |
@@ -94,10 +98,18 @@ python3 scripts/make-demo-video.py
 | `npm run check:dialogs` | Web版と拡張の「URLを追加」で、枠をまたぐドラッグ後も入力が残り、背景クリック・Esc・閉じるボタンで閉じることを確認。スマホ幅では背景タップも試す |
 | `npm run check:codex` | MCPのZIPをインストール済みのCodexで検索。準備と[共有範囲の確認](data-review.md)は[配布手順](release.md)を参照 |
 | `npm run build:mcp`、`npm run check:mcp` | MCPのZIPとnpmパッケージの中身、起動と通信を検査 |
+| `npm run check:phixiv` | AI連携でのpixiv閲覧用リンクの設定と共有プレビューを確認。外部サービスでの画像表示は別に確認する |
 | `npm run check:notes` | URLなしメモの追加、編集、検索、タグ、ゴミ箱からの復元をWeb版と拡張で確認 |
 | `npm run check:mcp-write` | 共有用ファイル・受信箱を隔離し、MCPサーバーへの依頼から確認、反映、一括取消までを検査。`npm run check:mcp-write -- --auto` は自動反映も確認 |
 | `npm run verify` | 書式検査、自動テスト、ビルド、Web・拡張・MCPの検査をまとめて実行 |
 | `python3 scripts/package.py` | 本体ZIP、ソースZIP、単体デモ、SHA-256一覧を生成。`--check` を付けると再検査のみ |
+
+### pixivの閲覧用リンクを確かめる
+
+1. `npm run check:phixiv` は外部通信を遮断し、共有先ごとの許可、設定変更、カード別のプレビューを確認します。MCPの応答は `npm test` と `remote` の `npm test` で検査します。
+2. 実際のAIで確認する場合は、共有と閲覧が許可された公開作例を1件だけテスト用の一覧に保存します。検索と詳細で、設定がオフなら元のURLだけ、オンなら元のURLと `phixivUrl` が返ることを確認します。普段の共有設定は変更しません。
+3. AIに画像の確認を依頼します。ページのタイトル、説明文、画像のURLを取得できても、実画像を確認できたとは限りません。転送先や閲覧の制限を尊重し、判定できなければ「未確認」と記録します。見えた場合は上下左右の端の内容を見本と照合し、複数枚の作品では確認したページも記録します。
+4. PC版の `get_attachment` は別の機能です。`--demo --images` で「夕暮れの湖」の添付画像が取得できても、外部の閲覧用リンクの動作確認には含めません。
 
 ### Windows上で実際のブラウザを使う
 
@@ -155,3 +167,5 @@ Chromeの [externally_connectable](https://developer.chrome.com/docs/extensions/
 4. Web版とストア用の拡張をともに0.19.4以降にして、`node --import tsx scripts/browser-handoff-check.mjs cleanup` を実行します。未送信データ、別タブ、ゴミ箱、照合後の変更、キャンセルで削除されないこと、成功時も拡張版が変わらず、Web版の模擬接続だけが解除されること、次回起動先を確認します。
 5. `npm run prepare:media` の後、`node --import tsx scripts/browser-handoff-check.mjs cleanup-media` で、架空のカード128件に保存した本文と添付画像が、Web版の容量解放後も拡張版で一致することを確認します。使用量はブラウザの概算を記録し、減少量の固定値は合否条件にしません。
 6. 同じ準備で `node --import tsx scripts/browser-cleanup-scale-check.mjs` を実行します。2,000件と20,000件を別々の一時プロファイルで引き継ぎます。片方だけを試すには末尾に `2000` または `20000` を付けます。各回でカードの1割を単独メモにし、一部に記事本文と添付画像を含めます。照合と確定後の再照合・削除の所要時間を別々に測り、拡張版と専用タブのJavaScriptヒープ使用量の合計を約100ミリ秒間隔で記録します。標本の最大値はブラウザ全体の使用量を示しません。確定前のWeb版と確定後の拡張版で全件の内容が保たれ、Web版だけからカード・送信待ち・記事データが消えることを確認します。
+7. 画像が多い場合は末尾に `--image-heavy` を付けます。例として `node --import tsx scripts/browser-cleanup-scale-check.mjs 20000 --image-heavy` では、1,000本の記事に合計2,000枚を添付します。
+8. 片側を0.19.4にする場合は `TRUEFAV_LEGACY_COMPARISON=1` を設定して `cleanup` を実行し、詳細項目を表示しないことを確認します。両方を0.19.5以上にした試験ではこの変数を設定せず、見つからないカードとメモの相違を区別できることを確認します。

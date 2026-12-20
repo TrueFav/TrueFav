@@ -11,9 +11,9 @@
     <meta name="theme-color" content="#faf7f0" />
     <meta
       name="description"
-      content="TrueFavは、SNSの投稿や作品、Web記事、クラウドのファイルへのリンクをまとめて整理できるアプリです。メモや記事の一節から検索。MCPでAIとつなぐと、自分で選んだ作品や情報源をもとに相談できます。"
+      content="あの喫茶店、どこで見たっけ？ TrueFavなら、SNSの投稿や記事、ファイルのリンク、自分のメモをまとめて保存し、覚えている言葉で探せます。登録不要。保存先は自分のブラウザ。選んだ情報をもとにAIと相談することもできます。"
     />
-    <title>TrueFavとは｜SNSの投稿・Web記事・クラウドのファイルをまとめて整理</title>
+    <title>TrueFav｜SNSの投稿・Web記事・メモをまとめて保存・検索</title>
     <link rel="icon" href="../icons/192.png" />
     <link rel="stylesheet" href="./style.css" />
   </head>
@@ -26,7 +26,7 @@
         <a class="language" href="./en/" hreflang="en" lang="en">English</a>
         <a href="#features">できること</a><a href="../guide/">使い方</a><a href="#faq">よくある質問</a>
         <a href="#developers">開発者の方へ</a>
-
+        <a href="#support">開発を支援</a>
         <a class="open" href="../">Web版を開く <span aria-hidden="true">↗</span></a>
       </nav>
     </header>
@@ -34,26 +34,63 @@
       <section class="hero" aria-labelledby="intro">
         <div class="lead">
           <p class="label" lang="en">Your little collection</p>
-          <h1 id="intro">あの<em>「好き」</em>を、<br />もう一度。</h1>
+          <h1 id="intro">あれ、<em>どこで</em><br />見たっけ？</h1>
           <p class="summary">
-            SNSで見つけた作品も、旅先の記事も。<br />クラウドの資料と一緒に整理して、<br />メモや記事の一節から探せます。
-            <br /><a href="#mcp">集めた「好き」を、AIとの相談にも。</a>
+            SNSの投稿も、Web記事も、自分のメモも。<br class="wide" />TrueFavにまとめて保存して、<br
+              class="wide"
+            />覚えている言葉で探せます。<a href="#mcp">集めた「好き」を、AIとの相談にも。</a>
           </p>
           <div class="actions">
-            <a class="primary" href="../index.html?demo=1">デモを試す <span aria-hidden="true">→</span></a>
+            <a class="primary" href="../index.html?demo=1&amp;tour=1&amp;lang=ja"
+              >デモを試す <span aria-hidden="true">→</span></a
+            >
             <a href="../">Web版を開く</a>
           </div>
-          <small>登録不要。デモでは架空の24件を使います。</small>
+          <small>登録不要。架空の喫茶店を保存して「窓際」で探すデモです。</small>
           <div class="extension-links">
             <a
               class="extension-link"
-              href="https://chromewebstore.google.com/detail/truefav/fccbmenenimjnpoimmbdpjmdbelmikeo?hl=ja"
+              href="https://chromewebstore.google.com/detail/truefav/fccbmenenimjnpoimmbdpjmdbelmikeo?hl=ja&amp;utm_source=truefav_about&amp;utm_medium=referral&amp;utm_campaign=chrome_extension"
               target="_blank"
               rel="noopener noreferrer"
               >Chrome に追加 <span aria-hidden="true">↗</span></a
             >
             <a href="../guide/#chrome">拡張版の使い方 <span aria-hidden="true">→</span></a>
           </div>
+          <aside class="privacy-note" aria-labelledby="privacy-promise">
+            <svg
+              aria-hidden="true"
+              width="23"
+              height="24"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M12 2 3.5 5.5V11c0 5.1 3.1 8.5 8.5 11 5.4-2.5 8.5-5.9 8.5-11V5.5Z" />
+              <path d="m8 11.5 2.6 2.6L16 8.7" />
+            </svg>
+            <div>
+              <strong id="privacy-promise">あなたのお気に入りを、私たちは預かりません。</strong>
+              <ul>
+                <li>カードやメモはブラウザに保存。公式サーバーには残しません。</li>
+                <li><a href="../guide/#backup">書き出したメモ</a>は、公式サイトが閉じても読めます。</li>
+                <li><a href="#developers">ソースコードを公開</a>。誰でも開発を引き継げます。</li>
+              </ul>
+              <details>
+                <summary>同期やAI連携を使うときは？</summary>
+                <p>
+                  同期先はご自身のクラウドです。カードやメモはTrueFavのサーバーを経由せず、ブラウザから直接送ります。
+                </p>
+                <p>
+                  公式のクラウドAI連携では、共有する内容をサーバーで一時的に処理します。共有ファイルはご自身のクラウドに保存し、サーバーには接続に必要な認証情報・有効期限・ファイルの照合情報などを保管します。AIの会話履歴に検索結果が残る場合があります。
+                </p>
+                <a href="../privacy.html#privacy" hreflang="ja">プライバシーポリシー</a>
+              </details>
+            </div>
+          </aside>
         </div>
         <div class="album" aria-hidden="true">
           <div class="paper"></div>
@@ -136,16 +173,14 @@
         <div class="example">
           <div>
             <p class="label" lang="en">Your library</p>
-            <h2 id="steps">あちこちで見つけた、<span>私の「旅」。</span></h2>
+            <h2 id="steps">気になったら保存。<br />整理はあとで。</h2>
             <p>
-              SNSで見つけた湖の動画、海辺を歩いた人の旅行記、Google
-              Driveの旅程表。リンクを保存するときに<strong>「旅」のマイタグ</strong>を付ければ、ひとつの一覧で見返せます。
+              SNSで見つけた湖の動画、海辺の旅行記、クラウドにある旅程表へのリンク。どれもその場で保存して、あとからまとめて<strong>「旅」のタグ</strong>を付けられます。
             </p>
             <p>
-              「次は電車で行こう」とカードに書き添えたり、持ち物をまとめたメモをURLなしで残したり。スマホの<a
-                href="../guide/#mobile"
+              PCではChrome拡張で連携したSNSの「いいね」から、スマホでは<a href="../guide/#mobile"
                 >共有メニュー</a
-              >からリンクを保存する方法もあります。
+              >から保存できます。動画のカードに「次は電車で行こう」と書き添えたり、URLなしで持ち物リストを作ったりできます。
             </p>
             <a class="guide-link" href="../guide/#save"
               >最初の1件を保存する <span aria-hidden="true">→</span></a
@@ -166,15 +201,16 @@
         <div class="example">
           <div>
             <p class="label" lang="en">Search</p>
-            <h2>覚えている言葉が、<span>手がかりに。</span></h2>
+            <h2>店名を忘れても、<br />淹れ方は覚えてる。</h2>
             <p>
-              店の名前は忘れたけれど、コーヒーの淹れ方なら覚えている。デモで<strong>「ネルドリップ」</strong>と検索してみてください。朝の喫茶店を特集した記事が見つかり、そこから記事を紹介した2件の投稿もたどれます。
+              あの喫茶店を知ったのは、記事？ それとも誰かの投稿？
+              デモで<strong>「ネルドリップ」</strong>と検索してみてください。記事の一節が見つかり、そこからこの記事を紹介した2件の投稿もたどれます。
             </p>
             <p>
-              Web版で探せるのは、タイトルやメモ、取り込み済みの記事本文など。記事本文の取り込みには、PCの<a
+              タイトルや投稿者名、保存した投稿文、自分のメモをまとめて検索できます。PCの<a
                 href="../guide/#chrome"
                 >Chrome拡張</a
-              >を使います。
+              >で取り込んだ記事本文は、Web版でも探せます。
             </p>
             <p>
               保存も検索も、お使いのブラウザで行います。<strong
@@ -256,7 +292,7 @@
                 DriveかDropboxに保存します。PCを閉じたあとも検索できます。
               </p>
               <p>
-                TrueFavの公式サーバーは、AIからの検索や変更依頼を処理するために共有内容を一時的に読み取ります。<strong>カードやメモの内容は公式サーバーに保存しません。</strong>接続に必要な認証情報や有効期限は保管します。
+                TrueFavの公式サーバーは、AIからの検索や変更依頼を処理するために共有内容を一時的に読み取ります。<strong>カードやメモの内容は公式サーバーに保存しません。</strong>接続に必要な認証情報や有効期限、ファイルの照合情報などは保管します。
               </p>
               <p>
                 通常の共有では投稿文や概要の抜粋を使います。記事本文、添付画像、ファイルの原本は含みません。
@@ -310,9 +346,23 @@
               >を残してください。ブラウザのデータを消す前に「バックアップとデータ管理」（旧版では「データ管理」）から書き出せます。
             </p>
           </details>
+          <details id="continuity">
+            <summary>TrueFavの提供が終わっても、保存した内容を読めますか？</summary>
+            <p>
+              はい。あらかじめ<a href="../guide/#backup">バックアップを書き出して</a
+              >おけば、公式サイトがなくても、手元のJSONLファイルをテキストエディターで開いてメモやURLを読めます。取り込んだ記事の本文も残したいときは、本文を含めて書き出してください。
+            </p>
+            <p>
+              リンク先のページや外部画像は、元のサイトから消えると見られない場合があります。ファイルの原本は別に保管してください。
+            </p>
+          </details>
           <details>
             <summary>無料で使えますか？</summary>
-            <p>TrueFavの全機能を無料で使えます。</p>
+            <p>
+              TrueFavの全機能を無料で使えます。開発を応援したい方には、<a href="#support"
+                >GitHub Sponsorsでの支援</a
+              >をご案内しています。
+            </p>
           </details>
           <details>
             <summary>Chrome拡張を入れるとWeb版のカードも表示されますか？</summary>
@@ -363,9 +413,52 @@
           </details>
         </div>
       </section>
+      <section id="support" aria-labelledby="support-title">
+        <div>
+          <p class="label" lang="en">GitHub Sponsors</p>
+          <h2 id="support-title">TrueFavを支援する</h2>
+          <p>
+            TrueFavの全機能は無料で使えます。いただいた支援は、SNSの仕様変更への対応や、同期・バックアップの動作確認に役立てます。
+          </p>
+          <details>
+            <summary>月額プランの特典と機能投票</summary>
+            <p>
+              個人のGitHubアカウントで月額プランを選ぶと、支援者専用のリポジトリに招待されます。機能を提案したり、次に改善してほしい機能に投票したりできます。支援額にかかわらず、各回1アカウント1票です。
+            </p>
+            <p>
+              支援者のご提案は優先して検討します。ただし、安全性の確保や重大な不具合の修正が先になるため、実装や時期のお約束はできません。
+            </p>
+            <p>
+              月額10米ドルのプランでは、希望する方のお名前をクレジットに掲載します。月額30米ドルのプランでは、希望に応じて公式サイトにもお名前とリンクを掲載します。
+            </p>
+          </details>
+        </div>
+        <div class="support-action">
+          <a class="primary" href="https://github.com/sponsors/TrueFav" rel="noreferrer">
+            <svg
+              aria-hidden="true"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linejoin="round"
+            >
+              <path d="M12 21 3.6 12.5a5.6 5.6 0 0 1 7.9-7.9l.5.6.5-.6a5.6 5.6 0 0 1 7.9 7.9Z" />
+            </svg>
+            GitHubで支援する <span aria-hidden="true">↗</span>
+          </a>
+          <small>単発3米ドル／月額3・10・30米ドル</small>
+          <small>金額を自分で指定することもできます。</small>
+        </div>
+      </section>
       <section id="developers" aria-labelledby="dev">
         <p class="label" lang="en">Open source</p>
         <h2 id="dev">開発者の方へ</h2>
+        <p>
+          TrueFav独自のコードはMITライセンスで公開しています。開発が止まっても、誰でもコードを改良し、再配布できます。
+        </p>
         <p>
           普段使っているSNSに対応させたい。保存したカードを自分なりに集計したい。TrueFavでは、こうした機能をプラグインとして作れます。ソースにモジュールを登録し、本体と一緒にビルドする方式です。インストール後に外部のコードを読み込む仕組みはありません。
         </p>
@@ -409,8 +502,8 @@
       </section>
     </main>
     <footer>
-      <strong>TrueFav.</strong><a href="../guide/">使い方</a><a href="#developers">開発者の方へ</a
-      ><a href="../privacy.html#privacy">プライバシーポリシー</a
+      <strong>TrueFav.</strong><a href="../guide/">使い方</a><a href="#support">開発を支援する</a
+      ><a href="#developers">開発者の方へ</a><a href="../privacy.html#privacy">プライバシーポリシー</a
       ><a href="../privacy.html#license">ライセンス</a><a href="../">Web版を開く ↗</a>
     </footer>
   </body>

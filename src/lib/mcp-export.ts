@@ -7,7 +7,14 @@ import type { Favorite } from './types';
 import { normalizeTags } from './validation';
 import type { WriteOp } from './mcp-request';
 
-export type McpScope = { tag: string; articles: boolean; memos: boolean; images: boolean; files?: boolean };
+export type McpScope = {
+  tag: string;
+  articles: boolean;
+  memos: boolean;
+  images: boolean;
+  files?: boolean;
+  phixiv?: true;
+};
 export type McpState = McpScope & {
   name: string;
   count: number;
@@ -51,6 +58,7 @@ function sharingOptions(scope: McpScope) {
     memos: scope.memos === true,
     images: scope.images === true,
     files: scope.files === true,
+    ...(scope.phixiv === true && { phixiv: true as const }),
   };
 }
 
@@ -60,6 +68,7 @@ async function current() {
 
   // 画面に表示する許可と、共有ファイルに書き出す項目をそろえる。
   Object.assign(entry.state, sharingOptions(entry.state));
+  if (entry.state.phixiv !== true) delete entry.state.phixiv;
 
   // 旧版でも初回書き込みの途中で画面を閉じると、照合用の値が空のまま残る。
   if (!entry.digest) entry.state.unverified = true;
@@ -142,9 +151,16 @@ async function snapshot(scope?: McpScope) {
     },
     undefined,
     (hash) => {
-      content = hash;
+      // カードが同じでも、共有ヘッダーの許可が変わったら書き直す。
+      content = scope?.phixiv === true ? `phixiv:${hash}` : hash;
     },
-    scope ? { articles: scope.articles, project: (post) => projectMcpCard(post, scope) } : 'empty',
+    scope
+      ? {
+          articles: scope.articles,
+          phixiv: scope.phixiv === true,
+          project: (post) => projectMcpCard(post, scope),
+        }
+      : 'empty',
   );
 
   const blob = new Blob(parts, { type: 'application/x-ndjson' });

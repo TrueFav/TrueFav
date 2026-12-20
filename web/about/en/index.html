@@ -11,9 +11,9 @@
     <meta name="theme-color" content="#faf7f0" />
     <meta
       name="description"
-      content="Save posts, articles, file links and your own notes. Search them in your browser or ask an AI to find patterns in the things you love. Try TrueFav without an account."
+      content="Where did you see that café? Save social posts, articles, cloud file links and notes in TrueFav. Search in your browser with the words you remember. No account needed."
     />
-    <title>TrueFav | Save and search social posts, articles and notes</title>
+    <title>TrueFav | Save and search posts, articles and notes</title>
     <link rel="icon" href="../../icons/192.png" />
     <link rel="stylesheet" href="../style.css" />
   </head>
@@ -35,27 +35,68 @@
       <section class="hero" aria-labelledby="intro">
         <div class="lead">
           <p class="label">Your little collection</p>
-          <h1 id="intro">Find what<br />you <em>loved.</em></h1>
+          <h1 id="intro"><em>Where</em> did I<br />see that?</h1>
           <p class="summary">
-            A photo you liked. A line from an article. A note about a place you want to visit. Keep them
-            together, then find them by the words you remember.
+            Save social posts, articles and your own notes in TrueFav. Search them all with the words you
+            remember.<a href="#mcp">Ask AI what your favorites have in common.</a>
           </p>
           <div class="actions">
             <a class="primary" href="../../index.html?demo=1&amp;tour=1&amp;lang=en"
               >Try the tour <span aria-hidden="true">→</span></a
             ><a href="../../">Open app</a>
           </div>
-          <small>No account needed. Try it with fictional cards.</small>
+          <small>No account needed. Save a sample café and search for “window seat”.</small>
           <div class="extension-links">
             <a
               class="extension-link"
-              href="https://chromewebstore.google.com/detail/truefav/fccbmenenimjnpoimmbdpjmdbelmikeo?hl=en"
+              href="https://chromewebstore.google.com/detail/truefav/fccbmenenimjnpoimmbdpjmdbelmikeo?hl=en&amp;utm_source=truefav_about&amp;utm_medium=referral&amp;utm_campaign=chrome_extension"
               target="_blank"
               rel="noopener noreferrer"
               >Add to Chrome <span aria-hidden="true">↗</span></a
             >
             <a href="../../guide/en/#chrome">Extension guide <span aria-hidden="true">→</span></a>
           </div>
+          <aside class="privacy-note" aria-labelledby="privacy-promise">
+            <svg
+              aria-hidden="true"
+              width="23"
+              height="24"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M12 2 3.5 5.5V11c0 5.1 3.1 8.5 8.5 11 5.4-2.5 8.5-5.9 8.5-11V5.5Z" />
+              <path d="m8 11.5 2.6 2.6L16 8.7" />
+            </svg>
+            <div>
+              <strong id="privacy-promise">Your favorites stay with you.</strong>
+              <ul>
+                <li>Your browser stores your cards and notes. TrueFav’s servers don’t keep a copy.</li>
+                <li>
+                  You can read <a href="../../guide/en/#backup">exported notes</a> even if this site closes.
+                </li>
+                <li>
+                  Anyone can keep developing TrueFav with the <a href="#developers">open source code</a>.
+                </li>
+              </ul>
+              <details>
+                <summary>What changes with sync or AI?</summary>
+                <p>
+                  Sync sends cards and notes straight from your browser to your own cloud storage. They never
+                  pass through TrueFav servers during sync.
+                </p>
+                <p>
+                  If you enable cloud AI sharing, our server briefly processes what you share. Shared files
+                  stay in your cloud. We keep connection details such as credentials, expiry dates and data
+                  used to verify the files. Your AI app may keep results in chat history.
+                </p>
+                <a href="../../privacy.html#privacy-en" hreflang="en">Privacy policy</a>
+              </details>
+            </div>
+          </aside>
         </div>
         <div class="album" aria-hidden="true">
           <div class="paper"></div>
@@ -139,12 +180,17 @@
         <div class="example">
           <div>
             <p class="label">Your library</p>
-            <h2 id="steps">One trip, <span>many places to look.</span></h2>
+            <h2 id="steps">Save it now.<br />Sort it out later.</h2>
             <p>
-              Save the lakeside photo you found on a social feed, a link to your itinerary in Drive, and the
-              name of a little station a friend recommended. Give them all the same tag.
+              A lakeside video in your feed, a travel story about the coast, a link to your itinerary in the
+              cloud. Save each as you find it. You can give them all a <strong>Travel</strong> tag later.
             </p>
-            <p>Save a note without a URL, or add one to a card so you can remember why you kept it.</p>
+            <p>
+              On supported sites, the Chrome extension can save a post when you like it. On your phone, use
+              the
+              <a href="../../guide/en/#mobile">share menu</a>. Add a note to a card or save a packing list
+              without a link.
+            </p>
             <a class="guide-link" href="../../guide/en/#save"
               >Save your first card <span aria-hidden="true">→</span></a
             >
@@ -161,10 +207,15 @@
         <div class="example">
           <div>
             <p class="label">Search</p>
-            <h2>All you remember <span>is the sunset.</span></h2>
+            <h2>Forgot the café’s name?</h2>
             <p>
-              Search a note or a phrase in an article you captured. Narrow the results by tag or site. Try a
-              single word, then add a second to be more specific.
+              You remember reading about the coffee. Was it a post or a travel guide? Try
+              <strong>coffee</strong> in the demo to see three matches from across the collection.
+            </p>
+            <p>
+              Search titles, authors, saved post text and your own notes together. The web app can also search
+              article text captured with the <a href="../../guide/en/#chrome">Chrome extension</a> on your
+              computer.
             </p>
             <p>
               When you save and search locally, your cards, notes and queries stay out of the developer’s
@@ -278,13 +329,25 @@
             <a href="../../guide/en/#backup">backup</a>. Original files don’t sync.
           </p>
         </details>
+        <details id="continuity">
+          <summary>Could I still read my notes if TrueFav shut down?</summary>
+          <p>
+            Yes. <a href="../../guide/en/#backup">Export a backup</a> in advance. You can open the JSONL file
+            in a text editor to read your notes and URLs without this site. Include saved article text in the
+            export if you want to keep it too.
+          </p>
+          <p>
+            Linked pages and external images may disappear if the original site removes them. Keep separate
+            copies of the original files.
+          </p>
+        </details>
         <details>
           <summary>What does the developer receive?</summary>
           <p>
             Local saving and searching send no card content, notes or queries to the developer. Link previews
             can contact the linked site or image host. The official cloud MCP server processes the selected
-            content temporarily. It stores authentication information and expiry details but does not store
-            card or note content. Your AI provider may retain results in chat history.
+            content temporarily. It keeps credentials, expiry dates and file verification data but does not
+            store card or note content. Your AI provider may retain results in chat history.
           </p>
         </details>
         <details>
@@ -302,6 +365,10 @@
       <section id="developers" aria-labelledby="dev">
         <p class="label">Open source</p>
         <h2 id="dev">Build on TrueFav</h2>
+        <p>
+          We release TrueFav’s own code under the MIT license. Anyone can modify and redistribute it, even if
+          we stop maintaining it.
+        </p>
         <p>
           TrueFav has a plug-in architecture. Add a source or a library feature to your own build, then run
           the tests. The developer guides are in Japanese.
