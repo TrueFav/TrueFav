@@ -5,6 +5,9 @@
   "appDescription": {
     "message": "Save as you browse. Forgot where you saw it? Search posts, saved article text and notes with the words you remember."
   },
+  "quickSearch": {
+    "message": "Open TrueFav quick search"
+  },
   "savePage": {
     "message": "Save this page to TrueFav"
   },

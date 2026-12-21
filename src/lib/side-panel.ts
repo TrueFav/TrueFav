@@ -18,6 +18,7 @@ interface Options {
   pinned?: readonly string[];
   limit?: number;
   links?: readonly string[];
+  excludeUrls?: Pick<ReadonlySet<string>, 'has'>;
 }
 
 export function normalizeSidePanelSettings(value?: unknown): SidePanelSettings {
@@ -73,7 +74,6 @@ export function sidePanelNetwork(item: Favorite): string | undefined {
   return href ? networkFor(item, href) : undefined;
 }
 
-export const compactKey = 'truefav:side-panel:compact';
 export const linkPinsKey = 'truefav:side-panel:links';
 export const newTabKey = 'truefav:new-tab:pins';
 
@@ -131,10 +131,12 @@ function indexLinks(posts: readonly Favorite[]) {
       options.limit !== undefined && Number.isFinite(options.limit)
         ? Math.max(0, Math.floor(options.limit))
         : 50;
-    const pins = new Set(options.links);
+    const pins = new Map(options.links?.map((id, index) => [id, index]));
     const kept: Favorite[] = [],
       recent: Favorite[] = [];
     let total = 0;
+    let first: Favorite | undefined;
+    let firstRank = Infinity;
     for (const item of rows) {
       if ((network && services.get(item) !== network) || (tag && !item.tags.includes(tag))) continue;
       if (words.length) {
@@ -149,13 +151,19 @@ function indexLinks(posts: readonly Favorite[]) {
         if (words.some(({ negative, term }) => negative === (text.includes(term) || more.includes(term))))
           continue;
       }
+      // Enter で開く保存リンクは、タブとの重複を除く前の並びで決める。
+      const rank = pins.get(item.id);
+      if (!first || (rank !== undefined && rank < firstRank)) {
+        first = item;
+        firstRank = rank ?? Infinity;
+      }
+      if (options.excludeUrls?.has(item.url)) continue;
       total++;
-      const bucket = pins.has(item.id) ? kept : recent;
+      const bucket = rank !== undefined ? kept : recent;
       if (bucket === kept || bucket.length < limit) bucket.push(item);
     }
-    if (kept.length > 1 && options.links)
-      kept.sort((a, b) => options.links!.indexOf(a.id) - options.links!.indexOf(b.id));
-    return { items: kept.concat(recent).slice(0, limit), total, pinned, tags, networks };
+    if (kept.length > 1) kept.sort((a, b) => pins.get(a.id)! - pins.get(b.id)!);
+    return { items: kept.concat(recent).slice(0, limit), first, total, pinned, tags, networks };
   }
   return { find, candidates };
 }

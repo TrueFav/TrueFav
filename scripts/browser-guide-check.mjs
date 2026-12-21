@@ -73,7 +73,7 @@ async function checkImportGuides(browser) {
   context.setDefaultTimeout(8000);
   await context.route('**/*', serve);
   const page = await context.newPage();
-  for (const [lang, importLabel, manualSave, check, review, notion, hatena, undo] of [
+  for (const [lang, importLabel, manualSave, check, review, notion, hatena, undo, siteIcons] of [
     [
       'ja',
       'Markdownを取り込む',
@@ -83,6 +83,7 @@ async function checkImportGuides(browser) {
       'NotionのCSVを取り込む',
       'はてなブックマーク',
       '今回の取り込みを取り消す',
+      'サイトのアイコンを表示',
     ],
     [
       'en',
@@ -93,6 +94,7 @@ async function checkImportGuides(browser) {
       'Import Notion CSV',
       'Hatena Bookmark',
       'Undo last import',
+      'Show site icons',
     ],
     [
       'ko',
@@ -103,6 +105,7 @@ async function checkImportGuides(browser) {
       'Notion CSV 가져오기',
       '하테나 북마크',
       '마지막 가져오기 실행 취소',
+      '사이트 아이콘 표시',
     ],
     [
       'zh-CN',
@@ -113,6 +116,7 @@ async function checkImportGuides(browser) {
       '导入 Notion CSV',
       'Hatena Bookmark',
       '撤销上次导入',
+      '显示网站图标',
     ],
     [
       'zh-TW',
@@ -123,6 +127,7 @@ async function checkImportGuides(browser) {
       '匯入 Notion CSV',
       'Hatena Bookmark',
       '復原上次匯入',
+      '顯示網站圖示',
     ],
   ]) {
     const url = guide + (lang === 'ja' ? '' : lang + '/');
@@ -155,7 +160,13 @@ async function checkImportGuides(browser) {
     await warning.waitFor();
     assert.ok((await page.locator('#capture-warning + p').innerText()).includes(manualSave));
     assert.ok((await page.locator('#capture-warning + p').innerText()).includes(review));
-    assert.ok((await page.locator('#side-panel + ol').innerText()).includes('0.20.0'));
+    const sidebar = await page.locator('#side-panel + ol').innerText();
+    for (const value of ['0.20.1', '112', '180', '400', '300', 'Esc'])
+      assert.ok(sidebar.includes(value), lang + ' ' + value);
+    assert.ok(
+      (await page.locator('#side-panel ~ p').filter({ hasText: siteIcons }).count()) > 0,
+      lang + ' ' + siteIcons,
+    );
     assert.ok((await page.locator('#save').innerText()).includes('0.20.0'));
     await page.locator('#capture-warning + p + details summary').click();
     const details = (await page.locator('#capture-warning + p + details').innerText()).replace(/\s+/g, ' ');

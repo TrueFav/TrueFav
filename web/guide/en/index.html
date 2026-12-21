@@ -195,6 +195,20 @@
                 during review, the whole batch is canceled. Select the cards again and adjust the tags.
               </p>
             </details>
+            <details id="advanced">
+              <summary>How do I change which site names and article text are saved?</summary>
+              <p>
+                In 0.20.1, open <strong>Settings &amp; data → Advanced</strong> (General in 0.20.0).
+                <strong>Record source sites</strong> applies to new URLs. To include existing cards, select
+                <strong>Also add to … saved items</strong>. This restores sources you removed manually. The
+                changes sync to other devices if sync is on.
+              </p>
+              <p>
+                In the Chrome extension, turn off <strong>Save searchable article text</strong> to stop new
+                captures and updates when you revisit a page. Previously saved text remains searchable. To
+                stop updates for one site, remove it under <strong>Update articles when reopened</strong>.
+              </p>
+            </details>
           </section>
           <section id="chrome">
             <h2>Use the Chrome extension</h2>
@@ -242,52 +256,153 @@
               profile has its own storage too. Before importing or restoring, check that you have the right
               library open.
             </p>
-            <h3 id="side-panel">Find links in the side panel while browsing</h3>
+            <h3 id="update-history">Read past updates</h3>
+            <p>
+              When a notice such as <strong>“See what’s new in 0.20.1”</strong> appears at the top of your
+              library, select it to open the update history in TrueFav. Opening the notice or dismissing it
+              with × marks it as read and removes it from the library.
+            </p>
+            <p>
+              To read it later, go to <strong>Settings &amp; data → General → Update history</strong>. Select
+              a version heading to see earlier changes. Choose Back or press <strong>Esc</strong> to return to
+              the previous screen. The web app won’t show the 0.20.0 notice again if you’ve already read it.
+            </p>
+            <h3 id="side-panel">Find links in the sidebar while browsing</h3>
             <ol class="steps">
               <li>
-                In TrueFav for Chrome 0.19.9 or later, open
-                <strong>Settings &amp; data → General → Side panel</strong> and select
-                <strong>Open side panel</strong>. Here you can choose whether the toolbar icon opens your
-                library or the panel.
+                In TrueFav for Chrome 0.20.1 or later, click the <strong>TrueFav toolbar icon</strong> on a
+                web page. The <strong>In-page sidebar</strong> opens by default and stays open when you click
+                the page or return to the tab.
               </li>
               <li>
-                Choose Bookmarks, Social posts or All links. Filter by tag, or by site when the results
-                include social posts. Select <strong>Use these filters by default</strong> to keep the filters
-                for next time.
+                Click the icon again or select <strong>×</strong> to close the sidebar in
+                <strong>all tabs in this Chrome profile</strong>. No button remains on the page. Inside the
+                sidebar, <strong>Esc</strong> clears a selection or search text first. If neither is present,
+                it closes the sidebar.
               </li>
               <li>
-                For a narrow panel, select the <strong>tag icon at the top</strong> to switch to compact tag
-                view in 0.20.0 or later. Select it again to return to the standard view.
+                Select <strong>Open library</strong> in the sidebar and go to
+                <strong>Settings &amp; data → Advanced → Sidebar</strong>. To go straight to your library next
+                time, choose <strong>TrueFav library</strong> under <strong>Toolbar icon</strong>.
               </li>
               <li>
-                Browse by tag to find matching links. Pin individual links you use often, select the tag icon
-                beside a link to edit its tags, or open a saved search in your library.
+                <strong>Drag the left edge</strong> to resize the sidebar. It starts at 180 px and remembers
+                your chosen width between 112 and 400 px. To hide it automatically, go to the same settings
+                and choose how long to wait after the pointer leaves the sidebar, from 1 to 300 seconds.
+                Auto-hide affects only that page.
               </li>
               <li>
-                Search or browse recent saves and pinned tags. Select a link to open it in a new tab. Use the
-                regular library for file cards and notes without a URL.
+                Choose Bookmarks, Social posts or All links. Search or filter by tag. You can also filter
+                social posts by site. Select <strong>Use these filters by default</strong> to keep your
+                filters for next time.
+              </li>
+              <li>
+                Select <strong>Browse by tag</strong> to see links with a particular tag. Select the tag icon
+                beside a link to edit its tags, or choose a saved search to open the results in your library.
+              </li>
+              <li>
+                Pin links you use often. Pinned links, including those from 0.20.0, appear first when they
+                match your filters. Select a link to open it in a new tab. Use your library for file cards and
+                notes without a URL.
               </li>
             </ol>
             <p>
-              In 0.20.0 or later, the panel shows whether the current page is saved when Chrome allows access
-              to its URL. After you select Save, check the result in the panel.
+              <strong>Tabs already open.</strong> When you open the sidebar, it appears in all regular tabs
+              that TrueFav can access. On restricted pages such as Chrome settings, the toolbar icon opens
+              your library.
             </p>
             <p>
-              <strong>Saving the current page</strong> requires temporary access to that site. If you can’t
-              save from the panel, right-click on the page and save it to TrueFav. Panel filters leave your
-              regular library and automatic saves from social sites unchanged.
+              <strong>Pages you open later.</strong> To show the sidebar on new pages, turn on “Open the
+              sidebar automatically on all sites” (off by default) and allow access to read and change data on
+              all HTTP and HTTPS sites. Closing the sidebar manually pauses automatic opening until you reopen
+              it. Turning the setting off leaves site permissions in place. You can review them in Chrome’s
+              extension settings.
+            </p>
+            <p>
+              To open the sidebar from a compatible extension, add its ID under Advanced → Sidebar →
+              <strong>Open from other extensions</strong>. No extensions are allowed by default. This opens
+              the sidebar only in regular tabs that TrueFav can already access.
+            </p>
+            <p>
+              <strong>Show site icons</strong> is off by default. If you turn it on and grant permission, the
+              sidebar uses icons from Chrome on your device, or a generic icon when none is available. TrueFav
+              does not fetch icons from external sites, store them or sync them. Turning this option off
+              removes the icon permission.
+            </p>
+            <p>
+              Select <strong>Save this page</strong> to save with your usual settings. If you’ve already saved
+              it, you can see the date, tags and note. Filters leave your main library and automatic saves
+              from social sites unchanged. People viewing your shared screen may also see the contents of the
+              open sidebar.
+            </p>
+            <details>
+              <summary>Using TrueFav for Chrome 0.19.9 or 0.20.0?</summary>
+              <p>
+                Select General → Side panel → Open side panel to use Chrome’s built-in panel. In 0.20.0,
+                select the tag icon at the top for compact view.
+              </p>
+            </details>
+            <h3 id="quick-search">Open saved links with Quick search</h3>
+            <ol class="steps">
+              <li>
+                In TrueFav for Chrome 0.20.1, use the search box in the sidebar or press
+                <strong>Alt+Shift+F</strong> (the suggested shortcut) to open one in the center of the page.
+                If the page doesn’t support it, the search box opens in a separate window.
+              </li>
+              <li>
+                Suggestions in the sidebar, centered search box and new tab search box use the sidebar’s
+                default filters for saved links. Press <strong>Tab</strong> for the next suggestion or
+                <strong>Shift+Tab</strong> for the previous one. You can also use <strong>↑ ↓</strong>. Press
+                <strong>Enter</strong> to confirm. In the address bar, type <strong>tf</strong>, press
+                <strong>Tab</strong> and use Chrome’s usual controls.
+              </li>
+              <li>
+                Search stays within TrueFav by default. To include the web, go to
+                <strong>Advanced → Quick search</strong> in the main extension, turn on “Include web search”
+                and grant Chrome’s search permission. Pressing <strong>Enter</strong> without selecting a
+                suggestion opens a regular URL directly or sends your search terms to Chrome’s default search
+                engine.
+              </li>
+              <li>
+                To return to a page that’s already open, turn on <strong>Suggest open tabs</strong> under
+                Advanced → Quick search and grant the tabs permission. This is off by default and independent
+                of web search. Select a tab suggestion in the sidebar, the centered search box or the address
+                bar in tf mode to switch to that tab.
+              </li>
+              <li>
+                In the sidebar, the centered search box and a compatible <a href="#new-tab">new tab</a>, press
+                <strong>Shift+Enter</strong> to search your TrueFav library. The library’s own search always
+                stays within TrueFav.
+              </li>
+            </ol>
+            <p>
+              To assign or change the shortcut, select
+              <strong>Advanced → Quick search → Change shortcut</strong>. On the
+              <code>chrome://extensions/shortcuts</code> page that opens, edit the Quick search row under the
+              main TrueFav extension.
+            </p>
+            <p>
+              TrueFav does not fetch web suggestions as you type. Chrome’s own address bar suggestions follow
+              your browser settings.
             </p>
             <h3 id="new-tab">Search your library from a new tab</h3>
             <p>
-              Enable the optional <strong>TrueFav New Tab 1.0.0</strong> extension alongside TrueFav for
-              Chrome 0.20.0 or later. It replaces your new tab page with a search box for saved cards. Enter a
-              term and select <strong>Search</strong> to see results in your library.
+              Enable the optional <strong>TrueFav New Tab</strong> extension alongside TrueFav for Chrome
+              0.20.0 or later to put a TrueFav search box on new tabs. With New Tab 1.0.0 or the main
+              extension 0.20.0, searches still open in your library.
             </p>
             <p>
-              Links pinned in the side panel are hidden by default. To show them, open
-              <strong>General → Side panel → Show pinned links on new tabs</strong> in the main extension and
-              turn the option on. To restore your previous new tab page, disable only TrueFav New Tab in
-              Chrome’s extension manager.
+              With the main extension 0.20.1 and <strong>TrueFav New Tab 1.1.0</strong>, you can also use
+              <a href="#quick-search">Quick search</a>. Under Advanced → Quick search, enable “Show search
+              suggestions on new tabs” to share the titles and URLs of suggested links with New Tab. If
+              “Suggest open tabs” is also on, matches include open tabs with their tab IDs for switching. Both
+              settings are off by default and separate from web search and pinned links.
+            </p>
+            <p>
+              Links pinned in the sidebar are hidden by default. To show them, open
+              <strong>Advanced → Sidebar → Show pinned links on new tabs</strong> in the main extension and
+              turn the option on. In 0.20.0, look under General → Side panel. To restore your previous new tab
+              page, disable only TrueFav New Tab in Chrome’s extension manager.
             </p>
             <h3>Choose your usual library</h3>
             <p>
@@ -423,11 +538,11 @@
           <section id="social">
             <h2>Keep a social post</h2>
             <p>
-              On a fresh install of TrueFav for Chrome 0.20.0 or later, open the library to choose how to use
-              it. <strong>Bookmarks first</strong> turns off automatic saving for all social sites, including
-              X. The toolbar icon opens bookmarks in the side panel. With <strong>Social posts first</strong>,
-              the icon opens your library and the panel shows social posts. With <strong>Use both</strong>,
-              the icon opens both types of links in the panel.
+              On a fresh install of TrueFav for Chrome 0.20.1, open your library to choose what the sidebar
+              shows. <strong>Bookmarks first</strong> turns off automatic saving from all social sites,
+              including X. <strong>Social posts first</strong> shows social posts, and
+              <strong>Use both</strong> shows bookmarks and social posts together. Separately, choose whether
+              the toolbar icon opens the in-page sidebar or your TrueFav library.
             </p>
             <p>
               For social posts, start with <strong>Choose your social sites</strong>. Only X is on by default.
@@ -471,7 +586,7 @@
               <p>
                 In 0.19.8 or later, choose <strong>Use phixiv</strong> when an eligible cover first appears.
                 You can also turn on
-                <strong>Settings &amp; data → General → Show pixiv covers via phixiv</strong>. Your choice
+                <strong>Settings &amp; data → Advanced → Show pixiv covers via phixiv</strong>. Your choice
                 applies to past and future saves in this browser.
               </p>
               <p>
@@ -488,8 +603,8 @@
               <p>
                 The third-party service phixiv receives the artwork ID and your IP address during a lookup,
                 plus the image path when loading the cover. These requests go directly to phixiv without
-                passing through TrueFav servers. You can turn this option off in General at any time.
-                <a href="#cloud-mcp">Viewing links for AI</a> have a separate setting.
+                passing through TrueFav servers. Turn covers off at any time in Advanced (General through
+                0.20.0). Manage <a href="#cloud-mcp">viewing links for AI</a> separately in AI integration.
               </p>
             </details>
             <h3 id="capture-warning">“Couldn’t confirm the automatic save”</h3>

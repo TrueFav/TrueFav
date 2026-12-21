@@ -6,6 +6,10 @@ import { articles } from './integrations/articles';
 import { hasCaptureAdapter } from './integrations/available';
 import { webext } from './lib/extension';
 import { updatedKey } from './lib/release-notice';
+import { hasPagePanel, panelSender, registerPagePanel } from './lib/page-panel';
+import { watchPagePanelAuto } from './lib/page-panel-auto';
+import { openSearchWindow } from './lib/search-window';
+import { registerSearch } from './lib/search-command';
 import { registerNewTab } from './lib/new-tab';
 import { validateCaptureRecovery } from './lib/capture-recovery';
 import { visitLibrary } from './lib/library-visit';
@@ -531,15 +535,14 @@ async function capturePage(
 
 // 拡張のパネルからのみ。クリック時のタブとURLが変わっていたら保存を中止する。
 // URLは照合にだけ使い、タブを読めないときにメッセージの値で代用しない。
-if (webext().sidePanel && webext().runtime.getManifest().side_panel?.default_path === 'side-panel.html') {
+if (hasPagePanel(webext())) {
+  registerPagePanel(webext());
+  watchPagePanelAuto(webext());
   webext().runtime.onMessage.addListener((message, sender, reply) => {
     const api = webext();
     if (
       !['truefav:side-panel:save', 'truefav:side-panel:visit'].includes(message?.type) ||
-      sender.id !== api.runtime.id ||
-      sender.url !== api.runtime.getURL('side-panel.html') ||
-      (sender.frameId ?? (sender.tab ? -1 : 0)) !== 0 ||
-      sender.tab?.incognito
+      !panelSender(api, sender)
     )
       return false;
     if (message.type === 'truefav:side-panel:visit') {
@@ -552,6 +555,7 @@ if (webext().sidePanel && webext().runtime.getManifest().side_panel?.default_pat
       return true;
     }
     if (!Number.isInteger(message.tabId) || message.tabId < 0) return false;
+    if (sender.frameId && sender.tab?.id !== message.tabId) return false;
     api.tabs
       .get(message.tabId)
       .then(async (tab) => {
@@ -589,6 +593,10 @@ webext().contextMenus?.onClicked.addListener((info, tab) => {
 });
 
 webext().commands?.onCommand.addListener((command, tab) => {
+  if (command === 'quick-search' && hasPagePanel(webext())) {
+    void openSearchWindow(webext(), tab).catch(() => {});
+    return;
+  }
   if (command !== bookmarkCommand) return;
   if (tab) void capturePage(tab);
   else
@@ -730,6 +738,7 @@ webext().tabs.onRemoved.addListener((id) => {
 
 const launchLibrary = registerLibraryLauncher(webext());
 registerNewTab(webext(), launchLibrary);
+registerSearch(webext(), launchLibrary);
 
 // コンテンツスクリプトからの要求を受け取る。送信元はブラウザが渡す情報から判定する。
 interface CaptureContext {

@@ -1,17 +1,19 @@
-// Chromeのサイドパネルと同じHTMLを一時プロファイルの独立タブで開く。
-// 実サイト、個人のライブラリ、ブラウザ本体のサイドパネル設定には接続しない。
+// 隔離した架空のページから、本物のページ内サイドバーと拡張の一覧を行き来する。
 import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
-import { launchFixture } from './extension-fixture.mjs';
+import { launchSidebarFixture } from './extension-fixture.mjs';
 
-const context = await launchFixture('', resolve(process.argv[2] || process.env.TRUEFAV_BUILD || 'dist'), {
-  width: 1366,
-  height: 900,
-});
+const { context, worker, open, close, siteUrl } = await launchSidebarFixture(
+  resolve(process.argv[2] || process.env.TRUEFAV_BUILD || 'dist'),
+  {
+    width: 1366,
+    height: 900,
+  },
+  { favicon: true },
+);
 const errors = [];
 const filters = 'truefav:side-panel:filters';
-const action = 'truefav:side-panel:action';
-const denied = 'https://no-access.example/article';
+const action = 'truefav:side-panel:page';
 const article = 'https://walk.example/park';
 const report = 'https://walk.example/map';
 const tweet = 'https://x.com/walk/status/123456';
@@ -30,7 +32,7 @@ async function add(library, url, title, tag) {
 }
 
 async function links(panel, ...urls) {
-  // 保存側のタブが手前にあっても、別タブの表示が更新されるまで待つ。
+  // タブ復帰時の読み込みや検索の完了を待つ。
   await panel.waitForFunction(
     (expected) => {
       const links = [...document.querySelectorAll('a.panel-item')];
@@ -54,7 +56,8 @@ async function defaults(page, mode, tag = '', network = '') {
 }
 
 async function checkLayout(panel, width) {
-  await panel.setViewportSize({ width, height: 740 });
+  await panel.evaluate((n) => chrome.storage.local.set({ 'truefav:side-panel:width': n }), width);
+  await panel.waitForFunction((n) => innerWidth >= n - 2 && innerWidth <= n, width);
   const overflow = await panel.evaluate(() => {
     const nodes = document.querySelectorAll('button, select, input, .panel-item, .panel-settings');
     const errors = [];
@@ -66,20 +69,203 @@ async function checkLayout(panel, width) {
     }
     return errors;
   });
-  assert.deepEqual(overflow, [], 'サイドパネルの横幅 ' + width);
+  assert.deepEqual(overflow, [], 'サイドバーの横幅 ' + width);
+}
+
+async function checkSearch(panel) {
+  // このフレームでのみ権限と実行先を模擬する。外部への検索や移動は行わない。
+  await panel.evaluate(() => {
+    const api = window.browser?.runtime?.id ? window.browser : chrome;
+    const contains = api.permissions.contains.bind(api.permissions);
+    const send = chrome.runtime.sendMessage.bind(chrome.runtime);
+    window.searchRequests = [];
+    api.permissions.contains = (p) =>
+      p.permissions?.includes('search') ? Promise.resolve(true) : contains(p);
+    chrome.runtime.sendMessage = (message, ...args) => {
+      if (message?.type !== 'truefav:quick-search:run') return send(message, ...args);
+      window.searchRequests.push([message.action, message.text]);
+      return Promise.resolve(true);
+    };
+  });
+  const search = panel.locator('input[type=search]');
+  const action = panel.locator('.panel-search-action');
+  const requests = () => panel.evaluate(() => window.searchRequests);
+  await search.fill('端末内のみ');
+  await links(panel);
+  await search.press('Shift+Enter');
+  assert.deepEqual(await requests(), [['lookup', '端末内のみ']]);
+  await panel.evaluate(() => chrome.storage.local.set({ 'truefav:quick-search:web': true }));
+  await panel.locator('input[placeholder="検索 / URL"]').waitFor();
+  assert.equal(await action.isVisible(), false, '切り替え前の入力はWebへ送らない');
+  await search.press('Enter');
+  await search.fill('散歩道');
+  await action.filter({ hasText: 'Webで検索' }).waitFor();
+  await checkLayout(panel, 112);
+  const selected = panel.locator('a.panel-item:focus');
+  await search.press('Tab');
+  const firstUrl = await selected.getAttribute('href');
+  await selected.press('ArrowRight');
+  await panel.locator('.panel-row .icon-button:focus').press('ArrowLeft');
+  await selected.press('Tab');
+  assert.notEqual(await selected.getAttribute('href'), firstUrl);
+  await selected.press('Shift+Tab');
+  assert.equal(await selected.getAttribute('href'), firstUrl);
+  await selected.press('Shift+Tab');
+  assert.equal(await search.evaluate((el) => el.matches(':focus')), true);
+  await search.press('ArrowUp');
+  await selected.press('Tab');
+  assert.equal(await panel.locator('.panel-row:last-child .icon-button:focus').count(), 1, '末尾は通常移動');
+  await search.fill('候補にない語');
+  await search.press('Tab');
+  assert.equal(await action.evaluate((el) => el.matches(':focus')), true, '候補なしは通常移動');
+  await search.fill('散歩道');
+  await search.press('ArrowUp');
+  await selected.press('Escape');
+  assert.equal(await search.inputValue(), '散歩道', '選択の解除では検索語を消さない');
+  assert.equal(await search.evaluate((el) => document.activeElement === el), true);
+  await search.press('Escape');
+  assert.equal(await search.inputValue(), '');
+  assert.equal(await action.isVisible(), false);
+  await search.fill('javascript:alert(1)');
+  assert.match(await action.innerText(), /開けないURL/);
+  assert.equal(await action.isDisabled(), true);
+  await search.press('Enter');
+  await search.fill('夜景');
+  await search.dispatchEvent('compositionstart');
+  await search.press('Enter');
+  await search.dispatchEvent('compositionend');
+  assert.deepEqual(await requests(), [['lookup', '端末内のみ']], '入力・選択・変換だけでは送信しない');
+  await search.press('Enter');
+  await search.fill('walk.example/map');
+  await action.filter({ hasText: 'URLを開く' }).click();
+  await search.press('Shift+Enter');
+  assert.deepEqual(await requests(), [
+    ['lookup', '端末内のみ'],
+    ['web', '夜景'],
+    ['url', 'walk.example/map'],
+    ['lookup', 'walk.example/map'],
+  ]);
+  await panel.evaluate(() => chrome.storage.local.remove('truefav:quick-search:web'));
+  await action.waitFor({ state: 'hidden' });
+  await search.clear();
+  await checkLayout(panel, 180);
+  console.log('PASS 検索先の切替、112px、候補選択、Esc、IME、URL判定、確定時だけ実行');
+}
+
+async function checkOpenTabs(panel) {
+  const key = 'truefav:quick-search:tabs';
+  await panel.evaluate(
+    ([key, article, report]) => {
+      const api = window.browser?.runtime?.id ? window.browser : chrome;
+      const contains = api.permissions.contains.bind(api.permissions);
+      api.permissions.contains = (p) =>
+        p.permissions?.includes('tabs') ? Promise.resolve(true) : contains(p);
+      const send = chrome.runtime.sendMessage.bind(chrome.runtime);
+      window.tabRequests = [];
+      window.tabSwitches = [];
+      window.searchRequests = [];
+      chrome.runtime.sendMessage = (message, ...args) => {
+        if (message?.type === 'truefav:quick-search:switch') {
+          window.tabSwitches.push([message.tabId, message.url]);
+          return Promise.resolve(message.tabId !== 13);
+        }
+        if (message?.type !== key) return send(message, ...args);
+        window.tabRequests.push(message.text);
+        if (message.text === '公園')
+          return Promise.resolve([{ tabId: 16, title: '公園の散歩道', url: article }]);
+        if (message.text === '前の候補')
+          return new Promise((resolve) => {
+            window.replyLate = () => resolve([{ tabId: 5, title: '古いタブ', url: 'https://old.example/' }]);
+          });
+        return Promise.resolve([
+          { tabId: 11, title: '散歩道の地図' + '長'.repeat(80), url: report },
+          { tabId: 12, title: '別の地図', url: report },
+          { tabId: 13, title: '公園の散歩道', url: article },
+          { tabId: 14, title: '散歩道の天気', url: 'https://weather.example/' },
+          { tabId: 15, title: '散歩道の写真', url: 'https://photos.example/' },
+        ]);
+      };
+    },
+    [key, article, report],
+  );
+  const search = panel.locator('input[type=search]');
+  const tabs = panel.locator('button.panel-tab');
+  const focused = panel.locator('button.panel-tab:focus');
+  const switches = () => panel.evaluate(() => window.tabSwitches);
+  await search.fill('散歩道');
+  await links(panel, article, tweet);
+  assert.deepEqual(await panel.evaluate(() => window.tabRequests), [], '許可だけでは照合しない');
+  await panel.evaluate((k) => chrome.storage.local.set({ [k]: true }), key);
+  await tabs.nth(2).waitFor();
+  await links(panel, tweet);
+  assert.equal(await tabs.count(), 3);
+  assert.equal(await panel.locator('.count').innerText(), '4');
+  assert.deepEqual(await tabs.evaluateAll((items) => items.map((el) => el.dataset.url)), [
+    report,
+    article,
+    'https://weather.example/',
+  ]);
+  await checkLayout(panel, 112);
+  await search.fill('公園');
+  await tabs.first().waitFor();
+  await links(panel);
+  await search.press('Enter');
+  assert.deepEqual(await switches(), [[16, article]], '保存リンク先頭のタブを再利用する');
+  await search.fill('前の候補');
+  await panel.waitForFunction(() => !!window.replyLate);
+  await search.fill('散歩道');
+  await tabs.nth(2).waitFor();
+  await panel.evaluate(() => window.replyLate());
+  assert.equal(await tabs.count(), 3, '前の検索結果は破棄');
+  await search.press('Tab');
+  assert.match(await focused.innerText(), /タブに切り替え/);
+  await focused.press('Enter');
+  assert.deepEqual(await switches(), [
+    [16, article],
+    [11, report],
+  ]);
+  await focused.press('ArrowDown');
+  assert.equal(await focused.getAttribute('data-url'), article);
+  await focused.press('Escape');
+  assert.equal(await search.inputValue(), '散歩道');
+  await panel.evaluate(() => chrome.storage.local.set({ 'truefav:quick-search:web': true }));
+  await panel.locator('input[placeholder="検索 / URL"]').waitFor();
+  await search.fill('散歩');
+  await tabs.nth(2).waitFor();
+  await search.press('Enter');
+  assert.deepEqual(
+    await switches(),
+    [
+      [16, article],
+      [11, report],
+    ],
+    '未選択の Enter は Web 検索',
+  );
+  await tabs.nth(1).click();
+  await panel.locator('.panel-search-error').filter({ hasText: 'タブが閉じ' }).waitFor();
+  assert.deepEqual(await switches(), [
+    [16, article],
+    [11, report],
+    [13, article],
+  ]);
+  assert.deepEqual(await panel.evaluate(() => window.searchRequests), [['web', '散歩']]);
+  await links(panel, article, tweet);
+  await panel.evaluate((k) => chrome.storage.local.remove(k), key);
+  await tabs.first().waitFor({ state: 'detached' });
+  assert.equal(await panel.locator('.panel-search-action').isVisible(), true);
+  await panel.evaluate(() => chrome.storage.local.remove('truefav:quick-search:web'));
+  await search.clear();
+  await checkLayout(panel, 180);
+  console.log('PASS タブとWeb検索の個別設定、候補の重複・遅延応答、Tab・矢印・クリック、閉じたタブ');
 }
 
 try {
   context.on('weberror', (error) => errors.push(error.error().message));
-  await context.setOffline(true);
   await context.route(/^https?:/, (route) => {
     const request = route.request();
-    if (request.url() === denied && request.isNavigationRequest() && request.method() === 'GET')
-      return route.fulfill({ contentType: 'text/html', body: '<title>Access test</title>' });
     errors.push(request.method() + ' ' + request.url());
     return route.abort();
   });
-  const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'));
   const index = new URL('/index.html', worker.url()).href;
   const library = await context.newPage();
   await library.goto(index);
@@ -106,16 +292,41 @@ try {
   await library.reload();
   await library.locator('.sidebar.tag-first .pin-tag[aria-pressed=true]').waitFor();
   await slim.click();
-  const panel = await context.newPage();
-  await panel.setViewportSize({ width: 320, height: 740 });
-  await panel.goto(new URL('/side-panel.html', worker.url()).href);
+  const site = await context.newPage();
+  let panel = await open(site);
   const mode = (name) => panel.locator('.panel-modes button[data-mode="' + name + '"]');
   const search = panel.locator('input[type=search]');
-  const settings = panel.locator('.panel-settings');
+  const reset = async () => {
+    await site.reload();
+    panel = await open(site);
+  };
+  const showAll = async () => {
+    await mode('all').click();
+    const options = panel.locator('.panel-settings');
+    await options.locator('summary').click();
+    await options.locator('select[name=tag]').selectOption('');
+    await options.locator('summary').click();
+    await links(panel, article, tweet, report, video);
+  };
   await links(panel, article);
   assert.equal(await mode('bookmarks').getAttribute('aria-pressed'), 'true');
   const first = panel.locator('a.panel-item').first();
   assert.match(await first.innerText(), /公園の散歩道/);
+  const siteIcon = first.locator('.site-icon img');
+  await siteIcon.scrollIntoViewIfNeeded();
+  const src = new URL(await siteIcon.getAttribute('src'));
+  assert.equal(src.protocol, 'chrome-extension:');
+  assert.equal(src.host, new URL(index).host);
+  assert.equal(src.pathname, '/_favicon/');
+  assert.equal(src.searchParams.get('pageUrl'), article);
+  assert.equal(
+    await siteIcon.evaluate(async (img) => {
+      await img.decode();
+      return img.naturalWidth;
+    }),
+    16,
+  );
+  console.log('PASS サイトのアイコンはChrome内で読み込み、外部通信しない');
   assert.equal(await first.getAttribute('target'), '_blank');
   assert.equal(
     await first.evaluate((a) => a.relList.contains('noopener') && a.relList.contains('noreferrer')),
@@ -129,26 +340,33 @@ try {
   await links(panel, tweet);
   await search.press('ArrowDown');
   assert.equal(await first.evaluate((a) => document.activeElement === a), true);
-  await first.press('Escape');
+  await first.press('ArrowUp');
   assert.equal(await search.evaluate((input) => document.activeElement === input), true);
   await search.fill('見つからない言葉');
   await links(panel);
   await search.clear();
   await links(panel, article, tweet, video);
+  await checkSearch(panel);
+  await checkOpenTabs(panel);
 
   // 別タブで追加した記事がパネルにも現れる。検索やモードの切替だけでは初期値を変えない。
   await add(library, report, '地図' + 'M'.repeat(160), '地図');
-  await panel.bringToFront();
+  panel = await open(site);
+  await links(panel, article, report);
+  await mode('all').click();
   await links(panel, article, report, tweet, video);
   assert.equal(await panel.locator('.panel-item').first().getAttribute('href'), report);
-  const pinned = panel.locator('.quick-tags').getByRole('button', { name: '#散歩' });
+  // 先頭は「すべてのタグ」、続いて一覧で固定したタグが並ぶ。
+  const pinned = panel.locator('.folder-list button').nth(1);
+  assert.equal(await pinned.innerText(), '散歩');
   await pinned.click();
   await links(panel, article, tweet);
-  await panel.reload();
+  await reset();
   await links(panel, article, report);
   assert.equal(await mode('bookmarks').getAttribute('aria-pressed'), 'true');
-  if (!(await settings.evaluate((el) => el.open))) await settings.locator('summary').click();
-  for (const width of [280, 320, 390]) await checkLayout(panel, width);
+  const settings = panel.locator('.panel-settings');
+  await settings.locator('summary').click();
+  for (const width of [112, 180, 280, 320, 390]) await checkLayout(panel, width);
   await settings.locator('select[name=mode]').selectOption('social');
   // 保存前でも次回から表示するSNSを指定できる。
   assert.equal(await settings.locator('select[name=network] option[value=pixiv]').count(), 1);
@@ -156,7 +374,7 @@ try {
   await settings.locator('select[name=tag]').selectOption('散歩');
   await panel.locator('button.panel-default').click();
   await defaults(panel, 'social', '散歩', 'x');
-  await panel.reload();
+  await reset();
   await links(panel, tweet);
   assert.equal(await mode('social').getAttribute('aria-pressed'), 'true');
 
@@ -167,46 +385,48 @@ try {
   });
   assert.equal(context.pages().filter((p) => p.url() === index).length, 1);
   await library.locator('.settings-button').click();
-  await library.locator('#settings-tab-general').click();
+  await library.locator('#settings-tab-advanced').click();
   const preferences = library.locator('.side-panel-preferences');
-  const toolbar = preferences.locator('input[name="' + action + '"]');
+  const expand = library.locator('.side-panel-preferences > summary');
+  await expand.click();
+  const toolbar = preferences.locator('input[value=page]');
+  const showLibrary = preferences.locator('input[value=library]');
   await preferences.locator('select[name=mode] option[value=social]:checked').waitFor({ state: 'attached' });
   assert.equal(await preferences.locator('select[name=network]').inputValue(), 'x');
   assert.equal(await preferences.locator('select[name=tag]').inputValue(), '散歩');
-  assert.equal(await toolbar.isChecked(), false);
+  assert.equal(await toolbar.isChecked(), true);
+  await showLibrary.check();
+  await library.waitForFunction(async (k) => (await chrome.storage.local.get(k))[k] === false, action);
+  assert.equal(await showLibrary.isChecked(), true);
+  await preferences.locator('select[name=mode]').waitFor({ state: 'hidden' });
   await toolbar.check();
   await library.waitForFunction(async (k) => (await chrome.storage.local.get(k))[k] === true, action);
   await defaults(library, 'social', '散歩', 'x');
   await preferences.locator('select[name=mode]').selectOption('bookmarks');
   await preferences.locator('select[name=tag]').selectOption('地図');
   await defaults(library, 'bookmarks', '地図');
+  await library.locator('#settings-tab-general').click();
+  assert.equal(await preferences.count(), 0);
+  await library.locator('#settings-tab-advanced').click();
+  await expand.click();
+  await preferences.locator('select[name=tag] option[value="地図"]:checked').waitFor({ state: 'attached' });
+  assert.equal(await preferences.locator('select[name=mode]').inputValue(), 'bookmarks');
   assert.equal(await toolbar.isChecked(), true);
-  await toolbar.uncheck();
-  await library.waitForFunction(async (k) => !(await chrome.storage.local.get(k))[k], action);
   await library.keyboard.press('Escape');
-  await panel.bringToFront();
+  panel = await open(site);
   await links(panel, report);
-  await panel.reload();
+  await reset();
   await links(panel, report);
 
-  // クリックによるactiveTab権限のないサイトを手前に置く。カードや設定を増やさずエラーを伝える。
-  const site = await context.newPage();
-  await site.goto(denied);
-  await site.bringToFront();
-  const save = panel.locator('button.panel-save');
-  const before = await panel.locator('.panel-status').textContent();
-  await save.evaluate((button) => button.click());
-  await panel.waitForFunction(
-    (before) => {
-      const status = document.querySelector('.panel-status')?.textContent;
-      return status && status !== before && status.includes('右クリック');
-    },
-    before,
-    { polling: 75 },
-  );
-  await site.close();
+  // 表示後にactiveTab権限を失い、タブのURLが読めない場合をこのフレームだけで模擬する。
+  await panel.evaluate(() => {
+    const api = window.browser?.runtime?.id ? window.browser : chrome;
+    const current = api.tabs.getCurrent.bind(api.tabs);
+    api.tabs.getCurrent = async () => ({ ...(await current()), url: undefined });
+  });
+  await panel.locator('button.panel-save').click();
+  await panel.locator('.panel-status').filter({ hasText: '右クリック' }).waitFor();
   await library.close();
-  await panel.bringToFront();
   const opening = context.waitForEvent('page');
   await panel.locator('button.panel-library').click();
   const reopened = await opening;
@@ -214,18 +434,16 @@ try {
   const cards = reopened.locator('.post-grid .post-card');
   await cards.nth(3).waitFor();
   assert.equal(await cards.count(), 4);
-  assert.equal(await cards.locator('a[href="' + denied + '"]').count(), 0);
-  await panel.bringToFront();
-  await mode('all').click();
-  await settings.locator('summary').click();
-  await settings.locator('select[name=tag]').selectOption('');
-  await settings.locator('summary').click();
-  await panel.locator('.panel-compact').click();
-  await panel.locator('[data-compact=true] .folder-list').waitFor();
-  for (const width of [180, 220, 280, 320]) await checkLayout(panel, width);
-  await panel.setViewportSize({ width: 230, height: 700 });
+  assert.equal(await cards.locator('a[href="' + siteUrl + '"]').count(), 0);
+  panel = await open(site);
+  await links(panel, report);
+  await showAll();
+  assert.equal(await panel.locator('.panel-compact').count(), 0);
+  await panel.locator('.panel-folders summary').click();
+  await panel.locator('.panel-folders[open] .folder-list').waitFor();
+  for (const width of [112, 180, 280, 320, 360]) await checkLayout(panel, width);
   if (process.env.TRUEFAV_SCREENSHOTS)
-    await panel.screenshot({ path: process.env.TRUEFAV_SCREENSHOTS + '/compact.png' });
+    await site.screenshot({ path: process.env.TRUEFAV_SCREENSHOTS + '/sidebar-filters.png' });
   await panel.locator('.folder-list').getByRole('button', { name: '散歩', exact: true }).click();
   await links(panel, article, tweet);
   await panel
@@ -234,13 +452,9 @@ try {
     .locator('.pin-link')
     .click();
   await panel.locator('.pin-link[aria-pressed=true]').waitFor();
-  await panel.reload();
-  await panel.locator('[data-compact=true] .panel-row').waitFor({ state: 'attached' });
+  await reset();
   await links(panel, report);
-  await mode('all').click();
-  await settings.locator('summary').click();
-  await settings.locator('select[name=tag]').selectOption('');
-  await settings.locator('summary').click();
+  await showAll();
   await panel.waitForFunction((url) => document.querySelector('.panel-item')?.href === url, tweet);
   await panel.locator('.panel-row').first().locator('.icon-button').first().click();
   await reopened.getByRole('dialog').waitFor();
@@ -251,24 +465,12 @@ try {
   await reopened.locator('#saved-search-name').fill('朝の散歩');
   await reopened.locator('button[form=saved-search-form]').click();
   await query.fill('夜景');
-  await panel.bringToFront();
+  panel = await open(site);
   await panel.locator('.panel-recall').selectOption({ label: '朝の散歩' });
   await reopened.waitForFunction(() => document.querySelector('input[type=search]')?.value === '散歩');
-  console.log('PASS コンパクト表示・180px〜320px・タグ・固定リンク・編集・保存した検索条件');
-  // 実際のChrome拡張のウィンドウに、専用のサイドパネルが作られたことを検査。
-  await reopened.locator('.settings-button').click();
-  await reopened.locator('#settings-tab-general').click();
-  await reopened
-    .locator('.side-panel-preferences')
-    .getByRole('button', { name: 'サイドパネルを開く', exact: true })
-    .click();
-  await reopened.waitForFunction(async () =>
-    (await chrome.runtime.getContexts({ contextTypes: ['SIDE_PANEL'] })).some(
-      (ctx) => ctx.documentUrl === chrome.runtime.getURL('side-panel.html'),
-    ),
-  );
+  console.log('PASS ページ内表示・112px〜390px・タグ・固定リンク・編集・保存した検索条件');
   assert.deepEqual(errors, []);
-  console.log('PASS Chrome サイドパネルの表示・検索・タグ・初期値・別タブ反映・一覧起動・権限なしの保存');
+  console.log('PASS サイドバーの検索・タグ・初期値・別タブ反映・一覧起動・権限なしの保存防止');
 } finally {
-  await context.close();
+  await close();
 }

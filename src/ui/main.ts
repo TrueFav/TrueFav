@@ -53,7 +53,7 @@ import { createShortcutStore } from '../lib/library-shortcuts';
 import { findSavedLink } from '../lib/saved-link';
 import { createLibraryShortcuts } from './library-shortcuts';
 import { showSocialStart } from './social-start';
-import { showReleaseNotice } from './release-notice';
+import { isReleasePageOpen, showReleaseNotice } from './release-notice';
 import { handoffPage, handoffButton } from './web-handoff';
 import {
   isDemo,
@@ -644,6 +644,7 @@ function buildLayout() {
     if (
       event.key === '/' &&
       !currentDialog &&
+      !isReleasePageOpen() &&
       !['INPUT', 'TEXTAREA', 'SELECT'].includes((event.target as HTMLElement).tagName)
     ) {
       event.preventDefault();
@@ -1393,17 +1394,17 @@ async function init() {
   if (!web && !library.loadFailed) {
     void listenForVisits(async (target) => {
       // 別タブの操作で入力中のフォームを閉じない。
-      if (currentDialog?.open) return 'busy';
+      if (currentDialog?.open || isReleasePageOpen()) return 'busy';
       if (target.kind === 'lookup') {
         openQuery({ text: target.text, sort: 'saved-desc' });
       } else if (target.kind === 'search') {
         const saved = (await createShortcutStore(false).load()).searches.find((s) => s.id === target.id);
         if (!saved) return 'missing';
-        if (currentDialog?.open) return 'busy';
+        if (currentDialog?.open || isReleasePageOpen()) return 'busy';
         openQuery(saved.query);
       } else {
         await refresh();
-        if (currentDialog?.open) return 'busy';
+        if (currentDialog?.open || isReleasePageOpen()) return 'busy';
         if (library.loadFailed) return 'failed';
         if (target.kind === 'recover') {
           const found = findSavedLink(library.posts, target.url);

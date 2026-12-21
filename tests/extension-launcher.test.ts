@@ -16,15 +16,21 @@ type Receive = (message: unknown, from: object, reply: (result: boolean) => void
 function fixture(id: string = storeId, withPanel = false) {
   let receive: Receive | undefined;
   let receivePanel: Receive | undefined;
-  let toolbar!: (source?: { windowId: number; incognito?: boolean }) => Promise<void>;
+  let toolbar!: (source?: {
+    windowId: number;
+    incognito?: boolean;
+    id?: number;
+    url?: string;
+  }) => Promise<void>;
   const calls: unknown[] = [];
   const library = new Map<number, Partial<chrome.tabs.Tab>>();
-  const panel = { setting: undefined as unknown, error: false, fail: false };
-  let inCallback = false;
+  const panel = { error: false, fail: false, closed: false, page: undefined as boolean | undefined };
+  const pages: Partial<chrome.tabs.Tab>[] = [];
   const api = {
     runtime: {
       id,
-      getManifest: () => ({ side_panel: { default_path: 'side-panel.html' } }),
+      getManifest: () =>
+        withPanel ? { web_accessible_resources: [{ resources: ['page-panel.html'] }] } : {},
       get lastError() {
         return panel.error ? { message: 'Storage unavailable' } : undefined;
       },
@@ -38,27 +44,23 @@ function fixture(id: string = storeId, withPanel = false) {
         return [...library].map(([tabId, tab]) => ({ tabId, windowId: tab.windowId }));
       },
     },
-    sidePanel: withPanel
-      ? {
-          async open({ windowId }: { windowId: number }) {
-            calls.push(['panel', windowId, inCallback]);
-            if (panel.fail) throw new Error('Panel unavailable');
-          },
-        }
-      : undefined,
+    action: { onClicked: { addListener: (handler: typeof toolbar) => (toolbar = handler) } },
+    scripting: {
+      async executeScript({ target, args }: { target: { tabId: number }; args: unknown[] }) {
+        calls.push(['rail', target.tabId, args[0]]);
+        if (panel.fail) throw Error('Restricted page');
+        return [{ result: panel.closed ? 'closed' : true }];
+      },
+    },
     storage: {
       local: {
-        get(key: string, callback: (data: object) => void) {
-          assert.equal(key, 'truefav:side-panel:action');
-          queueMicrotask(() => {
-            inCallback = true;
-            callback({ [key]: panel.setting });
-            inCallback = false;
-          });
+        async get(key: string) {
+          assert.equal(key, 'truefav:side-panel:page');
+          if (panel.error) throw Error('Storage unavailable');
+          return { [key]: panel.page };
         },
       },
     },
-    action: { onClicked: { addListener: (handler: typeof toolbar) => (toolbar = handler) } },
     tabs: {
       get: async (id: number) => {
         const tab = library.get(id);
@@ -66,6 +68,7 @@ function fixture(id: string = storeId, withPanel = false) {
         return { id, ...tab };
       },
       query: async (filter: chrome.tabs.QueryInfo): Promise<Partial<chrome.tabs.Tab>[]> => {
+        if (filter.discarded === false) return pages;
         assert.deepEqual(filter, { discarded: true });
         return [{ id: 34, url: url + '?demo=1', windowId: 8 }];
       },
@@ -92,53 +95,79 @@ function fixture(id: string = storeId, withPanel = false) {
       if (!receivePanel?.(message, from, resolve)) resolve(undefined);
     });
   }
-  return { api, calls, send, sendPanel, toolbar, receive, library, panel };
+  return { api, calls, send, sendPanel, toolbar, receive, library, panel, pages };
 }
 
-test('アイコンは設定がtrueのときだけクリック元のパネルを開き、公式Web版の起動は一覧のまま', async () => {
-  const { panel, calls, toolbar, send } = fixture(storeId, true);
-  panel.setting = true;
-  await toolbar({ windowId: 7 });
-  // SWの起動直後もストレージのコールバック内で開き、ユーザー操作を引き継ぐ。
-  assert.deepEqual(calls, [['panel', 7, true]]);
+test('初期設定で現在のページにサイドバーを開く。公式Webからは一覧を開く', async () => {
+  const { calls, toolbar, send } = fixture(storeId, true);
+  await toolbar({ windowId: 7, id: 22, url: 'https://walk.example/' });
+  assert.deepEqual(calls, [['rail', 22, 'toggle']]);
   assert.equal(await send(openLibrary), true);
   assert.deepEqual(calls.filter(Array.isArray), [
-    ['panel', 7, true],
+    ['rail', 22, 'toggle'],
     ['create', { url }],
-  ]);
-  calls.length = 0;
-  panel.setting = false;
-  await toolbar({ windowId: 7 });
-  assert.deepEqual(calls.filter(Array.isArray), [
-    ['tab', 35, { active: true }],
-    ['window', 7, { focused: true }],
   ]);
 });
 
-test('初期設定、無効な値、読み込み失敗、シークレットでは一覧を利用し、パネル起動失敗時も一覧に戻る', async () => {
+test('アイコンで許可済みの他タブにも表示し、閉じたときは再表示処理をしない', async () => {
+  const { toolbar, panel, pages, calls } = fixture(storeId, true);
+  const here = { windowId: 7, id: 22, url: 'https://walk.example/' };
+  pages.push(
+    here,
+    { ...here, id: 23, windowId: 8 },
+    { id: 24 },
+    { ...here, id: 25, incognito: true },
+    { ...here, id: 26, frozen: true },
+    { ...here, id: 27, discarded: true },
+    { ...here, id: 28, url: 'chrome://extensions/' },
+    { ...here, id: 29, pendingUrl: 'https://next.example/' },
+  );
+  await toolbar(here);
+  assert.deepEqual(calls, [
+    ['rail', 22, 'toggle'],
+    ['rail', 23, 'follow'],
+  ]);
+  panel.closed = true;
+  calls.length = 0;
+  await toolbar(here);
+  assert.deepEqual(calls, [['rail', 22, 'toggle']]);
+});
+
+test('一覧の指定、読み込み失敗、シークレット、保護ページ、注入失敗では一覧を開く', async () => {
   for (const testCase of [
-    {},
-    { setting: 'true' },
-    { setting: true, error: true },
-    { setting: true, incognito: true },
-    { setting: true, fail: true },
+    { page: false },
+    { error: true },
+    { incognito: true },
+    { restricted: true },
+    { fail: true },
   ]) {
     const { panel, calls, toolbar } = fixture(storeId, true);
     Object.assign(panel, testCase);
-    await toolbar({ windowId: 7, incognito: testCase.incognito });
+    await toolbar({
+      windowId: 7,
+      id: 22,
+      incognito: testCase.incognito,
+      url: testCase.restricted ? 'chrome://extensions/' : 'https://walk.example/',
+    });
     assert.deepEqual(calls.filter(Array.isArray), [
-      ...(testCase.fail ? [['panel', 7, true]] : []),
+      ...(testCase.fail ? [['rail', 22, 'toggle']] : []),
       ['create', testCase.incognito ? { url } : { url, windowId: 7 }],
     ]);
   }
 });
 
-test('パネルからの一覧起動は開発版でも拡張自身の固定URLとメインフレームに限定する', async () => {
+test('サイドバーからの一覧起動は拡張の有効な子フレームに限定する', async () => {
   const id = 'development';
-  const { api, sendPanel, calls, panel } = fixture(id, true);
-  const from = { id, url: api.runtime.getURL('side-panel.html') };
+  const { api, sendPanel, calls } = fixture(id, true);
+  const from = {
+    id,
+    url: api.runtime.getURL('page-panel.html'),
+    documentLifecycle: 'active',
+    documentId: 'sample',
+    frameId: 1,
+    tab: { id: 22, active: true },
+  };
   const command = 'truefav:side-panel:open-library';
-  panel.setting = true;
   for (const other of [
     { id: storeId },
     { id: undefined },
@@ -146,7 +175,7 @@ test('パネルからの一覧起動は開発版でも拡張自身の固定URL�
     { url: from.url + '?test' },
     { url: from.url + '#test' },
     { url: 'https://example.invalid/side-panel.html' },
-    { frameId: 1 },
+    { frameId: 0 },
     { tab: { windowId: 7 } },
     { tab: { windowId: 7, incognito: true }, frameId: 0 },
   ])
@@ -155,7 +184,7 @@ test('パネルからの一覧起動は開発版でも拡張自身の固定URL�
   assert.equal(await sendPanel(openLibrary, from), undefined);
   assert.deepEqual(calls, []);
   assert.equal(await sendPanel(command, from), true);
-  assert.equal(await sendPanel(command, { ...from, frameId: 0 }), true);
+  assert.equal(await sendPanel(command, from), true);
   assert.deepEqual(calls.filter(Array.isArray), [
     ['create', { url: api.runtime.getURL('index.html') }],
     ['tab', 35, { active: true }],

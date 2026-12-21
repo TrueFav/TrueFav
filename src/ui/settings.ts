@@ -3,8 +3,7 @@ import { editionLabel } from './edition';
 import { articles } from '../integrations/articles';
 import { automations } from '../integrations/automation';
 import { uiText } from '../lib/i18n';
-import { addDomainTags, clearArticleIndex, setRevisitSite } from '../lib/client';
-import { withDomainTag } from '../lib/domain-tags';
+import { clearArticleIndex } from '../lib/client';
 import { recoveryControls } from './backup-panel';
 import { issuePreview } from './diagnostics';
 import { storageHealth } from './storage-health';
@@ -15,20 +14,19 @@ import { button, el, sampleLink } from './elements';
 import { isDemo, library, sampleBodies, web, type LibraryView } from './library-state';
 import { languageSelector, policyLinks } from './preferences';
 import { showAiSettings } from './settings-ai';
-import { socialSettings, switchRow, webSharing } from './social-panel';
+import { socialSettings, webSharing } from './social-panel';
 import { createStoragePanel } from './storage-panel';
 import { handoffButton, releaseButton } from './web-handoff';
 import { launcherSettings } from './library-launcher';
-import { sidePanelPreferences } from './side-panel-settings';
+import { showAdvancedSettings } from './settings-advanced';
 import { releaseHistory } from './release-notice';
 import type { CloudProvider } from '../lib/cloud-auth';
 import { backupControls } from './transfer-panel';
-import { phixivCoverSetting } from './phixiv-covers';
 
-export type SettingsTab = 'general' | 'social' | 'storage' | 'ai' | 'data';
+export type SettingsTab = 'general' | 'advanced' | 'social' | 'storage' | 'ai' | 'data';
 
 export function showSettings(view: LibraryView, tab: SettingsTab, suggested?: CloudProvider) {
-  const { refresh, render, renderGrid } = view;
+  const { refresh, renderGrid } = view;
   const modal = dialog(uiText('TrueFavの設定', 'TrueFav settings'), editionLabel());
   modal.box.classList.add('settings-dialog');
 
@@ -45,6 +43,7 @@ export function showSettings(view: LibraryView, tab: SettingsTab, suggested?: Cl
 
   const options = [
     ['general', uiText('基本設定', 'General'), 'heart'],
+    ['advanced', uiText('詳細設定', 'Advanced'), 'settings'],
     ['social', web ? uiText('スマホから保存', 'Save from phone') : uiText('SNS連携', 'Social sites'), 'link'],
     ['storage', uiText('保存先と同期', 'Storage & sync'), 'cloud'],
     ['ai', uiText('AI連携', 'AI integration'), 'sparkle'],
@@ -72,6 +71,11 @@ export function showSettings(view: LibraryView, tab: SettingsTab, suggested?: Cl
           break;
         case 'ArrowLeft':
           next = (index + count - 1) % count;
+          break;
+        case 'ArrowUp':
+        case 'ArrowDown':
+          // タブは2段。上下キーで同じ列のもう一方へ移る。
+          next = (index + count / 2) % count;
           break;
         case 'Home':
           next = 0;
@@ -118,6 +122,9 @@ export function showSettings(view: LibraryView, tab: SettingsTab, suggested?: Cl
       case 'general':
         showGeneral();
         break;
+      case 'advanced':
+        showAdvancedSettings(panel, view);
+        break;
       case 'social':
         web ? webSharing(panel) : socialSettings(panel);
         break;
@@ -144,7 +151,6 @@ export function showSettings(view: LibraryView, tab: SettingsTab, suggested?: Cl
   function showGeneral() {
     panel.append(languageSelector());
     launcherSettings(panel);
-    if (!isDemo && !web) sidePanelPreferences(panel, library.posts);
     if (!isDemo)
       panel.append(
         storageHealth(
@@ -158,144 +164,6 @@ export function showSettings(view: LibraryView, tab: SettingsTab, suggested?: Cl
         sampleLink(),
         releaseHistory((tab) => select(options.findIndex(([id]) => id === tab))),
       );
-
-    panel.append(
-      switchRow(
-        uiText('保存元サイトを自動で記録', 'Record source sites'),
-        uiText(
-          '新しく保存したURLのドメイン名で絞り込めます。保存元サイトはマイタグやその候補には表示されません。',
-          'Filter new items by domain. Sources stay separate from personal tags and suggestions.',
-        ),
-        'domainTags',
-      ),
-    );
-
-    // withDomainTag は追加できない場合に元の配列を返す。変更があるカードだけを数える。
-    const missing = library.posts.filter((p) => withDomainTag(p.url, p.tags) !== p.tags);
-    if (missing.length)
-      panel.append(
-        button(
-          uiText('保存済みの', 'Also add to ') +
-            missing.length.toLocaleString() +
-            uiText('件にも追加', ' saved items'),
-          'button secondary small domain-backfill',
-          () => {
-            const confirm = dialog(
-              uiText('保存済みの項目にドメイン名を追加しますか？', 'Add domains to existing items?'),
-              uiText(
-                '手動で外した保存元サイトも再び付きます。マイタグと保存日は変わりません。同期中はほかの端末にも反映されます。',
-                'This adds back sources you removed. Personal tags and save dates stay the same. Changes will sync if connected.',
-              ),
-            );
-
-            const apply = button(
-              uiText('追加する', 'Add'),
-              'button primary',
-              () =>
-                void action(async () => {
-                  apply.disabled = true;
-                  try {
-                    let count = missing.length;
-                    if (isDemo) {
-                      library.posts = library.posts.map((p) => ({
-                        ...p,
-                        tags: withDomainTag(p.url, p.tags),
-                      }));
-                      render();
-                    } else {
-                      count = await addDomainTags();
-                      await refresh();
-                    }
-
-                    confirm.close();
-                    toast(count.toLocaleString() + uiText('件にドメイン名を追加しました', ' items updated'));
-                  } finally {
-                    apply.disabled = false;
-                  }
-                }),
-            );
-
-            confirm.footer.append(
-              button(uiText('キャンセル', 'Cancel'), 'button secondary', confirm.close),
-              apply,
-            );
-          },
-        ),
-      );
-
-    if (!isDemo) panel.append(phixivCoverSetting(renderGrid));
-
-    // Web版では、拡張で取得した本文の利用方法を案内する。
-    if (web && articles.search) {
-      panel.append(
-        el(
-          'p',
-          'panel-description',
-          uiText(
-            'このブラウザに保存します。Chrome拡張で取り込んだ記事本文は、同じ保存先と同期するか、JSONLを取り込むと検索できます。',
-            'Saved in this browser. Sync or import a JSONL backup to search articles captured by the extension.',
-          ),
-        ),
-      );
-    } else if (!web && articles.capture)
-      panel.append(
-        switchRow(
-          uiText('記事の保存時に本文も取得する', 'Save searchable article text'),
-          !articles.search
-            ? uiText(
-                '記事ごとに最大5万字を取り込みます。オフにすると再訪時の更新も止まります。取得済みの本文は同期されます。',
-                'Capture up to 50,000 characters per article. Turning this off also stops automatic updates. Saved text still syncs.',
-              )
-            : uiText(
-                '記事ごとに最大5万字を取り込みます。オフにすると再訪時の更新も止まります。取得済みの本文の検索と同期は続きます。',
-                'Capture up to 50,000 characters per article. Turning this off also stops automatic updates. Previously captured articles remain searchable and synced.',
-              ),
-          'indexArticles',
-        ),
-      );
-
-    // 再訪の処理を外した版でも、以前のサイトごとの設定を解除できる。
-    if (!isDemo && !web && (articles.capture || library.revisitSites.length)) {
-      const sites = el('div', 'revisit-sites');
-      sites.append(
-        el('strong', '', uiText('記事を開いたときに本文を更新', 'Update articles when reopened')),
-        el(
-          'p',
-          'field-hint',
-          !articles.capture
-            ? uiText(
-                'この版では再訪時に更新しません。以前の設定はここで解除できます。',
-                'This build skips updates on revisit. Remove previous site settings here.',
-              )
-            : uiText(
-                'カードの鉛筆ボタンからサイトごとに設定できます。保存したURLと一致するときだけ確認します。',
-                'Set this per site using the pencil on a card. Only exact URL matches are checked.',
-              ),
-        ),
-      );
-
-      for (const site of library.revisitSites) {
-        const row = el('div', 'revisit-site');
-        row.append(
-          el('span', '', site),
-          button(
-            uiText('停止', 'Stop'),
-            'button secondary small',
-            () =>
-              void action(async () => {
-                await setRevisitSite(site, false);
-                library.revisitSites = library.revisitSites.filter((s) => s !== site);
-                row.remove();
-                toast(
-                  uiText('このサイトの自動更新を停止しました', 'Automatic updates stopped for this site'),
-                );
-              }),
-          ),
-        );
-        sites.append(row);
-      }
-      panel.append(sites);
-    }
 
     panel.append(
       button(

@@ -402,6 +402,12 @@ for (const file of [
   'side-panel.html',
   'side-panel.js',
   'side-panel.css',
+  'page-panel.html',
+  'page-panel.js',
+  'page-rail.js',
+  'quick-search.html',
+  'quick-search.js',
+  'quick-search.css',
   'truefav.config.json',
 ]) {
   assert.ok(!existsSync('web-dist/' + file));
@@ -508,13 +514,21 @@ await open('', async (doc, win) => {
   assert.equal(doc.querySelector('#settings-tab-social').getAttribute('aria-selected'), 'true');
   assert.deepEqual(
     [...doc.querySelectorAll('.settings-tabs [role=tab]')].map((tab) => tab.textContent.trim()),
-    ['基本設定', 'スマホから保存', '保存先と同期', 'AI連携', 'バックアップとデータ管理'],
+    ['基本設定', '詳細設定', 'スマホから保存', '保存先と同期', 'AI連携', 'バックアップとデータ管理'],
   );
   assert.equal(doc.querySelector('.social-site'), null);
   assert.equal(
     doc.querySelector('.sharing-guide input').value,
     'https://fixture.example/test/index.html#share=&text=',
   );
+  doc.querySelector('#settings-tab-general').click();
+  assert.ok(doc.querySelector('#truefav-language'));
+  assert.equal(doc.querySelector('#phixiv-covers, .side-panel-preferences, .domain-backfill'), null);
+  assert.doesNotMatch(doc.querySelector('#settings-panel').textContent, /保存元サイトを自動で記録/);
+  doc.querySelector('#settings-tab-advanced').click();
+  assert.ok(doc.querySelector('#phixiv-covers'));
+  assert.match(doc.querySelector('#settings-panel').textContent, /保存元サイトを自動で記録/);
+  assert.equal(doc.querySelector('#truefav-language, .side-panel-preferences'), null);
   doc.querySelector('#settings-tab-storage').click();
   // 一覧の描画直後は、接続先を確認中のため全ボタンが一時的に無効なことがある。
   await until(() =>
@@ -539,6 +553,9 @@ await open('?demo=1', async (doc) => {
   assert.equal(doc.querySelectorAll('.post-card').length, 24);
   assert.equal(doc.querySelector('.guide-link'), null);
   doc.querySelector('.settings-button').click();
+  doc.querySelector('#settings-tab-advanced').click();
+  assert.equal(doc.querySelector('#phixiv-covers, .side-panel-preferences'), null);
+  assert.match(doc.querySelector('#settings-panel').textContent, /保存元サイトを自動で記録/);
   doc.querySelector('#settings-tab-ai').click();
   assert.match(doc.querySelector('#settings-panel').textContent, /自分のライブラリでAI連携/);
   assert.equal(doc.querySelector('.ai-setup, .mcp-remote, .mcp-export, .mcp-inbox'), null);
@@ -552,6 +569,7 @@ await open(
     await until(() => doc.querySelector('#truefav-language'));
     assert.equal(doc.querySelector('#truefav-language').value, 'en');
     assert.equal(doc.querySelector('#settings-tab-general').textContent.trim(), 'General');
+    assert.equal(doc.querySelector('#settings-tab-advanced').textContent.trim(), 'Advanced');
     assert.equal(doc.querySelector('#settings-tab-social').textContent.trim(), 'Save from phone');
     assert.equal(doc.querySelector('#settings-tab-ai').textContent.trim(), 'AI integration');
     assert.equal(doc.querySelector('#settings-tab-data').textContent.trim(), 'Backups & data');
@@ -586,10 +604,10 @@ await open('?demo=1&lang=en', async (doc) => {
   assert.equal(doc.documentElement.lang, 'en');
   assert.equal(doc.querySelectorAll('.post-card').length, 24);
 });
-for (const [language, trash, aiTab, dataTab] of [
-  ['ko', '휴지통', 'AI 연동', '백업 및 데이터 관리'],
-  ['zh-CN', '回收站', 'AI 连接', '备份与数据管理'],
-  ['zh-TW', '資源回收筒', 'AI 連線', '備份與資料管理'],
+for (const [language, trash, advancedTab, aiTab, dataTab] of [
+  ['ko', '휴지통', '고급 설정', 'AI 연동', '백업 및 데이터 관리'],
+  ['zh-CN', '回收站', '高级设置', 'AI 连接', '备份与数据管理'],
+  ['zh-TW', '資源回收筒', '進階設定', 'AI 連線', '備份與資料管理'],
 ]) {
   await open(
     '',
@@ -601,6 +619,7 @@ for (const [language, trash, aiTab, dataTab] of [
       await until(() => doc.querySelector('#settings-tab-data'));
       assert.equal(doc.querySelector('#truefav-language').options.length, 5);
       assert.equal(doc.querySelector('#truefav-language').value, language);
+      assert.equal(doc.querySelector('#settings-tab-advanced').textContent.trim(), advancedTab);
       assert.equal(doc.querySelector('#settings-tab-ai').textContent.trim(), aiTab);
       assert.equal(doc.querySelector('#settings-tab-data').textContent.trim(), dataTab);
       const support = doc.querySelector('.policy-links a[href="./about/#support"]').textContent;

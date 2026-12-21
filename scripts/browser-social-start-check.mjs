@@ -133,13 +133,15 @@ try {
   const panel = page.locator('#social-start');
   const pick = (network) => panel.locator('input[type=checkbox][value="' + network + '"]');
   const apply = panel.locator('#social-start-apply');
-  const mode = (key) => panel.locator('input[type=radio][value="' + key + '"]');
+  const mode = (key) => panel.locator('input[name=first-use][value="' + key + '"]');
+  const sidebar = panel.getByRole('radio', { name: 'ページ内サイドバー', exact: true });
+  const library = panel.getByRole('radio', { name: 'TrueFavの一覧', exact: true });
   const panelChoice = () =>
     page.evaluate(async () => {
       const filter = 'truefav:side-panel:filters';
-      const action = 'truefav:side-panel:action';
-      const stored = await chrome.storage.local.get([filter, action]);
-      return [stored[filter]?.mode ?? null, stored[action] ?? null];
+      const placement = 'truefav:side-panel:page';
+      const stored = await chrome.storage.local.get([filter, placement]);
+      return [stored[filter]?.mode ?? null, stored[placement] ?? null];
     });
   const reoffer = async () => {
     await page.evaluate((key) => chrome.storage.local.set({ [key]: true }), key);
@@ -160,8 +162,10 @@ try {
     sites,
     '手動保存専用のサイトを含めず、対象すべてを表示する',
   );
-  assert.deepEqual(await values('input[type=radio]'), ['all', 'bookmarks', 'social']);
-  assert.deepEqual(await values('input:checked'), ['social', 'x']);
+  assert.deepEqual(await values('input[name=first-use]'), ['all', 'bookmarks', 'social']);
+  assert.deepEqual(await values('input[name=first-toolbar]'), ['library', 'sidebar']);
+  assert.deepEqual(await values('input:checked'), ['sidebar', 'social', 'x']);
+  assert.ok(await sidebar.isChecked());
   const defaultPanelChoice = await panelChoice();
   assert.deepEqual(await readState(page), initial);
   const terms = panel.locator('.social-start-terms');
@@ -171,6 +175,7 @@ try {
   assert.equal(new URL(await terms.locator('a').getAttribute('href')).hostname, 'support.misskey.io');
   for (const width of [1280, 320]) await checkLayout(page, width);
   await pick('x').uncheck();
+  await library.check();
   assert.deepEqual(await readState(page), initial, '選択しただけでは設定を変えず権限も求めない');
   await panel.locator('#social-start-later').click();
   await panel.waitFor({ state: 'detached' });
@@ -189,15 +194,17 @@ try {
   await apply.click();
   await panel.waitFor({ state: 'detached' });
   assert.deepEqual(await readState(page), skipped, 'Xのみでは追加権限を求めない');
-  assert.deepEqual(await panelChoice(), ['social', false]);
+  assert.deepEqual(await panelChoice(), ['social', true], 'SNS中心でもアイコンはサイドバーが既定');
   await reoffer();
   await panel.waitFor();
   await pick('youtube').check();
+  await library.check();
   await mode('bookmarks').check();
   assert.equal(await pick('x').isVisible(), false);
   await mode('all').check();
   assert.ok(await pick('youtube').isChecked());
   await mode('bookmarks').check();
+  assert.ok(await library.isChecked(), '表示する内容を変えてもアイコンの選択を維持する');
   await apply.click();
   await panel.waitFor({ state: 'detached' });
   assert.deepEqual(
@@ -205,7 +212,7 @@ try {
     { ...skipped, x: false },
     'ブックマーク中心ではXを切り、追加サイトへの許可も求めない',
   );
-  assert.deepEqual(await panelChoice(), ['bookmarks', true]);
+  assert.deepEqual(await panelChoice(), ['bookmarks', false]);
   await page.reload();
   await page.locator('.settings-button').click();
   await page.getByRole('tab', { name: 'SNS連携', exact: true }).click();
@@ -222,6 +229,8 @@ try {
   await page.locator('.empty-state').waitFor();
   await reoffer();
   await panel.waitFor();
+  assert.ok(await library.isChecked(), '既にアイコンの動作が選ばれていれば反映する');
+  await sidebar.check();
   await mode('all').check();
   await pick('x').uncheck();
   await pick('youtube').check();
@@ -230,8 +239,8 @@ try {
   await apply.click();
   await panel.locator('[role=alert]').filter({ hasText: '許可されません' }).waitFor();
   assert.ok(await apply.isEnabled());
-  assert.deepEqual(await values('input:checked'), ['all', 'bluesky', 'youtube']);
-  assert.deepEqual(await panelChoice(), ['bookmarks', true], '権限拒否後は初期表示も変えない');
+  assert.deepEqual(await values('input:checked'), ['all', 'bluesky', 'sidebar', 'youtube']);
+  assert.deepEqual(await panelChoice(), ['bookmarks', false], '権限拒否後は初期表示も変えない');
   const request = { origins: chosen };
   assert.deepEqual(
     await readState(page),

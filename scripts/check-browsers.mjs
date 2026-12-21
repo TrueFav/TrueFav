@@ -14,14 +14,9 @@ const driveFile = 'https://www.googleapis.com/auth/drive.file';
 function checkPermissions(manifest, target) {
   const required = ['storage', 'activeTab', 'scripting', 'contextMenus'];
   if (target !== 'safari') required.push('identity');
-  if (target === 'chrome') required.push('sidePanel');
   assert.equal(manifest.manifest_version, 3);
   assert.deepEqual([...manifest.permissions].sort(), required.sort(), target + ' 必須権限');
-  assert.deepEqual(
-    manifest.side_panel,
-    target === 'chrome' ? { default_path: 'side-panel.html' } : undefined,
-    target + ' サイドパネル',
-  );
+  assert.equal(manifest.side_panel, undefined);
   assert.equal(manifest.action.default_popup, undefined);
 
   // サイトへの追加アクセスは利用者が選んだときだけ。Safari は宣言する欄が異なる。
@@ -29,14 +24,29 @@ function checkPermissions(manifest, target) {
   const optional = target === 'safari' ? 'optional_permissions' : 'optional_host_permissions';
   const unused = target === 'safari' ? 'optional_host_permissions' : 'optional_permissions';
   assert.deepEqual([...(manifest[optional] ?? [])].sort(), sites, target + ' 任意権限');
-  for (const key of [unused, 'host_permissions', 'web_accessible_resources']) {
-    assert.equal(manifest[key], undefined, target + ' ' + key);
-  }
+  assert.deepEqual(
+    manifest.web_accessible_resources,
+    target === 'chrome'
+      ? [{ resources: ['page-panel.html'], matches: ['https://*/*', 'http://*/*'], use_dynamic_url: true }]
+      : undefined,
+    target + ' Webページから開けるのは空のサイドバーだけ',
+  );
+  assert.deepEqual(
+    manifest[unused],
+    target === 'chrome' ? ['favicon', 'search', 'tabs'] : undefined,
+    target + ' ' + unused,
+  );
+  assert.equal(manifest.host_permissions, undefined);
+  assert.deepEqual(manifest.omnibox, target === 'chrome' ? { keyword: 'tf' } : undefined);
+  assert.equal(
+    manifest.commands['quick-search']?.suggested_key.default,
+    target === 'chrome' ? 'Alt+Shift+F' : undefined,
+  );
   assert.deepEqual(
     manifest.externally_connectable,
     target === 'chrome'
       ? {
-          ids: ['ankmedfilgmajalmkfegjchpecmkneja'],
+          ids: ['*'],
           matches: ['https://truefav.github.io/', 'https://truefav.github.io/index.html'],
         }
       : undefined,
@@ -108,13 +118,23 @@ for (const target of ['chrome', 'chromium', 'firefox', 'safari']) {
   for (const name of ['setup.html', 'setup-en.html', 'setup.css']) {
     assert.equal(files.includes(name), hasGuide, dir + '/' + name);
   }
-  for (const name of ['side-panel.html', 'side-panel.js', 'side-panel.css']) {
+  for (const name of [
+    'side-panel.js',
+    'side-panel.css',
+    'page-panel.html',
+    'page-panel.js',
+    'page-rail.js',
+    'quick-search.html',
+    'quick-search.js',
+    'quick-search.css',
+  ]) {
     assert.equal(files.includes(name), target === 'chrome', dir + '/' + name);
     if (target === 'chrome') assert.ok((await readFile(dir + '/' + name)).length, name);
   }
+  assert.ok(!files.includes('side-panel.html'));
   if (target === 'chrome') {
-    const panel = await read(dir + '/side-panel.html');
-    assert.match(panel, /<script\b[^>]*\bsrc="(?:\.\/)?side-panel\.js"/);
+    const panel = await read(dir + '/page-panel.html');
+    assert.match(panel, /<script\b[^>]*\bsrc="(?:\.\/)?page-panel\.js"/);
     assert.match(panel, /<link\b[^>]*\bhref="(?:\.\/)?side-panel\.css"/);
     assert.doesNotMatch(
       await read(dir + '/side-panel.js'),
@@ -162,20 +182,22 @@ for (const target of ['chrome', 'chromium', 'firefox', 'safari']) {
     permissions: { onRemoved: events },
     storage: {
       local: {
-        get(key, callback) {
-          const settings = { 'truefav:side-panel:action': panelEnabled };
-          if (callback) {
-            assert.equal(key, 'truefav:side-panel:action');
-            callback(settings);
-          } else return Promise.resolve(settings);
+        async get() {
+          return { 'truefav:side-panel:page': panelEnabled };
         },
       },
       onChanged: events,
     },
     // APIが存在する派生ブラウザでも、Chrome版として同梱していない場合は開かない。
-    sidePanel: { open: async ({ windowId }) => panels.push(windowId) },
+    scripting: {
+      executeScript: async ({ target }) => {
+        panels.push(target.tabId);
+        return [{ result: true }];
+      },
+    },
     action: { onClicked: { addListener: (fn) => clicked.push(fn) } },
     tabs: {
+      onActivated: events,
       onUpdated: events,
       onRemoved: events,
       query: async () => [],
@@ -203,17 +225,17 @@ for (const target of ['chrome', 'chromium', 'firefox', 'safari']) {
     crypto,
   });
   assert.equal(clicked.length, 1);
-  await clicked[0]({ windowId: 3 });
+  await clicked[0]({ windowId: 3, id: 3, url: 'https://read.example/' });
   assert.equal(tabs[0].url, api.runtime.getURL('index.html'));
   assert.equal(panels.length, 0);
   panelEnabled = true;
-  await clicked[0]({ windowId: 4 });
-  assert.equal(externalListeners.length, target === 'chrome' ? 1 : 0);
-  if (target === 'chrome') {
-    const receive = externalListeners[0];
+  await clicked[0]({ windowId: 4, id: 4, url: 'https://read.example/' });
+  assert.equal(externalListeners.length, target === 'chrome' ? 2 : 0);
+  for (const receive of externalListeners) {
     const reply = () => assert.fail('Unexpected external response');
     assert.equal(receive('truefav.new-tab.pins', { url: 'https://truefav.github.io/' }, reply), false);
     assert.equal(receive('truefav.new-tab.pins', { id: 'other' }, reply), false);
+    assert.equal(receive('truefav.sidebar.open', { url: 'https://truefav.github.io/' }, reply), false);
   }
   assert.deepEqual(panels, target === 'chrome' ? [4] : []);
   assert.equal(tabs.length, target === 'chrome' ? 1 : 2);

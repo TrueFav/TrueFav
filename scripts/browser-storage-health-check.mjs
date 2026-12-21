@@ -79,6 +79,31 @@ try {
       assert.match(await page.locator('.health-heading').innerText(), /92/);
       await fit('health');
       await shot('health');
+      // 6項目が2段に収まり、キーボードでも同じ列のタブに移れること。
+      const tabs = page.locator('.settings-tabs [role=tab]');
+      const rows = await tabs.evaluateAll((buttons) =>
+        buttons.map((b) => ({
+          top: b.offsetTop,
+          fits: b.scrollWidth <= b.clientWidth + 1 && b.getBoundingClientRect().right <= innerWidth,
+        })),
+      );
+      assert.deepEqual(
+        rows.map((r) => r.top),
+        [rows[0].top, rows[0].top, rows[0].top, rows[3].top, rows[3].top, rows[3].top],
+      );
+      assert.ok(rows[0].top < rows[3].top && rows.every((r) => r.fits));
+      await page.locator('#settings-tab-general').press('ArrowRight');
+      await page.locator('#settings-tab-advanced[aria-selected=true]').waitFor();
+      await page.locator('#phixiv-covers').waitFor();
+      assert.equal(await page.locator('.side-panel-preferences, .storage-health').count(), 0);
+      await fit('advanced');
+      await shot('advanced');
+      await page.keyboard.press('ArrowDown');
+      await page.locator('#settings-tab-ai[aria-selected=true]').waitFor();
+      await page.keyboard.press('ArrowUp');
+      await page.locator('#settings-tab-advanced[aria-selected=true]').waitFor();
+      await page.keyboard.press('Home');
+      await page.locator('.storage-health .backup-health').waitFor();
       assert.equal(await page.locator('.pending-changes:visible').count(), 0);
       await page.locator('.storage-health .health-actions button').first().click();
       await page.locator('#settings-tab-data[aria-selected=true]').waitFor();

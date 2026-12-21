@@ -581,6 +581,8 @@ try {
   assert.deepEqual(externalRequests, [], '別作品や原寸画像へのアクセスは発生しない');
 
   await ui.getByRole('button', { name: '設定とデータ管理' }).click();
+  assert.equal(await ui.getByLabel(/保存元サイトを自動で記録/).count(), 0);
+  await ui.locator('#settings-tab-advanced').click();
   await ui.getByLabel(/保存元サイトを自動で記録/).uncheck();
   await ui.getByText('設定を保存しました').waitFor();
   await close();
@@ -588,6 +590,8 @@ try {
   await cards.getByText('https://note.com/example/n/n1234').waitFor();
   assert.equal(await ui.locator('.source-nav-item').filter({ hasText: 'note.com' }).count(), 0);
   await ui.getByRole('button', { name: '設定とデータ管理' }).click();
+  await ui.locator('#settings-tab-advanced').click();
+  assert.equal(await ui.getByLabel(/保存元サイトを自動で記録/).isChecked(), false);
   await ui.getByText('保存済みの1件にも追加').click();
   await ui.getByRole('button', { name: '追加する', exact: true }).click();
   await ui.locator('.source-nav-item').filter({ hasText: 'note.com' }).waitFor();

@@ -7,8 +7,10 @@ export function browserManifest(chromeManifest, target) {
   const m = structuredClone(chromeManifest);
   delete m.oauth2;
   // サイドパネルを同梱するのはChrome版のみ。
-  delete m.side_panel;
-  m.permissions = m.permissions.filter((p) => p !== 'sidePanel');
+  delete m.optional_permissions;
+  delete m.omnibox;
+  delete m.commands['quick-search'];
+  delete m.web_accessible_resources;
   // 公式Web版を入口にするのはChromeウェブストア版だけ。
   delete m.externally_connectable;
   if (target === 'chromium') return m;
@@ -39,7 +41,9 @@ export async function buildTargets() {
   for (const target of ['chromium', 'firefox', 'safari']) {
     const out = 'dist-' + target;
     const include = (path) =>
-      !/^(?:setup(?:-en)?\.(?:html|css)|side-panel\.(?:html|js|css))$/.test(relative('dist', path));
+      !/^(?:setup(?:-en)?\.(?:html|css)|side-panel\.(?:html|js|css)|page-panel\.(?:html|js)|page-rail\.js|quick-search\.(?:html|js|css))$/.test(
+        relative('dist', path),
+      );
     await cp('dist', out, { recursive: true, filter: include });
 
     for (const path of await readdir(out + '/assets')) {

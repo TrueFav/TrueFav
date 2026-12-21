@@ -152,6 +152,33 @@ node scripts/browser-mcp-check.mjs
 - **両方で編集する**場合は、サービス名だけを渡し、それぞれで同じアカウントに接続します。変更や削除の競合は通常の同期で解決します。端末内コピーの繰り返しでは、既存カードの編集や削除は伝わりません。
 - **いつも拡張版の一覧を開く**場合は、公式Web版に選択を記憶し、同じプロファイルのストア版で一覧を開きます。既存のタブを再利用するときは再読み込みせず、入力中の編集を保ちます。この操作でカードのコピーや同期は始まりません。
 
+### Chromeのクイック検索を検証する
+
+`npm run build` と `npm run build:new-tab` の後に `npm run check:quick-search` と `npm run check:side-panel` を実行します。キーボードの割り当てとアドレスバーの入力は試験用イベントで再現し、ブラウザの検索先は模擬します。端末内の候補選択とURLの直接表示で検索エンジンが呼ばれないことも確認します。
+
+専用拡張との組み合わせは `npm run build:new-tab` の後に `npm run check:new-tab` で確認します。本体が候補を渡すのは、利用者が明示的に許可したときの、正規のNew Tabの表示中のタブだけです。候補に含めるのはタイトルとURLだけです。本体の一覧にはWeb検索を追加しません。
+
+### 他のChrome拡張からサイドバーを開く（0.20.1以降）
+
+利用者が「詳細設定」→「サイドバー」で「ページ内サイドバー」を選択し、「他の拡張から開く」に呼び出し元の拡張機能IDを登録します。初期の許可リストは空です。呼び出し元に [open-truefav-sidebar.mjs](../scripts/open-truefav-sidebar.mjs) をコピーします。利用者がボタンを押したときなどに、拡張のサービスワーカーかポップアップから呼びます。
+
+```js
+import { openTrueFavSidebar } from './open-truefav-sidebar.mjs';
+
+chrome.action.onClicked.addListener(async () => {
+  const accepted = await openTrueFavSidebar();
+  if (!accepted) console.info('TrueFavの設定とサイトへのアクセス許可を確認してください。');
+});
+```
+
+この例では呼び出し側のサービスワーカーを `"type": "module"` に設定し、ポップアップを持たないボタンを使います。既定の宛先はストア版（`fccbmenenimjnpoimmbdpjmdbelmikeo`）です。ローカルの開発版を試すときは `openTrueFavSidebar('chjbmbmflcfhjdnaanlibjfdmbakmbbj')` とします。両方に送らず、利用者が選んだ版だけに送信してください。
+
+- 送る内容は文字列 `truefav.sidebar.open` だけです。`true` は表示依頼を受け付けたことを示します。選択中の通常ページで開けると、アクセス可能なほかのタブでも表示します。すでに開いている場合は検索中の入力を維持します。個々のタブで描画が完了したかは返しません。
+- [Chromeの一時的なタブの権限](https://developer.chrome.com/docs/extensions/develop/concepts/activeTab)は他の拡張から引き継げません。TrueFavが選択中のページにアクセスできない、未許可、対象外の版などでは、関数は `false` を返します。権限要求や一覧の起動は行いません。繰り返し送らず、必要なら利用者にTrueFavのアイコンで開くよう案内してください。
+- [拡張間メッセージ](https://developer.chrome.com/docs/extensions/develop/concepts/messaging#external)では、利用者が後からIDを選べるように `externally_connectable.ids` を `["*"]` とし、受信時にChromeが付けた送信元と端末内の許可リストを照合します。Webページ・コンテンツスクリプトからの依頼、URLやタブ番号を付けた命令、閉じる操作や読み書きの要求は受け付けません。公式Web版とTrueFav New Tabの専用経路はそれぞれ別に送信元を検査します。
+
+`node scripts/browser-sidebar-access-check.mjs` で、一時プロファイルにテスト用の拡張を追加し、許可・表示・解除を試験できます。
+
 ### いつも開く一覧の選択
 
 Chromeの [externally_connectable](https://developer.chrome.com/docs/extensions/reference/manifest/externally-connectable) で公式Web版からのメッセージを受け付けます。ストア版で送信元を照合し、シークレットモードを除く選択中のタブの最上位ページが `https://truefav.github.io/`、`https://truefav.github.io/index.html`、設定変更専用の `https://truefav.github.io/index.html#choose-library` のいずれかと完全一致するときだけ応答します。Chromeが起動時のURLを送信元として扱う場合に備えて、Web版も起動時と操作時の両方でURLを検査します。認証の戻り先、共有リンク、デモ、引き継ぎ用のタブでは自動で切り替えません。

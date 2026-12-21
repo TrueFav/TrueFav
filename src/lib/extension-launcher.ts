@@ -1,22 +1,52 @@
 import { detectLibrary, manageUrl, officialSite, openLibrary, storeId } from './launcher-protocol';
+import { hasPagePanel, pagePanelKey, pageRailOptions, panelSender } from './page-panel';
+import { mountPageRail } from './page-rail';
+import { registerSidebarAccess } from './sidebar-access';
 
-const panelAction = 'truefav:side-panel:action';
-const panelPath = 'side-panel.html';
+// 他の拡張の activeTab は引き継げない。Chrome が TrueFav に URL を開示した
+// 通常のページに限り、実行時にも scripting のサイト権限チェックを受ける。
+function eligible(tab: chrome.tabs.Tab): tab is chrome.tabs.Tab & { id: number } {
+  return (
+    tab.id != null &&
+    !tab.incognito &&
+    !tab.discarded &&
+    !tab.frozen &&
+    !tab.pendingUrl &&
+    /^https?:\/\//.test(tab.url ?? '')
+  );
+}
 
-// 開く操作にはユーザーのクリックが必要。SW休止直後もChromeのコールバックを1回だけ
-// 経由して設定を読み、Promiseの完了待ちや別のAPI呼び出しを挟まずにopenを呼ぶ。
-function trySidePanel(api: typeof chrome, windowId: number) {
-  return new Promise<boolean>((resolve) => {
-    api.storage.local.get(panelAction, async (settings) => {
-      if (api.runtime.lastError || settings?.[panelAction] !== true) return resolve(false);
-      try {
-        await api.sidePanel.open({ windowId });
-        resolve(true);
-      } catch {
-        resolve(false);
-      }
-    });
-  }).catch(() => false);
+async function mount(api: typeof chrome, tabId: number, mode: 'toggle' | 'open' | 'follow') {
+  const [result] = await api.scripting.executeScript({
+    target: { tabId },
+    func: mountPageRail,
+    args: [mode, pageRailOptions],
+  });
+  return result?.result;
+}
+
+async function followOtherTabs(api: typeof chrome, current: number) {
+  // tabs 権限は不要。休止中のタブは起こさず、裏のタブは選択時まで一覧を読まない。
+  const tabs = (await api.tabs.query({ discarded: false })).filter(eligible);
+  const targets = tabs.filter((tab) => tab.id !== current);
+  for (let i = 0; i < targets.length; i += 8) {
+    await Promise.allSettled(targets.slice(i, i + 8).map((tab) => mount(api, tab.id, 'follow')));
+  }
+}
+
+async function trySidePanel(api: typeof chrome, tab: chrome.tabs.Tab, mode: 'toggle' | 'open') {
+  if (!eligible(tab)) return false;
+  try {
+    if ((await api.storage.local.get(pagePanelKey))[pagePanelKey] === false) return false;
+    const result = await mount(api, tab.id, mode);
+    if (result === 'closed') return true;
+    if (result !== true) return false;
+    // 他タブの移動や保護ページでの失敗で、一覧を余分に開かない。
+    await followOtherTabs(api, tab.id).catch(() => {});
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 // ツールバー、サイドパネル、公式Web版から同じ一覧を再利用する。URLやカードは受け取らない。
@@ -100,26 +130,23 @@ export function registerLibraryLauncher(api: typeof chrome) {
     return true;
   }
 
-  if (
-    typeof api.sidePanel?.open === 'function' &&
-    runtime.getManifest().side_panel?.default_path === panelPath
-  ) {
-    // Chromeの自動開閉ではactiveTabが付与されないため、通常のアイコンクリックを受ける。
-    const native = typeof chrome !== 'undefined' && chrome.runtime?.id === runtime.id ? chrome : api;
+  if (hasPagePanel(api)) {
+    registerSidebarAccess(api, (tab) => trySidePanel(api, tab, 'open'));
     api.action.onClicked.addListener(async (tab) => {
-      if (!tab?.incognito && tab?.windowId >= 0 && (await trySidePanel(native, tab.windowId))) return;
+      if (!tab?.incognito && tab?.windowId >= 0 && (await trySidePanel(api, tab, 'toggle'))) return;
       return launch(tab);
     });
     runtime.onMessage.addListener((message, sender, reply) => {
       if (
-        message !== 'truefav:side-panel:open-library' ||
-        sender.id !== runtime.id ||
-        sender.url !== runtime.getURL(panelPath) ||
-        // Chromeのパネルには送信元タブがなく、frameIdも付かない場合がある。
-        (sender.frameId !== 0 && (sender.tab || sender.frameId !== undefined)) ||
-        sender.tab?.incognito
+        message === 'truefav:page-panel:fallback' &&
+        sender.id === runtime.id &&
+        sender.frameId === 0 &&
+        sender.tab?.active &&
+        !sender.tab.incognito &&
+        /^https?:\/\//.test(sender.url ?? '')
       )
-        return false;
+        return replyToLaunch(sender.tab, reply);
+      if (message !== 'truefav:side-panel:open-library' || !panelSender(api, sender)) return false;
       return replyToLaunch(sender.tab, reply);
     });
   } else api.action.onClicked.addListener(launch);

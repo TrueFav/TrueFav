@@ -3,6 +3,7 @@ import { getCaptureActions, updateSettings } from '../lib/client';
 import { isManualOnlyUrl } from '../lib/domain-tags';
 import { webext } from '../lib/extension';
 import { uiText } from '../lib/i18n';
+import { hasPagePanel, pagePanelKey } from '../lib/page-panel';
 import type { SidePanelMode } from '../lib/side-panel';
 import { captureOrigins, socialInfo, type CaptureService, type SocialNetwork } from '../lib/social';
 import { enableInitialSites, listSocialSites, socialStartKey } from '../lib/social-sites';
@@ -10,7 +11,7 @@ import { userErrorMessage } from '../lib/user-error';
 import { toast } from './dialogs';
 import { button, el } from './elements';
 import { isDemo, library, web } from './library-state';
-import { actionKey, filterKey } from './side-panel-filters';
+import { filterKey } from './side-panel-filters';
 import './styles/social-start.css';
 
 // 新規インストール直後の一覧にだけ表示。空の一覧や連携数だけで初回と判断しない。
@@ -31,9 +32,7 @@ export async function showSocialStart(main: HTMLElement) {
   const panel = el('section', 'social-start');
   panel.setAttribute('aria-labelledby', 'social-start-title');
   panel.id = 'social-start';
-  const hasPanel =
-    typeof api.sidePanel?.open === 'function' &&
-    api.runtime.getManifest().side_panel?.default_path === 'side-panel.html';
+  const hasPanel = hasPagePanel(api);
   const title = el(
     'h2',
     '',
@@ -44,56 +43,76 @@ export async function showSocialStart(main: HTMLElement) {
   title.id = 'social-start-title';
   panel.append(title);
   const sites = el('div', 'social-start-sites');
-  const modes = new Map<SidePanelMode, HTMLInputElement>();
+  let sidebar: HTMLInputElement | undefined;
   let mode: SidePanelMode = 'social';
   if (hasPanel) {
-    const choices = el('div', 'social-start-options social-start-modes');
-    choices.setAttribute('role', 'radiogroup');
-    choices.setAttribute('aria-labelledby', title.id);
-    const option = (id: SidePanelMode, name: string, hint: string) => {
+    const radio = (group: HTMLElement, id: string, checked: boolean, name: string, hint?: string) => {
       const row = el('label');
       const input = el('input');
       input.type = 'radio';
-      input.name = 'first-use';
+      input.name = group.id;
       input.value = id;
-      input.checked = id === mode;
+      input.checked = checked;
+      const wording = el('span');
+      wording.append(el('strong', '', name));
+      if (hint) wording.append(el('small', '', hint));
+      row.append(input, wording);
+      group.append(row);
+      return input;
+    };
+    const choices = el('div', 'social-start-options social-start-modes');
+    choices.id = 'first-use';
+    choices.setAttribute('role', 'radiogroup');
+    choices.setAttribute('aria-labelledby', title.id);
+    const option = (id: SidePanelMode, name: string, hint: string) => {
+      const input = radio(choices, id, id === mode, name, hint);
       input.addEventListener('change', () => {
         if (!input.checked) return;
         mode = id;
         sites.hidden = id === 'bookmarks';
         notice.textContent = '';
       });
-      const wording = el('span');
-      wording.append(el('strong', '', name), el('small', '', hint));
-      row.append(input, wording);
-      modes.set(id, input);
-      choices.append(row);
     };
     option(
       'bookmarks',
       uiText('ブックマーク中心', 'Bookmarks first'),
       uiText(
-        'アイコンでブックマークのサイドパネルを開きます。Xを含むSNSの自動保存はオフです。',
-        'The icon opens bookmarks in the side panel. Automatic saving is off for all social sites, including X.',
+        'サイドバーにブックマークを表示します。Xを含むSNSの自動保存はオフです。',
+        'The sidebar shows bookmarks. Automatic saving is off for all social sites, including X.',
       ),
     );
     option(
       'social',
       uiText('SNS中心', 'Social posts first'),
       uiText(
-        'アイコンで一覧を開きます。サイドパネルにはSNSの投稿を表示します。',
-        'The icon opens your library. The side panel shows social posts.',
+        'サイドバーにSNSの投稿を表示します。自動保存するSNSを選べます。',
+        'The sidebar shows social posts. Choose which social sites to save from automatically.',
       ),
     );
     option(
       'all',
       uiText('両方使う', 'Use both'),
       uiText(
-        'アイコンでサイドパネルを開き、ブックマークとSNSの投稿をまとめて表示します。',
-        'The icon opens the side panel with bookmarks and social posts together.',
+        'サイドバーにブックマークとSNSの投稿をまとめて表示します。',
+        'The sidebar shows bookmarks and social posts together.',
       ),
     );
-    panel.append(choices);
+    // 表示する内容と、アイコンで開く画面は別々に選べる。
+    const toolbar = el('div', 'social-start-options');
+    toolbar.id = 'first-toolbar';
+    const heading = el(
+      'h3',
+      '',
+      uiText('ツールバーのアイコンで開く画面', 'What opens from the toolbar icon'),
+    );
+    heading.id = 'first-toolbar-title';
+    toolbar.setAttribute('role', 'radiogroup');
+    toolbar.setAttribute('aria-labelledby', heading.id);
+    toolbar.append(heading);
+    const inPage = (await api.storage.local.get(pagePanelKey))[pagePanelKey] !== false;
+    sidebar = radio(toolbar, 'sidebar', inPage, uiText('ページ内サイドバー', 'In-page sidebar'));
+    radio(toolbar, 'library', !inPage, uiText('TrueFavの一覧', 'TrueFav library'));
+    panel.append(choices, toolbar);
     sites.append(el('h3', '', uiText('よく使うSNSを選ぶ', 'Choose your social sites')));
   }
   const prompt = el(
@@ -160,8 +179,8 @@ export async function showSocialStart(main: HTMLElement) {
       '',
       hasPanel
         ? uiText(
-            '後から設定でサイドパネルとSNS連携を変更できます。',
-            'You can change the side panel and social sites later in Settings.',
+            'サイドバーやアイコンの動作、SNS連携は後から設定で変更できます。',
+            'You can change the sidebar, toolbar icon and social sites later in Settings.',
           )
         : uiText(
             '後から「SNS連携」でサイトや操作を変更できます。',
@@ -184,7 +203,8 @@ export async function showSocialStart(main: HTMLElement) {
   async function finish(save: boolean) {
     if (apply.disabled || !panel.isConnected) return;
     notice.textContent = '';
-    for (const input of [...picks.values(), ...modes.values()]) input.disabled = true;
+    const inputs = panel.querySelectorAll('input');
+    for (const input of inputs) input.disabled = true;
     apply.disabled = later.disabled = true;
     try {
       if (save) {
@@ -195,7 +215,7 @@ export async function showSocialStart(main: HTMLElement) {
         await enableInitialSites(selected);
         if ((mode === 'bookmarks' || picks.get('x')?.checked === false) && library.settings.captureEnabled)
           library.settings = await updateSettings({ captureEnabled: false });
-        if (hasPanel) await api.storage.local.set({ [filterKey]: { mode }, [actionKey]: mode !== 'social' });
+        if (sidebar) await api.storage.local.set({ [filterKey]: { mode }, [pagePanelKey]: sidebar.checked });
       }
       await api.storage.local.remove(socialStartKey);
       hide();
@@ -206,7 +226,7 @@ export async function showSocialStart(main: HTMLElement) {
         uiText('操作に失敗しました。もう一度お試しください。', 'Something went wrong. Please try again.'),
       );
     } finally {
-      for (const input of [...picks.values(), ...modes.values()]) input.disabled = false;
+      for (const input of inputs) input.disabled = false;
       apply.disabled = later.disabled = false;
     }
   }

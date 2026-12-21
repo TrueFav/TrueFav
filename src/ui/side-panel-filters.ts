@@ -3,8 +3,7 @@ import { type SidePanelSettings, normalizeSidePanelSettings, sidePanelCandidates
 import { socialName, socialNetworks } from '../lib/social';
 import { el } from './elements';
 
-export const filterKey = 'truefav:side-panel:filters';
-export const actionKey = 'truefav:side-panel:action';
+export { searchFilterKey as filterKey } from '../lib/quick-search';
 
 export const panelModes = () => ({
   bookmarks: uiText('ブックマーク', 'Bookmarks'),
@@ -17,7 +16,7 @@ export function networkName(id: string) {
 }
 
 export const filterError = () =>
-  uiText('サイドパネルの設定を保存できませんでした。', 'Couldn’t save side panel settings.');
+  uiText('サイドバーの設定を保存できませんでした。', 'Couldn’t save side panel settings.');
 
 export function createPanelFilters(change: (settings: SidePanelSettings) => void, inPanel = false) {
   const fields = el('div', 'panel-fields');

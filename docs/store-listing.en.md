@@ -25,7 +25,7 @@ Only X is on by default. TrueFav reads liked posts and asks before saving. “Ap
 If a like triggers a save warning, check your library or use Add URL.
 
 - Paste a URL or use a shortcut. Add tags, notes or a removable thumbnail.
-- Search saved links in Chrome’s side panel and save the current page with permission.
+- Resize the in-page sidebar or close it across tabs. Site icons need permission. Auto-open requires access to all sites.
 - TrueFav checks video pages for matching thumbnails. Right-click a YouTube channel to set the creator.
 - Linking cloud files leaves originals and permissions untouched. Drive uploads are optional.
 
@@ -57,9 +57,9 @@ Check storage, last sync and backup status in Backups & data.
 
 Local saves and searches send us no cards, notes or queries. Sync and AI default to off. Sync includes cards, articles, notes and attachments but no original files.
 
-Images and link checks contact sites even without sync. Previews contact image hosts and may send post IDs to public APIs before saving. Supported articles save up to 50,000 visible characters by default, including signed-in content. Disable in General.
+Images and link checks contact sites even without sync. Previews contact image hosts and may send post IDs to public APIs before saving. Supported articles save up to 50,000 visible characters by default, including signed-in content. Disable in Advanced.
 
-Allow phixiv once to prefer uncropped covers for past and future pixiv saves. With extra site permission, the extension queries phixiv directly by artwork ID for missing image paths as cards appear. This service sees your IP and image paths. Disable in General.
+Allow phixiv once to prefer uncropped covers for past and future pixiv saves. With extra site permission, the extension queries phixiv directly by artwork ID for missing image paths as cards appear. This service sees your IP and image paths. Disable in Advanced.
 
 ### AI access
 

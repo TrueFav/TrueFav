@@ -1,21 +1,19 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import {
-  dismissedKey,
-  noticeVersion,
-  previousNoticeVersion,
-  releaseNoticeState,
-} from '../src/lib/release-notice';
+import { noticeFor, releaseNoticeState } from '../src/lib/release-notice';
 
-test('0.19.9の既読状態を保持し、新しい更新案内を別に扱う', () => {
-  const flags = new Set(['truefav:notice:0.19.9']);
-  assert.equal(noticeVersion, '0.20.0');
-  assert.equal(dismissedKey, 'truefav:notice:0.20.0');
-  assert.ok(flags.has('truefav:notice:' + previousNoticeVersion));
+test('0.20.0を既読にしている場合、ページ内サイドバーのある版だけ新しい案内を表示する', () => {
+  const flags = new Set(['truefav:notice:0.20.0']);
+  const shared = noticeFor(false);
+  assert.equal(shared.version, '0.20.0');
+  assert.equal(releaseNoticeState(true, false, false, flags.has(shared.dismissedKey)), 'hidden');
+  const { version, dismissedKey } = noticeFor(true);
+  assert.equal(version, '0.20.1');
+  assert.equal(dismissedKey, 'truefav:notice:0.20.1');
   assert.equal(releaseNoticeState(true, false, false, flags.has(dismissedKey)), 'show');
   flags.add(dismissedKey);
   assert.equal(releaseNoticeState(true, false, false, flags.has(dismissedKey)), 'hidden');
-  assert.ok(flags.has('truefav:notice:0.19.9'));
+  assert.ok(flags.has(shared.dismissedKey));
 });
 
 test('更新後は設定を見直せる。新規利用と既読時には案内を重ねない', () => {

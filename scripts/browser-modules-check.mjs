@@ -113,6 +113,7 @@ try {
   // 機能を外しても他サイトと他の保存先の設定は残る。
   await page.locator('.settings-button').click();
   assert.equal(await page.locator('.layout-switch, .post-grid[data-layout]').count(), 0);
+  await modal.locator('#settings-tab-advanced').click();
   assert.equal(await modal.getByText('記事の保存時に本文も取得する').count(), 0);
   await modal.locator('#settings-tab-social').click();
   for (const name of ['pixiv', 'YouTube', 'Bluesky'])

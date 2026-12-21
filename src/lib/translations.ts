@@ -6,6 +6,8 @@ import { protectionTranslations } from './protection-translations';
 import { phixivTranslations } from './phixiv-translations';
 import { batchTagTranslations } from './batch-tag-translations';
 import { releaseTranslations } from './release-translations';
+import { sidebarSearchTranslations } from './sidebar-search-translations';
+import { quickSearchTranslations } from './quick-search-translations';
 import { sidePanelTranslations } from './side-panel-translations';
 import { socialStartTranslations } from './social-start-translations';
 import { socialDiagnosticsTranslations } from './social-diagnostics-translations';
@@ -21,6 +23,8 @@ export const translations: Readonly<Record<string, readonly [string, string, str
   ...offlineViewerTranslations,
   ...protectionTranslations,
   ...sidePanelTranslations,
+  ...sidebarSearchTranslations,
+  ...quickSearchTranslations,
   Web: ['웹 버전', '网页版', '網頁版'],
   'Chrome Store': ['Chrome 스토어 버전', 'Chrome 商店版', 'Chrome 商店版'],
   'Chrome Dev': ['Chrome 개발 버전', 'Chrome 开发版', 'Chrome 開發版'],
@@ -2029,10 +2033,10 @@ export const translations: Readonly<Record<string, readonly [string, string, str
     '仅在此设备启用。Chrome 可能会请求访问此网站的权限。',
     '僅在此裝置啟用。Chrome 可能會請求存取此網站的權限。',
   ],
-  'Updates pause when article capture is off in General.': [
-    '일반 설정에서 본문 저장을 끄면 업데이트가 중단됩니다.',
-    '在常规设置中关闭正文保存后，更新将暂停。',
-    '在常規設定中關閉正文儲存後，更新將暫停。',
+  'Updates pause when article capture is off in Advanced.': [
+    '고급 설정에서 본문 저장을 끄면 업데이트가 중단됩니다.',
+    '在高级设置中关闭正文保存后，更新将暂停。',
+    '在進階設定中關閉正文儲存後，更新將暫停。',
   ],
   'Remove searchable text (': ['검색용 본문 삭제 (', '删除可搜索的正文（', '刪除可搜尋的正文（'],
   ' characters)': ['자)', ' 个字符）', ' 個字元）'],
@@ -2128,10 +2132,10 @@ export const translations: Readonly<Record<string, readonly [string, string, str
     '保存当前帖子的正文、作者及图片网址。',
     '儲存目前貼文的正文、作者及圖片網址。',
   ],
-  'Save the title, creator and tags. You can use phixiv for covers in General settings.': [
-    '작품 제목, 작가, 태그를 저장합니다. 일반 설정에서 표지에 phixiv를 사용할 수 있습니다.',
-    '保存作品标题、作者和标签。可在常规设置中选择通过 phixiv 显示封面。',
-    '儲存作品標題、作者和標籤。可在常規設定中選擇透過 phixiv 顯示封面。',
+  'Save the title, creator and tags. You can use phixiv for covers in Advanced.': [
+    '작품 제목, 작가, 태그를 저장합니다. 고급 설정에서 표지에 phixiv를 사용할 수 있습니다.',
+    '保存作品标题、作者和标签。可在高级设置中选择通过 phixiv 显示封面。',
+    '儲存作品標題、作者和標籤。可在進階設定中選擇透過 phixiv 顯示封面。',
   ],
   'Set this channel as the video creator': [
     '이 채널을 동영상 게시자로 등록',
@@ -2675,6 +2679,12 @@ export const translations: Readonly<Record<string, readonly [string, string, str
     '選擇如何儲存和整理收藏。',
   ],
   General: ['일반', '常规', '常規'],
+  Advanced: ['고급 설정', '高级设置', '進階設定'],
+  'Toolbar behavior, automatic display, site icons and new tabs': [
+    '툴바 동작, 자동 표시, 사이트 아이콘 및 새 탭',
+    '工具栏操作、自动显示、网站图标和新标签页',
+    '工具列操作、自動顯示、網站圖示和新分頁',
+  ],
   Sharing: ['공유', '分享', '分享'],
   'Social sites': ['소셜 연동', '社交网站', '社交網站'],
   'Storage & sync': ['저장소 및 동기화', '存储与同步', '儲存與同步'],

@@ -1,19 +1,17 @@
 import { webext } from '../lib/extension';
 import { uiText } from '../lib/i18n';
-import {
-  dismissedKey,
-  noticeVersion,
-  previousNoticeVersion,
-  releaseNoticeState,
-  updatedKey,
-} from '../lib/release-notice';
+import { hasPagePanel } from '../lib/page-panel';
+import { noticeFor, releaseNoticeState, sharedNoticeVersion, updatedKey } from '../lib/release-notice';
 import { socialStartKey } from '../lib/social-sites';
-import { button, el, iconButton } from './elements';
+import { button, el, icon, iconButton } from './elements';
 import { isDemo, library, web } from './library-state';
 import './styles/release-notice.css';
 
-type Open = (tab: 'general' | 'data' | 'storage' | 'social') => void;
-const heading = (version = noticeVersion) => uiText('{0}の更新内容', 'What’s new in {0}', version);
+type Open = (tab: 'advanced' | 'data' | 'storage' | 'social') => void;
+const heading = (version: string) => uiText('{0}の更新内容', 'What’s new in {0}', version);
+function supportsSidebar() {
+  return !web && !isDemo && hasPagePanel(webext());
+}
 
 function dataButton(open: Open) {
   return button(
@@ -33,26 +31,76 @@ function socialButton(open: Open) {
   );
 }
 
-function releaseDetails(open: Open, dismiss?: () => void) {
+function sidebarDetails(open: Open) {
   const body = el('div', 'release-details');
   const actions = el('div', 'release-actions');
-  const go: Open = (tab) => {
-    open(tab);
-    dismiss?.();
-  };
-  const api = !web && !isDemo ? webext() : undefined;
-  if (api?.sidePanel?.open && api.runtime.getManifest().side_panel?.default_path === 'side-panel.html') {
+  const search = button(
+    uiText('クイック検索の設定', 'Quick search settings'),
+    'button secondary small release-search',
+    () => {
+      open('advanced');
+      const section = document.querySelector<HTMLDetailsElement>('.quick-search-settings');
+      if (section) {
+        section.open = true;
+        section.tabIndex = -1;
+        section.focus();
+      }
+    },
+    'search',
+  );
+  actions.append(advancedButton(open, 'sidebar'), search);
+  body.append(
+    el(
+      'p',
+      '',
+      uiText(
+        '通常のWebページでツールバーのTrueFavアイコンを押すと、初期設定では「ページ内サイドバー」が開きます。「詳細設定」→「サイドバー」で一覧を開くようにも変更できます。「サイトのアイコンを表示」を許可すると、Chrome内のアイコンでリンクを見分けられます。',
+        'On a web page, the TrueFav toolbar icon now opens the In-page sidebar by default. To open your library instead, go to Advanced → Sidebar. Enable “Show site icons” to use icons from Chrome with your permission.',
+      ),
+    ),
+    el(
+      'p',
+      '',
+      uiText(
+        '左端をドラッグして幅を調整できます。アイコンか「×」を押すと、すべてのタブでサイドバーが閉じます。タイマーで自動的に隠す場合は、そのタブだけが対象です。「全サイトでサイドバーを自動で開く」には、Chromeで全サイトへのアクセス許可が必要です。',
+        'Drag the left edge to resize the sidebar. The toolbar icon or × closes it in all tabs. The auto-hide timer affects only the current tab. “Open the sidebar automatically on all sites” requires access to all sites in Chrome.',
+      ),
+    ),
+    el(
+      'p',
+      '',
+      uiText(
+        '保存元サイトの記録、記事本文の取得・更新、pixivの表紙の設定も「詳細設定」に移りました。',
+        'Settings for recording source sites, saving and refreshing article text, and showing pixiv covers have also moved to Advanced.',
+      ),
+    ),
+    el(
+      'p',
+      '',
+      uiText(
+        'Alt+Shift+F またはアドレスバーの tf → Tab で保存したリンクを探せます。「詳細設定」→「クイック検索」で、Web検索と新しいタブの候補表示を個別にオンにできます。候補表示には TrueFav New Tab 1.1.0 以降が必要です。',
+        'Find saved links with Alt+Shift+F or type tf and press Tab in the address bar. In Advanced → Quick search, enable web search and new tab suggestions separately. Suggestions require TrueFav New Tab 1.1.0 or later.',
+      ),
+    ),
+    actions,
+  );
+  return body;
+}
+
+function sharedDetails(open: Open) {
+  const body = el('div', 'release-details');
+  const actions = el('div', 'release-actions');
+  if (supportsSidebar()) {
     body.append(
       el(
         'p',
         '',
         uiText(
-          'Chromeサイドパネルのタグアイコンでコンパクト表示に切り替えられます。リンクの固定、タグ編集、保存結果の確認もできます。',
-          'Use the tag icon in Chrome’s side panel for a compact view. Pin links, edit tags and check save results.',
+          'Chromeのサイドパネルに、リンクの固定、タグの編集、保存結果の確認を追加しました。',
+          'The Chrome side panel added support for pinning links, editing tags and checking save results.',
         ),
       ),
     );
-    actions.append(panelButton(go));
   }
   body.append(
     el(
@@ -80,8 +128,8 @@ function releaseDetails(open: Open, dismiss?: () => void) {
       ),
     ),
   );
-  actions.append(dataButton(go));
-  if (!web && !dismiss) {
+  actions.append(dataButton(open));
+  if (!web) {
     body.append(
       el(
         'p',
@@ -92,19 +140,25 @@ function releaseDetails(open: Open, dismiss?: () => void) {
         ),
       ),
     );
-    actions.append(socialButton(go));
+    actions.append(socialButton(open));
   }
   body.append(actions);
   return body;
 }
-function panelButton(go: Open) {
+function advancedButton(go: Open, target: 'sidebar' | 'phixiv') {
+  const sidebar = target === 'sidebar';
   return button(
-    uiText('サイドパネルの設定', 'Side panel settings'),
-    'button secondary small release-general',
+    sidebar
+      ? uiText('サイドバーの設定', 'Sidebar settings')
+      : uiText('pixivの表紙設定', 'pixiv cover settings'),
+    'button secondary small release-advanced',
     () => {
-      go('general');
-      const section = document.querySelector<HTMLElement>('.side-panel-preferences');
+      go('advanced');
+      // 履歴から開くと設定タブの中身が入れ替わる。項目へ移動するだけでスイッチは変更しない。
+      if (!sidebar) return document.getElementById('phixiv-covers')?.focus();
+      const section = document.querySelector<HTMLDetailsElement>('.side-panel-preferences');
       if (section) {
+        section.open = true;
         section.tabIndex = -1;
         section.focus();
       }
@@ -115,22 +169,20 @@ function panelButton(go: Open) {
 
 function panelDetails(open: Open) {
   const history = el('details', 'release-panel');
-  history.append(el('summary', '', heading(previousNoticeVersion)), panelHistory(open));
+  history.append(el('summary', '', heading('0.19.9')), panelHistory(open));
   return history;
 }
 function panelHistory(open: Open) {
   const body = el('div', 'release-details');
   const actions = el('div', 'release-actions');
-  const go = open;
-  const api = !web && !isDemo ? webext() : undefined;
-  if (api?.sidePanel?.open && api.runtime.getManifest().side_panel?.default_path === 'side-panel.html') {
+  if (supportsSidebar()) {
     body.append(
       el(
         'p',
         '',
         uiText(
-          '基本設定からChromeのサイドパネルを開くと、ページを見ながら保存済みのリンクを検索できます。',
-          'Search your saved links in Chrome’s side panel without leaving the current page. Open it from General settings.',
+          'ページを見ながら保存済みのリンクを検索できるChromeのサイドパネルを追加しました。0.20.1からはページ内サイドバーを使います。',
+          'The Chrome side panel let you search saved links while browsing. In 0.20.1, use the in-page sidebar instead.',
         ),
       ),
     );
@@ -144,7 +196,7 @@ function panelHistory(open: Open) {
         ),
       ),
     );
-    actions.append(panelButton(go));
+    actions.append(advancedButton(open, 'sidebar'));
   }
   body.append(
     el(
@@ -179,7 +231,7 @@ function panelHistory(open: Open) {
       ),
     ),
   );
-  actions.append(dataButton(go));
+  actions.append(dataButton(open));
   if (!web) {
     body.append(
       el(
@@ -191,13 +243,13 @@ function panelHistory(open: Open) {
         ),
       ),
     );
-    actions.append(socialButton(go));
+    actions.append(socialButton(open));
   }
   body.append(actions);
   return body;
 }
 
-// 以前の案内は設定からだけ見直せるようにする。
+// 過去の版は更新履歴で必要な項目だけを開く。
 function previousDetails(open: Open) {
   const body = el('details', 'release-previous');
   const actions = el('div', 'release-actions');
@@ -227,8 +279,8 @@ function previousDetails(open: Open) {
       'p',
       '',
       uiText(
-        '基本設定で外部サービスのphixivを選ぶと、対応するpixiv作品の表紙を切り抜かずに表示できます。',
-        'In General settings, you can use the external service phixiv to show uncropped covers for supported pixiv works.',
+        '「詳細設定」で外部サービスのphixivを選ぶと、対応するpixiv作品の表紙を切り抜かずに表示できます。',
+        'In Advanced, you can use the external service phixiv to show uncropped covers for supported pixiv works.',
       ),
     ),
     el(
@@ -250,7 +302,7 @@ function previousDetails(open: Open) {
       ),
     ),
   );
-  actions.append(dataButton(open));
+  actions.append(dataButton(open), advancedButton(open, 'phixiv'));
   if (!web) {
     body.append(
       el(
@@ -434,11 +486,16 @@ function earlierDetails(open: Open) {
   return body;
 }
 
-export function releaseHistory(open: Open) {
-  const history = el('details', 'release-history');
+function releaseContents(open: Open) {
+  const history = el('article', 'release-history');
+  const sidebar = supportsSidebar();
+  history.append(el('h2', '', heading(noticeFor(sidebar).version)));
+  if (sidebar) {
+    const shared = el('details', 'release-shared');
+    shared.append(el('summary', '', heading(sharedNoticeVersion)), sharedDetails(open));
+    history.append(sidebarDetails(open), previousLabel(), shared);
+  } else history.append(sharedDetails(open), previousLabel());
   history.append(
-    el('summary', '', heading()),
-    releaseDetails(open),
     panelDetails(open),
     previousDetails(open),
     importDetails(open),
@@ -448,15 +505,112 @@ export function releaseHistory(open: Open) {
   return history;
 }
 
+const pageTitle = () => uiText('更新履歴', 'Update history');
+const previousLabel = () => el('h3', '', uiText('過去の更新', 'Previous updates'));
+let hideNotice: (() => void) | undefined;
+function markViewed() {
+  hideNotice?.();
+  try {
+    localStorage.setItem(noticeFor(supportsSidebar()).dismissedKey, '1');
+  } catch {
+    // 容量不足でも開いている一覧の案内は閉じられる。
+  }
+}
+
+export function releaseHistory(open: Open) {
+  const go = button(
+    pageTitle(),
+    'button secondary small release-open',
+    () => showReleasePage(open),
+    'sparkle',
+  );
+  go.append(icon('arrow'));
+  return go;
+}
+
+// 一覧や設定を作り直さず、検索条件とスクロール位置を保ったまま全画面の履歴に移動する。
+let leavePage: (() => void) | undefined;
+export function isReleasePageOpen() {
+  return !!leavePage;
+}
+function showReleasePage(open: Open) {
+  if (leavePage) return;
+  const previousTitle = document.title;
+  const page = el('dialog', 'release-page');
+  page.id = 'updates';
+  const title = el('h1', '', pageTitle());
+  title.id = 'updates-heading';
+  page.setAttribute('aria-labelledby', title.id);
+  function leave() {
+    if (leavePage !== leave) return;
+    leavePage = undefined;
+    page.close();
+    page.remove();
+    document.title = previousTitle;
+  }
+  function back() {
+    leave();
+    if (location.hash !== '#updates') return;
+    // 直接開いた場合や再読み込み後は、直前の別サイトに移動しない。
+    if (history.state?.truefavUpdates === performance.timeOrigin) history.back();
+    else history.replaceState(null, '', location.pathname + location.search);
+  }
+  const header = el('div', 'release-header');
+  const bar = el('div', 'release-bar');
+  const link = button(uiText('戻る', 'Back'), 'release-back', back, 'arrow');
+  link.autofocus = true;
+  bar.append(link, el('span', 'release-brand', 'TrueFav'));
+  header.append(bar);
+  const content = el('div', 'release-body');
+  content.append(
+    title,
+    releaseContents((tab) => {
+      back();
+      open(tab);
+    }),
+  );
+  page.append(header, content);
+  page.addEventListener('cancel', (event) => {
+    event.preventDefault();
+    back();
+  });
+  if (location.hash !== '#updates')
+    history.pushState({ truefavUpdates: performance.timeOrigin }, '', '#updates');
+  document.body.append(page);
+  page.showModal();
+  leavePage = leave;
+  document.title = pageTitle() + ' · TrueFav';
+  markViewed();
+}
+
+function watchReleasePage(open: Open) {
+  function route() {
+    if (location.hash !== '#updates') {
+      leavePage?.();
+      return;
+    }
+    if (leavePage) return;
+    // 戻る・進むを使っても、入力中のダイアログを破棄しない。
+    const settings = document.querySelector<HTMLButtonElement>('.settings-dialog[open] .release-open');
+    if (settings) settings.click();
+    else if (!document.querySelector('dialog[open]')) showReleasePage(open);
+  }
+  window.addEventListener('hashchange', route);
+  route();
+}
+
 export async function showReleaseNotice(main: HTMLElement, open: Open) {
   if (isDemo || library.loadFailed || window !== window.top) return;
+  watchReleasePage(open);
   const sharedOrSetup = !!location.hash;
+  const sidebar = supportsSidebar();
+  const { version, dismissedKey } = noticeFor(sidebar);
   // Web版にはインストール通知がないので、導入前からカードがある端末だけに案内する。
   // クラウドには記録しない。Web版と拡張版のどちらで閉じたかは独立に扱う。
   const flags = web ? {} : await webext().storage.local.get([updatedKey, socialStartKey]);
   const state = releaseNoticeState(
     library.posts.length + library.trash.length > 0,
-    flags[updatedKey] === noticeVersion,
+    flags[updatedKey] === version,
     flags[socialStartKey] === true,
     localStorage.getItem(dismissedKey) === '1',
   );
@@ -467,30 +621,30 @@ export async function showReleaseNotice(main: HTMLElement, open: Open) {
   }
   // 共有メニューから初めて保存する人を次回から旧版ユーザーと誤認しない。
   // 更新後の共有・設定中はお知らせを次回の通常起動まで待つ。
-  if (sharedOrSetup) return;
+  if (sharedOrSetup || location.hash || localStorage.getItem(dismissedKey) === '1') return;
   const panel = el('section', 'release-notice');
   panel.id = 'release-notice';
-  const title = el('h2', '', heading());
+  const title = button(
+    uiText('{0}の更新内容を見る', 'See what’s new in {0}', version),
+    'release-open',
+    () => showReleasePage(open),
+    'sparkle',
+  );
+  title.append(icon('arrow'));
   title.id = 'release-title';
   panel.setAttribute('aria-labelledby', title.id);
   function hide() {
     window.removeEventListener('storage', changed);
     panel.remove();
+    if (hideNotice === hide) hideNotice = undefined;
   }
   function changed(e: StorageEvent) {
     if (e.key === dismissedKey && e.newValue === '1') hide();
   }
-  function dismiss() {
-    hide();
-    try {
-      localStorage.setItem(dismissedKey, '1');
-    } catch {
-      // 容量不足でも、開いている一覧では閉じられる。
-    }
-  }
-  const close = iconButton(uiText('閉じる', 'Close'), 'close', dismiss);
+  hideNotice = hide;
+  const close = iconButton(uiText('閉じる', 'Close'), 'close', markViewed);
   close.classList.add('release-close');
-  panel.append(title, close, releaseDetails(open, dismiss));
+  panel.append(title, close);
   main.querySelector('.topbar')?.after(panel);
   window.addEventListener('storage', changed);
 }

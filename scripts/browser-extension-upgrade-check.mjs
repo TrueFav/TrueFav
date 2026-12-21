@@ -17,9 +17,12 @@ const readJSON = async (path) => JSON.parse(await readFile(path, 'utf8'));
 const key = keyFile && (await readJSON(keyFile)).key;
 const before = await readJSON(join(oldDir, 'manifest.json'));
 const after = await readJSON(join(newDir, 'manifest.json'));
-const versions = ['0.19.2', '0.19.4', '0.19.5', '0.19.6', '0.19.7', '0.19.8', '0.19.9', '0.20.0'];
-const hasPanel = ['0.19.9', '0.20.0'].includes(after.version);
-const addPanel = hasPanel && before.version !== '0.19.9';
+const versions = ['0.19.2', '0.19.4', '0.19.5', '0.19.6', '0.19.7', '0.19.8', '0.19.9', '0.20.0', '0.20.1'];
+const atLeast = (manifest, version) => versions.indexOf(manifest.version) >= versions.indexOf(version);
+const hasPanel = atLeast(after, '0.19.9');
+const hasPagePanel = atLeast(after, '0.20.1');
+const hadStandardPanel = atLeast(before, '0.19.9');
+const usesStandardPanel = hasPanel && !hasPagePanel;
 assert.ok(
   versions.includes(before.version) && versions.indexOf(before.version) < versions.indexOf(after.version),
 );
@@ -30,14 +33,20 @@ for (const manifest of [before, after]) {
   const actual = hash.slice(0, 32).replace(/./g, (hex) => String.fromCharCode(97 + parseInt(hex, 16)));
   assert.equal(actual, id);
 }
-// 0.19.9で追加する権限はsidePanelだけ。サイトへのアクセス範囲は変わらない。
-if (hasPanel) {
-  assert.equal(before.permissions.includes('sidePanel'), !addPanel);
-  assert.deepEqual(after.side_panel, { default_path: 'side-panel.html' });
+// 標準パネルの権限は0.19.9・0.20.0のみ。更新だけでアイコンの権限は付かない。
+assert.equal(before.permissions.includes('sidePanel'), hadStandardPanel);
+if (usesStandardPanel) assert.deepEqual(after.side_panel, { default_path: 'side-panel.html' });
+if (hasPagePanel) {
+  assert.equal(after.side_panel, undefined);
+  assert.deepEqual(after.optional_permissions, ['favicon', 'search', 'tabs']);
+} else {
+  assert.deepEqual(after.optional_permissions, before.optional_permissions);
 }
-const expectedGrants = [...before.permissions, ...(addPanel ? ['sidePanel'] : [])].sort();
+const expectedGrants = before.permissions.filter((key) => key !== 'sidePanel');
+if (usesStandardPanel) expectedGrants.push('sidePanel');
+expectedGrants.sort();
 assert.deepEqual([...after.permissions].sort(), expectedGrants);
-for (const field of ['host_permissions', 'optional_permissions', 'optional_host_permissions'])
+for (const field of ['host_permissions', 'optional_host_permissions'])
   assert.deepEqual(after[field], before[field], field);
 
 const root = await mkdtemp(join(tmpdir(), 'truefav-extension-upgrade-'));
@@ -131,12 +140,36 @@ async function verifyCard(card) {
   return savedAt;
 }
 
+async function openUpdates(page, source) {
+  await source.locator('button.release-open').click();
+  const updates = page.locator('dialog.release-page#updates');
+  await updates.waitFor();
+  await page.waitForURL((url) => url.hash === '#updates');
+  assert.ok((await updates.locator('.release-history > h2').textContent()).includes(after.version));
+  await updates.locator('.release-history > .release-details').waitFor();
+  return updates;
+}
+
 async function checkSocial(page, setup = false) {
   await page.getByRole('button', { name: '設定とデータ管理', exact: true }).click();
   if (!setup && after.version !== '0.19.4') {
-    await page.locator('.release-history > summary').click();
-    const tab = ['0.19.7', '0.19.8', '0.19.9', '0.20.0'].includes(after.version) ? 'data' : 'storage';
-    await page.locator('.release-history > .release-details .release-' + tab).click();
+    const tab = atLeast(after, '0.19.7') ? 'data' : 'storage';
+    if (hasPagePanel) {
+      // 既読後も基本設定から履歴を開き、旧版の案内からデータ管理へ移れる。
+      const settings = page.locator('#settings-panel');
+      const updates = await openUpdates(page, settings);
+      await page.keyboard.press('Escape');
+      await updates.waitFor({ state: 'hidden' });
+      await page.waitForURL((url) => url.hash !== '#updates');
+      await page.locator('#settings-tab-general[aria-selected=true]').waitFor();
+      await openUpdates(page, settings);
+      await updates.locator('.release-shared > summary').click();
+      await updates.locator('.release-shared > .release-details .release-data').click();
+      await updates.waitFor({ state: 'hidden' });
+    } else {
+      await page.locator('.release-history > summary').click();
+      await page.locator('.release-history > .release-details .release-' + tab).click();
+    }
     await page.locator('#settings-tab-' + tab + '[aria-selected=true]').waitFor();
     if (hasPanel) assert.match(await page.locator('.upload-area input').getAttribute('accept'), /\.csv/);
   }
@@ -192,6 +225,15 @@ try {
     await dialog.waitFor({ state: 'hidden' });
     const savedAt = await verifyCard(card);
     await checkSocial(page, true);
+    if (hasPagePanel && hadStandardPanel) {
+      // 旧版の標準パネルやコンパクト表示の設定が残っていても、新しい表示を選べる。
+      await page.evaluate(() =>
+        chrome.storage.local.set({
+          'truefav:side-panel:action': true,
+          'truefav:side-panel:compact': true,
+        }),
+      );
+    }
     assert.notEqual(
       await page.evaluate(async (key) => (await chrome.storage.local.get(key))[key], firstRun),
       true,
@@ -227,11 +269,37 @@ try {
     }, after.version);
     const notice = page.locator('#release-notice');
     if (after.version !== '0.19.4') {
-      const tab = hasPanel ? 'general' : after.version === '0.19.5' ? 'social' : 'data';
-      await notice.locator('.release-' + tab).waitFor();
-      assert.ok((await notice.locator('h2').textContent()).includes(after.version));
+      const tab = hasPagePanel
+        ? 'advanced'
+        : hasPanel
+          ? 'general'
+          : after.version === '0.19.5'
+            ? 'social'
+            : 'data';
+      let details = notice;
+      if (hasPagePanel) {
+        await notice.locator('button.release-close').waitFor();
+        assert.equal(await notice.locator('button').count(), 2);
+        assert.ok((await notice.locator('button.release-open').textContent()).includes(after.version));
+        assert.equal(await notice.locator('.release-details').count(), 0);
+        const updates = await openUpdates(page, notice);
+        await notice.waitFor({ state: 'hidden' });
+        assert.equal(
+          await page.evaluate((v) => localStorage.getItem('truefav:notice:' + v), after.version),
+          '1',
+        );
+        details = updates.locator('.release-history > .release-details');
+      } else {
+        assert.ok((await notice.locator('h2').textContent()).includes(after.version));
+      }
+      await details.locator('.release-' + tab).waitFor();
       if (tab === 'data' && after.version !== '0.19.8') assert.match(await notice.textContent(), /HTML/);
-      if (hasPanel) {
+      if (hasPagePanel) {
+        assert.match(
+          await details.textContent(),
+          /ページ内サイドバー.*詳細設定.*左端をドラッグ.*全サイトでサイドバーを自動で開く.*アクセス許可/s,
+        );
+      } else if (hasPanel) {
         assert.match(
           await notice.textContent(),
           after.version === '0.20.0'
@@ -247,13 +315,28 @@ try {
         await notice.locator('.release-social').waitFor();
       } else await notice.locator('.release-storage').waitFor();
       if (hasPanel || before.version !== '0.19.4') {
-        await notice.locator('.release-' + tab).click();
+        await details.locator('.release-' + tab).click();
+        if (hasPagePanel) {
+          await page.locator('dialog.release-page#updates').waitFor({ state: 'hidden' });
+          await page.waitForURL((url) => url.hash !== '#updates');
+        }
         await page.locator('#settings-tab-' + tab + '[aria-selected=true]').waitFor();
         if (hasPanel) {
           const prefs = page.locator('.side-panel-preferences');
           await prefs.locator('select[name=mode]:enabled').waitFor();
           assert.equal(await prefs.locator('select[name=mode]').inputValue(), 'bookmarks');
-          assert.equal(await prefs.locator('input[type=checkbox]').first().isChecked(), false);
+          if (hasPagePanel) {
+            assert.equal(await prefs.evaluate((el) => el.open && document.activeElement === el), true);
+            await page.locator('#phixiv-covers').waitFor();
+            assert.ok(await prefs.locator('.panel-placement input[value=page]').isChecked());
+            assert.equal(await prefs.locator('.panel-placement input[value=library]').isChecked(), false);
+            assert.equal(await prefs.locator('.panel-placement input[value=standard]').count(), 0);
+            assert.equal(await prefs.locator('input[name="truefav:side-panel:favicon"]').isChecked(), false);
+            assert.equal(await prefs.locator('input[name="truefav:side-panel:action"]').count(), 0);
+            assert.equal(await prefs.locator('input[name="truefav:side-panel:compact"]').count(), 0);
+          } else {
+            assert.equal(await prefs.locator('input[name="truefav:side-panel:action"]').isChecked(), false);
+          }
         }
         await page.getByRole('dialog').getByRole('button', { name: '閉じる', exact: true }).last().click();
       } else await notice.locator('.release-close').click();

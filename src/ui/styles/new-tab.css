@@ -126,6 +126,14 @@ a:hover,
   border-color: #c38467;
   background: white;
 }
+.quick-menu {
+  margin: -24px 0 26px;
+  padding: 8px;
+  border-radius: 16px;
+  border: 1px solid #e6d8c9;
+  background: #fffdfa;
+  box-shadow: 0 8px 30px #693d180a;
+}
 .search:hover {
   background: #7e371f;
 }

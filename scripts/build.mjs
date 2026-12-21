@@ -77,6 +77,22 @@ await build({
   outfile: 'dist/side-panel.js',
 });
 
+await build({
+  entryPoints: ['src/ui/quick-search.ts'],
+  bundle: true,
+  format: 'iife',
+  target: 'chrome116',
+  outfile: 'dist/quick-search.js',
+});
+
+await build({
+  entryPoints: ['src/content/page-rail.ts'],
+  bundle: true,
+  format: 'iife',
+  target: 'chrome116',
+  outfile: 'dist/page-rail.js',
+});
+
 // remoteStorage が内部に含む webfinger.js と npm が別に入れた版は異なる場合がある。
 // 利用条件の表示には、実際に同梱される版を使う。
 const remoteDir = 'node_modules/remotestoragejs/release';

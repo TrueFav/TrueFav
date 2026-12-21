@@ -111,6 +111,7 @@ test('ゴミ箱、削除済み、内部キー、認証情報付き・不正なUR
   for (const mode of ['bookmarks', 'all'] as const)
     assert.deepEqual(sidePanelCandidates(list, { mode }, { pinned: ['非表示'] }), {
       items: [cloud],
+      first: cloud,
       total: 1,
       tags: ['クラウド'],
       pinned: [],
@@ -132,6 +133,31 @@ test('保存日時の降順で最新50件。古いカードも検索でき、元
   assert.deepEqual(sidePanelCandidates(pages, settings, { query: 'ページ０', limit: 1 }).items, [pages[0]]);
   assert.deepEqual(sidePanelCandidates(pages, settings, { limit: 0 }).items, []);
   assert.equal(sidePanelCandidates(pages, settings, { limit: 1 }).total, 60);
+});
+
+test('開いているタブは件数と表示枠から先に除き、未選択の Enter には元の先頭を使う', () => {
+  const pages = Array.from({ length: 60 }, (_, i) => ({
+    ...link(String(i)),
+    savedAt: new Date(Date.parse(date) + i * 1000).toISOString(),
+  }));
+  const excludeUrls = new Set([pages[0].url, pages[59].url, pages[8].url]);
+  const settings = normalizeSidePanelSettings();
+  const result = sidePanelCandidates(pages, settings, { query: 'ページ', excludeUrls });
+  assert.equal(result.total, 57);
+  assert.equal(result.first, pages[59]);
+  assert.deepEqual(result.items, pages.slice(9, 59).reverse());
+  const pinned = sidePanelCandidates(pages, settings, {
+    links: ['0', '5', '8'],
+    limit: 2,
+    excludeUrls,
+  });
+  assert.equal(pinned.total, 57);
+  assert.equal(pinned.first, pages[0]);
+  assert.deepEqual(pinned.items, [pages[5], pages[58]]);
+  const only = sidePanelCandidates(pages, settings, { query: 'ページ59', excludeUrls });
+  assert.equal(only.total, 0);
+  assert.equal(only.first, pages[59]);
+  assert.deepEqual(only.items, []);
 });
 
 test('マイタグとピン留めが検索語や選択中のSNSで消えず、保存元サイトはマイタグから除く', () => {

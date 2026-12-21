@@ -1,0 +1,109 @@
+.quick-options {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.quick-options button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  min-width: 0;
+  width: 100%;
+  cursor: pointer;
+  font: inherit;
+  background: none;
+  border: 1px solid transparent;
+  color: inherit;
+  padding: 10px 14px;
+  border-radius: 10px;
+}
+.quick-options button:not(:disabled):hover {
+  background: #f8efe7;
+}
+.quick-options .quick-result[aria-selected='true'] {
+  border-color: #c78362;
+  background: #faeadc;
+}
+.quick-options button:disabled {
+  cursor: default;
+  color: #9e412e;
+}
+.quick-options strong,
+.quick-options small {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.quick-options strong {
+  font-weight: 550;
+  font-size: 15px;
+}
+.quick-options small {
+  max-width: 37%;
+  font-size: 13px;
+  color: #835e48;
+  flex-shrink: 0;
+}
+.quick-options small,
+.quick-options kbd {
+  margin-left: auto;
+}
+.quick-options .icon {
+  color: #ae593a;
+}
+.quick-options .quick-primary {
+  color: #823718;
+  background: #fff3e7;
+  margin-bottom: 3px;
+}
+.quick-options .quick-primary[aria-selected='false'] {
+  background: transparent;
+  color: #775d4a;
+}
+.quick-options .quick-primary[aria-selected='false'] kbd {
+  visibility: hidden;
+}
+.quick-options kbd {
+  font: 500 12px system-ui;
+  letter-spacing: 0.2px;
+}
+.quick-options .quick-tab span {
+  color: #3c684e;
+  background: #edf4e9;
+  padding: 3px 7px;
+  border-radius: 6px;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 600;
+}
+.quick-options .quick-tab .icon {
+  color: #4b765c;
+}
+@media (max-width: 480px) {
+  .quick-options .quick-tab {
+    display: grid;
+    grid-template-columns: 18px minmax(0, 1fr) auto;
+    gap: 2px 8px;
+  }
+  .quick-options .quick-tab small {
+    grid-column: 2;
+    max-width: 100%;
+    margin: 0;
+  }
+  .quick-options .quick-tab span {
+    grid-column: 3;
+    grid-row: 1/3;
+  }
+  .quick-options .quick-tab .icon {
+    grid-row: 1/3;
+  }
+}
+.quick-error {
+  color: #a23119;
+  font-size: 14px;
+}
+.quick-error:not(:empty) {
+  padding: 10px;
+}

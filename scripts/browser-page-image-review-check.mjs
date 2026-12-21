@@ -38,6 +38,8 @@ try {
   await writeFile(
     background,
     `
+    const toolbar = chrome.action.onClicked.addListener.bind(chrome.action.onClicked);
+    chrome.action.onClicked.addListener = fn => { globalThis.simulateToolbar = fn; toolbar(fn); };
     const menuEvent = chrome.contextMenus.onClicked;
     const listen = menuEvent.addListener.bind(menuEvent);
     menuEvent.addListener = fn => { globalThis.simulateMenu = fn; listen(fn); };
@@ -216,14 +218,19 @@ try {
   assert.equal(await fileCard.locator('.article-indexed').count(), 0);
   assert.equal(await cards.count(), 4);
   assert.deepEqual(visits, [first, first, second, plain, plain, plain, first, cloud]);
-  // サイドパネルだけが依頼でき、別タブ・遷移前のURLは使えない。
-  // Chrome本体のパネルを操作せず、同じ拡張ページを背面のタブで開いて検査する。
-  if (manifest.side_panel) {
-    const panel = await context.newPage();
-    await panel.goto(new URL('/side-panel.html', worker.url()).href);
-    await panel.locator('a.panel-item').first().waitFor();
+  // 元のページに注入したサイドバーに限定し、別タブ・遷移前のURLは受け付けない。
+  if (manifest.web_accessible_resources?.some((r) => r.resources.includes('page-panel.html'))) {
     await source.goto(plain);
     await source.bringToFront();
+    const embedded = source.waitForEvent('framenavigated', {
+      predicate: (f) => f.url().endsWith('/page-panel.html'),
+    });
+    await worker.evaluate(async () => {
+      const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+      await self.simulateToolbar(tab);
+    });
+    const panel = await embedded;
+    await panel.locator('a.panel-item').first().waitFor();
     const attempt = (url) =>
       chrome.tabs.query({ active: true, currentWindow: true }).then(([tab]) =>
         chrome.runtime

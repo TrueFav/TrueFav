@@ -149,16 +149,22 @@ async function check(width) {
     await display('on', [proxyImage, source, embed]);
     await display('off', [source, embed]);
 
-    // 基本設定からも切り替え可能。カードのリンクと保存済みの画像候補を変更しない。
+    // 詳細設定からも切り替え可能。カードのリンクと保存済みの画像候補を変更しない。
     if (!(await page.locator('.settings-button').isVisible()))
       await page.locator('.breadcrumbs button').first().click();
     await page.locator('.settings-button').click();
     await page.locator('#settings-tab-general').click();
     const toggle = page.locator('#phixiv-covers');
+    assert.equal(await toggle.count(), 0);
+    await page.locator('#settings-tab-advanced').click();
+    assert.equal(await page.locator('.side-panel-preferences').count(), 0, 'Web版では拡張専用の設定を隠す');
     assert.equal(await toggle.isChecked(), false);
     assert.equal(calls.includes(proxyImage), false);
     await toggle.check();
     await page.waitForFunction((key) => localStorage.getItem(key) === 'on', setting);
+    await page.locator('#settings-tab-general').click();
+    await page.locator('#settings-tab-advanced').click();
+    assert.equal(await toggle.isChecked(), true, 'タブを往復しても表紙の設定を保持する');
     await toggle.uncheck();
     await page.waitForFunction((key) => localStorage.getItem(key) === 'off', setting);
     assert.deepEqual(await storedCard(page), saved);
@@ -275,7 +281,13 @@ async function checkLegacyCard(context, origin) {
 
     // ブラウザの許可が残っても、設定をオフにすると従来の画像だけを読む。
     await page.locator('.settings-button').click();
-    await page.locator('#settings-tab-general').click();
+    await page.locator('#settings-tab-advanced').click();
+    assert.equal(
+      await page.locator('#phixiv-covers').isVisible(),
+      true,
+      'サイドバー未展開でも表紙の設定は表示される',
+    );
+    assert.equal(await page.locator('#phixiv-covers').isChecked(), true);
     await page.locator('#phixiv-covers').uncheck();
     await page.waitForFunction((key) => localStorage.getItem(key) === 'off', setting);
     await page.getByRole('dialog').getByRole('button', { name: '閉じる', exact: true }).last().click();

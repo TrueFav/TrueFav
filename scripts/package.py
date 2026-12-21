@@ -68,7 +68,7 @@ REMOTE_SOURCE = {
 }
 # 手元の実サービス試験や過去の履歴を記した HANDOFF.md は配布しない。
 SOURCE_ROOT = {
-    'scripts/new-tab.json',
+    'scripts/new-tab.json', 'public/page-panel.js',
     *REMOTE_SOURCE,
     *READMES, 'CHANGELOG.md', 'MAINTENANCE.md', 'LICENSE.txt', 'ASSETS.md', '.nvmrc', '.gitignore',
     '.github/FUNDING.yml', '.github/workflows/pages.yml', 'web/pages/index.html', 'web/pages/style.css',
@@ -150,7 +150,9 @@ def build_files(folder):
             files.update(discovery)
     if folder == DIST:
         files.update({'setup.html', 'setup-en.html', 'setup.css',
-                      'side-panel.html', 'side-panel.js', 'side-panel.css'})
+                      'side-panel.js', 'side-panel.css',
+                      'page-panel.html', 'page-panel.js', 'page-rail.js',
+                      'quick-search.html', 'quick-search.js', 'quick-search.css'})
 
     for name in files:
         path = folder / name
@@ -191,7 +193,18 @@ def source_files():
         'src/lib/library-visit.ts', 'src/lib/saved-link.ts', 'src/lib/saved-link-index.ts',
         'src/lib/capture-recovery-url.ts', 'src/lib/capture-recovery.ts', 'src/ui/migration-notion.ts',
         'tests/saved-link.test.ts', 'tests/capture-recovery.test.ts',
-        'public/side-panel.html', 'src/ui/side-panel.ts', 'src/ui/side-panel-settings.ts',
+        'public/page-panel.html', 'public/page-panel.js', 'src/lib/page-panel.ts',
+        'src/lib/page-panel-auto.ts', 'src/content/page-rail.ts', 'src/lib/page-rail.ts',
+        'tests/page-panel.test.ts', 'scripts/browser-page-panel-check.mjs',
+        'src/lib/sidebar-access.ts', 'src/ui/sidebar-access.ts', 'src/ui/settings-advanced.ts',
+        'tests/sidebar-access.test.ts', 'scripts/browser-sidebar-access-check.mjs', 'scripts/open-truefav-sidebar.mjs',
+        'src/ui/side-panel.ts', 'src/ui/side-panel-settings.ts',
+        'public/quick-search.html', 'src/ui/quick-search.ts', 'src/ui/search-settings.ts',
+        'src/ui/side-search.ts', 'src/ui/search-box.ts', 'src/lib/search-command.ts',
+        'src/lib/open-tabs.ts', 'tests/open-tabs.test.ts', 'src/lib/quick-search.ts', 'src/lib/quick-search-results.ts', 'src/lib/search-window.ts',
+        'tests/quick-search.test.ts', 'scripts/browser-quick-search-check.mjs',
+        'src/lib/quick-search-translations.ts', 'src/lib/sidebar-search-translations.ts',
+        'src/ui/styles/quick-search.css', 'src/ui/styles/search-box.css',
         'src/ui/side-panel-filters.ts', 'src/lib/side-panel.ts', 'src/lib/side-panel-translations.ts',
         'src/ui/styles/side-panel.css', 'tests/side-panel.test.ts', 'scripts/browser-side-panel-check.mjs',
         'src/lib/edition.ts', 'src/ui/edition.ts', 'tests/edition.test.ts',

@@ -1,5 +1,5 @@
 {
-  "version": "1.0.0",
+  "version": "1.1.0",
   "name": "TrueFav New Tab",
   "descriptions": {
     "ja": "新しいタブからTrueFavの保存済みカードを検索し、固定したリンクを開けます。TrueFav本体のChrome拡張0.20.0以降が必要です。",

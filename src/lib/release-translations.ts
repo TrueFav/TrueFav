@@ -1,10 +1,27 @@
 export const releaseTranslations: Readonly<Record<string, readonly [string, string, string]>> = {
-  'Use the tag icon in Chrome’s side panel for a compact view. Pin links, edit tags and check save results.':
+  'On a web page, the TrueFav toolbar icon now opens the In-page sidebar by default. To open your library instead, go to Advanced → Sidebar. Enable “Show site icons” to use icons from Chrome with your permission.':
     [
-      'Chrome 측면 패널에서 태그 아이콘을 눌러 간단한 보기로 바꾸세요. 링크 고정, 태그 편집, 저장 결과 확인이 가능합니다.',
-      '点击 Chrome 侧边栏中的标签图标切换为紧凑视图。可以置顶链接、编辑标签并查看保存结果。',
-      '點選 Chrome 側邊面板的標籤圖示即可切換為精簡檢視。您可以釘選連結、編輯標籤並查看儲存結果。',
+      '기본적으로 웹페이지에서 도구 모음의 TrueFav 아이콘을 누르면 페이지 내 사이드바가 열립니다. 고급 설정 → 사이드바에서 라이브러리를 열도록 바꿀 수 있습니다. ‘사이트 아이콘 표시’를 켜고 권한을 허용하면 Chrome의 아이콘이 표시됩니다.',
+      '默认情况下，在网页上点击工具栏中的 TrueFav 图标会打开页内侧边栏。你可以在“高级设置 → 侧边栏”改为打开收藏库。开启“显示网站图标”并授权后，即可使用 Chrome 中的图标。',
+      '在網頁上按一下工具列的 TrueFav 圖示，預設會開啟頁面內側邊欄。你可以在「進階設定 → 側邊欄」改為開啟收藏庫。開啟「顯示網站圖示」並授權後，即可使用 Chrome 中的圖示。',
     ],
+  'Drag the left edge to resize the sidebar. The toolbar icon or × closes it in all tabs. The auto-hide timer affects only the current tab. “Open the sidebar automatically on all sites” requires access to all sites in Chrome.':
+    [
+      '왼쪽 가장자리를 드래그해 너비를 조절하세요. 도구 모음 아이콘이나 ×를 누르면 모든 탭에서 사이드바가 닫힙니다. 자동 숨김 타이머는 현재 탭에만 적용됩니다. ‘모든 사이트에서 사이드바 자동 열기’를 사용하려면 Chrome에서 모든 사이트에 대한 접근을 허용하세요.',
+      '拖动左边缘可调整宽度。点击工具栏图标或「×」会关闭所有标签页中的侧边栏。定时自动隐藏只影响当前标签页。启用“在所有网站上自动打开侧边栏”需要在 Chrome 中允许访问所有网站。',
+      '拖曳左側邊緣可調整寬度。按一下工具列圖示或「×」會關閉所有分頁中的側邊欄。定時自動隱藏只影響目前的分頁。啟用「在所有網站上自動開啟側邊欄」需要在 Chrome 中允許存取所有網站。',
+    ],
+  'Settings for recording source sites, saving and refreshing article text, and showing pixiv covers have also moved to Advanced.':
+    [
+      '출처 사이트 기록, 기사 본문 저장 및 업데이트, pixiv 표지 표시 설정도 고급 설정으로 옮겼습니다.',
+      '记录来源网站、保存和更新文章正文以及显示 pixiv 封面的设置也移到了“高级设置”。',
+      '記錄來源網站、儲存和更新文章內文以及顯示 pixiv 封面的選項也移到了「進階設定」。',
+    ],
+  'The Chrome side panel added support for pinning links, editing tags and checking save results.': [
+    'Chrome 측면 패널에 링크 고정, 태그 편집, 저장 결과 확인 기능이 추가되었습니다.',
+    'Chrome 侧边栏新增了置顶链接、编辑标签和查看保存结果的功能。',
+    'Chrome 側邊面板新增了釘選連結、編輯標籤和查看儲存結果的功能。',
+  ],
   'TrueFav checks for saved links, including shortened YouTube links. Use the tag icon in the library to put tags first.':
     [
       'TrueFav는 짧은 YouTube 링크도 이미 저장했는지 확인합니다. 라이브러리에서 태그 아이콘을 누르면 태그가 먼저 표시됩니다.',
@@ -17,19 +34,30 @@ export const releaseTranslations: Readonly<Record<string, readonly [string, stri
       '自动保存失败时，如果能识别帖子，可以从警告中确认链接后再保存。',
       '自動儲存失敗時，若能辨識貼文，可以從警告中確認連結後再儲存。',
     ],
-  'What’s new in {0}': ['{0}의 새로운 기능', '{0} 更新内容', '{0} 更新內容'],
-  'Search your saved links in Chrome’s side panel without leaving the current page. Open it from General settings.':
+  'Update history': ['업데이트 기록', '更新记录', '更新紀錄'],
+  'Previous updates': ['이전 업데이트', '以往更新', '歷次更新'],
+  'See what’s new in {0}': ['{0} 업데이트 내용 보기', '查看 {0} 更新内容', '查看 {0} 更新內容'],
+  'Quick search settings': ['빠른 검색 설정', '快速搜索设置', '快速搜尋設定'],
+  'Find saved links with Alt+Shift+F or type tf and press Tab in the address bar. In Advanced → Quick search, enable web search and new tab suggestions separately. Suggestions require TrueFav New Tab 1.1.0 or later.':
     [
-      '현재 페이지를 보면서 Chrome 측면 패널에서 저장한 링크를 검색할 수 있습니다. 일반 설정에서 패널을 여세요.',
-      '在 Chrome 侧边栏中，可以一边浏览当前页面，一边搜索已保存的链接。前往“常规”设置即可打开侧边栏。',
-      '在 Chrome 側邊面板中，可以一邊瀏覽目前的網頁，一邊搜尋已儲存的連結。前往「常規」設定即可開啟側邊面板。',
+      'Alt+Shift+F를 누르거나 주소창에서 tf 입력 후 Tab을 눌러 저장된 링크를 찾으세요. 고급 설정 → 빠른 검색에서 웹 검색과 새 탭 추천을 따로 켤 수 있습니다. 추천에는 TrueFav New Tab 1.1.0 이상이 필요합니다.',
+      '按 Alt+Shift+F，或在地址栏输入 tf 后按 Tab 查找已保存的链接。在「高级设置」→「快速搜索」中，可分别开启网页搜索和新标签页建议。建议功能需使用 TrueFav New Tab 1.1.0 或更高版本。',
+      '按 Alt+Shift+F，或在網址列輸入 tf 後按 Tab 尋找已儲存的連結。在「進階設定」→「快速搜尋」中，可分別開啟網頁搜尋和新分頁建議。建議功能需要 TrueFav New Tab 1.1.0 以上版本。',
+    ],
+  'What’s new in {0}': ['{0}의 새로운 기능', '{0} 更新内容', '{0} 更新內容'],
+  'The Chrome side panel let you search saved links while browsing. In 0.20.1, use the in-page sidebar instead.':
+    [
+      '웹페이지를 보면서 저장한 링크를 검색할 수 있는 Chrome 측면 패널이 추가되었습니다. 0.20.1부터는 페이지 내 사이드바를 사용하세요.',
+      '新增了 Chrome 侧边栏，可在浏览网页时搜索已保存的链接。从 0.20.1 起，请使用页内侧边栏。',
+      '新增了 Chrome 側邊面板，可在瀏覽網頁時搜尋已儲存的連結。自 0.20.1 起，請使用頁面內側邊欄。',
     ],
   'The panel shows bookmarks by default. Switch to social posts or both, and filter by your tags.': [
     '처음에는 북마크만 표시됩니다. SNS 게시물만 보거나 둘 다 볼 수 있으며 내 태그로 필터링할 수도 있습니다.',
     '侧边栏默认只显示书签。可以切换为只显示社交帖子或两者都显示，也可以按“我的标签”筛选。',
     '側邊面板預設只顯示書籤。可以切換為只顯示社群貼文或兩者都顯示，也可以依「我的標籤」篩選。',
   ],
-  'Side panel settings': ['측면 패널 설정', '侧边栏设置', '側邊面板設定'],
+  'Sidebar settings': ['사이드바 설정', '侧边栏设置', '側邊欄設定'],
+  'pixiv cover settings': ['pixiv 표지 설정', 'pixiv 封面设置', 'pixiv 封面設定'],
   'Import links from a CSV export by choosing collections from Raindrop.io or tags from Pocket.': [
     '미리 내보낸 CSV 파일에서 Raindrop.io는 컬렉션별로, Pocket은 태그별로 링크를 골라 가져올 수 있습니다.',
     '导入之前导出的 CSV 时，Raindrop.io 的链接可按收藏集选择，Pocket 的链接可按标签选择。',
@@ -78,11 +106,11 @@ export const releaseTranslations: Readonly<Record<string, readonly [string, stri
     '导入前可以查看数量和部分示例。导入 Markdown 时不包含图片和附件。',
     '匯入前可以查看數量和部分範例。匯入 Markdown 時不包含圖片和附件。',
   ],
-  'In General settings, you can use the external service phixiv to show uncropped covers for supported pixiv works.':
+  'In Advanced, you can use the external service phixiv to show uncropped covers for supported pixiv works.':
     [
-      '일반 설정에서 외부 서비스인 phixiv를 선택하면 지원되는 pixiv 작품의 표지 전체를 볼 수 있습니다.',
-      '在“常规”设置中选择外部服务 phixiv，即可显示支持此功能的 pixiv 作品的完整封面。',
-      '在「常規」設定中選擇外部服務 phixiv，即可顯示支援此功能的 pixiv 作品的完整封面。',
+      '고급 설정에서 외부 서비스인 phixiv를 선택하면 지원되는 pixiv 작품의 표지 전체를 볼 수 있습니다.',
+      '在“高级设置”中选择外部服务 phixiv，即可显示支持此功能的 pixiv 作品的完整封面。',
+      '在「進階設定」中選擇外部服務 phixiv，即可顯示支援此功能的 pixiv 作品的完整封面。',
     ],
   'New AI connections include phixiv viewing links for pixiv works by default. You can uncheck this option before connecting.':
     [

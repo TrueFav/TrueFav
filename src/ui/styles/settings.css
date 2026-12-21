@@ -1,24 +1,34 @@
 @import url('./storage-size.css');
 
-/* 長いタブ名も画面内に収め、選択中の場所を下線と太字で示す。 */
+/* キーボードでも同じ列をたどれるよう、6項目を画面幅によらず2段で並べる。 */
 .settings-dialog .settings-tabs {
-  justify-content: space-between;
-  gap: 12px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
   overflow: visible;
+  padding-block: 10px;
   margin-bottom: 16px;
 }
 .settings-dialog .settings-tab {
   min-width: 0;
   min-height: 44px;
   justify-content: center;
+  padding: 6px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  font-size: 13px;
   white-space: normal;
   text-wrap: balance;
   overflow-wrap: anywhere;
   line-height: 1.4;
   color: #76634f;
 }
+.settings-dialog .settings-tab:hover {
+  background: #fbf5ee;
+}
 .settings-dialog .settings-tab.active {
-  border-color: #aa6041;
+  background: #fff1e6;
+  border-color: #dfae91;
   color: #8a482b;
   font-weight: 600;
 }
@@ -177,19 +187,16 @@
   font-weight: 400;
 }
 
-/* 1段目に基本・保存・同期、2段目にAIとバックアップを並べる。 */
 @media (max-width: 650px) {
   .settings-dialog .settings-tabs {
-    display: grid;
-    grid-template-columns: minmax(0, 1.08fr) minmax(0, 1.12fr) minmax(0, 1.1fr);
-    gap: 0 6px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.25fr);
+    gap: 2px;
+    padding-block: 6px;
+    margin-bottom: 12px;
   }
   .settings-dialog .settings-tab {
     padding: 6px 0;
     font-size: 12px;
-  }
-  .settings-dialog .settings-tab:last-child {
-    grid-column: span 2;
   }
   .settings-dialog .settings-tab .icon {
     display: none;

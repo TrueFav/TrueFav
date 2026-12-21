@@ -5,6 +5,9 @@
   "appDescription": {
     "message": "忘了在哪儿看过？记得几个字就能找回来。随手保存帖子和文章，一次搜索帖子内容、已提取的文章正文和自己的笔记。"
   },
+  "quickSearch": {
+    "message": "打开 TrueFav 快速搜索"
+  },
   "savePage": {
     "message": "将此页保存到 TrueFav"
   },

@@ -77,8 +77,9 @@ export function createPanelCapture(
   }
   // activeTab等でURLが読める間だけ照合する。閲覧履歴を保存せず、タブ切替前の結果も使わない。
   async function activeTab() {
-    const [tab] = await api.tabs.query({ active: true, currentWindow: true });
-    return tab?.id != null && !tab.incognito && safeUrl(tab.url) ? tab : undefined;
+    // 保存対象はサイドバー自身の親タブだけ。
+    const tab = await api.tabs.getCurrent();
+    return tab?.id != null && tab.active && !tab.incognito && safeUrl(tab.url) ? tab : undefined;
   }
   async function syncCurrent() {
     const generation = ++check;

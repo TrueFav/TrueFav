@@ -1,3 +1,4 @@
+import { bindSearch } from './search-box';
 import { storeId } from '../lib/launcher-protocol';
 import { developmentId } from '../lib/edition';
 import { currentLanguage, uiText } from '../lib/i18n';
@@ -16,6 +17,9 @@ const input = el('input');
 input.type = 'search';
 input.maxLength = 512;
 input.autocomplete = 'off';
+input.title = uiText('Shift+Enter で一覧を検索', 'Shift+Enter to search your library');
+input.setAttribute('aria-description', input.title);
+input.setAttribute('aria-keyshortcuts', 'Shift+Enter');
 input.placeholder = uiText('保存したカードを検索', 'Search saved cards');
 input.setAttribute('aria-label', input.placeholder);
 const search = button(uiText('検索', 'Search'), 'search', undefined, 'arrow');
@@ -27,13 +31,40 @@ const open = button(uiText('一覧を開く', 'Open library'), 'open', () => voi
 const header = el('header');
 header.append(brand, editions, open);
 const grid = el('section');
-root.append(header, form, status, grid);
+const menu = el('div', 'quick-menu');
+root.append(header, form, menu, status, grid);
+input.disabled = search.disabled = open.disabled = true;
 const preference = 'truefav:chosen-extension';
 const targets = [storeId, developmentId];
 let sequence = 0;
 function send(id: string, message: unknown) {
   return chrome.runtime.sendMessage(id, message).catch(() => null);
 }
+const box = bindSearch(input, menu, {
+  suggest: async (text) => {
+    const id = editions.value;
+    if (!targets.includes(id)) return [];
+    const data = await send(id, { type: 'truefav.new-tab.suggest', text, includeTabs: true });
+    return editions.value === id && Array.isArray(data) ? data : [];
+  },
+  run: async (text, action) => {
+    if (!targets.includes(editions.value)) return false;
+    const result = await send(
+      editions.value,
+      action === 'lookup'
+        ? { type: 'truefav.new-tab.open', text }
+        : { type: 'truefav.new-tab.run', text, action },
+    );
+    return result === true;
+  },
+  switchTab: async ({ tabId, url }) =>
+    targets.includes(editions.value) &&
+    (await send(editions.value, { type: 'truefav.new-tab.switch', tabId, url })) === true,
+  open: async (url) => {
+    location.assign(url);
+    return true;
+  },
+});
 async function launch(text: string) {
   if (!targets.includes(editions.value)) return;
   const ok = await send(editions.value, { type: 'truefav.new-tab.open', text });
@@ -41,15 +72,20 @@ async function launch(text: string) {
 }
 form.onsubmit = (event) => {
   event.preventDefault();
-  void launch(input.value);
+  if (input.value.trim()) box.submit();
+  else void launch('');
 };
 editions.onchange = () => {
+  input.value = '';
+  box.clear();
+  box.setMode(false, false);
   localStorage.setItem(preference, editions.value);
   void load();
 };
 async function load() {
   const n = ++sequence;
   grid.replaceChildren();
+  const previous = editions.value;
   const available = await Promise.all(targets.map((id) => send(id, 'truefav.new-tab.ready')));
   if (n !== sequence) return;
   const connected = targets.filter((_, i) => available[i] === true);
@@ -65,6 +101,11 @@ async function load() {
   editions.hidden = connected.length < 2;
   const chosen = localStorage.getItem(preference);
   if (chosen && connected.includes(chosen)) editions.value = chosen;
+  if (previous && previous !== editions.value) {
+    input.value = '';
+    box.clear();
+    box.setMode(false, false);
+  }
   open.disabled = search.disabled = input.disabled = !connected.length;
   if (!connected.length) {
     status.textContent = uiText(
@@ -73,8 +114,12 @@ async function load() {
     );
     return;
   }
-  const data = await send(editions.value, 'truefav.new-tab.pins');
+  const [data, mode] = await Promise.all([
+    send(editions.value, 'truefav.new-tab.pins'),
+    send(editions.value, 'truefav.new-tab.mode'),
+  ]);
   if (n !== sequence) return;
+  box.setMode(mode?.web === true, mode?.suggestions === true);
   if (!data || !Array.isArray(data.links)) {
     status.textContent = uiText('リンクを読み込めませんでした。', 'Couldn’t load links.');
     return;
@@ -87,7 +132,7 @@ async function load() {
     : data.links.length
       ? uiText('固定したリンク', 'Pinned links')
       : uiText(
-          'サイドパネルでリンクを固定すると、ここに表示されます。',
+          'サイドバーでリンクを固定すると、ここに表示されます。',
           'Pin links in the side panel to see them here.',
         );
   for (const link of data.links.slice(0, 50)) {
@@ -104,7 +149,10 @@ async function load() {
   }
 }
 chrome.runtime.onMessageExternal.addListener((message, sender) => {
-  if (message === 'truefav.new-tab.refresh' && sender.id === editions.value && !document.hidden) void load();
+  if (message === 'truefav.new-tab.refresh' && sender.id === editions.value && !document.hidden) {
+    box.clear();
+    void load();
+  }
 });
 window.addEventListener('focus', () => {
   if (!document.hidden) void load();
@@ -112,6 +160,7 @@ window.addEventListener('focus', () => {
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     sequence++;
+    box.clear();
     grid.replaceChildren();
   } else void load();
 });

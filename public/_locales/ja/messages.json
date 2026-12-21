@@ -5,6 +5,9 @@
   "appDescription": {
     "message": "どこで見たか忘れても、覚えている言葉で見つかる。SNSの投稿やWeb記事をさっと保存。投稿文、取得できた記事本文、自分のメモをまとめて検索できます。"
   },
+  "quickSearch": {
+    "message": "TrueFavのクイック検索を開く"
+  },
   "savePage": {
     "message": "このページをTrueFavに保存"
   },

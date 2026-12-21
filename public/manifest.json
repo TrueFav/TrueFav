@@ -1,19 +1,29 @@
 {
   "manifest_version": 3,
   "name": "__MSG_appName__",
-  "version": "0.20.0",
+  "version": "0.20.1",
   "description": "__MSG_appDescription__",
   "minimum_chrome_version": "116",
-  "permissions": ["storage", "identity", "activeTab", "scripting", "contextMenus", "sidePanel"],
-  "side_panel": {
-    "default_path": "side-panel.html"
-  },
+  "permissions": ["storage", "identity", "activeTab", "scripting", "contextMenus"],
+  "optional_permissions": ["favicon", "search", "tabs"],
+  "omnibox": { "keyword": "tf" },
   "optional_host_permissions": ["https://*/*", "http://*/*"],
+  "web_accessible_resources": [
+    {
+      "resources": ["page-panel.html"],
+      "matches": ["https://*/*", "http://*/*"],
+      "use_dynamic_url": true
+    }
+  ],
   "externally_connectable": {
-    "ids": ["ankmedfilgmajalmkfegjchpecmkneja"],
+    "ids": ["*"],
     "matches": ["https://truefav.github.io/", "https://truefav.github.io/index.html"]
   },
   "commands": {
+    "quick-search": {
+      "description": "__MSG_quickSearch__",
+      "suggested_key": { "default": "Alt+Shift+F" }
+    },
     "save-bookmark": {
       "description": "__MSG_savePage__"
     }

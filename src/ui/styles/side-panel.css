@@ -152,6 +152,50 @@ small {
 .panel-search:focus-within {
   outline: 2px solid var(--accent);
 }
+.panel-search-action {
+  width: 100%;
+  min-height: 30px;
+  margin-bottom: 6px;
+  padding: 5px 6px;
+  color: var(--accent);
+  background: #fff2e6;
+  border: 1px solid #e7c3a9;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.35;
+  text-wrap: balance;
+}
+.panel-search-action kbd {
+  flex: none;
+  padding: 1px 4px;
+  background: #fffaf5;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  font:
+    11px/1.25 system-ui,
+    sans-serif;
+}
+.panel-search-action:enabled:hover {
+  background: #f9e1ce;
+}
+.panel-search-action:disabled,
+.panel-search-error:not(:empty) {
+  color: #903531;
+  padding: 4px;
+  margin-bottom: 6px;
+  font-size: 12px;
+}
+.panel-search-action:disabled {
+  background: #fff5f1;
+  border-color: #e5c7be;
+  opacity: 1;
+  cursor: not-allowed;
+}
+@media (max-width: 156px) {
+  .panel-search-action kbd {
+    display: none;
+  }
+}
 input {
   flex: 1;
   border: none;
@@ -267,6 +311,32 @@ h2 {
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
+.panel-tab {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  width: 100%;
+  text-align: start;
+  gap: 2px;
+  padding: 5px 6px;
+  margin-bottom: 4px;
+  background: #eef3eb;
+}
+.panel-tab:hover {
+  background: #e0ebdc;
+}
+.panel-tab strong {
+  font-size: 13px;
+  font-weight: 550;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.panel-tab small {
+  color: #365044;
+  font-size: 11px;
+  text-wrap: balance;
+}
 .panel-item {
   text-decoration: none;
   color: inherit;
@@ -371,8 +441,7 @@ h2 {
 .panel-row .panel-item > .icon {
   display: none;
 }
-.panel-row .icon-button,
-.panel-compact {
+.panel-row .icon-button {
   padding: 5px;
   color: var(--muted);
   flex: none;
@@ -385,7 +454,6 @@ h2 {
   fill: var(--accent);
   color: var(--accent);
 }
-.panel-compact[aria-pressed='true'],
 .folder-list button[aria-pressed='true'] {
   background: #fae9db;
   color: var(--accent);
@@ -476,75 +544,79 @@ h2 {
 .panel-top:has(.panel-current:not([hidden]), .panel-status:not(:empty)) {
   position: static;
 }
-main[data-compact='true'] {
+main[data-in-page='true'] {
   padding-inline: 7px;
   font-size: 13px;
 }
-[data-compact='true'] .panel-top {
+[data-in-page='true'] .panel-top {
   padding: 6px 0;
 }
-[data-compact='true'] .brand strong {
-  font-size: 16px;
-}
-[data-compact='true'] .brand small,
-[data-compact='true'] .item-info small,
-[data-compact='true'] .item-icon,
-[data-compact='true'] .panel-library span,
-[data-compact='true'] .quick-tags {
+[data-in-page='true'] .brand small,
+[data-in-page='true'] .item-info small,
+[data-in-page='true'] .item-icon,
+[data-in-page='true'] .panel-library span,
+[data-in-page='true'] .icon-button span:empty,
+[data-in-page='true'] .quick-tags {
   display: none;
 }
-[data-compact='true'] .panel-library .icon {
+[data-in-page='true'] .panel-library .icon {
   display: block;
 }
-[data-compact='true'] .mark {
-  width: 20px;
-  height: 20px;
-}
-[data-compact='true'] header {
+[data-in-page='true'] header {
   margin: 0 0 6px;
-  gap: 5px;
+  gap: 2px;
 }
-[data-compact='true'] .panel-library,
-[data-compact='true'] .panel-compact {
-  padding: 5px;
-}
-[data-compact='true'] .panel-save,
-[data-compact='true'] input {
+[data-in-page='true'] .panel-save,
+[data-in-page='true'] input {
   padding-block: 5px;
 }
-[data-compact='true'] .panel-search {
+[data-in-page='true'] .panel-search {
   margin: 6px 0;
   padding-inline: 7px;
   gap: 5px;
 }
-[data-compact='true'] .panel-modes button {
-  font-size: 12px;
-  padding: 4px 3px;
+[data-in-page='true'] input,
+[data-in-page='true'] summary span {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
-[data-compact='true'] .section-heading {
+/* 言語ごとのラベルの長さに合わせ、単語の途中ではなくボタン単位で折り返す。 */
+[data-in-page='true'] .panel-modes {
+  flex-wrap: wrap;
+}
+[data-in-page='true'] .panel-modes button {
+  flex-shrink: 0;
+  max-width: 100%;
+  font-size: 12px;
+  padding: 4px 2px;
+  min-height: 25px;
+}
+[data-in-page='true'] .section-heading {
   margin: 8px 3px 3px;
 }
-[data-compact='true'] .panel-settings {
+[data-in-page='true'] .panel-settings {
   padding-bottom: 0;
 }
-[data-compact='true'] .panel-item {
+[data-in-page='true'] .panel-item {
   padding: 6px 3px;
 }
-[data-compact='true'] .item-info strong {
+[data-in-page='true'] .item-info strong {
   display: block;
   font-size: 13px;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-[data-compact='true'] .icon-button {
+[data-in-page='true'] .icon-button {
   padding: 5px;
 }
-[data-compact='true'] .panel-recall {
+[data-in-page='true'] .panel-recall {
   font-size: 12px;
   margin-top: 5px;
   padding: 4px;
 }
-[data-compact='true'] .panel-row {
+[data-in-page='true'] .panel-row {
   min-height: 31px;
 }
 @media (max-width: 255px) {
@@ -571,4 +643,129 @@ main[data-compact='true'] {
   .panel-fields label {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+[data-in-page='true'] header .mark {
+  display: none;
+}
+[data-in-page='true'] header .brand strong {
+  font-size: 15px;
+  letter-spacing: -0.5px;
+}
+[data-in-page='true'] header .icon-button,
+[data-in-page='true'] .panel-library {
+  flex: none;
+  width: 25px;
+  height: 27px;
+  padding: 3px;
+  color: var(--accent);
+}
+[data-in-page='true'] .panel-library {
+  border: none;
+}
+[data-in-page='true'] .panel-folders summary,
+[data-in-page='true'] .panel-settings summary {
+  padding-block: 5px;
+}
+[data-in-page='true'] .folder-list {
+  max-height: min(26vh, 210px);
+}
+[data-in-page='true'] .folder-list button {
+  min-height: 30px;
+}
+html:has([data-in-page='true']) {
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+}
+@media (max-width: 156px) {
+  main[data-in-page='true'] {
+    padding-inline: 6px 4px;
+  }
+  [data-in-page='true'] header .brand {
+    display: none;
+  }
+  [data-in-page='true'] header .mark {
+    display: block;
+    width: 19px;
+    height: 19px;
+    margin: 0 auto 0 3px;
+  }
+  [data-in-page='true'] .panel-save,
+  [data-in-page='true'] .panel-default,
+  [data-in-page='true'] .panel-search,
+  [data-in-page='true'] .panel-current,
+  [data-in-page='true'] .panel-fields,
+  [data-in-page='true'] .panel-fields select {
+    padding-inline: 4px;
+  }
+  [data-in-page='true'] .panel-save,
+  [data-in-page='true'] .panel-default,
+  [data-in-page='true'] .panel-current,
+  [data-in-page='true'] .panel-status,
+  [data-in-page='true'] .folder-list button,
+  [data-in-page='true'] h2,
+  [data-in-page='true'] summary {
+    font-size: 12px;
+  }
+  [data-in-page='true'] .panel-save,
+  [data-in-page='true'] .panel-default {
+    text-wrap: balance;
+    line-height: 1.35;
+    min-height: 30px;
+  }
+  [data-in-page='true'] .panel-save .icon,
+  [data-in-page='true'] .panel-default .icon,
+  [data-in-page='true'] .current-actions .icon,
+  [data-in-page='true'] .panel-status .icon,
+  [data-in-page='true'] summary .icon:first-child,
+  [data-in-page='true'] .folder-list .icon {
+    display: none;
+  }
+  [data-in-page='true'] .current-actions button {
+    width: 100%;
+    padding-inline: 2px;
+  }
+  [data-in-page='true'] .panel-current strong small {
+    width: 100%;
+  }
+  [data-in-page='true'] .section-heading,
+  [data-in-page='true'] .panel-search,
+  [data-in-page='true'] summary {
+    gap: 2px;
+  }
+  [data-in-page='true'] .folder-list button {
+    padding-inline: 3px;
+  }
+  /* 狭い幅でもタイトルを読めるように、編集と固定だけを次の行に送る。 */
+  [data-in-page='true'] .panel-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding-block: 3px;
+  }
+  [data-in-page='true'] .panel-item {
+    grid-column: 1 / -1;
+    padding-block: 4px;
+  }
+  [data-in-page='true'] .item-info strong {
+    display: -webkit-box;
+    white-space: normal;
+    line-height: 1.35;
+  }
+}
+
+/* 狭い表示ではサイトのアイコンをタイトルと同じ行に収める。 */
+[data-in-page='true'] .panel-row .item-icon.site-icon {
+  display: grid;
+  width: 16px;
+  height: 16px;
+  background: transparent;
+}
+.item-icon.site-icon:has(img) .icon {
+  display: none;
+}
+.item-icon.site-icon img {
+  border-radius: 3px;
+}
+.panel-item:has(.site-icon) {
+  gap: 5px;
 }

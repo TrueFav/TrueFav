@@ -366,8 +366,8 @@ function showEditor(
               'Enabled on this device. Chrome may ask for permission to access this site.',
             )
           : uiText(
-              '「基本設定」で記事本文の取得がオフの間は、自動更新も停止します。',
-              'Updates pause when article capture is off in General.',
+              '「詳細設定」で記事本文の取得がオフの間は、自動更新も停止します。',
+              'Updates pause when article capture is off in Advanced.',
             ),
       ),
     );

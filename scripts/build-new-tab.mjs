@@ -1,4 +1,5 @@
 import { build } from 'esbuild';
+import { companionId } from '../src/lib/launcher-protocol.ts';
 import { mkdir, copyFile, writeFile, readFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 // ストアが発行した公開鍵で、展開した開発版でも同じ送信元IDを検証する。
@@ -10,7 +11,7 @@ const id = createHash('sha256')
   .slice(0, 32)
   .replace(/./g, (c) => 'abcdefghijklmnop'[parseInt(c, 16)]);
 const base = JSON.parse(await readFile('public/manifest.json', 'utf8'));
-if (base.externally_connectable.ids.join() !== id) throw Error('Check the companion ID');
+if (id !== companionId) throw Error('Check the companion ID');
 // 本体の更新では専用拡張のバージョンを変えない。
 const release = JSON.parse(await readFile('scripts/new-tab.json', 'utf8'));
 const out = 'dist-new-tab';
