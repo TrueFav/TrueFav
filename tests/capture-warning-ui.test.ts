@@ -80,6 +80,32 @@ test('SNSの警告は保存パネルや同じ警告の上に重ねず、古い�
   assert.equal(host(), null);
 });
 
+test('クリックの偽装や警告の表示だけでは、リンクも連携先の情報も送信しない', (t) => {
+  const { doc, root } = fixture(t);
+  let requests = 0;
+  for (const lang of ['ja', 'en', 'ko', 'zh-CN', 'zh-TW']) {
+    setLanguage(lang);
+    for (const candidate of [undefined, 'https://x.com/sample/status/123']) {
+      const close = showCaptureWarning(doc, {
+        candidate: () => candidate,
+        open: async () => {
+          requests++;
+        },
+      });
+      const actions = root().querySelectorAll<HTMLButtonElement>('.actions button');
+      assert.equal(actions.length, candidate ? 2 : 1);
+      assert.ok(!root().textContent?.includes('sample/status'));
+      for (const action of actions) {
+        assert.ok(action.textContent);
+        if (lang !== 'en') assert.doesNotMatch(action.textContent, /Review post|Open library/);
+        action.click();
+      }
+      close();
+    }
+  }
+  assert.equal(requests, 0);
+});
+
 test('SNSの警告は読む時間を確保し、ポインターが離れてから自動で閉じる', (t) => {
   const { doc, win, root, host } = fixture(t);
   const schedule = t.mock.method(win, 'setTimeout');

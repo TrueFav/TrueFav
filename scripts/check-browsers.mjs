@@ -35,7 +35,10 @@ function checkPermissions(manifest, target) {
   assert.deepEqual(
     manifest.externally_connectable,
     target === 'chrome'
-      ? { matches: ['https://truefav.github.io/', 'https://truefav.github.io/index.html'] }
+      ? {
+          ids: ['ankmedfilgmajalmkfegjchpecmkneja'],
+          matches: ['https://truefav.github.io/', 'https://truefav.github.io/index.html'],
+        }
       : undefined,
     target + ' メッセージ送信を許可するWebページ',
   );
@@ -144,6 +147,7 @@ for (const target of ['chrome', 'chromium', 'firefox', 'safari']) {
     tabs = [],
     panels = [],
     commands = [],
+    externalListeners = [],
     events = { addListener() {}, removeListener() {} };
   let panelEnabled = false;
   const api = {
@@ -153,6 +157,7 @@ for (const target of ['chrome', 'chromium', 'firefox', 'safari']) {
       getManifest: () => manifest,
       onInstalled: events,
       onMessage: events,
+      onMessageExternal: { addListener: (fn) => externalListeners.push(fn) },
     },
     permissions: { onRemoved: events },
     storage: {
@@ -203,6 +208,13 @@ for (const target of ['chrome', 'chromium', 'firefox', 'safari']) {
   assert.equal(panels.length, 0);
   panelEnabled = true;
   await clicked[0]({ windowId: 4 });
+  assert.equal(externalListeners.length, target === 'chrome' ? 1 : 0);
+  if (target === 'chrome') {
+    const receive = externalListeners[0];
+    const reply = () => assert.fail('Unexpected external response');
+    assert.equal(receive('truefav.new-tab.pins', { url: 'https://truefav.github.io/' }, reply), false);
+    assert.equal(receive('truefav.new-tab.pins', { id: 'other' }, reply), false);
+  }
   assert.deepEqual(panels, target === 'chrome' ? [4] : []);
   assert.equal(tabs.length, target === 'chrome' ? 1 : 2);
   console.log(dir, 'manifest, permissions, CSP, Drive scopes, files and simulated toolbar action OK');

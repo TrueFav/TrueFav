@@ -27,6 +27,16 @@ function filterLabels(kind: MigrationSummary['kind']) {
           'Each collection includes only its direct links. Select nested collections separately.',
         ),
       };
+    case 'hatena':
+    case 'notion':
+      return {
+        title: uiText('取り込むタグ', 'Link tags to include'),
+        empty: uiText('タグなし', 'No tags'),
+        help: uiText(
+          '選んだタグのいずれかが付いたリンクを取り込みます。タグを引き継ぐ場合は、ほかのタグも残ります。',
+          'Links matching any selected tag are included. Importing tags keeps their other tags too.',
+        ),
+      };
     case 'pocket':
       return {
         title: uiText('取り込むタグ', 'Article tags to include'),

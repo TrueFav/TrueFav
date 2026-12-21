@@ -122,6 +122,12 @@
               before pasting if you prefer. You can save without an image and remove a selected thumbnail
               later.
             </p>
+            <p>
+              <strong>Saving a link twice?</strong> From 0.20.0, TrueFav checks for an existing card. For
+              example, the same X post still matches by its ID after the author changes their handle. A
+              YouTube link that starts at a specific time can have its own card. If the card is in the trash,
+              restore it first.
+            </p>
           </section>
           <section id="search">
             <h2>Find it by a detail</h2>
@@ -241,14 +247,21 @@
               <li>
                 In TrueFav for Chrome 0.19.9 or later, open
                 <strong>Settings &amp; data → General → Side panel</strong> and select
-                <strong>Open side panel</strong>. The TrueFav toolbar icon opens your regular library by
-                default. You can change this in the same settings to open the panel from the icon.
+                <strong>Open side panel</strong>. Here you can choose whether the toolbar icon opens your
+                library or the panel.
               </li>
               <li>
-                The panel starts with bookmarks only. In General, you can choose social posts only or all
-                links. Filter by My tags or, when social posts are included, by site. Changes made within the
-                panel are temporary. To keep them for next time, select
-                <strong>Use these filters by default</strong>.
+                Choose Bookmarks, Social posts or All links. Filter by tag, or by site when the results
+                include social posts. Select <strong>Use these filters by default</strong> to keep the filters
+                for next time.
+              </li>
+              <li>
+                For a narrow panel, select the <strong>tag icon at the top</strong> to switch to compact tag
+                view in 0.20.0 or later. Select it again to return to the standard view.
+              </li>
+              <li>
+                Browse by tag to find matching links. Pin individual links you use often, select the tag icon
+                beside a link to edit its tags, or open a saved search in your library.
               </li>
               <li>
                 Search or browse recent saves and pinned tags. Select a link to open it in a new tab. Use the
@@ -256,9 +269,25 @@
               </li>
             </ol>
             <p>
+              In 0.20.0 or later, the panel shows whether the current page is saved when Chrome allows access
+              to its URL. After you select Save, check the result in the panel.
+            </p>
+            <p>
               <strong>Saving the current page</strong> requires temporary access to that site. If you can’t
               save from the panel, right-click on the page and save it to TrueFav. Panel filters leave your
               regular library and automatic saves from social sites unchanged.
+            </p>
+            <h3 id="new-tab">Search your library from a new tab</h3>
+            <p>
+              Enable the optional <strong>TrueFav New Tab 1.0.0</strong> extension alongside TrueFav for
+              Chrome 0.20.0 or later. It replaces your new tab page with a search box for saved cards. Enter a
+              term and select <strong>Search</strong> to see results in your library.
+            </p>
+            <p>
+              Links pinned in the side panel are hidden by default. To show them, open
+              <strong>General → Side panel → Show pinned links on new tabs</strong> in the main extension and
+              turn the option on. To restore your previous new tab page, disable only TrueFav New Tab in
+              Chrome’s extension manager.
             </p>
             <h3>Choose your usual library</h3>
             <p>
@@ -394,9 +423,15 @@
           <section id="social">
             <h2>Keep a social post</h2>
             <p>
-              After a fresh install of TrueFav for Chrome 0.19.4 or later, the first time you open the
-              extension library you’ll see <strong>Choose your social sites</strong>. Only X is on by default.
-              Opening the library does not request additional access. Upgrades keep your existing settings.
+              On a fresh install of TrueFav for Chrome 0.20.0 or later, open the library to choose how to use
+              it. <strong>Bookmarks first</strong> turns off automatic saving for all social sites, including
+              X. The toolbar icon opens bookmarks in the side panel. With <strong>Social posts first</strong>,
+              the icon opens your library and the panel shows social posts. With <strong>Use both</strong>,
+              the icon opens both types of links in the panel.
+            </p>
+            <p>
+              For social posts, start with <strong>Choose your social sites</strong>. Only X is on by default.
+              Opening the library does not request extra permissions. Upgrades keep your existing settings.
             </p>
             <p>
               Choose from X, pixiv, YouTube, Bluesky, misskey.io, TikTok, Niconico Video, Niconico Seiga and
@@ -459,12 +494,11 @@
             </details>
             <h3 id="capture-warning">“Couldn’t confirm the automatic save”</h3>
             <p>
-              In TrueFav for Chrome 0.19.8 or later, this warning can appear if a site shows your like or
-              bookmark but TrueFav never starts saving.
-              <strong
-                >Check the extension library. If the post is missing, paste its link into Add URL.</strong
-              >
-              You can keep your like in place.
+              This warning can appear when a site shows your like or bookmark but TrueFav never starts saving.
+              In TrueFav for Chrome 0.20.0 or later, select <strong>Review post</strong> if available. TrueFav
+              opens the existing card or fills in the URL for you to check before saving. If it cannot
+              identify the post, select <strong>Open library</strong>. If the post is missing, paste its link
+              into Add URL. You can keep your like in place.
             </p>
             <details>
               <summary>What if I closed the warning or nothing happened?</summary>
@@ -819,6 +853,17 @@
               Both imports keep the URL, title and date saved. Highlights and images are excluded, so keep
               your original files.
             </p>
+            <h3 id="import-notion-hatena">Notion databases and Hatena Bookmark</h3>
+            <p>
+              From 0.20.0, you can bring in links from a Notion database. Export as Markdown &amp; CSV, unzip
+              the archive and select <strong>Import Notion CSV</strong>. Choose the UTF-8 database CSV and
+              identify the URL column. Optionally choose columns for the title, tags and note, then filter by
+              tag. For pages without a URL, use Markdown below.
+            </p>
+            <p>
+              Select <strong>Import from Hatena Bookmark</strong> and open your exported bookmark HTML file.
+              You can filter by tag and keep tags in My tags. Comments become notes.
+            </p>
             <h3 id="import-markdown">Markdown files from Obsidian or Notion</h3>
             <p>
               Select <strong>Import Markdown</strong>. For Obsidian, choose <code>.md</code> or
@@ -827,9 +872,8 @@
             </p>
             <p>
               For <strong>Notion</strong>, extract your exported ZIP and select only the
-              <code>.md</code> pages. TrueFav doesn’t import Notion database CSV files. In 0.19.9 or later, it
-              removes the trailing ID from the note title only if the rest of the file name matches the
-              heading on the first line.
+              <code>.md</code> pages. In 0.19.9 or later, it removes the trailing ID from the note title only
+              if the rest of the file name matches the heading on the first line.
             </p>
             <p>
               For example, <code>Kyoto cafés.md</code> becomes a note titled “Kyoto cafés”. The note keeps the
@@ -848,6 +892,11 @@
               Searching preserves your selection, even for hidden items. <strong>Select all</strong> restores
               the full selection. Check the <strong>number of new cards and the examples</strong> before you
               import. Existing cards stay unchanged and deleted cards stay deleted.
+            </p>
+            <p>
+              From 0.20.0, <strong>Undo last import</strong> moves only newly added cards that you have not
+              edited to the trash. Use it in the same tab before you reload or start another import. The
+              change syncs to other devices. It cannot recall content already shared with AI.
             </p>
           </section>
           <section id="backup">

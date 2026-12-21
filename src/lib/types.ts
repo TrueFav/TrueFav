@@ -185,10 +185,13 @@ export type CaptureSettings = Settings & { actions: SocialAction[]; network?: So
 export type ExtensionRequest =
   | { type: 'CAPTURE'; post: CapturedPost }
   | { type: 'SOCIAL_SAVE'; url: string; action: SocialAction; postedAt?: string }
+  | { type: 'RECOVER_CAPTURE'; action: SocialAction; url?: string }
   | { type: 'CONFIRM_CAPTURE'; draft: Reviewable; changes: Annotations }
   | { type: 'GET_TAGS' }
   | { type: 'GET_AUTHORS'; query: string; excludeId: string; offset?: number }
   | { type: 'SAVE_ANNOTATIONS'; id: string; changes: Annotations }
   | { type: 'GET_SETTINGS' };
 
-export type ExtensionResponse<T = unknown> = { ok: true; data: T } | { ok: false; error: string };
+export type ExtensionResponse<T = unknown> =
+  | { ok: true; data: T }
+  | { ok: false; error: string; savedLink?: 'duplicate' | 'trash' };

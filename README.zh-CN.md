@@ -22,13 +22,19 @@
 
 - **[网页版](https://truefav.github.io/guide/zh-CN/#save)**　在“添加网址”里粘贴链接。没有链接的想法可以用“添加笔记”记下来。还可以[从手机分享](https://truefav.github.io/guide/zh-CN/#mobile)或[保存文件链接](https://truefav.github.io/guide/zh-CN/#files)。
 - **[Chrome 扩展](https://truefav.github.io/guide/zh-CN/#chrome)**　右键点击网页即可保存。在[社交网站关联](https://truefav.github.io/guide/zh-CN/#social)中，可选择在 X 上点赞或添加书签时保存帖子。
-- **[Chrome 侧边栏](https://truefav.github.io/guide/zh-CN/#side-panel)**　浏览当前页面时就能查找已保存的链接。侧边栏最初只显示书签，可切换到社交帖子或全部链接，也可将“我的标签”等筛选条件设为默认值。
+- **[Chrome 侧边栏](https://truefav.github.io/guide/zh-CN/#side-panel)**　浏览当前页面时就能查找书签、社交帖子或全部链接。点击顶部的标签图标可切换到紧凑视图，也可将“我的标签”等筛选条件设为默认值。
 - **视频缩略图**　通过扩展保存 YouTube 或 Niconico 视频播放页时，只有在确认图片与视频匹配后，才会记录图片网址。手动添加的图片优先显示，也可以编辑卡片来移除缩略图。
 - **[从其他应用导入](https://truefav.github.io/guide/zh-CN/#migration)**　可从浏览器书签 HTML、Evernote ENEX 以及之前从 Raindrop.io 或 Pocket 导出的 CSV 中选择条目，也可逐个导入 Obsidian 或 Notion 的 Markdown 文件。还可以直接从 TrueFav 的离线阅读 HTML 文件还原。
 
+**0.20.0 新功能**
+
+- **防止重复保存链接**　粘贴通过 X 关联功能保存过的帖子链接，或已保存的 YouTube 视频的短链接时，TrueFav 会提示你打开已有卡片。指向特定播放时间的链接仍可单独保存。
+- **导入链接和撤销导入**　可以从 Notion 数据库 CSV 或 Hatena Bookmark 导出的 HTML 中选择链接。导入所选条目后，点击“撤销上次导入”，只会将本次新增且未经修改的卡片移入回收站。请在刷新当前标签页或开始下一次导入前操作。
+- **[TrueFav New Tab 1.0.0](https://truefav.github.io/guide/zh-CN/#new-tab)**　这是一款可选的独立扩展程序。与 TrueFav 的 Chrome 主扩展程序 0.20.0 或更高版本一起启用后，新标签页会变为 TrueFav 搜索页面。置顶链接默认隐藏，可在主扩展程序的“常规”设置中开启显示。
+
 你可以在标题、作者、已保存的帖子内容、扩展已获取的文章正文和笔记中[搜索](https://truefav.github.io/guide/zh-CN/#search)。也可以事后加上标签，按标签筛选。
 
-安装扩展后首次打开收藏库时，可以选择常用的社交网站。默认只开启 X。也可以先跳过，稍后在设置中更改。
+首次打开 Chrome 扩展程序时，可以选择使用方式。“以书签为主”会关闭包括 X 在内的所有社交网站的自动保存。“以社交帖子为主”和“两者都用”默认只启用 X。之后可以在设置中更改。
 
 **网页版和扩展分别保存卡片。** 在同一 Chrome 个人资料中，可以将官方网页版的卡片一次性复制到商店版扩展，也可以用同一个云端账号[同步两个收藏库](https://truefav.github.io/guide/zh-CN/#sync)。双方版本均为 0.19.2 或更高时，还可以选择默认打开哪个收藏库。这个选择不会移动卡片。
 
@@ -59,7 +65,7 @@
 
 ## 从源码运行
 
-网页版和公开源码的版本均为 **0.19.9**。商店版的发布时间取决于审核进度。迁移后要释放网页版占用的空间，双方版本均须为 0.19.4 或更高。详见[如何查看当前版本](https://truefav.github.io/guide/zh-CN/#version) · [更新日志](CHANGELOG.md)。
+TrueFav 主程序和官方网页版当前版本均为 **0.20.0**。Chrome 主扩展程序和 TrueFav New Tab 分别接受审核，发布时间可能不同。迁移后要释放网页版占用的空间，双方版本均须为 0.19.4 或更高。详见[如何查看当前版本](https://truefav.github.io/guide/zh-CN/#version) · [更新日志](CHANGELOG.md)。
 
 请使用 Node.js 22.18 或更高版本，在项目根目录运行以下命令。在本地保存和搜索时，连接设置可以留空。
 

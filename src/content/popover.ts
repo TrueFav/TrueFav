@@ -10,6 +10,9 @@ import { attachmentEditor } from '../ui/attachments';
 import { pageImageChoice } from '../ui/page-image-choice';
 import { popoverStyle } from './popover-style';
 
+// 重複なら通信失敗の案内や再試行は不要。保存済みカードの内容はサイト側へ渡さない。
+export class SavedLinkNotice extends UserError {}
+
 interface PopoverAPI {
   tags(): Promise<string[]>;
   authors?(query: string, excludeId: string, offset: number): Promise<AuthorChoice[]>;
@@ -42,7 +45,7 @@ function captureTitle(post: Reviewable): string {
   return uiText('投稿のリンクを保存しました', 'Post link saved');
 }
 
-function appendHeading(panel: HTMLElement, post: Reviewable, close: () => void) {
+function appendHeading(panel: HTMLElement, post: Reviewable | string, close: () => void) {
   const heading = element('div', 'heading');
   const heart = element('span', 'heart', '♥');
   heart.setAttribute('aria-hidden', 'true');
@@ -51,10 +54,10 @@ function appendHeading(panel: HTMLElement, post: Reviewable, close: () => void) 
   dismiss.type = 'button';
   dismiss.setAttribute('aria-label', uiText('閉じる', 'Close'));
   dismiss.addEventListener('click', close);
-  heading.append(heart, element('span', '', captureTitle(post)), dismiss);
+  heading.append(heart, element('span', '', typeof post === 'string' ? post : captureTitle(post)), dismiss);
   panel.append(heading);
 
-  if (post.review) {
+  if (typeof post !== 'string' && post.review) {
     panel.classList.add('review');
     const source = element('p', 'source', post.url);
     source.title = post.url;
@@ -343,38 +346,42 @@ export class CapturePopover {
     return { panel, close, isOpen: () => open };
   }
 
+  private notice(text: string, anchor?: Element) {
+    let onClose: (() => void) | undefined;
+    const { panel, close, isOpen } = this.frame(anchor, () => onClose?.());
+    appendHeading(panel, text, close);
+
+    // 通知にポインターやキーボードのフォーカスがある間だけ自動で閉じるのを止める。
+    let hovered = false;
+    let focused = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const schedule = () => {
+      clearTimeout(timer);
+      if (isOpen() && !hovered && !focused) timer = setTimeout(close, 2400);
+    };
+    onClose = () => clearTimeout(timer);
+    const pointer = (event: PointerEvent) => {
+      hovered = event.type === 'pointerenter';
+      schedule();
+    };
+    const focus = (event: FocusEvent) => {
+      focused = event.type === 'focusin';
+      schedule();
+    };
+    panel.addEventListener('pointerenter', pointer);
+    panel.addEventListener('pointerleave', pointer);
+    panel.addEventListener('pointercancel', pointer);
+    panel.addEventListener('focusin', focus);
+    panel.addEventListener('focusout', focus);
+    schedule();
+  }
+
   showCapture(post: Reviewable, anchor: Element | undefined, prompt: boolean) {
     const review = !!post.review;
+    if (!review && !prompt) return this.notice(captureTitle(post), anchor);
     let onClose: (() => void) | undefined;
     const { panel, close, isOpen } = this.frame(anchor, () => onClose?.());
     appendHeading(panel, post, close);
-
-    // 通知にポインターやキーボードのフォーカスがある間だけ自動で閉じるのを止める。
-    if (!review && !prompt) {
-      let hovered = false;
-      let focused = false;
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      const schedule = () => {
-        clearTimeout(timer);
-        if (isOpen() && !hovered && !focused) timer = setTimeout(close, 2400);
-      };
-      onClose = () => clearTimeout(timer);
-      const pointer = (event: PointerEvent) => {
-        hovered = event.type === 'pointerenter';
-        schedule();
-      };
-      const focus = (event: FocusEvent) => {
-        focused = event.type === 'focusin';
-        schedule();
-      };
-      panel.addEventListener('pointerenter', pointer);
-      panel.addEventListener('pointerleave', pointer);
-      panel.addEventListener('pointercancel', pointer);
-      panel.addEventListener('focusin', focus);
-      panel.addEventListener('focusout', focus);
-      schedule();
-      return;
-    }
 
     const { author, profile, text, memo, tagFields, status, retry, done, attachments, image } = appendEditor(
       panel,
@@ -559,11 +566,12 @@ export class CapturePopover {
   }
 
   showError(
-    _error: unknown,
+    error: unknown,
     retrySave: () => Promise<void>,
     anchor?: Element,
     message = uiText('投稿を保存できませんでした', 'Couldn’t save the post'),
   ) {
+    if (error instanceof SavedLinkNotice) return this.notice(error.message, anchor);
     const { panel, close } = this.frame(anchor);
     panel.append(element('div', 'heading', 'TrueFav'), element('p', 'status error', message));
     panel.append(

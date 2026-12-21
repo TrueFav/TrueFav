@@ -20,6 +20,15 @@ function sourceLabels(kind: MigrationSummary['kind']) {
         heading: uiText('Pocketから記事を取り込む', 'Import articles from Pocket'),
         tags: uiText('記事のタグをマイタグに取り込む', 'Import article tags as my tags'),
       };
+    case 'notion':
+    case 'hatena':
+      return {
+        heading:
+          kind === 'notion'
+            ? uiText('Notionのリンクを取り込む', 'Import links from Notion')
+            : uiText('はてなブックマークから取り込む', 'Import from Hatena Bookmark'),
+        tags: uiText('タグをマイタグに取り込む', 'Import link tags as my tags'),
+      };
     case 'raindrop':
       return {
         heading: uiText('Raindrop.ioからブックマークを取り込む', 'Import bookmarks from Raindrop.io'),
@@ -90,6 +99,13 @@ export function previewMigration(info: MigrationSummary) {
         ),
       );
   } else {
+    if (info.kind === 'hatena')
+      explain(
+        uiText(
+          'コメントはメモに残します。非公開の印がある項目は除きます。',
+          'Comments are kept as notes. Items marked private are skipped.',
+        ),
+      );
     if (info.kind === 'raindrop' || info.kind === 'pocket') {
       explain(
         uiText(
@@ -107,8 +123,8 @@ export function previewMigration(info: MigrationSummary) {
     }
     explain(
       uiText(
-        'HTTP・HTTPSのリンクだけを保存します。同じURLは最初の1件にまとめます。',
-        'Only HTTP and HTTPS links are imported. For repeated URLs, the first entry is kept.',
+        'HTTP・HTTPSのリンクだけを保存します。同じページへのリンクは最初の1件にまとめます。',
+        'Only HTTP and HTTPS links are imported. For links to the same page, the first entry is kept.',
       ),
     );
   }

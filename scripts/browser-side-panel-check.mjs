@@ -91,6 +91,21 @@ try {
   await pin.click();
   await library.locator('.sidebar .pin-tag[aria-pressed=true]').waitFor({ state: 'attached' });
 
+  const slim = library.locator('.sidebar .tag-layout');
+  await slim.click();
+  assert.equal(await library.locator('.sidebar').evaluate((e) => e.offsetWidth), 166);
+  assert.ok(
+    await library
+      .locator('.sidebar')
+      .evaluate(
+        (e) =>
+          e.querySelector('.tags-nav').offsetTop < e.querySelector('.main-nav').offsetTop &&
+          e.scrollWidth === e.clientWidth,
+      ),
+  );
+  await library.reload();
+  await library.locator('.sidebar.tag-first .pin-tag[aria-pressed=true]').waitFor();
+  await slim.click();
   const panel = await context.newPage();
   await panel.setViewportSize({ width: 320, height: 740 });
   await panel.goto(new URL('/side-panel.html', worker.url()).href);
@@ -154,7 +169,7 @@ try {
   await library.locator('.settings-button').click();
   await library.locator('#settings-tab-general').click();
   const preferences = library.locator('.side-panel-preferences');
-  const toolbar = preferences.locator('input[type=checkbox]');
+  const toolbar = preferences.locator('input[name="' + action + '"]');
   await preferences.locator('select[name=mode] option[value=social]:checked').waitFor({ state: 'attached' });
   assert.equal(await preferences.locator('select[name=network]').inputValue(), 'x');
   assert.equal(await preferences.locator('select[name=tag]').inputValue(), '散歩');
@@ -200,6 +215,46 @@ try {
   await cards.nth(3).waitFor();
   assert.equal(await cards.count(), 4);
   assert.equal(await cards.locator('a[href="' + denied + '"]').count(), 0);
+  await panel.bringToFront();
+  await mode('all').click();
+  await settings.locator('summary').click();
+  await settings.locator('select[name=tag]').selectOption('');
+  await settings.locator('summary').click();
+  await panel.locator('.panel-compact').click();
+  await panel.locator('[data-compact=true] .folder-list').waitFor();
+  for (const width of [180, 220, 280, 320]) await checkLayout(panel, width);
+  await panel.setViewportSize({ width: 230, height: 700 });
+  if (process.env.TRUEFAV_SCREENSHOTS)
+    await panel.screenshot({ path: process.env.TRUEFAV_SCREENSHOTS + '/compact.png' });
+  await panel.locator('.folder-list').getByRole('button', { name: '散歩', exact: true }).click();
+  await links(panel, article, tweet);
+  await panel
+    .locator('.panel-row')
+    .filter({ has: panel.locator('a[href="' + tweet + '"]') })
+    .locator('.pin-link')
+    .click();
+  await panel.locator('.pin-link[aria-pressed=true]').waitFor();
+  await panel.reload();
+  await panel.locator('[data-compact=true] .panel-row').waitFor({ state: 'attached' });
+  await links(panel, report);
+  await mode('all').click();
+  await settings.locator('summary').click();
+  await settings.locator('select[name=tag]').selectOption('');
+  await settings.locator('summary').click();
+  await panel.waitForFunction((url) => document.querySelector('.panel-item')?.href === url, tweet);
+  await panel.locator('.panel-row').first().locator('.icon-button').first().click();
+  await reopened.getByRole('dialog').waitFor();
+  await reopened.keyboard.press('Escape');
+  const query = reopened.locator('input[type=search]').first();
+  await query.fill('散歩');
+  await reopened.locator('.save-search').click();
+  await reopened.locator('#saved-search-name').fill('朝の散歩');
+  await reopened.locator('button[form=saved-search-form]').click();
+  await query.fill('夜景');
+  await panel.bringToFront();
+  await panel.locator('.panel-recall').selectOption({ label: '朝の散歩' });
+  await reopened.waitForFunction(() => document.querySelector('input[type=search]')?.value === '散歩');
+  console.log('PASS コンパクト表示・180px〜320px・タグ・固定リンク・編集・保存した検索条件');
   // 実際のChrome拡張のウィンドウに、専用のサイドパネルが作られたことを検査。
   await reopened.locator('.settings-button').click();
   await reopened.locator('#settings-tab-general').click();

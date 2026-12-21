@@ -237,6 +237,18 @@ try {
       );
     assert.equal(await ui.evaluate(attempt, plain), undefined);
     assert.equal(await panel.evaluate(attempt, first), 'unavailable');
+    await panel.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await panel.locator('.panel-current').filter({ hasText: '保存済み' }).waitFor();
+    assert.equal(await panel.locator('.panel-save').isVisible(), false);
+    await panel.locator('.panel-modes [data-mode=social]').evaluate((button) => button.click());
+    // 編集は一覧からも可能。ここでは従来どおり再取得する場合の確認と結果通知も検証。
+    const cancelled = context.waitForEvent('page');
+    await panel.locator('button.panel-save').evaluate((b) => b.click());
+    const decline = await cancelled;
+    await decline.getByText(plain, { exact: true }).waitFor();
+    await decline.close();
+    await panel.locator('.panel-status').filter({ hasText: 'キャンセル' }).waitFor();
+    await source.bringToFront();
     const next = context.waitForEvent('page');
     await panel.locator('button.panel-save').evaluate((b) => b.click());
     const confirmation = await next;
@@ -248,6 +260,10 @@ try {
     await confirmation.getByRole('button', { name: '保存する', exact: true }).click();
     await article.locator('.card-tags .tag-pill').filter({ hasText: 'パネル' }).waitFor();
     assert.equal(await cards.count(), 4);
+    await panel.locator('.panel-status').filter({ hasText: '現在の表示範囲外' }).waitFor();
+    await panel.locator('.panel-status .panel-edit').evaluate((b) => b.click());
+    await ui.locator('#bookmark-form').waitFor();
+    await ui.keyboard.press('Escape');
     console.log('PASS サイドパネルからの保存・確認・既存タグの維持・送信元とURLの照合');
   }
   assert.deepEqual(unexpected, []);

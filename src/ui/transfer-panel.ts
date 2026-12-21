@@ -6,9 +6,12 @@ import { currentLanguage, uiText } from '../lib/i18n';
 import { writeBackup } from '../lib/backup';
 import { writeOfflineHtml } from '../lib/offline-viewer';
 import { extractOfflineBackup } from '../lib/offline-import';
-import { migrateLibrary, migrateMarkdown } from '../lib/migration';
+import { migrateLibrary, migrateMarkdown, migrateNotionCsv } from '../lib/migration';
+import { undoMigration } from '../lib/repository';
+import type { Bookmark } from '../lib/types';
 import { detectMigrationCsv } from '../lib/migration-csv';
 import { previewMigration } from './migration-preview';
+import { chooseNotionColumns } from './migration-notion';
 import { noteDownload, trackFile } from '../lib/backup-record';
 import {
   confirmBackupRestore,
@@ -72,15 +75,22 @@ async function saveBackup(
   return { ...stats, download: true };
 }
 
-type Operation = 'backup' | 'html' | 'export' | 'import';
+type Operation = 'backup' | 'html' | 'export' | 'import' | 'undo';
 type Report = (operation: Operation, message: string, state: 'busy' | 'done' | 'error') => void;
 
 // タブを切り替えると設定欄が作り直される。作業中だけ、最新の欄に進捗を引き継ぐ。
 let active: { operation: Operation; message: string; report: Report } | undefined;
+// このタブで直前に移行したカードだけを覚える。履歴用にメモやリンクを永続化しない。
+let recentMigration: Bookmark[] = [];
 
 const count = (n: number) => n.toLocaleString(currentLanguage());
 
 function transferError(error: unknown, operation: Operation) {
+  if (operation === 'undo')
+    return uiText(
+      '取り込みを取り消せませんでした。もう一度お試しください。',
+      'Could not undo the import. Please try again.',
+    );
   if (operation === 'import') {
     // 構文エラーには、取り込んだファイルの一部が含まれることがある。
     if (error instanceof SyntaxError || error instanceof TypeError)
@@ -130,20 +140,123 @@ export function backupControls(panel: HTMLElement, { refresh }: LibraryView, tra
   );
   markdownButton.id = 'import-markdown';
   markdownFiles.disabled = markdownButton.disabled = isDemo;
+  function migrationSource(kind: 'hatena' | 'notion', label: string, accept: string, hint: string) {
+    const picker = el('input');
+    picker.hidden = true;
+    picker.type = 'file';
+    picker.accept = accept;
+    const choose = button(label, 'button secondary', () => picker.click(), 'upload');
+    choose.id = 'import-' + kind;
+    const description = el('p', 'field-hint', hint);
+    description.id = kind + '-import-hint';
+    choose.setAttribute('aria-describedby', [description.id, 'transfer-sharing-notice', status.id].join(' '));
+    choose.disabled = picker.disabled = isDemo;
+    picker.addEventListener('change', () => {
+      const file = picker.files?.[0];
+      if (file)
+        void run('import', uiText('ファイルを確認しています…', 'Checking file…'), (progress) =>
+          importSelection({ kind, file }, progress),
+        );
+    });
+    const row = el('div', 'migration-import');
+    row.append(choose, picker, description);
+    return { row, choose, picker };
+  }
+  const sources = [
+    migrationSource(
+      'hatena',
+      uiText('はてなブックマークから取り込む', 'Import from Hatena Bookmark'),
+      '.html,.htm,text/html',
+      uiText(
+        'ブックマークHTMLを選ぶと、タグで絞り込めます。コメントはメモに残します。',
+        'Choose a bookmark HTML file to filter by tag and keep comments as notes.',
+      ),
+    ),
+    migrationSource(
+      'notion',
+      uiText('NotionのCSVを取り込む', 'Import Notion CSV'),
+      '.csv,text/csv',
+      uiText(
+        '「マークダウンとCSV」で書き出し、ZIPを展開します。リンクのあるデータベースはCSVで、ページは上のMarkdownから取り込めます。添付ファイルは除きます。',
+        'Export as Markdown & CSV and unzip. Choose a database CSV for links, or import .md pages with the Markdown button above. Attachments are excluded.',
+      ),
+    ),
+  ];
+  const undo = el('div', 'migration-undo');
+  const undoButton = button(
+    '',
+    'button secondary',
+    () => {
+      const cards = recentMigration;
+      if (isDemo || !cards.length || library.transferring) return;
+      if (
+        !window.confirm(
+          uiText(
+            '今回追加した{0}件のうち、変更のないカードだけをゴミ箱に移しますか？ 同期中の端末にも反映されます。すでにAIへ渡した内容は取り消せません。',
+            'Move only unchanged cards from this import ({0} added) to Trash? This affects synced devices. Data already sent to AI cannot be recalled.',
+            count(cards.length),
+          ),
+        )
+      )
+        return;
+      void run('undo', uiText('取り込みを取り消しています…', 'Undoing import…'), async () => {
+        const moved = await undoMigration(cards);
+        recentMigration = [];
+        await refresh();
+        return uiText(
+          'ゴミ箱に移動しました（{0}件）。変更済みなどで除外したカードは{1}件です。',
+          'Moved to Trash ({0}). Changed or unavailable cards skipped ({1}).',
+          count(moved),
+          count(cards.length - moved),
+        );
+      });
+    },
+    'trash',
+  );
+  undoButton.id = 'undo-migration';
+  function showUndo(busy: boolean) {
+    undo.hidden = isDemo || !recentMigration.length;
+    undoButton.disabled = busy || undo.hidden;
+    if (undo.hidden) {
+      undo.replaceChildren();
+      return;
+    }
+    undoButton.querySelector('span')!.textContent = uiText(
+      '今回の取り込みを取り消す（{0}件）',
+      'Undo last import ({0})',
+      count(recentMigration.length),
+    );
+    if (!undo.hasChildNodes())
+      undo.append(
+        undoButton,
+        el(
+          'p',
+          'field-hint',
+          uiText(
+            'このタブの再読み込み、または次の取り込みまで取り消せます。',
+            'Available in this tab until you reload it or start another import.',
+          ),
+        ),
+      );
+  }
+  showUndo(false);
   const extras = shortcutChoice('backup-shortcuts');
   const exports = el('div', 'export-actions');
 
   const report: Report = (operation, message, state) => {
-    const target = operation === 'import' ? status : result;
-    const other = operation === 'import' ? result : status;
+    const importing = operation === 'import' || operation === 'undo';
+    const target = importing ? status : result;
+    const other = importing ? result : status;
     const busy = state === 'busy';
     other.textContent = '';
     target.textContent = message;
     target.dataset.state = state;
     file.disabled = backup.disabled = offline.disabled = extras.input.disabled = busy || isDemo;
     markdownFiles.disabled = markdownButton.disabled = busy || isDemo;
+    for (const { picker, choose } of sources) picker.disabled = choose.disabled = busy || isDemo;
+    showUndo(busy);
     for (const btn of exports.querySelectorAll('button')) btn.disabled = busy;
-    const control = { import: file, backup, html: offline, export: exports }[operation];
+    const control = { import: file, undo: undoButton, backup, html: offline, export: exports }[operation];
     if (busy) control.setAttribute('aria-busy', 'true');
     else control.removeAttribute('aria-busy');
 
@@ -157,15 +270,22 @@ export function backupControls(panel: HTMLElement, { refresh }: LibraryView, tra
     if (library.transferring) {
       file.value = '';
       markdownFiles.value = '';
+      for (const { picker } of sources) picker.value = '';
       toast(uiText('バックアップの処理が終わるまでお待ちください。', 'Wait for the backup to finish.'));
       return;
     }
 
-    const focused = [file, markdownButton, backup, offline, ...exports.querySelectorAll('button')].find(
-      (node) => node === document.activeElement,
-    );
+    const focused = [
+      file,
+      markdownButton,
+      ...sources.map(({ choose }) => choose),
+      backup,
+      offline,
+      ...exports.querySelectorAll('button'),
+    ].find((node) => node === document.activeElement);
     const job = { operation, report, message: initial };
     active = job;
+    if (operation === 'import') recentMigration = [];
     library.transferring = true;
     try {
       job.report(operation, initial, 'busy');
@@ -188,6 +308,7 @@ export function backupControls(panel: HTMLElement, { refresh }: LibraryView, tra
       // 同じファイルでの再試行を可能にし、処理中に移動したフォーカスは奪わない。
       file.value = '';
       markdownFiles.value = '';
+      for (const { picker } of sources) picker.value = '';
       if (focused?.isConnected && document.activeElement === document.body)
         focused.focus({ preventScroll: true });
     }
@@ -422,7 +543,9 @@ export function backupControls(panel: HTMLElement, { refresh }: LibraryView, tra
   file.setAttribute('aria-describedby', sharing.id + ' ' + status.id);
 
   async function importSelection(
-    source: { kind: 'markdown'; files: File[] } | { kind: 'bookmarks' | 'enex' | 'csv'; file: File },
+    source:
+      | { kind: 'markdown'; files: File[] }
+      | { kind: 'bookmarks' | 'enex' | 'csv' | 'hatena' | 'notion'; file: File },
     progress: Progress,
   ) {
     const report = (phase: 'check' | 'restore', n: number, total: number) => {
@@ -438,10 +561,15 @@ export function backupControls(panel: HTMLElement, { refresh }: LibraryView, tra
         n <= 32,
       );
     };
+    const remember = (cards: Bookmark[]) => {
+      recentMigration = cards;
+    };
     const result =
       source.kind === 'markdown'
-        ? await migrateMarkdown(source.files, previewMigration, report)
-        : await migrateLibrary(source.file, source.kind, previewMigration, report);
+        ? await migrateMarkdown(source.files, previewMigration, report, remember)
+        : source.kind === 'notion'
+          ? await migrateNotionCsv(source.file, chooseNotionColumns, previewMigration, report, remember)
+          : await migrateLibrary(source.file, source.kind, previewMigration, report, remember);
     if (!result) return uiText('カードは追加されませんでした。', 'No cards were added.');
     await refresh();
     return result.unselected
@@ -528,18 +656,12 @@ export function backupControls(panel: HTMLElement, { refresh }: LibraryView, tra
     ),
   );
   hint.id = 'markdown-import-hint';
-  const notion = el(
-    'p',
-    'field-hint',
-    uiText(
-      'Notionは「マークダウンとCSV」で書き出し、ZIPを展開して.mdを選びます。データベースのCSVと添付ファイルは対象外です。',
-      'For Notion, export as Markdown & CSV, unzip the file and choose .md pages. Database CSVs and attachments are excluded.',
-    ),
+  markdownButton.setAttribute(
+    'aria-describedby',
+    [hint.id, 'notion-import-hint', sharing.id, status.id].join(' '),
   );
-  notion.id = 'notion-import-hint';
-  markdownButton.setAttribute('aria-describedby', [hint.id, notion.id, sharing.id, status.id].join(' '));
-  markdown.append(markdownButton, markdownFiles, hint, notion);
-  panel.append(sharing, upload, markdown, status);
+  markdown.append(markdownButton, markdownFiles, hint);
+  panel.append(sharing, upload, markdown, ...sources.map(({ row }) => row), status, undo);
   if (active) {
     active.report = report;
     report(active.operation, active.message, 'busy');

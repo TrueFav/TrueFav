@@ -48,6 +48,9 @@ import { action, currentDialog, dialog, panelUpdates, toast, toastNode } from '.
 import { button, el, guideLink, icon, iconButton, type IconName } from './elements';
 import { emptyLibrary } from './empty-library';
 import { chooseStartupLibrary, showLauncherFallback } from './library-launcher';
+import { listenForVisits } from '../lib/library-visit';
+import { createShortcutStore } from '../lib/library-shortcuts';
+import { findSavedLink } from '../lib/saved-link';
 import { createLibraryShortcuts } from './library-shortcuts';
 import { showSocialStart } from './social-start';
 import { showReleaseNotice } from './release-notice';
@@ -359,6 +362,34 @@ function buildSidebar() {
     ),
   );
   sidebar.append(sideBottom);
+
+  // 一覧のサイドバーとChromeのパネルは別々に切り替えられる。表示順とTabキーの順番をそろえる。
+  const layoutKey = 'truefav:library:compact-tags';
+  const toggle = iconButton(uiText('タグ中心のコンパクト表示', 'Compact tag view'), 'tag', () => {
+    const enabled = !sidebar.classList.contains('tag-first');
+    setTagLayout(enabled);
+    if (!isDemo) {
+      try {
+        localStorage.setItem(layoutKey, enabled ? '1' : '0');
+      } catch {
+        /* 書き込み禁止でも表示だけ切り替える。 */
+      }
+    }
+  });
+  toggle.classList.add('tag-layout');
+  libraryLabel.classList.add('library-heading');
+  libraryLabel.append(toggle);
+  function setTagLayout(enabled: boolean) {
+    sidebar.classList.toggle('tag-first', enabled);
+    toggle.setAttribute('aria-pressed', String(enabled));
+    if (enabled) libraryLabel.after(tagsHeading, tagsNav);
+    else sourceNav.after(tagsHeading, tagsNav);
+  }
+  try {
+    setTagLayout(!isDemo && localStorage.getItem(layoutKey) === '1');
+  } catch {
+    setTagLayout(false);
+  }
 
   if (web) {
     const veil = button('', 'sidebar-veil', () => sidebar.classList.remove('open'));
@@ -735,6 +766,7 @@ function renderSidebar() {
     const dot = el('span', 'tag-dot');
     dot.style.setProperty('--tag-color', ['#e59a83', '#a8ae8b', '#a69fc4', '#86aeb2', '#d5b77c'][i % 5]);
     btn.prepend(dot);
+    btn.title = tag;
     btn.append(el('span', 'tag-count', String(count)));
     btn.classList.toggle('active', query.tags?.includes(tag) ?? false);
     tagsNav.append(shortcuts.tagRow(btn, tag));
@@ -1358,6 +1390,35 @@ async function init() {
   // 初回の読み込みが長くても、その間に他のタブで保存したカードを見落とさない。
   watchLibrary();
   await refresh();
+  if (!web && !library.loadFailed) {
+    void listenForVisits(async (target) => {
+      // 別タブの操作で入力中のフォームを閉じない。
+      if (currentDialog?.open) return 'busy';
+      if (target.kind === 'lookup') {
+        openQuery({ text: target.text, sort: 'saved-desc' });
+      } else if (target.kind === 'search') {
+        const saved = (await createShortcutStore(false).load()).searches.find((s) => s.id === target.id);
+        if (!saved) return 'missing';
+        if (currentDialog?.open) return 'busy';
+        openQuery(saved.query);
+      } else {
+        await refresh();
+        if (currentDialog?.open) return 'busy';
+        if (library.loadFailed) return 'failed';
+        if (target.kind === 'recover') {
+          const found = findSavedLink(library.posts, target.url);
+          if (found) openBookmark(found);
+          else openBookmark(undefined, [], { url: target.url, title: '', text: '' });
+        } else {
+          const item = library.posts.find((p) => p.id === target.id);
+          if (!item) return 'missing';
+          if (target.kind === 'tags') openTags([item.id]);
+          else openBookmark(item);
+        }
+      }
+      return 'opened';
+    });
+  }
   if (!web && !library.loadFailed)
     void showSocialStart(main).catch(() => {
       // SNSの初回案内を出せない環境でも、一覧と通常の設定は利用できる。

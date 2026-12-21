@@ -33,10 +33,29 @@ const style = /* CSS */ `
   }
   button:hover { background: #f7e9cc; }
   button:focus-visible { outline: 2px solid #854c08; }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .actions button {
+    width: auto;
+    min-height: 36px;
+    height: auto;
+    margin: 0;
+    padding: 6px 12px;
+    border: 1px solid #bd975e;
+    font: inherit;
+    font-weight: 600;
+  }
+  .actions .review { color: white; background: #864208; border-color: #864208; }
+  .actions .review:hover { background: #683000; }
+  .actions button:disabled { opacity: .65; cursor: wait; }
 `;
 
+interface RecoveryOptions {
+  candidate(): string | undefined;
+  open(url?: string): Promise<void>;
+}
+
 // 保存画面の外側を押すと編集中の内容が閉じるため、保存画面とは同時に表示しない。
-export function showCaptureWarning(doc: Document): () => void {
+export function showCaptureWarning(doc: Document, recovery?: RecoveryOptions): () => void {
   const win = doc.defaultView;
   if (!win || doc.getElementById('truefav-capture-panel') || doc.getElementById('truefav-capture-warning'))
     return () => {};
@@ -90,6 +109,45 @@ export function showCaptureWarning(doc: Document): () => void {
     win.clearTimeout(timer);
     host.remove();
   };
+  if (recovery) {
+    const link = recovery.candidate();
+    const fallback = details.textContent;
+    const actions = doc.createElement('div');
+    actions.className = 'actions';
+    const open = (label: string, url?: string) => {
+      const button = doc.createElement('button');
+      button.type = 'button';
+      button.textContent = label;
+      button.addEventListener('click', async (event) => {
+        if (!event.isTrusted || !host.isConnected || button.disabled) return;
+        if (url && recovery.candidate() !== url) {
+          button.remove();
+          details.textContent = fallback;
+          return;
+        }
+        const buttons = actions.querySelectorAll('button');
+        for (const control of buttons) control.disabled = true;
+        try {
+          await recovery.open(url);
+          close();
+        } catch {
+          details.textContent = fallback;
+          for (const control of buttons) control.disabled = false;
+        }
+      });
+      actions.append(button);
+      return button;
+    };
+    if (link) {
+      details.textContent = uiText(
+        '保存済みならカードを開きます。未保存なら、投稿のURLを確認してから保存できます。',
+        'Open the saved card or review the post URL before saving it.',
+      );
+      open(uiText('投稿を確認', 'Review post'), link).className = 'review';
+    }
+    open(uiText('一覧を開く', 'Open library'));
+    panel.append(actions);
+  }
   // 読んでいる途中やキーボードで操作中は閉じない。ページのフォーカスは移動しない。
   let hovered = false;
   const schedule = () => {

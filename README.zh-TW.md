@@ -22,13 +22,19 @@
 
 - **[網頁版](https://truefav.github.io/guide/zh-TW/#save)**　在「新增網址」貼上連結。沒有連結的靈感可以用「新增筆記」記下來。也可以[從手機分享](https://truefav.github.io/guide/zh-TW/#mobile)或[收藏檔案連結](https://truefav.github.io/guide/zh-TW/#files)。
 - **[Chrome 擴充功能](https://truefav.github.io/guide/zh-TW/#chrome)**　在網頁上按一下滑鼠右鍵即可儲存。在[社群網站連動](https://truefav.github.io/guide/zh-TW/#social)中，可選擇在 X 上按讚或加入書籤時儲存貼文。
-- **[Chrome 側邊面板](https://truefav.github.io/guide/zh-TW/#side-panel)**　瀏覽目前的網頁時就能尋找已儲存的連結。面板一開始只顯示書籤，可切換至社群貼文或全部連結，也可將「我的標籤」等篩選條件設為預設值。
+- **[Chrome 側邊面板](https://truefav.github.io/guide/zh-TW/#side-panel)**　瀏覽目前網頁時就能尋找書籤、社群貼文或全部連結。按一下頂端的標籤圖示可切換至精簡檢視，也可將「我的標籤」等篩選條件設為預設值。
 - **影片縮圖**　透過擴充功能儲存 YouTube 或 Niconico 影片播放頁面時，只有在確認圖片與影片相符後，才會記錄圖片網址。手動附加的圖片會優先顯示，也可以編輯卡片移除縮圖。
 - **[從其他應用程式匯入](https://truefav.github.io/guide/zh-TW/#migration)**　可從瀏覽器書籤 HTML、Evernote ENEX 及先前從 Raindrop.io 或 Pocket 匯出的 CSV 中選取項目，也可逐一匯入 Obsidian 或 Notion 的 Markdown 檔案。也可以直接從 TrueFav 的離線閱讀用 HTML 檔案還原。
 
+**0.20.0 新功能**
+
+- **避免重複儲存連結**　貼上透過 X 串接功能儲存過的貼文連結，或已儲存的 YouTube 影片短網址時，TrueFav 會提示你開啟原有的卡片。指定播放時間的連結仍可另外儲存。
+- **匯入連結與復原匯入**　可以從 Notion 資料庫 CSV 或 Hatena Bookmark 匯出的 HTML 選取連結。匯入所選項目後，按一下「復原上次匯入」，只會將這次新增且未修改的卡片移至垃圾桶。請在重新載入目前分頁或開始下一次匯入前操作。
+- **[TrueFav New Tab 1.0.0](https://truefav.github.io/guide/zh-TW/#new-tab)**　這是可選的獨立擴充功能。與 Chrome 版 TrueFav 本體 0.20.0 以上版本一同啟用後，新分頁會改為 TrueFav 搜尋畫面。釘選連結預設為隱藏，可在本體的「常規」設定中開啟顯示。
+
 你可以在標題、作者、已儲存的貼文內容、擴充功能擷取的文章內容和筆記中[搜尋](https://truefav.github.io/guide/zh-TW/#search)。也可以事後加上標籤，依標籤篩選。
 
-安裝擴充功能後第一次開啟收藏庫時，可以選擇常用的社群網站。預設只開啟 X。也可以先略過，稍後在設定中變更。
+首次開啟 Chrome 擴充功能時，可以選擇使用方式。「以書籤為主」會關閉所有社群網站（包括 X）的自動儲存。「以社群貼文為主」和「兩者都用」預設只啟用 X。日後可在設定中變更。
 
 **網頁版和擴充功能各自儲存卡片。** 在同一個 Chrome 個人資料中，可以把官方網頁版的卡片一次複製到商店版擴充功能，也可以用相同的雲端帳戶[同步兩個收藏庫](https://truefav.github.io/guide/zh-TW/#sync)。兩邊都是 0.19.2 以上版本時，還能選擇預設開啟的收藏庫。這項選擇不會移動卡片。
 
@@ -59,7 +65,7 @@
 
 ## 從原始碼執行
 
-網頁版和公開原始碼的版本均為 **0.19.9**。商店版的推出時間取決於審查進度。移轉後若要釋放網頁版占用的空間，兩邊都必須是 0.19.4 以上版本。詳見[如何確認目前的版本](https://truefav.github.io/guide/zh-TW/#version) · [更新紀錄](CHANGELOG.md)。
+TrueFav 本體和官方網頁版的目前版本均為 **0.20.0**。Chrome 擴充功能本體和 TrueFav New Tab 分別接受審查，推出時間可能不同。移轉後若要釋放網頁版占用的空間，兩邊都必須是 0.19.4 以上版本。詳見[如何確認目前的版本](https://truefav.github.io/guide/zh-TW/#version) · [更新紀錄](CHANGELOG.md)。
 
 請使用 Node.js 22.18 以上版本，在專案根目錄執行以下指令。在本機儲存與搜尋時，連線設定可以留空。
 

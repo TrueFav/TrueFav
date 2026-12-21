@@ -1,7 +1,7 @@
 import test, { type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { Window } from 'happy-dom';
-import { CapturePopover } from '../src/content/popover';
+import { CapturePopover, SavedLinkNotice } from '../src/content/popover';
 import { UserError } from '../src/lib/user-error';
 import type { Annotations, Reviewable } from '../src/lib/types';
 import type { AuthorChoice } from '../src/lib/author-history';
@@ -50,6 +50,10 @@ function editor(
     return (root = attach.call(this, init));
   });
   return {
+    error(error: unknown) {
+      panel.showError(error, async () => assert.fail('unexpected retry'), anchor);
+      return root;
+    },
     open(post: Reviewable, prompt = true) {
       panel.showCapture(post, anchor, prompt);
       return root;
@@ -69,6 +73,17 @@ const posts = demoPosts();
 const reel = posts.find((p) => p.url.includes('instagram.com/reel/'))!;
 const tweet = posts.find((p) => p.kind === 'post')!;
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+test('保存済みURLは再読み込みや再試行を促さず、既存カードの情報を表示しない', (t) => {
+  const { error } = editor(t, async () => assert.fail('unexpected save'));
+  const message = 'このURLは保存済みです。';
+  const notice = error(new SavedLinkNotice(message));
+  assert.ok(notice.querySelector('.heading')?.textContent?.includes(message));
+  assert.equal(notice.querySelector('.footer, .error, input, textarea'), null);
+  const failure = error(new Error('private details'));
+  assert.equal(failure.querySelector('.error')?.textContent, '投稿を保存できませんでした');
+  assert.equal(failure.querySelector('button.done')?.textContent, '再試行');
+});
 
 test('動画と右クリックしたチャンネルを表示し、候補変更後は確認し直してから保存する', async (t) => {
   const video = posts.find((p) => p.kind === 'bookmark' && p.url.includes('youtube.com'))!;

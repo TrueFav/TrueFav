@@ -133,6 +133,14 @@ try {
   const panel = page.locator('#social-start');
   const pick = (network) => panel.locator('input[type=checkbox][value="' + network + '"]');
   const apply = panel.locator('#social-start-apply');
+  const mode = (key) => panel.locator('input[type=radio][value="' + key + '"]');
+  const panelChoice = () =>
+    page.evaluate(async () => {
+      const filter = 'truefav:side-panel:filters';
+      const action = 'truefav:side-panel:action';
+      const stored = await chrome.storage.local.get([filter, action]);
+      return [stored[filter]?.mode ?? null, stored[action] ?? null];
+    });
   const reoffer = async () => {
     await page.evaluate((key) => chrome.storage.local.set({ [key]: true }), key);
     await page.reload();
@@ -152,7 +160,9 @@ try {
     sites,
     '手動保存専用のサイトを含めず、対象すべてを表示する',
   );
-  assert.deepEqual(await values('input:checked'), ['x']);
+  assert.deepEqual(await values('input[type=radio]'), ['all', 'bookmarks', 'social']);
+  assert.deepEqual(await values('input:checked'), ['social', 'x']);
+  const defaultPanelChoice = await panelChoice();
   assert.deepEqual(await readState(page), initial);
   const terms = panel.locator('.social-start-terms');
   assert.equal(await terms.isVisible(), false);
@@ -166,6 +176,7 @@ try {
   await panel.waitFor({ state: 'detached' });
   const skipped = { ...initial, pending: false };
   assert.deepEqual(await readState(page), skipped);
+  assert.deepEqual(await panelChoice(), defaultPanelChoice, 'あとではアイコンやパネルの設定も変えない');
   await page.reload();
   await page.locator('.empty-state').waitFor();
   assert.equal(await panel.count(), 0);
@@ -178,8 +189,40 @@ try {
   await apply.click();
   await panel.waitFor({ state: 'detached' });
   assert.deepEqual(await readState(page), skipped, 'Xのみでは追加権限を求めない');
+  assert.deepEqual(await panelChoice(), ['social', false]);
   await reoffer();
   await panel.waitFor();
+  await pick('youtube').check();
+  await mode('bookmarks').check();
+  assert.equal(await pick('x').isVisible(), false);
+  await mode('all').check();
+  assert.ok(await pick('youtube').isChecked());
+  await mode('bookmarks').check();
+  await apply.click();
+  await panel.waitFor({ state: 'detached' });
+  assert.deepEqual(
+    await readState(page),
+    { ...skipped, x: false },
+    'ブックマーク中心ではXを切り、追加サイトへの許可も求めない',
+  );
+  assert.deepEqual(await panelChoice(), ['bookmarks', true]);
+  await page.reload();
+  await page.locator('.settings-button').click();
+  await page.getByRole('tab', { name: 'SNS連携', exact: true }).click();
+  await page.getByLabel('Xと連携', { exact: true }).check();
+  await page.waitForFunction(
+    async () =>
+      (await chrome.storage.local.get('truefav-settings'))['truefav-settings']?.captureEnabled === true,
+  );
+  // SNS連携の設定画面は、表示のたびに初回案内の印を消す。閉じてから新規導入を再現する。
+  await page.getByLabel('Xと連携', { exact: true }).and(page.locator(':enabled')).waitFor();
+  await page.keyboard.press('Escape');
+  await page.locator('#settings-panel').waitFor({ state: 'hidden' });
+  await page.goto(index);
+  await page.locator('.empty-state').waitFor();
+  await reoffer();
+  await panel.waitFor();
+  await mode('all').check();
   await pick('x').uncheck();
   await pick('youtube').check();
   await pick('bluesky').check();
@@ -187,7 +230,8 @@ try {
   await apply.click();
   await panel.locator('[role=alert]').filter({ hasText: '許可されません' }).waitFor();
   assert.ok(await apply.isEnabled());
-  assert.deepEqual(await values('input:checked'), ['bluesky', 'youtube']);
+  assert.deepEqual(await values('input:checked'), ['all', 'bluesky', 'youtube']);
+  assert.deepEqual(await panelChoice(), ['bookmarks', true], '権限拒否後は初期表示も変えない');
   const request = { origins: chosen };
   assert.deepEqual(
     await readState(page),
@@ -207,6 +251,7 @@ try {
     requests: [request, request],
   };
   assert.deepEqual(await readState(page), applied);
+  assert.deepEqual(await panelChoice(), ['all', true]);
   // 設定済みなら未処理の印が残った場合も案内と権限要求を繰り返さない。
   await reoffer();
   await page.waitForFunction(async (key) => (await chrome.storage.local.get(key))[key] !== true, key);

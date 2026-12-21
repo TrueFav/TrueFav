@@ -28,3 +28,4 @@ test-results/
 dist-chromium/
 dist-firefox/
 dist-safari/
+dist-new-tab/

@@ -1,15 +1,21 @@
 import { bookmarkId, createBookmark } from './bookmark';
-import { parseBookmarksHtml } from './bookmarks-import';
+import { parseBookmarksHtml, parseHatenaBookmarks } from './bookmarks-import';
 import { parseEnex } from './enex-import';
 import { parseMarkdownFiles } from './markdown-import';
-import { parseMigrationCsv, type MigrationCsvKind } from './migration-csv';
+import {
+  notionColumnNames,
+  parseMigrationCsv,
+  parseNotionCsv,
+  type MigrationCsvKind,
+  type NotionColumns,
+} from './migration-csv';
 import { readMigrationText } from './migration-file';
 import { noteUrl } from './note-url';
-import { existingCardIds, notifyArticleChanges, restoreBatch } from './repository';
+import { addMigrationCards, existingMigrationKeys, notifyArticleChanges } from './repository';
+import { savedLinkKey } from './saved-link';
 import { normalizePost } from './validation';
 import { UserError } from './user-error';
 import type { Bookmark } from './types';
-import { InterruptedRestore } from './backup';
 
 type EnexNote = ReturnType<typeof parseEnex>['notes'][number];
 type Link = ReturnType<typeof parseBookmarksHtml>['bookmarks'][number];
@@ -28,7 +34,7 @@ export interface MigrationGroup {
   count: number;
 }
 export interface MigrationSummary extends Preview {
-  kind: 'enex' | 'bookmarks' | 'markdown' | MigrationCsvKind;
+  kind: 'enex' | 'bookmarks' | 'markdown' | 'hatena' | 'notion' | MigrationCsvKind;
   groups: MigrationGroup[];
   preview(selected: ReadonlySet<number>): Preview;
   total: number;
@@ -44,6 +50,7 @@ export interface MigrationChoice {
 }
 type Approve = (summary: MigrationSummary) => Promise<MigrationChoice | undefined>;
 type Progress = (phase: 'check' | 'restore', count: number, total: number) => void;
+type Imported = (cards: Bookmark[]) => void;
 
 // タイトルや本文が同じでも、作成時刻や元のリンクが異なるノートは別に扱う。
 // ENEXには通常GUIDがない。同じファイルでの再試行に備え、内容から安定した内部キーを得る。
@@ -118,31 +125,62 @@ function addTags(card: Bookmark, tags: string[]) {
 
 export async function migrateLibrary(
   file: Blob,
-  kind: 'enex' | 'bookmarks' | 'csv',
+  kind: 'enex' | 'bookmarks' | 'csv' | 'hatena',
   approve: Approve,
   progress?: Progress,
+  imported?: Imported,
 ) {
   const text = await readMigrationText(file, kind === 'enex');
   if (kind === 'csv') {
     const parsed = parseMigrationCsv(text);
-    return prepareMigration(parsed.bookmarks, parsed.kind, parsed, approve, progress);
+    return prepareMigration(parsed.bookmarks, parsed.kind, parsed, approve, progress, imported);
   }
-  const parsed = kind === 'enex' ? parseEnex(text) : parseBookmarksHtml(text, { includeFolderIds: true });
+  if (
+    kind === 'bookmarks' &&
+    /<title>\s*(?:はてなブックマーク|hatena(?:::|\s+)bookmark)/i.test(text.slice(0, 4096))
+  )
+    kind = 'hatena';
+  const parsed =
+    kind === 'enex'
+      ? parseEnex(text)
+      : kind === 'hatena'
+        ? parseHatenaBookmarks(text)
+        : parseBookmarksHtml(text, { includeFolderIds: true });
   return prepareMigration(
     'notes' in parsed ? parsed.notes : parsed.bookmarks,
     kind,
     parsed,
     approve,
     progress,
+    imported,
   );
 }
 
-export async function migrateMarkdown(files: readonly File[], approve: Approve, progress?: Progress) {
-  const parsed = await parseMarkdownFiles(files);
-  return prepareMigration(parsed.notes, 'markdown', parsed, approve, progress);
+export async function migrateNotionCsv(
+  file: Blob,
+  choose: (names: string[]) => Promise<NotionColumns | undefined>,
+  approve: Approve,
+  progress?: Progress,
+  imported?: Imported,
+) {
+  const text = await readMigrationText(file, false);
+  const columns = await choose(notionColumnNames(text));
+  if (!columns) return;
+  const parsed = parseNotionCsv(text, columns);
+  return prepareMigration(parsed.bookmarks, 'notion', parsed, approve, progress, imported);
 }
 
-type Row = { card: Bookmark; groups: number[]; tags: string[] };
+export async function migrateMarkdown(
+  files: readonly File[],
+  approve: Approve,
+  progress?: Progress,
+  imported?: Imported,
+) {
+  const parsed = await parseMarkdownFiles(files);
+  return prepareMigration(parsed.notes, 'markdown', parsed, approve, progress, imported);
+}
+
+type Row = { key: string; card: Bookmark; groups: number[]; tags: string[] };
 
 // 選択外の同一URLからタイトルやタグが混ざらないように、重複をまとめる前に範囲を絞る。
 // 元のカードは変更しない。何度選び直してもプレビューと確定時に同じ処理を使う。
@@ -152,11 +190,11 @@ function collect(rows: Row[], selected?: ReadonlySet<number>) {
     omittedTags = 0;
   for (const row of rows) {
     if (selected && !row.groups.some((id) => selected.has(id))) continue;
-    let item = fresh.get(row.card.id);
+    let item = fresh.get(row.key);
     if (item) repeated++;
     else {
       item = { ...row.card, tags: [...row.card.tags] };
-      fresh.set(item.id, item);
+      fresh.set(row.key, item);
     }
     omittedTags += addTags(item, row.tags);
   }
@@ -171,6 +209,7 @@ async function prepareMigration(
   parsed: { skipped: number; oversized?: number; resources?: number; encrypted?: number },
   approve: Approve,
   progress?: Progress,
+  imported?: Imported,
 ) {
   const stats = {
     kind,
@@ -182,7 +221,8 @@ async function prepareMigration(
     encrypted: parsed.encrypted ?? 0,
   };
   // 確認を終えるまで、カードの保存も共有先への送信も開始しない。
-  const existing = await existingCardIds();
+  const links = kind !== 'enex' && kind !== 'markdown';
+  const existing = await existingMigrationKeys(links);
   const rows: Row[] = [];
   const groups: MigrationGroup[] = [];
   const byKey = new Map<string | number, MigrationGroup>();
@@ -226,20 +266,23 @@ async function prepareMigration(
     for (const row of batch) {
       if (!row) continue;
       const { card, entry } = row;
-      if (existing.has(card.id)) {
+      const key = (links && savedLinkKey(card.url)) || card.id;
+      if (existing.has(card.id) || existing.has(key)) {
         stats.existing++;
         continue;
       }
-      if ('folders' in entry && kind !== 'pocket') {
+      if ('folders' in entry && (kind === 'bookmarks' || kind === 'raindrop')) {
         rows.push({
+          key,
           card,
           groups: [group(entry.folders, entry.folderId)],
           tags: [...entry.tags, ...entry.folders],
         });
       } else if ('fileName' in entry) {
-        rows.push({ card, groups: [group([entry.fileName])], tags: [] });
+        rows.push({ key, card, groups: [group([entry.fileName])], tags: [] });
       } else {
         rows.push({
+          key,
           card,
           groups: entry.tags.length ? entry.tags.map((tag) => group([tag])) : [group([])],
           tags: entry.tags,
@@ -260,23 +303,15 @@ async function prepareMigration(
   if (!cards.length) return;
   const unselected = rows.length - cards.length - preview.repeated;
 
-  // restoreBatch はID昇順を前提とし、確認中に追加・削除されたIDも書き込み時に再確認する。
-  cards.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-  let imported = 0;
-  try {
-    for (let i = 0; i < cards.length; i += 32) {
-      const chunk = cards.slice(i, i + 32);
-      const result = await restoreBatch(
-        chunk.map((post) => ({ post: choice.tags ? post : { ...post, tags: [] } })),
-      );
-      imported += result.imported;
-      progress?.('restore', i + chunk.length, cards.length);
-    }
-    return { imported, skipped: stats.total - imported - unselected, ...(unselected ? { unselected } : {}) };
-  } catch (error) {
-    if (imported) throw new InterruptedRestore(imported, 0);
-    throw error;
-  } finally {
-    if (imported) notifyArticleChanges();
+  if (!choice.tags) for (const card of cards) card.tags = [];
+  const added = await addMigrationCards(cards, links, (n) => progress?.('restore', n, cards.length));
+  if (added.length) {
+    imported?.(added);
+    notifyArticleChanges();
   }
+  return {
+    imported: added.length,
+    skipped: stats.total - added.length - unselected,
+    ...(unselected ? { unselected } : {}),
+  };
 }

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "__MSG_appName__",
-  "version": "0.19.9",
+  "version": "0.20.0",
   "description": "__MSG_appDescription__",
   "minimum_chrome_version": "116",
   "permissions": ["storage", "identity", "activeTab", "scripting", "contextMenus", "sidePanel"],
@@ -10,6 +10,7 @@
   },
   "optional_host_permissions": ["https://*/*", "http://*/*"],
   "externally_connectable": {
+    "ids": ["ankmedfilgmajalmkfegjchpecmkneja"],
     "matches": ["https://truefav.github.io/", "https://truefav.github.io/index.html"]
   },
   "commands": {

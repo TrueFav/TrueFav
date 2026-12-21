@@ -2,9 +2,12 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import 'fake-indexeddb/auto';
 import { readBackupSnapshot, writeBackup } from '../src/lib/backup';
+import { createBookmark } from '../src/lib/bookmark';
+import { SavedLinkError } from '../src/lib/saved-link';
 import { sharedCard } from '../src/lib/mcp-scope';
 import {
   commitReview,
+  restoreBatch,
   fillSavedVideoThumbnail,
   listRecords,
   markSynced,
@@ -104,7 +107,11 @@ test('再訪した動画の標準URLとShortsに一度の読み取りで補完�
     fillSavedVideoThumbnail(shorts + '?feature=test', read, signal);
   await visit(async () => assert.fail());
   const first = await saveBookmark({ ...fields, url, memo: '手動のメモ' }, 'capture', undefined, 'like');
-  const second = await saveBookmark({ ...fields, url: shorts, title: '手動のタイトル' }, 'new');
+  const draft = { ...fields, url: shorts, title: '手動のタイトル' };
+  await assert.rejects(saveBookmark(draft, 'new'), SavedLinkError);
+  // 旧版で既に別々に保存されていた2枚は統合せず、両方の画像を補う。
+  const second = await createBookmark(draft, true);
+  assert.equal((await restoreBatch([{ post: second }])).imported, 1);
   t.after(() => removePosts([first.id, second.id]));
   await markSynced(first.id, first.updatedAt);
   await markSynced(second.id, second.updatedAt);

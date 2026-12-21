@@ -155,8 +155,18 @@ async function check(page, entry, target) {
   const includeTags = (file) => target === 'extension' || (file === files[0] ? width !== 320 : width === 320);
   page.setDefaultTimeout(10000);
   const errors = [];
+  let confirmUndo;
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('dialog', (dialog) => {
+    if (
+      confirmUndo !== undefined &&
+      dialog.type() === 'confirm' &&
+      /今回追加した1件.*ゴミ箱.*同期.*AI/.test(dialog.message())
+    ) {
+      const accepted = confirmUndo;
+      confirmUndo = undefined;
+      return accepted ? dialog.accept() : dialog.dismiss();
+    }
     errors.push(dialog.message());
     return dialog.dismiss();
   });
@@ -378,6 +388,59 @@ async function check(page, entry, target) {
     );
     await finish(/1件を取り込みました/);
 
+    // はてなブックマークはコメントのタグでも選べる。非公開の項目は候補にも出さない。
+    await page.locator('#import-hatena + input').setInputFiles({
+      name: 'hatena.html',
+      mimeType: 'text/html',
+      buffer: Buffer.from(
+        '<!DOCTYPE NETSCAPE-Bookmark-file-1><DL><DT><A HREF="https://hatena.example/1" TAGS="書店">森の本屋</A><DD>[散歩]駅の北側<DT><A HREF="https://hatena.example/2" PRIVATE="1">非公開の場所</A></DL>',
+      ),
+    });
+    await clearSelection(2);
+    await option('散歩').check();
+    await count(1, ['森の本屋']);
+    assert.doesNotMatch(await preview.textContent(), /非公開の場所/);
+    await checkLayout('Hatena');
+    await submit.click();
+    await finish(/1件を取り込みました/);
+
+    // 任意の列を選ぶ専用画面。無効な列の重複指定も、割り当てない列の内容も取り込まない。
+    await page.locator('#import-notion + input').setInputFiles({
+      name: 'places.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from(
+        '名前,公式サイト,タグ,用途,担当者\n花の図書館,https://notion.example/1,図書館,本を借りる,非表示の項目\n木の家,https://notion.example/2,住宅,,非表示の項目',
+      ),
+    });
+    const columns = page.locator('dialog.migration-notion[open]');
+    await columns.waitFor();
+    assert.doesNotMatch(await columns.textContent(), /非表示の項目/);
+    const urlColumn = columns.locator('select[name=url]');
+    assert.ok(await submit.isDisabled());
+    await urlColumn.selectOption('0');
+    assert.ok(await submit.isDisabled());
+    await urlColumn.selectOption('1');
+    await columns.locator('select[name=note]').selectOption('3');
+    await checkLayout('Notion CSV');
+    await shot('notion-columns');
+    await submit.click();
+    await clearSelection(2);
+    await option('図書館').check();
+    await count(1, ['花の図書館']);
+    await submit.click();
+    await finish(/1件を取り込みました/);
+    const undo = page.locator('#undo-migration');
+    await undo.waitFor();
+    confirmUndo = false;
+    await undo.click();
+    assert.equal(confirmUndo, undefined);
+    assert.ok(await undo.isEnabled());
+    confirmUndo = true;
+    await undo.click();
+    await undo.waitFor({ state: 'hidden' });
+    assert.equal(confirmUndo, undefined);
+    await finish(/ゴミ箱に移動しました（1件）.*0件/);
+
     // Markdown専用ボタンから複数選択。検索結果にないファイルの選択も維持する。
     const [picker] = await Promise.all([
       page.waitForEvent('filechooser'),
@@ -417,6 +480,7 @@ async function check(page, entry, target) {
       '帰りの電車',
       ...csvSources.map((file) => file.title),
       '元の一覧',
+      '森の本屋',
       '山歩き',
       'route',
       notionTitle,
@@ -439,6 +503,12 @@ async function check(page, entry, target) {
       );
     }
     assert.equal(await card('元の一覧').locator('.page-title').getAttribute('href'), localUrl);
+    assert.equal(await card('森の本屋').locator('.memo-text').textContent(), '[散歩]駅の北側');
+    assert.deepEqual(await card('森の本屋').locator('.card-tags .tag-pill').allTextContents(), [
+      '書店',
+      '散歩',
+    ]);
+    assert.equal(await card('花の図書館').count(), 0);
     for (const title of ['山の計画', '帰りの電車', '山歩き', 'route', notionTitle])
       assert.equal(await card(title).locator('.card-tags .tag-pill').count(), 0);
     for (const [i, title] of ['山歩き', 'route', notionTitle].entries())
@@ -516,7 +586,7 @@ async function check(page, entry, target) {
       'PASS',
       target,
       width,
-      'ENEX, bookmarks, Raindrop, Pocket, TrueFav CSV, Markdown, Notion, selection, cancel, invalid file, preview, tags, duplicates, persistence, no external requests',
+      'ENEX, bookmarks, Hatena, Raindrop, Pocket, TrueFav CSV, Markdown, Notion pages and CSV, selection, cancel, undo, invalid file, preview, tags, duplicates, persistence, no external requests',
     );
   } finally {
     await page.close();

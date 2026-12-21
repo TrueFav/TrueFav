@@ -22,13 +22,19 @@ YouTube에서 보기　[영어](https://youtu.be/fPPxbu9TdSM) · [일본어](htt
 
 - **[웹 앱](https://truefav.github.io/guide/ko/#save)** — ‘URL 추가’에 링크를 붙여 넣으세요. 링크가 없는 아이디어는 ‘메모 추가’로 남기세요. [스마트폰에서 공유](https://truefav.github.io/guide/ko/#mobile)하거나 [파일 링크를 저장](https://truefav.github.io/guide/ko/#files)할 수도 있습니다.
 - **[Chrome 확장 프로그램](https://truefav.github.io/guide/ko/#chrome)** — 페이지에서 마우스 오른쪽 버튼을 눌러 저장하세요. [SNS 연동](https://truefav.github.io/guide/ko/#social)에서 X 게시물에 좋아요를 누르거나 북마크할 때 저장하도록 설정할 수 있습니다.
-- **[Chrome 측면 패널](https://truefav.github.io/guide/ko/#side-panel)** — 현재 페이지를 보면서 저장한 링크를 찾을 수 있습니다. 처음에는 북마크만 표시됩니다. SNS 게시물이나 모든 링크로 전환하고 내 태그 등의 필터를 기본값으로 설정할 수 있습니다.
+- **[Chrome 측면 패널](https://truefav.github.io/guide/ko/#side-panel)** — 현재 페이지를 보면서 북마크, SNS 게시물 또는 모든 링크에서 찾을 수 있습니다. 상단의 태그 아이콘으로 간단한 보기로 전환하고, 내 태그 등의 필터를 기본값으로 설정할 수 있습니다.
 - **동영상 썸네일** — 확장 프로그램에서 YouTube나 니코니코 동영상 시청 페이지를 저장할 때 해당 동영상과 일치하는 이미지의 URL만 기록합니다. 직접 첨부한 이미지가 우선하며 카드 편집에서 썸네일을 제거할 수 있습니다.
 - **[다른 앱에서 가져오기](https://truefav.github.io/guide/ko/#migration)** — 브라우저 북마크 HTML, Evernote ENEX, Raindrop.io나 Pocket에서 내보낸 CSV에서 항목을 선택할 수 있습니다. Obsidian이나 Notion의 Markdown은 파일별로 가져옵니다. TrueFav의 오프라인 열람용 HTML에서도 바로 복원할 수 있습니다.
 
+**0.20.0의 새 기능**
+
+- **링크 중복 방지** — X 연동으로 저장한 게시물의 URL이나 이미 저장한 YouTube 동영상의 단축 URL을 붙여넣으면 기존 카드를 안내합니다. 특정 재생 시점으로 연결되는 링크는 따로 저장할 수 있습니다.
+- **링크 가져오기 및 실행 취소** — Notion 데이터베이스 CSV나 하테나 북마크 HTML에서 원하는 링크를 선택할 수 있습니다. 선택한 항목을 가져온 뒤 **마지막 가져오기 실행 취소**를 누르면 이번에 추가한 카드 중 수정하지 않은 카드만 휴지통으로 이동합니다. 현재 탭을 새로고침하거나 다음 가져오기를 시작하기 전에 실행하세요.
+- **[TrueFav New Tab 1.0.0](https://truefav.github.io/guide/ko/#new-tab)** — Chrome용 TrueFav 0.20.0 이상과 함께 이 별도 확장 프로그램을 켜면 새 탭이 TrueFav 검색 화면으로 바뀝니다. 고정 링크는 기본적으로 숨겨져 있으며 본체의 일반 설정에서 표시할 수 있습니다.
+
 제목, 작성자, 저장한 게시물 내용, 확장 프로그램이 가져온 글 본문과 내 메모에서 [검색](https://truefav.github.io/guide/ko/#search)할 수 있습니다. 나중에 태그를 추가해 결과를 좁힐 수도 있습니다.
 
-자주 쓰는 SNS는 확장 프로그램을 처음 열 때나 나중에 설정에서 선택하세요. 처음에는 X만 켜져 있습니다.
+Chrome 확장 프로그램을 처음 열 때 사용 방식을 선택하세요. **북마크 위주**를 선택하면 X를 포함한 모든 SNS의 자동 저장이 꺼집니다. **소셜 게시물 위주** 또는 **둘 다 사용**을 선택하면 처음에는 X만 켜져 있습니다. 나중에 SNS 연동 설정에서 바꿀 수 있습니다.
 
 **웹 앱과 확장 프로그램은 카드를 따로 저장합니다.** 같은 Chrome 프로필에서 공식 웹 앱의 카드를 스토어 버전으로 한 번 복사하거나, 같은 클라우드 계정으로 [두 라이브러리를 동기화](https://truefav.github.io/guide/ko/#sync)하세요. 양쪽 모두 0.19.2 이상이면 기본 라이브러리를 선택할 수도 있습니다. 선택만으로 카드가 이동하지는 않습니다.
 
@@ -59,7 +65,7 @@ TrueFav MCP(Model Context Protocol)를 연결하면 새 대화에서도 AI가 �
 
 ## 소스에서 실행하기
 
-웹 앱과 공개 소스의 버전은 **0.19.9**입니다. 스토어 배포 시점은 심사 상황에 따라 다릅니다. 이전 후 웹 앱에서 저장 공간을 확보하려면 양쪽 모두 0.19.4 이상이어야 합니다. [현재 버전 확인 방법](https://truefav.github.io/guide/ko/#version) · [변경 기록](CHANGELOG.md)
+TrueFav 본체와 공식 웹 앱의 현재 버전은 **0.20.0**입니다. Chrome 확장 프로그램 본체와 TrueFav New Tab은 각각 심사를 받으므로 배포 시점이 다를 수 있습니다. 이전 후 웹 앱에서 저장 공간을 확보하려면 양쪽 모두 0.19.4 이상이어야 합니다. [현재 버전 확인 방법](https://truefav.github.io/guide/ko/#version) · [변경 기록](CHANGELOG.md)
 
 Node.js 22.18 이상을 사용해 프로젝트 최상위 폴더에서 다음 명령을 실행하세요. 이 기기에서 저장하고 검색할 때는 연결 설정을 비워 두어도 됩니다.
 

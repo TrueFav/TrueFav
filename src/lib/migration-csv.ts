@@ -40,7 +40,7 @@ export function detectMigrationCsv(text: string): MigrationCsvKind | undefined {
 
 // ヘッダーで確定した列数を超えた時点で止める。巨大な行をカンマで一括分割しない。
 // 引用符内の改行と二重引用符を扱い、列ずれや閉じ忘れがあればファイル全体を中止する。
-function* rows(text: string, pos: number, width: number) {
+function* rows(text: string, pos: number, width?: number) {
   const plain = /[^",\r\n]*/y;
   while (pos < text.length) {
     if (text[pos] === '\r' || text[pos] === '\n') {
@@ -49,7 +49,7 @@ function* rows(text: string, pos: number, width: number) {
     }
     const row: string[] = [];
     for (;;) {
-      if (row.length >= width) throw new SyntaxError();
+      if (row.length >= (width ?? 128)) throw new SyntaxError();
       if (text[pos] === '"') {
         const start = ++pos;
         for (;;) {
@@ -70,10 +70,58 @@ function* rows(text: string, pos: number, width: number) {
       if (text[pos] !== ',') break;
       pos++;
     }
-    if (row.length !== width || (pos < text.length && text[pos] !== '\r' && text[pos] !== '\n'))
+    if ((width && row.length !== width) || (pos < text.length && text[pos] !== '\r' && text[pos] !== '\n'))
       throw new SyntaxError();
     yield row;
   }
+}
+
+export interface NotionColumns {
+  url: number;
+  title?: number;
+  tags?: number;
+  note?: number;
+}
+
+// Notionの列名は利用者が決める。自動判定の対象にせず、専用の入口で明示的に割り当てる。
+// 先頭行は単一行のUTF-8、最大128列。パスワードなどのエクスポートの誤選択はここで止める。
+function notionHeader(text: string) {
+  if (text.length > IMPORT_CHAR_LIMIT) throw new SyntaxError();
+  const end = text.slice(0, 8192).search(/[\r\n]/);
+  if (end < 1) throw new SyntaxError();
+  const [head] = rows(text.slice(0, end), text.startsWith('\uFEFF') ? 1 : 0);
+  if (!head) throw new SyntaxError();
+  const names = head.map((name) => name.trim());
+  const lower = names.map((name) => name.normalize('NFKC').toLowerCase());
+  if (
+    new Set(lower).size !== names.length ||
+    lower.some(
+      (name) =>
+        !name ||
+        name.length > 200 ||
+        /password|passphrase|passcode|secret.?key|one.?time.?password|totp|パスワード|パスフレーズ|暗証番号|비밀번호|암호|密码|密碼|[\u0000-\u001f\u007f]/.test(
+          name,
+        ),
+    )
+  )
+    throw new SyntaxError();
+  return { names, offset: end };
+}
+
+export function notionColumnNames(text: string) {
+  return notionHeader(text).names;
+}
+
+export function parseNotionCsv(text: string, mapping: NotionColumns) {
+  const { names, offset } = notionHeader(text);
+  const fields = names.map(() => '');
+  for (const name of ['url', 'title', 'tags', 'note'] as const) {
+    const index = mapping[name];
+    if (index === undefined && name !== 'url') continue;
+    if (index === undefined || !Number.isInteger(index) || fields[index] !== '') throw new SyntaxError();
+    fields[index] = name;
+  }
+  return parseLinks(text, fields, offset, 'notion');
 }
 
 function savedDate(value: string) {
@@ -97,6 +145,15 @@ export function parseMigrationCsv(text: string) {
   const info = header(text);
   if (!info || text.length > IMPORT_CHAR_LIMIT) throw new SyntaxError();
   const { fields, kind, offset } = info;
+  return parseLinks(text, fields, offset, kind);
+}
+
+function parseLinks<K extends MigrationCsvKind | 'notion'>(
+  text: string,
+  fields: string[],
+  offset: number,
+  kind: K,
+) {
   const bookmarks: Link[] = [];
   let skipped = 0;
   for (const row of rows(text, offset, fields.length)) {

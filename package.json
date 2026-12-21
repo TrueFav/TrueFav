@@ -1,6 +1,6 @@
 {
   "name": "truefav",
-  "version": "0.19.9",
+  "version": "0.20.0",
   "license": "MIT",
   "private": true,
   "type": "module",
@@ -49,6 +49,8 @@
     "mcp": "node mcp/server.mjs",
     "dev": "vite --host 127.0.0.1",
     "build": "tsc --noEmit && node --import tsx scripts/build.mjs",
+    "build:new-tab": "node scripts/build-new-tab.mjs",
+    "check:new-tab": "node scripts/browser-new-tab-check.mjs",
     "build:web": "npm run build && node scripts/build-web.mjs",
     "build:pages": "node scripts/build-pages.mjs",
     "check:pages": "node --test tests/pages-build.test.ts tests/pages-drive.test.ts && node scripts/browser-pages-check.mjs",
@@ -60,7 +62,7 @@
     "preview:web": "node scripts/serve-web.mjs",
     "test": "node --import tsx --test --experimental-test-isolation=none tests/*.test.ts",
     "check": "tsc --noEmit",
-    "verify": "npm run setup:config && npm run format:check && npm test && npm run build:web && npm run check:browsers && npm run check:web && npm run build:mcp && npm run check:mcp",
+    "verify": "npm run setup:config && npm run format:check && npm test && npm run build:web && npm run build:new-tab && npm run check:browsers && npm run check:web && npm run build:mcp && npm run check:mcp",
     "preview": "vite preview --host 127.0.0.1"
   },
   "dependencies": {

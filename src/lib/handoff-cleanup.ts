@@ -2,6 +2,7 @@ import { articleDigest, unpack, type ArticleBody, type ArticleIndex } from './ar
 import { isRegisteredProvider } from '../integrations/cloud';
 import { checkHandoffCache, clearHandoffCache } from './handoff-cache';
 import { commitWrites, request } from './indexed-db';
+import { savedLinkPrefix } from './saved-link-index';
 import { handoffTransaction, LAST_SYNC_KEY, supportsArticle, type ArticleVersion } from './repository';
 import { CREDENTIALS_KEY, LOCK_NAME, articleAccount } from './sync';
 import { fileReceiptKey, downloadAttemptKey } from './backup-record';
@@ -392,6 +393,7 @@ export async function reviewWebCopy(
         meta.put(Date.now(), LAST_HANDOFF_CLEANUP_KEY);
         meta.delete('truefav-mcp-history');
         for (const prefix of [
+          savedLinkPrefix,
           'article-body:',
           'article-index:',
           'file-cache:',

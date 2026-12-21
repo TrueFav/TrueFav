@@ -77,8 +77,8 @@ export const csvFormat: TransferFormat = {
     if (!result.meta.fields?.includes('tweet_id'))
       throw new UserError(
         uiText(
-          'このCSVの列を認識できません。TrueFav、Raindrop.io、Pocketから書き出したCSVを選んでください。',
-          'Unrecognized CSV columns. Choose a CSV exported by TrueFav, Raindrop.io or Pocket.',
+          'このCSVの列を認識できません。TrueFav、Raindrop.io、PocketのCSVを選んでください。Notionは「NotionのCSVを取り込む」から列を選べます。',
+          'Unrecognized CSV columns. Choose a CSV from TrueFav, Raindrop.io or Pocket. For Notion, use “Import Notion CSV” to choose columns.',
         ),
       );
     if (result.errors.length)

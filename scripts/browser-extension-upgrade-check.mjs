@@ -17,8 +17,9 @@ const readJSON = async (path) => JSON.parse(await readFile(path, 'utf8'));
 const key = keyFile && (await readJSON(keyFile)).key;
 const before = await readJSON(join(oldDir, 'manifest.json'));
 const after = await readJSON(join(newDir, 'manifest.json'));
-const versions = ['0.19.2', '0.19.4', '0.19.5', '0.19.6', '0.19.7', '0.19.8', '0.19.9'];
-const hasPanel = after.version === '0.19.9';
+const versions = ['0.19.2', '0.19.4', '0.19.5', '0.19.6', '0.19.7', '0.19.8', '0.19.9', '0.20.0'];
+const hasPanel = ['0.19.9', '0.20.0'].includes(after.version);
+const addPanel = hasPanel && before.version !== '0.19.9';
 assert.ok(
   versions.includes(before.version) && versions.indexOf(before.version) < versions.indexOf(after.version),
 );
@@ -31,10 +32,10 @@ for (const manifest of [before, after]) {
 }
 // 0.19.9で追加する権限はsidePanelだけ。サイトへのアクセス範囲は変わらない。
 if (hasPanel) {
-  assert.equal(before.permissions.includes('sidePanel'), false);
+  assert.equal(before.permissions.includes('sidePanel'), !addPanel);
   assert.deepEqual(after.side_panel, { default_path: 'side-panel.html' });
 }
-const expectedGrants = [...before.permissions, ...(hasPanel ? ['sidePanel'] : [])].sort();
+const expectedGrants = [...before.permissions, ...(addPanel ? ['sidePanel'] : [])].sort();
 assert.deepEqual([...after.permissions].sort(), expectedGrants);
 for (const field of ['host_permissions', 'optional_permissions', 'optional_host_permissions'])
   assert.deepEqual(after[field], before[field], field);
@@ -134,7 +135,7 @@ async function checkSocial(page, setup = false) {
   await page.getByRole('button', { name: '設定とデータ管理', exact: true }).click();
   if (!setup && after.version !== '0.19.4') {
     await page.locator('.release-history > summary').click();
-    const tab = ['0.19.7', '0.19.8', '0.19.9'].includes(after.version) ? 'data' : 'storage';
+    const tab = ['0.19.7', '0.19.8', '0.19.9', '0.20.0'].includes(after.version) ? 'data' : 'storage';
     await page.locator('.release-history > .release-details .release-' + tab).click();
     await page.locator('#settings-tab-' + tab + '[aria-selected=true]').waitFor();
     if (hasPanel) assert.match(await page.locator('.upload-area input').getAttribute('accept'), /\.csv/);
@@ -233,7 +234,9 @@ try {
       if (hasPanel) {
         assert.match(
           await notice.textContent(),
-          /サイドパネル.*CSV.*Raindrop\.io.*Pocket.*YouTube.*ニコニコ動画/s,
+          after.version === '0.20.0'
+            ? /サイドパネル.*保存済み.*Notion.*CSV/s
+            : /サイドパネル.*CSV.*Raindrop\.io.*Pocket.*YouTube.*ニコニコ動画/s,
         );
         await notice.locator('.release-data').waitFor();
       } else if (after.version === '0.19.8') {
@@ -250,7 +253,7 @@ try {
           const prefs = page.locator('.side-panel-preferences');
           await prefs.locator('select[name=mode]:enabled').waitFor();
           assert.equal(await prefs.locator('select[name=mode]').inputValue(), 'bookmarks');
-          assert.equal(await prefs.locator('input[type=checkbox]').isChecked(), false);
+          assert.equal(await prefs.locator('input[type=checkbox]').first().isChecked(), false);
         }
         await page.getByRole('dialog').getByRole('button', { name: '閉じる', exact: true }).last().click();
       } else await notice.locator('.release-close').click();

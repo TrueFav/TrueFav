@@ -70,7 +70,9 @@ test('保存先の選択中は取り込みと全形式の書き出しを止め�
   Object.assign(window, { showSaveFilePicker: pick });
   const first = open();
   first.backup.click();
-  assert.equal(first.controls.length, 8);
+  assert.equal(first.controls.length, 12);
+  assert.ok(first.controls.some((control) => control.id === 'import-notion'));
+  assert.ok(first.controls.some((control) => control.id === 'import-hatena'));
   assert.ok(first.controls.some((control) => control.id === 'import-markdown'));
   assert.ok(first.controls.some((control) => control.matches('input[type=file][multiple]')));
   assert.ok(first.controls.every((node) => node.disabled));
@@ -203,4 +205,70 @@ test('JSONLの確認を断ると復元を行わず、同じファイルを選び
   assert.equal(confirm.mock.callCount(), 2);
   assert.equal(refresh.mock.callCount(), 1);
   assert.equal(read.textContent, '追加 0件、本文復元 0件、スキップ 0件。');
+});
+
+test('Notionの列選択と確認後、設定を開き直しても直前の取り込みだけを確認付きで取り消せる', async (t) => {
+  const { window, open, finish, refresh } = await setup(t);
+  const { listPosts, removePosts } = await import('../src/lib/repository');
+  const before = await listPosts();
+  const { read } = open();
+  const file = document.querySelector<HTMLInputElement>('#import-notion + input')!;
+  const sample = new File(
+    ['名前,訪問先,タグ,メモ,担当\n図書館,https://library.example/place,外出,市内,個人用'],
+    'places.csv',
+  );
+  file.files = [sample] as unknown as FileList;
+  file.dispatchEvent(new window.Event('change') as unknown as Event);
+  async function untilVisible<T extends HTMLElement>(selector: string) {
+    const started = Date.now();
+    while (Date.now() - started < 3500) {
+      const node = document.querySelector<T>(selector);
+      if (node) return node;
+      await settle();
+    }
+    assert.fail(selector + 'がありません ' + read.textContent);
+  }
+  const url = await untilVisible<HTMLSelectElement>('.migration-notion select[name=url]');
+  const next = document.querySelector<HTMLButtonElement>('.migration-notion .primary')!;
+  assert.equal(next.disabled, true);
+  const change = (value: string) => {
+    url.value = value;
+    url.dispatchEvent(new window.Event('change', { bubbles: true }) as unknown as Event);
+  };
+  change('0');
+  assert.equal(next.disabled, true);
+  change('1');
+  assert.equal(next.disabled, false);
+  next.click();
+  const submit = await untilVisible<HTMLButtonElement>('.migration-preview:not(.migration-notion) .primary');
+  assert.deepEqual(await listPosts(), before);
+  assert.doesNotMatch(document.body.textContent!, /個人用/);
+  submit.click();
+  await finish();
+  assert.equal(refresh.mock.callCount(), 1);
+  const after = await listPosts();
+  assert.equal(after.length, before.length + 1);
+  const card = after.find((post) => post.url === 'https://library.example/place')!;
+  assert.ok(card);
+  t.after(() => removePosts([card.id]));
+  assert.equal(card.memo, '市内');
+  assert.deepEqual(card.tags, ['外出']);
+  const again = open();
+  const undo = document.querySelector<HTMLButtonElement>('#undo-migration')!;
+  let approve = false;
+  Object.assign(window, {
+    confirm: (message: string) => {
+      assert.match(message, /今回追加した1件.*ゴミ箱.*同期.*AI/);
+      return approve;
+    },
+  });
+  undo.click();
+  await finish();
+  assert.deepEqual(await listPosts(), after);
+  approve = true;
+  undo.click();
+  await finish();
+  assert.deepEqual(await listPosts(), before);
+  assert.match(again.read.textContent!, /ゴミ箱に移動しました（1件）/);
+  assert.equal(document.querySelector('#undo-migration'), null);
 });

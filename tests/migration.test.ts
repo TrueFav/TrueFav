@@ -2,7 +2,14 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import 'fake-indexeddb/auto';
 import { indexedDB as memory } from 'fake-indexeddb';
-import { migrateLibrary, migrateMarkdown, type MigrationSummary } from '../src/lib/migration';
+import {
+  migrateLibrary,
+  migrateMarkdown,
+  migrateNotionCsv,
+  type MigrationSummary,
+} from '../src/lib/migration';
+import { prepareArticle } from '../src/lib/article-search';
+import type { Bookmark } from '../src/lib/types';
 import { readMigrationText } from '../src/lib/migration-file';
 import {
   listPosts,
@@ -11,6 +18,11 @@ import {
   updateTrash,
   saveBookmark,
   pendingIds,
+  undoMigration,
+  updateAnnotations,
+  mergeRemote,
+  markSynced,
+  commitArticleSync,
 } from '../src/lib/repository';
 import { isNoteUrl } from '../src/lib/note-url';
 import { verifyBackup, backupBlob, restoreBackup } from '../src/lib/backup';
@@ -47,6 +59,152 @@ function select(summary: MigrationSummary, ...paths: string[][]) {
     }),
   );
 }
+
+test('はてなブックマークのタグ・コメント・日時を残し、非公開や選択外は取り込まない', async () => {
+  await fresh();
+  const file = new Blob([
+    '<!DOCTYPE NETSCAPE-Bookmark-file-1><TITLE>Hatena::Bookmark</TITLE><DL>',
+    '<DT><A HREF="https://books.example/1" TAGS="趣味,読書" PRIVATE="0" ADD_DATE="1704067200">本棚</A><DD>[趣味][小説]続きあり',
+    '<DT><A HREF="https://books.example/2" PRIVATE="1">秘密</A><DD>[小説]未公開',
+    '<DT><A HREF="https://books.example/3" TAGS="雑誌">月刊誌</A></DL>',
+  ]);
+  const result = await migrateLibrary(file, 'bookmarks', async (s) => {
+    assert.equal(s.kind, 'hatena');
+    assert.deepEqual([s.added, s.skipped], [2, 1]);
+    const groups = select(s, ['小説']);
+    assert.deepEqual(s.preview(groups).samples, [{ title: '本棚', tags: ['趣味', '読書', '小説'] }]);
+    return { tags: true, groups };
+  });
+  assert.deepEqual(result, { imported: 1, skipped: 1, unselected: 1 });
+  const [card] = await listPosts();
+  assert.equal(card.savedAt, '2024-01-01T00:00:00.000Z');
+  assert.equal(card.memo, '[趣味][小説]続きあり');
+  assert.equal(
+    await migrateLibrary(file, 'hatena', async (s) => {
+      assert.equal(s.existing, 1);
+      return undefined;
+    }),
+    undefined,
+  );
+});
+
+test('Notionは列とタグを選択後に新規分のみ追加し、確認中の別表記の保存を取り消し対象に含めない', async () => {
+  await fresh();
+  const file = new Blob([
+    '名前,資料,タグ,備考,担当者\n',
+    '保存済み,https://trip.example/a?utm_source=sample,旅,,内部\n',
+    '別タブ,https://trip.example/b,旅,,内部\n',
+    '違うタグ,https://trip.example/c?utm_source=other,仕事,個人,内部\n',
+    '本命,https://trip.example/c,旅,予約済,内部\n',
+    '重複,https://trip.example/c?fbclid=x,旅,,内部',
+  ]);
+  await saveBookmark({ url: 'https://trip.example/a', title: '保存済み', text: '' });
+  assert.equal(
+    await migrateNotionCsv(
+      file,
+      async () => undefined,
+      async () => assert.fail(),
+    ),
+    undefined,
+  );
+  const receipt: Bookmark[] = [];
+  const result = await migrateNotionCsv(
+    file,
+    async (names) => {
+      assert.equal(names[1], '資料');
+      return { url: 1, title: 0, tags: 2, note: 3 };
+    },
+    async (s) => {
+      assert.equal(s.kind, 'notion');
+      assert.deepEqual([s.existing, s.added, s.repeated], [1, 2, 2]);
+      const groups = select(s, ['旅']);
+      assert.deepEqual(s.preview(groups).samples, [
+        { title: '別タブ', tags: ['旅'] },
+        { title: '本命', tags: ['旅'] },
+      ]);
+      await saveBookmark({
+        url: 'https://trip.example/b?utm_medium=email',
+        title: '別タブから追加',
+        text: '',
+      });
+      return { groups, tags: true };
+    },
+    undefined,
+    (cards) => receipt.push(...cards),
+  );
+  assert.deepEqual(result, { imported: 1, skipped: 3, unselected: 1 });
+  assert.equal(receipt.length, 1);
+  assert.equal(receipt[0].memo, '予約済');
+  assert.equal(await undoMigration(receipt), 1);
+  assert.deepEqual(
+    (await listPosts()).map((p) => p.kind === 'bookmark' && p.title).sort(),
+    ['保存済み', '別タブから追加'].sort(),
+  );
+  assert.equal(await undoMigration(receipt), 0);
+});
+
+test('移行後の変更や本文・メモを保護し、同期済みの未変更分だけをゴミ箱へ移す', async () => {
+  await fresh();
+  const file = book(
+    ['memo', 'tags', 'body', 'sync', 'restore', 'clean']
+      .map((name) => '<DT><A HREF="https://test.example/' + name + '">' + name + '</A>')
+      .join(''),
+  );
+  const receipt: Bookmark[] = [];
+  await migrateLibrary(file, 'bookmarks', yes, undefined, (cards) => receipt.push(...cards));
+  const [memo, tags, body, sync, restore, clean] = receipt;
+  for (const p of receipt) await markSynced(p.id, p.updatedAt);
+  await updateAnnotations(memo.id, { memo: '変更後' });
+  await updateAnnotations(tags.id, { tags: ['重要'] });
+  const article = await prepareArticle(body.id, { text: '追加された本文', truncated: false });
+  await commitArticleSync(
+    undefined,
+    { id: body.id, updatedAt: body.updatedAt, digest: article.digest },
+    article,
+  );
+  await mergeRemote({
+    ...sync,
+    memo: '同期で変更',
+    updatedAt: new Date(Date.parse(sync.updatedAt) + 1000).toISOString(),
+  });
+  await updateTrash([restore], 'move');
+  await updateTrash(
+    (await listRecords()).filter((c) => c.id === restore.id),
+    'restore',
+  );
+  assert.equal(await undoMigration(receipt), 1);
+  assert.equal((await listPosts()).length, 5);
+  const saved = await listRecords();
+  assert.equal(saved.find((c) => c.id === memo.id)?.memo, '変更後');
+  assert.equal(saved.find((c) => c.id === sync.id)?.memo, '同期で変更');
+  assert.ok(saved.find((c) => c.id === clean.id)?.trashedAt);
+  assert.ok((await pendingIds()).has(clean.id));
+});
+
+test('メモ移行でも編集後は取り消さず、大量移行の失敗時は一部も残さない', async () => {
+  await fresh();
+  const contents = exportFile(Array.from({ length: 88 }, (_, i) => note('メモ' + i, '原稿')).join(''));
+  const receipt: Bookmark[] = [];
+  await assert.rejects(
+    migrateLibrary(
+      contents,
+      'enex',
+      yes,
+      (phase, n) => {
+        if (phase === 'restore' && n > 64) throw new Error('stop');
+      },
+      (cards) => receipt.push(...cards),
+    ),
+    /stop/,
+  );
+  assert.equal(receipt.length, 0);
+  assert.equal((await listRecords()).length, 0);
+  assert.equal((await pendingIds()).size, 0);
+  await migrateLibrary(contents, 'enex', yes, undefined, (cards) => receipt.push(...cards));
+  await updateAnnotations(receipt[0].id, { memo: '加筆' });
+  assert.equal(await undoMigration(receipt), 87);
+  assert.equal((await listPosts())[0].memo, '加筆');
+});
 
 test('ブックマークはフォルダーを選んでから重複をまとめ、対象外のタイトル・メモ・タグを混ぜない', async () => {
   await fresh();

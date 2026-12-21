@@ -20,17 +20,88 @@ export const migrationTranslations: Readonly<Record<string, readonly [string, st
     '请选择之前导出的 UTF-8 编码的 CSV 文件。Raindrop.io 可按收藏集选择，Pocket 可按标签选择。',
     '請選擇先前匯出的 UTF-8 編碼 CSV 檔案。Raindrop.io 可依收藏集選取，Pocket 可依標籤選取。',
   ],
-  'Unrecognized CSV columns. Choose a CSV exported by TrueFav, Raindrop.io or Pocket.': [
-    'CSV의 열을 인식할 수 없습니다. TrueFav, Raindrop.io 또는 Pocket에서 내보낸 CSV 파일을 선택하세요.',
-    '无法识别 CSV 的列。请选择从 TrueFav、Raindrop.io 或 Pocket 导出的 CSV 文件。',
-    '無法辨識 CSV 的欄位。請選擇從 TrueFav、Raindrop.io 或 Pocket 匯出的 CSV 檔案。',
-  ],
-  'For Notion, export as Markdown & CSV, unzip the file and choose .md pages. Database CSVs and attachments are excluded.':
+  'Unrecognized CSV columns. Choose a CSV from TrueFav, Raindrop.io or Pocket. For Notion, use “Import Notion CSV” to choose columns.':
     [
-      'Notion에서 Markdown 및 CSV 형식으로 내보낸 ZIP 파일의 압축을 풀고 .md 페이지를 선택하세요. 데이터베이스 CSV와 첨부 파일은 제외됩니다.',
-      '在 Notion 中导出为 Markdown 和 CSV 格式。解压 ZIP 文件后，选择 .md 页面。不会导入数据库的 CSV 文件和附件。',
-      '在 Notion 中匯出為 Markdown 和 CSV 格式。解壓縮 ZIP 檔案後，選取 .md 頁面。不會匯入資料庫的 CSV 檔案和附件。',
+      'CSV의 열을 인식할 수 없습니다. TrueFav, Raindrop.io 또는 Pocket의 CSV를 선택하세요. Notion은 ‘Notion CSV 가져오기’에서 열을 선택하세요.',
+      '无法识别 CSV 的列。请选择 TrueFav、Raindrop.io 或 Pocket 的 CSV。如使用 Notion，请点击“导入 Notion CSV”选择列。',
+      '無法辨識 CSV 的欄位。請選取 TrueFav、Raindrop.io 或 Pocket 的 CSV。若使用 Notion，請按「匯入 Notion CSV」選取欄位。',
     ],
+  'Import from Hatena Bookmark': [
+    '하테나 북마크에서 가져오기',
+    '从 Hatena Bookmark 导入',
+    '從 Hatena Bookmark 匯入',
+  ],
+  'Choose a bookmark HTML file to filter by tag and keep comments as notes.': [
+    '북마크 HTML 파일을 선택하면 태그별로 고를 수 있습니다. 댓글은 메모로 저장됩니다.',
+    '选择书签 HTML 文件后可按标签筛选，评论将保存为笔记。',
+    '選取書籤 HTML 檔案後可依標籤篩選，留言將儲存為筆記。',
+  ],
+  'Comments are kept as notes. Items marked private are skipped.': [
+    '댓글은 메모로 저장합니다. 비공개로 표시된 항목은 건너뜁니다.',
+    '评论将保存为笔记。跳过标记为私密的条目。',
+    '留言將儲存為筆記。略過標示為私人項目的書籤。',
+  ],
+  'Import Notion CSV': ['Notion CSV 가져오기', '导入 Notion CSV', '匯入 Notion CSV'],
+  'Link tags to include': ['가져올 링크의 태그', '选择链接标签', '選取連結標籤'],
+  'Links matching any selected tag are included. Importing tags keeps their other tags too.': [
+    '선택한 태그 중 하나라도 있는 링크를 가져옵니다. 태그를 가져오면 다른 태그도 유지됩니다.',
+    '导入带有任一所选标签的链接。导入标签时也会保留链接的其他标签。',
+    '匯入帶有任一所選標籤的連結。匯入標籤時也會保留連結的其他標籤。',
+  ],
+  'Import links from Notion': ['Notion에서 링크 가져오기', '从 Notion 导入链接', '從 Notion 匯入連結'],
+  'Import link tags as my tags': [
+    '링크의 태그를 내 태그로 가져오기',
+    '将链接标签导入“我的标签”',
+    '將連結標籤匯入「我的標籤」',
+  ],
+  'Export as Markdown & CSV and unzip. Choose a database CSV for links, or import .md pages with the Markdown button above. Attachments are excluded.':
+    [
+      'Markdown 및 CSV로 내보낸 ZIP 파일의 압축을 푸세요. 링크는 데이터베이스 CSV로 가져오고 .md 페이지는 위의 Markdown 버튼으로 가져오세요. 첨부 파일은 제외됩니다.',
+      '导出为 Markdown 和 CSV 并解压。请选择数据库 CSV 导入链接，或用上方的 Markdown 按钮导入 .md 页面。不含附件。',
+      '匯出為 Markdown 和 CSV 並解壓縮。請選取資料庫 CSV 匯入連結，或使用上方的 Markdown 按鈕匯入 .md 頁面。不含附件。',
+    ],
+  'Choose Notion columns': ['Notion 열 선택', '选择 Notion 列', '選取 Notion 欄位'],
+  'Choose a URL column. Rows without links and unselected columns are skipped. Tags are separated by commas.':
+    [
+      'URL 열을 선택하세요. 링크가 없는 행과 선택하지 않은 열은 건너뜁니다. 태그는 쉼표로 구분합니다.',
+      '请选择网址列。跳过没有链接的行和未选择的列。标签用英文逗号分隔。',
+      '請選取網址欄。略過沒有連結的列及未選取的欄。標籤以半形逗號分隔。',
+    ],
+  'Choose a column': ['열 선택', '选择列', '選取欄位'],
+  'Skip column': ['가져오지 않기', '不导入', '不匯入'],
+  'Choose each column only once.': [
+    '같은 열을 중복해서 선택할 수 없습니다.',
+    '每列只能选择一次。',
+    '每個欄位只能選取一次。',
+  ],
+  'Preview import': ['가져올 내용 확인', '预览导入内容', '預覽匯入內容'],
+  'Undo last import ({0})': [
+    '마지막 가져오기 실행 취소({0}개)',
+    '撤销上次导入（{0} 项）',
+    '復原上次匯入（{0} 項）',
+  ],
+  'Available in this tab until you reload it or start another import.': [
+    '이 탭을 새로 고치거나 다음 가져오기를 시작하기 전까지 실행 취소할 수 있습니다.',
+    '在此标签页刷新或开始下次导入前可撤销。',
+    '在此分頁重新整理或開始下次匯入前可復原。',
+  ],
+  'Move only unchanged cards from this import ({0} added) to Trash? This affects synced devices. Data already sent to AI cannot be recalled.':
+    [
+      '이번에 추가한 카드 {0}개 중 변경되지 않은 카드만 휴지통으로 옮길까요? 동기화된 기기에도 반영됩니다. AI에 이미 전달된 내용은 취소할 수 없습니다.',
+      '要将此次新增的 {0} 张卡片中未更改的卡片移至回收站吗？此操作也会同步到其他设备。已发送给 AI 的内容无法撤回。',
+      '要將此次新增的 {0} 張卡片中未更改的卡片移至垃圾桶嗎？此操作也會同步到其他裝置。已傳送給 AI 的內容無法收回。',
+    ],
+  'Undoing import…': ['가져오기 실행 취소 중…', '正在撤销导入…', '正在復原匯入…'],
+  'Could not undo the import. Please try again.': [
+    '가져오기를 취소할 수 없습니다. 다시 시도하세요.',
+    '无法撤销导入。请重试。',
+    '無法復原匯入。請再試一次。',
+  ],
+  'Moved to Trash ({0}). Changed or unavailable cards skipped ({1}).': [
+    '휴지통으로 옮긴 카드 {0}개. 변경되었거나 찾을 수 없어 제외한 카드 {1}개.',
+    '已将 {0} 张卡片移至回收站。已跳过 {1} 张更改过或不可用的卡片。',
+    '已將 {0} 張卡片移至垃圾桶。已略過 {1} 張已更改或無法使用的卡片。',
+  ],
   'Files to import': ['가져올 파일', '要导入的文件', '要匯入的檔案'],
   'Folders to import': ['가져올 폴더', '要导入的文件夹', '要匯入的資料夾'],
   'Collections to import': ['가져올 컬렉션', '要导入的收藏集', '要匯入的收藏集'],
@@ -131,10 +202,10 @@ export const migrationTranslations: Readonly<Record<string, readonly [string, st
     '笔记（note）和摘要（excerpt）会合并到卡片备注中。',
     '筆記（note）和摘要（excerpt）會合併到卡片備註中。',
   ],
-  'Only HTTP and HTTPS links are imported. For repeated URLs, the first entry is kept.': [
-    'HTTP와 HTTPS 링크만 가져옵니다. 같은 URL이 여러 번 나오면 첫 번째 항목만 유지합니다.',
-    '仅导入 HTTP 和 HTTPS 链接。网址重复时，只保留第一项。',
-    '只匯入 HTTP 和 HTTPS 連結。網址重複時，只保留第一項。',
+  'Only HTTP and HTTPS links are imported. For links to the same page, the first entry is kept.': [
+    'HTTP와 HTTPS 링크만 가져옵니다. 같은 페이지로 연결되는 링크는 첫 번째 항목만 유지합니다.',
+    '仅导入 HTTP 和 HTTPS 链接。指向同一页面的链接只保留第一项。',
+    '只匯入 HTTP 和 HTTPS 連結。指向同一頁面的連結只保留第一項。',
   ],
   'Skipped {0} items exceeding 2,048 characters for a title or 100,000 for a note.': [
     '제목이 2,048자 또는 메모가 10만 자를 넘는 항목 {0}개는 가져오지 않습니다.',

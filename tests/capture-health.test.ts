@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 import { Window } from 'happy-dom';
-import { captureHealth } from '../src/content/capture-health';
+import { captureHealth, type CaptureRecovery } from '../src/content/capture-health';
 import { startSocialCapture } from '../src/content/social';
 import { captureOrigins, type CaptureService, type SocialAction } from '../src/lib/social';
 
@@ -10,11 +10,13 @@ function fixture(t: TestContext, site: CaptureService = 'x', path = '/') {
   const doc = win.document as unknown as Document;
   const enabled = new Set<SocialAction>(['like', 'bookmark', 'later']);
   const notices: string[] = [];
+  const recoveries: CaptureRecovery[] = [];
   const health = captureHealth(
     doc,
     site,
     (action) => enabled.has(action),
-    () => {
+    (recovery) => {
+      recoveries.push(recovery);
       notices.push('show');
       return () => {
         notices.push('hide');
@@ -51,8 +53,40 @@ function fixture(t: TestContext, site: CaptureService = 'x', path = '/') {
     button.setAttribute('aria-pressed', 'true');
     return button;
   }
-  return { win, doc, health, enabled, notices, tick, add, select };
+  return { win, doc, health, enabled, notices, recoveries, tick, add, select };
 }
+
+test('通知からの復旧は選択時と確認時のリンクが一致し、有効な操作が継続している場合だけ候補を返す', async (t) => {
+  const { add, select, tick, recoveries, enabled } = fixture(t);
+  const button = add();
+  button.insertAdjacentHTML(
+    'beforebegin',
+    '<header><a href="/sample/status/123?ref=private#pos">投稿</a></header>',
+  );
+  const anchor = button.parentElement!.querySelector('a')!;
+  select(button);
+  await tick();
+  assert.equal(recoveries.length, 1);
+  const { action, candidate } = recoveries[0];
+  assert.equal(action, 'like');
+  assert.equal(candidate(), 'https://x.com/sample/status/123');
+  anchor.href = '/other/status/234';
+  assert.equal(candidate(), undefined);
+  anchor.href = '/sample/status/123';
+  enabled.clear();
+  assert.equal(candidate(), undefined);
+  enabled.add('like');
+  button.setAttribute('aria-pressed', 'false');
+  assert.equal(candidate(), undefined);
+});
+
+test('操作後に同じ枠へ新しい投稿のリンクが現れても、最初に押した投稿とは見なさない', async (t) => {
+  const { select, tick, recoveries } = fixture(t);
+  const button = select();
+  button.insertAdjacentHTML('beforebegin', '<a href="/sample/status/123"><time>昨日</time></a>');
+  await tick();
+  assert.equal(recoveries[0].candidate(), undefined);
+});
 
 test('投稿の特定に失敗しても選択済みへの変化を判定し、同じ操作の回復・期限切れで診断を消す', async (t) => {
   let now = Date.now();

@@ -7,15 +7,15 @@ import {
   releaseNoticeState,
 } from '../src/lib/release-notice';
 
-test('0.19.8の既読状態を保持し、新しい更新案内を別に扱う', () => {
-  const flags = new Set(['truefav:notice:0.19.8']);
-  assert.equal(noticeVersion, '0.19.9');
-  assert.equal(dismissedKey, 'truefav:notice:0.19.9');
+test('0.19.9の既読状態を保持し、新しい更新案内を別に扱う', () => {
+  const flags = new Set(['truefav:notice:0.19.9']);
+  assert.equal(noticeVersion, '0.20.0');
+  assert.equal(dismissedKey, 'truefav:notice:0.20.0');
   assert.ok(flags.has('truefav:notice:' + previousNoticeVersion));
   assert.equal(releaseNoticeState(true, false, false, flags.has(dismissedKey)), 'show');
   flags.add(dismissedKey);
   assert.equal(releaseNoticeState(true, false, false, flags.has(dismissedKey)), 'hidden');
-  assert.ok(flags.has('truefav:notice:0.19.8'));
+  assert.ok(flags.has('truefav:notice:0.19.9'));
 });
 
 test('更新後は設定を見直せる。新規利用と既読時には案内を重ねない', () => {

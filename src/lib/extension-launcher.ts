@@ -23,7 +23,7 @@ function trySidePanel(api: typeof chrome, windowId: number) {
 export function registerLibraryLauncher(api: typeof chrome) {
   const { runtime, tabs, windows } = api;
   const hasContexts = typeof runtime.getContexts === 'function';
-  let opening: Promise<void> | undefined;
+  let opening: Promise<number | undefined> | undefined;
 
   async function findLibrary(url: string, windowId?: number) {
     let candidates: chrome.tabs.Tab[] = [];
@@ -65,7 +65,7 @@ export function registerLibraryLauncher(api: typeof chrome) {
       try {
         const active = await tabs.update(tab.id, { active: true });
         await windows.update(active?.windowId ?? tab.windowId, { focused: true });
-        return;
+        return tab.id;
       } catch (error) {
         // 選択の直前に閉じられた場合だけ再検索。フォーカス失敗で一覧を増やさない。
         if (attempt || (await tabs.get(tab.id).catch(() => undefined))) throw error;
@@ -80,11 +80,12 @@ export function registerLibraryLauncher(api: typeof chrome) {
           frameIds: [0],
           documentUrls: [url],
         });
-        if (page) return;
+        if (page) return created.id;
         await new Promise((resolve) => setTimeout(resolve, 25));
       }
       throw new Error('Library did not open');
     }
+    return created?.id;
   }
 
   const launch = (source?: chrome.tabs.Tab) =>
@@ -123,7 +124,7 @@ export function registerLibraryLauncher(api: typeof chrome) {
     });
   } else api.action.onClicked.addListener(launch);
 
-  if (runtime.id !== storeId) return;
+  if (runtime.id !== storeId) return launch;
   runtime.onMessageExternal.addListener((message, sender, reply) => {
     // Chromeが付けた送信元情報を検査。設定からの選び直しだけは、履歴を置き換えた後も
     // 元の固定URLが渡る場合がある。埋め込みや、認証・共有用のURLからは操作させない。
@@ -146,4 +147,5 @@ export function registerLibraryLauncher(api: typeof chrome) {
     if (message !== openLibrary) return false;
     return replyToLaunch(sender.tab, reply);
   });
+  return launch;
 }

@@ -28,16 +28,17 @@ function readBookmark(attributes: string, folders: string[]): ImportedBookmark |
   const attribute = /\s+([^\s"'<>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'<>]+)))?/gy;
   for (const [, name, double, single, bare] of attributes.matchAll(attribute)) {
     const key = name.toLowerCase();
-    if (['href', 'tags', 'add_date', 'description'].includes(key) && !fields.has(key))
+    if (['href', 'tags', 'add_date', 'description', 'private'].includes(key) && !fields.has(key))
       fields.set(key, decode(double ?? single ?? bare ?? ''));
   }
 
+  // 元の公開範囲を引き継げないため、非公開指定がある項目は同期・AI共有の対象にしない。
+  if (fields.has('private') && !/^(?:0|false)$/i.test(fields.get('private')!)) return;
   const url = fields.get('href') ?? '';
-  if (!/^https?:\/\//i.test(url) || !safeUrl(url)) return;
-  const tags = (fields.get('tags') ?? '')
-    .split(',')
-    .map((tag) => tag.trim())
-    .filter(Boolean);
+  if (!/^https?:\/\//i.test(url) || /[\u0000-\u001f\u007f]/.test(url) || !safeUrl(url)) return;
+  const values = (fields.get('tags') ?? '').split(',', 50_001);
+  if (values.length > 50_000) throw new SyntaxError();
+  const tags = values.map((tag) => tag.trim()).filter(Boolean);
   const bookmark: ImportedBookmark = { url, title: '', tags, folders: folders.filter(Boolean) };
 
   const added = fields.get('add_date') ?? '';
@@ -149,4 +150,22 @@ export function parseBookmarksHtml(
   if (!hasList && !bookmarks.length && !skipped) throw new SyntaxError();
   if (field === 'dd') finishField();
   return { bookmarks, skipped };
+}
+
+export function parseHatenaBookmarks(text: string) {
+  const result = parseBookmarksHtml(text);
+  for (const link of result.bookmarks) {
+    // HTMLのTAGS属性と、コメント冒頭の[タグ]表記の両方を扱う。
+    // 括弧で始まる文章を誤って削らないよう、コメント自体はメモにそのまま残す。
+    const tags = new Set(link.tags.map((tag) => tag.normalize('NFC')));
+    const prefix = /\[([^\[\]\r\n]{1,80})\]/gy;
+    const comment = link.description ?? '';
+    for (let m; (m = prefix.exec(comment)); ) {
+      const tag = m[1].trim().normalize('NFC');
+      if (tag) tags.add(tag);
+      if (tags.size > 50_000) throw new SyntaxError();
+    }
+    link.tags = [...tags];
+  }
+  return result;
 }

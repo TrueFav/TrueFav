@@ -47,6 +47,28 @@ try {
   );
   assert.equal(await bookmark.locator('.publication-date').textContent(), '2025/05/12 09:35 公開');
   const savedAt = await bookmark.locator('.saved-date').getAttribute('datetime');
+  await page.getByRole('button', { name: 'URLを追加' }).click();
+  const input = dialog.getByLabel('URL', { exact: true });
+  const hint = dialog.locator('.saved-link-hint');
+  await input.fill(article + '&utm_source=referral');
+  await hint.waitFor();
+  await input.fill(article + '#another');
+  await hint.waitFor({ state: 'hidden' });
+  await input.fill(article + '&gclid=mobile');
+  await dialog.getByLabel('タイトル').fill('この入力は既存カードを上書きしない');
+  await dialog.getByRole('button', { name: '保存する' }).click();
+  await dialog.locator('.saved-link-hint:focus').waitFor();
+  assert.equal(await bookmark.count(), 1);
+  assert.equal(await dialog.getByLabel('タイトル').inputValue(), 'この入力は既存カードを上書きしない');
+  await hint.getByRole('button', { name: 'カードを編集' }).click();
+  await dialog.getByRole('heading', { name: 'ブックマークを編集' }).waitFor();
+  assert.equal(await input.inputValue(), article);
+  assert.equal(await dialog.getByLabel('タイトル').inputValue(), title);
+  assert.equal(await dialog.getByLabel('ページの概要').inputValue(), description);
+  await dialog.getByRole('button', { name: 'キャンセル' }).click();
+  console.log(
+    'PASS: duplicate link warning preserved the draft and opened the original card only by request.',
+  );
   const checkToggle = async (card, lines, word) => {
     const text = card.locator('.post-text');
     const toggle = card.locator('.read-more');

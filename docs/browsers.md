@@ -1,4 +1,4 @@
-# TrueFav 0.19.9 の導入とリンク確認
+# TrueFav 0.20.0 の導入とリンク確認
 
 PCのChromeでは、[Chrome ウェブストアからTrueFavを追加](https://chromewebstore.google.com/detail/truefav/fccbmenenimjnpoimmbdpjmdbelmikeo?hl=ja&utm_source=truefav_docs&utm_medium=referral&utm_campaign=chrome_extension)できます。ストア版は自動更新されます。Web版や手動で読み込んだ拡張とは保存場所が異なります。[インストールと引き継ぎの手順](https://truefav.github.io/guide/#chrome)を確認し、引き継ぎが済むまで元のデータを残してください。
 
@@ -23,6 +23,16 @@ PCのChromeでは、[Chrome ウェブストアからTrueFavを追加](https://ch
 - [保存先と同期](storage.md#保存先と同期)で「接続できます」と表示される保存先を選びます。利用者によるアプリ登録は不要です。Google Drive に接続できる拡張版は Chrome 用です。他のブラウザの拡張では、実際のアカウントでの接続は未確認です。
 - 公式Web版でもGoogle DriveとDropboxで同期できます。端末での保存・検索、クラウド上のファイルのリンク登録、JSONLの書き出しにはクラウド接続は不要です。
 - Web 版は静的ファイルを配信して使います。SNS 操作の検知と開いている記事の本文取得は拡張用です。ブラウザ間でデータ、拡張の権限、バックアップ、リンク確認の設定は共有されません。
+
+## コンパクト表示と新しいタブ（本体0.20.0以降・TrueFav New Tab 1.0.0）
+
+一覧の「ライブラリ」の右にあるタグのボタンで、マイタグを上に移せます。PCでは左側の幅が166pxになります。Chromeのサイドパネルは右上のタグのボタンで別に切り替えます。パネル自体の幅はChromeが許す範囲で境界をドラッグして調整してください。
+
+- パネルで「タグから探す」を開いてタグを選ぶと、そのタグのリンクに絞れます。「すべてのタグ」で戻ります。カードのタグを編集したり、右端のしおりでリンクを50件まで固定したりできます。保存した検索条件は一覧で開きます。
+- 開いているページのアドレスをChromeが拡張に渡せるときは「保存済み」と日付、タグ、メモが分かります。アドレスを読めないときは、ページ上で右クリックしてTrueFavから保存するか、ツールバーからパネルを開いてください。
+- [Chromeの仕様](https://developer.chrome.com/docs/webstore/troubleshooting#single-purpose)に従い、新しいタブは別の拡張「TrueFav New Tab」で提供します。開発版では本体と同じリビジョンから `npm run build:new-tab` を実行し、Chromeの拡張機能管理で `dist-new-tab` フォルダーを追加してください。ストアでの配布時期は本体と異なります。
+- 新しいタブから「一覧を開く」か、保存したカードを検索します。本体の「基本設定」→「サイドパネル」→「新しいタブに固定リンクを表示」をオンにすると、固定したリンクの表示名とURLだけを専用拡張へ渡します。Chromeの通常の検索はアドレスバーから使えます。
+- 新しいタブを元に戻すには、Chromeの拡張機能管理で「TrueFav New Tab」だけをオフにします。TrueFav本体や保存データはそのままです。
 
 ## 保存したリンクを確認する
 

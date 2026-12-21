@@ -5,6 +5,9 @@ import { currentLanguage, languageKey, uiText } from '../lib/i18n';
 import { createShortcutStore, libraryShortcutsKey } from '../lib/library-shortcuts';
 import { listLibraryPosts, subscribe } from '../lib/repository';
 import {
+  compactKey,
+  linkPinsKey,
+  linkPins,
   normalizeSidePanelSettings,
   sidePanelCandidates,
   sidePanelNetwork,
@@ -12,8 +15,10 @@ import {
   type SidePanelSettings,
 } from '../lib/side-panel';
 import type { Favorite } from '../lib/types';
+import { fold } from '../lib/query';
+import { createPanelCapture } from './panel-capture';
 import { safeUrl } from '../lib/validation';
-import { button, el, icon } from './elements';
+import { button, el, icon, iconButton } from './elements';
 import { createPanelFilters, filterError, filterKey, networkName, panelModes } from './side-panel-filters';
 import './styles/side-panel.css';
 
@@ -44,61 +49,44 @@ const library = button(
 );
 header.append(icon('heart', 'mark'), brand, library);
 
-const unavailable = () =>
-  uiText(
-    'このページを右クリックしてTrueFavから保存してください。アイコンでパネルを開く設定なら、ツールバーのTrueFavを押してからもう一度保存できます。',
-    'To save this page, right-click it and choose TrueFav, or click the TrueFav toolbar icon with the panel shortcut enabled.',
-  );
-const failed = () => uiText('このページを保存できませんでした。', 'Couldn’t save this page.');
-const save = button(
-  uiText('このページを保存', 'Save this page'),
-  'panel-save',
-  async () => {
-    save.disabled = true;
-    status.textContent = '';
-    try {
-      // パネルを開いたときのタブを記憶せず、保存操作のたびに閲覧先を確認する。
-      const [tab] = await api.tabs.query({ active: true, currentWindow: true });
-      if (tab?.id == null || tab.incognito || !safeUrl(tab.url)) {
-        status.textContent = unavailable();
-        return;
+const { save, saved, syncCurrent, visit } = createPanelCapture(status, () => posts, load);
+const compact = iconButton(uiText('タグ中心のコンパクト表示', 'Compact tag view'), 'tag', async () => {
+  try {
+    await api.storage.local.set({ [compactKey]: root.dataset.compact !== 'true' });
+  } catch {
+    status.textContent = filterError();
+  }
+});
+compact.classList.add('panel-compact');
+header.insertBefore(compact, library);
+library.title = library.getAttribute('aria-label') || library.textContent!;
+library.setAttribute('aria-label', library.title);
+function layout(on: boolean) {
+  root.dataset.compact = String(on);
+  compact.setAttribute('aria-pressed', String(on));
+  folders.open = on && !filters.tag;
+}
+let pins: string[] = [];
+async function pinLink(id: string) {
+  try {
+    await navigator.locks.request(linkPinsKey, async () => {
+      const local = await api.storage.local.get(linkPinsKey);
+      const links = linkPins(local[linkPinsKey]);
+      const existing = new Set(posts.map((p) => p.id));
+      const keep = links.filter((key) => key !== id && existing.has(key));
+      if (!links.includes(id)) {
+        if (keep.length >= 50) {
+          status.textContent = uiText('固定できるリンクは50件までです。', 'You can pin up to 50 links.');
+          return;
+        }
+        keep.unshift(id);
       }
-      const result = await api.runtime.sendMessage({
-        type: 'truefav:side-panel:save',
-        tabId: tab.id,
-        windowId: tab.windowId,
-        url: tab.url,
-      });
-      switch (result) {
-        case 'saved':
-          status.textContent = uiText('リンクを保存しました。', 'Link saved.');
-          break;
-        case 'social':
-          status.textContent = uiText('SNSに保存しました。', 'Saved to social posts.');
-          break;
-        case 'link-only':
-          status.textContent = uiText('リンクだけを保存しました。', 'Only the link was saved.');
-          break;
-        case 'review':
-          status.textContent = uiText(
-            '確認画面で保存を完了してください。',
-            'Check the confirmation window to finish saving.',
-          );
-          break;
-        case 'unavailable':
-          status.textContent = unavailable();
-          break;
-        default:
-          status.textContent = failed();
-      }
-    } catch {
-      status.textContent = failed();
-    } finally {
-      save.disabled = false;
-    }
-  },
-  'plus',
-);
+      await api.storage.local.set({ [linkPinsKey]: keep });
+    });
+  } catch {
+    status.textContent = filterError();
+  }
+}
 
 const search = el('input');
 search.type = 'search';
@@ -138,6 +126,66 @@ const remember = button(
 );
 preferences.append(summary, controls.fields, remember);
 const quick = el('div', 'quick-tags');
+const folders = el('details', 'panel-folders');
+const folderTitle = el('summary');
+const folderLabel = el('span');
+folderTitle.append(icon('tag'), folderLabel, icon('chevron'));
+const folderList = el('div', 'folder-list');
+const folderSearch = el('input');
+folderSearch.type = 'text';
+folderSearch.autocomplete = 'off';
+folderSearch.placeholder = uiText('タグを探す', 'Find a tag');
+folderSearch.setAttribute('aria-label', folderSearch.placeholder);
+folders.append(folderTitle, folderSearch, folderList);
+let folderTags: string[] = [];
+let folderLimit = 30;
+function showTags() {
+  folderSearch.hidden = folderTags.length <= 12 && !folderSearch.value;
+  const term = fold(folderSearch.value.trim());
+  const matches = term ? folderTags.filter((t) => fold(t).includes(term)) : folderTags;
+  const choose = (tag?: string) => {
+    folderSearch.value = '';
+    folderLimit = 30;
+    folders.open = false;
+    setFilters({ ...filters, tag });
+    folderTitle.focus();
+  };
+  const all = button(uiText('すべてのタグ', 'All tags'), '', () => choose(), 'grid');
+  all.setAttribute('aria-pressed', String(!filters.tag));
+  folderList.replaceChildren(
+    all,
+    ...matches.slice(0, folderLimit).map((t) => {
+      const b = button(t, '', () => choose(t), 'tag');
+      b.setAttribute('aria-pressed', String(t === filters.tag));
+      b.title = t;
+      return b;
+    }),
+  );
+  if (matches.length > folderLimit)
+    folderList.append(
+      button(uiText('もっと見る', 'Show more'), '', () => {
+        const previous = folderLimit;
+        folderLimit += 30;
+        showTags();
+        (folderList.children[previous + 1] as HTMLElement)?.focus();
+      }),
+    );
+}
+folders.ontoggle = () => {
+  if (folders.open) showTags();
+};
+folderSearch.oninput = () => {
+  folderLimit = 30;
+  showTags();
+};
+const recall = el('select', 'panel-recall');
+const recallLabel = uiText('保存した検索を一覧で開く', 'Open a saved search in the library');
+recall.setAttribute('aria-label', recallLabel);
+recall.onchange = () => {
+  if (recall.value) void visit({ kind: 'search', id: recall.value });
+  recall.value = '';
+};
+recall.hidden = folders.hidden = true;
 const heading = el('div', 'section-heading');
 const title = el('h2');
 const count = el('span', 'count');
@@ -152,8 +200,8 @@ const more = button(uiText('もっと見る', 'Show more'), 'more', () => {
 });
 more.hidden = true;
 const top = el('div', 'panel-top');
-top.append(header, save, status, searchRow, modes);
-root.append(top, preferences, quick, heading, list, more);
+top.append(header, save, saved, status, searchRow, modes);
+root.append(top, folders, preferences, quick, recall, heading, list, more);
 
 function link(item: Favorite) {
   const a = el('a', 'panel-item');
@@ -171,7 +219,24 @@ function link(item: Favorite) {
   marker.append(icon(network ? 'link' : 'bookmark'));
   if (network) marker.classList.add('social');
   a.append(marker, info, icon('external'));
-  return a;
+  a.title = name.textContent + ' · ' + domain;
+  const row = el('div', 'panel-row');
+  row.dataset.id = item.id;
+  const isPinned = pins.includes(item.id);
+  const pin = iconButton(
+    isPinned ? uiText('リンクの固定を解除', 'Unpin link') : uiText('リンクを固定', 'Pin link'),
+    'bookmark',
+    () => void pinLink(item.id),
+  );
+  pin.classList.add('pin-link');
+  pin.setAttribute('aria-pressed', String(isPinned));
+  const edit = iconButton(
+    uiText('タグを編集', 'Edit tags'),
+    'tag',
+    () => void visit({ kind: 'tags', id: item.id }),
+  );
+  row.append(a, edit, pin);
+  return row;
 }
 
 function setFilters(next: SidePanelSettings) {
@@ -182,11 +247,15 @@ function setFilters(next: SidePanelSettings) {
 
 function render(refreshControls = false) {
   const query = search.value.trim();
-  const result = sidePanelCandidates(posts, filters, { query, pinned, limit });
+  const result = sidePanelCandidates(posts, filters, { query, pinned, limit, links: pins });
   const { mode, tag, network } = filters;
   if (refreshControls) {
     for (const b of modeButtons) b.setAttribute('aria-pressed', String(b.dataset.mode === mode));
     controls.update(filters, result);
+    folders.hidden = !result.tags.length && !tag;
+    folderLabel.textContent = tag ? '#' + tag : uiText('タグから探す', 'Browse by tag');
+    folderTags = [...result.pinned, ...result.tags.filter((t) => !result.pinned.includes(t))];
+    if (folders.open) showTags();
     current.textContent =
       [network && networkName(network), tag && '#' + tag].filter(Boolean).join(' · ') || filterTitle;
     const oldFocus = quick.contains(document.activeElement) ? document.activeElement?.textContent : undefined;
@@ -205,7 +274,11 @@ function render(refreshControls = false) {
   const active = list.contains(document.activeElement)
     ? (document.activeElement as HTMLAnchorElement).href
     : undefined;
-  title.textContent = query ? uiText('検索結果', 'Search results') : uiText('最近の保存', 'Recent saves');
+  title.textContent = query
+    ? uiText('検索結果', 'Search results')
+    : result.items.some((p) => pins.includes(p.id))
+      ? uiText('固定と最近の保存', 'Pinned and recent')
+      : uiText('最近の保存', 'Recent saves');
   count.textContent = String(result.total);
   list.replaceChildren(...result.items.map(link));
   more.hidden = result.total <= result.items.length;
@@ -264,9 +337,10 @@ list.onkeydown = (e) => {
   if (e.key === 'Escape') search.focus();
   else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
     e.preventDefault();
-    if (e.key === 'ArrowDown')
-      ((e.target.nextElementSibling as HTMLElement) || (!more.hidden && more) || e.target).focus();
-    else ((e.target.previousElementSibling as HTMLElement) || search).focus();
+    const anchors = Array.from(list.querySelectorAll('a'));
+    const index = anchors.indexOf(e.target);
+    if (e.key === 'ArrowDown') (anchors[index + 1] || (!more.hidden && more) || e.target).focus();
+    else (anchors[index - 1] || search).focus();
   }
 };
 
@@ -278,7 +352,13 @@ async function load() {
     if (current !== generation) return;
     posts = records;
     pinned = local.pinned;
+    recall.hidden = local.searches.length === 0;
+    recall.replaceChildren(
+      new Option(recallLabel, ''),
+      ...local.searches.map((s) => new Option(s.name, s.id)),
+    );
     render(true);
+    void syncCurrent();
   } catch {
     if (current !== generation) return;
     count.textContent = '';
@@ -293,8 +373,10 @@ async function load() {
 async function start() {
   // 初回描画前に絞り込みを読み、指定外の保存内容が一瞬見えることも防ぐ。
   try {
-    const saved = await api.storage.local.get(filterKey);
+    const saved = await api.storage.local.get([filterKey, compactKey, linkPinsKey]);
     filters = normalizeSidePanelSettings(saved[filterKey]);
+    pins = linkPins(saved[linkPinsKey]);
+    layout(saved[compactKey] === true);
   } catch {
     list.replaceChildren(
       el('p', '', uiText('リンクを読み込めませんでした。', 'Couldn’t load links.')),
@@ -303,8 +385,18 @@ async function start() {
     return;
   }
   api.storage.onChanged.addListener((changes, area) => {
-    if (area === 'local' && changes[filterKey])
-      setFilters(normalizeSidePanelSettings(changes[filterKey].newValue));
+    if (area !== 'local') return;
+    if (changes[compactKey]) layout(changes[compactKey].newValue === true);
+    if (changes[linkPinsKey]) {
+      const focused = (document.activeElement as HTMLElement)?.closest<HTMLElement>('.panel-row')?.dataset.id;
+      pins = linkPins(changes[linkPinsKey].newValue);
+      render();
+      if (focused)
+        list
+          .querySelector<HTMLButtonElement>('[data-id="' + CSS.escape(focused) + '"] .pin-link')
+          ?.focus({ preventScroll: true });
+    }
+    if (changes[filterKey]) setFilters(normalizeSidePanelSettings(changes[filterKey].newValue));
   });
   addEventListener('storage', (event) => {
     if (event.key === languageKey) location.reload();

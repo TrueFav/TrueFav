@@ -68,6 +68,7 @@ REMOTE_SOURCE = {
 }
 # 手元の実サービス試験や過去の履歴を記した HANDOFF.md は配布しない。
 SOURCE_ROOT = {
+    'scripts/new-tab.json',
     *REMOTE_SOURCE,
     *READMES, 'CHANGELOG.md', 'MAINTENANCE.md', 'LICENSE.txt', 'ASSETS.md', '.nvmrc', '.gitignore',
     '.github/FUNDING.yml', '.github/workflows/pages.yml', 'web/pages/index.html', 'web/pages/style.css',
@@ -184,6 +185,12 @@ def source_files():
         selected.add(name)
 
     required = {
+        'scripts/new-tab.json', 'scripts/package-new-tab.py',
+        'src/lib/new-tab.ts', 'src/ui/new-tab.ts', 'src/ui/styles/new-tab.css', 'tests/new-tab.test.ts',
+        'scripts/build-new-tab.mjs', 'scripts/browser-new-tab-check.mjs', 'src/ui/panel-capture.ts',
+        'src/lib/library-visit.ts', 'src/lib/saved-link.ts', 'src/lib/saved-link-index.ts',
+        'src/lib/capture-recovery-url.ts', 'src/lib/capture-recovery.ts', 'src/ui/migration-notion.ts',
+        'tests/saved-link.test.ts', 'tests/capture-recovery.test.ts',
         'public/side-panel.html', 'src/ui/side-panel.ts', 'src/ui/side-panel-settings.ts',
         'src/ui/side-panel-filters.ts', 'src/lib/side-panel.ts', 'src/lib/side-panel-translations.ts',
         'src/ui/styles/side-panel.css', 'tests/side-panel.test.ts', 'scripts/browser-side-panel-check.mjs',

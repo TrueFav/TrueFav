@@ -662,6 +662,21 @@ button.inline-link {
 .bookmark-field textarea[name='memo'] {
   min-height: 64px;
 }
+.saved-link-hint:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: 6px;
+  padding: 12px 15px;
+  color: #4c6555;
+  background: #eff4ed;
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+.saved-link-hint > span {
+  font-size: 13px;
+  line-height: 1.6;
+}
 
 /* Web版の新規登録では、タグやメモを見ながら保存できるようにする。 */
 @media (min-height: 360px) {

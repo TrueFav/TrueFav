@@ -1,8 +1,9 @@
 import type { CaptureService, SocialAction } from '../lib/social';
 import { innerLabel } from './social-controls';
+import { captureCandidate } from './capture-candidate';
 
 // 保存側が投稿や操作を特定できない場合にも使える、独立した「押したボタンだけ」の確認。
-// この判定結果で投稿を読み取ったり、保存を実行したりはしない。
+// 復旧用のURL候補はタブ内で照合するだけ。本文の取得や自動での再保存は行わない。
 const controls = 'button,[role="button"],[role="switch"]';
 const excluded = [
   'nav,aside,blockquote,[inert],[hidden],[aria-hidden="true"],[disabled],[aria-disabled="true"]',
@@ -141,12 +142,17 @@ export interface CaptureHealth {
   handled(element: Element, action: SocialAction): void;
 }
 
+export interface CaptureRecovery {
+  action: SocialAction;
+  candidate(): string | undefined;
+}
+
 // タブのメモリだけで管理する。診断への返信は異常の有無だけで、投稿や操作履歴は渡さない。
 export function captureHealth(
   doc: Document,
   site: CaptureService,
   enabled: (action: SocialAction) => boolean,
-  notify: () => () => void,
+  notify: (recovery: CaptureRecovery) => () => void,
 ) {
   const win = doc.defaultView!;
   const pending = new Map<Element, { action: SocialAction; cancel(): void }>();
@@ -171,6 +177,7 @@ export function captureHealth(
       return;
     const { action } = before;
     const page = win.location.href;
+    const initial = captureCandidate(site, button);
     let timer: number | undefined;
     function cancel() {
       observer.disconnect();
@@ -197,7 +204,11 @@ export function captureHealth(
         if (now >= nextNotice) {
           nextNotice = now + 5 * 60_000;
           hide();
-          dismiss = notify();
+          dismiss = notify({
+            action,
+            candidate: () =>
+              initial && selected() && captureCandidate(site, button) === initial ? initial : undefined,
+          });
         }
       }, 1600);
     }

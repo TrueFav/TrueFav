@@ -6,7 +6,12 @@ import { launchFixture } from './extension-fixture.mjs';
 const home = 'https://x.com/home';
 // 時刻リンクがなくなった投稿と正常な投稿を同じタブに用意する。
 function post(id, pressed = false) {
-  const stamp = id === 'normal' ? '<a href="/fixture/status/451"><time>昨日</time></a>' : '昨日';
+  const stamp =
+    id === 'normal'
+      ? '<a href="/fixture/status/451"><time>昨日</time></a>'
+      : id === 'recover'
+        ? '<header><a href="/fixture/status/831?ref=demo" rel="bookmark">昨日</a></header>'
+        : '昨日';
   const label = id === 'missed' ? '3件のいいね。いいねする' : pressed ? 'Unlike' : 'Like';
   return `<article><a href="/fixture">架空の投稿者</a> ${stamp}
     <div lang="ja" dir="auto">架空の投稿</div>
@@ -15,7 +20,7 @@ function post(id, pressed = false) {
 }
 const fixture = `<!doctype html><html lang="ja"><meta charset="utf-8">
   <style>article{padding:6px}button{padding:4px}</style><body>
-  ${post('script')}${post('undo', true)}${post('rollback')}${post('missed')}${post('normal')}
+  ${post('script')}${post('undo', true)}${post('rollback')}${post('missed')}${post('recover')}${post('normal')}
   <script>
     for (const button of document.querySelectorAll('button')) {
       const select = (value) => {
@@ -131,6 +136,43 @@ try {
   await x.waitForTimeout(2700);
   assert.equal(await warning.count(), 0);
   await diagnose(ready);
+  // Chromeの閉じたShadow DOMにも、キーボードで実際にフォーカスして操作する。
+  const recover = async (name) => {
+    await x.bringToFront();
+    await x.reload();
+    await app.waitForFunction(
+      (tab) =>
+        chrome.tabs
+          .sendMessage(tab, { type: 'CHECK_SOCIAL_CONNECTION' }, { frameId: 0 })
+          .then((response) => !!response?.actions.includes('like'))
+          .catch(() => false),
+      id,
+    );
+    await x.locator('#' + name).click();
+    await warning.waitFor();
+    await x.locator('#normal').focus();
+    await x.keyboard.press('Tab');
+    await x.waitForFunction(() => document.activeElement?.id === 'truefav-capture-warning');
+    await x.keyboard.press('Tab');
+    await x.keyboard.press('Enter');
+    await warning.waitFor({ state: 'detached' });
+    assert.ok(await app.evaluate(async () => (await chrome.tabs.getCurrent()).active));
+    assert.ok(!app.url().includes('status'));
+  };
+  await app.bringToFront();
+  await app.keyboard.press('Escape');
+  await app.locator('#settings-panel').waitFor({ state: 'hidden' });
+  await recover('missed');
+  const form = app.locator('#bookmark-form');
+  assert.equal(await form.count(), 0, 'リンク不明のときは一覧だけ');
+  await recover('recover');
+  const address = form.locator('input[type=url]');
+  await address.waitFor();
+  assert.equal(await address.inputValue(), 'https://x.com/fixture/status/831');
+  assert.equal(await app.locator('.post-card').count(), 0, '本人の確認前には保存しない');
+  await app.keyboard.press('Escape');
+  await form.waitFor({ state: 'hidden' });
+  assert.equal(await app.locator('.post-card').count(), 0);
   assert.deepEqual(errors, []);
   console.log(
     'PASS: Xの自動保存警告、320px表示、設定での再確認、誤警告の抑制、正常な確認画面とキャンセル後の回復。',

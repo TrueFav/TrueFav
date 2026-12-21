@@ -355,3 +355,220 @@ h2 {
     display: none;
   }
 }
+.panel-row {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+}
+.panel-row + .panel-row,
+.panel-folders {
+  border-bottom: 1px solid var(--line);
+}
+.panel-row .panel-item {
+  flex: 1;
+  min-width: 0;
+}
+.panel-row .panel-item > .icon {
+  display: none;
+}
+.panel-row .icon-button,
+.panel-compact {
+  padding: 5px;
+  color: var(--muted);
+  flex: none;
+}
+.panel-row .icon-button .icon {
+  width: 15px;
+  height: 15px;
+}
+.pin-link[aria-pressed='true'] .icon {
+  fill: var(--accent);
+  color: var(--accent);
+}
+.panel-compact[aria-pressed='true'],
+.folder-list button[aria-pressed='true'] {
+  background: #fae9db;
+  color: var(--accent);
+  font-weight: 650;
+}
+.folder-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+  max-height: min(36vh, 300px);
+  overflow: auto;
+  padding: 3px;
+}
+.folder-list button {
+  justify-content: start;
+  text-align: left;
+  font-size: 13px;
+  max-width: 100%;
+  padding: 5px;
+}
+.folder-list button span,
+.folder-list button,
+.panel-folders summary span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.folder-list .icon {
+  width: 14px;
+}
+.panel-folders input,
+.panel-recall {
+  width: 100%;
+  font-size: 13px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+}
+.panel-folders input:focus {
+  border-color: var(--accent);
+}
+.panel-recall {
+  margin-top: 9px;
+}
+.panel-current {
+  font-size: 13px;
+  padding: 8px 10px;
+  background: #eef3eb;
+  color: #365044;
+  border-radius: 9px;
+}
+.panel-current strong,
+.current-actions,
+.panel-status:not(:empty) {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.current-tags,
+.current-memo {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 2px;
+}
+.current-actions button,
+.panel-status button {
+  font-size: 12px;
+  padding: 4px 5px;
+  background: #ffffffab;
+}
+.current-actions {
+  margin-top: 5px;
+}
+.current-actions button:hover,
+.panel-status button:hover {
+  background: white;
+  color: var(--accent);
+}
+.panel-status button {
+  color: var(--accent);
+  border: 1px solid var(--line);
+}
+.panel-current strong small {
+  margin-left: auto;
+}
+.panel-top:has(.panel-current:not([hidden]), .panel-status:not(:empty)) {
+  position: static;
+}
+main[data-compact='true'] {
+  padding-inline: 7px;
+  font-size: 13px;
+}
+[data-compact='true'] .panel-top {
+  padding: 6px 0;
+}
+[data-compact='true'] .brand strong {
+  font-size: 16px;
+}
+[data-compact='true'] .brand small,
+[data-compact='true'] .item-info small,
+[data-compact='true'] .item-icon,
+[data-compact='true'] .panel-library span,
+[data-compact='true'] .quick-tags {
+  display: none;
+}
+[data-compact='true'] .panel-library .icon {
+  display: block;
+}
+[data-compact='true'] .mark {
+  width: 20px;
+  height: 20px;
+}
+[data-compact='true'] header {
+  margin: 0 0 6px;
+  gap: 5px;
+}
+[data-compact='true'] .panel-library,
+[data-compact='true'] .panel-compact {
+  padding: 5px;
+}
+[data-compact='true'] .panel-save,
+[data-compact='true'] input {
+  padding-block: 5px;
+}
+[data-compact='true'] .panel-search {
+  margin: 6px 0;
+  padding-inline: 7px;
+  gap: 5px;
+}
+[data-compact='true'] .panel-modes button {
+  font-size: 12px;
+  padding: 4px 3px;
+}
+[data-compact='true'] .section-heading {
+  margin: 8px 3px 3px;
+}
+[data-compact='true'] .panel-settings {
+  padding-bottom: 0;
+}
+[data-compact='true'] .panel-item {
+  padding: 6px 3px;
+}
+[data-compact='true'] .item-info strong {
+  display: block;
+  font-size: 13px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+[data-compact='true'] .icon-button {
+  padding: 5px;
+}
+[data-compact='true'] .panel-recall {
+  font-size: 12px;
+  margin-top: 5px;
+  padding: 4px;
+}
+[data-compact='true'] .panel-row {
+  min-height: 31px;
+}
+@media (max-width: 255px) {
+  .panel-library span,
+  .panel-row .item-icon {
+    display: none;
+  }
+  .panel-library .icon {
+    display: block;
+  }
+  .panel-modes button {
+    font-size: 11px;
+    padding-inline: 1px;
+  }
+  header {
+    gap: 3px;
+  }
+  .brand {
+    min-width: 0;
+  }
+  .brand strong {
+    font-size: 16px;
+  }
+  .panel-fields label {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

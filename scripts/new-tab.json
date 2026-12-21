@@ -1,0 +1,11 @@
+{
+  "version": "1.0.0",
+  "name": "TrueFav New Tab",
+  "descriptions": {
+    "ja": "新しいタブからTrueFavの保存済みカードを検索し、固定したリンクを開けます。TrueFav本体のChrome拡張0.20.0以降が必要です。",
+    "en": "Search saved cards and open pinned links from a new tab. Requires the TrueFav Chrome extension version 0.20.0 or later.",
+    "ko": "새 탭에서 TrueFav에 저장한 카드를 검색하고 고정한 링크를 열 수 있습니다. TrueFav Chrome 확장 프로그램 0.20.0 이상이 필요합니다.",
+    "zh_CN": "在新标签页中搜索已保存的卡片，打开已固定的链接。需要安装 0.20.0 或更高版本的 TrueFav Chrome 扩展程序。",
+    "zh_TW": "在新分頁搜尋已儲存的卡片，開啟已釘選的連結。需安裝 0.20.0 以上版本的 TrueFav Chrome 擴充功能。"
+  }
+}

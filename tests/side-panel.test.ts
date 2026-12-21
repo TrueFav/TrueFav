@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { normalizeSidePanelSettings, sidePanelCandidates, sidePanelNetwork } from '../src/lib/side-panel';
+import {
+  normalizeSidePanelSettings,
+  sidePanelCandidates,
+  sidePanelNetwork,
+  savedPanelLink,
+} from '../src/lib/side-panel';
 import type { Bookmark, Favorite, Post } from '../src/lib/types';
 
 const date = '2025-01-01T00:00:00.000Z';
@@ -159,4 +164,31 @@ test('マイタグとピン留めが検索語や選択中のSNSで消えず、�
   assert.deepEqual(search('＃映像'), [video]);
   assert.deepEqual(search('x.com/travel'), [post]);
   assert.deepEqual(search(''), [post, blog, video]);
+});
+
+test('ピン留めは選択中の種類・タグ・検索の内側に限定し、件数を切る前に優先する', () => {
+  const rows = [link('a', undefined, ['旅']), link('b', undefined, ['旅']), link('c'), post];
+  assert.deepEqual(
+    sidePanelCandidates(rows, { mode: 'all' }, { links: ['b', 'a', post.id], limit: 1 }).items,
+    [rows[1]],
+  );
+  assert.deepEqual(
+    sidePanelCandidates(rows, { mode: 'bookmarks', tag: '旅' }, { links: [post.id, 'c', 'b'] }).items,
+    [rows[1], rows[0]],
+  );
+  assert.deepEqual(
+    sidePanelCandidates(rows, { mode: 'bookmarks' }, { links: ['b'], query: 'ページa' }).items,
+    [rows[0]],
+  );
+  assert.deepEqual(sidePanelCandidates(rows, { mode: 'social' }, { links: ['a', 'b'] }).items, [post]);
+});
+test('開いているページの照合に表示モードやタグは影響しない。別表記は同じ動画、再生位置は別', () => {
+  const video = link('a', 'https://youtu.be/abcdefghijk?si=abc');
+  const old = { ...link('deleted'), trashedAt: date };
+  const rows = [video, old, post];
+  assert.equal(savedPanelLink(rows, old.url), undefined);
+  assert.equal(savedPanelLink(rows, 'https://www.youtube.com/watch?v=abcdefghijk'), video);
+  assert.equal(savedPanelLink(rows, 'https://www.youtube.com/watch?v=abcdefghijk&t=50'), undefined);
+  assert.equal(savedPanelLink(rows, 'https://twitter.com/old/status/456?s=20'), post);
+  assert.equal(savedPanelLink(rows, 'chrome://settings'), undefined);
 });

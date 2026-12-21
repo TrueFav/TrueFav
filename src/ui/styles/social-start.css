@@ -12,6 +12,13 @@
   margin: 0;
   font-size: 19px;
 }
+.social-start h3 {
+  margin: 0;
+  font-size: 16px;
+}
+.social-start-sites[hidden] {
+  display: none;
+}
 .social-start p {
   margin: 6px 0 0;
 }
@@ -30,6 +37,9 @@
   border-radius: 10px;
   line-height: 1.4;
   cursor: pointer;
+}
+.social-start-modes label {
+  padding-block: 12px;
 }
 .social-start-options label:has(:checked) {
   border-color: var(--accent);

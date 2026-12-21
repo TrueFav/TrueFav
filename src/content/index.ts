@@ -14,12 +14,13 @@ import { isManualOnlyUrl } from '../lib/domain-tags';
 import type { AuthorChoice } from '../lib/author-history';
 import { postAdapters } from '../integrations/capture';
 import { startSocialCapture } from './social';
-import { CapturePopover } from './popover';
+import { CapturePopover, SavedLinkNotice } from './popover';
 import { captureHealth } from './capture-health';
 import { showCaptureWarning } from './capture-warning';
 
 async function request<T>(message: ExtensionRequest): Promise<T> {
   const result = (await webext().runtime.sendMessage(message)) as ExtensionResponse<T> | undefined;
+  if (result && !result.ok && result.savedLink) throw new SavedLinkNotice(result.error);
   // 拡張機能の応答には利用者向けの文面だけが入る。ブラウザ自身が投げた例外とは区別する。
   if (!result?.ok)
     throw new UserError(
@@ -90,7 +91,11 @@ async function main() {
           site,
           (action) =>
             !!webext()?.runtime?.id && (!onX || settings.captureEnabled) && settings.actions.includes(action),
-          () => showCaptureWarning(document),
+          ({ action, candidate }) =>
+            showCaptureWarning(document, {
+              candidate,
+              open: (url) => request<void>({ type: 'RECOVER_CAPTURE', action, url }),
+            }),
         )
       : undefined;
 

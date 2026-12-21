@@ -1,4 +1,22 @@
 export const releaseTranslations: Readonly<Record<string, readonly [string, string, string]>> = {
+  'Use the tag icon in Chrome’s side panel for a compact view. Pin links, edit tags and check save results.':
+    [
+      'Chrome 측면 패널에서 태그 아이콘을 눌러 간단한 보기로 바꾸세요. 링크 고정, 태그 편집, 저장 결과 확인이 가능합니다.',
+      '点击 Chrome 侧边栏中的标签图标切换为紧凑视图。可以置顶链接、编辑标签并查看保存结果。',
+      '點選 Chrome 側邊面板的標籤圖示即可切換為精簡檢視。您可以釘選連結、編輯標籤並查看儲存結果。',
+    ],
+  'TrueFav checks for saved links, including shortened YouTube links. Use the tag icon in the library to put tags first.':
+    [
+      'TrueFav는 짧은 YouTube 링크도 이미 저장했는지 확인합니다. 라이브러리에서 태그 아이콘을 누르면 태그가 먼저 표시됩니다.',
+      'TrueFav 会检查链接是否已保存，也能识别 YouTube 短链接。点击收藏库中的标签图标可优先显示标签。',
+      'TrueFav 會檢查連結是否已儲存，也能辨識 YouTube 短網址。點選收藏庫中的標籤圖示可優先顯示標籤。',
+    ],
+  'If automatic saving fails and the post can be identified, open the warning to review the link before saving.':
+    [
+      '자동 저장에 실패하고 게시물을 확인할 수 있으면 경고에서 링크를 검토한 후 저장할 수 있습니다.',
+      '自动保存失败时，如果能识别帖子，可以从警告中确认链接后再保存。',
+      '自動儲存失敗時，若能辨識貼文，可以從警告中確認連結後再儲存。',
+    ],
   'What’s new in {0}': ['{0}의 새로운 기능', '{0} 更新内容', '{0} 更新內容'],
   'Search your saved links in Chrome’s side panel without leaving the current page. Open it from General settings.':
     [
@@ -17,12 +35,17 @@ export const releaseTranslations: Readonly<Record<string, readonly [string, stri
     '导入之前导出的 CSV 时，Raindrop.io 的链接可按收藏集选择，Pocket 的链接可按标签选择。',
     '匯入先前匯出的 CSV 時，Raindrop.io 的連結可依收藏集選取，Pocket 的連結可依標籤選取。',
   ],
-  'To import Notion pages as notes, unzip your export and select the Markdown files (.md). Database CSVs and attachments are excluded.':
+  'Select links from Hatena Bookmark HTML and Notion database CSVs. To import Notion pages as notes, unzip your export and choose the Markdown files (.md). Attachments are excluded.':
     [
-      'Notion에서 내보낸 ZIP 파일의 압축을 풀고 Markdown 파일(.md)을 선택하면 페이지를 메모로 가져올 수 있습니다. 데이터베이스 CSV와 첨부 파일은 제외됩니다.',
-      '解压从 Notion 导出的 ZIP 文件，选择 Markdown 文件（.md），即可将页面导入为笔记。不会导入数据库的 CSV 文件和附件。',
-      '將從 Notion 匯出的 ZIP 檔案解壓縮，選取 Markdown 檔案（.md），即可將頁面匯入為筆記。不會匯入資料庫的 CSV 檔案和附件。',
+      '하테나 북마크 HTML과 Notion 데이터베이스 CSV에서 링크를 선택할 수 있습니다. Notion의 ZIP 파일을 풀고 Markdown 파일(.md)을 선택하면 페이지를 메모로 가져옵니다. 첨부 파일은 제외됩니다.',
+      '可从 Hatena Bookmark HTML 和 Notion 数据库 CSV 中选择链接。解压 Notion 导出的 ZIP 并选择 Markdown 文件（.md），可将页面导入为笔记。不含附件。',
+      '可從 Hatena Bookmark HTML 和 Notion 資料庫 CSV 中選取連結。將 Notion 匯出的 ZIP 解壓縮並選取 Markdown 檔案（.md），可將頁面匯入為筆記。不含附件。',
     ],
+  'After a selective import, you can undo it to move only newly added, unchanged cards to Trash.': [
+    '선택한 항목을 가져온 직후 실행을 취소하면 이번에 추가되어 아직 변경되지 않은 카드만 휴지통으로 옮길 수 있습니다.',
+    '选择性导入后可立即撤销，仅将本次新增且未更改的卡片移至回收站。',
+    '選擇性匯入後可立即復原，僅將本次新增且未更改的卡片移至垃圾桶。',
+  ],
   'After syncing, the web app can show YouTube and Niconico Video thumbnails saved by the extension.': [
     '동기화하면 확장 프로그램에서 저장한 YouTube와 니코니코 동화의 썸네일을 웹 버전에서도 볼 수 있습니다.',
     '同步后，网页版也能显示扩展程序保存的 YouTube 和 Niconico 动画缩略图。',

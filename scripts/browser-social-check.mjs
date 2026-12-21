@@ -464,7 +464,7 @@ try {
   await ui.bringToFront();
   await checkEdges(ui, card, decorated);
   assert.deepEqual(externalRequests, [], '別作品や原寸画像は取得しない');
-  await ui.getByRole('button', { name: 'コンパクト表示' }).click();
+  await ui.getByRole('button', { name: 'コンパクト表示', exact: true }).click();
   await checkEdges(ui, card, decorated);
   await ui.getByRole('button', { name: 'カード表示' }).click();
   await ui.setViewportSize({ width: 390, height: 844 });

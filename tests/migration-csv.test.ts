@@ -1,6 +1,58 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { detectMigrationCsv, parseMigrationCsv } from '../src/lib/migration-csv';
+import {
+  detectMigrationCsv,
+  parseMigrationCsv,
+  notionColumnNames,
+  parseNotionCsv,
+} from '../src/lib/migration-csv';
+
+test('NotionのCSVは明示的に指定した列だけを使い、不正なリンクを除外する', () => {
+  const text =
+    '\uFEFF名前,"URL, 共有",分類,要約,担当者\r\n' +
+    '週末,https://park.example/trip,"近所, 音楽, 近所","演奏会\r\n入場無料",内部用\r\n' +
+    '保留,,,,\r\n' +
+    '不正,javascript:alert(1),,,\r\n' +
+    '情報,https://me:password@park.example/,,,\r\n' +
+    '内部,https://files.truefav.invalid/example,,,\r\n' +
+    '内部,https://notes.truefav.invalid/example,,,';
+  assert.equal(detectMigrationCsv(text), undefined);
+  assert.deepEqual(notionColumnNames(text), ['名前', 'URL, 共有', '分類', '要約', '担当者']);
+  assert.deepEqual(parseNotionCsv(text, { url: 1, title: 0, tags: 2, note: 3 }), {
+    kind: 'notion',
+    skipped: 5,
+    bookmarks: [
+      {
+        title: '週末',
+        url: 'https://park.example/trip',
+        tags: ['近所', '音楽'],
+        description: '演奏会\n入場無料',
+        folders: [],
+      },
+    ],
+  });
+  assert.deepEqual(parseNotionCsv(text, { url: 1 }).bookmarks, [
+    { title: '', url: 'https://park.example/trip', tags: [], folders: [] },
+  ]);
+});
+
+test('Notion専用でもパスワードファイル、不明確な列、途中で壊れた行や過大な見出しは拒否する', () => {
+  for (const header of [
+    'Name,URL,Username,Password,Note',
+    '名前,URL,パスワード',
+    'URL,url',
+    'URL,,,',
+    'URL,' + 'a'.repeat(201),
+    Array.from({ length: 129 }, (_, i) => '名前' + i).join(','),
+  ]) {
+    assert.throws(() => notionColumnNames(header + '\n1,2'), SyntaxError);
+  }
+  const text = 'Page,URL\n湖,https://water.example/lake\n';
+  for (const mapping of [{ url: 0, note: 0 }, { url: 2 }, { url: -1 }, { url: 0.1 }])
+    assert.throws(() => parseNotionCsv(text, mapping), SyntaxError);
+  for (const broken of ['1', 'a,b,c', '"broken'])
+    assert.throws(() => parseNotionCsv(text + broken, { url: 1 }), SyntaxError);
+});
 
 const raindrop = 'id,title,note,excerpt,url,folder,tags,created,cover,highlights,favorite';
 const pocket = 'title,url,time_added,tags,status';

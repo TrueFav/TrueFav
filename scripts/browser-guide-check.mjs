@@ -73,12 +73,57 @@ async function checkImportGuides(browser) {
   context.setDefaultTimeout(8000);
   await context.route('**/*', serve);
   const page = await context.newPage();
-  for (const [lang, importLabel, manualSave, check] of [
-    ['ja', 'Markdownを取り込む', 'URLを追加', '状態を再確認'],
-    ['en', 'Import Markdown', 'Add URL', 'Check status again'],
-    ['ko', 'Markdown 가져오기', 'URL 추가', '상태 다시 확인'],
-    ['zh-CN', '导入 Markdown', '添加网址', '重新检查状态'],
-    ['zh-TW', '匯入 Markdown', '新增網址', '重新檢查狀態'],
+  for (const [lang, importLabel, manualSave, check, review, notion, hatena, undo] of [
+    [
+      'ja',
+      'Markdownを取り込む',
+      'URLを追加',
+      '状態を再確認',
+      '投稿を確認',
+      'NotionのCSVを取り込む',
+      'はてなブックマーク',
+      '今回の取り込みを取り消す',
+    ],
+    [
+      'en',
+      'Import Markdown',
+      'Add URL',
+      'Check status again',
+      'Review post',
+      'Import Notion CSV',
+      'Hatena Bookmark',
+      'Undo last import',
+    ],
+    [
+      'ko',
+      'Markdown 가져오기',
+      'URL 추가',
+      '상태 다시 확인',
+      '게시물 확인',
+      'Notion CSV 가져오기',
+      '하테나 북마크',
+      '마지막 가져오기 실행 취소',
+    ],
+    [
+      'zh-CN',
+      '导入 Markdown',
+      '添加网址',
+      '重新检查状态',
+      '查看帖子',
+      '导入 Notion CSV',
+      'Hatena Bookmark',
+      '撤销上次导入',
+    ],
+    [
+      'zh-TW',
+      '匯入 Markdown',
+      '新增網址',
+      '重新檢查狀態',
+      '檢視貼文',
+      '匯入 Notion CSV',
+      'Hatena Bookmark',
+      '復原上次匯入',
+    ],
   ]) {
     const url = guide + (lang === 'ja' ? '' : lang + '/');
     await page.setViewportSize(viewport(320));
@@ -89,7 +134,19 @@ async function checkImportGuides(browser) {
     const migration = page.locator('#migration');
     assert.match(await migration.locator('aside').innerText(), /AI/);
     const visible = (await migration.innerText()).replace(/\s+/g, ' ');
-    for (const text of [importLabel, 'Evernote', 'ENEX', 'Obsidian', '.md', '.markdown', 'UTF-8', '50 MB'])
+    for (const text of [
+      importLabel,
+      notion,
+      hatena,
+      undo,
+      'Evernote',
+      'ENEX',
+      'Obsidian',
+      '.md',
+      '.markdown',
+      'UTF-8',
+      '50 MB',
+    ])
       assert.ok(visible.includes(text), lang + ' ' + text);
     await migration.locator('summary').click();
     await page.locator('#contents a[href="#social"]').click();
@@ -97,6 +154,9 @@ async function checkImportGuides(browser) {
     const warning = page.locator('#capture-warning');
     await warning.waitFor();
     assert.ok((await page.locator('#capture-warning + p').innerText()).includes(manualSave));
+    assert.ok((await page.locator('#capture-warning + p').innerText()).includes(review));
+    assert.ok((await page.locator('#side-panel + ol').innerText()).includes('0.20.0'));
+    assert.ok((await page.locator('#save').innerText()).includes('0.20.0'));
     await page.locator('#capture-warning + p + details summary').click();
     const details = (await page.locator('#capture-warning + p + details').innerText()).replace(/\s+/g, ' ');
     assert.ok(details.includes(check) && details.includes('10'), lang);

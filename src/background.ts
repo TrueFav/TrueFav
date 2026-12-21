@@ -6,6 +6,10 @@ import { articles } from './integrations/articles';
 import { hasCaptureAdapter } from './integrations/available';
 import { webext } from './lib/extension';
 import { updatedKey } from './lib/release-notice';
+import { registerNewTab } from './lib/new-tab';
+import { validateCaptureRecovery } from './lib/capture-recovery';
+import { visitLibrary } from './lib/library-visit';
+import { SavedLinkError } from './lib/saved-link';
 import { registerLibraryLauncher } from './lib/extension-launcher';
 import { languageKey, setLanguage, uiText } from './lib/i18n';
 import {
@@ -238,9 +242,9 @@ async function postInfoInTab(
 
 // 手動保存では専用の確認画面に一度だけ下書きを渡す。
 // ブラウザの履歴に本文や保存先の URL が残らないよう、画面にはトークンだけを渡す。
-async function openReview(draft: Reviewable<Bookmark>) {
+async function openReview(draft: Reviewable<Bookmark>, requestId?: string) {
   const page = webext().runtime.getURL('review.html');
-  const token = '#' + crypto.randomUUID();
+  const token = '#' + (requestId ?? crypto.randomUUID());
 
   const receive = (
     message: { type?: string; token?: string },
@@ -374,7 +378,7 @@ async function savePageWithArticle(draft: BookmarkDraft, article?: ArticleText) 
     await saveBookmark(draft, 'capture', article);
     return '✓';
   } catch (error) {
-    if (!article) throw error;
+    if (!article || error instanceof SavedLinkError) throw error;
 
     // 容量不足などで記事本文を書き込めない場合は、ブックマークだけを保存する。
     await saveBookmark(draft);
@@ -389,6 +393,7 @@ async function submitPage(
   confirmBeforeSave: boolean,
   article?: ArticleText,
   imageCandidate?: string,
+  requestId?: string,
 ) {
   if (confirmBeforeSave || imageCandidate) {
     const preview = await saveBookmark(draft, 'capture', undefined, undefined, undefined, true);
@@ -402,14 +407,17 @@ async function submitPage(
       imageCandidate && preview.pageImage === undefined && !preview.attachments?.images.length;
     if (confirmBeforeSave || offerImage) {
       try {
-        await openReview({
-          ...preview,
-          review: {
-            ...preview.review,
-            ...(offerImage && { pageImageCandidate: imageCandidate }),
-            ...(article && { article: { text: article.text, truncated: article.truncated } }),
+        await openReview(
+          {
+            ...preview,
+            review: {
+              ...preview.review,
+              ...(offerImage && { pageImageCandidate: imageCandidate }),
+              ...(article && { article: { text: article.text, truncated: article.truncated } }),
+            },
           },
-        });
+          requestId,
+        );
         return 'review';
       } catch (error) {
         // 確認が必須なら、画面を開けないときも未保存のままにする。
@@ -429,6 +437,7 @@ async function capturePage(
   tab: chrome.tabs.Tab,
   pageUrl = tab.url,
   selection?: chrome.contextMenus.OnClickData,
+  requestId?: string,
 ) {
   const tabId = tab.id;
   if (tabId == null) return;
@@ -468,7 +477,7 @@ async function capturePage(
         preview,
       );
       if (result.review) {
-        await openReview(result);
+        await openReview(result, requestId);
         return 'review';
       }
       await showBadge(tabId, '✓');
@@ -484,7 +493,14 @@ async function capturePage(
     if (isFileService(pageUrl)) {
       // 別のページで右クリックしたリンクには、そのページのタブ名を流用しない。
       const title = cloudFileTitle(pageUrl, tab.url === pageUrl ? tab.title : undefined);
-      return await submitPage(tabId, { url: pageUrl, title, text: '' }, confirmBeforeSave);
+      return await submitPage(
+        tabId,
+        { url: pageUrl, title, text: '' },
+        confirmBeforeSave,
+        undefined,
+        undefined,
+        requestId,
+      );
     }
 
     if (selection) {
@@ -502,8 +518,12 @@ async function capturePage(
     const { draft, social, article, imageCandidate } = await readPage(tabId, tab, pageUrl, indexArticles);
     if (social) return await submitPost(draft);
 
-    return await submitPage(tabId, draft, confirmBeforeSave, article, imageCandidate);
-  } catch {
+    return await submitPage(tabId, draft, confirmBeforeSave, article, imageCandidate, requestId);
+  } catch (error) {
+    if (error instanceof SavedLinkError) {
+      await showBadge(tabId, error.trashed ? '!' : '✓');
+      return error.trashed ? 'trash' : 'duplicate';
+    }
     await showBadge(tabId, '!');
     return 'failed';
   }
@@ -515,15 +535,23 @@ if (webext().sidePanel && webext().runtime.getManifest().side_panel?.default_pat
   webext().runtime.onMessage.addListener((message, sender, reply) => {
     const api = webext();
     if (
-      message?.type !== 'truefav:side-panel:save' ||
+      !['truefav:side-panel:save', 'truefav:side-panel:visit'].includes(message?.type) ||
       sender.id !== api.runtime.id ||
       sender.url !== api.runtime.getURL('side-panel.html') ||
       (sender.frameId ?? (sender.tab ? -1 : 0)) !== 0 ||
-      sender.tab?.incognito ||
-      !Number.isInteger(message.tabId) ||
-      message.tabId < 0
+      sender.tab?.incognito
     )
       return false;
+    if (message.type === 'truefav:side-panel:visit') {
+      const { kind, id } = message;
+      if (!['edit', 'tags', 'search'].includes(kind) || typeof id !== 'string' || !id || id.length > 8500)
+        return false;
+      launchLibrary(sender.tab)
+        .then((tabId) => visitLibrary(tabId, { kind, id }))
+        .then(reply, () => reply('failed'));
+      return true;
+    }
+    if (!Number.isInteger(message.tabId) || message.tabId < 0) return false;
     api.tabs
       .get(message.tabId)
       .then(async (tab) => {
@@ -536,7 +564,11 @@ if (webext().sidePanel && webext().runtime.getManifest().side_panel?.default_pat
           (sender.tab && tab.windowId !== sender.tab.windowId)
         )
           return 'unavailable';
-        return (await capturePage(tab)) || 'failed';
+        const id =
+          typeof message.requestId === 'string' && /^[a-f0-9-]{36}$/.test(message.requestId)
+            ? message.requestId
+            : undefined;
+        return (await capturePage(tab, tab.url, undefined, id)) || 'failed';
       })
       .then(reply, () => reply('unavailable'));
     return true;
@@ -696,7 +728,8 @@ webext().tabs.onRemoved.addListener((id) => {
   revisits.delete(id);
 });
 
-registerLibraryLauncher(webext());
+const launchLibrary = registerLibraryLauncher(webext());
+registerNewTab(webext(), launchLibrary);
 
 // コンテンツスクリプトからの要求を受け取る。送信元はブラウザが渡す情報から判定する。
 interface CaptureContext {
@@ -845,6 +878,18 @@ async function handleRequest(
   const context: CaptureContext = { origin, service };
 
   switch (message.type) {
+    case 'RECOVER_CAPTURE': {
+      const url = await validateCaptureRecovery(message, sender, context);
+      const tabId = await launchLibrary(sender.tab);
+      if (url && (await visitLibrary(tabId, { kind: 'recover', url })) !== 'opened')
+        throw new UserError(
+          uiText(
+            '一覧の編集中の画面を閉じて再試行してください。',
+            'Close the editor in the library and try again.',
+          ),
+        );
+      return;
+    }
     case 'GET_SETTINGS': {
       const [settings, actions] = await Promise.all([getSettings(), getCaptureActions(service, origin)]);
       return { ...settings, network: onX ? undefined : service, actions };
@@ -887,6 +932,7 @@ async function handleRequest(
 const requestTypes: ExtensionRequest['type'][] = [
   'CAPTURE',
   'SOCIAL_SAVE',
+  'RECOVER_CAPTURE',
   'CONFIRM_CAPTURE',
   'GET_TAGS',
   'GET_AUTHORS',
@@ -916,6 +962,9 @@ webext().runtime.onMessage.addListener(
       (error) =>
         respond({
           ok: false,
+          ...(error instanceof SavedLinkError
+            ? { savedLink: error.trashed ? ('trash' as const) : ('duplicate' as const) }
+            : {}),
           error: userErrorMessage(error, uiText('保存できませんでした。', 'Couldn’t save.')),
         }),
     );

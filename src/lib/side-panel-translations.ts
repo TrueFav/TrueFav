@@ -1,4 +1,73 @@
 export const sidePanelTranslations: Readonly<Record<string, readonly [string, string, string]>> = {
+  'Pinned and recent': ['고정 및 최근 저장', '置顶和最近保存', '釘選和最近儲存'],
+  Search: ['검색', '搜索', '搜尋'],
+  'Edit card': ['카드 편집', '编辑卡片', '編輯卡片'],
+  'Close the editor in the library and try again.': [
+    '라이브러리의 편집 창을 닫고 다시 시도하세요.',
+    '请关闭收藏库中的编辑窗口后重试。',
+    '請關閉收藏庫中的編輯視窗後再試一次。',
+  ],
+  'Check the library for the save result.': [
+    '라이브러리에서 저장 결과를 확인하세요.',
+    '请在收藏库中查看保存结果。',
+    '請在收藏庫中查看儲存結果。',
+  ],
+  'Outside the current view.': [
+    '현재 목록에는 표시되지 않습니다.',
+    '不在当前显示范围内。',
+    '不在目前顯示範圍內。',
+  ],
+  'Save cancelled.': ['저장을 취소했습니다.', '已取消保存。', '已取消儲存。'],
+  'Compact tag view': ['태그 중심의 간단한 보기', '以标签为主的紧凑视图', '以標籤為主的精簡檢視'],
+  'You can pin up to 50 links.': [
+    '링크는 50개까지 고정할 수 있습니다.',
+    '最多可以置顶 50 个链接。',
+    '最多可以釘選 50 個連結。',
+  ],
+  'Find a tag': ['태그 찾기', '查找标签', '尋找標籤'],
+  'Open a saved search in the library': [
+    '라이브러리에서 저장한 검색 열기',
+    '在收藏库中打开已保存的搜索',
+    '在收藏庫中開啟已儲存的搜尋',
+  ],
+  'Pin link': ['링크 고정', '置顶链接', '釘選連結'],
+  'Unpin link': ['링크 고정 해제', '取消置顶链接', '取消釘選連結'],
+  'Browse by tag': ['태그로 찾기', '按标签查找', '依標籤尋找'],
+  'Show pinned links on new tabs': [
+    '새 탭에 고정 링크 표시',
+    '在新标签页显示置顶链接',
+    '在新分頁顯示釘選連結',
+  ],
+  'Use TrueFav on new tabs': ['새 탭에서 TrueFav 사용', '在新标签页使用 TrueFav', '在新分頁使用 TrueFav'],
+  'Install the separate TrueFav New Tab extension to open or search your library from new tabs. Disable it in Chrome’s extension manager to restore your previous page.':
+    [
+      '별도 확장 프로그램 TrueFav New Tab을 설치하면 새 탭에서 라이브러리를 열거나 검색할 수 있습니다. 이전 화면으로 돌아가려면 Chrome의 확장 프로그램 관리에서 이 확장 프로그램을 끄세요.',
+      '安装独立扩展程序 TrueFav New Tab，即可从新标签页打开或搜索收藏库。在 Chrome 扩展程序管理中停用它即可恢复之前的页面。',
+      '安裝獨立擴充功能 TrueFav New Tab，即可在新分頁開啟或搜尋收藏庫。在 Chrome 擴充功能管理中停用它即可恢復原本的頁面。',
+    ],
+  'When enabled, the companion extension receives the names and URLs of links pinned in the panel.': [
+    '켜면 별도 확장 프로그램에 패널에서 고정한 링크의 이름과 URL을 전달합니다.',
+    '启用后，独立扩展程序将收到侧边栏中置顶链接的名称和网址。',
+    '啟用後，獨立擴充功能將收到側邊面板中釘選連結的名稱與網址。',
+  ],
+  'Extension to use': ['사용할 확장 프로그램', '使用的扩展程序', '使用的擴充功能'],
+  'Search saved cards': ['저장된 카드 검색', '搜索已保存的卡片', '搜尋已儲存的卡片'],
+  'Enable a compatible TrueFav extension and reopen this tab.': [
+    '호환되는 TrueFav 확장 프로그램을 켜고 탭을 다시 여세요.',
+    '请启用兼容的 TrueFav 扩展程序，然后重新打开此标签页。',
+    '請啟用相容的 TrueFav 擴充功能，然後重新開啟此分頁。',
+  ],
+  'To see pinned links, enable “Show pinned links on new tabs” in TrueFav settings.': [
+    '고정 링크를 보려면 TrueFav 설정에서 ‘새 탭에 고정 링크 표시’를 켜세요.',
+    '请在 TrueFav 设置中开启“在新标签页显示置顶链接”。',
+    '請在 TrueFav 設定中開啟「在新分頁顯示釘選連結」。',
+  ],
+  'Pinned links': ['고정한 링크', '置顶链接', '釘選的連結'],
+  'Pin links in the side panel to see them here.': [
+    '측면 패널에서 링크를 고정하면 여기에 표시됩니다.',
+    '在侧边栏中置顶链接后即可在这里看到。',
+    '在側邊面板中釘選連結後，即可在這裡看到。',
+  ],
   'Side panel': ['측면 패널', '侧边栏', '側邊面板'],
   'Open side panel': ['측면 패널 열기', '打开侧边栏', '開啟側邊面板'],
   'Open the side panel from the toolbar icon': [

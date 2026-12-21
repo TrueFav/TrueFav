@@ -1,6 +1,6 @@
 // 変更のない修正版で同じお知らせを繰り返さない。次の告知時だけ版と内容を更新する。
-export const noticeVersion = '0.19.9';
-export const previousNoticeVersion = '0.19.8';
+export const noticeVersion = '0.20.0';
+export const previousNoticeVersion = '0.19.9';
 export const updatedKey = 'truefav-updated-to';
 export const dismissedKey = 'truefav:notice:' + noticeVersion;
 

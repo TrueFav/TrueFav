@@ -47,37 +47,104 @@ function releaseDetails(open: Open, dismiss?: () => void) {
         'p',
         '',
         uiText(
+          'Chromeサイドパネルのタグアイコンでコンパクト表示に切り替えられます。リンクの固定、タグ編集、保存結果の確認もできます。',
+          'Use the tag icon in Chrome’s side panel for a compact view. Pin links, edit tags and check save results.',
+        ),
+      ),
+    );
+    actions.append(panelButton(go));
+  }
+  body.append(
+    el(
+      'p',
+      '',
+      uiText(
+        'YouTubeの短縮URLなども保存済みか確認します。一覧の左メニューでは、タグアイコンでマイタグを上にまとめられます。',
+        'TrueFav checks for saved links, including shortened YouTube links. Use the tag icon in the library to put tags first.',
+      ),
+    ),
+    el(
+      'p',
+      '',
+      uiText(
+        'はてなブックマークのHTMLとNotionのデータベースCSVからリンクを選べます。NotionのページはZIPを展開し、Markdown（.md）を選ぶとメモになります。添付ファイルは除きます。',
+        'Select links from Hatena Bookmark HTML and Notion database CSVs. To import Notion pages as notes, unzip your export and choose the Markdown files (.md). Attachments are excluded.',
+      ),
+    ),
+    el(
+      'p',
+      '',
+      uiText(
+        '選んで取り込んだ直後に取り消すと、今回追加したカードのうち、変更のないものだけをゴミ箱に移せます。',
+        'After a selective import, you can undo it to move only newly added, unchanged cards to Trash.',
+      ),
+    ),
+  );
+  actions.append(dataButton(go));
+  if (!web && !dismiss) {
+    body.append(
+      el(
+        'p',
+        '',
+        uiText(
+          'SNSの自動保存に失敗したときは、投稿を特定できれば警告からリンクを確認して保存できます。',
+          'If automatic saving fails and the post can be identified, open the warning to review the link before saving.',
+        ),
+      ),
+    );
+    actions.append(socialButton(go));
+  }
+  body.append(actions);
+  return body;
+}
+function panelButton(go: Open) {
+  return button(
+    uiText('サイドパネルの設定', 'Side panel settings'),
+    'button secondary small release-general',
+    () => {
+      go('general');
+      const section = document.querySelector<HTMLElement>('.side-panel-preferences');
+      if (section) {
+        section.tabIndex = -1;
+        section.focus();
+      }
+    },
+    'settings',
+  );
+}
+
+function panelDetails(open: Open) {
+  const history = el('details', 'release-panel');
+  history.append(el('summary', '', heading(previousNoticeVersion)), panelHistory(open));
+  return history;
+}
+function panelHistory(open: Open) {
+  const body = el('div', 'release-details');
+  const actions = el('div', 'release-actions');
+  const go = open;
+  const api = !web && !isDemo ? webext() : undefined;
+  if (api?.sidePanel?.open && api.runtime.getManifest().side_panel?.default_path === 'side-panel.html') {
+    body.append(
+      el(
+        'p',
+        '',
+        uiText(
           '基本設定からChromeのサイドパネルを開くと、ページを見ながら保存済みのリンクを検索できます。',
           'Search your saved links in Chrome’s side panel without leaving the current page. Open it from General settings.',
         ),
       ),
     );
-    if (!dismiss)
-      body.append(
-        el(
-          'p',
-          '',
-          uiText(
-            '最初はブックマークだけを表示します。SNSだけ、または両方に切り替えたり、マイタグで絞り込んだりできます。',
-            'The panel shows bookmarks by default. Switch to social posts or both, and filter by your tags.',
-          ),
+    body.append(
+      el(
+        'p',
+        '',
+        uiText(
+          '最初はブックマークだけを表示します。SNSだけ、または両方に切り替えたり、マイタグで絞り込んだりできます。',
+          'The panel shows bookmarks by default. Switch to social posts or both, and filter by your tags.',
         ),
-      );
-    actions.append(
-      button(
-        uiText('サイドパネルの設定', 'Side panel settings'),
-        'button secondary small release-general',
-        () => {
-          go('general');
-          const section = document.querySelector<HTMLElement>('.side-panel-preferences');
-          if (section) {
-            section.tabIndex = -1;
-            section.focus();
-          }
-        },
-        'settings',
       ),
     );
+    actions.append(panelButton(go));
   }
   body.append(
     el(
@@ -89,17 +156,6 @@ function releaseDetails(open: Open, dismiss?: () => void) {
       ),
     ),
   );
-  if (!dismiss)
-    body.append(
-      el(
-        'p',
-        '',
-        uiText(
-          'Notionのページは、書き出したZIPを展開してMarkdownファイル（.md）を選ぶとメモになります。データベースのCSVや添付ファイルは取り込みません。',
-          'To import Notion pages as notes, unzip your export and select the Markdown files (.md). Database CSVs and attachments are excluded.',
-        ),
-      ),
-    );
   body.append(
     el(
       'p',
@@ -124,7 +180,7 @@ function releaseDetails(open: Open, dismiss?: () => void) {
     ),
   );
   actions.append(dataButton(go));
-  if (!web && !dismiss) {
+  if (!web) {
     body.append(
       el(
         'p',
@@ -146,7 +202,7 @@ function previousDetails(open: Open) {
   const body = el('details', 'release-previous');
   const actions = el('div', 'release-actions');
   body.append(
-    el('summary', '', heading(previousNoticeVersion)),
+    el('summary', '', heading('0.19.8')),
     el(
       'p',
       '',
@@ -383,6 +439,7 @@ export function releaseHistory(open: Open) {
   history.append(
     el('summary', '', heading()),
     releaseDetails(open),
+    panelDetails(open),
     previousDetails(open),
     importDetails(open),
     olderDetails(open),

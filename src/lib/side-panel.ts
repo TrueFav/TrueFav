@@ -1,6 +1,7 @@
 import { domainTag, manualOnlyDomains, siteName } from './domain-tags';
 import { isSocialBookmark } from './post-details';
 import { filterPosts, fold, searchTerms, searchText, tagSuggestions } from './query';
+import { savedLinkKey } from './saved-link';
 import { captureOrigins } from './social';
 import type { Favorite } from './types';
 import { safeUrl } from './validation';
@@ -16,6 +17,7 @@ interface Options {
   query?: string;
   pinned?: readonly string[];
   limit?: number;
+  links?: readonly string[];
 }
 
 export function normalizeSidePanelSettings(value?: unknown): SidePanelSettings {
@@ -71,40 +73,109 @@ export function sidePanelNetwork(item: Favorite): string | undefined {
   return href ? networkFor(item, href) : undefined;
 }
 
+export const compactKey = 'truefav:side-panel:compact';
+export const linkPinsKey = 'truefav:side-panel:links';
+export const newTabKey = 'truefav:new-tab:pins';
+
+export function linkPins(value: unknown): string[] {
+  return Array.isArray(value)
+    ? [
+        ...new Set(value.filter((id): id is string => typeof id === 'string' && !!id && id.length <= 8500)),
+      ].slice(0, 50)
+    : [];
+}
+
+// 保存・編集ごとに一覧の配列が入れ替わる。検索中は分類・並べ替え・タグ集計をやり直さない。
+function indexLinks(posts: readonly Favorite[]) {
+  const services = new Map<Favorite, string>();
+  const rows: Favorite[] = [];
+  const urls = new Map<string, Favorite>();
+  let aliases: Map<string, Favorite> | undefined;
+  for (const item of posts) {
+    const href = panelUrl(item);
+    if (!href) continue;
+    urls.set(href, item);
+    const network = networkFor(item, href);
+    if (network) services.set(item, network);
+    rows.push(item);
+  }
+  const ordered = filterPosts(rows, { sort: 'saved-desc' });
+  const networks = [...new Set(services.values())].sort();
+  const modes = new Map<SidePanelMode, { rows: Favorite[]; tags: string[]; available: Set<string> }>();
+  const extra = new WeakMap<Favorite, string>();
+  function find(url: string) {
+    const href = safeUrl(url);
+    if (!href) return;
+    if (urls.has(href)) return urls.get(href);
+    if (!aliases) {
+      aliases = new Map();
+      for (const item of rows) {
+        const key = savedLinkKey(item.url);
+        if (key && !aliases.has(key)) aliases.set(key, item);
+      }
+    }
+    return aliases.get(savedLinkKey(href));
+  }
+  function candidates(settings: SidePanelSettings, options: Options) {
+    const { mode, tag, network } = normalizeSidePanelSettings(settings);
+    const words = searchTerms(options.query);
+    if (!modes.has(mode)) {
+      const rows =
+        mode === 'all' ? ordered : ordered.filter((item) => services.has(item) === (mode === 'social'));
+      const tags = tagSuggestions(rows);
+      modes.set(mode, { rows, tags, available: new Set(tags) });
+    }
+    const { rows, tags, available } = modes.get(mode)!;
+    const pinned = [...new Set(options.pinned)].filter((t) => available.has(t));
+    const limit =
+      options.limit !== undefined && Number.isFinite(options.limit)
+        ? Math.max(0, Math.floor(options.limit))
+        : 50;
+    const pins = new Set(options.links);
+    const kept: Favorite[] = [],
+      recent: Favorite[] = [];
+    let total = 0;
+    for (const item of rows) {
+      if ((network && services.get(item) !== network) || (tag && !item.tags.includes(tag))) continue;
+      if (words.length) {
+        const text = searchText(item, textCache);
+        let more = extra.get(item);
+        if (more === undefined) {
+          more = fold(
+            [item.kind === 'post' ? safeUrl(item.url) : '', ...item.tags.map((t) => '#' + t)].join(' '),
+          );
+          extra.set(item, more);
+        }
+        if (words.some(({ negative, term }) => negative === (text.includes(term) || more.includes(term))))
+          continue;
+      }
+      total++;
+      const bucket = pins.has(item.id) ? kept : recent;
+      if (bucket === kept || bucket.length < limit) bucket.push(item);
+    }
+    if (kept.length > 1 && options.links)
+      kept.sort((a, b) => options.links!.indexOf(a.id) - options.links!.indexOf(b.id));
+    return { items: kept.concat(recent).slice(0, limit), total, pinned, tags, networks };
+  }
+  return { find, candidates };
+}
+const indexes = new WeakMap<readonly Favorite[], ReturnType<typeof indexLinks>>();
+function panelIndex(posts: readonly Favorite[]) {
+  let index = indexes.get(posts);
+  if (!index) {
+    index = indexLinks(posts);
+    indexes.set(posts, index);
+  }
+  return index;
+}
+
+export function savedPanelLink(posts: readonly Favorite[], url: string) {
+  return panelIndex(posts).find(url);
+}
 export function sidePanelCandidates(
   posts: readonly Favorite[],
   settings: SidePanelSettings,
   options: Options = {},
 ) {
-  const { mode, tag, network } = normalizeSidePanelSettings(settings);
-  const words = searchTerms(options.query);
-  const networks = new Set<string>();
-  const visible: Favorite[] = [];
-  const matches: Favorite[] = [];
-  for (const item of posts) {
-    const href = panelUrl(item);
-    if (!href) continue;
-    const service = networkFor(item, href);
-    if (service) networks.add(service);
-    if ((service && mode === 'bookmarks') || (!service && mode === 'social')) continue;
-    // 0件になってもタグやSNSの選択肢を残し、同じ画面で条件を変えられるようにする。
-    visible.push(item);
-    if ((network && service !== network) || (tag && !item.tags.includes(tag))) continue;
-    if (words.length) {
-      const text = searchText(item, textCache);
-      const extra = fold([item.kind === 'post' ? href : '', ...item.tags.map((t) => '#' + t)].join(' '));
-      if (words.some(({ negative, term }) => negative === (text.includes(term) || extra.includes(term))))
-        continue;
-    }
-    matches.push(item);
-  }
-
-  const tags = tagSuggestions(visible);
-  const available = new Set(tags);
-  const pinned = [...new Set(options.pinned)].filter((tag) => available.has(tag));
-  const limit =
-    options.limit !== undefined && Number.isFinite(options.limit) ? Math.max(0, options.limit) : 50;
-  // 先に件数を切ると古いカードが検索から漏れる。本体の保存日時順で表示分だけを返す。
-  const items = filterPosts(matches, { sort: 'saved-desc' }).slice(0, limit);
-  return { items, total: matches.length, pinned, tags, networks: [...networks].sort() };
+  return panelIndex(posts).candidates(settings, options);
 }

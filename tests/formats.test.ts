@@ -122,7 +122,8 @@ test('登録を変えると書き出し・取り込みの案内が切り替わ�
     assert.equal(empty.querySelectorAll('.backup-actions button').length, 2);
     // Markdownは複数選択用の独立した入口。形式の登録を外しても他の復元操作と共存する。
     assert.equal(empty.querySelectorAll('button#import-markdown').length, 1);
-    assert.equal(empty.querySelectorAll('button').length, 3);
+    assert.equal(empty.querySelectorAll('button#import-hatena, button#import-notion').length, 2);
+    assert.equal(empty.querySelectorAll('button').length, 5);
     // 他サービスのCSV移行はTrueFavのCSV交換形式を無効にしても利用できる。
     assert.doesNotMatch(empty.textContent!, /JSON(?!L)/);
     assert.match(empty.textContent!, /Raindrop\.io.*Pocket/);

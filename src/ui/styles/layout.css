@@ -642,3 +642,99 @@ h1 {
   padding: 5px 19px 5px 5px;
   cursor: pointer;
 }
+/* マイタグを上にまとめる。画面が狭いときは従来の開閉式メニューを使う。 */
+.library-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+.sidebar .tag-layout {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: 8px;
+  color: var(--muted);
+}
+.tag-layout .icon {
+  width: 16px;
+  height: 16px;
+}
+.sidebar .tag-layout:hover,
+.sidebar .tag-layout[aria-pressed='true'] {
+  color: var(--accent);
+  background: #faeae2;
+}
+.sidebar.tag-first {
+  padding: 18px 10px;
+  gap: 0;
+}
+.sidebar.tag-first .brand {
+  font-size: 24px;
+  letter-spacing: -1px;
+}
+.sidebar.tag-first .brand .icon {
+  width: 23px;
+  height: 23px;
+  margin-right: 6px;
+}
+.sidebar.tag-first .brand-caption {
+  margin: 5px 7px 10px;
+  overflow-wrap: anywhere;
+  font-size: 11px;
+}
+.sidebar.tag-first .tags-heading {
+  margin: 10px 0 2px;
+}
+.sidebar.tag-first .section-label {
+  padding-left: 6px;
+}
+.sidebar.tag-first .library-heading {
+  margin-bottom: 0;
+}
+.sidebar.tag-first .tags-nav {
+  flex: 0 0 auto;
+  padding: 1px 0;
+  gap: 0;
+  margin-bottom: 10px;
+}
+.sidebar.tag-first .tags-heading:nth-of-type(2) {
+  margin-top: 0;
+}
+.sidebar.tag-first .main-nav {
+  gap: 2px;
+}
+.sidebar.tag-first :is(.nav-item, .tag-nav-item, .saved-search, .source-nav-item, .settings-button) {
+  padding: 5px 6px;
+  gap: 5px;
+  font-size: 12px;
+  min-height: 28px;
+  overflow-wrap: anywhere;
+}
+.sidebar.tag-first .tag-nav-item .tag-count {
+  min-width: 1em;
+}
+.sidebar.tag-first :is(.pin-tag, .edit-search) {
+  flex-basis: 25px;
+  height: 27px;
+}
+.sidebar.tag-first .sidebar-tip {
+  padding: 8px;
+  gap: 3px;
+}
+.sidebar.tag-first .sidebar-tip > .icon {
+  display: none;
+}
+@media (min-width: 601px) {
+  .sidebar.tag-first {
+    width: 166px;
+  }
+  .sidebar.tag-first ~ .main {
+    margin-left: 166px;
+  }
+  #app:has(> .sidebar.tag-first) :is(.toast:not(.modal-toast), .batch-bar) {
+    left: calc(50% + 83px);
+  }
+}

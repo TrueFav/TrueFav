@@ -2058,6 +2058,11 @@ export const translations: Readonly<Record<string, readonly [string, string, str
     '此網址在資源回收筒中。請先還原再儲存。',
   ],
   'Already saved.': ['이미 저장되었습니다.', '已保存过。', '已儲存過。'],
+  'Opening the saved card discards this draft.': [
+    '저장된 카드를 열면 이 화면에서 입력한 내용이 사라집니다.',
+    '打开已保存的卡片会放弃当前输入的内容。',
+    '開啟已儲存的卡片會捨棄目前輸入的內容。',
+  ],
   'Bookmark updated': ['북마크 업데이트됨', '书签已更新', '書籤已更新'],
   'Bookmark saved': ['북마크 저장됨', '书签已保存', '書籤已儲存'],
   'Use tags to find this again.': [
@@ -3221,11 +3226,6 @@ export const translations: Readonly<Record<string, readonly [string, string, str
     '此貼文在資源回收筒中。請先還原。',
   ],
   'Couldn’t verify the bookmark.': ['북마크를 확인할 수 없습니다.', '无法验证书签。', '無法驗證書籤。'],
-  'Already saved. Edit the existing bookmark to change its summary.': [
-    '이미 저장되었습니다. 기존 북마크에서 요약을 수정하세요.',
-    '已保存。请编辑原书签以更改摘要。',
-    '已儲存。請編輯原書籤以更改摘要。',
-  ],
   'Video descriptions can contain up to 100,000 characters.': [
     '동영상 설명은 10만 자까지 입력 가능합니다.',
     '视频说明最多可填写 10 万个字符。',

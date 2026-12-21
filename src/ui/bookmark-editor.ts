@@ -14,6 +14,7 @@ import { isManualOnlyUrl, withDomainTag } from '../lib/domain-tags';
 import { instagramItem } from '../lib/instagram';
 import { isPixivWorkBookmark } from '../lib/pixiv';
 import { bodyLabel, isSocialBookmark, postAuthor, postText } from '../lib/post-details';
+import { findSavedLink, SavedLinkError } from '../lib/saved-link';
 import { clipPost, youtubeVideoId } from '../lib/social';
 import { editPostText } from '../lib/text-links';
 import type { Favorite } from '../lib/types';
@@ -46,11 +47,12 @@ export function editBookmark(
 }
 
 function showEditor(
-  { refresh, render }: LibraryView,
+  view: LibraryView,
   item?: Favorite,
   dropped: File[] | 'cover' = [],
   shared?: SharedDraft,
 ) {
+  const { refresh, render } = view;
   // URLの追加、共有からの保存、保存済みカードの編集に同じフォームを使う。
   const current = item?.kind === 'bookmark' ? item : undefined;
   const file = current && describeFile(current);
@@ -242,6 +244,7 @@ function showEditor(
     if (file?.local) form.prepend(fileHint);
     else url.parentElement!.after(fileHint);
   }
+  const existing = !item ? savedLinkHint(view, url, modal.box) : undefined;
   const defaultPlaceholder = title.placeholder;
   const extras = shared ? el('div', 'shared-fields') : undefined;
 
@@ -478,6 +481,7 @@ function showEditor(
     const tags = myTags?.read();
     if (myTags && !tags) return;
     save.disabled = true;
+    const submitted = url.value;
 
     void action(async () => {
       try {
@@ -571,15 +575,10 @@ function showEditor(
         if (isDemo) {
           const page = await createBookmark(draft, !!current);
           if (!current && library.settings.domainTags) page.tags = withDomainTag(page.url, page.tags);
-          if (!current && library.trash.some((p) => p.url === page.url))
-            throw new UserError(
-              uiText(
-                'このURLはゴミ箱にあります。復元してから保存してください。',
-                'This URL is in the trash. Restore it before saving.',
-              ),
-            );
-          if (!current && library.posts.some((p) => p.kind === 'bookmark' && p.url === page.url))
-            throw new UserError(uiText('このURLは保存済みです。', 'Already saved.'));
+          if (!current) {
+            const found = savedCard(page.url);
+            if (found) throw new SavedLinkError(found);
+          }
 
           library.posts = current
             ? library.posts.map((p) =>
@@ -620,7 +619,9 @@ function showEditor(
             : uiText('ブックマークを保存しました', 'Bookmark saved'),
         );
       } catch (error) {
-        memoDraft.showConflict(error);
+        if (existing && error instanceof SavedLinkError) {
+          if (url.value === submitted && modal.box.open) existing(error);
+        } else memoDraft.showConflict(error);
       } finally {
         save.disabled = memoDraft.comparing;
       }
@@ -639,4 +640,66 @@ function showEditor(
     void attachments.add(dropped);
     attachments.panel.scrollIntoView({ block: 'center' });
   }
+}
+
+function savedCard(url: string) {
+  return findSavedLink(library.posts, url) ?? findSavedLink(library.trash, url, true);
+}
+
+// URL入力時は手元の一覧だけで案内し、確定時は別タブからの保存も含めて再照合する。
+function savedLinkHint(view: LibraryView, url: HTMLInputElement, box: HTMLDialogElement) {
+  const panel = el('div', 'saved-link-hint');
+  panel.setAttribute('role', 'status');
+  panel.tabIndex = -1;
+  panel.hidden = true;
+  url.parentElement!.after(panel);
+  let timer: ReturnType<typeof setTimeout>;
+  function show(error: SavedLinkError) {
+    const value = url.value;
+    panel.replaceChildren(el('strong', '', error.message));
+    panel.hidden = false;
+    if (error.trashed) return;
+    const edit = button(uiText('カードを編集', 'Edit card'), 'button secondary small', () => {
+      void action(async () => {
+        await view.refresh();
+        if (!box.open || url.value !== value) return;
+        const post = library.posts.find((p) => p.id === error.id);
+        if (!post || library.loadFailed) {
+          check();
+          return;
+        }
+        const attachments = hasDeferredImages(post) ? await loadAttachments(post) : post.attachments;
+        if (!box.open || url.value !== value) return;
+        showEditor(view, { ...post, attachments });
+      });
+    });
+    panel.append(
+      el(
+        'span',
+        '',
+        uiText(
+          '保存済みのカードを開くと、この画面の入力は破棄されます。',
+          'Opening the saved card discards this draft.',
+        ),
+      ),
+      edit,
+    );
+  }
+  function check() {
+    clearTimeout(timer);
+    panel.hidden = true;
+    timer = setTimeout(() => {
+      if (!box.open) return;
+      const found = savedCard(url.value.trim());
+      if (found) show(new SavedLinkError(found));
+    }, 250);
+  }
+  url.addEventListener('input', check);
+  box.addEventListener('close', () => clearTimeout(timer));
+  if (url.value) check();
+  return (error: SavedLinkError) => {
+    clearTimeout(timer);
+    show(error);
+    panel.focus();
+  };
 }
