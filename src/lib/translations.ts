@@ -2579,15 +2579,42 @@ export const translations: Readonly<Record<string, readonly [string, string, str
     '无法查看待同步的更改。',
     '無法查看待同步的變更。',
   ],
-  'Pending changes: {0}. Check the connection or review notes in Storage & sync.': [
-    '대기 중인 변경 사항이 {0}건 있습니다. 저장소 및 동기화에서 연결 또는 메모를 확인하세요.',
-    '有 {0} 项更改待同步。请在存储与同步中检查连接或笔记。',
-    '有 {0} 項變更待同步。請至儲存與同步檢查連線或筆記。',
+  'Awaiting verification: {0}. Check the connection or review notes in Storage & sync.': [
+    '저장소와 대조할 항목이 {0}건 있습니다. 저장소 및 동기화에서 연결 또는 메모를 확인하세요.',
+    '等待与存储端核对的项目有 {0} 项。请在存储与同步中检查连接或笔记。',
+    '等待與儲存端核對的項目有 {0} 項。請在儲存與同步中檢查連線或筆記。',
   ],
-  'Changes waiting to sync: {0}. Keep the library open until sync finishes.': [
-    '동기화를 기다리는 변경 사항이 {0}건 있습니다. 동기화가 끝날 때까지 목록을 열어 두세요.',
-    '有 {0} 项更改等待同步。请保持列表打开，直到同步完成。',
-    '有 {0} 項變更等待同步。同步完成前請保持清單開啟。',
+  'Awaiting verification: {0}. A full check includes unchanged cards. Keep the library open until sync finishes.':
+    [
+      '저장소와 대조할 항목이 {0}건 있습니다. 전체 확인에는 변경되지 않은 카드도 포함됩니다. 동기화가 끝날 때까지 목록을 열어 두세요.',
+      '等待与存储端核对的项目有 {0} 项。全面核对时也会检查未更改的卡片。请保持列表打开，直到同步完成。',
+      '等待與儲存端核對的項目有 {0} 項。全面核對時也會檢查未變更的卡片。同步完成前請保持清單開啟。',
+    ],
+  'Awaiting verification: {0}. Keep the library open until sync finishes.': [
+    '저장소와 대조할 항목이 {0}건 있습니다. 동기화가 끝날 때까지 목록을 열어 두세요.',
+    '等待与存储端核对的项目有 {0} 项。请保持列表打开，直到同步完成。',
+    '等待與儲存端核對的項目有 {0} 項。同步完成前請保持清單開啟。',
+  ],
+  'No cards awaiting verification. Keep the library open until sync finishes.': [
+    '확인 대기 중인 카드가 없습니다. 동기화가 끝날 때까지 목록을 열어 두세요.',
+    '没有等待核对的卡片。请保持列表打开，直到同步完成。',
+    '沒有等待核對的卡片。同步完成前請保持清單開啟。',
+  ],
+  'Last completed sync: {0}': ['이전 동기화 완료: {0}', '上次同步完成时间：{0}', '上次同步完成時間：{0}'],
+  'Checking all cards at startup…': [
+    '시작 시 모든 카드 확인 중…',
+    '启动检查中，正在核对所有卡片…',
+    '啟動檢查中，正在核對所有卡片…',
+  ],
+  'Checking all cards on connection…': [
+    '연결 시 모든 카드 확인 중…',
+    '已连接，正在核对所有卡片…',
+    '已連線，正在核對所有卡片…',
+  ],
+  'The first sync is still in progress.': [
+    '첫 동기화가 아직 끝나지 않았습니다.',
+    '首次同步尚未完成。',
+    '首次同步尚未完成。',
   ],
   'No changes waiting to upload on this device.': [
     '이 기기에 업로드 대기 중인 변경 사항이 없습니다.',

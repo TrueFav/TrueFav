@@ -1,6 +1,6 @@
 {
   "name": "truefav",
-  "version": "0.20.1",
+  "version": "0.20.2",
   "license": "MIT",
   "private": true,
   "type": "module",
@@ -29,6 +29,7 @@
     "check:welcome": "node scripts/browser-welcome-check.mjs",
     "check:tour": "node scripts/browser-tour-check.mjs",
     "check:storage-health": "node scripts/browser-storage-health-check.mjs",
+    "check:sync-status": "node scripts/browser-sync-status-check.mjs",
     "check:dialogs": "node scripts/browser-dialog-check.mjs",
     "check:add-tags": "node scripts/browser-add-tags-check.mjs",
     "check:attachments": "node scripts/browser-attachment-check.mjs",

@@ -7,6 +7,7 @@ import { panelUpdates } from './dialogs';
 import { button, el } from './elements';
 import { library } from './library-state';
 import { checkStatus } from './storage-health';
+import { syncCompletion, syncInProgress } from './sync-status';
 
 function stamp(time?: string | number) {
   return time
@@ -62,18 +63,17 @@ export function protectionPanel(showSync: () => void) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   async function refresh(current: number) {
     const state = library.sync;
+    const syncing = syncInProgress(state);
     const [records, backups, details] = await Promise.all([
       checkStatus(fileRecords),
       checkStatus(backupState),
-      checkStatus(() => Promise.all([articleSnapshot(), pendingIds(), activeSyncAccount(state)])),
+      syncing
+        ? undefined
+        : checkStatus(() => Promise.all([articleSnapshot(), pendingIds(), activeSyncAccount(state)])),
     ]);
     if (current !== revision || panelUpdates.protection !== queue) return;
     const unknown = uiText('確認できません', 'Unavailable');
-    sync.textContent = uiText(
-      '最終同期　{0}',
-      'Last sync · {0}',
-      stamp(state.provider ? state.lastSynced : undefined),
-    );
+    sync.textContent = syncCompletion(state) ?? uiText('最終同期：{0}', 'Last sync: {0}', '—');
     file.textContent = uiText(
       'ファイルへの最終保存　{0}',
       'Last file saved · {0}',
@@ -91,6 +91,15 @@ export function protectionPanel(showSync: () => void) {
         'Download started · {0}. Check your downloads to confirm it finished.',
         stamp(records?.download),
       );
+    // 同期中は activeSyncAccount が未確定。全カードが未保護になったように表示しない。
+    if (syncing) {
+      count.classList.remove('health-warning');
+      count.textContent = uiText(
+        '同期中です。完了後にブラウザ外への保存状況を確認します。',
+        'Sync in progress. Copies outside this browser will be checked when sync finishes.',
+      );
+      return;
+    }
     if (!records || !details || library.loadFailed) {
       count.textContent = uiText(
         'ブラウザ外への保存状況を確認できません。',

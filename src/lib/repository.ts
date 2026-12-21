@@ -170,6 +170,8 @@ interface MemoBase extends Pick<Bookmark, BookmarkChoice> {
 interface PendingChange {
   id: string;
   updatedAt: string;
+  // 起動時に照合のためだけに追加した行。端末で編集・削除した版には引き継がない。
+  recheck?: true;
   memoBase?: MemoBase;
   unverifiedMemo?: MemoBase;
   // 自動削除を送る前に、ほかの端末で元のゴミ箱の版が変わっていないか確認する。
@@ -2219,11 +2221,36 @@ export async function markAllPending(): Promise<void> {
     // 再接続で全件を照合するときも、まだ送れていない編集の比較元を消さない。
     const existing = new Set(await request(pending.getAllKeys()));
     await scanRecords(tx.objectStore('posts'), ({ id, updatedAt }) => {
-      if (!existing.has(id)) pending.put({ id, updatedAt });
+      if (!existing.has(id)) pending.put({ id, updatedAt, recheck: true });
     });
   });
 }
 
+// 全件照合用の行とカードを同じ時点で読む。前回の転送結果が未確認の行は対象外。
+export async function readRecheck(id: string) {
+  const tx = (await db()).transaction(['pending', 'posts']);
+  const row = await request<PendingChange | undefined>(tx.objectStore('pending').get(id));
+  if (!row?.recheck || row.unverifiedMemo || row.memoBase || row.expired) return;
+  const post = await request<Favorite | undefined>(tx.objectStore('posts').get(id));
+  if (post && !post.deletedAt && !post.trashedAt && post.updatedAt === row.updatedAt) return post;
+}
+
+// 照合の途中で編集されていれば、たとえ同時刻でもその変更は通常の送信対象に残す。
+export async function finishRechecks(confirmed: ReadonlyMap<string, string>) {
+  if (!confirmed.size) return;
+  const tx = (await db()).transaction('pending', 'readwrite');
+  const store = tx.objectStore('pending');
+  await commitWrites(tx, async () => {
+    await Promise.all(
+      Array.from(confirmed, async ([id, updatedAt]) => {
+        const row = await request<PendingChange | undefined>(store.get(id));
+        if (row?.recheck && !row.unverifiedMemo && row.updatedAt === updatedAt) store.delete(id);
+      }),
+    );
+  });
+}
+
+export const CARD_VERSIONS_KEY = 'truefav:card-versions-v1';
 export const LAST_SYNC_KEY = 'truefav:last-sync';
 
 // 本文を転送している間も、別のタブや拡張の右クリックからカードを編集できる。

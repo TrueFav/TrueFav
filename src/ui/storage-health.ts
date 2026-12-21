@@ -5,6 +5,7 @@ import { backupCondition, lowSpace, usagePercent, usesSync } from '../lib/storag
 import { panelUpdates } from './dialogs';
 import { button, el } from './elements';
 import { library } from './library-state';
+import { syncInProgress } from './sync-status';
 
 // 保存領域の応答がないときも、判別できた項目だけで不具合報告を作れるようにする。
 export async function checkStatus<T>(read: () => Promise<T>) {
@@ -59,41 +60,82 @@ export function spaceNotice(open: () => void) {
 
 export function pendingChanges() {
   const line = el('p', 'pending-changes');
+  const page = line.ownerDocument;
   let revision = 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  function stop() {
+    revision++;
+    clearTimeout(timer);
+    page.removeEventListener('visibilitychange', visible);
+  }
+  function visible() {
+    if (!page.hidden && line.isConnected) void update();
+  }
+  panelUpdates.stopPendingChanges = stop;
+
   async function update() {
-    const current = ++revision;
+    if (panelUpdates.stopPendingChanges !== stop) return;
+    stop();
+    const current = revision;
     line.hidden = !usesSync(library.sync);
     if (line.hidden) return;
+    const { status, otherTab, pendingMemoCount } = library.sync;
+    const syncing = syncInProgress(library.sync);
+    // 1件ずつ照合が済んでも同期状態は変わらない。表示中の設定だけでローカルの件数を読み直す。
+    if (syncing) {
+      page.addEventListener('visibilitychange', visible);
+      if (page.hidden) return;
+    }
     const pending = await checkStatus(countPending);
     if (current !== revision) return;
-    line.classList.toggle('health-warning', pending !== 0);
-    if (pending === undefined) {
-      line.textContent = uiText('同期待ちの件数を確認できません。', 'Could not check pending changes.');
-      return;
-    }
-    if (!pending) {
-      line.textContent = uiText(
-        'この端末で送信待ちの変更はありません。',
-        'No changes waiting to upload on this device.',
-      );
-      return;
-    }
-    const { status, otherTab, pendingMemoCount } = library.sync;
-    const count = pending.toLocaleString(currentLanguage());
-    line.textContent =
-      status === 'error' || otherTab === 'error' || otherTab === 'review' || pendingMemoCount
-        ? uiText(
-            '同期待ちの変更が{0}件あります。「保存先と同期」で接続やメモを確認してください。',
-            'Pending changes: {0}. Check the connection or review notes in Storage & sync.',
-            count,
-          )
-        : uiText(
-            '同期待ちの変更が{0}件あります。同期が終わるまで一覧を開いておいてください。',
-            'Changes waiting to sync: {0}. Keep the library open until sync finishes.',
-            count,
-          );
+    if (syncing && line.isConnected && !page.hidden) timer = setTimeout(visible, 1000);
+    const attention =
+      status === 'error' || otherTab === 'error' || otherTab === 'review' || !!pendingMemoCount;
+    line.classList.toggle(
+      'health-warning',
+      pending === undefined || (pending > 0 && (!syncing || attention)),
+    );
+    const text = pendingMessage(pending, syncing, attention, !!library.sync.fullCheck);
+    if (line.textContent !== text) line.textContent = text;
   }
   return { line, update };
+}
+
+function pendingMessage(
+  pending: number | undefined,
+  syncing: boolean,
+  attention: boolean,
+  fullCheck: boolean,
+) {
+  if (pending === undefined)
+    return uiText('同期待ちの件数を確認できません。', 'Could not check pending changes.');
+  if (!pending) {
+    if (syncing) {
+      return uiText(
+        'カードの確認待ちは0件です。同期が完了するまで一覧を開いておいてください。',
+        'No cards awaiting verification. Keep the library open until sync finishes.',
+      );
+    }
+    return uiText('この端末で送信待ちの変更はありません。', 'No changes waiting to upload on this device.');
+  }
+  const count = pending.toLocaleString(currentLanguage());
+  if (attention && !syncing)
+    return uiText(
+      '保存先との確認待ち：{0}件。「保存先と同期」で接続やメモを確認してください。',
+      'Awaiting verification: {0}. Check the connection or review notes in Storage & sync.',
+      count,
+    );
+  return fullCheck
+    ? uiText(
+        '保存先との確認待ち：{0}件。全件照合では変更のないカードも確認します。完了まで一覧を開いておいてください。',
+        'Awaiting verification: {0}. A full check includes unchanged cards. Keep the library open until sync finishes.',
+        count,
+      )
+    : uiText(
+        '保存先との確認待ち：{0}件。同期が終わるまで一覧を開いておいてください。',
+        'Awaiting verification: {0}. Keep the library open until sync finishes.',
+        count,
+      );
 }
 
 function backupText(backup: BackupState | undefined, supported: boolean) {

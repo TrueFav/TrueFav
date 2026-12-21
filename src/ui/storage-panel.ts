@@ -17,7 +17,7 @@ import { button, el, icon } from './elements';
 import { isDemo, library, memoEditors, providerNames, web } from './library-state';
 import { policyLinks } from './preferences';
 import { syncGuidance } from './sync-guidance';
-import { otherTabInfo, reconnectLabel, tabGuidance } from './sync-status';
+import { otherTabInfo, reconnectLabel, syncCompletion, syncingLabel, tabGuidance } from './sync-status';
 import { pendingChanges } from './storage-health';
 
 // Web版の認証は同じタブから移動する。設定と一覧のどちらから始めても下書きを残す。
@@ -269,10 +269,9 @@ export function createStoragePanel(
 
     const status = el('div', 'connection-status');
     status.setAttribute('role', 'status');
-    const statusLabels: Record<SyncState['status'], string> = {
+    const statusLabels: Record<Exclude<SyncState['status'], 'syncing'>, string> = {
       local: uiText('現在はこの端末だけに保存しています', 'Saved only on this device'),
       connecting: uiText('接続しています…', 'Connecting…'),
-      syncing: uiText('同期しています…', 'Syncing…'),
       connected: uiText('保存先に接続しています', 'Storage connected'),
       error: uiText('接続または同期を確認してください', 'Check your connection or sync'),
       standby: uiText('接続状態を確認中…', 'Checking connection…'),
@@ -394,7 +393,9 @@ export function createStoragePanel(
     function updateSummary(current?: CloudProvider) {
       const other = otherTabInfo(library.sync);
       status.classList.toggle('has-error', library.sync.status === 'error' || !!other?.attention);
-      status.replaceChildren(el('strong', '', other?.label ?? statusLabels[library.sync.status]));
+      const label =
+        library.sync.status === 'syncing' ? syncingLabel(library.sync) : statusLabels[library.sync.status];
+      status.replaceChildren(el('strong', '', other?.label ?? label));
       if (other) status.append(...tabGuidance(other));
       if (current)
         status.append(
@@ -419,18 +420,8 @@ export function createStoragePanel(
         );
       }
 
-      if (library.sync.lastSynced)
-        status.append(
-          el(
-            'small',
-            '',
-            uiText(
-              '最終同期：{0}',
-              'Last sync: {0}',
-              new Date(library.sync.lastSynced).toLocaleString(currentLanguage()),
-            ),
-          ),
-        );
+      const completed = syncCompletion(library.sync);
+      if (completed) status.append(el('small', '', completed));
 
       // Web版の同期担当だけがGoogleから通知された期限を持つ。期限前に失効することもある。
       const { driveExpiresAt } = library.sync;

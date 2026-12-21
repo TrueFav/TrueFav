@@ -1,4 +1,16 @@
 export const releaseTranslations: Readonly<Record<string, readonly [string, string, string]>> = {
+  'At startup, TrueFav skips downloading cards that match the version it last verified on Google Drive or Dropbox. It still downloads cards on the first check or when they change.':
+    [
+      'TrueFav를 시작할 때 Google Drive 또는 Dropbox에서 마지막으로 확인한 버전과 일치하는 카드는 다시 다운로드하지 않습니다. 처음 확인하는 카드나 변경된 카드는 다운로드합니다.',
+      '启动时，TrueFav 会跳过与上次在 Google Drive 或 Dropbox 上确认的版本相同的卡片，避免重复下载。首次核对或卡片有变化时仍会下载。',
+      '啟動時，TrueFav 會略過與上次在 Google Drive 或 Dropbox 上確認的版本相同的卡片，避免重複下載。首次核對或卡片有變動時仍會下載。',
+    ],
+  'The startup check includes unchanged cards. Open Storage & sync to watch the remaining count. The time shown is for the last completed sync until both cards and article text finish syncing.':
+    [
+      '시작할 때는 변경되지 않은 카드도 확인합니다. 저장소 및 동기화를 열어 두면 남은 건수를 볼 수 있습니다. 카드와 기사 본문이 모두 동기화될 때까지 이전 동기화가 완료된 시각을 표시합니다.',
+      '启动时的核对包括未更改的卡片。打开“存储与同步”即可查看剩余数量。在卡片和文章正文都同步完成之前，显示的时间是上次同步完成的时间。',
+      '啟動時的核對包含未變更的卡片。開啟「儲存與同步」即可查看剩餘數量。在卡片與文章內文都同步完成之前，顯示的時間是上次同步完成的時間。',
+    ],
   'On a web page, the TrueFav toolbar icon now opens the In-page sidebar by default. To open your library instead, go to Advanced → Sidebar. Enable “Show site icons” to use icons from Chrome with your permission.':
     [
       '기본적으로 웹페이지에서 도구 모음의 TrueFav 아이콘을 누르면 페이지 내 사이드바가 열립니다. 고급 설정 → 사이드바에서 라이브러리를 열도록 바꿀 수 있습니다. ‘사이트 아이콘 표시’를 켜고 권한을 허용하면 Chrome의 아이콘이 표시됩니다.',

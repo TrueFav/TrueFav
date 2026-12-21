@@ -23,7 +23,7 @@
 - **[網頁版](https://truefav.github.io/guide/zh-TW/#save)**　在「新增網址」貼上連結。沒有連結的靈感可以用「新增筆記」記下來。也可以[從手機分享](https://truefav.github.io/guide/zh-TW/#mobile)或[收藏檔案連結](https://truefav.github.io/guide/zh-TW/#files)。
 - **[Chrome 擴充功能](https://truefav.github.io/guide/zh-TW/#chrome)**　在網頁上按一下滑鼠右鍵即可儲存。在[社群網站連動](https://truefav.github.io/guide/zh-TW/#social)中，可選擇在 X 上按讚或加入書籤時儲存貼文。
 - **[Chrome 頁面內側邊欄](https://truefav.github.io/guide/zh-TW/#side-panel)**　自 0.20.1 起，按一下工具列圖示就能尋找已儲存的連結，同時保留網頁原有寬度。拖曳左側邊緣可調整寬度。在「進階設定 → 側邊欄」中還能設定多久後自動隱藏。經你允許後，還能顯示 Chrome 中的網站圖示。手動關閉會影響同一個 Chrome 設定檔下的所有分頁。自動隱藏只會影響目前的網頁。
-- **[快速搜尋](https://truefav.github.io/guide/zh-TW/#quick-search)**　Chrome 擴充功能 0.20.1 可透過側邊欄、中央搜尋框或網址列的 <code>tf</code> + Tab 開啟已儲存的連結。切換至已開啟的分頁、在 [TrueFav New Tab 1.1.0](https://truefav.github.io/guide/zh-TW/#new-tab) 顯示搜尋建議、使用 Chrome 預設搜尋引擎都能分別設定，預設皆為關閉。
+- **[快速搜尋](https://truefav.github.io/guide/zh-TW/#quick-search)**　Chrome 擴充功能 0.20.2 可透過側邊欄、中央搜尋框或網址列的 <code>tf</code> + Tab 開啟已儲存的連結。切換至已開啟的分頁、在 [TrueFav New Tab 1.1.0](https://truefav.github.io/guide/zh-TW/#new-tab) 顯示搜尋建議、使用 Chrome 預設搜尋引擎都能分別設定，預設皆為關閉。
 - **影片縮圖**　透過擴充功能儲存 YouTube 或 Niconico 影片播放頁面時，只有在確認圖片與影片相符後，才會記錄圖片網址。手動附加的圖片會優先顯示，也可以編輯卡片移除縮圖。
 - **[從其他應用程式匯入](https://truefav.github.io/guide/zh-TW/#migration)**　可從瀏覽器書籤 HTML、Evernote ENEX 及先前從 Raindrop.io 或 Pocket 匯出的 CSV 中選取項目，也可逐一匯入 Obsidian 或 Notion 的 Markdown 檔案。也可以直接從 TrueFav 的離線閱讀用 HTML 檔案還原。
 
@@ -66,7 +66,7 @@
 
 ## 從原始碼執行
 
-TrueFav 本體和官方網頁版的目前版本均為 **0.20.1**。Chrome 擴充功能本體和 TrueFav New Tab 分別接受審查，推出時間可能不同。移轉後若要釋放網頁版占用的空間，兩邊都必須是 0.19.4 以上版本。詳見[如何確認目前的版本](https://truefav.github.io/guide/zh-TW/#version) · [更新紀錄](CHANGELOG.md)。
+此原始碼對應 TrueFav **0.20.2**。Chrome 擴充功能本體和 TrueFav New Tab 分別接受審查，推出時間可能不同。移轉後若要釋放網頁版占用的空間，兩邊都必須是 0.19.4 以上版本。詳見[如何確認目前的版本](https://truefav.github.io/guide/zh-TW/#version) · [更新紀錄](CHANGELOG.md)。
 
 請使用 Node.js 22.18 以上版本，在專案根目錄執行以下指令。在本機儲存與搜尋時，連線設定可以留空。
 

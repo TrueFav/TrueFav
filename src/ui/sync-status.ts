@@ -1,6 +1,29 @@
-import { uiText } from '../lib/i18n';
+import { currentLanguage, uiText } from '../lib/i18n';
 import type { SyncState } from '../lib/sync';
 import { el } from './elements';
+
+export function syncInProgress(sync: SyncState) {
+  return sync.status === 'syncing' || (sync.status === 'standby' && sync.otherTab === 'syncing');
+}
+
+export function syncingLabel(sync: SyncState) {
+  if (sync.fullCheck === 'startup') return uiText('起動時の全件照合中…', 'Checking all cards at startup…');
+  if (sync.fullCheck === 'connection')
+    return uiText('接続時の全件照合中…', 'Checking all cards on connection…');
+  return uiText('同期しています…', 'Syncing…');
+}
+
+// 同期の途中で表示できる日時は、カードと本文の両方を確認し終えた前回のもの。
+export function syncCompletion(sync: SyncState) {
+  if (!sync.lastSynced)
+    return sync.status === 'syncing'
+      ? uiText('初回の同期はまだ完了していません。', 'The first sync is still in progress.')
+      : undefined;
+  const at = new Date(sync.lastSynced).toLocaleString(currentLanguage());
+  return sync.status === 'connected' && !sync.pendingMemoCount
+    ? uiText('最終同期：{0}', 'Last sync: {0}', at)
+    : uiText('前回の同期完了：{0}', 'Last completed sync: {0}', at);
+}
 
 export function reconnectLabel() {
   return uiText('Google Driveに再接続', 'Reconnect to Google Drive');

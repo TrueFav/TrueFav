@@ -12,6 +12,7 @@ import {
   markAllPending,
   articleChangeStamp,
   commitSyncResult,
+  CARD_VERSIONS_KEY,
   LAST_SYNC_KEY,
   rememberOutgoingMemos,
   mergeRemote,
@@ -26,6 +27,7 @@ import {
 import { commitWrites } from './indexed-db';
 import { normalizePost } from './validation';
 import { syncArticles } from './article-sync';
+import { CardVersions } from './card-versions';
 import { articleDigest } from './article-search';
 import { canUploadOriginal, canReadOriginal, uploadOriginal, readOriginal } from './cloud-original';
 import {
@@ -46,6 +48,8 @@ export { parseStorageInfo, requireHttps } from '../integrations/cloud/remotestor
 
 export interface SyncState {
   status: 'local' | 'connecting' | 'syncing' | 'connected' | 'error' | 'standby';
+  // 担当タブの表示用。通常の定期同期・手動同期には付けない。
+  fullCheck?: 'startup' | 'connection';
   otherTab?: OtherTabStatus;
   loginPending?: boolean;
   needsReconnect?: boolean;
@@ -177,13 +181,14 @@ class SyncOwner {
   private lastError?: Error;
   private rejectRead?: (error: Error) => void;
   private lastSynced?: string;
+  private cardVersions?: CardVersions;
   private authInvalid = false;
   private webReconnect?: 'resume' | 'choose';
   private attached = false;
   // メモの内容は同期を担当する画面だけで保持し、状態通知には件数だけを含める。
   readonly memoConflicts = new Map<string, PendingMemoConflict>();
 
-  async initialize(login?: WebLogin) {
+  async initialize(login?: WebLogin, reason: NonNullable<SyncState['fullCheck']> = 'connection') {
     this.stopFileTransfers();
     this.changingConnection = true;
     try {
@@ -218,7 +223,7 @@ class SyncOwner {
       // 前のタブで送信確認まで終えたかは分からないので、手元の全件を照合する。
       await markAllPending();
       this.attached = true;
-      await this.synchronize();
+      await this.synchronize(reason);
     } catch (error) {
       this.fail(error, !!login);
       // 起動時はまだ定期同期が始まっていない。Chromeの非対話認証だけを再試行する。
@@ -237,7 +242,11 @@ class SyncOwner {
     }
   }
 
-  private show(status: SyncState['status'], message?: string, driveRejected = false) {
+  private show(
+    status: SyncState['status'],
+    message?: string,
+    details: Pick<SyncState, 'driveRejected' | 'fullCheck'> = {},
+  ) {
     // 期限は担当タブでの表示専用。タブ間通知には従来どおり状態だけを渡す。
     const expiresAt =
       this.credentials?.provider === 'googledrive' && !extensionAvailable()
@@ -248,7 +257,7 @@ class SyncOwner {
         status,
         ...(status === 'error' && this.webReconnect ? { needsReconnect: true } : {}),
         ...(expiresAt && Number.isFinite(new Date(expiresAt).getTime()) ? { driveExpiresAt: expiresAt } : {}),
-        ...(driveRejected ? { driveRejected: true } : {}),
+        ...details,
         address: this.credentials?.address,
         provider: this.credentials?.provider,
         lastSynced: this.lastSynced,
@@ -278,7 +287,7 @@ class SyncOwner {
             'Google Drive rejected access before the expected expiry.',
           )
         : errorMessage(error),
-      driveRejected,
+      driveRejected ? { driveRejected } : {},
     );
   }
 
@@ -713,12 +722,12 @@ class SyncOwner {
   }
 
   // 手動同期と定期同期が重なったら、進行中の処理の結果を両方に返す。
-  synchronize(): Promise<void> {
+  synchronize(fullCheck?: SyncState['fullCheck']): Promise<void> {
     if (this.busy) return this.busy;
     if (!this.credentials || !this.rs || !this.attached || this.stopped) return Promise.resolve();
 
     clearTimeout(this.timer);
-    this.busy = this.runSync()
+    this.busy = this.runSync(fullCheck)
       .catch((error) => {
         this.fail(error);
         throw error;
@@ -732,26 +741,34 @@ class SyncOwner {
   }
 
   // 同期の全体の流れ。カードと本文の両方が揃ってから最終同期日時を更新する。
-  private async runSync() {
-    this.show('syncing');
+  private async runSync(fullCheck?: SyncState['fullCheck']) {
+    this.show('syncing', undefined, fullCheck ? { fullCheck } : {});
     // 本文の転送中にカードや本文が編集されたときも、今回の同期内で照合し直す。
     for (let attempt = 0; attempt < MAX_MERGE_ATTEMPTS; attempt++) {
       this.alive();
       await this.refreshCredentials();
+      if (!attempt && fullCheck) {
+        const account = this.credentials!;
+        this.cardVersions =
+          account.provider === 'remotestorage' ? undefined : await CardVersions.load(account);
+      }
       const posts = await this.reconcilePosts();
       const articleStamp = await articleChangeStamp();
       await this.syncArticleBodies(posts);
       this.checkTransfer();
-      if (await this.saveSyncResult(articleStamp)) return;
+      if (await this.saveSyncResult(articleStamp, posts)) return;
     }
     throw ongoingChanges();
   }
 
   private async reconcilePosts(): Promise<Favorite[]> {
     // 最初に最新の一覧を要求し、rs.js の転送完了後に実際の内容を読む。
-    await this.listRemoteFiles();
     const unverified: Favorite[] = [];
-    let remote = await this.refreshRemotePosts((post) => unverified.push(post));
+    const read = async () => {
+      await this.listRemoteFiles();
+      return this.refreshRemotePosts((post) => unverified.push(post));
+    };
+    let remote = this.cardVersions ? await this.cardVersions.read(this.rs!.remote, read) : await read();
 
     // 応答を失った後に追記し、再送時にも切断する場合がある。前回送った版を
     // 保存先から直接確認してから、今回送る内容を決める。
@@ -833,6 +850,7 @@ class SyncOwner {
       );
 
     remote.set(post.id, confirmed);
+    await this.cardVersions?.remember(this.rs!.remote, post.id, result);
     await mergeRemote(confirmed, {
       onConflict: (conflict) => this.memoConflicts.set(post.id, conflict),
     });
@@ -908,7 +926,7 @@ class SyncOwner {
     }
   }
 
-  private async saveSyncResult(articleStamp: string | undefined) {
+  private async saveSyncResult(articleStamp: string | undefined, posts: Favorite[]) {
     const account = this.credentials!;
     const next = cloudAdapter(account.provider).afterSync?.(this.rs!, account);
     if (next && next !== account) {
@@ -925,6 +943,7 @@ class SyncOwner {
       return true;
     }
     this.lastSynced = completedAt;
+    await this.cardVersions?.save(posts);
     this.show(
       'connected',
       uiText('管理画面を開いている間に同期します。', 'Sync runs while this library is open.'),
@@ -996,7 +1015,7 @@ class SyncOwner {
       await markAllPending();
       await this.attachCredentials();
       this.attached = true;
-      await this.synchronize();
+      await this.synchronize('connection');
     } catch (error) {
       this.fail(error);
       throw error;
@@ -1022,8 +1041,10 @@ class SyncOwner {
       await commitWrites(tx, () => {
         tx.objectStore('meta').put(null, CREDENTIALS_KEY);
         tx.objectStore('meta').delete(LAST_SYNC_KEY);
+        tx.objectStore('meta').delete(CARD_VERSIONS_KEY);
       });
       this.lastSynced = undefined;
+      this.cardVersions = undefined;
       this.credentials = undefined;
       this.webReconnect = undefined;
       this.authInvalid = false;
@@ -1113,7 +1134,7 @@ function requestSyncOwnership(login?: WebLogin) {
       // この関数が終わるとロックが次のタブに渡る。
       // 初回同期の後も、画面が閉じるまで待ち、後片付けを終えてから返す。
       const unsubscribe = subscribe(() => current.changed());
-      await current.initialize(login);
+      await current.initialize(login, login ? 'connection' : 'startup');
       await untilReleased;
 
       unsubscribe();

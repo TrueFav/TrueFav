@@ -26,8 +26,11 @@ async function storageDialog(t: TestContext, window: Window, chrome?: unknown) {
   const { library } = await import('../src/ui/library-state');
   const oldState = library.sync;
   const previousSync = panelUpdates.sync;
+  const previousStop = panelUpdates.stopPendingChanges;
   const language = currentLanguage();
   t.after(() => {
+    panelUpdates.stopPendingChanges?.();
+    panelUpdates.stopPendingChanges = previousStop;
     library.sync = oldState;
     panelUpdates.sync = previousSync;
     setLanguage(language);
@@ -201,6 +204,15 @@ test('Driveの認証期限の目安は最終同期と別の行に表示し、担
   ]);
   assert.ok(!summary.innerHTML.includes(current.token));
   assert.ok(!summary.innerHTML.includes(String(current.driveExpiresAt)));
+
+  library.sync = { ...current, status: 'syncing' };
+  panelUpdates.sync!();
+  assert.equal(summary.querySelector('strong')?.textContent, '同期しています…');
+  assert.equal(lines()[0], '前回の同期完了：' + new Date(current.lastSynced).toLocaleString('ja'));
+  library.sync = { ...current, status: 'syncing', fullCheck: 'connection', lastSynced: undefined };
+  panelUpdates.sync!();
+  assert.equal(summary.querySelector('strong')?.textContent, '接続時の全件照合中…');
+  assert.equal(lines()[0], '初回の同期はまだ完了していません。');
 
   setLanguage('en');
   library.sync = {

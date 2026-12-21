@@ -1,11 +1,7 @@
-// Chrome専用の更新でWeb版などの既読状態をリセットしない。
-export const sharedNoticeVersion = '0.20.0';
+// 起動時の照合と同期状況の変更はWeb版と拡張版の両方に案内する。
+export const noticeVersion = '0.20.2';
+export const dismissedKey = 'truefav:notice:' + noticeVersion;
 export const updatedKey = 'truefav-updated-to';
-
-export function noticeFor(hasPagePanel: boolean) {
-  const version = hasPagePanel ? '0.20.1' : sharedNoticeVersion;
-  return { version, dismissedKey: 'truefav:notice:' + version };
-}
 
 export function releaseNoticeState(
   hasCards: boolean,

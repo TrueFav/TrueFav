@@ -15,6 +15,7 @@ import {
 import { commitWrites, request } from '../src/lib/indexed-db';
 import {
   articleSnapshot,
+  CARD_VERSIONS_KEY,
   commitArticleSync,
   countPending,
   getMeta,
@@ -409,7 +410,7 @@ test('同期済みカードの未送信の本文を保護し、照合後も設�
   const remove = ['file-cache:', 'file-cache-digest:', 'local-file-digest:'].map(
     (prefix) => prefix + post.id,
   );
-  remove.push('local-file-digests-ready', 'truefav-mcp-history');
+  remove.push('local-file-digests-ready', 'truefav-mcp-history', CARD_VERSIONS_KEY);
   for (const key of remove) await setMeta(key, true);
   await enableBackups(true);
   const recovery = await runAutoBackup(true);

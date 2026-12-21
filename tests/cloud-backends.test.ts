@@ -3,6 +3,7 @@ import { forceCloseDatabase, indexedDB as memory } from 'fake-indexeddb';
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import RemoteStorage from 'remotestoragejs';
+import { normalizePost } from '../src/lib/validation';
 import { installDrivePagination } from '../src/lib/drive-pagination';
 import { installDriveFolderFix } from '../src/lib/drive-folders';
 import { installDrivePutFix } from '../src/lib/drive-upload';
@@ -977,6 +978,59 @@ async function runSyncLifecycle(
       stop = startSync(receiveState, account ? async () => account : undefined);
       await waitFor(() => state.status === 'connected' || state.status === 'error');
     }
+    await context.test(
+      `${provider} ${web ? 'Web版' : '拡張版'} の再起動で変更のないカードを再取得しない`,
+      async (t) => {
+        const serve = globalThis.fetch;
+        const downloaded: string[] = [];
+        // アダプターのキャッシュを経由する取得も数える。記事本文は同名の別ファイル。
+        t.mock.method(globalThis, 'fetch', async (input: RequestInfo | URL, options?: RequestInit) => {
+          const { pathname } = new URL(String(input));
+          const response = await serve(input, options);
+          if (pathname.startsWith('/fixture-download/') || pathname === '/2/files/download') {
+            const body = await response.clone().json();
+            if (body.kind === 'bookmark' || body.kind === 'post') downloaded.push(body.id);
+          }
+          return response;
+        });
+        async function restart() {
+          downloaded.length = 0;
+          const version = remoteVersion();
+          await reopen();
+          assert.equal(state.status, 'connected');
+          assert.deepEqual(await listPending(), []);
+          assert.equal(remoteVersion(), version, '照合だけでは保存先を書き換えない');
+        }
+        const records = await listRecords();
+        assert.ok(records.length >= 3);
+        await restart();
+        assert.deepEqual(downloaded, []);
+        assert.deepEqual(await listRecords(), records);
+
+        // 他の端末が本文を同じ長さに書き換えた。Dropbox の模擬更新日時も同じなので版で区別する。
+        const card = readUploaded(id);
+        assert.ok(card?.kind === 'post');
+        const changed = {
+          ...card,
+          text: card.text.replace('lifecycle', 'site-sync'),
+          updatedAt: new Date(Date.parse(card.updatedAt) + 1).toISOString(),
+        };
+        assert.notEqual(changed.text, card.text);
+        editRemote(id, changed);
+        await restart();
+        assert.deepEqual([...new Set(downloaded)], [id]);
+        const latest = await listRecords();
+        assert.deepEqual(
+          latest,
+          records.map((row) => (row.id === id ? normalizePost(changed) : row)),
+        );
+
+        // 変更を取り込んだ次の起動では更新後の版を使える。
+        await restart();
+        assert.deepEqual(downloaded, []);
+        assert.deepEqual(await listRecords(), latest);
+      },
+    );
     if (web) {
       await context.test(`${provider} の復元後に通信断と認証切れを挟んでも単独メモの競合を解決できる`, (t) =>
         checkNoteConflict(t, readUploaded, editRemote, remoteVersion, () => state, reopen),
@@ -1392,6 +1446,8 @@ test(
     let counter = 0,
       version = 0;
     const files = new Map<string, DriveFile>();
+    // Drive のメタデータ取得だけではカードの中身を読めない。
+    const driveMetadata = ({ value, ...metadata }: DriveFile) => metadata;
     const sessions = new Map<string, { metadata: Partial<DriveFile>; existing?: string }>();
     const seenMethods: string[] = [];
     globalThis.fetch = async (input, options = {}) => {
@@ -1459,7 +1515,9 @@ test(
         if (files.get(parent)?.title === 'remotestorage')
           assert.match(url.searchParams.get('q')!, /title = 'truefav'/);
         return Response.json({
-          items: [...files.values()].filter((file) => file.parents.some((p) => p.id === parent)),
+          items: [...files.values()]
+            .filter((file) => file.parents.some((p) => p.id === parent))
+            .map(driveMetadata),
         });
       }
       if (url.pathname === '/drive/v2/files' && method === 'POST') {
@@ -1506,7 +1564,7 @@ test(
       }
       if (url.pathname.startsWith('/drive/v2/files/')) {
         const file = files.get(url.pathname.split('/').pop()!);
-        return file ? Response.json(file) : new Response(null, { status: 404 });
+        return file ? Response.json(driveMetadata(file)) : new Response(null, { status: 404 });
       }
       if (url.pathname.startsWith('/fixture-download/')) {
         const file = files.get(url.pathname.split('/').pop()!);

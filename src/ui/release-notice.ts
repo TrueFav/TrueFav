@@ -1,7 +1,7 @@
 import { webext } from '../lib/extension';
 import { uiText } from '../lib/i18n';
 import { hasPagePanel } from '../lib/page-panel';
-import { noticeFor, releaseNoticeState, sharedNoticeVersion, updatedKey } from '../lib/release-notice';
+import { dismissedKey, noticeVersion, releaseNoticeState, updatedKey } from '../lib/release-notice';
 import { socialStartKey } from '../lib/social-sites';
 import { button, el, icon, iconButton } from './elements';
 import { isDemo, library, web } from './library-state';
@@ -29,6 +29,41 @@ function socialButton(open: Open) {
     () => open('social'),
     'link',
   );
+}
+
+function storageButton(open: Open) {
+  return button(
+    uiText('保存先と同期', 'Storage & sync'),
+    'button secondary small release-storage',
+    () => open('storage'),
+    'cloud',
+  );
+}
+
+function syncDetails(open: Open) {
+  const body = el('div', 'release-details');
+  const actions = el('div', 'release-actions');
+  actions.append(storageButton(open));
+  body.append(
+    el(
+      'p',
+      '',
+      uiText(
+        '起動時にGoogle DriveやDropboxと照合するとき、前回と同じ版だと確認できたカードは再ダウンロードを省きます。初回や変更があったときは、保存先から内容を読み込みます。',
+        'At startup, TrueFav skips downloading cards that match the version it last verified on Google Drive or Dropbox. It still downloads cards on the first check or when they change.',
+      ),
+    ),
+    el(
+      'p',
+      '',
+      uiText(
+        '「起動時の全件照合中」は、変更のないカードも確認待ちの件数に含みます。「保存先と同期」を開いたまま残りの件数を確認できます。カードと記事本文の同期が終わるまでは、前回の完了時刻を表示します。',
+        'The startup check includes unchanged cards. Open Storage & sync to watch the remaining count. The time shown is for the last completed sync until both cards and article text finish syncing.',
+      ),
+    ),
+    actions,
+  );
+  return body;
 }
 
 function sidebarDetails(open: Open) {
@@ -416,15 +451,7 @@ function olderDetails(open: Open) {
       ),
     ),
   );
-  actions.append(
-    dataButton(open),
-    button(
-      uiText('保存先と同期', 'Storage & sync'),
-      'button secondary small release-storage',
-      () => open('storage'),
-      'cloud',
-    ),
-  );
+  actions.append(dataButton(open), storageButton(open));
   body.append(actions);
   return body;
 }
@@ -474,28 +501,23 @@ function earlierDetails(open: Open) {
       ),
     ),
   );
-  actions.append(
-    button(
-      uiText('保存先と同期', 'Storage & sync'),
-      'button secondary small release-storage',
-      () => open('storage'),
-      'cloud',
-    ),
-  );
+  actions.append(storageButton(open));
   body.append(actions);
   return body;
 }
 
 function releaseContents(open: Open) {
   const history = el('article', 'release-history');
-  const sidebar = supportsSidebar();
-  history.append(el('h2', '', heading(noticeFor(sidebar).version)));
-  if (sidebar) {
-    const shared = el('details', 'release-shared');
-    shared.append(el('summary', '', heading(sharedNoticeVersion)), sharedDetails(open));
-    history.append(sidebarDetails(open), previousLabel(), shared);
-  } else history.append(sharedDetails(open), previousLabel());
+  history.append(el('h2', '', heading(noticeVersion)), syncDetails(open), previousLabel());
+  if (supportsSidebar()) {
+    const sidebar = el('details', 'release-sidebar');
+    sidebar.append(el('summary', '', heading('0.20.1')), sidebarDetails(open));
+    history.append(sidebar);
+  }
+  const shared = el('details', 'release-shared');
+  shared.append(el('summary', '', heading('0.20.0')), sharedDetails(open));
   history.append(
+    shared,
     panelDetails(open),
     previousDetails(open),
     importDetails(open),
@@ -511,7 +533,7 @@ let hideNotice: (() => void) | undefined;
 function markViewed() {
   hideNotice?.();
   try {
-    localStorage.setItem(noticeFor(supportsSidebar()).dismissedKey, '1');
+    localStorage.setItem(dismissedKey, '1');
   } catch {
     // 容量不足でも開いている一覧の案内は閉じられる。
   }
@@ -603,14 +625,12 @@ export async function showReleaseNotice(main: HTMLElement, open: Open) {
   if (isDemo || library.loadFailed || window !== window.top) return;
   watchReleasePage(open);
   const sharedOrSetup = !!location.hash;
-  const sidebar = supportsSidebar();
-  const { version, dismissedKey } = noticeFor(sidebar);
   // Web版にはインストール通知がないので、導入前からカードがある端末だけに案内する。
   // クラウドには記録しない。Web版と拡張版のどちらで閉じたかは独立に扱う。
   const flags = web ? {} : await webext().storage.local.get([updatedKey, socialStartKey]);
   const state = releaseNoticeState(
     library.posts.length + library.trash.length > 0,
-    flags[updatedKey] === version,
+    flags[updatedKey] === noticeVersion,
     flags[socialStartKey] === true,
     localStorage.getItem(dismissedKey) === '1',
   );
@@ -625,7 +645,7 @@ export async function showReleaseNotice(main: HTMLElement, open: Open) {
   const panel = el('section', 'release-notice');
   panel.id = 'release-notice';
   const title = button(
-    uiText('{0}の更新内容を見る', 'See what’s new in {0}', version),
+    uiText('{0}の更新内容を見る', 'See what’s new in {0}', noticeVersion),
     'release-open',
     () => showReleasePage(open),
     'sparkle',

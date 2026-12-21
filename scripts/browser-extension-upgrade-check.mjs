@@ -17,11 +17,22 @@ const readJSON = async (path) => JSON.parse(await readFile(path, 'utf8'));
 const key = keyFile && (await readJSON(keyFile)).key;
 const before = await readJSON(join(oldDir, 'manifest.json'));
 const after = await readJSON(join(newDir, 'manifest.json'));
-const versions = ['0.19.2', '0.19.4', '0.19.5', '0.19.6', '0.19.7', '0.19.8', '0.19.9', '0.20.0', '0.20.1'];
+const versions = [
+  '0.19.2',
+  '0.19.4',
+  '0.19.5',
+  '0.19.6',
+  '0.19.7',
+  '0.19.8',
+  '0.19.9',
+  '0.20.0',
+  '0.20.1',
+  '0.20.2',
+];
 const atLeast = (manifest, version) => versions.indexOf(manifest.version) >= versions.indexOf(version);
 const hasPanel = atLeast(after, '0.19.9');
 const hasPagePanel = atLeast(after, '0.20.1');
-const hadStandardPanel = atLeast(before, '0.19.9');
+const hadStandardPanel = atLeast(before, '0.19.9') && !atLeast(before, '0.20.1');
 const usesStandardPanel = hasPanel && !hasPagePanel;
 assert.ok(
   versions.includes(before.version) && versions.indexOf(before.version) < versions.indexOf(after.version),
@@ -289,6 +300,11 @@ try {
           '1',
         );
         details = updates.locator('.release-history > .release-details');
+        if (atLeast(after, '0.20.2')) {
+          assert.match(await details.innerText(), /Google Drive.*Dropbox.*全件照合中/s);
+          await updates.locator('.release-sidebar > summary').click();
+          details = updates.locator('.release-sidebar > .release-details');
+        }
       } else {
         assert.ok((await notice.locator('h2').textContent()).includes(after.version));
       }

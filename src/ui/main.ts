@@ -71,7 +71,7 @@ import { pauseSharingIfNeeded } from './mcp-panel';
 import { discardMissingEdits } from './memo-editor';
 import { showSettings, type SettingsTab } from './settings';
 import { connectFromLibrary } from './storage-panel';
-import { otherTabInfo, reconnectLabel, tabGuidance } from './sync-status';
+import { otherTabInfo, reconnectLabel, syncingLabel, tabGuidance } from './sync-status';
 import { editTags } from './tag-editor';
 import { addFileDialog } from './file-dialog';
 import { createTrashView } from './trash';
@@ -793,7 +793,7 @@ function renderStatus() {
   const labels: Record<SyncState['status'], string> = {
     local: uiText('この端末に保存', 'On this device'),
     connecting: uiText('接続しています…', 'Connecting…'),
-    syncing: uiText('同期しています…', 'Syncing…'),
+    syncing: syncingLabel(library.sync),
     connected: library.sync.provider
       ? uiText('{0}に接続済み', 'Connected to {0}', providerNames[library.sync.provider])
       : uiText('ストレージに接続済み', 'Connected'),

@@ -42,6 +42,12 @@ interface DriveItem {
 }
 
 const installed = new WeakSet<object>();
+// 完成した一覧とファイルIDの対応。rs.js の公開レスポンスや短命のIDキャッシュは変更しない。
+const postIds = new WeakMap<object, ReadonlyMap<string, string>>();
+
+export function drivePostIds(listing: object) {
+  return postIds.get(listing);
+}
 
 const FOLDER_MIME = 'application/vnd.google-apps.folder';
 const LISTING_MIME = 'application/json; charset=UTF-8';
@@ -229,6 +235,7 @@ export function installDrivePagination(value: unknown): void {
 
     // 取得途中で失敗した一覧が次回の同期に混ざらないよう、最後にまとめて記録する。
     for (const [cachePath, fileId] of cacheEntries) this._fileIdCache.set(cachePath, fileId);
+    if (path === '/remotestorage/truefav/posts/') postIds.set(listing, cacheEntries);
     return { statusCode: 200, body: listing, contentType: LISTING_MIME, revision: undefined };
   };
 

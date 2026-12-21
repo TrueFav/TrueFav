@@ -12,10 +12,17 @@ const context = await launchFixture('', resolve(process.env.TRUEFAV_BUILD || 'di
   height: 900,
 });
 const errors = [];
-const version = '0.20.1';
-const sharedVersion = '0.20.0';
-const webKey = 'truefav:notice:' + sharedVersion;
-const extensionKey = 'truefav:notice:' + version;
+const version = '0.20.2';
+const noticeKey = 'truefav:notice:' + version;
+const previousChromeKey = 'truefav:notice:0.20.1';
+const previousWebKey = 'truefav:notice:0.20.0';
+const syncText = {
+  ja: '全件照合中',
+  en: 'startup check',
+  ko: '변경되지 않은 카드',
+  'zh-CN': '未更改的卡片',
+  'zh-TW': '未變更的卡片',
+};
 const notice = '#release-notice';
 const updates = 'dialog.release-page#updates';
 const current = '.release-history > .release-details';
@@ -59,21 +66,19 @@ const phrases = {
     'サイトのアイコンを表示',
   ],
 };
-async function prepareNotice(page, lang, extension) {
+async function prepareNotice(page, lang) {
   await page.evaluate(
     ([k, lang]) => {
       localStorage.removeItem(k);
       localStorage.setItem('truefav-language', lang);
     },
-    [extension ? extensionKey : webKey, lang],
+    [noticeKey, lang],
   );
   await page.reload();
   const panel = page.locator(notice);
   await panel.waitFor();
   assert.equal(await page.locator('html').getAttribute('lang'), lang);
-  assert.ok(
-    (await panel.locator('button.release-open').innerText()).includes(extension ? version : sharedVersion),
-  );
+  assert.ok((await panel.locator('button.release-open').innerText()).includes(version));
   assert.equal(await panel.locator('button.release-close').count(), 1);
   assert.equal(await panel.locator('button').count(), 2);
   assert.equal(await panel.locator('.release-details,.release-history').count(), 0);
@@ -107,14 +112,12 @@ async function checkWidth(page, element, lang, screenshot) {
   }
 }
 
-async function waitForUpdates(page, extension) {
+async function waitForUpdates(page) {
   const dialog = page.locator(updates);
   await dialog.waitFor();
   await page.waitForURL((url) => url.hash === '#updates');
   assert.equal(await dialog.evaluate((el) => el.open), true);
-  assert.ok(
-    (await dialog.locator('.release-history > h2').innerText()).includes(extension ? version : sharedVersion),
-  );
+  assert.ok((await dialog.locator('.release-history > h2').innerText()).includes(version));
   await dialog.locator('.release-back').waitFor();
   return dialog;
 }
@@ -137,30 +140,48 @@ async function goBack(page, method, settings = false) {
 }
 
 async function checkNotice(page, lang, extension) {
-  const panel = await prepareNotice(page, lang, extension);
+  const panel = await prepareNotice(page, lang);
   if (extension) assert.equal(await page.locator('#social-start').count(), 0);
   const original = await page.title();
   const query = page.locator('input[type=search]').first();
   if (!extension && lang === 'en') await query.fill('共有の試験');
   await checkWidth(page, panel, lang, extension ? 'notice' : '');
   await panel.locator('.release-open').click();
-  const dialog = await waitForUpdates(page, extension);
+  const dialog = await waitForUpdates(page);
   await panel.waitFor({ state: 'detached' });
   assert.equal(await dialog.locator('h1').innerText(), titles[lang]);
   assert.ok((await page.title()).includes(titles[lang]));
-  assert.equal(await page.evaluate((k) => localStorage.getItem(k), extension ? extensionKey : webKey), '1');
+  assert.equal(await page.evaluate((k) => localStorage.getItem(k), noticeKey), '1');
   const latest = dialog.locator(current);
   const text = await latest.innerText();
+  for (const term of ['Google Drive', 'Dropbox', syncText[lang]])
+    assert.ok(text.includes(term), lang + ' ' + term);
+  assert.equal(await latest.locator('.release-storage').count(), 1);
+  assert.equal(
+    await latest.locator('.release-advanced,.release-social,.release-search,.release-data').count(),
+    0,
+  );
   const [site, trash, sidebar, allSites, icons] = phrases[lang];
-  for (const term of ['Notion', 'Markdown', 'CSV', 'YouTube', site, trash])
-    assert.equal(text.includes(term), !extension, lang + ' ' + term);
-  for (const term of [sidebar, allSites, icons, advanced[lang], 'Alt+Shift+F', 'tf', 'TrueFav New Tab 1.1.0'])
-    assert.equal(text.includes(term), extension, lang + ' ' + term);
-  assert.equal(text.toLowerCase().includes(search[lang].toLowerCase()), extension, lang + ' ' + search[lang]);
-  assert.equal(await latest.locator('.release-advanced').count(), extension ? 1 : 0);
-  assert.equal(await latest.locator('.release-search').count(), extension ? 1 : 0);
-  assert.equal(await latest.locator('.release-social').count(), 0);
-  assert.equal(await latest.locator('.release-data').count(), extension ? 0 : 1);
+  const shared = await dialog.locator('.release-shared').textContent();
+  for (const term of ['0.20.0', 'Notion', 'Markdown', 'CSV', 'YouTube', site, trash])
+    assert.ok(shared.includes(term), lang + ' ' + term);
+  const previous = dialog.locator('.release-sidebar');
+  assert.equal(await previous.count(), extension ? 1 : 0);
+  if (extension) {
+    const old = await previous.textContent();
+    for (const term of [
+      '0.20.1',
+      sidebar,
+      allSites,
+      icons,
+      advanced[lang],
+      'Alt+Shift+F',
+      'tf',
+      'TrueFav New Tab 1.1.0',
+    ])
+      assert.ok(old.includes(term), lang + ' ' + term);
+    assert.ok(old.toLowerCase().includes(search[lang].toLowerCase()));
+  }
   await checkWidth(page, dialog, lang, extension ? 'updates' : '');
   // 最後の日本語だけ開いたままにして、一覧から設定への遷移も確認する。
   if (lang !== 'ja') {
@@ -182,7 +203,8 @@ async function checkSearchLink(page) {
   const key = 'truefav:quick-search:web';
   const getWeb = () => page.evaluate(async (k) => (await chrome.storage.local.get(k))[k], key);
   const before = await getWeb();
-  await page.locator(current + ' .release-search').click();
+  await page.locator('.release-sidebar summary').click();
+  await page.locator('.release-sidebar .release-search').click();
   await leaveUpdates(page);
   await page.locator('#settings-tab-advanced[aria-selected=true]').waitFor();
   await page.locator('details.quick-search-settings[open]:focus #quick-search-web:enabled').waitFor();
@@ -205,7 +227,7 @@ async function checkCoverLink(page) {
 async function returnToHistory(page) {
   await page.locator('#settings-tab-general').click();
   await page.locator('#settings-panel button.release-open').click();
-  await waitForUpdates(page, page.url().startsWith('chrome-extension:'));
+  await waitForUpdates(page);
 }
 try {
   context.on('weberror', (e) => errors.push(e.error().message));
@@ -225,14 +247,14 @@ try {
   const web = await context.newPage();
   await web.goto(fixture + '/index.html');
   await web.locator('.empty-state').waitFor();
-  await web.waitForFunction((k) => localStorage.getItem(k) === '1', webKey);
+  await web.waitForFunction((k) => localStorage.getItem(k) === '1', noticeKey);
   assert.equal(await web.locator(notice).count(), 0);
   // 初めての起動がスマホの共有メニュー経由だった場合も更新扱いにしない。
-  await web.evaluate((k) => localStorage.removeItem(k), webKey);
+  await web.evaluate((k) => localStorage.removeItem(k), noticeKey);
   await web.goto('about:blank');
   const share = new URLSearchParams({ share: 'https://example.invalid/new', title: '共有の試験' });
   await web.goto(fixture + '/index.html#' + share);
-  await web.waitForFunction((k) => localStorage.getItem(k) === '1', webKey);
+  await web.waitForFunction((k) => localStorage.getItem(k) === '1', noticeKey);
   await web.locator('#bookmark-form').evaluate((form) => form.requestSubmit());
   await web.locator('.post-card').first().waitFor();
   await web.reload();
@@ -241,38 +263,43 @@ try {
   // 旧版のお知らせだけ既読の端末。
   await web.evaluate((k) => {
     localStorage.removeItem(k);
-    localStorage.setItem('truefav:notice:0.19.9', '1');
-  }, webKey);
+    localStorage.setItem('truefav:notice:0.20.0', '1');
+  }, noticeKey);
   await web.goto(fixture + '/index.html');
   for (const lang of Object.keys(phrases)) await checkNotice(web, lang, false);
-  await web.locator(current + ' .release-data').click();
+  await web.locator(current + ' .release-storage').click();
+  await leaveUpdates(web);
+  await web.locator('#settings-tab-storage[aria-selected=true]').waitFor();
+  await returnToHistory(web);
+  await web.locator('.release-shared summary').click();
+  await web.locator('.release-shared .release-data').click();
   await leaveUpdates(web);
   await web.locator('#settings-tab-data[aria-selected=true]').waitFor();
   await web.locator('#protection-count').waitFor();
   assert.match(await web.locator('.upload-area input').getAttribute('accept'), /\.csv/);
   await web.locator('#import-markdown').waitFor();
-  assert.equal(await web.evaluate(() => localStorage.getItem('truefav:notice:0.19.9')), '1');
+  assert.equal(await web.evaluate((k) => localStorage.getItem(k), previousWebKey), '1');
   await returnToHistory(web);
-  const webDetails = web.locator(current);
+  const webDetails = web.locator('.release-shared');
   assert.match(await webDetails.textContent(), /保存済み.*Notion.*Markdown.*ゴミ箱/s);
   assert.doesNotMatch(await webDetails.textContent(), /サイドパネル|サイドバー|SNS連携|再び開いた/);
   assert.equal(await webDetails.locator('.release-advanced,.release-social').count(), 0);
   await checkCoverLink(web);
-  assert.equal(await web.evaluate((k) => localStorage.getItem(k), extensionKey), null);
+  assert.equal(await web.evaluate((k) => localStorage.getItem(k), previousChromeKey), null);
   await web.reload();
   await web.locator('.post-card').first().waitFor();
   assert.equal(await web.locator(notice).count(), 0);
   // 外部からの直リンクで現れた更新ページでは、戻るボタンでアプリの外に出ない。
   await web.goto('about:blank');
   await web.goto(fixture + '/index.html#updates');
-  await waitForUpdates(web, false);
+  await waitForUpdates(web);
   await goBack(web, 'button');
   await web.locator('.post-card').first().waitFor();
   await web.close();
   const page = await context.newPage();
   await page.goto(index);
   await page.locator('.empty-state').waitFor();
-  await page.waitForFunction((k) => localStorage.getItem(k) === '1', extensionKey);
+  await page.waitForFunction((k) => localStorage.getItem(k) === '1', noticeKey);
   assert.equal(await page.locator(notice).count(), 0);
   await page.evaluate(
     async ([v, k]) => {
@@ -280,23 +307,24 @@ try {
       await chrome.storage.local.remove('truefav-social-start');
       await chrome.storage.local.set({ 'truefav-updated-to': v });
     },
-    [version, webKey],
+    [version, previousChromeKey],
   );
   for (const lang of Object.keys(phrases)) await checkNotice(page, lang, true);
-  await checkSidebarLink(page, current);
-  assert.equal(await page.evaluate((k) => localStorage.getItem(k), webKey), '1');
+  await page.locator('.release-sidebar summary').click();
+  await checkSidebarLink(page, '.release-sidebar');
+  assert.equal(await page.evaluate((k) => localStorage.getItem(k), previousChromeKey), '1');
 
   // 詳細を読んだときも、×で閉じただけのときも、別タブの案内が消える。
-  await prepareNotice(page, 'ja', true);
+  await prepareNotice(page, 'ja');
   const second = await context.newPage();
   await second.goto(index);
   await second.locator(notice).waitFor();
   await second.locator(notice + ' .release-open').click();
-  await waitForUpdates(second, true);
+  await waitForUpdates(second);
   await page.locator(notice).waitFor({ state: 'detached' });
   assert.equal(await page.locator(updates).count(), 0);
   await goBack(second, 'Esc');
-  await prepareNotice(page, 'ja', true);
+  await prepareNotice(page, 'ja');
   await second.reload();
   await second.locator(notice + ' .release-close').click();
   await page.locator(notice).waitFor({ state: 'detached' });
@@ -314,9 +342,9 @@ try {
   }
   // ブラウザの「進む」から再度開いた場合も元の設定画面を使う。
   await page.goForward();
-  await waitForUpdates(page, true);
+  await waitForUpdates(page);
   assert.match(
-    await page.locator(current).textContent(),
+    await page.locator('.release-sidebar').textContent(),
     /ページ内サイドバー.*詳細設定.*サイトのアイコンを表示.*左端をドラッグ.*全サイトでサイドバーを自動で開く.*アクセス許可.*保存元サイト.*記事本文.*pixiv/s,
   );
   assert.match(
@@ -355,12 +383,12 @@ try {
   assert.equal(await page.locator('.settings-dialog[open]').count(), 1);
   await page.goto('about:blank');
   await page.goto(index + '#updates');
-  await waitForUpdates(page, true);
+  await waitForUpdates(page);
   await goBack(page, 'button');
   await page.locator('.empty-state').waitFor();
   assert.deepEqual(errors, []);
   console.log(
-    'PASS 更新案内と専用ページ、5言語、320/1280px、初回非表示、別タブ既読、戻る・Esc・直リンク、検索と旧版の設定へ移動',
+    'PASS 更新案内と専用ページ、5言語、320/1280px、初回非表示、別タブ既読、戻る・Esc・直リンク、同期・検索と旧版の設定へ移動',
   );
 } finally {
   await context.close();
