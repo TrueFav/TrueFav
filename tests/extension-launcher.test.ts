@@ -13,21 +13,49 @@ const sender = {
 };
 type Receive = (message: unknown, from: object, reply: (result: boolean) => void) => boolean;
 
-function fixture(id: string = storeId) {
+function fixture(id: string = storeId, withPanel = false) {
   let receive: Receive | undefined;
-  let toolbar!: (source?: { windowId: number }) => Promise<void>;
+  let receivePanel: Receive | undefined;
+  let toolbar!: (source?: { windowId: number; incognito?: boolean }) => Promise<void>;
   const calls: unknown[] = [];
   const library = new Map<number, Partial<chrome.tabs.Tab>>();
+  const panel = { setting: undefined as unknown, error: false, fail: false };
+  let inCallback = false;
   const api = {
     runtime: {
       id,
+      getManifest: () => ({ side_panel: { default_path: 'side-panel.html' } }),
+      get lastError() {
+        return panel.error ? { message: 'Storage unavailable' } : undefined;
+      },
+      onMessage: { addListener: (handler: Receive) => (receivePanel = handler) },
       onMessageExternal: { addListener: (handler: Receive) => (receive = handler) },
       getURL: (path: string) => 'chrome-extension://' + id + '/' + path,
       getContexts: async (filter: chrome.runtime.ContextFilter) => {
         calls.push('contexts');
-        assert.deepEqual(filter.documentUrls, [url]);
+        assert.deepEqual(filter.documentUrls, ['chrome-extension://' + id + '/index.html']);
         assert.deepEqual(filter.frameIds, [0]);
         return [...library].map(([tabId, tab]) => ({ tabId, windowId: tab.windowId }));
+      },
+    },
+    sidePanel: withPanel
+      ? {
+          async open({ windowId }: { windowId: number }) {
+            calls.push(['panel', windowId, inCallback]);
+            if (panel.fail) throw new Error('Panel unavailable');
+          },
+        }
+      : undefined,
+    storage: {
+      local: {
+        get(key: string, callback: (data: object) => void) {
+          assert.equal(key, 'truefav:side-panel:action');
+          queueMicrotask(() => {
+            inCallback = true;
+            callback({ [key]: panel.setting });
+            inCallback = false;
+          });
+        },
       },
     },
     action: { onClicked: { addListener: (handler: typeof toolbar) => (toolbar = handler) } },
@@ -59,8 +87,81 @@ function fixture(id: string = storeId) {
       if (!receive?.(message, from, resolve)) resolve(undefined);
     });
   }
-  return { api, calls, send, toolbar, receive, library };
+  function sendPanel(message: unknown, from: object) {
+    return new Promise<boolean | undefined>((resolve) => {
+      if (!receivePanel?.(message, from, resolve)) resolve(undefined);
+    });
+  }
+  return { api, calls, send, sendPanel, toolbar, receive, library, panel };
 }
+
+test('アイコンは設定がtrueのときだけクリック元のパネルを開き、公式Web版の起動は一覧のまま', async () => {
+  const { panel, calls, toolbar, send } = fixture(storeId, true);
+  panel.setting = true;
+  await toolbar({ windowId: 7 });
+  // SWの起動直後もストレージのコールバック内で開き、ユーザー操作を引き継ぐ。
+  assert.deepEqual(calls, [['panel', 7, true]]);
+  assert.equal(await send(openLibrary), true);
+  assert.deepEqual(calls.filter(Array.isArray), [
+    ['panel', 7, true],
+    ['create', { url }],
+  ]);
+  calls.length = 0;
+  panel.setting = false;
+  await toolbar({ windowId: 7 });
+  assert.deepEqual(calls.filter(Array.isArray), [
+    ['tab', 35, { active: true }],
+    ['window', 7, { focused: true }],
+  ]);
+});
+
+test('初期設定、無効な値、読み込み失敗、シークレットでは一覧を利用し、パネル起動失敗時も一覧に戻る', async () => {
+  for (const testCase of [
+    {},
+    { setting: 'true' },
+    { setting: true, error: true },
+    { setting: true, incognito: true },
+    { setting: true, fail: true },
+  ]) {
+    const { panel, calls, toolbar } = fixture(storeId, true);
+    Object.assign(panel, testCase);
+    await toolbar({ windowId: 7, incognito: testCase.incognito });
+    assert.deepEqual(calls.filter(Array.isArray), [
+      ...(testCase.fail ? [['panel', 7, true]] : []),
+      ['create', testCase.incognito ? { url } : { url, windowId: 7 }],
+    ]);
+  }
+});
+
+test('パネルからの一覧起動は開発版でも拡張自身の固定URLとメインフレームに限定する', async () => {
+  const id = 'development';
+  const { api, sendPanel, calls, panel } = fixture(id, true);
+  const from = { id, url: api.runtime.getURL('side-panel.html') };
+  const command = 'truefav:side-panel:open-library';
+  panel.setting = true;
+  for (const other of [
+    { id: storeId },
+    { id: undefined },
+    { url: api.runtime.getURL('index.html') },
+    { url: from.url + '?test' },
+    { url: from.url + '#test' },
+    { url: 'https://example.invalid/side-panel.html' },
+    { frameId: 1 },
+    { tab: { windowId: 7 } },
+    { tab: { windowId: 7, incognito: true }, frameId: 0 },
+  ])
+    assert.equal(await sendPanel(command, { ...from, ...other }), undefined);
+  assert.equal(await sendPanel({ type: command }, from), undefined);
+  assert.equal(await sendPanel(openLibrary, from), undefined);
+  assert.deepEqual(calls, []);
+  assert.equal(await sendPanel(command, from), true);
+  assert.equal(await sendPanel(command, { ...from, frameId: 0 }), true);
+  assert.deepEqual(calls.filter(Array.isArray), [
+    ['create', { url: api.runtime.getURL('index.html') }],
+    ['tab', 35, { active: true }],
+    ['window', 7, { focused: true }],
+  ]);
+});
 
 test('公式Web版の導入確認は一覧や保存データに触れず、別IDでは外部メッセージを受けない', async () => {
   assert.equal(fixture('development').receive, undefined);

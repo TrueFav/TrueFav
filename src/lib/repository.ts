@@ -23,6 +23,7 @@ import { isManualOnlyUrl, withDomainTag } from './domain-tags';
 import { checkedBatchTags, type TagChange } from './batch-tags';
 import { isFileService } from './file-links';
 import { normalizePageImage } from './page-image';
+import { isVideoPage, normalizeVideoThumbnail } from './video-thumbnail';
 import {
   actionSettingsKey,
   captureActions,
@@ -39,6 +40,7 @@ import {
 import type { PublicPost } from './social-api';
 import { normalizePixivWork, preferredPixivPreview, type PixivWork } from './pixiv';
 import {
+  canKeepPageImage,
   deletionMarker,
   normalizeAuthorName,
   normalizeAvatarOverride,
@@ -868,17 +870,21 @@ async function savedBookmarks(urls: string[]) {
   );
 }
 
+function youtubeUrls(id: string) {
+  const origin = socialOrigins.youtube;
+  return [origin + '/watch?v=' + id, origin + '/shorts/' + id, origin + '/live/' + id];
+}
+
 // URLごとに別のIDがある。開いているURL、標準URL、Shortsとライブの順で照合する。
 // 一覧や添付画像を毎回読み込まず、候補のハッシュは書き込み開始前に計算する。
 async function youtubeKeys(page: Bookmark, pageUrl?: string) {
   const origin = socialOrigins.youtube;
   if (!page.url.startsWith(origin + '/watch?') || socialLink(origin, page.url) !== page.url) return;
-  const id = new URL(page.url).searchParams.get('v');
+  const id = youtubeVideoId(page.url);
+  if (!id) return;
   const urls = new Set<string>();
   if (pageUrl && socialLink(origin, pageUrl) === page.url) urls.add(pageUrl);
-  urls.add(page.url);
-  urls.add(origin + '/shorts/' + id);
-  urls.add(origin + '/live/' + id);
+  for (const url of youtubeUrls(id)) urls.add(url);
   return Promise.all([...urls].map((url) => (url === page.url ? page.id : bookmarkId(url))));
 }
 
@@ -940,6 +946,28 @@ async function fillSavedDetails<T>(
   });
 
   if (changed) notify();
+}
+
+// 画像が未指定の保存済みカードがある場合に限り、開いている動画のメタタグを読む。
+// 同じ動画を別のURLで保存したカードにも、それぞれのURLで画像を再検証してから補う。
+export function fillSavedVideoThumbnail(
+  pageUrl: string,
+  read: () => Promise<string | undefined>,
+  signal: AbortSignal,
+) {
+  if (!isVideoPage(pageUrl)) return Promise.resolve();
+  const id = youtubeVideoId(pageUrl);
+  const urls = id ? youtubeUrls(id) : [mediaPost(pageUrl)?.url ?? pageUrl];
+  return fillSavedDetails(
+    [pageUrl, ...urls],
+    (page) => page.pageImage === undefined && !page.attachments && !page.file && isVideoPage(page.url),
+    async () => normalizeVideoThumbnail(pageUrl, await read()) || undefined,
+    (page, image) => {
+      const pageImage = normalizeVideoThumbnail(page.url, image);
+      if (pageImage) return { ...page, pageImage };
+    },
+    signal,
+  );
 }
 
 function canRefreshPixivPreview(page: Bookmark) {
@@ -1122,8 +1150,7 @@ function rememberCoverChoice(item: Favorite, previous?: Attachments) {
     if (
       cleared &&
       item.attachments?.cover === undefined &&
-      !item.social &&
-      !item.file &&
+      canKeepPageImage(item) &&
       normalizePageImage(item.url, '') === ''
     )
       item.pageImage = '';
@@ -1154,6 +1181,7 @@ function mergeBookmark(page: Bookmark, old: Bookmark, input: BookmarkDraft, mode
   // 再取得した候補で利用者が選んだ画像や「画像なし」の指定を置き換えない。
   if (old.url === page.url && old.pageImage !== undefined && (!editing || page.pageImage === undefined))
     page.pageImage = old.pageImage;
+  else if (!editing && old.attachments && page.pageImage && isVideoPage(page.url)) delete page.pageImage;
   if (old.authorOverride !== undefined && (!editing || input.authorOverride === undefined)) {
     page.authorOverride = old.authorOverride;
   }
@@ -1299,7 +1327,7 @@ export async function saveBookmark(
     });
   }
 
-  if (page.social || page.file) delete page.pageImage;
+  if (page.pageImage !== undefined && !canKeepPageImage(page)) delete page.pageImage;
   // 確認が済むまでは記事本文もカードも書き込まない。
   if (preview) return { ...page, review: { base: prior?.updatedAt ?? null, action } };
 
@@ -1502,8 +1530,7 @@ export async function commitReview(
   if (changes.attachments !== undefined) rememberCoverChoice(item, reviewedImages ?? old?.attachments);
   if (
     item.kind === 'bookmark' &&
-    !item.social &&
-    !item.file &&
+    canKeepPageImage(item) &&
     item.pageImage === undefined &&
     old?.kind === 'bookmark' &&
     !old.deletedAt &&
@@ -1714,11 +1741,14 @@ function retainBookmarkChoices(item: Favorite, other: Favorite): Favorite {
     item.savedAt !== other.savedAt
   )
     return item;
+  // 旧版でYouTubeのチャンネルとサムネイルがともに抜けている場合は一度に補う。
+  let repaired = item;
   for (const field of bookmarkChoices) {
-    if (field === 'pageImage' && (item.social || item.file)) continue;
-    if (item[field] === undefined && other[field] !== undefined) return { ...item, [field]: other[field] };
+    if (field === 'pageImage' && !canKeepPageImage(item)) continue;
+    if (item[field] === undefined && other[field] !== undefined)
+      repaired = { ...repaired, [field]: other[field] };
   }
-  return item;
+  return repaired;
 }
 
 export interface PendingMemoConflict {
@@ -1751,6 +1781,19 @@ export async function rememberOutgoingMemos(posts: Favorite[]): Promise<void> {
   });
 }
 
+// 未設定だった動画を一方の端末で自動補完し、もう一方で明示的に外した場合、
+// 補完の時刻が後でも解除を優先する。解除後に選び直した場合には適用しない。
+function videoCoverCleared(local: Favorite, remote: MemoBase, base: MemoBase) {
+  return (
+    local.kind === 'bookmark' &&
+    base.pageImage === undefined &&
+    local.pageImage !== undefined &&
+    remote.pageImage !== undefined &&
+    (local.pageImage === '') !== (remote.pageImage === '') &&
+    isVideoPage(local.url)
+  );
+}
+
 // メモをどちらから取るかと投稿者・共有画像の変更は別々に判定する。
 function mergedChoice(field: BookmarkChoice, local: Bookmark, remote: MemoBase, base: MemoBase) {
   const here = local[field];
@@ -1758,6 +1801,7 @@ function mergedChoice(field: BookmarkChoice, local: Bookmark, remote: MemoBase, 
   if (there === undefined || here === there) return here;
   if (here === undefined || here === base[field]) return there;
   if (there === base[field]) return here;
+  if (field === 'pageImage' && videoCoverCleared(local, remote, base)) return '';
 
   // 両端で別々に変更した場合は新しい指定を優先し、同時刻なら端末によらず同じ値にそろえる。
   if (local.updatedAt === remote.updatedAt) return here < there ? here : there;
@@ -1788,7 +1832,7 @@ function saveMergedMemo(
 
   if (base && local.kind === 'bookmark' && merged.kind === 'bookmark' && merged.url === local.url) {
     for (const field of bookmarkChoices) {
-      if (field === 'pageImage' && (merged.social || merged.file)) continue;
+      if (field === 'pageImage' && !canKeepPageImage(merged)) continue;
       const choice = mergedChoice(field, local, remote, base);
       if (choice !== undefined) merged[field] = choice;
     }
@@ -1858,11 +1902,12 @@ function retainTagRemovals(item: Favorite, removed: string[]): Favorite {
 // 片側だけが指定を変えたときは、反対側のカードに新しい指定を反映する。
 function oppositeBookmark(local: Favorite, remote: Favorite, base: MemoBase) {
   if (local.kind !== 'bookmark' || remote.kind !== 'bookmark') return;
-  const field = bookmarkChoices.find((key) => local[key] !== remote[key]);
-  if (!field) return;
-  const changedHere = local[field] !== undefined && local[field] !== base[field];
-  const changedThere = remote[field] !== undefined && remote[field] !== base[field];
-  if (changedHere !== changedThere) return changedHere ? remote : local;
+  for (const field of bookmarkChoices) {
+    if (local[field] === remote[field]) continue;
+    const changedHere = local[field] !== undefined && local[field] !== base[field];
+    const changedThere = remote[field] !== undefined && remote[field] !== base[field];
+    if (changedHere !== changedThere) return changedHere ? remote : local;
+  }
 }
 
 // 編集前・手元・保存先の三つを比較する。時刻だけで判断すると、まだ届いていなかった
@@ -1914,7 +1959,7 @@ async function mergePendingMemo(
     if (remote.updatedAt <= base.updatedAt) return;
     const opposite = oppositeBookmark(local, remote, base);
     preferred = opposite ?? (preferRemote(remote, local) ? remote : local);
-    tagOnly = !opposite;
+    tagOnly = !opposite && !videoCoverCleared(local, received, base);
   } else if (localMemo !== base.memo && remoteMemo !== base.memo) {
     // メモの選択を待つ間もタグを使う機能がある。メモは保留したまま解除だけ先に反映する。
     const current = retainTagRemovals(local, removed);

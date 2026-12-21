@@ -12,15 +12,15 @@ const context = await launchFixture('', resolve(process.env.TRUEFAV_BUILD || 'di
   height: 900,
 });
 const errors = [];
-const version = '0.19.8';
+const version = '0.19.9';
 const key = 'truefav:notice:' + version;
 const notice = '#release-notice';
 const phrases = {
-  en: ['bookmarks by folder', 'uncropped covers', 'before connecting', 'automatic save'],
-  ko: ['폴더별로', '표지 전체', '연결 전에', '자동 저장'],
-  'zh-CN': ['按文件夹', '完整封面', '连接前取消勾选', '自动保存'],
-  'zh-TW': ['依資料夾', '完整封面', '連線前取消勾選', '自動儲存'],
-  ja: ['フォルダー別', '切り抜かず', '接続前に外せます', '自動保存'],
+  en: ['collections', 'tags from Pocket', 'image provider', 'side panel', 'After syncing'],
+  ko: ['컬렉션별로', '태그별로', '이미지 제공 서버', '측면 패널', '동기화하면'],
+  'zh-CN': ['按收藏集', '按标签', '图片来源网站', '侧边栏', '同步后'],
+  'zh-TW': ['依收藏集', '依標籤', '圖片來源網站', '側邊面板', '同步後'],
+  ja: ['コレクション別', 'タグ別', '配信元', 'サイドパネル', '同期後'],
 };
 async function checkNotice(page, lang, extension) {
   await page.evaluate(
@@ -36,13 +36,15 @@ async function checkNotice(page, lang, extension) {
   assert.equal(await page.locator('html').getAttribute('lang'), lang);
   assert.ok((await panel.locator('h2').textContent()).includes(version));
   const text = await panel.textContent();
-  for (const term of ['Evernote', 'Obsidian', 'Markdown', 'phixiv', 'pixiv', 'AI']) {
+  for (const term of ['Raindrop.io', 'Pocket', 'CSV', 'YouTube']) {
     assert.ok(text.includes(term), lang + ' ' + term);
   }
-  const [folders, covers, sharing, warning] = phrases[lang];
-  for (const phrase of [folders, covers, sharing]) assert.ok(text.includes(phrase), lang + ' ' + phrase);
-  assert.equal(text.includes(warning), extension);
-  assert.equal(await panel.locator('.release-social').count(), extension ? 1 : 0);
+  const [collections, tags, provider, sidePanel, synced] = phrases[lang];
+  for (const phrase of [collections, tags, provider]) assert.ok(text.includes(phrase), lang + ' ' + phrase);
+  assert.equal(text.includes(sidePanel), extension);
+  assert.equal(text.includes(synced), !extension);
+  assert.equal(await panel.locator('.release-general').count(), extension ? 1 : 0);
+  assert.equal(await panel.locator('.release-social').count(), 0);
   await panel.locator('.release-data').waitFor();
   return panel;
 }
@@ -80,16 +82,22 @@ try {
   // 旧版のお知らせだけ既読の端末。
   await web.evaluate((k) => {
     localStorage.removeItem(k);
-    localStorage.setItem('truefav:notice:0.19.7', '1');
+    localStorage.setItem('truefav:notice:0.19.8', '1');
   }, key);
   await web.goto(fixture + '/index.html');
   for (const lang of Object.keys(phrases)) await checkNotice(web, lang, false);
   await web.locator(notice + ' .release-data').click();
   await web.locator('#settings-tab-data[aria-selected=true]').waitFor();
   await web.locator('#protection-count').waitFor();
-  assert.match(await web.locator('.upload-area input').getAttribute('accept'), /\.enex/);
+  assert.match(await web.locator('.upload-area input').getAttribute('accept'), /\.csv/);
   await web.locator('#import-markdown').waitFor();
-  assert.equal(await web.evaluate(() => localStorage.getItem('truefav:notice:0.19.7')), '1');
+  assert.equal(await web.evaluate(() => localStorage.getItem('truefav:notice:0.19.8')), '1');
+  await web.locator('#settings-tab-general').click();
+  await web.locator('.release-history > summary').click();
+  const webDetails = web.locator('.release-history > .release-details');
+  assert.match(await webDetails.textContent(), /Raindrop\.io.*Pocket.*Notion.*Markdown.*同期後.*Web版/s);
+  assert.doesNotMatch(await webDetails.textContent(), /サイドパネル|SNS連携|再び開いた/);
+  assert.equal(await webDetails.locator('.release-general,.release-social').count(), 0);
   await web.close();
   const page = await context.newPage();
   await page.goto(index);
@@ -102,7 +110,7 @@ try {
   }, version);
   for (const lang of Object.keys(phrases)) {
     const panel = await checkNotice(page, lang, true);
-    await panel.locator('.release-social').waitFor();
+    await panel.locator('.release-general').waitFor();
     assert.equal(await page.locator('#social-start').count(), 0);
     for (const width of [320, 1280]) {
       await page.setViewportSize({ width, height: 900 });
@@ -122,6 +130,11 @@ try {
         await panel.screenshot({ path: 'test-results/notice-' + width + '.png', animations: 'disabled' });
     }
   }
+  await page.locator(notice + ' .release-general').click();
+  await page.locator('#settings-tab-general[aria-selected=true]').waitFor();
+  await page.locator('.side-panel-preferences select[name=mode]').waitFor();
+  await page.locator(notice).waitFor({ state: 'hidden' });
+  await checkNotice(page, 'ja', true);
   const second = await context.newPage();
   await second.goto(index);
   await second.locator(notice).waitFor();
@@ -134,14 +147,19 @@ try {
   await page.locator('.release-history > summary').click();
   assert.match(
     await page.locator('.release-history > .release-details').textContent(),
-    /フォルダー別.*タグ別.*Markdown.*添付ファイル.*phixiv.*AI連携.*作品ID.*既存の接続設定.*自動保存.*URLを追加/s,
+    /サイドパネル.*ブックマークだけ.*マイタグ.*Raindrop\.io.*Pocket.*Notion.*Markdown.*YouTube.*ニコニコ動画.*サムネイル.*自分で外した画像/s,
   );
   const previous = page.locator('.release-previous summary');
-  assert.ok((await previous.textContent()).includes('0.19.7'));
+  assert.ok((await previous.textContent()).includes('0.19.8'));
   await previous.click();
   assert.match(
     await page.locator('.release-previous').textContent(),
-    /ENEX.*フォルダー名.*暗号化.*HTML.*復元.*Xの「いいね」/s,
+    /フォルダー別.*タグ別.*Markdown.*添付ファイル.*phixiv.*AI連携.*作品ID.*既存の接続設定.*自動保存.*URLを追加/s,
+  );
+  await page.locator('.release-import summary').click();
+  assert.match(
+    await page.locator('.release-import').textContent(),
+    /0\.19\.7.*ENEX.*フォルダー名.*暗号化.*HTML.*復元.*Xの「いいね」/s,
   );
   await page.locator('.release-older summary').click();
   assert.match(await page.locator('.release-older').textContent(), /0\.19\.6.*検索条件.*ピン留め.*再同期/s);

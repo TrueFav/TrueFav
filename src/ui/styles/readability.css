@@ -283,9 +283,10 @@
 .import-result {
   font-size: 12px;
 }
-.version-label {
-  font-size: 11px;
-  color: #9d896f;
+.settings-dialog > .dialog-heading p {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: #80644f;
 }
 
 @media (max-width: 800px) {

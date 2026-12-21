@@ -395,7 +395,15 @@ for (const { src, sizes } of manifest.icons) {
   const data = readFileSync('web-dist/' + src);
   assert.equal(sizes, data.readUInt32BE(16) + 'x' + data.readUInt32BE(20));
 }
-for (const file of ['manifest.json', 'background.js', 'content.js', 'truefav.config.json']) {
+for (const file of [
+  'manifest.json',
+  'background.js',
+  'content.js',
+  'side-panel.html',
+  'side-panel.js',
+  'side-panel.css',
+  'truefav.config.json',
+]) {
   assert.ok(!existsSync('web-dist/' + file));
 }
 

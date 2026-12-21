@@ -12,7 +12,7 @@ import { button, el, iconButton } from './elements';
 import { isDemo, library, web } from './library-state';
 import './styles/release-notice.css';
 
-type Open = (tab: 'data' | 'storage' | 'social') => void;
+type Open = (tab: 'general' | 'data' | 'storage' | 'social') => void;
 const heading = (version = noticeVersion) => uiText('{0}の更新内容', 'What’s new in {0}', version);
 
 function dataButton(open: Open) {
@@ -40,13 +40,52 @@ function releaseDetails(open: Open, dismiss?: () => void) {
     open(tab);
     dismiss?.();
   };
+  const api = !web && !isDemo ? webext() : undefined;
+  if (api?.sidePanel?.open && api.runtime.getManifest().side_panel?.default_path === 'side-panel.html') {
+    body.append(
+      el(
+        'p',
+        '',
+        uiText(
+          '基本設定からChromeのサイドパネルを開くと、ページを見ながら保存済みのリンクを検索できます。',
+          'Search your saved links in Chrome’s side panel without leaving the current page. Open it from General settings.',
+        ),
+      ),
+    );
+    if (!dismiss)
+      body.append(
+        el(
+          'p',
+          '',
+          uiText(
+            '最初はブックマークだけを表示します。SNSだけ、または両方に切り替えたり、マイタグで絞り込んだりできます。',
+            'The panel shows bookmarks by default. Switch to social posts or both, and filter by your tags.',
+          ),
+        ),
+      );
+    actions.append(
+      button(
+        uiText('サイドパネルの設定', 'Side panel settings'),
+        'button secondary small release-general',
+        () => {
+          go('general');
+          const section = document.querySelector<HTMLElement>('.side-panel-preferences');
+          if (section) {
+            section.tabIndex = -1;
+            section.focus();
+          }
+        },
+        'settings',
+      ),
+    );
+  }
   body.append(
     el(
       'p',
       '',
       uiText(
-        'ブックマークはフォルダー別、Evernoteのノートはタグ別に選んで取り込めます。ObsidianなどのMarkdownファイルもメモにできます。',
-        'Import bookmarks by folder or Evernote notes by tag. You can also turn Markdown files from Obsidian or other apps into notes.',
+        '書き出し済みのCSVから、Raindrop.ioはコレクション別、Pocketはタグ別にリンクを選んで取り込めます。',
+        'Import links from a CSV export by choosing collections from Raindrop.io or tags from Pocket.',
       ),
     ),
   );
@@ -56,11 +95,77 @@ function releaseDetails(open: Open, dismiss?: () => void) {
         'p',
         '',
         uiText(
-          '取り込み前に件数と内容の例を確認できます。Markdownの画像や添付ファイルは取り込みません。',
-          'Preview the count and a few examples before importing. Markdown imports exclude images and attachments.',
+          'Notionのページは、書き出したZIPを展開してMarkdownファイル（.md）を選ぶとメモになります。データベースのCSVや添付ファイルは取り込みません。',
+          'To import Notion pages as notes, unzip your export and select the Markdown files (.md). Database CSVs and attachments are excluded.',
         ),
       ),
     );
+  body.append(
+    el(
+      'p',
+      '',
+      web
+        ? uiText(
+            '拡張版で保存したYouTubeやニコニコ動画のサムネイルを、同期後にWeb版でも表示できます。',
+            'After syncing, the web app can show YouTube and Niconico Video thumbnails saved by the extension.',
+          )
+        : uiText(
+            'YouTubeやニコニコ動画を保存すると、動画ページから取得できたサムネイルを表示します。',
+            'When you save a YouTube or Niconico video, TrueFav shows the thumbnail if the video page provides one.',
+          ),
+    ),
+    el(
+      'p',
+      '',
+      uiText(
+        '画像の表示時は配信元に接続します。サムネイルはカードの編集画面で外せます。',
+        'Displaying a thumbnail contacts the image provider. You can remove it by editing the card.',
+      ),
+    ),
+  );
+  actions.append(dataButton(go));
+  if (!web && !dismiss) {
+    body.append(
+      el(
+        'p',
+        '',
+        uiText(
+          'SNS連携が有効なサイトでは、保存済みの動画を再び開いたときもサムネイルを補います。自分で外した画像は戻りません。',
+          'On connected sites, reopening a saved video can fill in a missing thumbnail. Thumbnails you removed stay off.',
+        ),
+      ),
+    );
+    actions.append(socialButton(go));
+  }
+  body.append(actions);
+  return body;
+}
+
+// 以前の案内は設定からだけ見直せるようにする。
+function previousDetails(open: Open) {
+  const body = el('details', 'release-previous');
+  const actions = el('div', 'release-actions');
+  body.append(
+    el('summary', '', heading(previousNoticeVersion)),
+    el(
+      'p',
+      '',
+      uiText(
+        'ブックマークはフォルダー別、Evernoteのノートはタグ別に選んで取り込めます。ObsidianなどのMarkdownファイルもメモにできます。',
+        'Import bookmarks by folder or Evernote notes by tag. You can also turn Markdown files from Obsidian or other apps into notes.',
+      ),
+    ),
+  );
+  body.append(
+    el(
+      'p',
+      '',
+      uiText(
+        '取り込み前に件数と内容の例を確認できます。Markdownの画像や添付ファイルは取り込みません。',
+        'Preview the count and a few examples before importing. Markdown imports exclude images and attachments.',
+      ),
+    ),
+  );
   body.append(
     el(
       'p',
@@ -79,18 +184,17 @@ function releaseDetails(open: Open, dismiss?: () => void) {
       ),
     ),
   );
-  if (!dismiss)
-    body.append(
-      el(
-        'p',
-        '',
-        uiText(
-          '表紙の表示とAIへのリンク共有は別々に設定できます。AIがリンクを開くと、phixivに作品IDが伝わります。既存の接続設定は変わりません。',
-          'Cover display and sharing links with AI are separate settings. When AI opens a link, phixiv receives the artwork ID. Existing connections are unchanged.',
-        ),
+  body.append(
+    el(
+      'p',
+      '',
+      uiText(
+        '表紙の表示とAIへのリンク共有は別々に設定できます。AIがリンクを開くと、phixivに作品IDが伝わります。既存の接続設定は変わりません。',
+        'Cover display and sharing links with AI are separate settings. When AI opens a link, phixiv receives the artwork ID. Existing connections are unchanged.',
       ),
-    );
-  actions.append(dataButton(go));
+    ),
+  );
+  actions.append(dataButton(open));
   if (!web) {
     body.append(
       el(
@@ -102,29 +206,27 @@ function releaseDetails(open: Open, dismiss?: () => void) {
         ),
       ),
     );
-    if (!dismiss)
-      body.append(
-        el(
-          'p',
-          '',
-          uiText(
-            '一覧に投稿がなければ、「URLを追加」に投稿のリンクを貼り付けてください。',
-            'If the post is missing from your list, paste its link in Add URL.',
-          ),
+    body.append(
+      el(
+        'p',
+        '',
+        uiText(
+          '一覧に投稿がなければ、「URLを追加」に投稿のリンクを貼り付けてください。',
+          'If the post is missing from your list, paste its link in Add URL.',
         ),
-      );
-    actions.append(socialButton(go));
+      ),
+    );
+    actions.append(socialButton(open));
   }
   body.append(actions);
   return body;
 }
 
-// 以前の案内は設定からだけ見直せるようにする。
-function previousDetails(open: Open) {
-  const body = el('details', 'release-previous');
+function importDetails(open: Open) {
+  const body = el('details', 'release-import');
   const actions = el('div', 'release-actions');
   body.append(
-    el('summary', '', heading(previousNoticeVersion)),
+    el('summary', '', heading('0.19.7')),
     el(
       'p',
       '',
@@ -282,6 +384,7 @@ export function releaseHistory(open: Open) {
     el('summary', '', heading()),
     releaseDetails(open),
     previousDetails(open),
+    importDetails(open),
     olderDetails(open),
     earlierDetails(open),
   );

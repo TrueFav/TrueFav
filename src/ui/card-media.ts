@@ -4,6 +4,7 @@ import { imageSrc, type Attachments } from '../lib/attachments';
 import { loadAttachments } from '../lib/client';
 import { instagramEmbed } from '../lib/instagram';
 import { normalizePageImage } from '../lib/page-image';
+import { normalizeVideoThumbnail } from '../lib/video-thumbnail';
 import { bookmarkCardTitle } from '../lib/pixiv';
 import { pixivCoverUrls } from '../lib/pixiv-cover';
 import { phixivCoversEnabled } from './phixiv-covers';
@@ -436,9 +437,16 @@ export function createCardMedia(
     return frame;
   }
 
-  function pageImagePreview(post: Bookmark, title: string) {
-    const src = normalizePageImage(post.url, post.pageImage);
-    if (src) return previewLink(post, title, 'page-image-preview', [src]);
+  function pageImagePreview(post: Bookmark, title: string, videoSource?: string) {
+    // 動画の画像は保存済みのURLだけを再検査する。取得失敗時も別の画像を推測しない。
+    const src = videoSource
+      ? normalizeVideoThumbnail(post.url, post.pageImage)
+      : normalizePageImage(post.url, post.pageImage);
+    if (!src) return;
+    const label = videoSource ? videoSource + ' · ' + title : title;
+    const frame = previewLink(post, label, 'page-image-preview', [src]);
+    if (videoSource) frame.classList.add('video-thumbnail');
+    return frame;
   }
 
   function previewLink(

@@ -17,7 +17,8 @@ const readJSON = async (path) => JSON.parse(await readFile(path, 'utf8'));
 const key = keyFile && (await readJSON(keyFile)).key;
 const before = await readJSON(join(oldDir, 'manifest.json'));
 const after = await readJSON(join(newDir, 'manifest.json'));
-const versions = ['0.19.2', '0.19.4', '0.19.5', '0.19.6', '0.19.7', '0.19.8'];
+const versions = ['0.19.2', '0.19.4', '0.19.5', '0.19.6', '0.19.7', '0.19.8', '0.19.9'];
+const hasPanel = after.version === '0.19.9';
 assert.ok(
   versions.includes(before.version) && versions.indexOf(before.version) < versions.indexOf(after.version),
 );
@@ -28,7 +29,14 @@ for (const manifest of [before, after]) {
   const actual = hash.slice(0, 32).replace(/./g, (hex) => String.fromCharCode(97 + parseInt(hex, 16)));
   assert.equal(actual, id);
 }
-for (const field of ['permissions', 'host_permissions', 'optional_permissions', 'optional_host_permissions'])
+// 0.19.9で追加する権限はsidePanelだけ。サイトへのアクセス範囲は変わらない。
+if (hasPanel) {
+  assert.equal(before.permissions.includes('sidePanel'), false);
+  assert.deepEqual(after.side_panel, { default_path: 'side-panel.html' });
+}
+const expectedGrants = [...before.permissions, ...(hasPanel ? ['sidePanel'] : [])].sort();
+assert.deepEqual([...after.permissions].sort(), expectedGrants);
+for (const field of ['host_permissions', 'optional_permissions', 'optional_host_permissions'])
   assert.deepEqual(after[field], before[field], field);
 
 const root = await mkdtemp(join(tmpdir(), 'truefav-extension-upgrade-'));
@@ -126,9 +134,10 @@ async function checkSocial(page, setup = false) {
   await page.getByRole('button', { name: '設定とデータ管理', exact: true }).click();
   if (!setup && after.version !== '0.19.4') {
     await page.locator('.release-history > summary').click();
-    const tab = ['0.19.7', '0.19.8'].includes(after.version) ? 'data' : 'storage';
+    const tab = ['0.19.7', '0.19.8', '0.19.9'].includes(after.version) ? 'data' : 'storage';
     await page.locator('.release-history > .release-details .release-' + tab).click();
     await page.locator('#settings-tab-' + tab + '[aria-selected=true]').waitFor();
+    if (hasPanel) assert.match(await page.locator('.upload-area input').getAttribute('accept'), /\.csv/);
   }
   await page.getByRole('tab', { name: 'SNS連携', exact: true }).click();
   await page.waitForFunction(() => document.querySelectorAll('.social-site .switch:enabled').length === 9);
@@ -205,6 +214,7 @@ try {
   await rename(incoming, extension);
   const browser = await context.browser().newBrowserCDPSession();
   await browser.send('Extensions.loadUnpacked', { path: extension });
+  const expected = { ...initial.data, grants: expectedGrants };
   await run(after, async (page, card) => {
     assert.equal(await verifyCard(card), initial.savedAt);
     // 再インストールで同じIDが割り当てられただけの場合を合格にしない。
@@ -216,20 +226,32 @@ try {
     }, after.version);
     const notice = page.locator('#release-notice');
     if (after.version !== '0.19.4') {
-      const tab = after.version === '0.19.5' ? 'social' : 'data';
+      const tab = hasPanel ? 'general' : after.version === '0.19.5' ? 'social' : 'data';
       await notice.locator('.release-' + tab).waitFor();
       assert.ok((await notice.locator('h2').textContent()).includes(after.version));
       if (tab === 'data' && after.version !== '0.19.8') assert.match(await notice.textContent(), /HTML/);
-      if (after.version === '0.19.8') {
+      if (hasPanel) {
+        assert.match(
+          await notice.textContent(),
+          /サイドパネル.*CSV.*Raindrop\.io.*Pocket.*YouTube.*ニコニコ動画/s,
+        );
+        await notice.locator('.release-data').waitFor();
+      } else if (after.version === '0.19.8') {
         assert.match(await notice.textContent(), /Markdown/);
         await notice.locator('.release-social').waitFor();
       } else if (after.version === '0.19.7') {
         assert.match(await notice.textContent(), /ENEX.*HTML.*復元.*Xの「いいね」/s);
         await notice.locator('.release-social').waitFor();
       } else await notice.locator('.release-storage').waitFor();
-      if (before.version !== '0.19.4') {
+      if (hasPanel || before.version !== '0.19.4') {
         await notice.locator('.release-' + tab).click();
         await page.locator('#settings-tab-' + tab + '[aria-selected=true]').waitFor();
+        if (hasPanel) {
+          const prefs = page.locator('.side-panel-preferences');
+          await prefs.locator('select[name=mode]:enabled').waitFor();
+          assert.equal(await prefs.locator('select[name=mode]').inputValue(), 'bookmarks');
+          assert.equal(await prefs.locator('input[type=checkbox]').isChecked(), false);
+        }
         await page.getByRole('dialog').getByRole('button', { name: '閉じる', exact: true }).last().click();
       } else await notice.locator('.release-close').click();
       await notice.waitFor({ state: 'hidden' });
@@ -239,7 +261,7 @@ try {
     await checkSocial(page);
     assert.equal(await notice.isVisible(), false);
     assert.equal(await page.locator('#social-start').isVisible(), false);
-    assert.deepEqual(await snapshot(page), initial.data);
+    assert.deepEqual(await snapshot(page), expected);
     const search = page.getByRole('searchbox');
     await search.fill('該当しない文字列');
     await card.waitFor({ state: 'hidden' });
@@ -260,7 +282,7 @@ try {
       await page.locator('#social-start').waitFor({ state: 'hidden' });
       await page.reload();
       assert.equal(await verifyCard(card), initial.savedAt);
-      assert.deepEqual(await snapshot(page), initial.data);
+      assert.deepEqual(await snapshot(page), expected);
       assert.equal(await notice.isVisible(), false);
       assert.equal(await page.locator('#social-start').isVisible(), false);
     }

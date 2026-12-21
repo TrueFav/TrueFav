@@ -4,12 +4,23 @@ import { UserError } from './user-error';
 
 interface MarkdownNote {
   title: string;
+  originalTitle?: string;
   body: string;
   fileName: string;
   updated?: string;
 }
 
 const memoLimit = 100_000;
+
+// Notion以外のメモの識別子を誤って外さないよう、先頭の見出しと照合する。
+function notionPageTitle(fileName: string, body: string) {
+  const id = / [0-9a-f]{32}\.md$/i.exec(fileName);
+  if (!id) return;
+  const name = fileName.slice(0, id.index).trim();
+  if (!name || name === '.' || name === '..') return;
+  const [firstLine] = body.split('\n', 1);
+  if (firstLine.startsWith('# ') && firstLine.slice(2).trim() === name) return name;
+}
 
 export async function parseMarkdownFiles(files: readonly File[]) {
   // 選択全体の上限は、最初のファイルを開く前に確かめる。
@@ -60,6 +71,12 @@ export async function parseMarkdownFiles(files: readonly File[]) {
       continue;
     }
     const note: MarkdownNote = { title, body, fileName };
+    const pageTitle = notionPageTitle(fileName, body);
+    if (pageTitle) {
+      // 旧版と同じファイルを再度選んだときの重複判定には整形前の名前を使う。
+      note.originalTitle = title;
+      note.title = pageTitle;
+    }
     const modified = new Date(file.lastModified);
     if (modified.getTime() > 0) note.updated = modified.toISOString();
     notes.push(note);

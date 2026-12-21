@@ -20,17 +20,18 @@ Our cloud AI server processes queries and shared content temporarily. It keeps c
 
 ### Save what catches your eye
 
-Only X is on by default. TrueFav reads liked posts and asks before saving. “Apply selection” requests access to added sites. Change triggers in Social sites.
+Only X is on by default. TrueFav reads liked posts and asks before saving. “Apply selection” requests site access. Set triggers in Social sites.
 
-If TrueFav detects a like but saving fails to start, it warns you. If the post is missing, use Add URL.
+If a like triggers a save warning, check your library or use Add URL.
 
 - Paste a URL or use a shortcut. Add tags, notes or a removable thumbnail.
-- Right-click a YouTube channel to set a video’s creator.
+- Search saved links in Chrome’s side panel and save the current page with permission.
+- TrueFav checks video pages for matching thumbnails. Right-click a YouTube channel to set the creator.
 - Linking cloud files leaves originals and permissions untouched. Drive uploads are optional.
 
 ### Find the source
 
-Revisit matching passages and saved posts linking to them. Preview and edit tags in bulk.
+Find matching passages and linked posts. Edit tags in bulk.
 
 ### Optional AI
 
@@ -38,19 +39,19 @@ Revisit matching passages and saved posts linking to them. Preview and edit tags
 
 MCP lets AI search selected cards across chats. Preview sharing locally.
 
-Cloud AI note changes need approval. Approve additions in batches, replacements individually.
+Approve cloud AI additions in batches and replacements one by one.
 
 ### Move your library
 
-Import bookmarks by folder (HTML), Evernote notes by tag (ENEX) or selected Markdown files. Notes retain plain text, including Markdown metadata. Attachments and encrypted ENEX sections are excluded.
+Import HTML bookmarks by folder, supported CSV files by collection or tag, and plain-text ENEX notes by tag. ENEX attachments and encrypted sections are skipped. Choose Markdown files after unzipping.
 
-Right-clicks save to the extension. Set it as default at https://truefav.github.io/
+Set the extension as default at https://truefav.github.io/
 
 Copy web app cards locally. Imports use the extension’s sync and AI settings. Back up both libraries before syncing. Deletions sync too.
 
 On 0.19.4+ in one Chrome profile, “Free up web app storage” checks for a match. Confirm to stop web sync and delete this PC’s web copy.
 
-Backups & data shows storage, last sync and cards lacking a verified external copy.
+Check storage, last sync and backup status in Backups & data.
 
 ### Privacy
 

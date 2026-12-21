@@ -5,43 +5,61 @@ import { button, el } from './elements';
 const count = (n: number) => n.toLocaleString(currentLanguage());
 const pageSize = 60;
 
+function filterLabels(kind: MigrationSummary['kind']) {
+  switch (kind) {
+    case 'markdown':
+      return { title: uiText('取り込むファイル', 'Files to import') };
+    case 'bookmarks':
+      return {
+        title: uiText('取り込むフォルダー', 'Folders to import'),
+        empty: uiText('フォルダーなし', 'No folder'),
+        help: uiText(
+          '各フォルダーの直下だけが対象です。子フォルダーは別に選べます。',
+          'Each folder includes only its direct links. Select subfolders separately.',
+        ),
+      };
+    case 'raindrop':
+      return {
+        title: uiText('取り込むコレクション', 'Collections to import'),
+        empty: uiText('コレクションなし', 'No collection'),
+        help: uiText(
+          '各コレクションの直下だけが対象です。子コレクションは別に選べます。',
+          'Each collection includes only its direct links. Select nested collections separately.',
+        ),
+      };
+    case 'pocket':
+      return {
+        title: uiText('取り込むタグ', 'Article tags to include'),
+        empty: uiText('タグなし', 'No tags'),
+        help: uiText(
+          '選んだタグのいずれかが付いた記事を取り込みます。タグを引き継ぐ場合は、ほかのタグも残ります。',
+          'Articles matching any selected tag are included. Importing tags keeps their other tags too.',
+        ),
+      };
+    case 'enex':
+      return {
+        title: uiText('取り込むタグ', 'Tags to include'),
+        empty: uiText('タグなし', 'No tags'),
+        help: uiText(
+          '選んだタグのいずれかが付いたメモを取り込みます。タグを引き継ぐ場合は、ほかのタグも残ります。',
+          'Notes matching any selected tag are included. Importing tags keeps their other tags too.',
+        ),
+      };
+  }
+}
+
 // 検索と選択は独立。絞り込みやページ移動で、画面外の選択を暗黙に変更しない。
 export function migrationFilter(info: MigrationSummary, selected: Set<number>, changed: () => void) {
-  const folders = info.kind === 'bookmarks';
-  const files = info.kind === 'markdown';
+  const labels = filterLabels(info.kind);
   const box = el('fieldset', 'migration-filter');
-  const title = files
-    ? uiText('取り込むファイル', 'Files to import')
-    : folders
-      ? uiText('取り込むフォルダー', 'Folders to import')
-      : uiText('取り込むタグ', 'Tags to include');
   const selection = el('span', 'migration-selected');
-  box.append(el('legend', '', title));
-  if (!files)
-    box.append(
-      el(
-        'p',
-        'migration-help',
-        folders
-          ? uiText(
-              '各フォルダーの直下だけが対象です。子フォルダーは別に選べます。',
-              'Each folder includes only its direct links. Select subfolders separately.',
-            )
-          : uiText(
-              '選んだタグのいずれかが付いたメモを取り込みます。タグを引き継ぐ場合は、ほかのタグも残ります。',
-              'Notes matching any selected tag are included. Importing tags keeps their other tags too.',
-            ),
-      ),
-    );
+  box.append(el('legend', '', labels.title));
+  if (labels.help) box.append(el('p', 'migration-help', labels.help));
 
   const items = info.groups.map(({ id, names, count: size }) => ({
     id,
     size,
-    name: names.length
-      ? names.join(' › ')
-      : folders
-        ? uiText('フォルダーなし', 'No folder')
-        : uiText('タグなし', 'No tags'),
+    name: names.length ? names.join(' › ') : (labels.empty ?? ''),
     ungrouped: !names.length,
   }));
   // 同名ファイルや、区切り文字を含む名前を表示上も区別する。
@@ -169,7 +187,7 @@ export function migrationFilter(info: MigrationSummary, selected: Set<number>, c
         changed();
       });
       row.append(input, el('bdi', ungrouped ? 'ungrouped' : '', name));
-      if (!files) row.append(el('span', 'migration-size', count(size)));
+      if (info.kind !== 'markdown') row.append(el('span', 'migration-size', count(size)));
       list.append(row);
     }
     pager.hidden = shown.length <= pageSize;

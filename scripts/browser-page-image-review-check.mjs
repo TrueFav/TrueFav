@@ -216,6 +216,40 @@ try {
   assert.equal(await fileCard.locator('.article-indexed').count(), 0);
   assert.equal(await cards.count(), 4);
   assert.deepEqual(visits, [first, first, second, plain, plain, plain, first, cloud]);
+  // サイドパネルだけが依頼でき、別タブ・遷移前のURLは使えない。
+  // Chrome本体のパネルを操作せず、同じ拡張ページを背面のタブで開いて検査する。
+  if (manifest.side_panel) {
+    const panel = await context.newPage();
+    await panel.goto(new URL('/side-panel.html', worker.url()).href);
+    await panel.locator('a.panel-item').first().waitFor();
+    await source.goto(plain);
+    await source.bringToFront();
+    const attempt = (url) =>
+      chrome.tabs.query({ active: true, currentWindow: true }).then(([tab]) =>
+        chrome.runtime
+          .sendMessage({
+            type: 'truefav:side-panel:save',
+            tabId: tab.id,
+            windowId: tab.windowId,
+            url,
+          })
+          .catch(() => undefined),
+      );
+    assert.equal(await ui.evaluate(attempt, plain), undefined);
+    assert.equal(await panel.evaluate(attempt, first), 'unavailable');
+    const next = context.waitForEvent('page');
+    await panel.locator('button.panel-save').evaluate((b) => b.click());
+    const confirmation = await next;
+    await confirmation.waitForURL(reviewURL + '#*');
+    await confirmation.getByText(plain, { exact: true }).waitFor();
+    await confirmation.getByRole('button', { name: 'タグ「本屋」を外す' }).waitFor();
+    await panel.locator('.panel-status').filter({ hasText: '確認画面' }).waitFor();
+    await confirmation.locator('input[name="tag"]').fill('パネル');
+    await confirmation.getByRole('button', { name: '保存する', exact: true }).click();
+    await article.locator('.card-tags .tag-pill').filter({ hasText: 'パネル' }).waitFor();
+    assert.equal(await cards.count(), 4);
+    console.log('PASS サイドパネルからの保存・確認・既存タグの維持・送信元とURLの照合');
+  }
   assert.deepEqual(unexpected, []);
   assert.deepEqual(errors, []);
   console.log(

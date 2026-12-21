@@ -7,9 +7,10 @@ import { isNoteUrl } from '../lib/note';
 import { bookmarkCardTitle, isPixivWorkBookmark } from '../lib/pixiv';
 import { authorProfile, isSocialBookmark, postAuthor, postText } from '../lib/post-details';
 import { bookmarkKind, workTagGroup } from '../lib/query';
-import { clipPost, pixivArtworkId, socialName, socialLabel } from '../lib/social';
+import { clipPost, pixivArtworkId, socialName, socialLabel, youtubeVideoId } from '../lib/social';
 import type { Favorite, Query } from '../lib/types';
 import { safeUrl } from '../lib/validation';
+import { isVideoPage } from '../lib/video-thumbnail';
 import { appendAvatarImage, createCardMedia, releaseCardImages } from './card-media';
 import { cardText, releaseCardText, searchExcerpt } from './card-text';
 import { dateLabel, dateTimeLabel, publicationTime } from './dates';
@@ -76,6 +77,12 @@ export function createCards({
       : (postAuthor(post) || post.author.handle) + uiText('の投稿', '’s post');
     const artwork = page && pixivArtworkId(post.url);
     const instagram = page && instagramEmbed(post.url);
+    const videoSite =
+      page && !file && isVideoPage(post.url)
+        ? youtubeVideoId(post.url)
+          ? 'youtube'
+          : 'niconico'
+        : undefined;
     const sample = isDemo && post.id.startsWith('demo-');
 
     const card = el('article', 'post-card');
@@ -250,8 +257,8 @@ export function createCards({
         else if (!isDemo && !attached && !post.pixiv?.coverCleared)
           card.append(pixivPreview(post, artwork, cardTitle, preview ? undefined : choose));
         else if (!preview) card.append(choose());
-      } else if (post.pageImage && !isDemo && !attached && !file && !isSocialBookmark(post)) {
-        const image = pageImagePreview(post, cardTitle);
+      } else if (post.pageImage && !isDemo && !attached && !file && (videoSite || !isSocialBookmark(post))) {
+        const image = pageImagePreview(post, cardTitle, videoSite && socialName(videoSite));
         if (image) card.append(image);
       }
 
@@ -396,13 +403,13 @@ export function createCards({
         ),
       );
     } else if (url) {
-      const sns = page && (post.social?.network ?? clipPost(post.url)?.network);
+      const sns = page && (videoSite ?? post.social?.network ?? clipPost(post.url)?.network);
       const link = el(
         'a',
         'original-link',
         file
           ? uiText('ファイルを開く', 'Open file')
-          : sns && sns !== 'youtube' && sns !== 'pixiv'
+          : sns && sns !== 'pixiv'
             ? socialName(sns) + uiText('で見る', ' · Open')
             : artwork
               ? uiText('pixivで見る', 'Open on pixiv')

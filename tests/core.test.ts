@@ -277,7 +277,7 @@ test('CSV import reads media and tags and rejects executable input', () => {
   assert.ok(data.posts[0].kind !== 'bookmark');
   assert.equal(data.posts[0].media[0].type, 'video');
   assert.deepEqual(data.posts[0].tags, ['本', '旅']);
-  assert.throws(() => parseImport('text,tags\n本文,旅行', 'csv'), /CSVに「tweet_id」列がありません/);
+  assert.throws(() => parseImport('text,tags\n本文,旅行', 'csv'), /このCSVの列を認識できません/);
   assert.throws(() => parseImport('window.YTD.like.part0 = []', 'json'));
 });
 test('untrusted URLs and invalid IDs are rejected or removed; CSV formulas escaped', () => {

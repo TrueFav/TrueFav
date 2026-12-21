@@ -21,9 +21,11 @@ import {
   fillSavedNico,
   fillSavedSocialPost,
   fillSavedPublication,
+  fillSavedVideoThumbnail,
 } from './lib/repository';
 import { readPageMetadata } from './lib/bookmark';
 import { normalizePageImage, pageImageTarget, readPageImage } from './lib/page-image';
+import { isVideoPage, normalizeVideoThumbnail, readVideoThumbnail } from './lib/video-thumbnail';
 import { tagSuggestions } from './lib/query';
 import { authorHistory } from './lib/author-history';
 import type { ArticleText } from './lib/article';
@@ -179,6 +181,23 @@ async function pixivInTab(tabId: number, url: string, documentId?: string) {
     return pixivWorkFromPage(work, frame?.result);
   } catch {
     /* タブが閉じてもリンクは保存できる。 */
+  }
+}
+
+// 開いている動画ページの共有用画像だけを使う。関連動画の保存や、別動画への
+// 移動直後に古いメタタグが残っていても、保存対象のIDに一致しなければ採用しない。
+async function videoThumbnailInTab(tabId: number, pageUrl: string, savedUrl: string, documentId?: string) {
+  if (!isVideoPage(pageUrl) || !isVideoPage(savedUrl)) return;
+  try {
+    const [frame] = await webext().scripting.executeScript({
+      target: { tabId, ...(documentId ? { documentIds: [documentId] } : {}) },
+      func: readVideoThumbnail,
+      args: [pageUrl],
+    });
+    const src = normalizeVideoThumbnail(pageUrl, frame?.result);
+    if (src) return normalizeVideoThumbnail(savedUrl, src);
+  } catch {
+    // 画像が取得できない場合も保存やほかの補完は続ける。
   }
 }
 
@@ -373,7 +392,10 @@ async function submitPage(
 ) {
   if (confirmBeforeSave || imageCandidate) {
     const preview = await saveBookmark(draft, 'capture', undefined, undefined, undefined, true);
-    if (!preview.review) return showBadge(tabId, '!');
+    if (!preview.review) {
+      await showBadge(tabId, '!');
+      return 'failed';
+    }
 
     // 既存のサムネイル・画像なしの指定・手動添付は再保存でも優先する。
     const offerImage =
@@ -388,7 +410,7 @@ async function submitPage(
             ...(article && { article: { text: article.text, truncated: article.truncated } }),
           },
         });
-        return;
+        return 'review';
       } catch (error) {
         // 確認が必須なら、画面を開けないときも未保存のままにする。
         // 即時保存の設定で画像候補だけを確認する場合は、候補を使わずに保存できる。
@@ -399,9 +421,10 @@ async function submitPage(
 
   const badge = await savePageWithArticle(draft, article);
   await showBadge(tabId, badge);
+  return badge === 'URL' ? 'link-only' : 'saved';
 }
 
-// 右クリックのメニューとキーボードショートカットからの保存をここで振り分ける。
+// 右クリック、キーボード、サイドパネルで同じ保存設定と確認画面を使う。
 async function capturePage(
   tab: chrome.tabs.Tab,
   pageUrl = tab.url,
@@ -435,23 +458,33 @@ async function capturePage(
       const preview = manualOnly || confirmBeforeSave;
       const source =
         selection?.menuItemId === descriptionCommand ? { network: 'youtube' as const, pageUrl } : undefined;
-      const result = await saveBookmark(draft, mode, undefined, undefined, source, preview);
-      if (result.review) await openReview(result);
-      else await showBadge(tabId, '✓');
+      const pageImage = await videoThumbnailInTab(tabId, pageUrl, draft.url);
+      const result = await saveBookmark(
+        pageImage ? { ...draft, pageImage } : draft,
+        mode,
+        undefined,
+        undefined,
+        source,
+        preview,
+      );
+      if (result.review) {
+        await openReview(result);
+        return 'review';
+      }
+      await showBadge(tabId, '✓');
+      return isSocialBookmark({ url: draft.url }) ? 'social' : 'saved';
     };
 
     // 手動保存専用のサイトは、ページ内の情報を読む処理に進ませない。
     if (manualOnly) {
-      await submitPost(manualDraft(pageUrl, tab, selection));
-      return;
+      return await submitPost(manualDraft(pageUrl, tab, selection));
     }
 
     // クラウドの編集画面には文書の内容も表示される。ページ内を読まず、タブの名前までを使う。
     if (isFileService(pageUrl)) {
       // 別のページで右クリックしたリンクには、そのページのタブ名を流用しない。
       const title = cloudFileTitle(pageUrl, tab.url === pageUrl ? tab.title : undefined);
-      await submitPage(tabId, { url: pageUrl, title, text: '' }, confirmBeforeSave);
-      return;
+      return await submitPage(tabId, { url: pageUrl, title, text: '' }, confirmBeforeSave);
     }
 
     if (selection) {
@@ -463,20 +496,51 @@ async function capturePage(
     const media = clipPost(pageUrl);
     if (media) {
       const info = await postInfoInTab(tabId, media.url);
-      await submitPost({ url: media.url, title: clipTabTitle(media.url, tab), text: '', ...info });
-      return;
+      return await submitPost({ url: media.url, title: clipTabTitle(media.url, tab), text: '', ...info });
     }
 
     const { draft, social, article, imageCandidate } = await readPage(tabId, tab, pageUrl, indexArticles);
-    if (social) {
-      await submitPost(draft);
-      return;
-    }
+    if (social) return await submitPost(draft);
 
-    await submitPage(tabId, draft, confirmBeforeSave, article, imageCandidate);
+    return await submitPage(tabId, draft, confirmBeforeSave, article, imageCandidate);
   } catch {
     await showBadge(tabId, '!');
+    return 'failed';
   }
+}
+
+// 拡張のパネルからのみ。クリック時のタブとURLが変わっていたら保存を中止する。
+// URLは照合にだけ使い、タブを読めないときにメッセージの値で代用しない。
+if (webext().sidePanel && webext().runtime.getManifest().side_panel?.default_path === 'side-panel.html') {
+  webext().runtime.onMessage.addListener((message, sender, reply) => {
+    const api = webext();
+    if (
+      message?.type !== 'truefav:side-panel:save' ||
+      sender.id !== api.runtime.id ||
+      sender.url !== api.runtime.getURL('side-panel.html') ||
+      (sender.frameId ?? (sender.tab ? -1 : 0)) !== 0 ||
+      sender.tab?.incognito ||
+      !Number.isInteger(message.tabId) ||
+      message.tabId < 0
+    )
+      return false;
+    api.tabs
+      .get(message.tabId)
+      .then(async (tab) => {
+        if (
+          !tab.active ||
+          tab.incognito ||
+          tab.url !== message.url ||
+          !safeUrl(tab.url) ||
+          tab.windowId !== message.windowId ||
+          (sender.tab && tab.windowId !== sender.tab.windowId)
+        )
+          return 'unavailable';
+        return (await capturePage(tab)) || 'failed';
+      })
+      .then(reply, () => reply('unavailable'));
+    return true;
+  });
 }
 
 webext().contextMenus?.onClicked.addListener((info, tab) => {
@@ -523,6 +587,19 @@ async function refreshSocialItem(tabId: number, url: string, signal: AbortSignal
   // データの補完が必要な場合だけ、ページの描画を一度待つ。
   let settled: Promise<void> | undefined;
   const wait = () => (settled ??= new Promise<void>((resolve) => setTimeout(resolve, 1200)));
+
+  if (network === 'youtube' || network === 'niconico') {
+    await fillSavedVideoThumbnail(
+      url,
+      async () => {
+        await wait();
+        if (!(await enabled())) return;
+        const image = await videoThumbnailInTab(tabId, url, canonical);
+        if (image && (await enabled())) return image;
+      },
+      signal,
+    );
+  }
 
   if (network === 'niconico' || network === 'seiga') {
     return fillSavedNico(
@@ -670,11 +747,17 @@ async function captureSocialPost(
   // 一覧全体の日時が混ざらないよう、投稿の詳細ページでだけ不足分を補う。
   const tabId = sender.tab?.id;
   const needsInfo = !date || network === 'niconico' || network === 'seiga';
-  const [info, pixiv] = await Promise.all([
+  const current = sender.tab?.url ?? pageUrl;
+  const [info, pixiv, pageImage] = await Promise.all([
     needsInfo && tabId != null && socialLink(origin, pageUrl, network) === url
       ? postInfoInTab(tabId, url, { documentId: sender.documentId, network })
       : undefined,
     network === 'pixiv' && tabId != null ? pixivInTab(tabId, url, sender.documentId) : undefined,
+    (network === 'youtube' || network === 'niconico') &&
+    tabId != null &&
+    socialLink(origin, current, network) === url
+      ? videoThumbnailInTab(tabId, current, url, sender.documentId)
+      : undefined,
   ]);
 
   // 外部 API の応答やページの読み取りを待つ間に、連携が解除されることがある。
@@ -699,6 +782,7 @@ async function captureSocialPost(
     title,
     text: '',
     pixiv,
+    ...(pageImage && { pageImage }),
     nicoTags: info?.nicoTags,
     nicoAuthor: info?.nicoAuthor,
     postedAt,

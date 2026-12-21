@@ -6,6 +6,7 @@ JSON・CSVなどのカード交換用の形式は、設定画面に[登録表](.
 
 登録表を空にしても、次の形式は利用できます。0.19.7以降は[ファイル選択欄](../src/ui/transfer-panel.ts)で拡張子とHTMLの先頭を確認し、復元と移行を振り分けます。
 
+- [Raindrop.ioとPocketのCSV](../src/lib/migration-csv.ts)はヘッダーで判別して選択移行を開きます。TrueFavのCSV交換形式を取り外しても利用できます。
 - JSONLとTrueFavの閲覧用HTMLは[本体の復元処理](../src/lib/backup.ts)を使います。[閲覧用HTMLの読み取り](../src/lib/offline-import.ts)はHTML内のデータを検査し、JSONLを取り出します。閲覧画面の「復元用JSONLを保存」も利用できます。
 - [ブラウザのブックマークHTML](../src/lib/bookmarks-import.ts)は先頭にNetscape形式の宣言がある場合だけ読みます。通常のWebページや壊れた閲覧用HTMLからリンクを拾うことはありません。
 - [EvernoteのENEX](../src/lib/enex-import.ts)とブックマークHTMLは[移行処理](../src/lib/migration.ts)で重複や上限を検査し、件数の確認とタグの選択を経て新規カードだけを追加します。[引き継ぐ内容と上限](storage.md#ブラウザやevernoteから移行する)を参照してください。

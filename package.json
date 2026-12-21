@@ -1,6 +1,6 @@
 {
   "name": "truefav",
-  "version": "0.19.8",
+  "version": "0.19.9",
   "license": "MIT",
   "private": true,
   "type": "module",
@@ -39,6 +39,8 @@
     "check:ai": "node scripts/browser-ai-check.mjs",
     "check:phixiv": "node scripts/browser-phixiv-check.mjs",
     "check:pixiv-cover": "node scripts/browser-pixiv-cover-check.mjs",
+    "check:side-panel": "node scripts/browser-side-panel-check.mjs",
+    "check:video-thumbnail": "node scripts/browser-video-thumbnail-check.mjs",
     "check:library-filters": "node scripts/browser-library-filters-check.mjs",
     "check:batch-tags": "node scripts/browser-batch-tags-check.mjs",
     "check:split": "node scripts/browser-split-check.mjs",

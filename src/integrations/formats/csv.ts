@@ -77,8 +77,8 @@ export const csvFormat: TransferFormat = {
     if (!result.meta.fields?.includes('tweet_id'))
       throw new UserError(
         uiText(
-          'CSVに「tweet_id」列がありません。TrueFavから書き出したCSVを確認してください。',
-          'Missing tweet_id column. Choose a CSV exported by TrueFav.',
+          'このCSVの列を認識できません。TrueFav、Raindrop.io、Pocketから書き出したCSVを選んでください。',
+          'Unrecognized CSV columns. Choose a CSV exported by TrueFav, Raindrop.io or Pocket.',
         ),
       );
     if (result.errors.length)

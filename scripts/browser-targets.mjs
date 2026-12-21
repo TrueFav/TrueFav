@@ -6,6 +6,9 @@ import { join, relative } from 'node:path';
 export function browserManifest(chromeManifest, target) {
   const m = structuredClone(chromeManifest);
   delete m.oauth2;
+  // サイドパネルを同梱するのはChrome版のみ。
+  delete m.side_panel;
+  m.permissions = m.permissions.filter((p) => p !== 'sidePanel');
   // 公式Web版を入口にするのはChromeウェブストア版だけ。
   delete m.externally_connectable;
   if (target === 'chromium') return m;
@@ -35,7 +38,8 @@ export async function buildTargets() {
   const manifest = JSON.parse(await readFile('dist/manifest.json', 'utf8'));
   for (const target of ['chromium', 'firefox', 'safari']) {
     const out = 'dist-' + target;
-    const include = (path) => !/^setup(?:-en)?\.(html|css)$/.test(relative('dist', path));
+    const include = (path) =>
+      !/^(?:setup(?:-en)?\.(?:html|css)|side-panel\.(?:html|js|css))$/.test(relative('dist', path));
     await cp('dist', out, { recursive: true, filter: include });
 
     for (const path of await readdir(out + '/assets')) {

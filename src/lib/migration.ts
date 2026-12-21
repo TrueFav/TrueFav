@@ -2,6 +2,7 @@ import { bookmarkId, createBookmark } from './bookmark';
 import { parseBookmarksHtml } from './bookmarks-import';
 import { parseEnex } from './enex-import';
 import { parseMarkdownFiles } from './markdown-import';
+import { parseMigrationCsv, type MigrationCsvKind } from './migration-csv';
 import { readMigrationText } from './migration-file';
 import { noteUrl } from './note-url';
 import { existingCardIds, notifyArticleChanges, restoreBatch } from './repository';
@@ -27,7 +28,7 @@ export interface MigrationGroup {
   count: number;
 }
 export interface MigrationSummary extends Preview {
-  kind: 'enex' | 'bookmarks' | 'markdown';
+  kind: 'enex' | 'bookmarks' | 'markdown' | MigrationCsvKind;
   groups: MigrationGroup[];
   preview(selected: ReadonlySet<number>): Preview;
   total: number;
@@ -89,7 +90,7 @@ function makeCard(entry: Entry) {
   return noteCard(
     entry,
     entry.body,
-    'truefav:markdown:1:' + JSON.stringify([entry.title, entry.body.trim()]),
+    'truefav:markdown:1:' + JSON.stringify([entry.originalTitle ?? entry.title, entry.body.trim()]),
   );
 }
 
@@ -117,11 +118,15 @@ function addTags(card: Bookmark, tags: string[]) {
 
 export async function migrateLibrary(
   file: Blob,
-  kind: 'enex' | 'bookmarks',
+  kind: 'enex' | 'bookmarks' | 'csv',
   approve: Approve,
   progress?: Progress,
 ) {
   const text = await readMigrationText(file, kind === 'enex');
+  if (kind === 'csv') {
+    const parsed = parseMigrationCsv(text);
+    return prepareMigration(parsed.bookmarks, parsed.kind, parsed, approve, progress);
+  }
   const parsed = kind === 'enex' ? parseEnex(text) : parseBookmarksHtml(text, { includeFolderIds: true });
   return prepareMigration(
     'notes' in parsed ? parsed.notes : parsed.bookmarks,
@@ -225,7 +230,7 @@ async function prepareMigration(
         stats.existing++;
         continue;
       }
-      if ('folders' in entry) {
+      if ('folders' in entry && kind !== 'pocket') {
         rows.push({
           card,
           groups: [group(entry.folders, entry.folderId)],

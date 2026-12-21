@@ -91,6 +91,7 @@ function known(value: unknown, allowed: string[]) {
 export function diagnosticReport(info: {
   version: string;
   web: boolean;
+  edition?: import('./edition').Edition;
   userAgent: string;
   sync: SyncState;
   pending?: number;
@@ -109,8 +110,11 @@ export function diagnosticReport(info: {
   const provider = known(sync.provider, ['googledrive', 'dropbox', 'remotestorage']);
   const version = /^\d+\.\d+\.\d+$/.test(info.version) ? info.version : 'unknown';
   const queue = pending === undefined ? 'unknown' : pending ? 'yes' : 'no';
+  // 区分だけを出力し、拡張 ID、URL、独自のビルド名は含めない。
+  const channel =
+    info.edition === 'chrome-store' || info.edition === 'chrome-dev' ? ' / ' + info.edition : '';
   return [
-    'TrueFav ' + version + (info.web ? ' / web' : ' / extension'),
+    'TrueFav ' + version + (info.web ? ' / web' : ' / extension' + channel),
     'Platform: ' + environment(info.userAgent),
     'Library: ' + (info.loadFailed ? 'read-error' : 'no-read-error'),
     'Sync: ' +

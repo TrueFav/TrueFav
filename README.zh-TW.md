@@ -22,7 +22,9 @@
 
 - **[網頁版](https://truefav.github.io/guide/zh-TW/#save)**　在「新增網址」貼上連結。沒有連結的靈感可以用「新增筆記」記下來。也可以[從手機分享](https://truefav.github.io/guide/zh-TW/#mobile)或[收藏檔案連結](https://truefav.github.io/guide/zh-TW/#files)。
 - **[Chrome 擴充功能](https://truefav.github.io/guide/zh-TW/#chrome)**　在網頁上按一下滑鼠右鍵即可儲存。在[社群網站連動](https://truefav.github.io/guide/zh-TW/#social)中，可選擇在 X 上按讚或加入書籤時儲存貼文。
-- **[從其他應用程式匯入](https://truefav.github.io/guide/zh-TW/#migration)**　自 0.19.8 起，可依資料夾選取瀏覽器書籤 HTML 中的書籤，依標籤選取 Evernote ENEX 中的筆記，也可逐一匯入來自 Obsidian 等應用程式的 Markdown 檔案。也可以直接從 TrueFav 的離線閱讀用 HTML 檔案還原。
+- **[Chrome 側邊面板](https://truefav.github.io/guide/zh-TW/#side-panel)**　瀏覽目前的網頁時就能尋找已儲存的連結。面板一開始只顯示書籤，可切換至社群貼文或全部連結，也可將「我的標籤」等篩選條件設為預設值。
+- **影片縮圖**　透過擴充功能儲存 YouTube 或 Niconico 影片播放頁面時，只有在確認圖片與影片相符後，才會記錄圖片網址。手動附加的圖片會優先顯示，也可以編輯卡片移除縮圖。
+- **[從其他應用程式匯入](https://truefav.github.io/guide/zh-TW/#migration)**　可從瀏覽器書籤 HTML、Evernote ENEX 及先前從 Raindrop.io 或 Pocket 匯出的 CSV 中選取項目，也可逐一匯入 Obsidian 或 Notion 的 Markdown 檔案。也可以直接從 TrueFav 的離線閱讀用 HTML 檔案還原。
 
 你可以在標題、作者、已儲存的貼文內容、擴充功能擷取的文章內容和筆記中[搜尋](https://truefav.github.io/guide/zh-TW/#search)。也可以事後加上標籤，依標籤篩選。
 
@@ -57,7 +59,7 @@
 
 ## 從原始碼執行
 
-網頁版和公開原始碼的版本均為 **0.19.8**。商店版的推出時間取決於審查進度。移轉後若要釋放網頁版占用的空間，兩邊都必須是 0.19.4 以上版本。詳見[更新紀錄](CHANGELOG.md)。
+網頁版和公開原始碼的版本均為 **0.19.9**。商店版的推出時間取決於審查進度。移轉後若要釋放網頁版占用的空間，兩邊都必須是 0.19.4 以上版本。詳見[如何確認目前的版本](https://truefav.github.io/guide/zh-TW/#version) · [更新紀錄](CHANGELOG.md)。
 
 請使用 Node.js 22.18 以上版本，在專案根目錄執行以下指令。在本機儲存與搜尋時，連線設定可以留空。
 

@@ -236,6 +236,9 @@
   object-fit: contain;
   max-height: 360px;
 }
+.page-image-preview.video-thumbnail img {
+  aspect-ratio: 16 / 9;
+}
 .page-image-preview:hover,
 .pixiv-preview:hover {
   box-shadow: 0 0 0 2px #ddcfbf;

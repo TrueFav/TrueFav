@@ -2,6 +2,7 @@ import { domainTag } from './domain-tags';
 import { fileType, isFileService } from './file-links';
 import { checkTarget } from './link-check';
 import { captureOrigins, mastodonStatus } from './social';
+import { normalizeVideoThumbnail } from './video-thumbnail';
 
 const socialSites = [...Object.values(captureOrigins).map(domainTag), 'twitter.com'];
 
@@ -43,7 +44,7 @@ export function pageImageTarget(pageUrl: string): URL | undefined {
 export function normalizePageImage(pageUrl: string, input: unknown): string | undefined {
   if (typeof input !== 'string' || input.length > 4096) return;
   const page = pageImageTarget(pageUrl);
-  if (!page) return;
+  if (!page) return normalizeVideoThumbnail(pageUrl, input);
   if (input === '') return '';
   const image = publicLink(input);
   if (image && image.href !== page.href && image.href.length <= 4096) return image.href;

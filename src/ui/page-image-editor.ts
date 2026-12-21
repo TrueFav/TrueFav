@@ -1,6 +1,7 @@
 import { uiText } from '../lib/i18n';
 import { fetchPageImage, pageImageTarget } from '../lib/page-image';
 import type { Bookmark } from '../lib/types';
+import { isVideoPage } from '../lib/video-thumbnail';
 import type { attachmentEditor } from './attachments';
 import { button, el } from './elements';
 import { pageImageChoice } from './page-image-choice';
@@ -83,7 +84,9 @@ export function pageImageEditor(
   }
 
   function updateVisibility() {
-    element.hidden = attachments.hasImages() || (!!url && !pageImageTarget(url)) || (!web && !choice);
+    // 動画は保存済みの画像を解除できる。貼り付け時や再編集時に動画ページを取得しない。
+    const canFind = web && (!url || (!isVideoPage(url) && !!pageImageTarget(url)));
+    element.hidden = attachments.hasImages() || (!choice && !canFind);
     if (element.hidden && request) {
       stop();
       hint.textContent = contact;

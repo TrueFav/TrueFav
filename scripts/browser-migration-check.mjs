@@ -1,5 +1,6 @@
-// Web版と拡張版の一時プロファイルで、ENEX・ブックマーク・Markdownの取り込みを確認する。
+// Web版と拡張版の一時プロファイルで、ENEX・ブックマーク・CSV・Markdownの取り込みを確認する。
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { resolve } from 'node:path';
 import { chromium } from 'playwright';
 import { launchFixture } from './extension-fixture.mjs';
@@ -85,12 +86,46 @@ const taggedNotes = {
     <note><title>未整理</title><content>&lt;en-note&gt;買い物&lt;/en-note&gt;</content></note>
   </en-export>`,
 };
+const csv = (text) => ({ name: 'export.csv', mimeType: 'text/csv', text });
+const csvSources = [
+  {
+    source: 'Raindrop',
+    header: 'title,url,folder,tags,created',
+    row: '"朝市, 駅前",https://walk.example/market,日帰り,買い物,2024-01-01T09:00:00+09:00',
+    otherRows: [
+      '別の名前,https://walk.example/market,保留,未確認,2025-01-01',
+      '水族館,https://walk.example/fish,保留,水辺,2025-01-02',
+    ],
+    groups: 2,
+    select: '日帰り',
+    title: '朝市, 駅前',
+    url: 'https://walk.example/market',
+    savedAt: '2024-01-01T00:00:00.000Z',
+    tags: ['買い物', '日帰り'],
+  },
+  {
+    source: 'Pocket',
+    header: 'title,url,time_added,tags,status',
+    row: '駅弁の記事,https://walk.example/train,1704153600,食事|旅先,unread',
+    otherRows: ['工場見学,https://walk.example/tour,1704240000,勤務,archive'],
+    groups: 3,
+    select: '食事',
+    title: '駅弁の記事',
+    url: 'https://walk.example/train',
+    savedAt: '2024-01-02T00:00:00.000Z',
+    tags: ['食事', '旅先'],
+  },
+];
+const notionTitle = '星空観察';
+const notionFile = notionTitle + ' a1b2c3d4e5f64789abcdef1234567890.md';
+const notionBody = '# 星空観察\n\n[観測地点](場所.md)\n<aside>夜の持ち物</aside>';
 const markdown = [
   ['山歩き.md', '---\ntags: [外出]\n---\n# 準備\n[[山の計画]]\n![[地図.png]]'],
   [
     'route.markdown',
     '<script>window.importedScript = true</script>\n<img data-migration-image src="https://images.example/route">',
   ],
+  [notionFile, notionBody],
   ...Array.from({ length: 8 }, (_, i) => ['保留' + i + '.md', '取り込まないメモ' + i]),
 ];
 
@@ -150,7 +185,7 @@ async function check(page, entry, target) {
     await page.locator('.settings-button').click();
     await page.locator('#settings-tab-data').click();
     const extensions = (await input.getAttribute('accept')).split(',');
-    for (const ext of ['.enex', '.html', '.htm']) assert.ok(extensions.includes(ext));
+    for (const ext of ['.enex', '.html', '.htm', '.csv']) assert.ok(extensions.includes(ext));
     assert.ok(
       await page
         .locator('.upload-area')
@@ -212,6 +247,36 @@ async function check(page, entry, target) {
     assert.ok(fits, width + 'px ' + name);
   }
 
+  async function reviewCsv(file) {
+    await choose(csv([file.header, file.row, ...file.otherRows].join('\r\n')));
+    await preview.or(status).waitFor();
+    assert.ok(await preview.isVisible(), await page.locator('#transfer-import-status').textContent());
+    assert.ok((await preview.locator('h2').textContent()).includes(file.source));
+    assert.deepEqual(await preview.locator('.migration-counts strong').allTextContents(), [
+      '2',
+      '0',
+      file.source === 'Raindrop' ? '1' : '0',
+      '0',
+    ]);
+    assert.ok(await tags.isChecked());
+  }
+
+  async function checkCsvRejection() {
+    // 実データは使わない。未対応の列を足した保存一覧や列ずれのあるCSVも部分的に取り込ませない。
+    const { header, row } = csvSources[0];
+    for (const text of [
+      'name,url,username,password,note\n例,https://walk.example/login,demo,sample-secret,',
+      header + ',private_field\n' + row + ',sample-secret',
+      header + '\n' + row + '\n"sample-secret',
+    ]) {
+      await choose(csv(text));
+      await preview.or(status).waitFor();
+      assert.equal(await preview.count(), 0);
+      await finish(/CSV|ファイル|形式/, 'error');
+      assert.doesNotMatch(await page.locator('body').innerText(), /sample-secret/);
+    }
+  }
+
   async function checkSelection() {
     await dataPanel();
     const options = preview.locator('.migration-option');
@@ -269,6 +334,50 @@ async function check(page, entry, target) {
     await submit.click();
     await finish(/2件を取り込みました/);
 
+    for (const file of csvSources) {
+      await reviewCsv(file);
+      await clearSelection(file.groups);
+      await option(file.select).check();
+      await count(1, [file.title]);
+      assert.equal(await samples.locator('span').textContent(), file.tags.join(' · '));
+      assert.equal(await preview.locator('.migration-counts strong').nth(2).textContent(), '0');
+      if (file.source === 'Pocket') {
+        // 同じ記事の2つのタグを選択しても1件。選択とマイタグの引き継ぎは別々。
+        await option('旅先').check();
+        await tags.uncheck();
+        await count(1, [file.title]);
+        assert.ok(await samples.locator('span').isHidden());
+      }
+      await checkLayout(file.source);
+      await shot(file.source.toLowerCase());
+      await submit.click();
+      await finish(/1件を取り込みました/);
+
+      // 取り込んだ行だけ再度選ぶと既存1件。未選択の行は再送しない。
+      await choose(csv(file.header + '\n' + file.row));
+      await preview.waitFor();
+      assert.deepEqual(await preview.locator('.migration-counts strong').allTextContents(), [
+        '0',
+        '1',
+        '0',
+        '0',
+      ]);
+      assert.equal(await submit.count(), 0);
+      await press('閉じる');
+      await finish(/追加されませんでした/);
+    }
+
+    // TrueFav自身のCSVは従来どおり移行プレビューを経由せずに読み込む。
+    const localUrl = 'https://walk.example/original';
+    const localId = 'web-' + createHash('sha256').update(localUrl).digest('hex');
+    await choose(
+      csv(
+        'tweet_id,user_screen_name,text,saved_at,tags_json,media_json,kind,bookmark_id,page_url,page_title\n' +
+          `,,,2024-01-03T00:00:00.000Z,[],[],bookmark,${localId},${localUrl},元の一覧`,
+      ),
+    );
+    await finish(/1件を取り込みました/);
+
     // Markdown専用ボタンから複数選択。検索結果にないファイルの選択も維持する。
     const [picker] = await Promise.all([
       page.waitForEvent('filechooser'),
@@ -290,10 +399,12 @@ async function check(page, entry, target) {
     await option('山歩き.md').waitFor();
     assert.ok(await option('山歩き.md').isChecked());
     await count(2, ['山歩き', 'route']);
+    await option(notionTitle).check();
+    await count(3, ['山歩き', 'route', notionTitle]);
     await checkLayout('Markdown');
     await shot('markdown');
     await submit.click();
-    await finish(/2件を取り込みました/);
+    await finish(/3件を取り込みました/);
 
     // 読み込み直し後の一覧で、対象外の項目や同じリンクに付いた別のタグが混ざらないことも確認。
     await page.reload();
@@ -304,8 +415,11 @@ async function check(page, entry, target) {
       '休日のリンク',
       '山の計画',
       '帰りの電車',
+      ...csvSources.map((file) => file.title),
+      '元の一覧',
       '山歩き',
       'route',
+      notionTitle,
     ];
     await cards.nth(expected.length - 1).waitFor();
     assert.deepEqual((await cards.locator('.page-title').allTextContents()).sort(), expected.sort());
@@ -315,9 +429,19 @@ async function check(page, entry, target) {
       '休日',
       '資料',
     ]);
-    for (const title of ['山の計画', '帰りの電車', '山歩き', 'route'])
+    for (const file of csvSources) {
+      const saved = card(file.title);
+      assert.equal(await saved.locator('.page-title').getAttribute('href'), file.url);
+      assert.equal(await saved.locator('.saved-date').getAttribute('datetime'), file.savedAt);
+      assert.deepEqual(
+        await saved.locator('.card-tags .tag-pill').allTextContents(),
+        file.source === 'Pocket' ? [] : file.tags,
+      );
+    }
+    assert.equal(await card('元の一覧').locator('.page-title').getAttribute('href'), localUrl);
+    for (const title of ['山の計画', '帰りの電車', '山歩き', 'route', notionTitle])
       assert.equal(await card(title).locator('.card-tags .tag-pill').count(), 0);
-    for (const [i, title] of ['山歩き', 'route'].entries())
+    for (const [i, title] of ['山歩き', 'route', notionTitle].entries())
       assert.equal(await card(title).locator('.post-text').textContent(), markdown[i][1]);
     assert.equal(await page.locator('[data-migration-image]').count(), 0);
     assert.equal(await page.evaluate(() => window.importedScript), undefined);
@@ -338,6 +462,12 @@ async function check(page, entry, target) {
       await choose({ ...file, text: file.broken });
       await finish(/ファイルを読み取れません/, 'error');
     }
+    for (const file of csvSources) {
+      await reviewCsv(file);
+      await press('キャンセル');
+      await finish(/追加されませんでした/);
+    }
+    await checkCsvRejection();
 
     // プレビューの取り消しと壊れたファイルの拒否で保存件数が変わらないことを確認する。
     await page.reload();
@@ -386,7 +516,7 @@ async function check(page, entry, target) {
       'PASS',
       target,
       width,
-      'ENEX, bookmarks, Markdown, selection, cancel, invalid file, preview, tags, duplicates, persistence, no external requests',
+      'ENEX, bookmarks, Raindrop, Pocket, TrueFav CSV, Markdown, Notion, selection, cancel, invalid file, preview, tags, duplicates, persistence, no external requests',
     );
   } finally {
     await page.close();

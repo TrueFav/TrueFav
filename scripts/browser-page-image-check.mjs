@@ -1,5 +1,6 @@
 // 外部通信や個人のクリップボードを使わず、貼り付け・画像の選択・再編集を検証する。
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { resolve } from 'node:path';
 import { chromium } from 'playwright';
 
@@ -7,6 +8,50 @@ const root = resolve(process.env.TRUEFAV_WEB_BUILD || 'web-dist');
 const base = 'https://truefav.invalid';
 const site = 'https://news.example.org';
 const photo = resolve(root, 'icons/180.png');
+const youtube = 'https://www.youtube.com/watch?v=abcdefghijk';
+const niconico = 'https://www.nicovideo.jp/watch/sm12345678';
+const ytImage = 'https://i.ytimg.com/vi/abcdefghijk/maxresdefault.jpg';
+const nicoImage = 'https://nicovideo.cdn.nimg.jp/thumbnails/12345678/12345678.12345678.L';
+const wrongVideo = 'https://www.youtube.com/watch?v=other123456';
+
+// 外部の動画を開かず、拡張で取得したサムネイルと誤った動画IDの組み合わせを再現する。
+async function videoCards(page, seed = false) {
+  const rows = [
+    [youtube, ytImage, 'YouTube', 'youtube'],
+    [niconico, nicoImage, 'ニコニコ動画', 'niconico'],
+    [wrongVideo, ytImage, '別の動画', 'youtube'],
+  ].map(([url, pageImage, title, network]) => ({
+    id: 'web-' + createHash('sha256').update(url).digest('hex'),
+    kind: 'bookmark',
+    url,
+    pageImage,
+    title,
+    text: '',
+    tags: [],
+    social: { network, actions: ['like'] },
+    savedAt: '2025-04-02T00:00:00.000Z',
+    updatedAt: '2025-04-02T00:00:00.000Z',
+  }));
+  return page.evaluate(
+    ({ rows, seed }) =>
+      new Promise((resolve, reject) => {
+        const open = indexedDB.open('truefav');
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const db = open.result;
+          const tx = db.transaction('posts', seed ? 'readwrite' : 'readonly');
+          const store = tx.objectStore('posts');
+          if (seed) for (const row of rows) store.put(row);
+          const reads = rows.map(({ id }) => store.get(id));
+          tx.oncomplete = () => resolve(reads.map((request) => request.result?.pageImage));
+          tx.onabort = () => reject(tx.error);
+          db.close();
+        };
+      }),
+    { rows, seed },
+  );
+}
+
 const browser = await chromium.launch({
   executablePath: process.env.TRUEFAV_CHROME || undefined,
   headless: true,
@@ -26,6 +71,8 @@ async function check(mobile) {
   context.setDefaultTimeout(7000);
   const errors = [];
   const visits = [];
+  const videoVisits = [];
+  let brokenVideo = false;
   let broken = false;
   let release;
   const pending = new Promise((resolve) => {
@@ -39,6 +86,12 @@ async function check(mobile) {
     const file = url.pathname.slice(1) || 'index.html';
     if (url.origin === base && /^(?:(?:icons|assets)\/)?[\w-][\w.-]*$/.test(file))
       return route.fulfill({ path: resolve(root, file) });
+    if (req.resourceType() === 'image' && [ytImage, nicoImage].includes(req.url())) {
+      videoVisits.push(req.url());
+      if (await req.headerValue('referer')) errors.push('Unexpected video referrer');
+      if (brokenVideo && req.url() === ytImage) return route.fulfill({ status: 404, body: '' });
+      return route.fulfill({ path: photo, headers: { 'Cache-Control': 'no-store' } });
+    }
     if (url.origin === site) {
       visits.push(file);
       const headers = await req.allHeaders();
@@ -105,6 +158,10 @@ async function check(mobile) {
     await input.fill(site + '/story');
     await find.waitFor();
     for (const excluded of [
+      youtube,
+      niconico,
+      'https://youtu.be/abcdefghijk',
+      'https://nico.ms/sm12345678',
       'https://drive.google.com/file/d/abc/view',
       'https://x.com/user/status/1',
       'https://127.0.0.1/',
@@ -184,6 +241,65 @@ async function check(mobile) {
       assert.deepEqual(errors, []);
       console.log('PASS manual lookup, preference, Twitter Card, manual attachment priority');
     }
+    assert.deepEqual(videoVisits, []);
+    await videoCards(page, true);
+    await page.reload();
+    const video = (url) =>
+      page.locator('.post-card').filter({ has: page.locator('a.page-title[href="' + url + '"]') });
+    for (const [url, src, source] of [
+      [youtube, ytImage, 'YouTube'],
+      [niconico, nicoImage, 'ニコニコ動画'],
+    ]) {
+      const entry = video(url);
+      const link = entry.locator('a.video-thumbnail');
+      await link.scrollIntoViewIfNeeded();
+      const image = link.locator('img[src="' + src + '"]');
+      await image.evaluate((img) => img.decode());
+      assert.equal(await image.getAttribute('referrerpolicy'), 'no-referrer');
+      assert.equal(await image.evaluate((img) => getComputedStyle(img).objectFit), 'contain');
+      assert.equal(await link.getAttribute('href'), url);
+      assert.equal(await entry.locator('a.original-link').getAttribute('href'), url);
+      assert.ok((await entry.locator('a.original-link').textContent()).includes(source));
+    }
+    await video(wrongVideo).waitFor();
+    assert.equal(await video(wrongVideo).locator('.page-image-preview').count(), 0);
+    assert.deepEqual(new Set(videoVisits), new Set([ytImage, nicoImage]));
+
+    // 読み込みに失敗した後も、元動画は開けて画像の解除が可能。
+    brokenVideo = true;
+    const failed = page.waitForResponse((r) => r.url() === ytImage && r.status() === 404);
+    await page.reload();
+    await video(youtube).scrollIntoViewIfNeeded();
+    await failed;
+    await video(youtube).locator('.page-image-preview').waitFor({ state: 'detached' });
+    assert.equal(await video(youtube).locator('a.page-title').textContent(), 'YouTube');
+    await video(youtube).getByRole('button', { name: 'ブックマークを編集' }).click();
+    assert.ok(await choice.isChecked());
+    assert.equal(await find.count(), 0);
+    await choice.uncheck();
+    await saved();
+    assert.equal((await videoCards(page))[0], '');
+    brokenVideo = false;
+
+    // 手動添付を選んだカードでは、再表示時に動画の画像を読み込まない。
+    await video(niconico).getByRole('button', { name: 'ブックマークを編集' }).click();
+    assert.ok(await choice.isChecked());
+    await form.locator('.tf-picker').setInputFiles(photo);
+    await form.locator('.tf-images .tf-row').waitFor();
+    assert.equal(await choice.isVisible(), false);
+    await saved();
+    videoVisits.length = 0;
+    await page.reload();
+    await video(niconico).locator('.attached-preview').waitFor();
+    await video(youtube).waitFor();
+    assert.equal(await page.locator('.video-thumbnail').count(), 0);
+    assert.deepEqual(videoVisits, []);
+    assert.deepEqual(errors, []);
+    console.log(
+      'PASS',
+      mode,
+      'saved video URLs only, original links, unavailable images, removal, manual priority',
+    );
   } catch (e) {
     await shot('error').catch(() => {});
     console.log('Page visits', visits, errors);

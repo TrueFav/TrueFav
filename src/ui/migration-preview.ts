@@ -6,20 +6,43 @@ import { migrationFilter } from './migration-filter';
 
 const count = (value: number) => value.toLocaleString(currentLanguage());
 
+function sourceLabels(kind: MigrationSummary['kind']) {
+  switch (kind) {
+    case 'markdown':
+      return { heading: uiText('Markdownを取り込む', 'Import Markdown') };
+    case 'enex':
+      return {
+        heading: uiText('Evernoteからメモを取り込む', 'Import notes from Evernote'),
+        tags: uiText('タグをマイタグに取り込む', 'Import note tags as my tags'),
+      };
+    case 'pocket':
+      return {
+        heading: uiText('Pocketから記事を取り込む', 'Import articles from Pocket'),
+        tags: uiText('記事のタグをマイタグに取り込む', 'Import article tags as my tags'),
+      };
+    case 'raindrop':
+      return {
+        heading: uiText('Raindrop.ioからブックマークを取り込む', 'Import bookmarks from Raindrop.io'),
+        tags: uiText(
+          'コレクション名とタグをマイタグに取り込む',
+          'Import collection names and tags as my tags',
+        ),
+      };
+    case 'bookmarks':
+      return {
+        heading: uiText('ブラウザからブックマークを取り込む', 'Import browser bookmarks'),
+        tags: uiText('フォルダー名とタグをマイタグに取り込む', 'Import folder names and tags as my tags'),
+      };
+  }
+}
+
 // 設定画面の転送状況を残したまま、取り込む内容を別のダイアログで確認する。
 // 外部ファイル由来の文字列は、リンクやHTMLとして扱わない。
 export function previewMigration(info: MigrationSummary) {
   const overlay = el('dialog', 'dialog migration-preview');
   const heading = el('div', 'dialog-heading');
-  const title = el(
-    'h2',
-    '',
-    info.kind === 'markdown'
-      ? uiText('Markdownを取り込む', 'Import Markdown')
-      : info.kind === 'enex'
-        ? uiText('Evernoteからメモを取り込む', 'Import notes from Evernote')
-        : uiText('ブラウザからブックマークを取り込む', 'Import browser bookmarks'),
-  );
+  const labels = sourceLabels(info.kind);
+  const title = el('h2', '', labels.heading);
   title.id = 'migration-title';
   heading.append(title);
   overlay.setAttribute('aria-labelledby', title.id);
@@ -67,6 +90,21 @@ export function previewMigration(info: MigrationSummary) {
         ),
       );
   } else {
+    if (info.kind === 'raindrop' || info.kind === 'pocket') {
+      explain(
+        uiText(
+          'タイトルと保存日を引き継ぎます。画像やハイライトは取り込みません。',
+          'Titles and saved dates are kept. Images and highlights are excluded.',
+        ),
+      );
+      if (info.kind === 'raindrop')
+        explain(
+          uiText(
+            'メモ（note）と概要（excerpt）はカードのメモにまとめます。',
+            'The note and excerpt fields are combined in the card’s note.',
+          ),
+        );
+    }
     explain(
       uiText(
         'HTTP・HTTPSのリンクだけを保存します。同じURLは最初の1件にまとめます。',
@@ -84,7 +122,7 @@ export function previewMigration(info: MigrationSummary) {
     );
   const include = el('input');
   include.type = 'checkbox';
-  include.checked = info.kind !== 'markdown';
+  include.checked = !!labels.tags;
   const selected = new Set(info.groups.map(({ id }) => id));
   const submit = button('', 'button primary', () => {
     if (selected.size && !submit.disabled) overlay.close('import');
@@ -97,19 +135,12 @@ export function previewMigration(info: MigrationSummary) {
       refresh();
     });
     body.append(filter);
-    const choice = el('label', 'migration-tags');
-    choice.append(
-      include,
-      el(
-        'span',
-        '',
-        info.kind === 'enex'
-          ? uiText('タグをマイタグに取り込む', 'Import note tags as my tags')
-          : uiText('フォルダー名とタグをマイタグに取り込む', 'Import folder names and tags as my tags'),
-      ),
-    );
     const omitted = el('p');
-    if (info.kind !== 'markdown') body.append(choice, omitted);
+    if (labels.tags) {
+      const choice = el('label', 'migration-tags');
+      choice.append(include, el('span', '', labels.tags));
+      body.append(choice, omitted);
+    }
     const examples = el('p', 'migration-example-title', uiText('追加予定のカード例', 'Sample of new cards'));
     const samples = el('ul', 'migration-samples');
     function refresh() {

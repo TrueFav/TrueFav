@@ -7,6 +7,7 @@ import { writeBackup } from '../lib/backup';
 import { writeOfflineHtml } from '../lib/offline-viewer';
 import { extractOfflineBackup } from '../lib/offline-import';
 import { migrateLibrary, migrateMarkdown } from '../lib/migration';
+import { detectMigrationCsv } from '../lib/migration-csv';
 import { previewMigration } from './migration-preview';
 import { noteDownload, trackFile } from '../lib/backup-record';
 import {
@@ -382,11 +383,22 @@ export function backupControls(panel: HTMLElement, { refresh }: LibraryView, tra
         'Preview and select browser bookmarks by folder (HTML) or Evernote notes by tag (ENEX).',
       ),
     ),
+    el(
+      'p',
+      'field-hint',
+      uiText(
+        'Raindrop.ioはコレクション別、Pocketはタグ別に選べます。書き出し済みのCSV（UTF-8）を選んでください。',
+        'Select collections from Raindrop.io or tags from Pocket using a previously exported UTF-8 CSV.',
+      ),
+    ),
   );
 
   const sharing = el('p', 'field-hint', importSharingNotice());
   sharing.id = 'transfer-sharing-notice';
-  const accepted = formatList(['JSONL', 'HTML', 'ENEX', ...labels], uiText('・', ' or '));
+  const accepted = formatList(
+    [...new Set(['JSONL', 'HTML', 'ENEX', ...labels, 'CSV'])],
+    uiText('・', ' or '),
+  );
   const upload = el('label', 'upload-area');
   upload.append(
     icon('upload'),
@@ -402,8 +414,7 @@ export function backupControls(panel: HTMLElement, { refresh }: LibraryView, tra
     '.html',
     '.htm',
     '.enex',
-    ...extensions,
-    ...new Set(['text/html', ...mimeTypes]),
+    ...new Set([...extensions, '.csv', 'text/html', ...mimeTypes, 'text/csv']),
   ].join(',');
   file.setAttribute('aria-label', uiText('取り込む{0}ファイル', '{0} file to import', accepted));
   file.disabled = isDemo;
@@ -411,7 +422,7 @@ export function backupControls(panel: HTMLElement, { refresh }: LibraryView, tra
   file.setAttribute('aria-describedby', sharing.id + ' ' + status.id);
 
   async function importSelection(
-    source: { kind: 'markdown'; files: File[] } | { kind: 'bookmarks' | 'enex'; file: File },
+    source: { kind: 'markdown'; files: File[] } | { kind: 'bookmarks' | 'enex' | 'csv'; file: File },
     progress: Progress,
   ) {
     const report = (phase: 'check' | 'restore', n: number, total: number) => {
@@ -461,6 +472,11 @@ export function backupControls(panel: HTMLElement, { refresh }: LibraryView, tra
     if (!picked) return;
     void run('import', uiText('ファイルを確認しています…', 'Checking file…'), async (progress) => {
       const name = picked.name.toLowerCase();
+      // 拡張子だけで移行データと判断せず、先頭行が一致したときだけ選択画面へ進む。
+      if (name.endsWith('.csv')) {
+        const header = await picked.slice(0, 8192).text();
+        if (detectMigrationCsv(header)) return importSelection({ kind: 'csv', file: picked }, progress);
+      }
       let message: string;
       const html = /\.html?$/.test(name);
       // ブラウザが書き出したブックマークだけを別の形式として扱う。
@@ -512,8 +528,17 @@ export function backupControls(panel: HTMLElement, { refresh }: LibraryView, tra
     ),
   );
   hint.id = 'markdown-import-hint';
-  markdownButton.setAttribute('aria-describedby', [hint.id, sharing.id, status.id].join(' '));
-  markdown.append(markdownButton, markdownFiles, hint);
+  const notion = el(
+    'p',
+    'field-hint',
+    uiText(
+      'Notionは「マークダウンとCSV」で書き出し、ZIPを展開して.mdを選びます。データベースのCSVと添付ファイルは対象外です。',
+      'For Notion, export as Markdown & CSV, unzip the file and choose .md pages. Database CSVs and attachments are excluded.',
+    ),
+  );
+  notion.id = 'notion-import-hint';
+  markdownButton.setAttribute('aria-describedby', [hint.id, notion.id, sharing.id, status.id].join(' '));
+  markdown.append(markdownButton, markdownFiles, hint, notion);
   panel.append(sharing, upload, markdown, status);
   if (active) {
     active.report = report;

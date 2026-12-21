@@ -114,7 +114,7 @@ test('登録を変えると書き出し・取り込みの案内が切り替わ�
     const empty = render([]);
     assert.equal(
       empty.querySelector<HTMLInputElement>('.upload-area input')?.accept,
-      '.jsonl,.html,.htm,.enex,text/html',
+      '.jsonl,.html,.htm,.enex,.csv,text/html,text/csv',
     );
     assert.match(empty.querySelector('.upload-area span')?.textContent ?? '', /JSONL.*HTML.*ENEX/);
     assert.equal(empty.querySelector('.export-actions'), null);
@@ -123,19 +123,29 @@ test('登録を変えると書き出し・取り込みの案内が切り替わ�
     // Markdownは複数選択用の独立した入口。形式の登録を外しても他の復元操作と共存する。
     assert.equal(empty.querySelectorAll('button#import-markdown').length, 1);
     assert.equal(empty.querySelectorAll('button').length, 3);
-    assert.doesNotMatch(empty.textContent!, /CSV|JSON(?!L)/);
+    // 他サービスのCSV移行はTrueFavのCSV交換形式を無効にしても利用できる。
+    assert.doesNotMatch(empty.textContent!, /JSON(?!L)/);
+    assert.match(empty.textContent!, /Raindrop\.io.*Pocket/);
+    assert.match(empty.querySelector('.upload-area span')!.textContent!, /CSV/);
 
     for (const format of [jsonFormat, csvFormat, exampleFormat]) {
       const panel = render([format]);
       const file = panel.querySelector<HTMLInputElement>('.upload-area input')!;
       assert.equal(
         file.accept,
-        '.jsonl,.html,.htm,.enex,.' + format.extension + ',text/html,' + format.mimeType.split(';')[0],
+        format === csvFormat
+          ? '.jsonl,.html,.htm,.enex,.csv,text/html,text/csv'
+          : '.jsonl,.html,.htm,.enex,.' +
+              format.extension +
+              ',.csv,text/html,' +
+              format.mimeType.split(';')[0] +
+              ',text/csv',
       );
       assert.ok(file.getAttribute('aria-label')?.includes(format.label));
       assert.ok(panel.querySelector('.export-actions button')?.textContent?.includes(format.label));
       if (format !== jsonFormat) assert.doesNotMatch(panel.textContent!, /JSON(?!L)/);
-      if (format !== csvFormat) assert.doesNotMatch(panel.textContent!, /CSV/);
+      if (format !== csvFormat)
+        assert.doesNotMatch(panel.querySelector('.export-actions')!.textContent!, /CSV/);
     }
   }
 });

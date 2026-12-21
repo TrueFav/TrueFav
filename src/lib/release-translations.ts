@@ -1,5 +1,49 @@
 export const releaseTranslations: Readonly<Record<string, readonly [string, string, string]>> = {
   'What’s new in {0}': ['{0}의 새로운 기능', '{0} 更新内容', '{0} 更新內容'],
+  'Search your saved links in Chrome’s side panel without leaving the current page. Open it from General settings.':
+    [
+      '현재 페이지를 보면서 Chrome 측면 패널에서 저장한 링크를 검색할 수 있습니다. 일반 설정에서 패널을 여세요.',
+      '在 Chrome 侧边栏中，可以一边浏览当前页面，一边搜索已保存的链接。前往“常规”设置即可打开侧边栏。',
+      '在 Chrome 側邊面板中，可以一邊瀏覽目前的網頁，一邊搜尋已儲存的連結。前往「常規」設定即可開啟側邊面板。',
+    ],
+  'The panel shows bookmarks by default. Switch to social posts or both, and filter by your tags.': [
+    '처음에는 북마크만 표시됩니다. SNS 게시물만 보거나 둘 다 볼 수 있으며 내 태그로 필터링할 수도 있습니다.',
+    '侧边栏默认只显示书签。可以切换为只显示社交帖子或两者都显示，也可以按“我的标签”筛选。',
+    '側邊面板預設只顯示書籤。可以切換為只顯示社群貼文或兩者都顯示，也可以依「我的標籤」篩選。',
+  ],
+  'Side panel settings': ['측면 패널 설정', '侧边栏设置', '側邊面板設定'],
+  'Import links from a CSV export by choosing collections from Raindrop.io or tags from Pocket.': [
+    '미리 내보낸 CSV 파일에서 Raindrop.io는 컬렉션별로, Pocket은 태그별로 링크를 골라 가져올 수 있습니다.',
+    '导入之前导出的 CSV 时，Raindrop.io 的链接可按收藏集选择，Pocket 的链接可按标签选择。',
+    '匯入先前匯出的 CSV 時，Raindrop.io 的連結可依收藏集選取，Pocket 的連結可依標籤選取。',
+  ],
+  'To import Notion pages as notes, unzip your export and select the Markdown files (.md). Database CSVs and attachments are excluded.':
+    [
+      'Notion에서 내보낸 ZIP 파일의 압축을 풀고 Markdown 파일(.md)을 선택하면 페이지를 메모로 가져올 수 있습니다. 데이터베이스 CSV와 첨부 파일은 제외됩니다.',
+      '解压从 Notion 导出的 ZIP 文件，选择 Markdown 文件（.md），即可将页面导入为笔记。不会导入数据库的 CSV 文件和附件。',
+      '將從 Notion 匯出的 ZIP 檔案解壓縮，選取 Markdown 檔案（.md），即可將頁面匯入為筆記。不會匯入資料庫的 CSV 檔案和附件。',
+    ],
+  'After syncing, the web app can show YouTube and Niconico Video thumbnails saved by the extension.': [
+    '동기화하면 확장 프로그램에서 저장한 YouTube와 니코니코 동화의 썸네일을 웹 버전에서도 볼 수 있습니다.',
+    '同步后，网页版也能显示扩展程序保存的 YouTube 和 Niconico 动画缩略图。',
+    '同步後，網頁版也能顯示擴充功能儲存的 YouTube 和 Niconico 動畫縮圖。',
+  ],
+  'When you save a YouTube or Niconico video, TrueFav shows the thumbnail if the video page provides one.': [
+    'YouTube나 니코니코 동화의 동영상을 저장하면 해당 페이지에서 제공하는 썸네일이 표시됩니다.',
+    '保存 YouTube 或 Niconico 动画的视频时，如果视频页面提供缩略图，TrueFav 就会显示它。',
+    '儲存 YouTube 或 Niconico 動畫的影片時，如果影片頁面提供縮圖，TrueFav 就會顯示它。',
+  ],
+  'Displaying a thumbnail contacts the image provider. You can remove it by editing the card.': [
+    '썸네일을 표시할 때 이미지 제공 서버에 연결합니다. 카드를 편집해 썸네일을 제거할 수 있습니다.',
+    '显示缩略图时会连接到图片来源网站。可以在编辑卡片时移除缩略图。',
+    '顯示縮圖時會連線至圖片來源網站。可以在編輯卡片時移除縮圖。',
+  ],
+  'On connected sites, reopening a saved video can fill in a missing thumbnail. Thumbnails you removed stay off.':
+    [
+      '연동한 사이트에서 저장된 동영상을 다시 열면 누락된 썸네일을 추가할 수 있습니다. 직접 제거한 썸네일은 다시 표시되지 않습니다.',
+      '在已关联的网站上再次打开已保存的视频时，TrueFav 可以补上缺失的缩略图。手动移除的缩略图不会恢复。',
+      '在已連結的網站上再次開啟已儲存的影片時，TrueFav 可以補上缺少的縮圖。手動移除的縮圖不會還原。',
+    ],
   'Import bookmarks by folder or Evernote notes by tag. You can also turn Markdown files from Obsidian or other apps into notes.':
     [
       '북마크는 폴더별로, Evernote 노트는 태그별로 골라 가져올 수 있습니다. Obsidian 등에서 만든 Markdown 파일도 메모로 가져올 수 있습니다.',

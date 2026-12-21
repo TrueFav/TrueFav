@@ -22,7 +22,9 @@ Watch on YouTube in [English](https://youtu.be/fPPxbu9TdSM) or [Japanese](https:
 
 - **[Web app](https://truefav.github.io/guide/en/#save)** — Paste a link in **Add URL**, or use **Add note** without a link. You can also [share from your phone](https://truefav.github.io/guide/en/#mobile) or [save a file link](https://truefav.github.io/guide/en/#files).
 - **[Chrome extension](https://truefav.github.io/guide/en/#chrome)** — Right-click a page to save it. In [Social integrations](https://truefav.github.io/guide/en/#social), choose whether to save posts when you like or bookmark them on X.
-- **[Import your collection](https://truefav.github.io/guide/en/#migration)** — In 0.19.8 or later, select folders from browser bookmarks in HTML, tags from Evernote notes in ENEX, or individual Markdown files from Obsidian and other apps. You can also restore directly from a TrueFav offline HTML file.
+- **[Chrome side panel](https://truefav.github.io/guide/en/#side-panel)** — Find saved links without leaving the page. Start with bookmarks, switch to social posts or all links, and save filters such as a personal tag as your default view.
+- **Video thumbnails** — When you save a YouTube or Niconico video page in the extension, TrueFav checks that the thumbnail matches the video and saves its URL without copying the image. Manually attached images take priority. You can remove the thumbnail by editing the card.
+- **[Import your collection](https://truefav.github.io/guide/en/#migration)** — Choose items from browser bookmarks in HTML, Evernote notes in ENEX or existing CSV exports from Raindrop.io and Pocket. Import individual Markdown files from Obsidian or Notion. You can also restore directly from a TrueFav offline HTML file.
 
 [Search](https://truefav.github.io/guide/en/#search) across titles, authors, saved post text, captured article text and your notes. You can add tags at any time.
 
@@ -57,7 +59,7 @@ If you enable write requests, your assistant can propose saving a chat summary a
 
 ## Run from source
 
-The web app and this source tree are at **0.19.8**. The Chrome Web Store release may follow later. Freeing up space in the web app after transfer requires 0.19.4 or later in both apps. See the [changelog](CHANGELOG.md).
+The web app and this source tree are at **0.19.9**. The Chrome Web Store release may follow later. Freeing up space in the web app after transfer requires 0.19.4 or later in both apps. [Check which version is open](https://truefav.github.io/guide/en/#version) · [changelog](CHANGELOG.md).
 
 Use Node.js 22.18 or later. From the project root, run the following commands. Leave the connection settings blank for local saving and search.
 

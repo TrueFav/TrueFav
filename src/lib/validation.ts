@@ -2,7 +2,7 @@ import { UserError } from './user-error';
 import { uiText } from './i18n';
 import { publicationDate } from './publication';
 export { publicationDate } from './publication';
-import type { BookmarkDraft, Favorite, CapturedPost, MediaItem, TextLink } from './types';
+import type { Bookmark, BookmarkDraft, Favorite, CapturedPost, MediaItem, TextLink } from './types';
 import { mediaPost, readSavedSocial, youtubeVideoId } from './social';
 import { youtubeChannelUrl } from './youtube';
 import { normalizePixivWork } from './pixiv';
@@ -10,6 +10,7 @@ import { normalizeInstagram } from './instagram';
 import { normalizeAttachments, validateAvatarImage } from './attachments';
 import { fileLink } from './file-links';
 import { normalizePageImage } from './page-image';
+import { isVideoPage } from './video-thumbnail';
 import { isNoteUrl, noteHost } from './note-url';
 
 const record = (v: unknown): Record<string, unknown> => {
@@ -261,6 +262,12 @@ export function normalizeFileCloudUrl(file: BookmarkDraft['file'], value: unknow
   return url;
 }
 
+// 追加のSNS連携から一般サイトのURLが届くこともある。SNSのカードに残すのは
+// normalizePageImage で動画ごとに照合されたサムネイルと、その解除指定だけ。
+export function canKeepPageImage(page: Pick<Bookmark, 'url' | 'file' | 'social'>) {
+  return !page.file && (!page.social || isVideoPage(page.url));
+}
+
 export function normalizeBookmark(input: unknown): BookmarkDraft {
   const v = record(input),
     url = safeUrl(v.url);
@@ -359,7 +366,7 @@ export function normalizePost(input: unknown): Favorite {
     }
     const page = normalizeBookmark(input);
     const social = readSavedSocial(page.url, v.social);
-    if (social) delete page.pageImage;
+    if (page.pageImage !== undefined && !canKeepPageImage({ url: page.url, social })) delete page.pageImage;
 
     return {
       kind: 'bookmark',

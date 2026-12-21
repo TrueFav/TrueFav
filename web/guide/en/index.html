@@ -220,6 +220,46 @@
               The extension saves to its own library. A page saved by right-click or keyboard shortcut appears
               there. Open the extension’s library in the same Chrome profile to find it.
             </p>
+            <h3 id="version">Which version am I using?</h3>
+            <p>
+              In 0.19.9 or later, look <strong>below the TrueFav logo in the left menu</strong> of your
+              library. The edition and version number also appear below the
+              <strong>Settings &amp; data</strong> heading.
+            </p>
+            <p>
+              “Web” is the web app. “Chrome Store” and “Chrome Dev” identify the store and development
+              versions of the Chrome extension. Other extensions show “Extension”. The sample library shows
+              “Demo”.
+            </p>
+            <p>
+              <strong>The web app and each extension keep separate libraries.</strong> Each browser and
+              profile has its own storage too. Before importing or restoring, check that you have the right
+              library open.
+            </p>
+            <h3 id="side-panel">Find links in the side panel while browsing</h3>
+            <ol class="steps">
+              <li>
+                In TrueFav for Chrome 0.19.9 or later, open
+                <strong>Settings &amp; data → General → Side panel</strong> and select
+                <strong>Open side panel</strong>. The TrueFav toolbar icon opens your regular library by
+                default. You can change this in the same settings to open the panel from the icon.
+              </li>
+              <li>
+                The panel starts with bookmarks only. In General, you can choose social posts only or all
+                links. Filter by My tags or, when social posts are included, by site. Changes made within the
+                panel are temporary. To keep them for next time, select
+                <strong>Use these filters by default</strong>.
+              </li>
+              <li>
+                Search or browse recent saves and pinned tags. Select a link to open it in a new tab. Use the
+                regular library for file cards and notes without a URL.
+              </li>
+            </ol>
+            <p>
+              <strong>Saving the current page</strong> requires temporary access to that site. If you can’t
+              save from the panel, right-click on the page and save it to TrueFav. Panel filters leave your
+              regular library and automatic saves from social sites unchanged.
+            </p>
             <h3>Choose your usual library</h3>
             <p>
               With version 0.19.2 or later on both sides, the official web app can open the store extension’s
@@ -378,6 +418,19 @@
               add tags and notes first. Removing a like on the original site leaves your TrueFav card in
               place.
             </p>
+            <details id="video-thumbnails">
+              <summary>How do I show thumbnails for saved videos?</summary>
+              <p>
+                Save the YouTube or Niconico watch page in the extension. For an older card, turn on
+                integration for the site and revisit the video. When the page provides a matching image, the
+                extension adds it to the card. Sync to show it in the web app too.
+              </p>
+              <p>
+                Pasting a video URL in the web app alone does not retrieve an image. If the image cannot be
+                verified, the card stays text-only. Your own attachments take priority. You can remove a
+                thumbnail by editing the card.
+              </p>
+            </details>
             <details id="pixiv-covers">
               <summary>How can I see the full pixiv image in my library?</summary>
               <p>
@@ -700,6 +753,7 @@
           </section>
           <section id="migration">
             <h2>Import from other apps</h2>
+            <p><a href="#version">Check which version is open</a></p>
             <p>
               In the library you want to use, open <strong>Settings &amp; data → Backups &amp; data</strong>.
               In 0.19.8 or later, you can try a small selection first, such as just your travel bookmarks.
@@ -745,11 +799,37 @@
                 100,000.
               </p>
             </details>
-            <h3>Markdown files from Obsidian and other apps</h3>
+            <h3 id="import-csv">CSV files from Raindrop.io and Pocket</h3>
             <p>
-              Select <strong>Import Markdown</strong> and choose the <code>.md</code> or
-              <code>.markdown</code> files you want from your vault. You can select several at once and narrow
-              the list by file. Extract ZIP archives first.
+              In 0.19.9 or later, select <strong>Choose file to import</strong> and open an exported UTF-8 CSV
+              file. Extract ZIP archives first.
+            </p>
+            <ul>
+              <li>
+                For <strong>Raindrop.io</strong>, choose bookmarks by collection. You can add collection names
+                and tags to My tags. The <code>note</code> and <code>excerpt</code> fields become the card’s
+                note.
+              </li>
+              <li>
+                For <strong>Pocket</strong>, use a CSV export you saved before the service closed. Select
+                items by tag and decide whether to include those tags in My tags.
+              </li>
+            </ul>
+            <p>
+              Both imports keep the URL, title and date saved. Highlights and images are excluded, so keep
+              your original files.
+            </p>
+            <h3 id="import-markdown">Markdown files from Obsidian or Notion</h3>
+            <p>
+              Select <strong>Import Markdown</strong>. For Obsidian, choose <code>.md</code> or
+              <code>.markdown</code> files from your vault. You can choose several at once, then narrow your
+              selection by file.
+            </p>
+            <p>
+              For <strong>Notion</strong>, extract your exported ZIP and select only the
+              <code>.md</code> pages. TrueFav doesn’t import Notion database CSV files. In 0.19.9 or later, it
+              removes the trailing ID from the note title only if the rest of the file name matches the
+              heading on the first line.
             </p>
             <p>
               For example, <code>Kyoto cafés.md</code> becomes a note titled “Kyoto cafés”. The note keeps the

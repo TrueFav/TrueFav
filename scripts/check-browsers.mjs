@@ -14,8 +14,15 @@ const driveFile = 'https://www.googleapis.com/auth/drive.file';
 function checkPermissions(manifest, target) {
   const required = ['storage', 'activeTab', 'scripting', 'contextMenus'];
   if (target !== 'safari') required.push('identity');
+  if (target === 'chrome') required.push('sidePanel');
   assert.equal(manifest.manifest_version, 3);
   assert.deepEqual([...manifest.permissions].sort(), required.sort(), target + ' 必須権限');
+  assert.deepEqual(
+    manifest.side_panel,
+    target === 'chrome' ? { default_path: 'side-panel.html' } : undefined,
+    target + ' サイドパネル',
+  );
+  assert.equal(manifest.action.default_popup, undefined);
 
   // サイトへの追加アクセスは利用者が選んだときだけ。Safari は宣言する欄が異なる。
   const sites = ['http://*/*', 'https://*/*'];
@@ -98,6 +105,19 @@ for (const target of ['chrome', 'chromium', 'firefox', 'safari']) {
   for (const name of ['setup.html', 'setup-en.html', 'setup.css']) {
     assert.equal(files.includes(name), hasGuide, dir + '/' + name);
   }
+  for (const name of ['side-panel.html', 'side-panel.js', 'side-panel.css']) {
+    assert.equal(files.includes(name), target === 'chrome', dir + '/' + name);
+    if (target === 'chrome') assert.ok((await readFile(dir + '/' + name)).length, name);
+  }
+  if (target === 'chrome') {
+    const panel = await read(dir + '/side-panel.html');
+    assert.match(panel, /<script\b[^>]*\bsrc="(?:\.\/)?side-panel\.js"/);
+    assert.match(panel, /<link\b[^>]*\bhref="(?:\.\/)?side-panel\.css"/);
+    assert.doesNotMatch(
+      await read(dir + '/side-panel.js'),
+      /https:\/\/www\.googleapis\.com\/auth\/drive["']/,
+    );
+  }
 
   for (const name of ['LICENSE.txt', 'ASSETS.md']) {
     assert.equal(await read(dir + '/' + name), await read(name), dir + '/' + name);
@@ -122,17 +142,33 @@ for (const target of ['chrome', 'chromium', 'firefox', 'safari']) {
   }
   const clicked = [],
     tabs = [],
+    panels = [],
     commands = [],
     events = { addListener() {}, removeListener() {} };
+  let panelEnabled = false;
   const api = {
     runtime: {
       id: 'test',
       getURL: (name) => target + '-extension://test/' + name,
+      getManifest: () => manifest,
       onInstalled: events,
       onMessage: events,
     },
     permissions: { onRemoved: events },
-    storage: { local: { get: async () => ({}) }, onChanged: events },
+    storage: {
+      local: {
+        get(key, callback) {
+          const settings = { 'truefav:side-panel:action': panelEnabled };
+          if (callback) {
+            assert.equal(key, 'truefav:side-panel:action');
+            callback(settings);
+          } else return Promise.resolve(settings);
+        },
+      },
+      onChanged: events,
+    },
+    // APIが存在する派生ブラウザでも、Chrome版として同梱していない場合は開かない。
+    sidePanel: { open: async ({ windowId }) => panels.push(windowId) },
     action: { onClicked: { addListener: (fn) => clicked.push(fn) } },
     tabs: {
       onUpdated: events,
@@ -162,7 +198,12 @@ for (const target of ['chrome', 'chromium', 'firefox', 'safari']) {
     crypto,
   });
   assert.equal(clicked.length, 1);
-  await clicked[0]();
+  await clicked[0]({ windowId: 3 });
   assert.equal(tabs[0].url, api.runtime.getURL('index.html'));
+  assert.equal(panels.length, 0);
+  panelEnabled = true;
+  await clicked[0]({ windowId: 4 });
+  assert.deepEqual(panels, target === 'chrome' ? [4] : []);
+  assert.equal(tabs.length, target === 'chrome' ? 1 : 2);
   console.log(dir, 'manifest, permissions, CSP, Drive scopes, files and simulated toolbar action OK');
 }

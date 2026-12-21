@@ -313,10 +313,9 @@ async function checkApp(browser, width) {
   await capture(page, 'app', width);
   await empty.getByRole('button', { name: '保存先と同期', exact: true }).click();
   await page.locator('dialog [role=tab][aria-selected=true]').filter({ hasText: '保存先と同期' }).waitFor();
-  assert.equal(
-    await page.locator('dialog .version-label').innerText(),
-    'TrueFav ' + JSON.parse(await readFile('package.json', 'utf8')).version,
-  );
+  const edition = 'Web版 · ' + JSON.parse(await readFile('package.json', 'utf8')).version;
+  assert.equal(await page.locator('.brand-caption').textContent(), edition);
+  assert.equal(await page.locator('.settings-dialog > .dialog-heading p').innerText(), edition);
   // 保存先の説明はプライバシーに限定し、支援は基本設定から別タブで案内する。
   const support = page.locator('.policy-links a[href="./about/#support"]');
   assert.equal(await support.count(), 0);

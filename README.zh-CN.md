@@ -22,7 +22,9 @@
 
 - **[网页版](https://truefav.github.io/guide/zh-CN/#save)**　在“添加网址”里粘贴链接。没有链接的想法可以用“添加笔记”记下来。还可以[从手机分享](https://truefav.github.io/guide/zh-CN/#mobile)或[保存文件链接](https://truefav.github.io/guide/zh-CN/#files)。
 - **[Chrome 扩展](https://truefav.github.io/guide/zh-CN/#chrome)**　右键点击网页即可保存。在[社交网站关联](https://truefav.github.io/guide/zh-CN/#social)中，可选择在 X 上点赞或添加书签时保存帖子。
-- **[从其他应用导入](https://truefav.github.io/guide/zh-CN/#migration)**　从 0.19.8 起，可按文件夹选择浏览器书签 HTML 中的书签，按标签选择 Evernote ENEX 中的笔记，也可逐个导入来自 Obsidian 等应用的 Markdown 文件。还可以直接从 TrueFav 的离线阅读 HTML 文件还原。
+- **[Chrome 侧边栏](https://truefav.github.io/guide/zh-CN/#side-panel)**　浏览当前页面时就能查找已保存的链接。侧边栏最初只显示书签，可切换到社交帖子或全部链接，也可将“我的标签”等筛选条件设为默认值。
+- **视频缩略图**　通过扩展保存 YouTube 或 Niconico 视频播放页时，只有在确认图片与视频匹配后，才会记录图片网址。手动添加的图片优先显示，也可以编辑卡片来移除缩略图。
+- **[从其他应用导入](https://truefav.github.io/guide/zh-CN/#migration)**　可从浏览器书签 HTML、Evernote ENEX 以及之前从 Raindrop.io 或 Pocket 导出的 CSV 中选择条目，也可逐个导入 Obsidian 或 Notion 的 Markdown 文件。还可以直接从 TrueFav 的离线阅读 HTML 文件还原。
 
 你可以在标题、作者、已保存的帖子内容、扩展已获取的文章正文和笔记中[搜索](https://truefav.github.io/guide/zh-CN/#search)。也可以事后加上标签，按标签筛选。
 
@@ -57,7 +59,7 @@
 
 ## 从源码运行
 
-网页版和公开源码的版本均为 **0.19.8**。商店版的发布时间取决于审核进度。迁移后要释放网页版占用的空间，双方版本均须为 0.19.4 或更高。详见[更新日志](CHANGELOG.md)。
+网页版和公开源码的版本均为 **0.19.9**。商店版的发布时间取决于审核进度。迁移后要释放网页版占用的空间，双方版本均须为 0.19.4 或更高。详见[如何查看当前版本](https://truefav.github.io/guide/zh-CN/#version) · [更新日志](CHANGELOG.md)。
 
 请使用 Node.js 22.18 或更高版本，在项目根目录运行以下命令。在本地保存和搜索时，连接设置可以留空。
 

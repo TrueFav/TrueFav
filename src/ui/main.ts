@@ -2,6 +2,7 @@
 // refresh() は端末のデータを読み直し、render() は画面全体、renderGrid() は検索結果と選択欄を更新する。
 
 import { userErrorMessage } from '../lib/user-error';
+import { editionLabel } from './edition';
 import { spaceNotice } from './storage-health';
 import { createPhixivNotice, phixivCoversEnabled, phixivPreference } from './phixiv-covers';
 import { articles } from '../integrations/articles';
@@ -328,7 +329,7 @@ function buildSidebar() {
     'heart',
   );
   brand.append(el('span', 'brand-dot', '.'));
-  sidebar.append(brand, el('p', 'brand-caption', 'YOUR LITTLE COLLECTION'));
+  sidebar.append(brand, el('p', 'brand-caption', editionLabel()));
 
   const libraryLabel = el('div', 'section-label', uiText('ライブラリ', 'Library'));
   sidebar.append(libraryLabel, sideNav, shortcuts.section);

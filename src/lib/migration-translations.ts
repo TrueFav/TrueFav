@@ -15,13 +15,41 @@ export const migrationTranslations: Readonly<Record<string, readonly [string, st
     '按文件夹选择浏览器书签（HTML），或按标签选择 Evernote 笔记（ENEX），并预览要导入的内容。',
     '依資料夾選取瀏覽器書籤（HTML），或依標籤選取 Evernote 筆記（ENEX），並預覽要匯入的內容。',
   ],
+  'Select collections from Raindrop.io or tags from Pocket using a previously exported UTF-8 CSV.': [
+    '이전에 내보낸 UTF-8 CSV 파일을 선택하세요. Raindrop.io는 컬렉션별로, Pocket은 태그별로 선택할 수 있습니다.',
+    '请选择之前导出的 UTF-8 编码的 CSV 文件。Raindrop.io 可按收藏集选择，Pocket 可按标签选择。',
+    '請選擇先前匯出的 UTF-8 編碼 CSV 檔案。Raindrop.io 可依收藏集選取，Pocket 可依標籤選取。',
+  ],
+  'Unrecognized CSV columns. Choose a CSV exported by TrueFav, Raindrop.io or Pocket.': [
+    'CSV의 열을 인식할 수 없습니다. TrueFav, Raindrop.io 또는 Pocket에서 내보낸 CSV 파일을 선택하세요.',
+    '无法识别 CSV 的列。请选择从 TrueFav、Raindrop.io 或 Pocket 导出的 CSV 文件。',
+    '無法辨識 CSV 的欄位。請選擇從 TrueFav、Raindrop.io 或 Pocket 匯出的 CSV 檔案。',
+  ],
+  'For Notion, export as Markdown & CSV, unzip the file and choose .md pages. Database CSVs and attachments are excluded.':
+    [
+      'Notion에서 Markdown 및 CSV 형식으로 내보낸 ZIP 파일의 압축을 풀고 .md 페이지를 선택하세요. 데이터베이스 CSV와 첨부 파일은 제외됩니다.',
+      '在 Notion 中导出为 Markdown 和 CSV 格式。解压 ZIP 文件后，选择 .md 页面。不会导入数据库的 CSV 文件和附件。',
+      '在 Notion 中匯出為 Markdown 和 CSV 格式。解壓縮 ZIP 檔案後，選取 .md 頁面。不會匯入資料庫的 CSV 檔案和附件。',
+    ],
   'Files to import': ['가져올 파일', '要导入的文件', '要匯入的檔案'],
   'Folders to import': ['가져올 폴더', '要导入的文件夹', '要匯入的資料夾'],
+  'Collections to import': ['가져올 컬렉션', '要导入的收藏集', '要匯入的收藏集'],
+  'Article tags to include': ['가져올 글의 태그', '选择文章标签', '選取文章標籤'],
   'Tags to include': ['가져올 메모의 태그', '选择笔记标签', '選取筆記標籤'],
   'Each folder includes only its direct links. Select subfolders separately.': [
     '선택한 폴더 바로 아래의 링크만 가져옵니다. 하위 폴더는 따로 선택하세요.',
     '只导入直接保存在所选文件夹中的链接。请另选需要的子文件夹。',
     '只匯入直接存放在所選資料夾中的連結。請另行選取所需的子資料夾。',
+  ],
+  'Each collection includes only its direct links. Select nested collections separately.': [
+    '선택한 컬렉션 바로 아래의 링크만 가져옵니다. 하위 컬렉션은 따로 선택하세요.',
+    '只导入直接保存在所选收藏集中的链接。请另选需要的子收藏集。',
+    '只匯入直接存放在所選收藏集中的連結。請另行選取所需的子收藏集。',
+  ],
+  'Articles matching any selected tag are included. Importing tags keeps their other tags too.': [
+    '선택한 태그가 하나라도 있는 글을 가져옵니다. 태그를 가져오면 해당 글의 다른 태그도 유지됩니다.',
+    '文章只需匹配任一所选标签。选择导入标签时，这些文章的其他标签也会保留。',
+    '文章只需符合任一所選標籤。選擇匯入標籤時，這些文章的其他標籤也會保留。',
   ],
   'Notes matching any selected tag are included. Importing tags keeps their other tags too.': [
     '선택한 태그가 하나라도 있는 메모를 가져옵니다. 태그를 가져오면 해당 메모의 다른 태그도 유지됩니다.',
@@ -30,6 +58,7 @@ export const migrationTranslations: Readonly<Record<string, readonly [string, st
   ],
   'No tags': ['태그 없음', '无标签', '無標籤'],
   'No folder': ['폴더 없음', '无文件夹', '無資料夾'],
+  'No collection': ['컬렉션 없음', '无收藏集', '無收藏集'],
   'Select all': ['모두 선택', '全选', '全選'],
   'Search by name': ['이름으로 검색', '按名称搜索', '依名稱搜尋'],
   'Previous page': ['이전 페이지', '上一页', '上一頁'],
@@ -71,6 +100,12 @@ export const migrationTranslations: Readonly<Record<string, readonly [string, st
     '從 Evernote 匯入筆記',
   ],
   'Import browser bookmarks': ['브라우저 북마크 가져오기', '导入浏览器书签', '匯入瀏覽器書籤'],
+  'Import bookmarks from Raindrop.io': [
+    'Raindrop.io에서 북마크 가져오기',
+    '从 Raindrop.io 导入书签',
+    '從 Raindrop.io 匯入書籤',
+  ],
+  'Import articles from Pocket': ['Pocket에서 글 가져오기', '从 Pocket 导入文章', '從 Pocket 匯入文章'],
   'New items': ['새 항목', '新增项目', '新增項目'],
   'Existing or deleted': ['기존 또는 삭제된 항목', '已有或已删除', '現有或已刪除'],
   'Duplicates in file': ['파일 내 중복 항목', '文件内重复', '檔案內重複'],
@@ -86,6 +121,16 @@ export const migrationTranslations: Readonly<Record<string, readonly [string, st
     '将排除 {0} 个附件和 {1} 处加密内容。请保留原始文件。',
     '將排除 {0} 個附件和 {1} 處加密內容。請保留原始檔案。',
   ],
+  'Titles and saved dates are kept. Images and highlights are excluded.': [
+    '제목과 저장 날짜를 가져옵니다. 이미지와 하이라이트는 제외됩니다.',
+    '会保留标题和保存日期。不会导入图片和高亮内容。',
+    '會保留標題和儲存日期。不會匯入圖片和畫記的內容。',
+  ],
+  'The note and excerpt fields are combined in the card’s note.': [
+    '메모(note)와 요약(excerpt)을 카드의 메모에 함께 저장합니다.',
+    '笔记（note）和摘要（excerpt）会合并到卡片备注中。',
+    '筆記（note）和摘要（excerpt）會合併到卡片備註中。',
+  ],
   'Only HTTP and HTTPS links are imported. For repeated URLs, the first entry is kept.': [
     'HTTP와 HTTPS 링크만 가져옵니다. 같은 URL이 여러 번 나오면 첫 번째 항목만 유지합니다.',
     '仅导入 HTTP 和 HTTPS 链接。网址重复时，只保留第一项。',
@@ -100,6 +145,16 @@ export const migrationTranslations: Readonly<Record<string, readonly [string, st
     '메모의 태그를 내 태그로 가져오기',
     '将笔记标签导入“我的标签”',
     '將筆記標籤匯入「我的標籤」',
+  ],
+  'Import article tags as my tags': [
+    '글의 태그를 내 태그로 가져오기',
+    '将文章标签导入“我的标签”',
+    '將文章標籤匯入「我的標籤」',
+  ],
+  'Import collection names and tags as my tags': [
+    '컬렉션 이름과 태그를 내 태그로 가져오기',
+    '将收藏集名称和标签导入“我的标签”',
+    '將收藏集名稱和標籤匯入「我的標籤」',
   ],
   'Import folder names and tags as my tags': [
     '폴더 이름과 태그를 내 태그로 가져오기',

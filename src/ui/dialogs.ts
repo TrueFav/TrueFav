@@ -147,6 +147,7 @@ export function dialog(
 
 // 設定画面を閉じたら、バックグラウンド処理から旧画面への参照を外す。
 export const panelUpdates: {
+  stopPanelPreferences?: () => void;
   protection?: () => void;
   sync?: () => void;
   backups?: (state: BackupState) => void;
@@ -156,6 +157,8 @@ export const panelUpdates: {
 } = {};
 
 export function clearPanelUpdates() {
+  panelUpdates.stopPanelPreferences?.();
+  panelUpdates.stopPanelPreferences = undefined;
   panelUpdates.protection = undefined;
   panelUpdates.sync = undefined;
   panelUpdates.backups = undefined;

@@ -148,7 +148,8 @@ def build_files(folder):
         if any((folder / name).exists() for name in discovery):
             files.update(discovery)
     if folder == DIST:
-        files.update({'setup.html', 'setup-en.html', 'setup.css'})
+        files.update({'setup.html', 'setup-en.html', 'setup.css',
+                      'side-panel.html', 'side-panel.js', 'side-panel.css'})
 
     for name in files:
         path = folder / name
@@ -183,6 +184,13 @@ def source_files():
         selected.add(name)
 
     required = {
+        'public/side-panel.html', 'src/ui/side-panel.ts', 'src/ui/side-panel-settings.ts',
+        'src/ui/side-panel-filters.ts', 'src/lib/side-panel.ts', 'src/lib/side-panel-translations.ts',
+        'src/ui/styles/side-panel.css', 'tests/side-panel.test.ts', 'scripts/browser-side-panel-check.mjs',
+        'src/lib/edition.ts', 'src/ui/edition.ts', 'tests/edition.test.ts',
+        'src/lib/migration-csv.ts', 'tests/migration-csv.test.ts',
+        'src/lib/video-thumbnail.ts', 'tests/video-thumbnail.test.ts', 'scripts/browser-video-thumbnail-check.mjs',
+        'src/lib/extension-launcher.ts', 'tests/extension-launcher.test.ts',
         'scripts/browser-about-check.mjs', 'scripts/browser-guide-check.mjs', 'scripts/web-metadata.mjs',
         'scripts/browser-attachment-check.mjs', 'scripts/browser-dialog-check.mjs',
         'scripts/browser-page-image-check.mjs', 'src/lib/page-image.ts', 'src/ui/page-image-choice.ts',

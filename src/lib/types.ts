@@ -64,7 +64,7 @@ export interface LocalFileInfo {
 export interface Bookmark extends SavedItem {
   kind: 'bookmark';
   title: string;
-  /** 通常のWebページの共有画像URL。空文字は利用者が画像を外したことを表す。 */
+  /** ページの共有画像または動画に対応するサムネイルのURL。空文字は利用者による解除。 */
   pageImage?: string;
   file?: LocalFileInfo;
   /** 端末ファイルに手動で関連付けたクラウドのリンク。MCPには共有しない。 */

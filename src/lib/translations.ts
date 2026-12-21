@@ -6,6 +6,7 @@ import { protectionTranslations } from './protection-translations';
 import { phixivTranslations } from './phixiv-translations';
 import { batchTagTranslations } from './batch-tag-translations';
 import { releaseTranslations } from './release-translations';
+import { sidePanelTranslations } from './side-panel-translations';
 import { socialStartTranslations } from './social-start-translations';
 import { socialDiagnosticsTranslations } from './social-diagnostics-translations';
 import { storageSizeTranslations } from './storage-size-translations';
@@ -19,6 +20,11 @@ export const translations: Readonly<Record<string, readonly [string, string, str
   ...migrationTranslations,
   ...offlineViewerTranslations,
   ...protectionTranslations,
+  ...sidePanelTranslations,
+  Web: ['웹 버전', '网页版', '網頁版'],
+  'Chrome Store': ['Chrome 스토어 버전', 'Chrome 商店版', 'Chrome 商店版'],
+  'Chrome Dev': ['Chrome 개발 버전', 'Chrome 开发版', 'Chrome 開發版'],
+  Extension: ['확장 프로그램', '扩展版', '擴充功能版'],
   'Show saved items by {0}': [
     '{0}의 저장된 게시물 보기',
     '查看已保存的“{0}”的作品',

@@ -1,5 +1,6 @@
 import { UserError } from '../lib/user-error';
 import { pageImageEditor } from './page-image-editor';
+import { isVideoPage } from '../lib/video-thumbnail';
 import { articles } from '../integrations/articles';
 import { webext } from '../lib/extension';
 import { uiText } from '../lib/i18n';
@@ -401,8 +402,13 @@ function showEditor(
   const memoDraft = trackMemo(memo, save, item?.memo);
   const attachments = attachmentEditor(modal.box, item?.attachments, save);
   memo.parentElement!.after(attachments.panel);
+  const savedVideoImage = current?.pageImage && isVideoPage(current.url);
   const image =
-    !isDemo && !tweet && !file && !socialPost && !media && !pixivWork && (web || current?.pageImage)
+    !isDemo &&
+    !tweet &&
+    !file &&
+    !pixivWork &&
+    (savedVideoImage || (!socialPost && !media && (web || current?.pageImage)))
       ? pageImageEditor(url, current, modal.box, attachments, web, !!shared)
       : undefined;
 

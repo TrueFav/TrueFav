@@ -1,4 +1,5 @@
 import { version } from '../../package.json';
+import { editionLabel } from './edition';
 import { articles } from '../integrations/articles';
 import { automations } from '../integrations/automation';
 import { uiText } from '../lib/i18n';
@@ -18,6 +19,7 @@ import { socialSettings, switchRow, webSharing } from './social-panel';
 import { createStoragePanel } from './storage-panel';
 import { handoffButton, releaseButton } from './web-handoff';
 import { launcherSettings } from './library-launcher';
+import { sidePanelPreferences } from './side-panel-settings';
 import { releaseHistory } from './release-notice';
 import type { CloudProvider } from '../lib/cloud-auth';
 import { backupControls } from './transfer-panel';
@@ -27,10 +29,7 @@ export type SettingsTab = 'general' | 'social' | 'storage' | 'ai' | 'data';
 
 export function showSettings(view: LibraryView, tab: SettingsTab, suggested?: CloudProvider) {
   const { refresh, render, renderGrid } = view;
-  const modal = dialog(
-    uiText('TrueFavの設定', 'TrueFav settings'),
-    uiText('保存のしかたを、あなたに合わせて。', 'Choose how to save and organize your favorites.'),
-  );
+  const modal = dialog(uiText('TrueFavの設定', 'TrueFav settings'), editionLabel());
   modal.box.classList.add('settings-dialog');
 
   const showStorage = createStoragePanel(modal.box, () => renderTab('storage'), suggested);
@@ -145,6 +144,7 @@ export function showSettings(view: LibraryView, tab: SettingsTab, suggested?: Cl
   function showGeneral() {
     panel.append(languageSelector());
     launcherSettings(panel);
+    if (!isDemo && !web) sidePanelPreferences(panel, library.posts);
     if (!isDemo)
       panel.append(
         storageHealth(
@@ -420,7 +420,6 @@ export function showSettings(view: LibraryView, tab: SettingsTab, suggested?: Cl
   modal.body.append(tabs, panel);
   if (report) modal.body.append(report.section);
   modal.footer.append(
-    el('span', 'version-label', 'TrueFav ' + version),
     ...(report ? [report.trigger] : []),
     button(uiText('閉じる', 'Close'), 'button secondary', modal.close),
   );

@@ -68,6 +68,15 @@ await build({
   outfile: 'dist/review.js',
 });
 
+// Chrome専用の画面。Web版と共用のassetsに入れず、CSSも同じ名前で出力する。
+await build({
+  entryPoints: ['src/ui/side-panel.ts'],
+  bundle: true,
+  format: 'iife',
+  target: 'chrome116',
+  outfile: 'dist/side-panel.js',
+});
+
 // remoteStorage が内部に含む webfinger.js と npm が別に入れた版は異なる場合がある。
 // 利用条件の表示には、実際に同梱される版を使う。
 const remoteDir = 'node_modules/remotestoragejs/release';

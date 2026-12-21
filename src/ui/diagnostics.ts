@@ -5,6 +5,7 @@ import { diagnosticReport, usesSync } from '../lib/storage-health';
 import { button, el, icon } from './elements';
 import { library, web } from './library-state';
 import { browserUsage, checkStatus } from './storage-health';
+import { edition } from './edition';
 
 // 入力中の設定を破棄せず、各タブの下に診断内容を表示する。再表示時だけ再取得する。
 export function issuePreview(version: string, supported: boolean) {
@@ -101,6 +102,7 @@ export function issuePreview(version: string, supported: boolean) {
     report = diagnosticReport({
       version,
       web,
+      edition,
       userAgent: navigator.userAgent,
       sync,
       pending,

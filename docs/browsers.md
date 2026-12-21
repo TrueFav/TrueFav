@@ -1,4 +1,4 @@
-# TrueFav 0.19.8 の導入とリンク確認
+# TrueFav 0.19.9 の導入とリンク確認
 
 PCのChromeでは、[Chrome ウェブストアからTrueFavを追加](https://chromewebstore.google.com/detail/truefav/fccbmenenimjnpoimmbdpjmdbelmikeo?hl=ja&utm_source=truefav_docs&utm_medium=referral&utm_campaign=chrome_extension)できます。ストア版は自動更新されます。Web版や手動で読み込んだ拡張とは保存場所が異なります。[インストールと引き継ぎの手順](https://truefav.github.io/guide/#chrome)を確認し、引き継ぎが済むまで元のデータを残してください。
 
@@ -19,7 +19,7 @@ PCのChromeでは、[Chrome ウェブストアからTrueFavを追加](https://ch
 | Safari | web-dist | [公式Web版](https://truefav.github.io/)を利用。スマホでの共有や独自の配信については [Web 版の手順](phase-2.md) を参照。Safari 実機は未検証 |
 | Safari 拡張の開発用 | safari-source | Apple の [Safari Web Extension Packager](https://developer.apple.com/documentation/safariservices/packaging-a-web-extension-for-safari) に渡す変換用ファイル。アプリ化・署名・動作確認は未実施 |
 
-- 拡張のアイコンを押すと管理画面が開きます。導入や更新の後は、保存先のサイトを開き直してください。SNS との連携や再訪時の本文更新には、各ブラウザで対象サイトへのアクセス許可が必要です。
+- 初期設定では、拡張のアイコンを押すと管理画面が開きます。Chrome版では「基本設定」で[サイドパネル](guide.md#サイドパネルで保存したリンクを探す)に変更できます。導入や更新の後は、保存先のサイトを開き直してください。SNS との連携や再訪時の本文更新には、各ブラウザで対象サイトへのアクセス許可が必要です。
 - [保存先と同期](storage.md#保存先と同期)で「接続できます」と表示される保存先を選びます。利用者によるアプリ登録は不要です。Google Drive に接続できる拡張版は Chrome 用です。他のブラウザの拡張では、実際のアカウントでの接続は未確認です。
 - 公式Web版でもGoogle DriveとDropboxで同期できます。端末での保存・検索、クラウド上のファイルのリンク登録、JSONLの書き出しにはクラウド接続は不要です。
 - Web 版は静的ファイルを配信して使います。SNS 操作の検知と開いている記事の本文取得は拡張用です。ブラウザ間でデータ、拡張の権限、バックアップ、リンク確認の設定は共有されません。

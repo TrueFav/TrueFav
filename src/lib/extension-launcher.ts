@@ -1,6 +1,25 @@
 import { detectLibrary, manageUrl, officialSite, openLibrary, storeId } from './launcher-protocol';
 
-// 拡張の一覧を開く入口はツールバーと公式Web版で共通。Web版からURLやカードは受け取らない。
+const panelAction = 'truefav:side-panel:action';
+const panelPath = 'side-panel.html';
+
+// 開く操作にはユーザーのクリックが必要。SW休止直後もChromeのコールバックを1回だけ
+// 経由して設定を読み、Promiseの完了待ちや別のAPI呼び出しを挟まずにopenを呼ぶ。
+function trySidePanel(api: typeof chrome, windowId: number) {
+  return new Promise<boolean>((resolve) => {
+    api.storage.local.get(panelAction, async (settings) => {
+      if (api.runtime.lastError || settings?.[panelAction] !== true) return resolve(false);
+      try {
+        await api.sidePanel.open({ windowId });
+        resolve(true);
+      } catch {
+        resolve(false);
+      }
+    });
+  }).catch(() => false);
+}
+
+// ツールバー、サイドパネル、公式Web版から同じ一覧を再利用する。URLやカードは受け取らない。
 export function registerLibraryLauncher(api: typeof chrome) {
   const { runtime, tabs, windows } = api;
   const hasContexts = typeof runtime.getContexts === 'function';
@@ -72,7 +91,37 @@ export function registerLibraryLauncher(api: typeof chrome) {
     (opening ??= showLibrary(source?.incognito ? undefined : source?.windowId).finally(() => {
       opening = undefined;
     }));
-  api.action.onClicked.addListener(launch);
+  function replyToLaunch(source: chrome.tabs.Tab | undefined, reply: (ok: boolean) => void) {
+    launch(source).then(
+      () => reply(true),
+      () => reply(false),
+    );
+    return true;
+  }
+
+  if (
+    typeof api.sidePanel?.open === 'function' &&
+    runtime.getManifest().side_panel?.default_path === panelPath
+  ) {
+    // Chromeの自動開閉ではactiveTabが付与されないため、通常のアイコンクリックを受ける。
+    const native = typeof chrome !== 'undefined' && chrome.runtime?.id === runtime.id ? chrome : api;
+    api.action.onClicked.addListener(async (tab) => {
+      if (!tab?.incognito && tab?.windowId >= 0 && (await trySidePanel(native, tab.windowId))) return;
+      return launch(tab);
+    });
+    runtime.onMessage.addListener((message, sender, reply) => {
+      if (
+        message !== 'truefav:side-panel:open-library' ||
+        sender.id !== runtime.id ||
+        sender.url !== runtime.getURL(panelPath) ||
+        // Chromeのパネルには送信元タブがなく、frameIdも付かない場合がある。
+        (sender.frameId !== 0 && (sender.tab || sender.frameId !== undefined)) ||
+        sender.tab?.incognito
+      )
+        return false;
+      return replyToLaunch(sender.tab, reply);
+    });
+  } else api.action.onClicked.addListener(launch);
 
   if (runtime.id !== storeId) return;
   runtime.onMessageExternal.addListener((message, sender, reply) => {
@@ -95,10 +144,6 @@ export function registerLibraryLauncher(api: typeof chrome) {
       return false;
     }
     if (message !== openLibrary) return false;
-    launch(sender.tab).then(
-      () => reply(true),
-      () => reply(false),
-    );
-    return true;
+    return replyToLaunch(sender.tab, reply);
   });
 }

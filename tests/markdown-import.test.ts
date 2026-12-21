@@ -5,6 +5,61 @@ import { UserError } from '../src/lib/user-error';
 
 const note = (name: string, body = '本文') => new File([body], name, { lastModified: 0 });
 
+const pageId = 'a1b2c3d4e5f64789abcdef1234567890';
+
+test('Notionのページ名と見出しが一致したときだけ表示用のタイトルからIDを外す', async () => {
+  const title = '喫茶店 2026.冬';
+  const originalTitle = title + ' ' + pageId;
+  const fileName = originalTitle + '.md';
+  const body = [
+    '# ' + title,
+    '',
+    '最終更新: 2026年12月21日',
+    '[旅の記録](旅の記録%20' + pageId + '.md)',
+    '<aside>![写真](画像.jpg)</aside>',
+    '',
+  ].join('\n');
+  const updated = '2026-12-21T01:23:45.000Z';
+  const file = new File(['\uFEFF' + body.replaceAll('\n', '\r\n')], fileName, {
+    lastModified: Date.parse(updated),
+  });
+  const second = title + ' ' + 'C'.repeat(32);
+  assert.deepEqual(await parseMarkdownFiles([file, note(second + '.MD', body), note('一覧.csv')]), {
+    notes: [
+      { title, originalTitle, fileName, body, updated },
+      { title, originalTitle: second, fileName: second + '.MD', body },
+    ],
+    skipped: 1,
+    oversized: 0,
+  });
+});
+
+test('通常のMarkdownやNotionと識別できないファイルのタイトル、見出し、本文はそのまま', async () => {
+  const stem = '記録 ' + pageId;
+  const files = [
+    note(stem + '.md', '# 別のページ'),
+    note(stem + '.md', '# ' + stem),
+    note(stem + '.md', '## 記録'),
+    note(stem + '.md', '本文\n# 記録'),
+    note(stem + '.markdown', '# 記録'),
+    note('記録' + pageId + '.md', '# 記録'),
+    note('記録 ' + pageId.slice(1) + '.md', '# 記録'),
+    note(stem + '0.md', '# 記録'),
+    note('記録 x' + pageId.slice(1) + '.md', '# 記録'),
+    note(pageId + '.md', '# 記録'),
+    note('.. ' + pageId + '.md', '# ..'),
+  ];
+  const result = await parseMarkdownFiles(files);
+  assert.equal(result.notes.length, files.length);
+  for (const [index, file] of files.entries()) {
+    assert.deepEqual(result.notes[index], {
+      title: file.name.slice(0, file.name.lastIndexOf('.')),
+      fileName: file.name,
+      body: await file.text(),
+    });
+  }
+});
+
 test('MarkdownのBOMと改行だけを整え、タグや内部リンク、HTMLを原文のまま残す', async () => {
   const body = [
     '---',
