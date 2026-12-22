@@ -8,6 +8,7 @@ import {
   type LookupFailure,
   forgetPhixivCovers,
   lookupOnDisplay,
+  phixivAccess,
   phixivSite,
   releasePhixivCovers,
 } from './lookup';
@@ -15,6 +16,15 @@ import { el } from '../../ui/elements';
 
 // 画像を開くブラウザで決める。同期・バックアップ・AIの共有範囲とは独立。
 const phixivPreference = 'truefav-phixiv-covers';
+let failedImages = new Set<string>();
+let requesting = false;
+let retryVisible: (() => Promise<void>) | undefined;
+
+function clearCovers() {
+  // 前の画像のタイマーが再試行後の失敗記録に触れないようにする。
+  failedImages = new Set();
+  forgetPhixivCovers();
+}
 
 export function phixivCoversEnabled(): boolean {
   try {
@@ -25,25 +35,64 @@ export function phixivCoversEnabled(): boolean {
   }
 }
 
-async function setCovers(enabled: boolean, renderGrid: () => void, toast: (message: string) => void) {
+async function setCovers(
+  enabled: boolean,
+  renderGrid: () => void,
+  toast: (message: string) => void,
+  retry = false,
+) {
+  if (requesting || (retry && !phixivCoversEnabled())) return;
   if (enabled && canLookUpCovers()) {
     // ユーザー操作時にこのホストだけを要求し、拒否時は外部表示も有効にしない。
-    const granted = await webext()
-      .permissions.request(phixivSite)
-      .catch(() => false);
-    if (!granted) {
-      toast(uiText('phixivへのアクセスが許可されませんでした。', 'Access to phixiv was not granted.'));
+    requesting = true;
+    try {
+      if (!(await webext().permissions.request(phixivSite))) {
+        toast(uiText('phixivへのアクセスが許可されませんでした。', 'Access to phixiv was not granted.'));
+        return;
+      }
+    } catch {
+      toast(unchecked());
+      return;
+    } finally {
+      requesting = false;
+    }
+  }
+  if (retry) {
+    // 許可ダイアログの表示中に別タブでオフにされた設定を戻さない。
+    if (!phixivCoversEnabled()) return;
+  } else {
+    try {
+      localStorage.setItem(phixivPreference, enabled ? 'on' : 'off');
+    } catch {
+      toast(uiText('このブラウザでは設定を保存できません。', 'This browser can’t save this preference.'));
       return;
     }
   }
-  try {
-    localStorage.setItem(phixivPreference, enabled ? 'on' : 'off');
-  } catch {
-    toast(uiText('このブラウザでは設定を保存できません。', 'This browser can’t save this preference.'));
-    return;
-  }
-  if (!enabled) forgetPhixivCovers();
+  clearCovers();
   renderGrid();
+}
+
+const unchecked = () =>
+  uiText('phixivへのアクセス許可を確認できませんでした。', 'Couldn’t check access to phixiv.');
+const denied = () =>
+  uiText(
+    '表紙の表示はオンですが、phixivへのアクセス許可がありません。',
+    'Covers are on, but access to phixiv is missing.',
+  );
+const retryLabel = () => uiText('許可を確認して再試行', 'Check access and retry');
+
+function retryButton() {
+  const retry = el('button', 'button secondary small phixiv-retry', retryLabel());
+  retry.type = 'button';
+  retry.onclick = async () => {
+    retry.disabled = true;
+    try {
+      await retryVisible?.();
+    } finally {
+      retry.disabled = false;
+    }
+  };
+  return retry;
 }
 
 const label = () => uiText('pixivの表紙をphixivで表示', 'Show pixiv covers via phixiv');
@@ -77,26 +126,27 @@ export function phixivCoverHelp(
       'span',
       '',
       failure === 'permission'
-        ? uiText(
-            'phixivへのアクセス許可がありません。詳細設定で表紙の表示をオフにし、再度オンにして許可してください。',
-            'Access to phixiv is missing. In Advanced, turn phixiv covers off and on again to grant access.',
-          )
-        : failure === 'timeout'
-          ? uiText(
-              'phixivの応答がタイムアウトしました。時間をおいて一覧を再読み込みしてください。',
-              'phixiv timed out. Reload the library later.',
-            )
-          : missing
+        ? denied()
+        : failure === 'unchecked'
+          ? unchecked()
+          : failure === 'timeout'
             ? uiText(
-                '1枚目の画像情報がないため、プレビューが切れる場合があります。',
-                'The first image path is missing. The preview may be cropped.',
+                'phixivの応答がタイムアウトしました。時間をおいて一覧を再読み込みしてください。',
+                'phixiv timed out. Reload the library later.',
               )
-            : uiText(
-                'phixivから1枚目を読み込めませんでした。プレビューが切れる場合があります。',
-                'Couldn’t load the first image from phixiv. The preview may be cropped.',
-              ),
+            : missing
+              ? uiText(
+                  '1枚目の画像情報がないため、プレビューが切れる場合があります。',
+                  'The first image path is missing. The preview may be cropped.',
+                )
+              : uiText(
+                  'phixivから1枚目を読み込めませんでした。プレビューが切れる場合があります。',
+                  'Couldn’t load the first image from phixiv. The preview may be cropped.',
+                ),
     ),
   );
+  // 再描画される一覧にだけ再試行を出す。関連カードのプレビューは読み取り専用。
+  if (choose && retryVisible) note.append(retryButton());
   if (phixivUrl) {
     const open = el('a', '', uiText('phixivで開く', 'Open on phixiv'));
     open.href = phixivUrl;
@@ -134,22 +184,82 @@ export function phixivCoverSetting(renderGrid: () => void, toast: (message: stri
     await setCovers(input.checked, renderGrid, toast);
     input.checked = phixivCoversEnabled();
     input.disabled = false;
+    input.dispatchEvent(new Event('phixiv-status'));
   };
   row.append(wording, input);
-  return row;
+  if (!canLookUpCovers()) return row;
+
+  const group = el('div');
+  const tools = el('div', 'phixiv-tools');
+  const status = el('span');
+  status.setAttribute('role', 'status');
+  tools.append(status, retryButton());
+  group.append(row, tools);
+  let version = 0;
+  async function updateStatus() {
+    if (!canLookUpCovers()) return;
+    const check = ++version;
+    tools.hidden = !phixivCoversEnabled();
+    if (tools.hidden) return;
+    const access = await phixivAccess();
+    if (version !== check) return;
+    status.textContent =
+      access === 'permission'
+        ? denied()
+        : access === 'unchecked'
+          ? unchecked()
+          : document.querySelector('.post-grid .phixiv-cover-help')
+            ? uiText(
+                'アクセスは許可されていますが、読み込めなかった表紙があります。',
+                'Access is granted, but some covers failed to load.',
+              )
+            : uiText('phixivへのアクセスは許可されています。', 'Access to phixiv is granted.');
+  }
+  input.addEventListener('phixiv-status', updateStatus);
+  void updateStatus();
+  return group;
+}
+
+function updateSetting() {
+  const input = document.querySelector<HTMLInputElement>('#phixiv-covers');
+  if (input) {
+    input.checked = phixivCoversEnabled();
+    input.dispatchEvent(new Event('phixiv-status'));
+  }
 }
 
 export const covers: ArtworkCovers = {
   setting: phixivCoverSetting,
-  watch(grid, renderGrid) {
+  watch(grid, renderGrid, toast) {
+    function refresh() {
+      clearCovers();
+      if (grid.isConnected) renderGrid();
+      updateSetting();
+    }
+    if (canLookUpCovers()) {
+      retryVisible = async () => {
+        await setCovers(true, renderGrid, toast, true);
+        updateSetting();
+      };
+      const permissions = webext().permissions;
+      const changed = (change: chrome.permissions.Permissions) => {
+        if (requesting || !phixivCoversEnabled()) return;
+        if (
+          change.origins?.some(
+            (origin) =>
+              /^(https|\*):\/\/(www|\*)\.phixiv\.net\/\*$/.test(origin) ||
+              origin === '<all_urls>' ||
+              /^(https|\*):\/\/\*\/\*$/.test(origin),
+          )
+        )
+          refresh();
+      };
+      permissions?.onRemoved?.addListener(changed);
+      permissions?.onAdded?.addListener(changed);
+    }
     window.addEventListener('storage', (event) => {
       if (event.key !== phixivPreference && event.key !== null) return;
-      const enabled = phixivCoversEnabled();
-      if (!enabled) forgetPhixivCovers();
-      if (!grid.isConnected) return;
-      renderGrid();
-      const input = document.querySelector<HTMLInputElement>('#phixiv-covers');
-      if (input) input.checked = enabled;
+      refresh();
     });
   },
   preview(id, url, previewUrl, source, choose) {
@@ -171,6 +281,7 @@ export const covers: ArtworkCovers = {
       );
     }
     return {
+      failedImages,
       resolve(frame, show) {
         // パスが既知でも画面外の画像にはまだURLを渡さず、表示直前に同意を再確認する。
         lookup(frame, show, first);
@@ -184,8 +295,10 @@ export const covers: ArtworkCovers = {
           : undefined,
       fallback(src) {
         if (!phixivCoversEnabled()) return;
-        if (!src || src.startsWith('https://embed.pixiv.net/') || src.startsWith('https://i.pximg.net/c/'))
+        if (!src || src.startsWith('https://embed.pixiv.net/') || src.startsWith('https://i.pximg.net/c/')) {
+          if (extension && document.getElementById('phixiv-covers')) queueMicrotask(updateSetting);
           return phixivCoverHelp(url, missing && !extension, choose, failure);
+        }
       },
     };
   },

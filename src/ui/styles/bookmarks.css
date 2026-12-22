@@ -225,6 +225,21 @@
   margin-inline: auto;
   object-fit: contain;
 }
+.phixiv-tools:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-block: 12px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: #695743;
+}
+.phixiv-retry {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .phixiv-cover-help {
   display: flex;
   flex-wrap: wrap;

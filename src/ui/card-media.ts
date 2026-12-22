@@ -468,6 +468,8 @@ export function createCardMedia(
 
     let hasHelp = false;
     let fullCover: string | undefined;
+    const failuresFor = (src: string) =>
+      src === fullCover && extra?.failedImages ? extra.failedImages : failedPreviews;
     let recovered = false;
     function showCover(image?: string) {
       fullCover = image;
@@ -485,7 +487,7 @@ export function createCardMedia(
       if (!frame.isConnected) return;
       // 各候補はこのカードで一度だけ試す。通信に時間がかかっても前の候補には戻らない。
       let src = urls.shift();
-      while (src && failedPreviews.has(src)) {
+      while (src && failuresFor(src).has(src)) {
         if (tryRecovery(src)) return;
         src = urls.shift();
       }
@@ -503,8 +505,10 @@ export function createCardMedia(
       }
 
       img.onerror = () => {
-        failedPreviews.add(src);
-        setTimeout(() => failedPreviews.delete(src), 15_000);
+        if (!frame.isConnected) return;
+        const failed = failuresFor(src);
+        failed.add(src);
+        setTimeout(() => failed.delete(src), 15_000);
         if (!tryRecovery(src)) showNext();
       };
       img.classList.toggle('artwork-full', src === fullCover);

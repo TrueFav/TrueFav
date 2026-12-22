@@ -264,6 +264,7 @@ async function check(width) {
     assert.equal(await toggle.count(), 0);
     await page.locator('#settings-tab-advanced').click();
     assert.equal(await page.locator('.side-panel-preferences').count(), 0, 'Web版では拡張専用の設定を隠す');
+    assert.equal(await page.locator('.phixiv-retry').count(), 0);
     assert.equal(await toggle.isChecked(), false);
     assert.equal(calls.includes(proxyImage), false);
     await toggle.check();
@@ -352,13 +353,27 @@ async function checkLegacyCard(context, origin) {
     const allowed = (p) => p.origins?.length === 1 && p.origins[0] === origin;
     const requests = JSON.parse(sessionStorage.getItem('test-permissions') ?? '[]');
     window.testRequests = requests;
+    const listen = api.permissions.onRemoved.addListener.bind(api.permissions.onRemoved);
+    const removed = [];
+    api.permissions.onRemoved.addListener = (callback) => {
+      removed.push(callback);
+      listen(callback);
+    };
+    window.testRevoke = () => {
+      requests.length = 0;
+      sessionStorage.removeItem('test-permissions');
+      for (const callback of removed) callback({ origins: [origin] });
+    };
     api.permissions.request = async (p) => {
       if (window.testDeny) return false;
       requests.push(p);
       sessionStorage.setItem('test-permissions', JSON.stringify(requests));
       return allowed(p);
     };
-    api.permissions.contains = async (p) => allowed(p) && requests.some(allowed);
+    api.permissions.contains = async (p) => {
+      if (allowed(p) && window.testUnavailable) throw new Error('Permission check unavailable');
+      return allowed(p) && requests.some(allowed);
+    };
   }, origin);
   const card = page.locator('.post-grid .bookmark-card');
   const notice = page.locator('.phixiv-consent');
@@ -455,21 +470,55 @@ async function checkLegacyCard(context, origin) {
     await checkCover(card, original);
     assert.deepEqual(calls, [stale, lookup]);
     assert.match(await card.locator('.phixiv-cover-help').innerText(), /読み込めませんでした/);
+    await page.locator('.settings-button').click();
+    await page.locator('#settings-tab-advanced').click();
+    await page
+      .locator('.phixiv-tools')
+      .getByText(/読み込めなかった表紙/)
+      .waitFor();
+    await page.keyboard.press('Escape');
+
+    // 失敗直後でも、再試行した場合だけ画像の失敗記録と照会結果を両方破棄。
+    latest = proxyImage;
+    await card.locator('.phixiv-retry').click();
+    await checkCover(card, proxyImage);
+    assert.deepEqual(calls, [stale, lookup, stale, lookup, proxyImage]);
+    assert.deepEqual(await storedCard(page), outdated);
 
     // ブラウザ側での後からの権限解除は通信エラーと区別する。
-    await storedCard(page, legacy);
     calls.length = 0;
-    await page.evaluate(() => sessionStorage.removeItem('test-permissions'));
+    await page.evaluate(() => window.testRevoke());
+    await checkCover(card, original);
+    assert.deepEqual(calls, [], '権限なしでは保存済みのパスでもphixivに接続しない');
+    assert.match(await card.locator('.phixiv-cover-help').innerText(), /アクセス許可/);
+    await storedCard(page, legacy);
     await page.reload();
     await checkCover(card, original);
     assert.deepEqual(calls, []);
     assert.match(await card.locator('.phixiv-cover-help').innerText(), /アクセス許可/);
-    latest = proxyImage;
-    await page.evaluate(
-      (origin) => sessionStorage.setItem('test-permissions', JSON.stringify([{ origins: [origin] }])),
-      origin,
-    );
-    await page.reload();
+    await page.locator('.settings-button').click();
+    await page.locator('#settings-tab-advanced').click();
+    const tools = page.locator('.phixiv-tools');
+    assert.equal(await toggle.isChecked(), true);
+    await tools.getByText(/アクセス許可がありません/).waitFor();
+    assert.deepEqual(await requests(), []);
+    await page.evaluate(() => (window.testDeny = true));
+    await tools.locator('.phixiv-retry').click();
+    await page.getByText('phixivへのアクセスが許可されませんでした。', { exact: true }).waitFor();
+    assert.equal(await value(), 'on');
+    assert.deepEqual(calls, []);
+    await page.evaluate(() => {
+      window.testDeny = false;
+      window.testUnavailable = true;
+    });
+    await tools.locator('.phixiv-retry').click();
+    await tools.getByText(/確認できませんでした/).waitFor();
+    await card.getByText(/確認できませんでした/).waitFor();
+    assert.deepEqual(calls, []);
+    await page.evaluate(() => (window.testUnavailable = false));
+    await tools.locator('.phixiv-retry').click();
+    await tools.getByText(/アクセスは許可されています/).waitFor();
+    await page.keyboard.press('Escape');
     await checkCover(card, proxyImage);
     assert.deepEqual(calls, [lookup, proxyImage]);
 
@@ -490,7 +539,7 @@ async function checkLegacyCard(context, origin) {
     await checkCover(card, original);
     assert.equal(await value(), 'off');
     assert.equal(await notice.isVisible(), false);
-    assert.deepEqual(await requests(), [{ origins: [origin] }]);
+    assert.deepEqual(await requests(), [{ origins: [origin] }, { origins: [origin] }]);
     assert.deepEqual(calls, [lookup, proxyImage]);
     assert.deepEqual(await storedCard(page), legacy);
     assert.deepEqual(errors, []);

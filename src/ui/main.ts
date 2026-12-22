@@ -118,7 +118,7 @@ const tagsNav = el('nav', 'tags-nav');
 tagsNav.setAttribute('aria-label', uiText('マイタグ', 'My tags'));
 
 const grid = el('div', 'post-grid');
-if (!isDemo) artworkCovers?.watch(grid, renderGrid);
+if (!isDemo) artworkCovers?.watch(grid, renderGrid, toast);
 const emptyArea = el('div', 'empty-area');
 const loadMoreArea = el('div', 'load-more-area');
 const resultLabel = el('p', 'result-label');

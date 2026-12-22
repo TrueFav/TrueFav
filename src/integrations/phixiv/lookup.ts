@@ -4,6 +4,14 @@ import { phixivStatusImage, phixivStatusUrl } from './status';
 export const phixivSite = { origins: ['https://www.phixiv.net/*'] };
 export const canLookUpCovers = () => !!webext()?.runtime?.id;
 
+export async function phixivAccess() {
+  try {
+    return (await webext().permissions.contains(phixivSite)) ? 'allowed' : 'permission';
+  } catch {
+    return 'unchecked';
+  }
+}
+
 // カードの表示のためだけに読む。本文、作者等は使わず、応答は端末や同期先に保存しない。
 async function firstImage(id: string, url: string, signal: AbortSignal) {
   const response = await fetch(url, {
@@ -54,7 +62,7 @@ export function releasePhixivCovers(container: HTMLElement) {
   }
 }
 
-export type LookupFailure = 'permission' | 'timeout';
+export type LookupFailure = 'permission' | 'unchecked' | 'timeout';
 
 export function lookupOnDisplay(
   frame: HTMLElement,
@@ -65,9 +73,10 @@ export function lookupOnDisplay(
 ) {
   watchers.get(frame)?.();
   if (!isEnabled()) return show();
-  if (typeof IntersectionObserver === 'undefined') return show(knownImage);
+  const extension = canLookUpCovers();
+  if (typeof IntersectionObserver === 'undefined') return show(extension ? undefined : knownImage);
   const url = knownImage ? undefined : phixivStatusUrl(id);
-  if (!knownImage && (!url || !canLookUpCovers())) return show();
+  if (!knownImage && (!url || !extension)) return show();
   const controller = new AbortController();
   const stop = (fallback = false) => {
     observer?.unobserve(frame);
@@ -88,12 +97,15 @@ export function lookupOnDisplay(
       controller.abort();
     }, 10000);
     try {
-      if (!(await webext().permissions.contains(phixivSite))) {
-        failure = 'permission';
+      // 設定だけが残る場合がある。保存済みの画像URLも許可を確認してから渡す。
+      const access = await phixivAccess();
+      if (!canContinue()) return;
+      if (access !== 'allowed') {
+        failure = access;
         return;
       }
-      if (!canContinue()) return;
-      if (cached && cached.expires > Date.now()) image = cached.image;
+      if (knownImage) image = knownImage;
+      else if (cached && cached.expires > Date.now()) image = cached.image;
       else {
         image = await firstImage(id, url!, controller.signal);
         if (!canContinue()) return;
@@ -118,7 +130,7 @@ export function lookupOnDisplay(
   starts.set(frame, () => {
     starts.delete(frame);
     if (!canContinue()) return stop(true);
-    if (knownImage) {
+    if (knownImage && !extension) {
       stop();
       show(knownImage);
     } else void resolve();

@@ -15,11 +15,27 @@ export const phixivTranslations: Readonly<Record<string, readonly [string, strin
     '无法从 phixiv 加载第一张图片。预览图可能会被裁剪。',
     '無法從 phixiv 載入第一張圖片。預覽圖可能會遭裁切。',
   ],
-  'Access to phixiv is missing. In Advanced, turn phixiv covers off and on again to grant access.': [
-    'phixiv 접근 권한이 없습니다. 고급 설정에서 phixiv 표지를 껐다가 다시 켜서 접근을 허용하세요.',
-    '未获准访问 phixiv。请在高级设置中关闭再开启 phixiv 封面，并允许访问。',
-    '未獲准存取 phixiv。請在進階設定中關閉再開啟 phixiv 封面，並允許存取。',
+  'Covers are on, but access to phixiv is missing.': [
+    '표지 표시가 켜져 있지만 phixiv 접근 권한이 없습니다.',
+    '封面显示已开启，但尚未获准访问 phixiv。',
+    '已開啟封面顯示，但尚未獲准存取 phixiv。',
   ],
+  'Couldn’t check access to phixiv.': [
+    'phixiv 접근 권한을 확인하지 못했습니다.',
+    '无法确认 phixiv 访问权限。',
+    '無法確認 phixiv 存取權限。',
+  ],
+  'Access to phixiv is granted.': [
+    'phixiv 접근이 허용되었습니다.',
+    '已获准访问 phixiv。',
+    '已獲准存取 phixiv。',
+  ],
+  'Access is granted, but some covers failed to load.': [
+    '접근이 허용되었지만 일부 표지를 불러오지 못했습니다.',
+    '已获得访问权限，但部分封面加载失败。',
+    '已獲得存取權限，但部分封面載入失敗。',
+  ],
+  'Check access and retry': ['권한 확인 후 다시 시도', '检查权限并重试', '檢查權限並重試'],
   'phixiv timed out. Reload the library later.': [
     'phixiv 응답 시간이 초과되었습니다. 나중에 목록을 새로고침하세요.',
     'phixiv 响应超时，请稍后重新加载列表。',

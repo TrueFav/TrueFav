@@ -3,6 +3,7 @@ import { phixiv } from './phixiv';
 
 // 本体は通常プレビューを常に用意する。追加の表紙がなくても表示や編集を続行できる。
 export interface ArtworkPreview {
+  failedImages?: Set<string>;
   resolve(frame: HTMLElement, show: (url?: string) => void): void;
   recover?(frame: HTMLElement, show: (url?: string) => void): void;
   fallback(src?: string): HTMLElement | undefined;
@@ -10,7 +11,7 @@ export interface ArtworkPreview {
 
 export interface ArtworkCovers {
   setting(renderGrid: () => void, toast: (message: string) => void): HTMLElement;
-  watch(grid: HTMLElement, renderGrid: () => void): void;
+  watch(grid: HTMLElement, renderGrid: () => void, toast: (message: string) => void): void;
   preview(
     id: string,
     url: string,
