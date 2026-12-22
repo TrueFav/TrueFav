@@ -1,3 +1,4 @@
+import { releaseMarkdown } from './markdown-note';
 import { uiText } from '../lib/i18n';
 import { fold, searchTerms } from '../lib/query';
 import { inlineLinks } from '../lib/text-links';
@@ -10,6 +11,7 @@ const observer = new ResizeObserver((entries) => {
 });
 
 export function releaseCardText(container: HTMLElement, clearExpanded = true) {
+  releaseMarkdown(container);
   for (const text of container.querySelectorAll('.post-text, .memo-text')) {
     observer.unobserve(text);
     if (clearExpanded) expanded.delete(text.id.slice('copy-'.length));
@@ -127,20 +129,21 @@ export function cardText(
   value: string,
   query: string,
   content?: CardTextOptions | { memoEdit: HTMLButtonElement },
+  rendered?: HTMLElement,
 ): HTMLElement {
   const options = content && 'post' in content ? content : undefined;
   const memoEdit = content && 'memoEdit' in content ? content.memoEdit : undefined;
 
   const block = document.createElement('div');
   block.className = memoEdit ? 'card-memo' : 'card-copy';
-  const text = document.createElement('p');
-  text.className = memoEdit ? 'memo-text' : 'post-text';
+  const text = rendered ?? document.createElement('p');
+  text.classList.add(memoEdit ? 'memo-text' : 'post-text');
   text.id = 'copy-' + id;
 
   if (memoEdit) {
     block.append(memoEdit);
     block.addEventListener('click', (event) => {
-      if (!(event.target instanceof Element) || event.target.closest('button, a')) return;
+      if (!(event.target instanceof Element) || event.target.closest('button, a, input, label')) return;
       const selection = window.getSelection();
       if (selection && !selection.isCollapsed && selection.containsNode(text, true)) return;
       memoEdit.click();
@@ -148,7 +151,29 @@ export function cardText(
   }
 
   const sample = options?.sample;
-  const links = fillText(text, value, query, options?.post, sample);
+  const links = rendered
+    ? new Map<string, HTMLElement[]>()
+    : fillText(text, value, query, options?.post, sample);
+  if (rendered && query) {
+    // 記法の区切り記号を除いた表示テキストを対象に強調。元のノードとリンクは保つ。
+    const nodes: Text[] = [];
+    const walker = document.createTreeWalker(text, 4);
+    while (walker.nextNode()) nodes.push(walker.currentNode as Text);
+    for (const node of nodes) {
+      const hits = highlightRanges(node.data, query);
+      if (!hits.length) continue;
+      const fragment = document.createDocumentFragment();
+      let cursor = 0;
+      for (const { start, end } of hits) {
+        const mark = document.createElement('mark');
+        mark.textContent = node.data.slice(start, end);
+        fragment.append(node.data.slice(cursor, start), mark);
+        cursor = end;
+      }
+      fragment.append(node.data.slice(cursor));
+      node.replaceWith(fragment);
+    }
+  }
   const hint = document.createElement('div');
   hint.className = 'match-excerpt';
   hint.hidden = true;
@@ -218,7 +243,7 @@ export function cardText(
     toggle.hidden = !expanded.has(id) && !clipped;
     hint.hidden = true;
 
-    if (memoEdit) {
+    if (memoEdit || rendered) {
       // メモは抜粋を増やさず、2行の表示範囲を一致した行まで移動する。
       const hit = clipped ? text.querySelector('mark') : null;
       const line = hit ? parseFloat(getComputedStyle(text).lineHeight) : 0;
@@ -295,6 +320,7 @@ export function cardText(
   });
 
   paint();
+  if (rendered) text.addEventListener('load', measure, true);
   onMeasure.set(text, measure);
   observer.observe(text);
   return block;

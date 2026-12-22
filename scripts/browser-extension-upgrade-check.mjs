@@ -31,6 +31,7 @@ const versions = [
   '0.20.3',
   '0.20.4',
   '0.20.5',
+  '0.20.6',
 ];
 const atLeast = (manifest, version) => versions.indexOf(manifest.version) >= versions.indexOf(version);
 const hasPanel = atLeast(after, '0.19.9');
@@ -264,7 +265,14 @@ try {
       true,
     );
     const data = await snapshot(page, true);
-    if (searchRequired) assert.deepEqual(data.search, {}, '旧版は検索設定を未指定のまま更新する');
+    if (searchRequired)
+      assert.deepEqual(
+        data.search,
+        atLeast(before, '0.20.5')
+          ? { 'truefav:quick-search:web': true, 'truefav:new-tab:suggestions': true }
+          : {},
+        '新規導入時の検索設定は更新前の版に従う',
+      );
     assert.equal(data.posts.length, 1);
     assert.equal(data.pending.length, 1);
     assert.equal(data.sync.provider, 'dropbox');
@@ -324,7 +332,10 @@ try {
           if (atLeast(after, '0.20.3')) {
             if (atLeast(after, '0.20.4')) {
               if (searchRequired) {
-                const latest = await details.innerText();
+                if (atLeast(after, '0.20.6')) assert.match(await details.innerText(), /Markdown.*Obsidian/s);
+                const latest = atLeast(after, '0.20.6')
+                  ? await updates.locator('.release-web-search').textContent()
+                  : await details.innerText();
                 for (const label of ['クイック検索', 'TrueFav New Tab', 'Shift+Enter']) {
                   assert.ok(latest.includes(label), label);
                 }

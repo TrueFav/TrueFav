@@ -12,7 +12,7 @@ const context = await launchFixture('', resolve(process.env.TRUEFAV_BUILD || 'di
   height: 900,
 });
 const errors = [];
-const version = '0.20.5';
+const version = '0.20.6';
 const noticeKey = 'truefav:notice:' + version;
 const previousChromeKey = 'truefav:notice:0.20.1';
 const previousWebKey = 'truefav:notice:0.20.4';
@@ -153,7 +153,10 @@ async function checkNotice(page, lang, extension) {
   assert.ok((await page.title()).includes(titles[lang]));
   assert.equal(await page.evaluate((k) => localStorage.getItem(k), noticeKey), '1');
   const latest = dialog.locator(current);
-  const text = await latest.innerText();
+  assert.match(await latest.innerText(), /Markdown.*Obsidian/s);
+  const webSearch = dialog.locator('.release-web-search');
+  const text = await webSearch.textContent();
+  assert.ok(text.includes('0.20.5'));
   const prior = await dialog.locator('.release-sync').textContent();
   for (const term of ['0.20.2', 'Google Drive', 'Dropbox', syncText[lang]])
     assert.ok(prior.includes(term), lang + ' ' + term);
@@ -164,7 +167,7 @@ async function checkNotice(page, lang, extension) {
   const migration = dialog.locator('.release-migration');
   assert.match(await migration.textContent(), /0\.20\.4.*Google Keep.*phixiv/s);
   assert.equal(await migration.locator('.release-search').count(), extension ? 1 : 0);
-  assert.equal(await latest.locator('.release-search').count(), extension ? 1 : 0);
+  assert.equal(await webSearch.locator('.release-search').count(), extension ? 1 : 0);
   if (extension) {
     assert.ok(text.toLowerCase().includes(search[lang].toLowerCase()));
     assert.ok(text.includes('Shift+Enter'));
@@ -214,7 +217,8 @@ async function checkSearchLink(page) {
   const key = 'truefav:quick-search:web';
   const getWeb = () => page.evaluate(async (k) => (await chrome.storage.local.get(k))[k], key);
   const before = await getWeb();
-  await page.locator(current + ' .release-search').click();
+  await page.locator('.release-web-search summary').click();
+  await page.locator('.release-web-search .release-search').click();
   await leaveUpdates(page);
   await page.locator('#settings-tab-advanced[aria-selected=true]').waitFor();
   await page.locator('details.quick-search-settings[open]:focus #quick-search-web:enabled').waitFor();

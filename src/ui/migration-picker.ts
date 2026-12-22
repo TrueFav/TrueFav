@@ -18,11 +18,25 @@ export function migrationPicker(onChoose: (id: MigrationId, files: File[]) => vo
   const picker = el('input');
   picker.type = 'file';
   picker.hidden = true;
-  const choose = button('', 'button secondary', () => picker.click(), 'upload');
-  choose.setAttribute(
-    'aria-describedby',
-    [hint.id, 'transfer-sharing-notice', 'transfer-import-status'].join(' '),
+  const folder = el('input');
+  folder.type = 'file';
+  folder.hidden = true;
+  folder.multiple = true;
+  const supportsFolders = 'webkitdirectory' in folder;
+  if (supportsFolders) folder.webkitdirectory = true;
+  const chooseFolder = button(
+    uiText('Markdownのフォルダーを選択', 'Choose a Markdown folder'),
+    'button secondary',
+    () => folder.click(),
+    'upload',
   );
+  chooseFolder.id = 'import-markdown-folder';
+  const choose = button('', 'button secondary', () => picker.click(), 'upload');
+  for (const control of [choose, chooseFolder])
+    control.setAttribute(
+      'aria-describedby',
+      [hint.id, 'transfer-sharing-notice', 'transfer-import-status'].join(' '),
+    );
   select.setAttribute('aria-describedby', hint.id);
   for (const { id, name, format } of migrationCatalog) {
     const display =
@@ -44,16 +58,29 @@ export function migrationPicker(onChoose: (id: MigrationId, files: File[]) => vo
     picker.value = '';
     picker.accept = source.accept;
     picker.multiple = !!source.multiple;
+    if (supportsFolders && id === 'markdown') panel.append(chooseFolder, folder);
+    else {
+      chooseFolder.remove();
+      folder.remove();
+    }
     hint.textContent = source.hint();
   }
+  panel.append(title, label, select, hint, choose, picker);
   select.addEventListener('change', update);
   update();
   picker.addEventListener('change', () => {
     const files = Array.from(picker.files ?? []);
     if (files.length && isMigrationId(select.value)) onChoose(select.value, files);
   });
-  panel.append(title, label, select, hint, choose, picker);
-  return { panel, picker, choose, select };
+  folder.addEventListener('change', () => {
+    const files = Array.from(folder.files ?? []);
+    folder.value = '';
+    if (files.length && select.value === 'markdown') onChoose('markdown', files);
+  });
+  function setDisabled(disabled: boolean) {
+    for (const control of [picker, choose, select, chooseFolder, folder]) control.disabled = disabled;
+  }
+  return { panel, picker, choose, select, chooseFolder, setDisabled };
 }
 
 // 移行ガイドから移動してもファイル選択・読み取り・保存は利用者の操作を待つ。

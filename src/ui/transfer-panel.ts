@@ -2,7 +2,8 @@ import { inspectBackupControl } from './backup-inspection';
 import { UserError, userErrorMessage } from '../lib/user-error';
 import { rememberFailure } from '../lib/storage-health';
 import { attachmentSummary, hasDeferredImages } from '../lib/attachment-summary';
-import { listPosts } from '../lib/client';
+import { listPosts, loadAttachments } from '../lib/client';
+import { exportMarkdown } from '../lib/markdown-export';
 import { currentLanguage, uiText } from '../lib/i18n';
 import { writeBackup } from '../lib/backup';
 import { writeOfflineHtml } from '../lib/offline-viewer';
@@ -136,8 +137,8 @@ export function backupControls(panel: HTMLElement, { refresh }: LibraryView, tra
       importSelection(kind, files, progress),
     );
   });
-  const { picker, choose, select } = migration;
-  select.disabled = choose.disabled = picker.disabled = isDemo;
+  const { picker, choose, chooseFolder } = migration;
+  migration.setDisabled(isDemo);
   const undo = el('div', 'migration-undo');
   const undoButton = button(
     '',
@@ -197,7 +198,8 @@ export function backupControls(panel: HTMLElement, { refresh }: LibraryView, tra
   }
   showUndo(false);
   const extras = shortcutChoice('backup-shortcuts');
-  const exports = el('div', 'export-actions');
+  const exports = el('div');
+  const formats = el('div', 'export-actions');
 
   const report: Report = (operation, message, state) => {
     const importing = operation === 'import' || operation === 'undo';
@@ -208,7 +210,7 @@ export function backupControls(panel: HTMLElement, { refresh }: LibraryView, tra
     target.textContent = message;
     target.dataset.state = state;
     file.disabled = backup.disabled = offline.disabled = extras.input.disabled = busy || isDemo;
-    select.disabled = choose.disabled = picker.disabled = busy || isDemo;
+    migration.setDisabled(busy || isDemo);
     for (const control of inspection.querySelectorAll<HTMLInputElement | HTMLButtonElement>('button,input'))
       control.disabled = busy || inspection.getAttribute('aria-busy') === 'true';
     showUndo(busy);
@@ -221,7 +223,7 @@ export function backupControls(panel: HTMLElement, { refresh }: LibraryView, tra
     if (!busy && !target.isConnected) toast(message, state === 'error');
   };
 
-  // JSON・CSVの書き出しにも同じ制御を使う。画像を含む全件の読み込みが並行して走るのを防ぐ。
+  // 画像を含む全件の読み込みが並行して走らないよう、各形式の書き出しにも同じ制御を使う。
   async function run(operation: Operation, initial: string, work: (progress: Progress) => Promise<string>) {
     if (isDemo && operation !== 'export') return;
     if (library.transferring) {
@@ -231,7 +233,7 @@ export function backupControls(panel: HTMLElement, { refresh }: LibraryView, tra
       return;
     }
 
-    const focused = [file, choose, backup, offline, ...exports.querySelectorAll('button')].find(
+    const focused = [file, choose, chooseFolder, backup, offline, ...exports.querySelectorAll('button')].find(
       (node) => node === document.activeElement,
     );
     const job = { operation, report, message: initial };
@@ -415,7 +417,7 @@ export function backupControls(panel: HTMLElement, { refresh }: LibraryView, tra
       'download',
     );
     exportButton.setAttribute('aria-describedby', result.id);
-    exports.append(exportButton);
+    formats.append(exportButton);
   }
 
   if (labels.length) {
@@ -432,8 +434,46 @@ export function backupControls(panel: HTMLElement, { refresh }: LibraryView, tra
             '{0} include attachments but omit searchable article bodies. Use JSONL for large image collections.',
             names,
           );
-    panel.append(exports, el('p', 'field-hint', hint));
+    exports.append(formats, el('p', 'field-hint', hint));
   }
+
+  const markdown = button(
+    uiText('Markdownで書き出す（ZIP）', 'Export Markdown (ZIP)'),
+    'button secondary',
+    () =>
+      void run(
+        'export',
+        uiText('{0}の書き出しを準備しています…', 'Preparing {0} export…', 'Markdown'),
+        async (progress) => {
+          const archive = await exportMarkdown(library.posts, loadAttachments, (n) => {
+            progress(uiText('書き出し中… {0}件を処理しました。', 'Exporting… {0} processed.', count(n)));
+          });
+          if (!archive) return uiText('書き出すメモがありません。', 'No notes to export.');
+          download(archive.file, 'truefav-notes-' + date() + '.zip', archive.file.type);
+          return uiText(
+            'メモ{0}件のダウンロードを開始しました。ZIPを展開して開いてください。',
+            'Markdown download started ({0} notes). Unzip the file before opening it.',
+            count(archive.count),
+          );
+        },
+      ),
+    'download',
+  );
+  markdown.id = 'export-markdown';
+  const markdownHint = el(
+    'p',
+    'field-hint',
+    uiText(
+      'ZIPを展開すると、Obsidianなどでメモを1件ずつ開けます。URLなしメモとカードのメモに、マイタグ、元のリンク、添付画像を含めます。復元にはJSONLをお使いください。',
+      'Unzip to open each note in Obsidian or another editor. Includes standalone notes, card notes, my tags, source links and attached images. Use JSONL to restore your library.',
+    ),
+  );
+  markdownHint.id = 'export-markdown-hint';
+  markdown.setAttribute('aria-describedby', markdownHint.id + ' ' + result.id);
+  const markdownActions = el('div', 'field-hint');
+  markdownActions.append(markdown);
+  exports.append(markdownActions, markdownHint);
+  panel.append(exports);
 
   panel.append(
     el('hr', 'section-divider'),

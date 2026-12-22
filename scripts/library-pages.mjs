@@ -159,11 +159,11 @@ const steps = {
     '將筆記匯出為 ENEX，依標籤選取。附件與加密內容不匯入。',
   ],
   markdown: [
-    '保管庫や展開済みのNotionから.mdファイルを選び、メモとして取り込みます。画像や添付は別に保管してください。',
-    'Select .md files from a vault or an extracted Notion export to import as notes. Keep images and attachments separately.',
-    '보관함이나 압축을 푼 Notion에서 .md 파일을 선택해 메모로 가져옵니다. 이미지와 첨부는 따로 보관하세요.',
-    '从库或解压后的 Notion 导出文件中选择 .md 文件作为笔记导入。图片和附件请另存。',
-    '從資料庫或解壓縮的 Notion 匯出檔選取 .md 檔案作為筆記匯入。圖片及附件請另存。',
+    '保管庫のフォルダーや、展開したNotionの.mdを選びます。内部リンク、任意のタグ、メモ1件につき最大4枚のローカル画像も移せます。',
+    'Select a vault folder or extracted Notion .md files. Keep internal links, optional tags and up to four local images per note.',
+    '보관함 폴더나 압축을 푼 Notion의 .md 파일을 선택하세요. 내부 링크, 선택한 태그와 메모당 로컬 이미지 최대 4개를 가져올 수 있습니다.',
+    '选择库文件夹或已解压的 Notion .md 文件。可保留内部链接、可选标签和每条笔记最多 4 张本地图片。',
+    '選取資料庫資料夾或已解壓縮的 Notion .md 檔案。可保留內部連結、選用標籤及每則筆記最多 4 張本機圖片。',
   ],
   keep: [
     'Google TakeoutでKeepを書き出し、展開したKeepフォルダーのJSONを選択。メモやリスト、ラベルを移せます。添付とリマインダーは除きます。',

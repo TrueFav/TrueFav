@@ -244,7 +244,7 @@ test('a memo-only edit replaces or clears the searchable memo without indexing a
     assert.equal((await listArticleIndexes()).has(page.id), false);
     const noted = await saveBookmark({ ...draft, memo: '  表紙の参考  ' }, 'edit');
     assert.ok(noted.updatedAt > page.updatedAt);
-    assert.equal(noted.memo, '表紙の参考');
+    assert.equal(noted.memo, '  表紙の参考  ');
     assert.deepEqual(filterPosts([noted], { text: '表紙' }), [noted]);
     const edited = await saveBookmark({ ...draft, memo: '色見本' }, 'edit');
     assert.deepEqual(filterPosts([edited], { text: '色見本 -表紙' }), [edited]);

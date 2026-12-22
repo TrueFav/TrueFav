@@ -5,6 +5,7 @@ import { webext } from '../../lib/extension';
 import { phixivLink } from '../../lib/phixiv';
 import {
   canLookUpCovers,
+  type LookupFailure,
   forgetPhixivCovers,
   lookupOnDisplay,
   phixivSite,
@@ -54,8 +55,8 @@ const detail = () =>
   (canLookUpCovers()
     ? ' ' +
       uiText(
-        '拡張版ではwww.phixiv.netへのアクセス許可を求めます。画像の場所が不明な作品は、表示時に作品IDでphixivに直接問い合わせます。',
-        'The extension asks for access to www.phixiv.net. If an image path is missing, it asks phixiv directly for that artwork ID when the card comes into view.',
+        '拡張版ではwww.phixiv.netへのアクセス許可を求めます。画像の場所が不明な作品や保存済みの場所で読み込めない作品は、表示時に作品IDでphixivに直接問い合わせます。',
+        'The extension asks for access to www.phixiv.net. If the image path is missing or no longer works, it asks phixiv directly for that artwork ID when the card comes into view.',
       )
     : ' ' +
       uiText(
@@ -63,22 +64,37 @@ const detail = () =>
         'The web app needs an image path in addition to the artwork URL. If the path is missing, use “Open on phixiv” on the card.',
       ));
 
-export function phixivCoverHelp(url: string, missing: boolean, choose?: () => HTMLElement) {
+export function phixivCoverHelp(
+  url: string,
+  missing: boolean,
+  choose?: () => HTMLElement,
+  failure?: LookupFailure,
+) {
   const { phixivUrl } = phixivLink(url, true);
   const note = el('div', 'phixiv-cover-help');
   note.append(
     el(
       'span',
       '',
-      missing
+      failure === 'permission'
         ? uiText(
-            '1枚目の画像情報がないため、プレビューが切れる場合があります。',
-            'The first image path is missing. The preview may be cropped.',
+            'phixivへのアクセス許可がありません。詳細設定で表紙の表示をオフにし、再度オンにして許可してください。',
+            'Access to phixiv is missing. In Advanced, turn phixiv covers off and on again to grant access.',
           )
-        : uiText(
-            'phixivから1枚目を読み込めませんでした。プレビューが切れる場合があります。',
-            'Couldn’t load the first image from phixiv. The preview may be cropped.',
-          ),
+        : failure === 'timeout'
+          ? uiText(
+              'phixivの応答がタイムアウトしました。時間をおいて一覧を再読み込みしてください。',
+              'phixiv timed out. Reload the library later.',
+            )
+          : missing
+            ? uiText(
+                '1枚目の画像情報がないため、プレビューが切れる場合があります。',
+                'The first image path is missing. The preview may be cropped.',
+              )
+            : uiText(
+                'phixivから1枚目を読み込めませんでした。プレビューが切れる場合があります。',
+                'Couldn’t load the first image from phixiv. The preview may be cropped.',
+              ),
     ),
   );
   if (phixivUrl) {
@@ -140,16 +156,36 @@ export const covers: ArtworkCovers = {
     if (!phixivCoversEnabled()) return;
     const first = phixivCoverUrl(id, previewUrl, source);
     const missing = !first;
-    const lookup = missing && canLookUpCovers();
+    const extension = canLookUpCovers();
+    let failure: LookupFailure | undefined;
+    function lookup(frame: HTMLElement, show: (image?: string) => void, known?: string) {
+      lookupOnDisplay(
+        frame,
+        id,
+        phixivCoversEnabled,
+        (image, reason) => {
+          failure = reason;
+          show(image);
+        },
+        known,
+      );
+    }
     return {
       resolve(frame, show) {
         // パスが既知でも画面外の画像にはまだURLを渡さず、表示直前に同意を再確認する。
-        lookupOnDisplay(frame, id, phixivCoversEnabled, show, first);
+        lookup(frame, show, first);
       },
+      // 古い日時を含むパスが失効した場合だけ、表示中に現在の候補を1回確認する。
+      recover:
+        first && extension
+          ? (frame, show) => {
+              lookup(frame, (image) => show(image === first ? undefined : image));
+            }
+          : undefined,
       fallback(src) {
         if (!phixivCoversEnabled()) return;
         if (!src || src.startsWith('https://embed.pixiv.net/') || src.startsWith('https://i.pximg.net/c/'))
-          return phixivCoverHelp(url, missing && !lookup, choose);
+          return phixivCoverHelp(url, missing && !extension, choose, failure);
       },
     };
   },

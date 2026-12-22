@@ -27,6 +27,7 @@ import {
 import { isNoteUrl } from '../src/lib/note-url';
 import { verifyBackup, backupBlob, restoreBackup } from '../src/lib/backup';
 import { bookmarkId } from '../src/lib/bookmark';
+import { red } from './image-fixture';
 
 async function fresh() {
   assert.equal(indexedDB, memory);
@@ -341,6 +342,136 @@ test('Markdownは同名ファイルも個別に選択でき、キャンセルで
   assert.deepEqual(saved.tags, []);
   const { file } = await backupBlob();
   assert.equal((await verifyBackup(file)).count, 1);
+  await fresh();
+  assert.equal((await restoreBackup(file))?.imported, 1);
+  assert.deepEqual(await listPosts(), [saved]);
+});
+
+test('保管庫の同名・同文ノートは個別に選べる。タグは明示選択し、本文のコード・コメントを除く', async () => {
+  await fresh();
+  const memo = [
+    '---',
+    'tags: ["本", 旅/春]',
+    'aliases: [遠足, "山, 海"]',
+    '---',
+    '[[資料]] #旅行 #本 #123',
+    '\x60#コード\x60 %% #非公開 %%',
+    '~~~',
+    '#コード内',
+    '~~~',
+    '',
+  ].join('\n');
+  const input = ['A', 'B', '.obsidian'].map((name) =>
+    Object.defineProperty(new File([memo], '同名.md'), 'webkitRelativePath', {
+      value: '私の保管庫/' + name + '/同名.md',
+    }),
+  );
+  assert.deepEqual(
+    await migrateMarkdown(input, async (summary) => {
+      assert.equal(summary.hasMarkdownTags, true);
+      assert.deepEqual([summary.total, summary.added, summary.repeated], [2, 2, 0]);
+      const groups = select(summary, ['A/同名.md']);
+      assert.deepEqual(summary.preview(groups).samples, [{ title: '同名', tags: [] }]);
+      assert.deepEqual(summary.preview(groups, true).samples, [
+        { title: '同名', tags: ['本', '旅/春', '旅行'] },
+      ]);
+      return { groups, tags: true, markdownTags: true };
+    }),
+    { imported: 1, skipped: 0, unselected: 1 },
+  );
+  const [saved] = await listPosts();
+  assert.equal(saved.memo, memo);
+  assert.equal(saved.notePath, 'A/同名.md');
+  assert.deepEqual(saved.noteAliases, ['遠足', '山, 海']);
+  assert.deepEqual(saved.tags, ['本', '旅/春', '旅行']);
+  assert.doesNotMatch(JSON.stringify(saved), /私の保管庫/);
+  assert.deepEqual(await migrateMarkdown(input, yes), { imported: 1, skipped: 1 });
+  assert.deepEqual((await listPosts()).find((post) => post.notePath === 'B/同名.md')?.tags, []);
+});
+
+test('参照されたローカル画像だけを添付する。上限、曖昧な名前、範囲外のパス、復元、取り消しを確認', async (t) => {
+  await fresh();
+  const decoded: string[] = [];
+  const webp = new Blob([Buffer.from(red, 'base64')], { type: 'image/webp' });
+  const document = {
+    createElement: () => ({
+      getContext: () => ({ drawImage() {} }),
+      toBlob: (done: (blob: Blob) => void) => done(webp),
+    }),
+  };
+  const createImageBitmap = async (item: File) => {
+    decoded.push(item.webkitRelativePath);
+    if (item.name === 'broken.png') throw new Error('private path');
+    return { width: 8, height: 8, close() {} };
+  };
+  for (const [name, value] of Object.entries({ document, createImageBitmap })) {
+    const previous = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { configurable: true, value });
+    t.after(() => {
+      if (previous) Object.defineProperty(globalThis, name, previous);
+      else Reflect.deleteProperty(globalThis, name);
+    });
+  }
+  const request = t.mock.method(globalThis, 'fetch', async () => assert.fail('外部への取得要求'));
+  const input = (name: string, text = '') =>
+    Object.defineProperty(
+      new File([text], name.split('/').at(-1)!, { type: text ? 'text/markdown' : 'image/png' }),
+      'webkitRelativePath',
+      { value: 'Vault/' + name },
+    );
+  const memo = [
+    '![](私用.png)',
+    '![写真](../assets/a%20b.png) ![[同じ.png|120]] ![[同じ.png]]',
+    '![[broken.png]] ![[重複.png]] ![越境](../../外.png) ![不正](%2e%2e/%2e%2e/外.png)',
+    '![](https://example.org/外.png) ![](file:///外.png) \x60![[外.png]]\x60',
+    '![[三.png]] ![[四.png]] ![[五.png]]',
+  ].join('\n');
+  const files = [
+    input('notes/記録.md', memo),
+    input('notes/同じ.png'),
+    input('他/同じ.png'),
+    input('private/私用.png'),
+    input('assets/a b.png'),
+    input('broken.png'),
+    input('a/重複.png'),
+    input('b/重複.png'),
+    input('外.png'),
+    input('三.png'),
+    input('四.png'),
+    input('五.png'),
+  ];
+  let added: Bookmark[] = [];
+  const result = await migrateMarkdown(
+    files,
+    async (summary) => {
+      assert.deepEqual([summary.added, summary.images, summary.skippedImages], [1, 4, 6]);
+      const empty = summary.preview(new Set());
+      assert.deepEqual([empty.images, empty.skippedImages], [0, 0]);
+      return { tags: false };
+    },
+    undefined,
+    (items) => {
+      added = items;
+    },
+  );
+  assert.deepEqual(result, { imported: 1, skipped: 0 });
+  assert.equal(request.mock.callCount(), 0);
+  assert.deepEqual(decoded, [
+    'Vault/assets/a b.png',
+    'Vault/notes/同じ.png',
+    'Vault/broken.png',
+    'Vault/三.png',
+    'Vault/四.png',
+  ]);
+  const [saved] = await listPosts();
+  assert.equal(saved.memo, memo);
+  assert.deepEqual(
+    saved.attachments?.images,
+    ['../assets/a%20b.png', '同じ.png', '三.png', '四.png'].map((source) => ({ source, data: red })),
+  );
+  const { file } = await backupBlob();
+  assert.equal(await undoMigration(added), 1);
+  assert.deepEqual(await listPosts(), []);
   await fresh();
   assert.equal((await restoreBackup(file))?.imported, 1);
   assert.deepEqual(await listPosts(), [saved]);

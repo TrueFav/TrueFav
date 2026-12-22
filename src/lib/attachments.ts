@@ -5,6 +5,8 @@ import { uiText } from './i18n';
 export interface AttachedImage {
   data: string;
   share?: true;
+  /** メモ中の埋め込み記法と照合する名前。URLとして開かない。 */
+  source?: string;
 }
 
 export interface Attachments {
@@ -106,7 +108,16 @@ export function normalizeAttachments(input: unknown): Attachments | undefined {
   const clean = images.map((image) => {
     if (!image || (image.share !== undefined && image.share !== true)) invalid();
     checkWebP(image.data);
-    return image.share ? { data: image.data, share: true as const } : { data: image.data };
+    const { source } = image;
+    if (
+      source !== undefined &&
+      (typeof source !== 'string' ||
+        !source ||
+        source.length > 2048 ||
+        /^(?:[a-z][a-z0-9+.-]*:|[/\\])|[\\\p{Cc}]/iu.test(source))
+    )
+      invalid();
+    return { data: image.data, ...(image.share && { share: true as const }), ...(source && { source }) };
   });
 
   return { images: clean, ...(cover !== undefined && { cover }) };

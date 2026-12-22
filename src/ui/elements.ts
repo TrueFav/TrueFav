@@ -24,6 +24,7 @@ export type IconName =
   | 'trash'
   | 'sparkle'
   | 'menu'
+  | 'sidebar'
   | 'refresh'
   | 'external'
   | 'play';
@@ -61,6 +62,10 @@ const paths: Record<IconName, string[]> = {
   trash: ['M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7'],
   sparkle: ['m12 3 2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5L12 3Z'],
   menu: ['M4 6h16M4 12h16M4 18h16'],
+  sidebar: [
+    'M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM9 4v16',
+    'M16 9l-3 3 3 3',
+  ],
   refresh: ['M20 11a8 8 0 0 0-14-5L3 9m0-6v6h6M4 13a8 8 0 0 0 14 5l3-3m0 6v-6h-6'],
   external: ['M14 3h7v7M21 3 10 14M10 3H3v18h18v-7'],
 };

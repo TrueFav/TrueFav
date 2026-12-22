@@ -738,3 +738,29 @@ h1 {
     left: calc(50% + 83px);
   }
 }
+
+@media (width > 600px) {
+  .breadcrumbs > .library-sidebar-toggle {
+    display: inline-flex;
+    margin-left: -6px;
+    color: #827368;
+  }
+  .library-sidebar-toggle .icon {
+    width: 20px;
+    height: 20px;
+  }
+  .library-sidebar-toggle[aria-expanded='false'] path:last-child {
+    transform-box: fill-box;
+    transform-origin: center;
+    transform: scaleX(-1);
+  }
+  .sidebar.collapsed {
+    display: none;
+  }
+  #app > .sidebar.collapsed ~ .main {
+    margin-left: 0;
+  }
+  #app:has(> .sidebar.collapsed) :is(.toast:not(.modal-toast), .batch-bar) {
+    left: 50%;
+  }
+}

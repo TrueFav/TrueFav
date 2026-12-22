@@ -22,7 +22,10 @@ export function trackMemo(input: HTMLTextAreaElement, save: HTMLButtonElement, o
 
     // 選択だけでは保存しない。次の保存ではここで確認したメモと照合する。
     function choose(useLatest: boolean) {
-      if (useLatest) input.value = latest;
+      if (useLatest) {
+        input.value = latest;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      }
       base = latest;
       comparing = save.disabled = false;
       panel.remove();

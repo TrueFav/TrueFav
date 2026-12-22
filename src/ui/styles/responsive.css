@@ -183,7 +183,7 @@
     height: 61px;
     padding: 0 18px;
   }
-  .breadcrumbs > .icon-button {
+  .breadcrumbs > .icon-button:not(.library-sidebar-toggle) {
     display: flex;
     margin-left: -7px;
   }

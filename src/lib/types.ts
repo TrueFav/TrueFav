@@ -30,6 +30,9 @@ interface SavedItem {
 
   /** 利用者が書き込んだメモ。サイトから取得した文章とは分けておく。 */
   memo?: string;
+  /** Markdown取り込み元の相対パスと別名。端末の絶対パスは保管しない。 */
+  notePath?: string;
+  noteAliases?: string[];
   attachments?: Attachments;
 
   url: string;
@@ -135,6 +138,8 @@ export type CapturedPost = Omit<
   | 'updatedAt'
   | 'tags'
   | 'memo'
+  | 'notePath'
+  | 'noteAliases'
   | 'authorOverride'
   | 'avatarOverride'
   | 'textEdited'

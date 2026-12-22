@@ -1,3 +1,4 @@
+import { markdownView } from './markdown-note';
 import { articles } from '../integrations/articles';
 import { attachmentSummary } from '../lib/attachment-summary';
 import { uiText } from '../lib/i18n';
@@ -242,7 +243,13 @@ export function createCards({
       // 独立したメモは本文を一度だけ表示し、元ページや追記欄は作らない。
       if (cardTitle !== uiText('メモ', 'My note')) card.append(el('h3', 'page-title', cardTitle));
       card.append(
-        cardText((preview ? 'preview-' : '') + post.id, note.memo ?? '', preview ? '' : (query.text ?? '')),
+        cardText(
+          (preview ? 'preview-' : '') + post.id,
+          note.memo ?? '',
+          preview ? '' : (query.text ?? ''),
+          undefined,
+          markdownView(note.memo ?? '', note),
+        ),
       );
     } else if (page) {
       if (artwork && attached?.cover === undefined) {

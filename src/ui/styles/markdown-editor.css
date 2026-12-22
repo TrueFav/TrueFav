@@ -1,0 +1,134 @@
+.markdown-controls {
+  min-width: 0;
+  color: #735441;
+  font-size: 13px;
+}
+.markdown-bar,
+.markdown-grid-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 3px 12px;
+}
+.markdown-bar {
+  margin-top: -8px;
+}
+.markdown-caption {
+  margin-inline-end: auto;
+  font-weight: 500;
+  color: #806a56;
+}
+.markdown-controls .markdown-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  padding: 4px 2px;
+  color: #914226;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.markdown-action svg {
+  width: 15px;
+  height: 15px;
+}
+.markdown-action:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.markdown-controls .markdown-action[hidden],
+.markdown-preview:empty,
+.markdown-feedback:empty {
+  display: none;
+}
+.markdown-feedback {
+  color: #973d2c;
+  line-height: 1.5;
+  padding-block: 6px;
+}
+.markdown-preview {
+  max-height: min(42vh, 420px);
+  padding: 12px 14px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid #e6d7c7;
+  border-radius: 10px;
+  color: #473c32;
+  background: #fffcf8;
+  font-size: 14px;
+}
+.markdown-preview .markdown-table:has(.markdown-grid) {
+  margin: 8px 0 0;
+}
+.markdown-preview .markdown-grid {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: auto;
+  font-size: inherit;
+}
+.markdown-preview .markdown-grid :is(td, th) {
+  min-width: 7.25em;
+  padding: 0;
+  vertical-align: middle;
+}
+.markdown-cell {
+  display: block;
+  box-sizing: border-box;
+  border: none;
+  width: 100%;
+  min-width: 0;
+  field-sizing: fixed;
+  background: transparent;
+  color: inherit;
+  border-radius: 0;
+  padding: 7px 9px;
+  font: inherit;
+  line-height: 1.45;
+  text-align: inherit;
+}
+.markdown-cell:hover {
+  background: #b77c460c;
+}
+.markdown-cell:focus {
+  outline: 2px solid #ab5a35;
+  outline-offset: -2px;
+  background: #fff;
+}
+.markdown-grid-actions {
+  justify-content: flex-start;
+  margin-top: 3px;
+}
+.memo-editor .markdown-preview {
+  max-height: 32vh;
+  padding: 8px;
+}
+.memo-editor .markdown-bar {
+  margin-top: 0;
+}
+@media (max-width: 600px) {
+  .markdown-cell {
+    font-size: 16px;
+  }
+  .markdown-preview {
+    padding: 8px;
+  }
+  .markdown-controls .markdown-action {
+    min-height: 36px;
+  }
+}
+.card-copy .post-text.markdown-body,
+.card-memo .memo-text.markdown-body {
+  white-space: normal;
+  min-width: 0;
+}
+.card-copy .post-text.markdown-body.clamped,
+.card-memo .memo-text.markdown-body.clamped {
+  display: block;
+  max-height: 8.5em;
+  overflow: hidden;
+}
+.card-memo .memo-text.markdown-body.clamped {
+  max-height: 5em;
+}

@@ -1,6 +1,7 @@
 // URLを持たないメモを、通信を遮断したWeb版と拡張の一時プロファイルで確認する。
 import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
+import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
 import { launchFixture } from './extension-fixture.mjs';
 
@@ -9,11 +10,82 @@ const phone = { width: 390, height: 844 };
 const origin = 'https://truefav.invalid';
 const root = resolve(process.env.TRUEFAV_WEB_BUILD || 'web-dist');
 
+async function checkFolder(page) {
+  await mkdir('test-results/notes', { recursive: true });
+  const folder = await mkdtemp(resolve('test-results/notes/vault-'));
+  const assets = resolve(folder, 'assets');
+  const trip = resolve(folder, '旅');
+  await mkdir(assets);
+  await mkdir(trip);
+  await mkdir(resolve(folder, '.obsidian'));
+  const image = await page.evaluate(() => {
+    const c = document.createElement('canvas');
+    c.width = 160;
+    c.height = 100;
+    c.getContext('2d').fillRect(0, 0, 100, 100);
+    return c.toDataURL().split(',')[1];
+  });
+  await writeFile(resolve(assets, 'map.png'), Buffer.from(image, 'base64'));
+  await writeFile(resolve(folder, '.obsidian', 'secret.md'), 'テスト用の隠しファイル');
+  await writeFile(resolve(folder, '地図.md'), '---\naliases: [集合場所]\n---\n**カフェ前**');
+  await writeFile(
+    resolve(trip, '散策.md'),
+    '---\ntags: [休日]\n---\n[[集合場所|待ち合わせ]] #旅先\n\n![[../assets/map.png|80]]\n\n![外部画像](https://example.org/x.png)',
+  );
+  await page.locator('.settings-button').click();
+  await page.locator('#settings-tab-data').click();
+  await page.locator('#migration-source').selectOption('markdown');
+  const [picker] = await Promise.all([
+    page.waitForEvent('filechooser'),
+    page.locator('#import-markdown-folder').click(),
+  ]);
+  await picker.setFiles(folder);
+  const preview = page.locator('dialog.migration-preview[open]');
+  await preview.waitFor();
+  assert.equal(await preview.locator('.migration-counts strong').first().textContent(), '2');
+  const tags = preview.locator('.migration-tags input');
+  assert.equal(await tags.isChecked(), false);
+  await tags.check();
+  assert.match(await preview.textContent(), /画像を1枚/);
+  await preview.locator('.dialog-footer .primary').click();
+  await page.locator('#transfer-import-status[data-state=done]').waitFor();
+  await page.reload();
+  const card = page.locator('.post-grid .note-card').filter({ hasText: '散策' });
+  const img = card.locator('.markdown-body img');
+  await card.scrollIntoViewIfNeeded();
+  await img.waitFor().catch(async (error) => {
+    console.log(
+      'Note preview',
+      await card.evaluate((el) => ({
+        rect: el.getBoundingClientRect().toJSON(),
+        text: el.querySelector('.markdown-body')?.textContent,
+        attachment: !!el.querySelector('.attached-preview'),
+        images: el.querySelectorAll('img').length,
+        dialogs: document.querySelectorAll('dialog[open]').length,
+      })),
+    );
+    throw error;
+  });
+  await img.evaluate((el) => el.decode());
+  assert.equal(await img.count(), 1);
+  assert.equal(await img.getAttribute('width'), '80');
+  assert.match(await img.getAttribute('src'), /^data:image\/webp;base64,/);
+  assert.deepEqual(
+    (await card.locator('.card-tags .tag-pill').allTextContents()).sort(),
+    ['休日', '旅先'].sort(),
+  );
+  await card.locator('.markdown-body button').filter({ hasText: '待ち合わせ' }).click();
+  await page.locator('dialog[open] strong').filter({ hasText: 'カフェ前' }).waitFor();
+  await page.locator('dialog[open]').getByRole('button', { name: '閉じる', exact: true }).last().click();
+  assert.equal(await page.getByText('テスト用の隠しファイル').count(), 0);
+}
+
 async function check(page, url) {
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('request', (request) => {
-    if (new URL(request.url()).hostname === 'notes.truefav.invalid') errors.push('内部URLへの通信');
+    if (['notes.truefav.invalid', 'example.org'].includes(new URL(request.url()).hostname))
+      errors.push('内部URLへの通信');
   });
   page.setDefaultTimeout(8000);
   const size = page.viewportSize();
@@ -137,6 +209,114 @@ async function check(page, url) {
   await page.goto(url);
   await checkNote(nextText, ['旅', '夕景']);
   assert.equal(await cards.count(), 1);
+  // 既存のノートへのリンク、チェックリストの編集、外部画像を取りに行かないこと。
+  await add.click();
+  await title.fill('持ち物');
+  const source =
+    '# 荷物\n- [ ] **水筒**\n- [x] [[週末の予定|行き先]]\n\n![画像](https://example.org/private.jpg)\n\n|場所|時間|\n|---|---|\n|駅|9時|';
+  await memo.fill(source);
+  assert.equal(
+    await form.locator('.markdown-controls input[type=checkbox]:not(.markdown-task input)').count(),
+    0,
+  );
+  assert(await memo.isVisible());
+  const preview = form.locator('.markdown-preview');
+  assert.equal(await preview.locator('strong').textContent(), '水筒');
+  assert.equal(await preview.locator('table').count(), 1);
+  assert.equal(await preview.locator('img').count(), 0);
+  await preview.locator('input[type=checkbox]').first().check();
+  await checkWidth();
+  await shot('markdown');
+  assert.equal(await memo.inputValue(), source.replace('[ ]', '[x]'));
+  await save.click();
+  await modal.waitFor({ state: 'detached' });
+  await page.reload();
+  const packing = note.filter({ hasText: '持ち物' });
+  await packing.locator('.markdown-body').waitFor();
+  await packing.getByRole('button', { name: '行き先', exact: true }).click();
+  await modal.locator('.markdown-body').filter({ hasText: '夕焼け' }).waitFor();
+  await close.last().click();
+  await packing.getByRole('button', { name: 'メモを編集', exact: true }).click();
+  assert.equal(await memo.inputValue(), source.replace('[ ]', '[x]'));
+  await memo.fill('**切符**');
+  await form.getByRole('button', { name: '表を追加' }).click();
+  const cells = preview.locator('.markdown-cell');
+  assert.equal(await cells.count(), 4);
+  const paste = (at, text) =>
+    cells.nth(at).evaluate((field, tsv) => {
+      const data = new DataTransfer();
+      data.setData('text/plain', tsv);
+      field.dispatchEvent(
+        new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }),
+      );
+    }, text);
+  await paste(0, '駅名\t出発\t予算\r\n東京駅\t9:00\t1000\r\n京都駅\t11:30\t=1+2\r\n');
+  assert.equal(await cells.count(), 9);
+  assert.equal(await cells.nth(8).inputValue(), '=1+2');
+  await cells.nth(3).fill('東京');
+  await cells.nth(3).press('Tab');
+  assert(await cells.nth(4).evaluate((n) => n === document.activeElement));
+  await cells.nth(4).press('Enter');
+  assert(await cells.nth(7).evaluate((n) => n === document.activeElement));
+  await shot('table');
+  await checkWidth();
+  await preview.getByRole('button', { name: '行を追加' }).click();
+  await preview.getByRole('button', { name: '列を追加' }).click();
+  assert.equal(await cells.count(), 16);
+  await form.getByRole('button', { name: '元に戻す', exact: true }).click();
+  assert.equal(await cells.count(), 12);
+  await cells.last().fill('3|4');
+  assert((await memo.inputValue()).includes('3\\|4'));
+  await memo.fill((await memo.inputValue()) + '\n\n- [ ] 行程を確認');
+  await form.getByRole('button', { name: '表を追加' }).click();
+  await cells.first().fill('乗車駅');
+  await cells.last().fill('最後のセル');
+  await preview.locator('input[type=checkbox]').check();
+  const after = await memo.inputValue();
+  for (const value of ['乗車駅', '最後のセル', '- [x] 行程を確認', '3\\|4'])
+    assert(after.includes(value), value);
+  await checkWidth();
+  await save.click();
+  await modal.waitFor({ state: 'detached' });
+  await page.reload();
+  await packing.waitFor();
+  assert.equal(await packing.locator('.markdown-body strong').last().textContent(), '切符');
+  assert.equal(await packing.locator('table').count(), 2);
+  assert.equal(await packing.locator('td').last().textContent(), '最後のセル');
+  await checkWidth();
+  if (size.width > 800) await checkFolder(page);
+  await page.locator('.heading-actions').getByRole('button', { name: 'URLを追加' }).click();
+  const bookmark = page.locator('#bookmark-form');
+  await bookmark.locator('input[type=url]').fill('https://truefav.invalid/test-article');
+  await bookmark.locator('textarea[name=memo]').fill('**要確認**');
+  assert.equal(
+    await bookmark.locator('.markdown-controls input[type=checkbox]:not(.markdown-task input)').count(),
+    0,
+  );
+  assert.equal(await bookmark.locator('.markdown-preview strong').textContent(), '要確認');
+  await save.click();
+  await modal.waitFor({ state: 'detached' });
+  await page.reload();
+  const cardMemo = page.locator('.post-grid .card-memo');
+  await cardMemo.locator('.memo-text strong').waitFor();
+  await cardMemo.locator('.memo-edit').click();
+  const inline = page.locator('.memo-editor');
+  assert.equal(
+    await inline.locator('.markdown-controls input[type=checkbox]:not(.markdown-task input)').count(),
+    0,
+  );
+  assert.equal(await inline.locator('textarea').inputValue(), '**要確認**');
+  await inline.locator('textarea').fill('**確認済み**');
+  assert.equal(await inline.locator('.markdown-preview strong').textContent(), '確認済み');
+  await inline.locator('button[type=submit]').click();
+  await inline.waitFor({ state: 'detached' });
+  await page.reload();
+  await cardMemo.waitFor();
+  assert.equal(await cardMemo.locator('.memo-text strong').textContent(), '確認済み');
+  console.log(
+    'PASS Markdown editor, link, preview tasks, card mode',
+    size.width > 800 ? 'and folder with local images, aliases, tags, hidden files' : '',
+  );
   assert.deepEqual(errors, []);
   console.log(
     'PASS',

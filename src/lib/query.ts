@@ -44,7 +44,8 @@ export function workTagGroup(p: Bookmark) {
 }
 
 export function bookmarkSearchText(p: Bookmark) {
-  if (isNoteUrl(p.url)) return fold([p.title, p.memo].join(' '));
+  if (isNoteUrl(p.url))
+    return fold([p.title, p.memo, p.notePath, ...(p.noteAliases ?? [])].filter(Boolean).join(' '));
   const file = describeFile(p);
   return fold(
     [

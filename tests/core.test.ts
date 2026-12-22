@@ -35,8 +35,8 @@ test('X memos are user-owned, searchable and preserved on a second like and in b
   const item = { ...post('531010'), memo: 'サイト側の値' };
   const saved = await repo.savePost(item);
   assert.equal(saved.memo, undefined);
-  const memo = '=自分のメモ\n本棚の採寸と配色';
-  await repo.updateMemo(item.id, '  ' + memo + '\n');
+  const memo = '  =自分のメモ\n本棚の採寸と配色\n';
+  await repo.updateMemo(item.id, memo);
   const noted = (await repo.listPosts()).find((p) => p.id === item.id)!;
   assert.equal(noted.memo, memo);
   assert.equal(noted.savedAt, saved.savedAt);
@@ -114,7 +114,8 @@ test('同期で受信したメモを古い下書きで消さず、同じ内容�
     repo.updateAnnotations(saved.id, { memo: '', tags: ['同時に変更'] }, undefined, '以前のメモ'),
     repo.MemoConflictError,
   );
-  await repo.updateMemo(saved.id, '  スマホで追記  ', '');
+  await assert.rejects(repo.updateMemo(saved.id, '  スマホで追記  ', ''), repo.MemoConflictError);
+  await repo.updateMemo(saved.id, remote.memo, '');
   assert.deepEqual(await item(), received);
   assert.equal(await pending(), false);
 
@@ -160,7 +161,8 @@ test('ブックマークのタイトルだけ編集した場合は、同期で�
     false,
   );
 
-  const renamed = await edit('  編集前  ');
+  await assert.rejects(edit('  編集前  '), repo.MemoConflictError);
+  const renamed = await edit(draft.memo);
   assert.equal(renamed.title, '新タイトル');
   assert.equal(renamed.memo, remote.memo);
   assert.equal((await edit(remote.memo)).updatedAt, renamed.updatedAt);

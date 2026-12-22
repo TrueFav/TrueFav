@@ -1,3 +1,4 @@
+import { markdownEditor } from './markdown-note';
 import { UserError } from '../lib/user-error';
 import { pageImageEditor } from './page-image-editor';
 import { isVideoPage } from '../lib/video-thumbnail';
@@ -404,7 +405,8 @@ function showEditor(
   save.setAttribute('form', form.id);
   const memoDraft = trackMemo(memo, save, item?.memo);
   const attachments = attachmentEditor(modal.box, item?.attachments, save);
-  memo.parentElement!.after(attachments.panel);
+  const format = markdownEditor(memo, item);
+  memo.parentElement!.after(format.root, attachments.panel);
   const savedVideoImage = current?.pageImage && isVideoPage(current.url);
   const image =
     !isDemo &&
@@ -621,7 +623,10 @@ function showEditor(
       } catch (error) {
         if (existing && error instanceof SavedLinkError) {
           if (url.value === submitted && modal.box.open) existing(error);
-        } else memoDraft.showConflict(error);
+        } else {
+          format.edit();
+          memoDraft.showConflict(error);
+        }
       } finally {
         save.disabled = memoDraft.comparing;
       }

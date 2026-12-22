@@ -137,6 +137,26 @@
               note. Select a tag or site to narrow the results. Clear filters to see everything again.
             </p>
             <p>
+              On desktop, select “Hide sidebar” above the list to make more room for cards. Select “Show
+              sidebar” to bring your tags back. Each browser remembers this choice.
+            </p>
+            <p>
+              From 0.20.6, standalone notes and notes on cards display <strong>Markdown</strong>. Write
+              ordinary text as usual. Older notes may look different, but you can still see the original text
+              when you edit them.
+            </p>
+            <p>
+              Type <code>## Trip plans</code> on one line and <code>- [ ] Buy tickets</code> on the next. The
+              preview directly below the text shows the heading and checklist as you type. Checking an item in
+              the preview updates the text too.
+            </p>
+            <p>
+              Select <strong>Add table</strong> in the preview to start with two columns. Type directly into
+              cells, move between them with Tab or Enter, and add rows or columns as needed. You can paste a
+              range of cells from Excel or other tab-separated data. TrueFav treats formulas as text. Select
+              <strong>Save</strong> to keep your changes.
+            </p>
+            <p>
               The Chrome extension can capture article text when enabled. Pasting a URL in the web app does
               not fetch the full article. You can search captured text after syncing or importing it.
             </p>
@@ -373,7 +393,7 @@
                 <strong>Tab</strong> and use Chrome’s usual controls.
               </li>
               <li>
-                A fresh install of TrueFav for Chrome 0.20.5 turns on <strong>Include web search</strong>.
+                A fresh install of TrueFav for Chrome 0.20.6 turns on <strong>Include web search</strong>.
                 Press <strong>Enter</strong> without selecting a suggestion to open a regular URL or send your
                 query to Chrome’s default search engine. To turn this off, go to Advanced → Quick search in
                 the main extension. Updating from an earlier version keeps your settings.
@@ -417,7 +437,7 @@
               move to the search box. If you start typing right away, Chrome uses the address bar.
             </p>
             <p>
-              A fresh install of the main extension 0.20.5 turns on “Show search suggestions on new tabs”
+              A fresh install of the main extension 0.20.6 turns on “Show search suggestions on new tabs”
               under <a href="#quick-search">Quick search</a>. New Tab passes your input to the main extension
               on this device as you type and displays the titles and URLs of matching saved links. If “Suggest
               open tabs” is also on, results include matching tabs and their IDs for switching. You can change
@@ -1043,26 +1063,35 @@
             </p>
             <h3 id="import-markdown">Markdown files from Obsidian or Notion</h3>
             <p>
-              Choose <strong>Obsidian (Markdown)</strong> as the source, then select
-              <strong>Import Markdown</strong>. For Obsidian, choose <code>.md</code> or
-              <code>.markdown</code> files from your vault. You can choose several at once, then narrow your
-              selection by file.
+              Choose <strong>Obsidian (Markdown)</strong> as the source. Select
+              <strong>Import Markdown</strong> to pick UTF-8 <code>.md</code> or <code>.markdown</code> files
+              and the images they use. From 0.20.6, supported browsers also let you select a whole vault with
+              <strong>Choose a Markdown folder</strong>.
             </p>
             <p>
-              For <strong>Notion</strong>, extract your exported ZIP and select only the
-              <code>.md</code> pages. In 0.19.9 or later, it removes the trailing ID from the note title only
-              if the rest of the file name matches the heading on the first line.
+              For <strong>Notion</strong> pages, unzip your export first. TrueFav removes the trailing ID from
+              the title only when the rest of the file name matches the heading on the first line.
             </p>
             <p>
-              For example, <code>Kyoto cafés.md</code> becomes a note titled “Kyoto cafés”. The note keeps the
-              original text, including properties at the top, tags and <code>[[internal links]]</code>.
-              TrueFav leaves tags as text, skips attachments and images, and does not fetch linked content.
-              Choose up to 1,000 UTF-8 files totaling 50 MB per import, with up to 100,000 characters per
-              note.
+              Select the notes you want and check the image counts. TrueFav saves up to
+              <strong>four still images per note</strong> from the local files you selected, such as
+              <code>![[map.png]]</code>. It skips remote images. Each import can include up to 1,000 files
+              totaling 50 MB, including images. Each note can have up to 100,000 characters.
             </p>
             <p>
-              Importing the same title and text again adds no duplicates. Changing either creates a new note
-              when you import again.
+              To turn YAML <code>tags</code> and inline tags like <code>#travel</code> into personal tags,
+              select <strong>Import note tags as my tags</strong>. This is off by default. A matching sharing
+              tag may make a note available to AI.
+            </p>
+            <p>
+              <code>Kyoto cafés.md</code> becomes a note titled “Kyoto cafés”. The source text keeps the YAML
+              properties. Follow <code>[[Kyoto cafés]]</code> to a saved note when TrueFav can identify a
+              single match by name, relative path or a name in <code>aliases</code>.
+            </p>
+            <p>
+              <strong>Choose the same folder when importing again.</strong> For notes in subfolders, TrueFav
+              checks the relative path as well as the file name and text. Picking a file individually and
+              later choosing its parent folder can create a duplicate if the path changes.
             </p>
             <h3>Review your selection</h3>
             <p>
@@ -1116,11 +1145,26 @@
               The browser keeps a record of the write. TrueFav cannot confirm that normal downloads finished
               or tell if you later moved or deleted a file. Open the file to check it.
             </p>
+            <h3>Open notes in Obsidian or another editor</h3>
+            <p>
+              In <strong>Backups &amp; data</strong>, select <strong>Export Markdown (ZIP)</strong>. Unzip the
+              archive to open each standalone note and card note as a separate <code>.md</code> file. Keep the
+              archive private. It also includes your tags, source links and attached images.
+            </p>
+            <p>
+              TrueFav skips external images in Markdown. Other editors may load them automatically, so check
+              their settings before opening the files.
+              <strong>Use a JSONL backup to restore your TrueFav cards and article text.</strong>
+            </p>
             <h3>Read your cards offline in a browser</h3>
             <p>
               Go to <strong>Backups &amp; data</strong> and select <strong>Save offline HTML</strong>. Open
               the <code>.html</code> file in a browser to search posts, notes and saved article text, filter
               by tag and view images you attached. Everything you need is in that one file.
+            </p>
+            <p>
+              HTML files exported from 0.20.6 onward display Markdown headings, tables and imported images.
+              You can also follow internal links between notes in the file.
             </p>
             <p>
               The file is unencrypted. Keep it private and open only trusted HTML files you exported yourself.

@@ -454,7 +454,7 @@ async function check(page, entry, target) {
       markdown.map(([name, text]) => ({ name, mimeType: 'text/markdown', buffer: Buffer.from(text) })),
     );
     await clearSelection(markdown.length);
-    assert.equal(await tags.count(), 0);
+    assert.equal(await tags.isChecked(), false);
     await option('山歩き.md').check();
     const search = preview.locator('.migration-search');
     await search.fill('route');
@@ -514,8 +514,11 @@ async function check(page, entry, target) {
     assert.equal(await card('花の図書館').count(), 0);
     for (const title of ['山の計画', '帰りの電車', '山歩き', 'route', notionTitle])
       assert.equal(await card(title).locator('.card-tags .tag-pill').count(), 0);
-    for (const [i, title] of ['山歩き', 'route', notionTitle].entries())
-      assert.equal(await card(title).locator('.post-text').textContent(), markdown[i][1]);
+    for (const title of ['山歩き', 'route', notionTitle])
+      assert.equal(await card(title).locator('.post-text.markdown-body').count(), 1);
+    assert.equal(await card('山歩き').locator('.post-text h1').textContent(), '準備');
+    assert.equal(await card('山歩き').locator('.post-text button').textContent(), '山の計画');
+    assert.equal(await card(notionTitle).locator('.post-text h1').textContent(), notionTitle);
     assert.equal(await page.locator('[data-migration-image]').count(), 0);
     assert.equal(await page.evaluate(() => window.importedScript), undefined);
   }
@@ -564,10 +567,11 @@ async function check(page, entry, target) {
     await bookmark.waitFor();
     assert.equal(await page.locator('.post-grid .post-card').count(), 2);
     assert.equal(await memo.locator('.page-title').textContent(), files[0].title);
-    assert.equal(
-      await memo.locator('.post-text').textContent(),
-      '持ち物\n水筒\n帽子\n\nhttps://walk.example/lake',
-    );
+    assert.deepEqual(await memo.locator('.post-text p').allTextContents(), [
+      '持ち物\n水筒\n帽子',
+      'https://walk.example/lake',
+    ]);
+    assert.equal(await memo.locator('.post-text a').getAttribute('href'), 'https://walk.example/lake');
     assert.equal(await memo.locator('.saved-date').getAttribute('datetime'), '2024-05-01T12:34:56.000Z');
     assert.deepEqual(
       await memo.locator('.card-tags .tag-pill').allTextContents(),
@@ -681,7 +685,11 @@ async function checkMigrationLinks(browser, locale, width) {
     const card = page.locator('.post-grid .note-card');
     await card.waitFor();
     assert.equal(await card.count(), 1);
-    assert.equal(await card.locator('.post-text').textContent(), '- [x] お茶\n- [ ] 水');
+    const tasks = card.locator('.post-text .markdown-task');
+    assert.deepEqual(await tasks.allTextContents(), ['お茶', '水']);
+    assert.equal(await tasks.nth(0).locator('input').isChecked(), true);
+    assert.equal(await tasks.nth(1).locator('input').isChecked(), false);
+    assert.equal(await tasks.locator('input:disabled').count(), 2);
     assert.equal(await card.locator('.tag-pill').textContent(), '旅行');
     assert.equal(await select.count(), 0);
     await page.goto(entry + '#migrate=__proto__');

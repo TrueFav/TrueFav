@@ -322,6 +322,8 @@ async function checkLegacyCard(context, origin) {
   const original = 'https://embed.pixiv.net/decorate.php?illust_id=456';
   const legacy = { ...saved, pixiv: { previewUrl: original } };
   const lookup = 'https://www.phixiv.net/api/v1/statuses/29884416';
+  const stale = proxyImage.replace('23/11/30', '23/10/00');
+  let latest = proxyImage;
   const errors = [];
   const calls = [];
   context.on('weberror', (error) => errors.push(error.error().message));
@@ -330,12 +332,13 @@ async function checkLegacyCard(context, origin) {
     const req = route.request();
     const url = req.url();
     if (url !== original) calls.push(url);
+    if (url === stale) return route.fulfill({ status: 404, body: '' });
     if (req.method() === 'GET' && !(await req.headerValue('referer'))) {
       if (req.resourceType() === 'image' && [original, proxyImage].includes(url))
         return route.fulfill(portrait);
       if (req.resourceType() === 'fetch' && url === lookup)
         return route.fulfill({
-          json: { id: '456', media_attachments: [{ type: 'image', url: proxyImage }] },
+          json: { id: '456', media_attachments: [{ type: 'image', url: latest }] },
         });
     }
     errors.push(req.method() + ' ' + url);
@@ -425,6 +428,50 @@ async function checkLegacyCard(context, origin) {
     await checkCover(card, proxyImage);
     assert.deepEqual(calls, [lookup, proxyImage]);
     assert.deepEqual(await storedCard(page), legacy);
+
+    // 保存済みの日時が古いときは、拡張版だけが現在のパスを確認する。
+    const outdated = {
+      ...legacy,
+      pixiv: { previewUrl: original, coverSource: source.replace('23/11/30', '23/10/00') },
+    };
+    await storedCard(page, outdated);
+    calls.length = 0;
+    await page.reload();
+    await card.locator('a.pixiv-preview img').waitFor({ state: 'attached' });
+    await page.getByText('架空の風景', { exact: true }).first().waitFor();
+    await card.locator('a.pixiv-preview').scrollIntoViewIfNeeded();
+    await page.waitForFunction(
+      () =>
+        document.querySelector('.phixiv-cover-help') ||
+        document.querySelector('img.artwork-full')?.naturalWidth > 0,
+    );
+    assert.deepEqual(calls, [stale, lookup, proxyImage]);
+    await checkCover(card, proxyImage);
+    assert.deepEqual(await storedCard(page), outdated);
+    // 同じ画像しかない場合は繰り返し要求せず従来のプレビューを表示する。
+    latest = stale;
+    calls.length = 0;
+    await page.reload();
+    await checkCover(card, original);
+    assert.deepEqual(calls, [stale, lookup]);
+    assert.match(await card.locator('.phixiv-cover-help').innerText(), /読み込めませんでした/);
+
+    // ブラウザ側での後からの権限解除は通信エラーと区別する。
+    await storedCard(page, legacy);
+    calls.length = 0;
+    await page.evaluate(() => sessionStorage.removeItem('test-permissions'));
+    await page.reload();
+    await checkCover(card, original);
+    assert.deepEqual(calls, []);
+    assert.match(await card.locator('.phixiv-cover-help').innerText(), /アクセス許可/);
+    latest = proxyImage;
+    await page.evaluate(
+      (origin) => sessionStorage.setItem('test-permissions', JSON.stringify([{ origins: [origin] }])),
+      origin,
+    );
+    await page.reload();
+    await checkCover(card, proxyImage);
+    assert.deepEqual(calls, [lookup, proxyImage]);
 
     // ブラウザの許可が残っても、設定をオフにすると従来の画像だけを読む。
     await page.locator('.settings-button').click();

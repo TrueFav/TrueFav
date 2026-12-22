@@ -1,3 +1,4 @@
+import type { AttachedImage } from '../../lib/attachments';
 import type { NotionColumns } from '../../lib/migration-csv';
 
 export interface ImportedLink {
@@ -17,6 +18,10 @@ export interface ImportedNote {
   created?: string;
   updated?: string;
   fileName?: string;
+  notePath?: string;
+  noteAliases?: string[];
+  images?: AttachedImage[];
+  skippedImages?: number;
   // 同一の書き出しを再度取り込んでも変わらない値。カードIDへの変換は本体で行う。
   identity: readonly unknown[];
 }

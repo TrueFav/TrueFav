@@ -58,7 +58,7 @@ async function pageStart() {
 </header>
 <main>
   <h1>${title}</h1>
-  <p class="subtle">${uiText('このファイルは暗号化されていません。元のリンクを開いたときだけ外部サイトに接続します。', 'This private copy is unencrypted. Only opening an original link connects to an external site.')}</p>
+  <p class="subtle">${uiText('このファイルは暗号化されていません。外部リンクを開いたときだけ外部サイトに接続します。', 'This private copy is unencrypted. External sites are contacted only when you open a link.')}</p>
   <noscript>${uiText('JavaScriptが有効なブラウザでこのファイルを開いてください。', 'Open this file in a browser with JavaScript enabled.')}</noscript>
   <progress id="pending" aria-label="${title}" hidden></progress>
   <p id="problem" hidden role="alert">${uiText('ファイルが不完全か破損している可能性があります。TrueFavからもう一度書き出してください。', 'This copy may be incomplete or damaged. Export a new copy from TrueFav.')}</p>

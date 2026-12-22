@@ -1,7 +1,6 @@
 import { parseBookmarksHtml, parseHatenaBookmarks } from '../../lib/bookmarks-import';
 import { parseEnex } from '../../lib/enex-import';
 import { uiText } from '../../lib/i18n';
-import { parseMarkdownFiles } from '../../lib/markdown-import';
 import {
   notionColumnNames,
   parseMigrationCsv,
@@ -11,6 +10,7 @@ import {
 import { readMigrationText } from '../../lib/migration-file';
 import catalog from './catalog.json';
 import { keep } from './keep';
+import { markdown } from './markdown';
 import type { MigrationSource } from './source';
 
 const html = '.html,.htm,text/html';
@@ -64,28 +64,7 @@ const readers = {
       return { ...parsed, notes };
     },
   },
-  markdown: {
-    accept: '.md,.markdown',
-    multiple: true,
-    groupBy: 'files',
-    label: () => uiText('Markdownを取り込む', 'Import Markdown'),
-    hint: () =>
-      uiText(
-        'Obsidianなどのメモを複数選べます。UTF-8の.md・.markdownファイルを1回に1,000件、合計50 MBまで取り込めます。',
-        'Choose notes from Obsidian or other apps. Select up to 1,000 UTF-8 .md or .markdown files (50 MB total).',
-      ),
-    async read(files) {
-      const parsed = await parseMarkdownFiles(files);
-      return {
-        ...parsed,
-        notes: parsed.notes.map((note) => ({
-          ...note,
-          tags: [],
-          identity: [note.originalTitle ?? note.title, note.body.trim()],
-        })),
-      };
-    },
-  },
+  markdown,
   keep,
   notion: {
     accept: csv,

@@ -1,3 +1,4 @@
+import { markdownEditor } from './markdown-note';
 import { saveNote } from '../lib/client';
 import { uiText } from '../lib/i18n';
 import { createNote } from '../lib/note';
@@ -42,7 +43,8 @@ export function editNote({ render, refresh }: LibraryView, current?: Bookmark) {
   titleLabel.append(title);
   memoLabel.append(memo);
   const tags = tagField(current ? { site: '', tags: current.tags } : undefined);
-  form.append(titleLabel, memoLabel, tags.element);
+  const format = markdownEditor(memo, current);
+  form.append(titleLabel, memoLabel, format.root, tags.element);
   modal.body.append(form);
 
   const save = button(uiText('保存する', 'Save'), 'button primary', undefined, 'check');

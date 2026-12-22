@@ -1,3 +1,4 @@
+import { markdownEditor, markdownView } from './markdown-note';
 import { uiText } from '../lib/i18n';
 import { updateMemo } from '../lib/client';
 import type { Favorite } from '../lib/types';
@@ -32,7 +33,13 @@ export function createMemoEditor({ refresh, renderGrid }: LibraryView) {
     if (!view && post.memo) {
       const edit = iconButton(uiText('メモを編集', 'Edit note'), 'memo', () => editMemo(card, post, preview));
       edit.classList.add('memo-edit');
-      view = cardText(key, post.memo, preview ? '' : (query.text ?? ''), { memoEdit: edit });
+      view = cardText(
+        key,
+        post.memo,
+        preview ? '' : (query.text ?? ''),
+        { memoEdit: edit },
+        markdownView(post.memo, post),
+      );
     }
 
     if (view) card.insertBefore(view, card.querySelector('.card-tags, .card-footer'));
@@ -78,7 +85,8 @@ export function createMemoEditor({ refresh, renderGrid }: LibraryView) {
 
     const cancel = button(uiText('キャンセル', 'Cancel'), 'button secondary small', close);
     buttons.append(cancel, save);
-    form.append(input, buttons);
+    const format = markdownEditor(input, post);
+    form.append(input, format.root, buttons);
 
     // 文字の変換中は、確定や取り消しのキーを入力側に任せる。
     input.addEventListener('keydown', (event) => {
@@ -121,6 +129,7 @@ export function createMemoEditor({ refresh, renderGrid }: LibraryView) {
             memo ? uiText('メモを保存しました', 'Note saved') : uiText('メモを消去しました', 'Note removed'),
           );
         } catch (error) {
+          format.edit();
           draft.showConflict(error);
         } finally {
           save.disabled = draft.comparing;

@@ -4,6 +4,7 @@ import { phixiv } from './phixiv';
 // 本体は通常プレビューを常に用意する。追加の表紙がなくても表示や編集を続行できる。
 export interface ArtworkPreview {
   resolve(frame: HTMLElement, show: (url?: string) => void): void;
+  recover?(frame: HTMLElement, show: (url?: string) => void): void;
   fallback(src?: string): HTMLElement | undefined;
 }
 

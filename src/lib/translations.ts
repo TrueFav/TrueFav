@@ -20,6 +20,70 @@ import { welcomeTranslations } from './welcome-translations';
 // 利用者が保存したタイトル、メモ、タグは翻訳しない。
 export const translations: Readonly<Record<string, readonly [string, string, string]>> = {
   ...assistanceTranslations,
+  'Add table': ['표 추가', '添加表格', '新增表格'],
+  'Add row': ['행 추가', '添加行', '新增列'],
+  'Add column': ['열 추가', '添加列', '新增欄'],
+  'Undo edit': ['실행 취소', '撤销编辑', '復原編輯'],
+  'Heading {0}': ['제목 {0}', '表头 {0}', '標題 {0}'],
+  'Row {0}, column {1}': ['{0}행 {1}열', '第 {0} 行，第 {1} 列', '第 {0} 列，第 {1} 欄'],
+  'Edit up to 1,000 cells per table and 100,000 characters per note.': [
+    '표는 1,000셀, 메모는 10만 자까지 편집할 수 있습니다.',
+    '每张表最多可编辑 1,000 个单元格，每条笔记最多 10 万个字符。',
+    '每張表格最多可編輯 1,000 個儲存格，每則筆記最多 10 萬個字元。',
+  ],
+  'Choose a Markdown folder': ['Markdown 폴더 선택', '选择 Markdown 文件夹', '選擇 Markdown 資料夾'],
+  'Choose UTF-8 .md or .markdown files and their images, or select an Obsidian folder. Up to 1,000 files and 50 MB in total.':
+    [
+      'UTF-8 .md 또는 .markdown 파일과 이미지를 선택하거나 Obsidian 폴더를 선택하세요. 한 번에 최대 1,000개, 총 50MB입니다.',
+      '选择 UTF-8 编码的 .md 或 .markdown 文件及图片，或选择 Obsidian 文件夹。每次最多 1,000 个文件，合计 50 MB。',
+      '選擇 UTF-8 編碼的 .md 或 .markdown 檔案和圖片，或選擇 Obsidian 資料夾。每次最多 1,000 個檔案，合計 50 MB。',
+    ],
+  'File names become titles. Markdown, properties, aliases and relative paths are kept. Only images linked from the selected files are attached, up to four per note. External images are never downloaded.':
+    [
+      '파일 이름이 제목이 됩니다. Markdown, 속성, 별칭과 상대 경로를 유지합니다. 선택한 파일에서 연결한 이미지만 메모당 최대 4개 첨부합니다. 외부 이미지는 내려받지 않습니다.',
+      '文件名用作标题。保留 Markdown、属性、别名和相对路径。每条笔记最多附加 4 张所选文件引用的本地图片，不下载外部图片。',
+      '檔名用作標題。保留 Markdown、屬性、別名和相對路徑。每則筆記最多附加 4 張所選檔案引用的本機圖片，不下載外部圖片。',
+    ],
+  'Attaching {0} local images. Skipping {1} missing, unsupported or excess images.': [
+    '로컬 이미지 {0}개를 첨부합니다. 찾을 수 없거나 지원하지 않거나 한도를 넘은 이미지 {1}개는 건너뜁니다.',
+    '将附加 {0} 张本地图片。已跳过 {1} 张缺失、不支持或超出限制的图片。',
+    '將附加 {0} 張本機圖片。已略過 {1} 張遺失、不支援或超出限制的圖片。',
+  ],
+  'The ZIP file is too large. Use JSONL for a backup.': [
+    'ZIP 파일이 너무 큽니다. JSONL로 백업하세요.',
+    'ZIP 文件太大。请用 JSONL 备份。',
+    'ZIP 檔案太大。請用 JSONL 備份。',
+  ],
+  'Export Markdown (ZIP)': ['Markdown으로 내보내기(ZIP)', '导出 Markdown (ZIP)', '匯出 Markdown (ZIP)'],
+  'Unzip to open each note in Obsidian or another editor. Includes standalone notes, card notes, my tags, source links and attached images. Use JSONL to restore your library.':
+    [
+      '압축을 풀고 Obsidian 등의 편집기에서 메모를 열 수 있습니다. 독립 메모, 카드 메모, 내 태그, 원본 링크와 첨부 이미지가 포함됩니다. 라이브러리 복원에는 JSONL을 사용하세요.',
+      '解压后可用 Obsidian 等编辑器打开每条笔记。包含独立笔记、卡片笔记、我的标签、来源链接和附图。请用 JSONL 恢复收藏库。',
+      '解壓縮後可用 Obsidian 等編輯器開啟每則筆記。包含獨立筆記、卡片筆記、我的標籤、來源連結和附圖。請用 JSONL 還原收藏庫。',
+    ],
+  'No notes to export.': ['내보낼 메모가 없습니다.', '没有可导出的笔记。', '沒有可匯出的筆記。'],
+  'Markdown download started ({0} notes). Unzip the file before opening it.': [
+    'Markdown 다운로드를 시작했습니다(메모 {0}개). 압축을 풀고 열어 주세요.',
+    '已开始下载 Markdown（{0} 条笔记）。请解压后打开。',
+    '已開始下載 Markdown（{0} 則筆記）。請解壓縮後開啟。',
+  ],
+  'This private copy is unencrypted. External sites are contacted only when you open a link.': [
+    '이 개인 사본은 암호화되지 않습니다. 링크를 열 때만 외부 사이트에 연결합니다.',
+    '此私人副本未经加密。仅在打开链接时连接外部网站。',
+    '此私人副本未加密。只在開啟連結時連線至外部網站。',
+  ],
+  'All notes now use Markdown. The original text stays intact. In the preview below your text, check off tasks or select “Add table” to edit cells and paste data from Excel.':
+    [
+      '모든 메모에 Markdown이 적용되며 원문은 그대로 유지됩니다. 입력란 아래 미리보기에서 할 일을 체크하거나 ‘표 추가’를 눌러 셀을 편집하고 Excel 데이터를 붙여넣을 수 있습니다.',
+      '所有笔记均按 Markdown 格式显示，原文保持不变。在输入框下方的预览区可以勾选待办事项，也可以点击“添加表格”直接编辑单元格或粘贴 Excel 数据。',
+      '所有筆記都以 Markdown 格式顯示，原文保持不變。你可以在輸入欄下方的預覽區勾選待辦事項，或按下「新增表格」直接編輯儲存格、貼上 Excel 資料。',
+    ],
+  'Import an Obsidian folder with internal links and images. Importing tags is optional. Export your notes as a ZIP of Markdown files.':
+    [
+      'Obsidian 폴더에서 내부 링크와 이미지를 함께 가져오세요. 태그는 선택 사항입니다. 메모를 Markdown 파일이 담긴 ZIP으로 내보낼 수 있습니다.',
+      '可从 Obsidian 文件夹导入笔记、内部链接和图片。标签可选。还能将笔记导出为包含 Markdown 文件的 ZIP。',
+      '可從 Obsidian 資料夾匯入筆記、內部連結和圖片。標籤可選。也能將筆記匯出為含 Markdown 檔案的 ZIP。',
+    ],
   ...launcherTranslations,
   ...libraryShortcutTranslations,
   ...migrationTranslations,
@@ -1392,6 +1456,8 @@ export const translations: Readonly<Record<string, readonly [string, string, str
   'Settings & data': ['설정 및 데이터 관리', '设置与数据管理', '設定與資料管理'],
   'Close menu': ['메뉴 닫기', '关闭菜单', '關閉選單'],
   'Open menu': ['메뉴 열기', '打开菜单', '打開選單'],
+  'Hide sidebar': ['사이드바 숨기기', '隐藏侧边栏', '隱藏側邊欄'],
+  'Show sidebar': ['사이드바 표시', '显示侧边栏', '顯示側邊欄'],
   'My library': ['내 라이브러리', '我的收藏库', '我的收藏庫'],
   Collection: ['컬렉션', '收藏', '收藏'],
   Offline: ['오프라인', '离线', '離線'],

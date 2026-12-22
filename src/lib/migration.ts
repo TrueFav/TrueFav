@@ -20,6 +20,8 @@ interface Preview {
   added: number;
   repeated: number;
   omittedTags: number;
+  images: number;
+  skippedImages: number;
   samples: Pick<Bookmark, 'title' | 'tags'>[];
 }
 export interface MigrationGroup {
@@ -30,7 +32,8 @@ export interface MigrationGroup {
 export interface MigrationSummary extends Preview {
   kind: MigrationId;
   groups: MigrationGroup[];
-  preview(selected: ReadonlySet<number>): Preview;
+  preview(selected: ReadonlySet<number>, markdownTags?: boolean): Preview;
+  hasMarkdownTags: boolean;
   total: number;
   existing: number;
   skipped: number;
@@ -40,6 +43,8 @@ export interface MigrationSummary extends Preview {
 }
 export interface MigrationChoice {
   tags: boolean;
+  // 従来の一律 tags: true では本文由来のタグを AI の共有条件に加えない。
+  markdownTags?: boolean;
   groups?: ReadonlySet<number>;
 }
 type Approve = (summary: MigrationSummary) => Promise<MigrationChoice | undefined>;
@@ -65,6 +70,11 @@ async function noteCard(entry: ImportedNote, kind: MigrationId): Promise<Bookmar
     url,
     title: entry.title,
     memo: entry.body,
+    ...(kind === 'markdown' && {
+      notePath: entry.notePath,
+      noteAliases: entry.noteAliases,
+      attachments: entry.images?.length ? { images: entry.images } : undefined,
+    }),
     savedAt,
     updatedAt: entry.updated || savedAt,
   });
@@ -158,27 +168,31 @@ export async function migrateMarkdown(
   return migrateSource('markdown', files, approve, progress, imported);
 }
 
-type Row = { key: string; card: Bookmark; groups: number[]; tags: string[] };
+type Row = { key: string; card: Bookmark; groups: number[]; tags: string[]; skippedImages?: number };
 
 // 選択外の同一URLからタイトルやタグが混ざらないように、重複をまとめる前に範囲を絞る。
 // 元のカードは変更しない。何度選び直してもプレビューと確定時に同じ処理を使う。
-function collect(rows: Row[], selected?: ReadonlySet<number>) {
+function collect(rows: Row[], selected?: ReadonlySet<number>, withTags = true) {
   const fresh = new Map<string, Bookmark>();
   let repeated = 0,
+    images = 0,
+    skippedImages = 0,
     omittedTags = 0;
   for (const row of rows) {
     if (selected && !row.groups.some((id) => selected.has(id))) continue;
     let item = fresh.get(row.key);
     if (item) repeated++;
     else {
-      item = { ...row.card, tags: [...row.card.tags] };
+      item = { ...row.card, tags: withTags ? [...row.card.tags] : [] };
       fresh.set(row.key, item);
+      images += item.attachments?.images.length ?? 0;
+      skippedImages += row.skippedImages ?? 0;
     }
-    omittedTags += addTags(item, row.tags);
+    if (withTags) omittedTags += addTags(item, row.tags);
   }
   const cards = [...fresh.values()];
   const samples = cards.slice(0, 4).map(({ title, tags }) => ({ title, tags: [...tags] }));
-  return { cards, preview: { added: cards.length, repeated, omittedTags, samples } };
+  return { cards, preview: { added: cards.length, repeated, omittedTags, images, skippedImages, samples } };
 }
 
 async function prepareMigration(
@@ -252,7 +266,13 @@ async function prepareMigration(
           tags: [...entry.tags, ...entry.folders],
         });
       } else if ('fileName' in entry && entry.fileName && grouping === 'files') {
-        rows.push({ key, card, groups: [group([entry.fileName])], tags: [] });
+        rows.push({
+          key,
+          card,
+          groups: [group([entry.fileName])],
+          tags: entry.tags,
+          skippedImages: entry.skippedImages,
+        });
       } else {
         rows.push({
           key,
@@ -264,19 +284,24 @@ async function prepareMigration(
     }
     progress?.('check', Math.min(i + 32, entries.length), entries.length);
   }
-  const initial = collect(rows).preview;
+  const initial = collect(rows, undefined, kind !== 'markdown').preview;
   const choice = await approve({
     ...stats,
     ...initial,
     groups,
-    preview: (selected) => collect(rows, selected).preview,
+    hasMarkdownTags: kind === 'markdown' && rows.some((row) => row.tags.length > 0),
+    preview: (selected, markdownTags) =>
+      collect(rows, selected, kind !== 'markdown' || !!markdownTags).preview,
   });
   if (!choice) return;
-  const { cards, preview } = collect(rows, choice.groups);
+  const { cards, preview } = collect(
+    rows,
+    choice.groups,
+    choice.tags && (kind !== 'markdown' || !!choice.markdownTags),
+  );
   if (!cards.length) return;
   const unselected = rows.length - cards.length - preview.repeated;
 
-  if (!choice.tags) for (const card of cards) card.tags = [];
   const added = await addMigrationCards(cards, links, (n) => progress?.('restore', n, cards.length));
   if (added.length) {
     imported?.(added);

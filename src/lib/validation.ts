@@ -139,8 +139,10 @@ export function normalizeCapture(input: unknown): CapturedPost {
   };
 }
 
+// Markdownの字下げ、行末の空白、改行は本文の一部。空白だけのメモは空欄として扱う。
 export function normalizeMemo(value: unknown): string | undefined {
-  return str(value, 100000).trim() || undefined;
+  const raw = str(value, 100000);
+  return raw.trim() ? raw : undefined;
 }
 
 // 本文は通常のメモと同じ共有設定・競合判定の対象。タイトルや概要には複製しない。
@@ -333,6 +335,32 @@ export function deletionMarker(kind: Favorite['kind'], id: string, stamp: string
   throw new UserError(uiText('削除記録を確認できませんでした。', 'Couldn’t verify the deletion record.'));
 }
 
+function noteMetadata(v: Record<string, unknown>) {
+  const fields: Pick<Bookmark, 'notePath' | 'noteAliases' | 'attachments'> = {};
+  if (v.deletedAt) return fields;
+  if (v.notePath !== undefined) {
+    const path = str(v.notePath, 2048);
+    if (
+      !/\.(md|markdown)$/i.test(path) ||
+      /[\\:\p{Cc}\p{Bidi_Control}]/u.test(path) ||
+      path.split('/').some((x) => !x || x === '.' || x === '..')
+    )
+      throw new UserError(uiText('メモの形式が正しくありません。', 'Invalid note format.'));
+    fields.notePath = path;
+  }
+  if (v.noteAliases !== undefined) {
+    if (!Array.isArray(v.noteAliases) || v.noteAliases.length > 32)
+      throw new UserError(uiText('メモの形式が正しくありません。', 'Invalid note format.'));
+    const aliases = v.noteAliases
+      .map((a) => str(a, 256).trim())
+      .filter((a) => a && !/[\p{Cc}\p{Bidi_Control}]/u.test(a));
+    if (aliases.length) fields.noteAliases = [...new Set(aliases)];
+  }
+  const images = normalizeAttachments(v.attachments);
+  if (images) fields.attachments = images;
+  return fields;
+}
+
 export function normalizePost(input: unknown): Favorite {
   const v = record(input);
 
@@ -360,6 +388,7 @@ export function normalizePost(input: unknown): Favorite {
         id,
         url: v.url,
         ...normalizeNoteFields(v),
+        ...noteMetadata(v),
         tags: normalizeTags(v.tags ?? []),
         ...dates,
       };

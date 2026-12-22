@@ -120,6 +120,37 @@ test('閲覧用HTMLの保存中も同じ排他制御を使い、書き込みに�
   assert.ok(next.controls.every((item) => !item.disabled));
 });
 
+test('Markdownはメモがある場合だけZIPで書き出し、復元用ファイル選択や保存実績とは分ける', async (t) => {
+  const { window, open, finish } = await setup(t);
+  const { library } = await import('../src/ui/library-state');
+  const { createNote } = await import('../src/lib/note');
+  const posts = library.posts;
+  t.after(() => {
+    library.posts = posts;
+  });
+  library.posts = [];
+  const { write, input, controls } = open();
+  const button = document.querySelector<HTMLButtonElement>('#export-markdown')!;
+  assert.match(button.getAttribute('aria-describedby')!, /export-markdown-hint transfer-export-status/);
+  assert.doesNotMatch(input.accept, /zip|\.md/);
+  const clicks: string[] = [];
+  t.mock.method(window.HTMLAnchorElement.prototype, 'click', function (this: { download: string }) {
+    clicks.push(this.download);
+  });
+  button.click();
+  await finish();
+  assert.match(write.textContent!, /書き出すメモがありません/);
+  assert.deepEqual(clicks, []);
+  library.posts = [await createNote({ title: '資料', memo: 'メモ' })];
+  button.click();
+  assert.ok(controls.every((control) => control.disabled));
+  await finish();
+  assert.equal(clicks.length, 1);
+  assert.match(clicks[0], /^truefav-notes-\d{4}-\d{2}-\d{2}\.zip$/);
+  assert.match(write.textContent!, /メモ1件/);
+  assert.ok(controls.every((control) => !control.disabled));
+});
+
 test('保存先を選んだ後の書き込み中断はキャンセルとして扱わず、再試行を案内する', async (t) => {
   const { window, open, finish } = await setup(t);
   Object.assign(window, {
@@ -204,6 +235,64 @@ test('JSONLの確認を断ると復元を行わず、同じファイルを選び
   assert.equal(confirm.mock.callCount(), 2);
   assert.equal(refresh.mock.callCount(), 1);
   assert.equal(read.textContent, '追加 0件、本文復元 0件、スキップ 0件。');
+});
+
+test('保管庫を選んでもタグは初期オフ。共有の注意と選択したタグを確認でき、キャンセル後は選び直せる', async (t) => {
+  const { window, open, finish, refresh } = await setup(t);
+  const { listPosts, removePosts } = await import('../src/lib/repository');
+  const proto = window.HTMLInputElement.prototype;
+  const old = Object.getOwnPropertyDescriptor(proto, 'webkitdirectory');
+  Object.defineProperty(proto, 'webkitdirectory', { value: false, writable: true, configurable: true });
+  t.after(() => {
+    if (old) Object.defineProperty(proto, 'webkitdirectory', old);
+    else Reflect.deleteProperty(proto, 'webkitdirectory');
+  });
+  const before = await listPosts();
+  open();
+  const select = document.querySelector<HTMLSelectElement>('#migration-source')!;
+  assert.equal(document.querySelector('#import-markdown-folder'), null);
+  select.value = 'markdown';
+  select.dispatchEvent(new window.Event('change') as unknown as Event);
+  const button = document.querySelector<HTMLButtonElement>('#import-markdown-folder')!;
+  const folder = document.querySelector<HTMLInputElement>('#import-markdown-folder + input')!;
+  assert.equal(folder.webkitdirectory, true);
+  const sample = Object.defineProperty(
+    new File(['---\ntags: [旅の共有]\n---\n#外出'], 'タグを確認.md'),
+    'webkitRelativePath',
+    {
+      value: 'Vault/春/タグを確認.md',
+    },
+  );
+  async function choose() {
+    folder.files = [sample] as unknown as FileList;
+    folder.dispatchEvent(new window.Event('change') as unknown as Event);
+    assert.ok(button.disabled && folder.disabled);
+    const started = Date.now();
+    while (!document.querySelector('.migration-preview')) {
+      if (Date.now() - started > 3000) assert.fail('プレビューが開きません');
+      await settle();
+    }
+    const preview = document.querySelector('.migration-preview')!;
+    assert.match(preview.querySelector('.migration-option')!.textContent!, /春\/タグを確認\.md/);
+    const tags = preview.querySelector<HTMLInputElement>('.migration-tags input')!;
+    assert.equal(tags.checked, false);
+    assert.doesNotMatch(preview.querySelector('.migration-samples')!.textContent!, /旅の共有/);
+    tags.click();
+    assert.match(preview.querySelector('.migration-privacy')!.textContent!, /共有用タグ.*AI/);
+    assert.match(preview.querySelector('.migration-samples')!.textContent!, /旅の共有.*外出/);
+    return preview;
+  }
+  (await choose()).querySelector<HTMLButtonElement>('.dialog-footer .secondary')!.click();
+  await finish();
+  assert.deepEqual(await listPosts(), before);
+  assert.ok(!folder.disabled && !button.disabled);
+  (await choose()).querySelector<HTMLButtonElement>('.dialog-footer .primary')!.click();
+  await finish();
+  const saved = (await listPosts()).find((p) => p.notePath === '春/タグを確認.md');
+  assert.ok(saved);
+  t.after(() => removePosts([saved.id]));
+  assert.deepEqual(saved.tags, ['旅の共有', '外出']);
+  assert.equal(refresh.mock.callCount(), 1);
 });
 
 test('Notionの列選択と確認後、設定を開き直しても直前の取り込みだけを確認付きで取り消せる', async (t) => {

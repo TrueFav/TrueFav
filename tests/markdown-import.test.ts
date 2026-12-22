@@ -1,11 +1,74 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { parseMarkdownFiles } from '../src/lib/markdown-import';
+import { markdownProperties, parseMarkdownFiles } from '../src/lib/markdown-import';
 import { UserError } from '../src/lib/user-error';
 
 const note = (name: string, body = '本文') => new File([body], name, { lastModified: 0 });
 
 const pageId = 'a1b2c3d4e5f64789abcdef1234567890';
+
+test('先頭のプロパティからタグと別名だけを拾い、コメントや参照、制御文字、壊れた配列は読まない', () => {
+  const body = [
+    '---',
+    'tags: [旅, "#旅/山", 旅, "New York"] # 行末',
+    'aliases:',
+    '  - "風, 空"',
+    "  - 'It''s blue'",
+    '  - "風, 空"',
+    '  - "\\u202e反転"',
+    '  - ' + '長'.repeat(257),
+    'alias: [未完',
+    'tag: *別名',
+    'tags: #AI',
+    'alias: [#注記]',
+    'tags:',
+    '  - #共有',
+    'description:',
+    '  tags: [対象外]',
+    '...',
+    'tags: [本文]',
+  ].join('\n');
+  assert.deepEqual(markdownProperties(body), {
+    aliases: ['風, 空', "It's blue"],
+    tags: ['旅', '旅/山', 'New York'],
+  });
+  const block = '---\ntag:\n - 休み\n - "#外出"\nalias: [ひとつ, ふたつ]\n---\n本文';
+  assert.deepEqual(markdownProperties(block), { tags: ['休み', '外出'], aliases: ['ひとつ', 'ふたつ'] });
+  for (const invalid of ['本文\n' + body, '---\ntags: [非公開]\n', '---\nalias: !!set x\ntags: {a: b}\n---'])
+    assert.deepEqual(markdownProperties(invalid), { aliases: [], tags: [] });
+  const many = Array.from({ length: 33 }, (_, i) => '別名' + i);
+  assert.deepEqual(
+    markdownProperties('---\naliases: ' + JSON.stringify(many) + '\n---').aliases,
+    many.slice(0, 32),
+  );
+});
+
+test('保管庫名を残さず相対パスを区別し、隠しフォルダーや不正なパスを読まない', async (t) => {
+  const file = (value: string) => Object.defineProperty(note('同名.md'), 'webkitRelativePath', { value });
+  const invalid = [
+    'Vault/.obsidian/同名.md',
+    'Vault/.trash/同名.md',
+    'Vault/../同名.md',
+    'Vault/他.md',
+    '/同名.md',
+    'C:/同名.md',
+  ].map(file);
+  const read = invalid.map((f) => t.mock.method(f, 'arrayBuffer'));
+  const { notes, skipped } = await parseMarkdownFiles([
+    file('Vault/日記/同名.md'),
+    file('Vault/同名.md'),
+    ...invalid,
+  ]);
+  assert.equal(skipped, invalid.length);
+  assert.ok(read.every((call) => !call.mock.callCount()));
+  assert.deepEqual(
+    notes.map((item) => [item.title, item.fileName]),
+    [
+      ['同名', '日記/同名.md'],
+      ['同名', '同名.md'],
+    ],
+  );
+});
 
 test('Notionのページ名と見出しが一致したときだけ表示用のタイトルからIDを外す', async () => {
   const title = '喫茶店 2026.冬';

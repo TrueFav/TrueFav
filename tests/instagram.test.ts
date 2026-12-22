@@ -102,7 +102,7 @@ test('Instagram caption and memo are independent and repeated manual saves prese
   await updateAnnotations(first.id, { memo: ' 構図の参考 ', tags: ['風景'] });
   const updated = await get();
   assert.ok(updated?.kind === 'bookmark');
-  assert.equal(updated.memo, '構図の参考');
+  assert.equal(updated.memo, ' 構図の参考 ');
   assert.equal(updated.text, '');
   assert.equal(updated.savedAt, first.savedAt);
   assert.deepEqual(updated.tags, ['風景']);

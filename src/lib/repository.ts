@@ -1819,7 +1819,7 @@ async function changeTrash(
             if (
               !original ||
               item.updatedAt !== original.updatedAt ||
-              item.attachments ||
+              (item.attachments && !original.attachments) ||
               JSON.stringify(item) !== JSON.stringify(original)
             )
               return;

@@ -1,0 +1,147 @@
+/* 一覧・プレビュー・リンク先で共通。本文の記法に画面見出しや操作ボタンのスタイルを使わない。 */
+.markdown-body {
+  min-width: 0;
+  color: var(--ink);
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+.markdown-body :is(p, ul, ol, pre, blockquote, hr, .markdown-table) {
+  margin: 0.7em 0;
+}
+.markdown-body p {
+  white-space: pre-wrap;
+}
+.markdown-body :is(h1, h2, h3, h4, h5, h6) {
+  margin: 1.25em 0 0.45em;
+  color: #544234;
+  line-height: 1.45;
+  letter-spacing: normal;
+  font-size: 1em;
+  font-weight: 650;
+}
+.markdown-body h1 {
+  font-size: 1.5em;
+}
+.markdown-body h2 {
+  font-size: 1.3em;
+}
+.markdown-body h3 {
+  font-size: 1.12em;
+}
+.markdown-body :is(ul, ol) {
+  padding-inline-start: 1.7em;
+}
+.markdown-body li :is(ul, ol) {
+  margin-block: 0.15em;
+}
+.markdown-body li + li {
+  margin-top: 0.15em;
+}
+.markdown-body .markdown-task {
+  list-style: none;
+}
+.markdown-body .markdown-task > input {
+  width: 1.1em;
+  height: 1.1em;
+  margin: 0 0.45em 0 -1.55em;
+  vertical-align: -0.15em;
+  accent-color: #966045;
+}
+.markdown-body .markdown-task > input:enabled {
+  cursor: pointer;
+}
+.markdown-body blockquote {
+  padding: 0.35em 0.9em;
+  border-inline-start: 3px solid var(--accent);
+  background: #b77c4610;
+}
+.markdown-body hr {
+  border: none;
+  border-top: 1px solid #e1d3c4;
+}
+.markdown-body :is(a, button) {
+  padding: 0;
+  color: #944629;
+  font: inherit;
+  text-align: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+  overflow-wrap: anywhere;
+}
+.markdown-body :is(a, button):hover {
+  color: #672d17;
+  text-decoration-thickness: 2px;
+}
+.markdown-body .markdown-highlight {
+  color: #573e1e;
+  background: #ffe9b8;
+}
+.markdown-body :is(pre, code) {
+  background: #7651360f;
+  border-radius: 0.35em;
+  font:
+    0.92em/1.65 Consolas,
+    Menlo,
+    monospace;
+}
+.markdown-body code {
+  padding: 0.1em 0.3em;
+}
+.markdown-body pre {
+  padding: 0.75em 1em;
+  white-space: pre;
+  tab-size: 4;
+}
+.markdown-body pre code {
+  font: inherit;
+  padding: 0;
+  background: none;
+}
+.markdown-body :is(pre, .markdown-table) {
+  max-width: 100%;
+  overflow-x: auto;
+}
+.markdown-body table {
+  border-collapse: collapse;
+  font-size: 0.95em;
+}
+.markdown-body :is(td, th) {
+  border: 1px solid #e1d3c4;
+  padding: 0.32em 0.75em;
+  vertical-align: top;
+  word-break: normal;
+  overflow-wrap: normal;
+  text-align: start;
+}
+.markdown-body th {
+  background: #b77c4610;
+}
+.markdown-body .markdown-center {
+  text-align: center;
+}
+.markdown-body .markdown-right {
+  text-align: right;
+}
+.markdown-body img {
+  max-width: 100%;
+  max-height: 60vh;
+  object-fit: contain;
+  border-radius: 6px;
+  vertical-align: middle;
+}
+.markdown-body .markdown-image {
+  color: #756453;
+  background: #7651360f;
+  padding: 0.12em 0.45em;
+  font-size: 0.92em;
+  border-radius: 0.35em;
+}
+.markdown-body > :first-child,
+.markdown-body blockquote > :first-child {
+  margin-top: 0;
+}
+.markdown-body > :last-child,
+.markdown-body blockquote > :last-child {
+  margin-bottom: 0;
+}

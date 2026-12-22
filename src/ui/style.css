@@ -1,4 +1,6 @@
 @import url('./tokens.css');
+@import url('./styles/markdown.css');
+@import url('./styles/markdown-editor.css');
 @import url('./link-checks.css');
 
 /* 後のファイルが先の指定を上書きするため、読み込み順を維持する。 */

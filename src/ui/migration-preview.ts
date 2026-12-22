@@ -13,7 +13,6 @@ function sourceLabels(kind: MigrationSummary['kind']) {
     kind === 'notion' ? uiText('Notionのリンクを取り込む', 'Import links from Notion') : source.label();
   switch (source.groupBy) {
     case 'files':
-      return { heading };
     case 'notes':
       return { heading, tags: uiText('タグをマイタグに取り込む', 'Import note tags as my tags') };
     case 'articles':
@@ -65,6 +64,8 @@ export function previewMigration(info: MigrationSummary) {
     summary.append(item);
   }
   body.append(summary);
+  const imageCounts = el('p', 'migration-images');
+  imageCounts.setAttribute('role', 'status');
   const explain = (message: string) => body.append(el('p', '', message));
   if (info.kind === 'keep') {
     explain(
@@ -76,10 +77,11 @@ export function previewMigration(info: MigrationSummary) {
   } else if (info.kind === 'markdown') {
     explain(
       uiText(
-        'ファイル名をタイトルにし、本文をメモとして保存します。設定や内部リンクも文字として残ります。画像や添付ファイルは取り込みません。',
-        'File names become titles. Notes keep the Markdown text, including properties and internal links. Images and attachments are excluded.',
+        'ファイル名をタイトルにし、Markdownの本文、プロパティ、別名、相対パスを保存します。選んだファイルから参照される画像をメモごとに4枚まで添付します。外部の画像は取得しません。',
+        'File names become titles. Markdown, properties, aliases and relative paths are kept. Only images linked from the selected files are attached, up to four per note. External images are never downloaded.',
       ),
     );
+    if (info.added) body.append(imageCounts);
   } else if (info.kind === 'enex') {
     explain(
       uiText(
@@ -136,21 +138,19 @@ export function previewMigration(info: MigrationSummary) {
     );
   const include = el('input');
   include.type = 'checkbox';
-  include.checked = !!labels.tags;
+  const markdown = info.kind === 'markdown';
+  const offerTags = markdown ? info.hasMarkdownTags : !!labels.tags;
+  include.checked = !markdown && offerTags;
   const selected = new Set(info.groups.map(({ id }) => id));
   const submit = button('', 'button primary', () => {
     if (selected.size && !submit.disabled) overlay.close('import');
   });
   const [added, , repeated] = numbers;
   if (info.added) {
-    let current = info;
-    const filter = migrationFilter(info, selected, () => {
-      current = { ...info, ...info.preview(selected) };
-      refresh();
-    });
+    const filter = migrationFilter(info, selected, refresh);
     body.append(filter);
     const omitted = el('p');
-    if (labels.tags) {
+    if (labels.tags && offerTags) {
       const choice = el('label', 'migration-tags');
       choice.append(include, el('span', '', labels.tags));
       body.append(choice, omitted);
@@ -158,8 +158,17 @@ export function previewMigration(info: MigrationSummary) {
     const examples = el('p', 'migration-example-title', uiText('追加予定のカード例', 'Sample of new cards'));
     const samples = el('ul', 'migration-samples');
     function refresh() {
+      const current = info.preview(selected, include.checked);
       added.textContent = count(current.added);
       repeated.textContent = count(current.repeated);
+      imageCounts.hidden = !current.images && !current.skippedImages;
+      if (!imageCounts.hidden)
+        imageCounts.textContent = uiText(
+          'この端末の画像を{0}枚添付します。見つからない画像や未対応・上限を超えた画像は{1}枚です。',
+          'Attaching {0} local images. Skipping {1} missing, unsupported or excess images.',
+          count(current.images),
+          count(current.skippedImages),
+        );
       submit.disabled = !current.added;
       submit.textContent = uiText('{0}件を取り込む', 'Import {0} items', count(current.added));
       omitted.hidden = !include.checked || !current.omittedTags;
@@ -187,7 +196,7 @@ export function previewMigration(info: MigrationSummary) {
         'p',
         'migration-privacy',
         importSharingNotice() +
-          (labels.tags === undefined
+          (!offerTags
             ? ''
             : ' ' +
               uiText(
@@ -213,7 +222,7 @@ export function previewMigration(info: MigrationSummary) {
         overlay.remove();
         resolve(
           overlay.returnValue === 'import' && selected.size
-            ? { tags: include.checked, groups: selected }
+            ? { tags: include.checked, groups: selected, ...(markdown && { markdownTags: include.checked }) }
             : undefined,
         );
       },

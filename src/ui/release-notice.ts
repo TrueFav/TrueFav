@@ -668,6 +668,30 @@ function earlierDetails(open: Open) {
 
 function releaseContents(open: Open) {
   const history = el('article', 'release-history');
+  const search = el('details', 'release-web-search');
+  search.append(el('summary', '', heading('0.20.5')), searchDetails(open));
+  const notes = el('div', 'release-details');
+  const actions = el('div', 'release-actions');
+  actions.append(dataButton(open));
+  notes.append(
+    el(
+      'p',
+      '',
+      uiText(
+        'すべてのメモをMarkdownで表示します。原文はそのままです。入力欄の下のプレビューで、チェックリストに印を付けたり、「表を追加」からセルを編集したり、Excelのデータを貼り付けたりできます。',
+        'All notes now use Markdown. The original text stays intact. In the preview below your text, check off tasks or select “Add table” to edit cells and paste data from Excel.',
+      ),
+    ),
+    el(
+      'p',
+      '',
+      uiText(
+        'Obsidianのフォルダから、メモや内部リンク、添付画像を取り込めます。マイタグの取り込みは任意です。メモはMarkdownのZIPでも書き出せます。',
+        'Import an Obsidian folder with internal links and images. Importing tags is optional. Export your notes as a ZIP of Markdown files.',
+      ),
+    ),
+    actions,
+  );
   const migration = el('details', 'release-migration');
   migration.append(el('summary', '', heading('0.20.4')), progressDetails(open));
   const prior = el('details', 'release-progress');
@@ -676,8 +700,9 @@ function releaseContents(open: Open) {
   sync.append(el('summary', '', heading('0.20.2')), syncDetails(open));
   history.append(
     el('h2', '', heading(noticeVersion)),
-    searchDetails(open),
+    notes,
     previousLabel(),
+    search,
     migration,
     prior,
     sync,

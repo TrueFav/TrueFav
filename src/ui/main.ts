@@ -316,6 +316,7 @@ function sidebarTip() {
 
 // 初回の画面作成。ここから下の各部品を buildLayout() で組み合わせる。
 function buildSidebar() {
+  sidebar.id = 'library-sidebar';
   const brand = button(
     'TrueFav',
     'brand',
@@ -395,6 +396,37 @@ function buildSidebar() {
   }
 }
 
+// 狭い画面で開くメニューと、広い画面で一覧を広げる設定は独立させる。
+function sidebarToggle() {
+  const key = 'truefav:library:sidebar-collapsed';
+  const toggle = iconButton('', 'sidebar', () => {
+    const collapsed = !sidebar.classList.contains('collapsed');
+    setCollapsed(collapsed);
+    if (isDemo) return;
+    try {
+      localStorage.setItem(key, collapsed ? '1' : '0');
+    } catch {
+      // 設定を保存できなくても、この画面では切り替えられる。
+    }
+  });
+  toggle.classList.add('library-sidebar-toggle');
+  toggle.setAttribute('aria-controls', sidebar.id);
+  function setCollapsed(collapsed: boolean) {
+    sidebar.classList.toggle('collapsed', collapsed);
+    toggle.setAttribute('aria-expanded', String(!collapsed));
+    toggle.title = collapsed
+      ? uiText('サイドバーを表示', 'Show sidebar')
+      : uiText('サイドバーを隠す', 'Hide sidebar');
+    toggle.setAttribute('aria-label', toggle.title);
+  }
+  try {
+    setCollapsed(!isDemo && localStorage.getItem(key) === '1');
+  } catch {
+    setCollapsed(false);
+  }
+  return toggle;
+}
+
 function buildTopbar() {
   const topbar = el('header', 'topbar');
   const breadcrumbs = el('div', 'breadcrumbs');
@@ -444,6 +476,7 @@ function buildTopbar() {
     } else crumb.textContent = uiText('サンプル', 'Sample');
   }
 
+  breadcrumbs.firstElementChild!.after(sidebarToggle());
   return topbar;
 }
 

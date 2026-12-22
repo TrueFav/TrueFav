@@ -1,3 +1,6 @@
+import { markdownScript } from './markdown';
+import { markdownLinks } from './markdown-links';
+
 // この2つは書き出したファイルだけで動く固定のリソース。外部モジュールや本体の保存領域は使わない。
 // 言語やライブラリの内容はスクリプトと分離し、閲覧時にテキストとして読み取る。
 export const readerStyle = String.raw`
@@ -44,7 +47,28 @@ h2 { font-size: 1.18rem; line-height: 1.5; margin: 8px 0; }
 .images button { padding: 2px; }
 .images img { display: block; width: 108px; height: 96px; object-fit: contain; border-radius: 8px; }
 .note { margin-top: 12px; padding: 12px 16px; border-radius: 8px; background: var(--soft); }
-.note strong { display: block; color: var(--muted); font-size: .8rem; margin-bottom: 4px; }
+.note > strong { display: block; color: var(--muted); font-size: .8rem; margin-bottom: 4px; }
+.markdown-body > * { margin-block: .65em; }
+.markdown-body > :first-child { margin-top: 0; }
+.markdown-body > :last-child { margin-bottom: 0; }
+.markdown-body :is(h1,h2,h3,h4,h5,h6) { font-size: 1.1em; line-height: 1.4; }
+.markdown-body h1 { font-size: 1.35em; }
+.markdown-body h2 { font-size: 1.2em; }
+.markdown-body :is(ul,ol) { padding-inline-start: 1.6em; }
+.markdown-body .markdown-task { list-style: none; }
+.markdown-body input[type=checkbox] { width: 1em; height: 1em; margin: 0 .5em 0 -1.5em; padding: 0; accent-color: var(--accent); }
+.markdown-body .markdown-highlight { color: #573e1e; background: #ffe9b8; }
+.markdown-body blockquote { margin-inline: 0; border-left: 3px solid var(--muted); padding-left: 1em; }
+.markdown-body code, .markdown-body pre { border-radius: 5px; background: var(--canvas); padding: .1em .3em; }
+.markdown-body pre { max-width: 100%; overflow-x: auto; padding: .7em; }
+.markdown-body .markdown-table { overflow-x: auto; }
+.markdown-body table { border-collapse: collapse; }
+.markdown-body :is(td,th) { border: 1px solid var(--edge); padding: .3em .6em; overflow-wrap: normal; text-align: start; }
+.markdown-body .markdown-center { text-align: center; }
+.markdown-body .markdown-right { text-align: right; }
+.markdown-body img { max-width: 100%; max-height: 24rem; height: auto; vertical-align: middle; border-radius: 6px; }
+.markdown-body .markdown-image { color: var(--muted); background: var(--canvas); padding: .12em .45em; border: 1px dashed var(--edge); border-radius: 5px; }
+.markdown-body :is(a,button) { color: var(--accent); font: inherit; text-decoration: underline; background: none; padding: 0; border: 0; overflow-wrap: anywhere; max-width: 100%; }
 details { margin-top: 15px; border-top: 1px solid var(--edge); padding-top: 12px; }
 summary { font-size: .94rem; font-weight: 600; }
 details p { margin: 10px 0; line-height: 1.9; }
@@ -83,6 +107,9 @@ dialog button { position: absolute; top: 8px; right: 8px; font-size: 24px; line-
 
 export const readerScript = String.raw`
 'use strict';
+${markdownScript}
+// 開発時に関数名を保つために挿入される呼び出しも外部コードに依存させない。
+const resolveNotes = (() => { const __name = (fn) => fn; return (${markdownLinks}); })();
 const byId = (id) => document.getElementById(id);
 const labels = JSON.parse(byId('labels').textContent);
 const search = byId('search'), tags = byId('tag'), results = byId('results');
@@ -113,7 +140,7 @@ function describe({post: p, article}) {
   const kind = note ? labels.note : p.file ? labels.file : p.kind === 'post' ? labels.post : labels.web;
   const link = external(p.fileCloudUrl || p.url);
   const title = p.title || byline || p.file?.name || kind;
-  const terms = [title, byline, p.text, p.memo, link, p.file?.name, ...p.tags, ...(p.pixiv?.tags || p.nicoTags || [])];
+  const terms = [title, byline, p.text, p.memo, link, p.file?.name, p.notePath, ...(p.noteAliases || []), ...p.tags, ...(p.pixiv?.tags || p.nicoTags || [])];
   return { p, kind, link, note, title, byline, article, text: fold(terms.filter(Boolean).join('\n')) };
 }
 
@@ -121,6 +148,50 @@ const preview = byId('preview');
 byId('close').onclick = () => preview.close();
 preview.onclick = (event) => { if (event.target === preview) preview.close(); };
 preview.onclose = () => preview.querySelector('img').removeAttribute('src');
+function zoom(thumb) {
+  const button = element('button');
+  thumb.replaceWith(button);
+  button.append(thumb);
+  button.onclick = () => {
+    preview.querySelector('img').src = thumb.src;
+    preview.showModal();
+  };
+  return button;
+}
+
+let resolveNote;
+function renderMemo(p, embedded) {
+  const body = renderMarkdown(p.memo, {
+    resolveImage(target) {
+      const image = p.attachments?.images.find((item) => item.source === target);
+      if (!image) return;
+      if (!embedded.has(image)) embedded.set(image, 'data:image/webp;base64,' + image.data);
+      return embedded.get(image);
+    },
+    resolveLink(target, kind) {
+      const note = resolveNote(p, target, kind);
+      if (note) return () => {
+        clearTimeout(timer);
+        search.value = tags.value = '';
+        words = [];
+        matches = cards;
+        const index = cards.findIndex((card) => card.p === note);
+        page = Math.floor(index / pageSize);
+        render();
+        const article = results.children[index % pageSize];
+        article.tabIndex = -1;
+        article.focus();
+        article.scrollIntoView();
+      };
+    },
+    openExternal(url) {
+      const link = external(url);
+      if (link) window.open(link, '_blank', 'noopener,noreferrer');
+    },
+  });
+  for (const image of body.querySelectorAll('img')) zoom(image);
+  return body;
+}
 
 function renderCard(cardData, words) {
   const {p, kind, link, title, byline, article} = cardData;
@@ -131,29 +202,25 @@ function renderCard(cardData, words) {
   source.append(element('strong', kind + (byline && title !== byline ? '  ·  ' + byline : '')), time);
   card.append(source, element('h2', title));
   if (p.text) card.append(element('p', p.text));
+  const embedded = new Map();
   if (cardData.note && p.memo) {
-    card.append(element('p', p.memo));
+    card.append(renderMemo(p, embedded));
   } else if (p.memo) {
     const note = element('div', '', 'note');
-    note.append(element('strong', labels.note), element('p', p.memo));
+    note.append(element('strong', labels.note), renderMemo(p, embedded));
     card.append(note);
   }
   if (p.attachments?.images.length) {
     const images = element('div', '', 'images');
     for (const [index, image] of p.attachments.images.entries()) {
+      if (embedded.has(image)) continue;
       const thumb = element('img');
       thumb.alt = labels.image + ' ' + (index + 1);
       thumb.loading = 'lazy';
       thumb.src = 'data:image/webp;base64,' + image.data;
-      const zoom = element('button');
-      zoom.append(thumb);
-      zoom.onclick = () => {
-        preview.querySelector('img').src = thumb.src;
-        preview.showModal();
-      };
-      images.append(zoom);
+      images.append(zoom(thumb));
     }
-    card.append(images);
+    if (images.childElementCount) card.append(images);
   }
   if (p.tags.length) {
     const list = element('div', '', 'tags');
@@ -278,6 +345,7 @@ async function load() {
   created.dateTime = header.exportedAt;
   created.textContent = labels.exported + '  ' + format(header.exportedAt);
   cards.sort((a,b) => b.p.savedAt.localeCompare(a.p.savedAt));
+  resolveNote = resolveNotes(cards.map((card) => card.p));
   for (const tag of [...available].sort(new Intl.Collator(document.documentElement.lang).compare))
     tags.add(new Option(tag, tag));
   apply();

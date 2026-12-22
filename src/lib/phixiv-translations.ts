@@ -15,17 +15,27 @@ export const phixivTranslations: Readonly<Record<string, readonly [string, strin
     '无法从 phixiv 加载第一张图片。预览图可能会被裁剪。',
     '無法從 phixiv 載入第一張圖片。預覽圖可能會遭裁切。',
   ],
+  'Access to phixiv is missing. In Advanced, turn phixiv covers off and on again to grant access.': [
+    'phixiv 접근 권한이 없습니다. 고급 설정에서 phixiv 표지를 껐다가 다시 켜서 접근을 허용하세요.',
+    '未获准访问 phixiv。请在高级设置中关闭再开启 phixiv 封面，并允许访问。',
+    '未獲准存取 phixiv。請在進階設定中關閉再開啟 phixiv 封面，並允許存取。',
+  ],
+  'phixiv timed out. Reload the library later.': [
+    'phixiv 응답 시간이 초과되었습니다. 나중에 목록을 새로고침하세요.',
+    'phixiv 响应超时，请稍后重新加载列表。',
+    'phixiv 回應逾時，請稍後重新載入清單。',
+  ],
   'Open on phixiv': ['phixiv에서 열기', '在 phixiv 上打开', '在 phixiv 上開啟'],
   'Access to phixiv was not granted.': [
     'phixiv 접근이 허용되지 않았습니다.',
     '未获准访问 phixiv。',
     '未獲准存取 phixiv。',
   ],
-  'The extension asks for access to www.phixiv.net. If an image path is missing, it asks phixiv directly for that artwork ID when the card comes into view.':
+  'The extension asks for access to www.phixiv.net. If the image path is missing or no longer works, it asks phixiv directly for that artwork ID when the card comes into view.':
     [
-      '확장 프로그램에서 www.phixiv.net 접근 권한을 요청합니다. 이미지 경로를 모르면 카드가 보일 때 작품 ID로 phixiv에 직접 문의합니다.',
-      '扩展程序会请求访问 www.phixiv.net 的权限。缺少图片路径时，会在卡片出现在屏幕上时用作品 ID 直接向 phixiv 查询。',
-      '擴充功能會要求存取 www.phixiv.net 的權限。缺少圖片路徑時，會在卡片出現在畫面上時以作品 ID 直接向 phixiv 查詢。',
+      '확장 프로그램에서 www.phixiv.net 접근 권한을 요청합니다. 이미지 경로를 모르거나 기존 경로에서 불러올 수 없으면 카드가 보일 때 작품 ID로 phixiv에 직접 문의합니다.',
+      '扩展程序会请求访问 www.phixiv.net 的权限。图片路径缺失或失效时，会在卡片出现在屏幕上时用作品 ID 直接向 phixiv 查询。',
+      '擴充功能會要求存取 www.phixiv.net 的權限。圖片路徑缺少或失效時，會在卡片出現在畫面上時以作品 ID 直接向 phixiv 查詢。',
     ],
   'Show pixiv covers via phixiv': [
     'phixiv로 pixiv 표지 표시',

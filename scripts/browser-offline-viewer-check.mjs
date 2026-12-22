@@ -17,6 +17,9 @@ const desktop = { width: 1280, height: 900 };
 const sha256 = (text) => createHash('sha256').update(text).digest('hex');
 const literal = '</script><img data-not-markup src="https://images.example/cover"> & \\u003c';
 const noteUrl = 'https://notes.truefav.invalid/12345678-1234-4567-8123-123456789012';
+const noteText =
+  '## 水筒と帽子🍃\n- [x] 買い物\n![[地図.png|80]]\n![外部](https://images.example/remote)\n' + literal;
+const noteImages = { images: [{ ...attached().images[0], source: '地図.png' }] };
 const articleText = '川沿いの遊歩道にある\n青いベンチ。' + literal;
 const article = {
   text: articleText,
@@ -29,6 +32,7 @@ const rows = [
     post: {
       ...sampleRecord(0),
       title: '水辺の地図',
+      memo: '**川辺** [[準備|持ち物を確認]]',
       tags: ['散歩'],
       attachments: attached(),
       pageImage: 'https://images.example.org/remote.jpg',
@@ -39,6 +43,7 @@ const rows = [
     post: {
       ...sampleRecord(1),
       text: '木漏れ日の写真',
+      memo: '**プレーンテキスト**',
       tags: ['写真'],
       media: [{ type: 'image', url: 'https://images.example.org/post.jpg' }],
     },
@@ -50,7 +55,10 @@ const rows = [
       url: noteUrl,
       title: '持ち物',
       text: '',
-      memo: '水筒と帽子🍃\n' + literal,
+      memo: noteText,
+      notePath: '遠足/持ち物.md',
+      noteAliases: ['準備'],
+      attachments: noteImages,
       tags: ['散歩'],
     },
   },
@@ -122,6 +130,14 @@ async function exportHtml(page, url, picker) {
   }, picker);
   await restore(page, url, backup());
   await page.locator('#protection-count').filter({ hasText: '3件 / 全3件' }).waitFor();
+  const zip = await download(page, page.locator('#export-markdown'));
+  assert.match(zip.name, /^truefav-notes-\d{4}-\d{2}-\d{2}\.zip$/);
+  assert.equal(zip.buffer.readUInt32LE(0), 0x04034b50);
+  assert.ok(zip.buffer.includes('遠足/持ち物.md'));
+  assert.ok(zip.buffer.includes('source: "https://example.org/article/0"'));
+  assert.ok(zip.buffer.includes('![[attachments/'));
+  assert.ok(!zip.buffer.includes(noteUrl));
+  assert.match(await page.locator('#protection-count').textContent(), /3件 \/ 全3件/);
   assert.equal(await page.locator('#backup-shortcuts').isChecked(), false);
   await shortcutFixture(page, true);
   await page.locator('#backup-shortcuts').check();
@@ -179,11 +195,30 @@ async function checkViewer(path, name) {
   }
   await matches(3);
   assert.equal(await page.locator('[data-not-markup],a[href*="notes.truefav.invalid"]').count(), 0);
+  assert.deepEqual(
+    (await results.locator('.note .markdown-body strong').allTextContents()).sort(),
+    ['プレーンテキスト', '川辺'].sort(),
+  );
+  assert.equal(await results.locator('.markdown-body h2').textContent(), '水筒と帽子🍃');
+  assert.equal(await results.locator('.markdown-body img').count(), 1);
+  assert.equal(
+    await results.locator('.markdown-body img').getAttribute('src'),
+    'data:image/webp;base64,' + noteImages.images[0].data,
+  );
+  const task = results.locator('.markdown-body input[type=checkbox]');
+  assert.ok(await task.isChecked());
+  assert.ok(await task.isDisabled());
   await page.screenshot({ path: 'test-results/offline-viewer/' + name + '.png' });
+  await search.fill('川辺');
+  await matches(1);
+  await results.getByRole('button', { name: '持ち物を確認' }).click();
+  await matches(3);
+  assert.ok(await page.locator('article:focus').filter({ hasText: '水筒と帽子' }).count());
   await page.setViewportSize({ width: 320, height: 820 });
   await search.fill('木漏れ日');
   await matches(1);
   assert.match(await results.textContent(), /木漏れ日の写真/);
+  assert.equal(await results.locator('.note .markdown-body strong').textContent(), 'プレーンテキスト');
   const walk = tag.locator('option').filter({ hasText: '散歩' });
   await tag.selectOption(await walk.evaluate((option) => option.value));
   await matches(0);
@@ -192,6 +227,11 @@ async function checkViewer(path, name) {
   await search.fill('水筒');
   await matches(1);
   assert.match(await results.textContent(), /水筒と帽子🍃/);
+  assert.equal(await results.locator('img').count(), 1);
+  await results.locator('.markdown-body img').click();
+  await page.locator('#preview[open] img').waitFor();
+  await page.keyboard.press('Escape');
+  await page.locator('#preview').waitFor({ state: 'hidden' });
   await search.fill('青いベンチ');
   await results.filter({ hasText: '水辺の地図' }).waitFor();
   await matches(1);
@@ -227,7 +267,10 @@ async function checkViewer(path, name) {
   assert.deepEqual(decoded.find((row) => row.article)?.article, article);
   assert.deepEqual(decoded[0].shortcuts.pinned, ['散歩']);
   assert.deepEqual(decoded.find((row) => row.article)?.post.attachments, attached());
-  assert.equal(decoded.find((row) => row.post?.url === noteUrl)?.post.memo, '水筒と帽子🍃\n' + literal);
+  const restored = decoded.find((row) => row.post?.url === noteUrl)?.post;
+  assert.equal(restored.memo, noteText);
+  assert.equal(Object.hasOwn(restored, 'memoFormat'), false);
+  assert.deepEqual(restored.attachments, noteImages);
   assert.deepEqual(await page.evaluate(() => window.violations), []);
   assert.deepEqual(failures, []);
   await page.close();

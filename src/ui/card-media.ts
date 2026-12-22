@@ -468,11 +468,27 @@ export function createCardMedia(
 
     let hasHelp = false;
     let fullCover: string | undefined;
+    let recovered = false;
+    function showCover(image?: string) {
+      fullCover = image;
+      if (image) urls.unshift(image);
+      showNext();
+    }
+    function tryRecovery(src: string) {
+      if (!frame.isConnected) return true;
+      if (src !== fullCover || recovered || !extra?.recover) return false;
+      recovered = true;
+      extra.recover(frame, showCover);
+      return true;
+    }
     function showNext() {
       if (!frame.isConnected) return;
       // 各候補はこのカードで一度だけ試す。通信に時間がかかっても前の候補には戻らない。
       let src = urls.shift();
-      while (src && failedPreviews.has(src)) src = urls.shift();
+      while (src && failedPreviews.has(src)) {
+        if (tryRecovery(src)) return;
+        src = urls.shift();
+      }
       if (extra && !hasHelp) {
         const help = extra.fallback(src);
         if (help) {
@@ -489,7 +505,7 @@ export function createCardMedia(
       img.onerror = () => {
         failedPreviews.add(src);
         setTimeout(() => failedPreviews.delete(src), 15_000);
-        showNext();
+        if (!tryRecovery(src)) showNext();
       };
       img.classList.toggle('artwork-full', src === fullCover);
       img.src = src;
@@ -497,11 +513,7 @@ export function createCardMedia(
     frame.append(img);
     requestAnimationFrame(() => {
       if (!extra || !frame.isConnected) return showNext();
-      extra.resolve(frame, (image) => {
-        fullCover = image;
-        if (image) urls.unshift(image);
-        showNext();
-      });
+      extra.resolve(frame, showCover);
     });
     return frame;
   }

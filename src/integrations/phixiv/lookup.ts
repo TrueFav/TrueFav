@@ -54,11 +54,13 @@ export function releasePhixivCovers(container: HTMLElement) {
   }
 }
 
+export type LookupFailure = 'permission' | 'timeout';
+
 export function lookupOnDisplay(
   frame: HTMLElement,
   id: string,
   isEnabled: () => boolean,
-  show: (image?: string) => void,
+  show: (image?: string, failure?: LookupFailure) => void,
   knownImage?: string,
 ) {
   watchers.get(frame)?.();
@@ -80,9 +82,17 @@ export function lookupOnDisplay(
     observer?.unobserve(frame);
     const cached = recent.get(id);
     let image: string | undefined;
-    const timeout = setTimeout(() => controller.abort(), 4500);
+    let failure: LookupFailure | undefined;
+    const timeout = setTimeout(() => {
+      failure = 'timeout';
+      controller.abort();
+    }, 10000);
     try {
-      if (!(await webext().permissions.contains(phixivSite)) || !canContinue()) return;
+      if (!(await webext().permissions.contains(phixivSite))) {
+        failure = 'permission';
+        return;
+      }
+      if (!canContinue()) return;
       if (cached && cached.expires > Date.now()) image = cached.image;
       else {
         image = await firstImage(id, url!, controller.signal);
@@ -96,7 +106,7 @@ export function lookupOnDisplay(
       clearTimeout(timeout);
       if (watchers.get(frame) === stop) {
         watchers.delete(frame);
-        if (frame.isConnected) show(canContinue() ? image : undefined);
+        if (frame.isConnected) show(canContinue() ? image : undefined, failure);
       }
     }
   }

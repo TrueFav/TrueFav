@@ -14,6 +14,7 @@ async function check(page, url, name) {
   page.setDefaultTimeout(6500);
   const sidebar = page.locator('.sidebar');
   const menu = page.locator('.breadcrumbs .icon-button').first();
+  const toggle = page.locator('.library-sidebar-toggle');
   async function openMenu() {
     if ((await menu.isVisible()) && !(await sidebar.evaluate((e) => e.classList.contains('open'))))
       await menu.click();
@@ -82,6 +83,37 @@ async function check(page, url, name) {
   });
   await page.reload();
   await cards.nth(4).waitFor();
+  if (page.viewportSize().width > 600) {
+    const main = page.locator('.main');
+    const initial = await main.boundingBox();
+    assert.ok(initial.x > 0);
+    assert.equal(await menu.isVisible(), false);
+    assert.equal(await toggle.getAttribute('aria-expanded'), 'true');
+    await page.getByRole('button', { name: 'サイドバーを隠す' }).click();
+    await sidebar.waitFor({ state: 'hidden' });
+    assert.equal((await main.boundingBox()).x, 0);
+    assert.ok((await main.boundingBox()).width > initial.width);
+    await shot('collapsed');
+    await page.reload();
+    await cards.nth(4).waitFor();
+    assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
+    assert.equal(await sidebar.isVisible(), false);
+    // 狭い画面では従来のメニューを開ける。PC幅に戻したときは元の指定を維持する。
+    await page.setViewportSize({ width: 600, height: 860 });
+    assert.equal(await toggle.isVisible(), false);
+    await openMenu();
+    await page.locator('.sidebar.open').waitFor();
+    await sidebar.locator('.brand').click();
+    await page.setViewportSize(desktop);
+    await sidebar.waitFor({ state: 'hidden' });
+    await page.getByRole('button', { name: 'サイドバーを表示' }).press('Enter');
+    await sidebar.waitFor();
+    assert.equal((await main.boundingBox()).x, initial.x);
+    await page.reload();
+    await cards.nth(4).waitFor();
+    assert.equal(await toggle.getAttribute('aria-expanded'), 'true');
+    assert.equal(await sidebar.isVisible(), true);
+  } else assert.equal(await toggle.isVisible(), false);
   await video.click();
   await openMenu();
   await source.click();
@@ -92,6 +124,16 @@ async function check(page, url, name) {
   await search.fill('湖');
   assert.equal(await cards.count(), 1);
   assert.match(await cards.first().innerText(), /湖の朝焼け/);
+  if (await toggle.isVisible()) {
+    await sidebar.locator('.tag-layout').click();
+    await toggle.click();
+    assert.equal((await page.locator('.main').boundingBox()).x, 0);
+    await toggle.click();
+    assert.equal(await sidebar.locator('.tag-layout').getAttribute('aria-pressed'), 'true');
+    await sidebar.locator('.tag-layout').click();
+    assert.equal(await search.inputValue(), '湖');
+    assert.equal(await cards.count(), 1);
+  }
   await page.locator('.sort-wrap select').selectOption('saved-asc');
   await shot('combined');
   await save.click();
