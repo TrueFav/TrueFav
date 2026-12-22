@@ -35,7 +35,7 @@ function inScope(button: Element, site: CaptureService) {
       return (
         /^\/(?:watch$|shorts\/|live\/)/.test(pathname) &&
         !!button.closest(
-          'ytd-watch-metadata,#above-the-fold,#actions,#top-level-buttons-computed,#shorts-player,ytd-reel-video-renderer',
+          'ytd-watch-metadata,yt-watch-metadata-view-model,yt-video-action-bar-view-model,#above-the-fold,#actions,#top-level-buttons-computed,#shorts-player,ytd-reel-video-renderer',
         )
       );
     case 'pixiv':
@@ -85,6 +85,7 @@ function toggle(button: Element, site: CaptureService) {
     (site === 'x' &&
       button.hasAttribute('aria-pressed') &&
       /^[\d.,万億KM]+(?:件のいいね| likes?)$/i.test(name)) ||
+    (site === 'youtube' && /この動画を高く評価|この動画の高評価/.test(name)) ||
     (site === 'mastodon' && favorite) ||
     (site === 'misskey' && /^(?:リアクション|リアクションを取り消す|(?:add|remove) reaction)$/i.test(name)) ||
     (site === 'tiktok' && button.matches('[data-e2e="like-icon"],[data-e2e="browse-like-icon"]')) ||

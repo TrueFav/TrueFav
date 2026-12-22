@@ -57,8 +57,8 @@ export function quickSearchSettings(container: HTMLElement, api: typeof chrome) 
     'quick-search-web',
     uiText('Web検索と統合', 'Include web search'),
     uiText(
-      '初期設定ではTrueFav内だけを検索します。オンにするとChromeの検索権限を求めます。候補を選ばずにEnterを押すと、URLは直接開き、それ以外はChromeの既定の検索エンジンに送ります。',
-      'By default, TrueFav searches only your saved items. Turning this on requests Chrome’s search permission. Press Enter without choosing a suggestion to open a URL directly or send other text to Chrome’s default search engine.',
+      '新規インストール時はオンです。候補を選ばずにEnterを押すと、URLは直接開き、検索語はChromeの既定の検索エンジンに送ります。オフにするとTrueFav内だけを検索します。',
+      'On for new installations. Press Enter without choosing a suggestion to open a URL directly or send search terms to Chrome’s default search engine. Turn this off to search only TrueFav.',
     ),
   );
   fields.append(
@@ -81,8 +81,8 @@ export function quickSearchSettings(container: HTMLElement, api: typeof chrome) 
     'quick-search-new-tab',
     uiText('新しいタブに検索候補を表示', 'Show search suggestions on new tabs'),
     uiText(
-      'オンにすると候補のタイトルとURLをTrueFav New Tab 1.1.0以降に渡します。「開いているタブを候補に表示」もオンのときだけ、タブの候補と切り替え用のタブ番号も渡します。固定リンクとWeb検索は別に設定できます。',
-      'Turning this on shares suggested titles and URLs with TrueFav New Tab 1.1.0 or later. It receives open tab suggestions and the IDs needed to switch tabs only if “Suggest open tabs” is also on. Pinned links and web search have separate settings.',
+      '新規インストール時はオンです。保存したリンクの候補のタイトルとURLをTrueFav New Tab 1.1.0以降に渡します。「開いているタブを候補に表示」もオンのときだけ、タブの候補と切り替え用のタブ番号も渡します。固定リンクとWeb検索は別に設定できます。',
+      'On for new installations. TrueFav New Tab 1.1.0 or later receives the titles and URLs of suggested saved links. It receives open tab suggestions and the IDs needed to switch tabs only if “Suggest open tabs” is also on. Pinned links and web search have separate settings.',
     ),
   );
   const prioritize = option(
@@ -145,24 +145,18 @@ export function quickSearchSettings(container: HTMLElement, api: typeof chrome) 
     }
   }
 
-  async function setPermission(name: 'search' | 'tabs', enabled: boolean) {
-    const permission: chrome.permissions.Permissions = { permissions: [name] };
-    const key = name === 'search' ? webSearchKey : openTabsKey;
+  async function setTabPermission(enabled: boolean) {
+    const permission: chrome.permissions.Permissions = { permissions: ['tabs'] };
     if (enabled) {
       // Chromeの許可画面を出せるよう、クリックからほかの非同期処理を挟まない。
       if (!(await api.permissions.request(permission))) {
-        return name === 'search'
-          ? uiText(
-              '検索の許可がないため、Web検索はオフのままです。',
-              'Web search stays off without search permission.',
-            )
-          : uiText(
-              'タブへのアクセスが許可されていないため、開いているタブは候補に表示しません。',
-              'Open tab suggestions stay off without access to tabs.',
-            );
+        return uiText(
+          'タブへのアクセスが許可されていないため、開いているタブは候補に表示しません。',
+          'Open tab suggestions stay off without access to tabs.',
+        );
       }
       try {
-        await api.storage.local.set({ [key]: true });
+        await api.storage.local.set({ [openTabsKey]: true });
       } catch (error) {
         await api.permissions.remove(permission);
         throw error;
@@ -170,20 +164,15 @@ export function quickSearchSettings(container: HTMLElement, api: typeof chrome) 
     } else {
       // 設定の保存と権限の解除のうち、一方が失敗してももう一方で機能を止める。
       try {
-        await api.storage.local.set({ [key]: false });
+        await api.storage.local.set({ [openTabsKey]: false });
       } finally {
         await api.permissions.remove(permission);
       }
       if (await api.permissions.contains(permission)) {
-        return name === 'search'
-          ? uiText(
-              'Web検索はオフですが、Chromeの検索権限が残っています。',
-              'Web search is off, but Chrome still grants search permission.',
-            )
-          : uiText(
-              'タブの候補表示はオフですが、Chromeのタブへのアクセス権限が残っています。',
-              'Open tab suggestions are off, but Chrome still allows access to tabs.',
-            );
+        return uiText(
+          'タブの候補表示はオフですが、Chromeのタブへのアクセス権限が残っています。',
+          'Open tab suggestions are off, but Chrome still allows access to tabs.',
+        );
       }
     }
     return '';
@@ -230,7 +219,8 @@ export function quickSearchSettings(container: HTMLElement, api: typeof chrome) 
     try {
       if (input === prioritize) await setSearchRanking(enabled);
       else if (input === suggestions) await api.storage.local.set({ [newTabSuggestionsKey]: enabled });
-      else message = await setPermission(input === web ? 'search' : 'tabs', enabled);
+      else if (input === web) await api.storage.local.set({ [webSearchKey]: enabled });
+      else message = await setTabPermission(enabled);
     } catch {
       message = uiText(
         '設定を変更できませんでした。現在の状態を確認してください。',

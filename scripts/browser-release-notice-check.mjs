@@ -12,10 +12,10 @@ const context = await launchFixture('', resolve(process.env.TRUEFAV_BUILD || 'di
   height: 900,
 });
 const errors = [];
-const version = '0.20.4';
+const version = '0.20.5';
 const noticeKey = 'truefav:notice:' + version;
 const previousChromeKey = 'truefav:notice:0.20.1';
-const previousWebKey = 'truefav:notice:0.20.3';
+const previousWebKey = 'truefav:notice:0.20.4';
 const syncText = {
   ja: '全件照合中',
   en: 'startup check',
@@ -160,11 +160,17 @@ async function checkNotice(page, lang, extension) {
   const progress = { ja: '受信', en: 'receiving', ko: '수신', 'zh-CN': '接收', 'zh-TW': '接收' };
   const progressText = await dialog.locator('.release-progress').textContent();
   assert.ok(progressText.includes('0.20.3') && progressText.includes(progress[lang]), lang + ' progress');
-  assert.ok(text.includes('Google Keep') && text.includes('phixiv'));
+  assert.ok(text.includes('TrueFav New Tab'));
+  const migration = dialog.locator('.release-migration');
+  assert.match(await migration.textContent(), /0\.20\.4.*Google Keep.*phixiv/s);
+  assert.equal(await migration.locator('.release-search').count(), extension ? 1 : 0);
   assert.equal(await latest.locator('.release-search').count(), extension ? 1 : 0);
-  if (extension) assert.ok(text.toLowerCase().includes(search[lang].toLowerCase()));
-  assert.equal(await latest.locator('.release-storage').count(), 1);
-  assert.equal(await latest.locator('.release-data').count(), 1);
+  if (extension) {
+    assert.ok(text.toLowerCase().includes(search[lang].toLowerCase()));
+    assert.ok(text.includes('Shift+Enter'));
+  }
+  assert.equal(await migration.locator('.release-storage').count(), 1);
+  assert.equal(await migration.locator('.release-data').count(), 1);
   assert.equal(await latest.locator('.release-advanced,.release-social').count(), 0);
   const [site, trash, sidebar, allSites, icons] = phrases[lang];
   const shared = await dialog.locator('.release-shared').textContent();
@@ -208,8 +214,7 @@ async function checkSearchLink(page) {
   const key = 'truefav:quick-search:web';
   const getWeb = () => page.evaluate(async (k) => (await chrome.storage.local.get(k))[k], key);
   const before = await getWeb();
-  await page.locator('.release-sidebar summary').click();
-  await page.locator('.release-sidebar .release-search').click();
+  await page.locator(current + ' .release-search').click();
   await leaveUpdates(page);
   await page.locator('#settings-tab-advanced[aria-selected=true]').waitFor();
   await page.locator('details.quick-search-settings[open]:focus #quick-search-web:enabled').waitFor();
@@ -268,11 +273,12 @@ try {
   // 旧版のお知らせだけ既読の端末。
   await web.evaluate((k) => {
     localStorage.removeItem(k);
-    localStorage.setItem('truefav:notice:0.20.3', '1');
+    localStorage.setItem('truefav:notice:0.20.4', '1');
   }, noticeKey);
   await web.goto(fixture + '/index.html');
   for (const lang of Object.keys(phrases)) await checkNotice(web, lang, false);
-  await web.locator(current + ' .release-storage').click();
+  await web.locator('.release-migration summary').click();
+  await web.locator('.release-migration .release-storage').click();
   await leaveUpdates(web);
   await web.locator('#settings-tab-storage[aria-selected=true]').waitFor();
   await returnToHistory(web);

@@ -1,4 +1,21 @@
 export const releaseTranslations: Readonly<Record<string, readonly [string, string, string]>> = {
+  'New installations of TrueFav for Chrome enable web search and saved link suggestions in TrueFav New Tab. Upgrading keeps your existing settings.':
+    [
+      'Chrome용 TrueFav를 새로 설치하면 웹 검색과 TrueFav New Tab의 저장 링크 추천이 켜집니다. 업데이트할 때는 기존 설정을 유지합니다.',
+      '全新安装 Chrome 版 TrueFav 时，默认开启网页搜索，并在 TrueFav New Tab 中显示已保存的链接建议。升级时保留原有设置。',
+      '全新安裝 Chrome 版 TrueFav 時，預設開啟網頁搜尋，並在 TrueFav New Tab 中顯示已儲存的連結建議。升級時會保留原有設定。',
+    ],
+  'With web search on, press Enter without choosing a suggestion in Quick search or a new tab to open a URL or send your query to Chrome’s default search engine. Shift+Enter searches only TrueFav.':
+    [
+      '웹 검색이 켜져 있을 때 빠른 검색이나 새 탭에서 추천 항목을 선택하지 않고 Enter를 누르면 URL이 열리거나 검색어가 Chrome의 기본 검색엔진으로 전송됩니다. Shift+Enter는 TrueFav 안에서만 검색합니다.',
+      '开启网页搜索后，在快速搜索或新标签页中不选择建议直接按 Enter，会打开网址或将搜索词发送到 Chrome 的默认搜索引擎。按 Shift+Enter 仅在 TrueFav 中搜索。',
+      '開啟網頁搜尋後，在快速搜尋或新分頁中未選取建議就按 Enter，會開啟網址或將搜尋字詞傳送至 Chrome 的預設搜尋引擎。按 Shift+Enter 只會在 TrueFav 中搜尋。',
+    ],
+  'Searches in this library still run on your device.': [
+    '이 목록에서는 이전과 같이 기기 안에서만 검색합니다.',
+    '此列表中的搜索仍在本机上进行。',
+    '此清單中的搜尋仍在本機進行。',
+  ],
   'In the sidebar, select several tags to find cards that have them all. Refine the results with keywords or exclude a word with a minus sign.':
     [
       '사이드바에서 태그를 여러 개 선택하면 모두 포함하는 카드만 표시됩니다. 검색어를 조합하거나 제외할 단어 앞에 -를 붙일 수 있습니다.',

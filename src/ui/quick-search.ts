@@ -33,7 +33,12 @@ const menu = el('div', 'quick-menu');
 const hint = el('div', 'quick-hint');
 const footer = el('footer');
 const keys = el('span', '', uiText('候補を選択', 'Select a suggestion'));
-const shift = el('span', '', uiText('Shift+Enter で一覧を検索', 'Shift+Enter to search your library'));
+const shift = el('span');
+shift.append(el('kbd', '', 'Shift+Enter'), ' ', uiText('TrueFav内を検索', 'Search in TrueFav'));
+hint.id = 'search-mode';
+shift.id = 'search-library';
+input.setAttribute('aria-describedby', 'search-mode search-library');
+input.setAttribute('aria-keyshortcuts', 'Shift+Enter');
 footer.append(el('kbd', '', '↑ ↓ / Tab'), keys, shift);
 panel.append(bar, field, menu, hint, footer);
 const box = bindSearch(input, menu, {
@@ -50,6 +55,7 @@ async function configure() {
   const enabled = await webSearchEnabled(chrome);
   if (n !== seq) return;
   box.setMode(enabled, true);
+  shift.hidden = !enabled;
   hint.textContent = enabled
     ? uiText('Enter でWeb検索、またはURLを開きます。', 'Press Enter to search the web or open a URL.')
     : uiText('Enter でTrueFavの一覧を検索します。', 'Press Enter to search in TrueFav.');

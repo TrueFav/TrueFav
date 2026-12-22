@@ -44,6 +44,55 @@ test('YouTubeで高評価の操作名・状態が別の属性に移っても、�
   assert.ok(!pick('#like'));
 });
 
+test('YouTubeの操作欄が #actions だけの場合も、高評価と保存を同じ動画の操作として扱う', (t) => {
+  const { pick } = fixture(
+    t,
+    watch,
+    `<div id="actions">
+      <button id="thumb" aria-pressed="false" aria-label="他 567 人もこの動画を高く評価しました"><svg aria-hidden="true"><path/></svg></button>
+      <button id="save" aria-label="再生リストに保存"><svg aria-hidden="true"><path/></svg></button>
+    </div>`,
+  );
+  const thumb = pick('#thumb path');
+  assert.equal(thumb?.url, watch);
+  assert.equal(thumb?.action, 'like');
+  assert.equal(thumb?.active(), false);
+  const save = pick('#save path');
+  assert.equal(save?.url, watch);
+  assert.equal(save?.menu, true);
+});
+
+test('YouTubeの装飾アイコンから操作を辿っても、非表示の操作・コメント・関連動画は除く', (t) => {
+  const icon = '<span aria-hidden="true"><svg><path/></svg></span>';
+  const { find } = fixture(
+    t,
+    watch,
+    `<ytd-watch-metadata>
+      <div id="controls">
+        <button id="thumb" aria-pressed="false" aria-label="高評価">${icon}</button>
+        <button id="save" aria-label="再生リストに保存">${icon}</button>
+        <div id="row" role="menuitem" aria-label="工作, 限定公開, 選択されていません">${icon}</div>
+      </div>
+    </ytd-watch-metadata>`,
+  );
+  const container = find('#controls');
+  for (const id of ['thumb', 'save', 'row']) {
+    const control = find('#' + id);
+    const pickIcon = () => socialTarget(control.querySelector('path')!, id === 'row' ? watch : undefined);
+    assert.ok(pickIcon(), id);
+    for (const element of [control, container]) {
+      element.setAttribute('aria-hidden', 'true');
+      assert.equal(pickIcon(), undefined, id);
+      element.removeAttribute('aria-hidden');
+    }
+    for (const scope of ['comments', 'related']) {
+      container.id = scope;
+      assert.equal(pickIcon(), undefined, id + ' in ' + scope);
+    }
+    container.id = 'controls';
+  }
+});
+
 test('YouTubeで高評価に似たボタンでも低評価・コメント・関連動画・競合する状態を除く', (t) => {
   const { pick } = fixture(
     t,

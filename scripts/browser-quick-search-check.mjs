@@ -15,6 +15,7 @@ const newer = 'https://shelf.example/river';
 const direct = 'https://walk.example/map';
 const tabKey = 'truefav:quick-search:tabs';
 const webKey = 'truefav:quick-search:web';
+const suggestionsKey = 'truefav:new-tab:suggestions';
 const errors = [];
 let context;
 
@@ -49,13 +50,11 @@ try {
   const manifest = JSON.parse(await readFile(file, 'utf8'));
   assert.equal(manifest.omnibox.keyword, 'tf');
   assert.equal(manifest.commands['quick-search'].suggested_key.default, 'Alt+Shift+F');
-  assert.ok(manifest.optional_permissions.includes('search') && !manifest.permissions.includes('search'));
-  // 許可済みの状態であっても、利用者が設定をオンにするまでは検索語を送らない。
+  assert.ok(manifest.permissions.includes('search') && !manifest.optional_permissions.includes('search'));
+  // タブ閲覧は試験コピーでのみ許可。利用者が設定をオンにするまではタブを候補に含めない。
   assert.ok(manifest.optional_permissions.includes('tabs') && !manifest.permissions.includes('tabs'));
-  manifest.optional_permissions = manifest.optional_permissions.filter(
-    (key) => !['tabs', 'search'].includes(key),
-  );
-  manifest.permissions.push('search', 'tabs');
+  manifest.optional_permissions = manifest.optional_permissions.filter((key) => key !== 'tabs');
+  manifest.permissions.push('tabs');
   manifest.host_permissions = [new URL(home).origin + '/*'];
   await writeFile(file, JSON.stringify(manifest));
   const path = join(dir, manifest.background.service_worker);
@@ -146,6 +145,11 @@ try {
     assert.fail('Worker did not finish: ' + predicate.toString());
   }
 
+  // 初回インストールのイベントから有効になる。許可が付いているだけのタブ閲覧は初期オフ。
+  assert.deepEqual(
+    await worker.evaluate((keys) => chrome.storage.local.get(keys), [webKey, suggestionsKey, tabKey]),
+    { [webKey]: true, [suggestionsKey]: true },
+  );
   const local = await open();
   await local.input.fill('としょかん');
   await local.result.filter({ hasText: '森の図書館' }).waitFor();
@@ -156,18 +160,18 @@ try {
   assert.deepEqual(await searches(), []);
   await local.input.fill('古書');
   await local.result.filter({ hasText: '森の古書店' }).waitFor();
-  assert.ok(!['web', 'url'].includes(await local.primary.getAttribute('data-intent')));
+  assert.equal(await local.primary.getAttribute('data-intent'), 'web');
   if (process.env.TRUEFAV_SCREENSHOTS)
     await site.screenshot({
       path: join(process.env.TRUEFAV_SCREENSHOTS, 'quick-search.png'),
       animations: 'disabled',
     });
-  await closeWithKey('Enter');
+  await closeWithKey('Enter', true);
   await lookup('古書');
   await closed();
   assert.deepEqual(await searches(), []);
 
-  // Chromeの確認画面だけを模擬する。最初は拒否、その後に許可する。
+  // Chromeのタブ権限の確認画面だけを模擬する。最初は拒否、その後に許可する。
   await library.bringToFront();
   await library.evaluate(() => {
     const api = window.browser?.runtime?.id ? window.browser : chrome;
@@ -191,21 +195,22 @@ try {
   await library.bringToFront();
   const toggle = library.locator('#quick-search-web:enabled');
   await toggle.waitFor();
-  assert.equal(await toggle.isChecked(), false);
-  assert.equal(await library.locator('#quick-search-new-tab').isChecked(), false);
+  assert.equal(await toggle.isChecked(), true);
+  assert.equal(await library.locator('#quick-search-new-tab').isChecked(), true);
   const rankToggle = library.locator('#quick-search-ranking:enabled');
   assert.equal(await rankToggle.isChecked(), false);
   await rankToggle.click();
   await library.locator('#quick-search-ranking:enabled:checked').waitFor();
   await toggle.click();
-  await library.locator('.quick-search-settings [role=status]:not(:empty)').waitFor();
-  assert.equal(await toggle.isChecked(), false);
+  await library.locator('#quick-search-web:enabled:not(:checked)').waitFor();
+  assert.equal(
+    await worker.evaluate(async (key) => (await chrome.storage.local.get(key))[key], webKey),
+    false,
+  );
+  assert.ok(await worker.evaluate(() => chrome.permissions.contains({ permissions: ['search'] })));
   await toggle.click();
   await library.locator('#quick-search-web:enabled:checked').waitFor();
-  assert.deepEqual(await library.evaluate(() => window.requests), [
-    { permissions: ['search'] },
-    { permissions: ['search'] },
-  ]);
+  assert.deepEqual(await library.evaluate(() => window.requests), []);
   assert.equal(
     await worker.evaluate(async (key) => (await chrome.storage.local.get(key))[key], webKey),
     true,
@@ -318,15 +323,25 @@ try {
   const second = { text: phrase, disposition: 'NEW_TAB' };
   assert.deepEqual(await searches(), [first, second]);
   await worker.evaluate((key) => chrome.storage.local.set({ [key]: false }), webKey);
+  const disabled = await open();
+  await disabled.input.fill('端末だけ');
+  assert.equal(await disabled.primary.getAttribute('data-intent'), 'lookup');
+  await closeWithKey('Enter');
+  await lookup('端末だけ');
+  assert.deepEqual(await searches(), [first, second]);
+  await site.bringToFront();
   await suggest('川沿いの散歩道');
   await enter('川沿いの散歩道');
   await lookup('川沿いの散歩道');
   assert.deepEqual(await searches(), [first, second]);
-  // 実際の専用拡張から、候補をオフにしたままURL表示・検索ができる。
+  // 実際の専用拡張から、候補を明示的にオフにしてもURL表示・検索ができる。
   const session = await context.browser().newBrowserCDPSession();
   const { id } = await session.send('Extensions.loadUnpacked', { path: resolve('dist-new-tab') });
   assert.equal(id, 'ankmedfilgmajalmkfegjchpecmkneja');
-  await worker.evaluate((key) => chrome.storage.local.set({ [key]: true }), webKey);
+  await worker.evaluate((values) => chrome.storage.local.set(values), {
+    [webKey]: true,
+    [suggestionsKey]: false,
+  });
   const newtab = await context.newPage();
   await newtab.goto('chrome://newtab/');
   const field = newtab.locator('input[type=search]:enabled');
@@ -405,7 +420,7 @@ try {
       mainId,
     );
   assert.deepEqual(await askTabs(), []);
-  await worker.evaluate(() => chrome.storage.local.set({ 'truefav:new-tab:suggestions': true }));
+  await worker.evaluate((key) => chrome.storage.local.set({ [key]: true }), suggestionsKey);
   await newtab.waitForFunction(() => document.querySelector('input[type=search]').value === '');
   await field.fill('森の古書店');
   const candidate = newtab.locator('.quick-tab');

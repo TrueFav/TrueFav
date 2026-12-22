@@ -1,5 +1,5 @@
-// 同期状況の詳細はWeb版と拡張版の両方に案内する。
-export const noticeVersion = '0.20.4';
+// 表示する版に合わせて更新内容の既読状態を分ける。
+export const noticeVersion = '0.20.5';
 export const dismissedKey = 'truefav:notice:' + noticeVersion;
 export const updatedKey = 'truefav-updated-to';
 

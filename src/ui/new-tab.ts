@@ -17,8 +17,7 @@ const input = el('input');
 input.type = 'search';
 input.maxLength = 512;
 input.autocomplete = 'off';
-input.title = uiText('Shift+Enter で一覧を検索', 'Shift+Enter to search your library');
-input.setAttribute('aria-description', input.title);
+input.setAttribute('aria-describedby', 'search-keys');
 input.setAttribute('aria-keyshortcuts', 'Shift+Enter');
 input.placeholder = uiText('保存したカードを検索', 'Search saved cards');
 input.setAttribute('aria-label', input.placeholder);
@@ -29,14 +28,30 @@ const status = el('p');
 status.setAttribute('role', 'status');
 const open = button(uiText('一覧を開く', 'Open library'), 'open', () => void launch(''), 'grid');
 const header = el('header');
-header.append(brand, editions, open);
+// アドレスバーから Tab で入ったとき、版の選択や一覧ボタンより先に検索できるようにする。
+header.append(brand, form, editions, open);
 const grid = el('section');
 const menu = el('div', 'quick-menu');
-root.append(header, form, menu, status, grid);
+const help = el('div', 'search-keys');
+help.id = 'search-keys';
+root.append(header, help, menu, status, grid);
+
+function showMode(web: boolean, suggestions: boolean) {
+  box.setMode(web, suggestions);
+  const local = el('span');
+  local.append(el('kbd', '', web ? 'Shift+Enter' : 'Enter'), uiText('TrueFav内を検索', 'Search in TrueFav'));
+  help.replaceChildren(local);
+  if (web) {
+    const primary = el('span', 'web-key');
+    primary.append(el('kbd', '', 'Enter'), uiText('Web検索・URLを開く', 'Search the web or open a URL'));
+    help.prepend(primary);
+  }
+}
 input.disabled = search.disabled = open.disabled = true;
 const preference = 'truefav:chosen-extension';
 const targets = [storeId, developmentId];
 let sequence = 0;
+let initialFocus = true;
 function send(id: string, message: unknown) {
   return chrome.runtime.sendMessage(id, message).catch(() => null);
 }
@@ -78,7 +93,7 @@ form.onsubmit = (event) => {
 editions.onchange = () => {
   input.value = '';
   box.clear();
-  box.setMode(false, false);
+  showMode(false, false);
   localStorage.setItem(preference, editions.value);
   void load();
 };
@@ -104,22 +119,31 @@ async function load() {
   if (previous && previous !== editions.value) {
     input.value = '';
     box.clear();
-    box.setMode(false, false);
+    showMode(false, false);
   }
-  open.disabled = search.disabled = input.disabled = !connected.length;
   if (!connected.length) {
+    help.replaceChildren();
+    open.disabled = search.disabled = input.disabled = true;
+    initialFocus = false;
     status.textContent = uiText(
       '対応するTrueFav本体を有効にして、このタブを開き直してください。',
       'Enable a compatible TrueFav extension and reopen this tab.',
     );
     return;
   }
-  const [data, mode] = await Promise.all([
-    send(editions.value, 'truefav.new-tab.pins'),
-    send(editions.value, 'truefav.new-tab.mode'),
-  ]);
+  // 固定リンクの読み込みを待たず、検索先の設定が確定した時点で入力を受け付ける。
+  const pins = send(editions.value, 'truefav.new-tab.pins');
+  const mode = await send(editions.value, 'truefav.new-tab.mode');
   if (n !== sequence) return;
-  box.setMode(mode?.web === true, mode?.suggestions === true);
+  showMode(mode?.web === true, mode?.suggestions === true);
+  open.disabled = search.disabled = input.disabled = false;
+  if (initialFocus) {
+    initialFocus = false;
+    // Chromeのアドレスバーには干渉せず、ページに移ったときの入力先だけを初回に指定する。
+    if (!document.hidden && document.activeElement === document.body) input.focus({ preventScroll: true });
+  }
+  const data = await pins;
+  if (n !== sequence) return;
   if (!data || !Array.isArray(data.links)) {
     status.textContent = uiText('リンクを読み込めませんでした。', 'Couldn’t load links.');
     return;

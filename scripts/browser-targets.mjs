@@ -7,6 +7,7 @@ export function browserManifest(chromeManifest, target) {
   const m = structuredClone(chromeManifest);
   delete m.oauth2;
   // サイドパネルを同梱するのはChrome版のみ。
+  m.permissions = m.permissions.filter((p) => p !== 'search');
   delete m.optional_permissions;
   delete m.omnibox;
   delete m.commands['quick-search'];

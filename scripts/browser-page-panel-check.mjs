@@ -33,7 +33,8 @@ try {
   const file = join(dir, 'manifest.json');
   const manifest = JSON.parse(await readFile(file, 'utf8'));
   assert.equal(manifest.host_permissions, undefined);
-  assert.deepEqual(manifest.optional_permissions, ['favicon', 'search', 'tabs']);
+  assert.deepEqual(manifest.optional_permissions, ['favicon', 'tabs']);
+  assert.ok(manifest.permissions.includes('search'));
   assert.equal(manifest.permissions.includes('sidePanel'), false);
   assert.equal(manifest.side_panel, undefined);
   assert.deepEqual(

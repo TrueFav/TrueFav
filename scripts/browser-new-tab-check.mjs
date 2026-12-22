@@ -18,7 +18,10 @@ for (const [lang, text] of Object.entries(release.descriptions)) {
 assert.deepEqual(other.chrome_url_overrides, { newtab: 'new-tab.html' });
 assert.ok(!other.permissions && !other.host_permissions && !other.content_scripts);
 assert.ok(!other.optional_permissions && !other.optional_host_permissions);
-assert.ok(local.optional_permissions.includes('search') && !local.permissions.includes('search'));
+// New Tab 単独で更新しても本体の設定を優先する。0.20.1〜0.20.4 との組み合わせも試せる。
+const defaultsOn = !/^0\.20\.[1-4]$/.test(local.version);
+assert.equal(local.permissions.includes('search'), defaultsOn);
+assert.equal(local.optional_permissions.includes('search'), !defaultsOn);
 const suggestionsKey = 'truefav:new-tab:suggestions';
 const { context: ctx, worker, open, close } = await launchSidebarFixture(main, { width: 1160, height: 760 });
 try {
@@ -55,8 +58,30 @@ try {
     });
   const input = tab.locator('input[type=search]');
   const result = tab.locator('button.quick-result');
-  assert.deepEqual(await mode(), { web: false, suggestions: false });
-  assert.equal(await library.evaluate(() => chrome.permissions.contains({ permissions: ['search'] })), false);
+  // ページ内の初期選択と Tab 順を別々に確認する。アドレスバー自体はページの外にある。
+  const active = (locator) => locator.evaluate((el) => document.activeElement === el);
+  assert.ok(await active(input));
+  // blur() だけでは Tab の起点が検索欄に残るので、先頭の見出しから移動する。
+  await tab.locator('h1').click();
+  await tab.keyboard.press('Tab');
+  assert.ok(await active(input), 'ページ内で最初の Tab 移動先は検索欄');
+  await tab.keyboard.press('Tab');
+  assert.ok(await active(tab.locator('button.search')));
+  await tab.keyboard.press('Tab');
+  const openLibrary = tab.locator('button.open');
+  assert.ok(await active(openLibrary));
+  await library.bringToFront();
+  await tab.bringToFront();
+  assert.ok(await active(openLibrary), 'タブに戻っても選択中のボタンを維持');
+  assert.deepEqual(await mode(), { web: defaultsOn, suggestions: defaultsOn });
+  const hints = tab.locator('#search-keys kbd');
+  assert.deepEqual(await hints.allTextContents(), defaultsOn ? ['Enter', 'Shift+Enter'] : ['Enter']);
+  await tab.setViewportSize({ width: 320, height: 620 });
+  assert.ok(await tab.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await tab.setViewportSize({ width: 1160, height: 760 });
+  const hasSearch = () => library.evaluate(() => chrome.permissions.contains({ permissions: ['search'] }));
+  assert.equal(await hasSearch(), defaultsOn);
+  assert.equal(await library.evaluate(() => chrome.permissions.contains({ permissions: ['tabs'] })), false);
   await library.bringToFront();
   await library.getByRole('button', { name: 'URLを追加', exact: true }).click();
   const form = library.locator('#bookmark-form');
@@ -72,13 +97,29 @@ try {
   await tab.reload();
   await status.filter({ hasText: 'オンにします' }).waitFor();
   assert.equal(await tab.locator('a').count(), 0);
-  assert.deepEqual(await suggest(), [], 'リンクがあっても候補表示は初期オフ');
+  if (defaultsOn) {
+    assert.deepEqual(await suggest(), [{ title: '朝の散歩', url: page }]);
+    await input.fill('散歩');
+    await tab.locator('.quick-primary[data-intent=web]').waitFor();
+    await result.filter({ hasText: '朝の散歩' }).waitFor();
+    await input.press('Shift+Enter');
+    await library.waitForFunction(() => document.querySelector('input[type=search]')?.value === '散歩');
+    await library.locator('input[type=search]').first().fill('');
+  } else assert.deepEqual(await suggest(), [], '旧版の設定を上書きしない');
   await library.bringToFront();
   await library.locator('.settings-button').click();
   await library.locator('#settings-tab-general').click();
   const pins = library.locator('input[name="truefav:new-tab:pins"]');
   assert.equal(await pins.count(), 0, '固定リンクの共有設定は詳細設定だけに置く');
   await library.locator('#settings-tab-advanced').click();
+  if (defaultsOn) {
+    await library.locator('.quick-search-settings > summary').click();
+    for (const id of ['quick-search-web', 'quick-search-new-tab']) {
+      await library.locator('#' + id + ':enabled:checked').uncheck();
+      await library.locator('#' + id + ':enabled:not(:checked)').waitFor();
+    }
+    await library.locator('.quick-search-settings > summary').click();
+  }
   await library.locator('.side-panel-preferences > summary').click();
   await pins.and(library.locator(':enabled')).waitFor();
   assert.equal(await pins.isChecked(), false);
@@ -92,6 +133,16 @@ try {
   if (process.env.TRUEFAV_SCREENSHOTS)
     await tab.screenshot({ path: process.env.TRUEFAV_SCREENSHOTS + '/new-tab.png' });
   assert.deepEqual(await mode(), { web: false, suggestions: false });
+  assert.deepEqual(await hints.allTextContents(), ['Enter']);
+  if (defaultsOn) {
+    // 別画面で設定を変えても、端末内で検索中だった語をWebに送らない。
+    await input.fill('手元だけのメモ');
+    await library.evaluate(() => chrome.storage.local.set({ 'truefav:quick-search:web': true }));
+    await tab.locator('#search-keys .web-key').waitFor();
+    assert.equal(await input.inputValue(), '');
+    await library.evaluate(() => chrome.storage.local.set({ 'truefav:quick-search:web': false }));
+    await tab.locator('#search-keys .web-key').waitFor({ state: 'hidden' });
+  }
   assert.deepEqual(await suggest(), [], '固定リンクを許可しても検索候補は渡さない');
   await input.fill('散歩');
   await tab.locator('button.search').click();
@@ -159,9 +210,9 @@ try {
     assert.equal(await tab.title(), 'Saved link');
   }
   assert.equal(visits, 3);
-  assert.equal(await library.evaluate(() => chrome.permissions.contains({ permissions: ['search'] })), false);
+  assert.equal(await hasSearch(), defaultsOn);
   assert.deepEqual(errors, []);
-  console.log('PASS optional new tab, pins, library search, opt-in suggestions, mouse and keyboard, offline');
+  console.log('PASS New Tab, default mode, pins, library search, suggestions, mouse and keyboard, offline');
 } finally {
   await close();
 }

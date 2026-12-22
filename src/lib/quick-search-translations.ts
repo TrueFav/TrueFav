@@ -10,6 +10,7 @@ export const quickSearchTranslations: Readonly<Record<string, readonly [string, 
       '在此设备上，最多记录 200 条从快速搜索、侧边栏或地址栏 tf 中选择的已保存链接的 ID、打开次数和上次打开时间。不记录搜索词。固定链接的顺序不变。关闭此项会清除记录。',
       '在這台裝置上，最多記錄 200 筆從快速搜尋、側邊欄或網址列 tf 選取的已儲存連結的 ID、開啟次數和上次開啟時間。不記錄搜尋字詞。固定連結順序不變。關閉此選項會清除記錄。',
     ],
+  'Search the web or open a URL': ['웹 검색 또는 URL 열기', '搜索网页或打开网址', '搜尋網頁或開啟網址'],
   'Switch to tab': ['탭으로 전환', '切换到标签页', '切換至分頁'],
   'The tab was closed or the page changed.': [
     '탭이 닫혔거나 페이지가 변경되었습니다.',

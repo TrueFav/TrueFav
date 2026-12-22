@@ -23,7 +23,7 @@ TrueFav에 SNS 게시물, 웹 문서, 클라우드 파일 링크와 내 메모�
 - **[웹 앱](https://truefav.github.io/guide/ko/#save)** — ‘URL 추가’에 링크를 붙여 넣으세요. 링크가 없는 아이디어는 ‘메모 추가’로 남기세요. [스마트폰에서 공유](https://truefav.github.io/guide/ko/#mobile)하거나 [파일 링크를 저장](https://truefav.github.io/guide/ko/#files)할 수도 있습니다.
 - **[Chrome 확장 프로그램](https://truefav.github.io/guide/ko/#chrome)** — 페이지에서 마우스 오른쪽 버튼을 눌러 저장하세요. [SNS 연동](https://truefav.github.io/guide/ko/#social)에서 X 게시물에 좋아요를 누르거나 북마크할 때 저장하도록 설정할 수 있습니다.
 - **[Chrome 페이지 내 사이드바](https://truefav.github.io/guide/ko/#side-panel)** — 0.20.1부터 도구 모음 아이콘을 누르면 페이지 너비를 그대로 유지하면서 저장한 링크를 찾을 수 있습니다. 왼쪽 가장자리를 드래그해 너비를 조절하세요. 고급 설정 → 사이드바에서 자동으로 숨기기까지 걸리는 시간을 설정할 수 있습니다. 권한을 허용하면 Chrome의 사이트 아이콘도 표시됩니다. 직접 닫으면 같은 Chrome 프로필의 모든 탭에서 닫힙니다. 자동 숨기기는 해당 페이지에만 적용됩니다.
-- **[빠른 검색](https://truefav.github.io/guide/ko/#quick-search)** — Chrome 확장 프로그램 0.20.4에서는 사이드바, 중앙 검색창 또는 주소창의 <code>tf</code> + Tab으로 저장된 링크를 열 수 있습니다. 열린 탭으로 전환, [TrueFav New Tab 1.1.0](https://truefav.github.io/guide/ko/#new-tab)의 검색 추천, Chrome 기본 검색엔진 사용은 각각 설정할 수 있으며 모두 기본적으로 꺼져 있습니다.
+- **[빠른 검색](https://truefav.github.io/guide/ko/#quick-search)** — Chrome에서 사이드바, 중앙 검색창 또는 주소창의 <code>tf</code> + Tab으로 저장한 링크를 열 수 있습니다. 본체 0.20.5를 새로 설치하면 웹 검색과 [TrueFav New Tab 1.1.2](https://truefav.github.io/guide/ko/#new-tab)의 저장한 링크 추천이 켜집니다. 열린 탭 추천은 기본적으로 꺼져 있습니다. 업데이트하면 기존 설정이 유지됩니다.
 - **동영상 썸네일** — 확장 프로그램에서 YouTube나 니코니코 동영상 시청 페이지를 저장할 때 해당 동영상과 일치하는 이미지의 URL만 기록합니다. 직접 첨부한 이미지가 우선하며 카드 편집에서 썸네일을 제거할 수 있습니다.
 - **[다른 앱에서 가져오기](https://truefav.github.io/migrate/ko/)** — 브라우저 북마크(HTML), Evernote 노트(ENEX), Google Keep 메모와 체크리스트에서 필요한 것만 가져올 수 있습니다. Raindrop.io와 Pocket의 CSV, Obsidian과 Notion의 Markdown 파일도 지원합니다. TrueFav의 오프라인 열람용 HTML에서도 바로 복원할 수 있습니다.
 
@@ -31,7 +31,7 @@ TrueFav에 SNS 게시물, 웹 문서, 클라우드 파일 링크와 내 메모�
 
 - **링크 중복 방지** — X 연동으로 저장한 게시물의 URL이나 이미 저장한 YouTube 동영상의 단축 URL을 붙여넣으면 기존 카드를 안내합니다. 특정 재생 시점으로 연결되는 링크는 따로 저장할 수 있습니다.
 - **[링크 가져오기 및 실행 취소](https://truefav.github.io/guide/ko/#migration)** — Notion 데이터베이스 CSV나 하테나 북마크 HTML에서 원하는 링크를 선택할 수 있습니다. 선택한 항목을 가져온 뒤 **마지막 가져오기 실행 취소**를 누르면 이번에 추가한 카드 중 수정하지 않은 카드만 휴지통으로 이동합니다. 현재 탭을 새로고침하거나 다음 가져오기를 시작하기 전에 실행하세요.
-- **[TrueFav New Tab 1.0.0](https://truefav.github.io/guide/ko/#new-tab)** — Chrome용 TrueFav 0.20.0 이상과 함께 이 별도 확장 프로그램을 켜면 새 탭이 TrueFav 검색 화면으로 바뀝니다. 고정 링크는 기본적으로 숨겨져 있습니다. 표시하려면 본체에서 고급 설정 → 사이드바(0.20.0은 일반 → 측면 패널)를 여세요.
+- **[TrueFav New Tab 1.1.2](https://truefav.github.io/guide/ko/#new-tab)** — Chrome용 TrueFav 0.20.0 이상과 함께 이 별도 확장 프로그램을 켜면 새 탭이 TrueFav 검색 화면으로 바뀝니다. 고정 링크는 기본적으로 숨겨져 있습니다. 표시하려면 본체에서 고급 설정 → 사이드바(0.20.0은 일반 → 측면 패널)를 여세요.
 
 제목, 작성자, 저장한 게시물 내용, 확장 프로그램이 가져온 글 본문과 내 메모에서 [검색](https://truefav.github.io/guide/ko/#search)할 수 있습니다. 나중에 태그를 추가해 결과를 좁힐 수도 있습니다.
 
@@ -66,7 +66,7 @@ TrueFav MCP(Model Context Protocol)를 연결하면 새 대화에서도 AI가 �
 
 ## 소스에서 실행하기
 
-이 소스의 버전은 **0.20.4**입니다. Chrome 확장 프로그램 본체와 TrueFav New Tab은 각각 심사를 받으므로 배포 시점이 다를 수 있습니다. 이전 후 웹 앱에서 저장 공간을 확보하려면 양쪽 모두 0.19.4 이상이어야 합니다. [현재 버전 확인 방법](https://truefav.github.io/guide/ko/#version) · [변경 기록](CHANGELOG.md)
+이 소스의 버전은 **0.20.5**입니다. Chrome 확장 프로그램 본체와 TrueFav New Tab은 각각 심사를 받으므로 배포 시점이 다를 수 있습니다. 이전 후 웹 앱에서 저장 공간을 확보하려면 양쪽 모두 0.19.4 이상이어야 합니다. [현재 버전 확인 방법](https://truefav.github.io/guide/ko/#version) · [변경 기록](CHANGELOG.md)
 
 Node.js 22.18 이상을 사용해 프로젝트 최상위 폴더에서 다음 명령을 실행하세요. 이 기기에서 저장하고 검색할 때는 연결 설정을 비워 두어도 됩니다.
 

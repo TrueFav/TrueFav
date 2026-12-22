@@ -166,7 +166,7 @@ node scripts/browser-mcp-check.mjs
 
 `npm run build` と `npm run build:new-tab` の後に `npm run check:quick-search` と `npm run check:side-panel` を実行します。キーボードの割り当てとアドレスバーの入力は試験用イベントで再現し、ブラウザの検索先は模擬します。端末内の候補選択とURLの直接表示で検索エンジンが呼ばれないことも確認します。
 
-専用拡張との組み合わせは `npm run build:new-tab` の後に `npm run check:new-tab` で確認します。本体が候補を渡すのは、利用者が明示的に許可したときの、正規のNew Tabの表示中のタブだけです。候補に含めるのはタイトルとURLだけです。本体の一覧にはWeb検索を追加しません。
+専用拡張との組み合わせは `npm run build:new-tab` の後に `npm run check:new-tab` で確認します。本体0.20.5は新規導入時だけWeb検索と新しいタブの候補表示をオンにします。更新時は両方とも未設定を含めて従前の動作を維持します。候補を渡すのは、候補表示がオンで正規のNew Tabがアクティブなときだけです。保存済みリンクの候補はタイトルとURLに限ります。開いているタブは別途許可が必要で、切り替え用にタブ番号も渡します。本体の一覧はTrueFav内だけを検索します。
 
 ### 他のChrome拡張からサイドバーを開く（0.20.1以降）
 

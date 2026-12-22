@@ -56,7 +56,7 @@ async function initialSettings() {
         const settings = await request<CaptureSettings>({ type: 'GET_SETTINGS' });
         return left ? undefined : settings;
       } catch {
-        if (!onX || left || !webext()?.runtime?.id) return;
+        if ((!onX && location.hostname !== 'www.youtube.com') || left || !webext()?.runtime?.id) return;
       }
     }
   } finally {

@@ -84,6 +84,47 @@ function searchButton(open: Open) {
   );
 }
 
+function searchDetails(open: Open) {
+  const body = el('div', 'release-details');
+  body.append(
+    el(
+      'p',
+      '',
+      uiText(
+        'Chrome拡張を新しくインストールすると、Web検索とTrueFav New Tabへの保存済みリンクの候補表示がオンになります。更新した場合はこれまでの設定を引き継ぎます。',
+        'New installations of TrueFav for Chrome enable web search and saved link suggestions in TrueFav New Tab. Upgrading keeps your existing settings.',
+      ),
+    ),
+  );
+  if (supportsSidebar()) {
+    body.append(
+      el(
+        'p',
+        '',
+        uiText(
+          'Web検索がオンの場合、クイック検索や新しいタブで候補を選ばずにEnterを押すと、URLを開くか、検索語をChromeの既定の検索エンジンに送ります。Shift+EnterならTrueFav内だけを検索します。',
+          'With web search on, press Enter without choosing a suggestion in Quick search or a new tab to open a URL or send your query to Chrome’s default search engine. Shift+Enter searches only TrueFav.',
+        ),
+      ),
+    );
+    const actions = el('div', 'release-actions');
+    actions.append(searchButton(open));
+    body.append(actions);
+  } else {
+    body.append(
+      el(
+        'p',
+        '',
+        uiText(
+          'この一覧の検索は、これまでどおり端末内で行います。',
+          'Searches in this library still run on your device.',
+        ),
+      ),
+    );
+  }
+  return body;
+}
+
 function progressDetails(open: Open) {
   const body = el('div', 'release-details');
   const actions = el('div', 'release-actions');
@@ -627,11 +668,20 @@ function earlierDetails(open: Open) {
 
 function releaseContents(open: Open) {
   const history = el('article', 'release-history');
+  const migration = el('details', 'release-migration');
+  migration.append(el('summary', '', heading('0.20.4')), progressDetails(open));
   const prior = el('details', 'release-progress');
   prior.append(el('summary', '', heading('0.20.3')), priorProgressDetails(open));
   const sync = el('details', 'release-sync');
   sync.append(el('summary', '', heading('0.20.2')), syncDetails(open));
-  history.append(el('h2', '', heading(noticeVersion)), progressDetails(open), previousLabel(), prior, sync);
+  history.append(
+    el('h2', '', heading(noticeVersion)),
+    searchDetails(open),
+    previousLabel(),
+    migration,
+    prior,
+    sync,
+  );
   if (supportsSidebar()) {
     const sidebar = el('details', 'release-sidebar');
     sidebar.append(el('summary', '', heading('0.20.1')), sidebarDetails(open));

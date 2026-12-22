@@ -43,11 +43,11 @@ export const sidePanelTranslations: Readonly<Record<string, readonly [string, st
       '可透過側邊欄、鍵盤快速鍵、新分頁或網址列（輸入 tf 後按 Tab）使用快速搜尋。TrueFav 收藏庫一律只搜尋已儲存的項目。',
     ],
   'Include web search': ['웹 검색 포함', '包含网页搜索', '包含網頁搜尋'],
-  'By default, TrueFav searches only your saved items. Turning this on requests Chrome’s search permission. Press Enter without choosing a suggestion to open a URL directly or send other text to Chrome’s default search engine.':
+  'On for new installations. Press Enter without choosing a suggestion to open a URL directly or send search terms to Chrome’s default search engine. Turn this off to search only TrueFav.':
     [
-      '기본적으로 TrueFav에 저장한 항목만 검색합니다. 이 기능을 켜면 Chrome 검색 권한을 요청합니다. 추천 항목을 선택하지 않고 Enter를 누르면 URL은 바로 열리고 다른 텍스트는 Chrome의 기본 검색엔진으로 전송됩니다.',
-      '默认只搜索 TrueFav 中已保存的内容。启用后会请求 Chrome 的搜索权限。未选择建议时按 Enter，网址会直接打开，其他文字会发送到 Chrome 的默认搜索引擎。',
-      '預設只搜尋 TrueFav 中已儲存的項目。開啟後會要求 Chrome 的搜尋權限。未選取建議時按 Enter，網址會直接開啟，其他文字則會傳送至 Chrome 的預設搜尋引擎。',
+      '새로 설치하면 켜져 있습니다. 추천 항목을 선택하지 않고 Enter를 누르면 URL은 바로 열리고 검색어는 Chrome의 기본 검색엔진으로 전송됩니다. 끄면 TrueFav 안에서만 검색합니다.',
+      '全新安装时默认开启。未选择建议时按 Enter，会直接打开网址或将搜索词发送到 Chrome 的默认搜索引擎。关闭后仅在 TrueFav 中搜索。',
+      '全新安裝時預設開啟。未選取建議時按 Enter，會直接開啟網址或將搜尋字詞傳送至 Chrome 的預設搜尋引擎。關閉後只會在 TrueFav 中搜尋。',
     ],
   'Choosing a suggestion skips web search. Outside the address bar, Shift+Enter searches only TrueFav. Chrome handles address bar input according to its own settings.':
     [
@@ -67,11 +67,11 @@ export const sidePanelTranslations: Readonly<Record<string, readonly [string, st
     '在新标签页显示搜索建议',
     '在新分頁顯示搜尋建議',
   ],
-  'Turning this on shares suggested titles and URLs with TrueFav New Tab 1.1.0 or later. It receives open tab suggestions and the IDs needed to switch tabs only if “Suggest open tabs” is also on. Pinned links and web search have separate settings.':
+  'On for new installations. TrueFav New Tab 1.1.0 or later receives the titles and URLs of suggested saved links. It receives open tab suggestions and the IDs needed to switch tabs only if “Suggest open tabs” is also on. Pinned links and web search have separate settings.':
     [
-      '켜면 추천 항목의 제목과 URL을 TrueFav New Tab 1.1.0 이상에 전달합니다. ‘열린 탭 추천’도 켠 경우에만 열린 탭 추천 항목과 전환에 필요한 탭 ID를 함께 전달합니다. 고정 링크와 웹 검색은 별도로 설정할 수 있습니다.',
-      '启用后，TrueFav 会将建议的标题和网址提供给 TrueFav New Tab 1.1.0 或更高版本。只有同时启用“推荐已打开的标签页”，才会一并提供标签页建议和切换所需的标签页 ID。置顶链接和网页搜索可单独设置。',
-      '開啟後，TrueFav 會將建議的標題和網址提供給 TrueFav New Tab 1.1.0 或更新版本。只有同時開啟「建議已開啟的分頁」，才會一併提供分頁建議和切換所需的分頁 ID。釘選連結和網頁搜尋可另外設定。',
+      '새로 설치하면 켜져 있습니다. TrueFav New Tab 1.1.0 이상에 추천하는 저장 링크의 제목과 URL을 전달합니다. ‘열린 탭 추천’도 켜야 열린 탭 추천과 전환에 필요한 탭 ID를 함께 전달합니다. 고정 링크와 웹 검색은 별도로 설정할 수 있습니다.',
+      '全新安装时默认开启。TrueFav 会将推荐的已保存链接的标题和网址提供给 TrueFav New Tab 1.1.0 或更高版本。只有同时启用“推荐已打开的标签页”，才会一并提供标签页建议和切换所需的标签页 ID。置顶链接和网页搜索可单独设置。',
+      '全新安裝時預設開啟。TrueFav 會將建議的已儲存連結標題和網址提供給 TrueFav New Tab 1.1.0 或更新版本。只有同時開啟「建議已開啟的分頁」，才會一併提供分頁建議和切換所需的分頁 ID。釘選連結和網頁搜尋可另外設定。',
     ],
   'Keyboard shortcut · {0}': ['키보드 단축키 · {0}', '键盘快捷键 · {0}', '鍵盤快速鍵 · {0}'],
   'No keyboard shortcut assigned': ['단축키가 지정되지 않음', '尚未分配快捷键', '尚未指派快速鍵'],
@@ -96,16 +96,6 @@ export const sidePanelTranslations: Readonly<Record<string, readonly [string, st
     'chrome://extensions/shortcuts 에서 단축키를 확인할 수 있습니다.',
     '可在 chrome://extensions/shortcuts 查看快捷键。',
     '可在 chrome://extensions/shortcuts 查看快速鍵。',
-  ],
-  'Web search stays off without search permission.': [
-    '검색 권한이 없어 웹 검색이 꺼진 상태로 유지됩니다.',
-    '未获得搜索权限，网页搜索仍处于关闭状态。',
-    '未取得搜尋權限，網頁搜尋仍為關閉狀態。',
-  ],
-  'Web search is off, but Chrome still grants search permission.': [
-    '웹 검색은 꺼졌지만 Chrome의 검색 권한은 유지됩니다.',
-    '网页搜索已关闭，但 Chrome 仍授予搜索权限。',
-    '網頁搜尋已關閉，但 Chrome 仍授予搜尋權限。',
   ],
   'Open tab suggestions stay off without access to tabs.': [
     '탭 접근 권한이 없어 열린 탭 추천은 꺼진 상태로 유지됩니다.',

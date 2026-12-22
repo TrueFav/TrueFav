@@ -4,7 +4,7 @@ import { visitLibrary } from './library-visit';
 import { searchIntent, webSearchEnabled, webSearchKey, type SearchAction } from './quick-search';
 import { searchSuggestions } from './quick-search-results';
 import { activateTab, matchingTabs } from './open-tabs';
-import { openTabLabel, openTabsKey, type SearchLink } from './quick-search';
+import { newTabSuggestionsKey, openTabLabel, openTabsKey, type SearchLink } from './quick-search';
 import { registerSearchWindow } from './search-window';
 import { recordSearchChoice } from './repository';
 import { safeUrl } from './validation';
@@ -127,6 +127,17 @@ function registerOmnibox(api: typeof chrome, launch: Launch) {
       })
       .catch(() => {});
   });
+}
+
+// 旧版の未設定は「端末内のみ」の選択として維持する。起動や設定の読み取り時には補完しない。
+export async function initializeSearchSettings(
+  api: typeof chrome,
+  details: { reason: string; previousVersion?: string },
+) {
+  if (details?.reason !== 'install' || details.previousVersion || !hasPagePanel(api)) return;
+  // 読み込み直しなどで既存の保存領域がある場合や、確認できない場合も初期値で上書きしない。
+  if ((await api.storage.local.getBytesInUse(null)) !== 0) return;
+  await api.storage.local.set({ [webSearchKey]: true, [newTabSuggestionsKey]: true });
 }
 
 export function registerSearch(api: typeof chrome, launch: Launch) {

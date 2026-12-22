@@ -234,19 +234,20 @@ try {
       contentType: 'text/html',
       body: `<!doctype html><meta charset="utf-8">
     <title>(3) 木の棚 - YouTube</title>
-    <ytd-watch-metadata>
-    <like-button-view-model><button aria-pressed="false"
-      onclick="const parent=this.parentElement;this.remove();setTimeout(()=>{this.ariaPressed='true';parent.append(this.cloneNode(true))},40)">高評価</button></like-button-view-model>
-    <button aria-label="再生リストに保存" onclick="document.querySelector('[role=group]').hidden=false">保存</button>
-    </ytd-watch-metadata>
+    <main><div class="video-controls">
+    <like-button-view-model><button aria-pressed="false" aria-label="他 567 人もこの動画を高く評価しました"
+      onclick="const parent=this.parentElement;this.remove();setTimeout(()=>{this.ariaPressed='true';parent.append(this.cloneNode(true))},40)"><span aria-hidden="true">高評価</span></button></like-button-view-model>
+    <button aria-pressed="false" aria-label="この動画を低く評価する">低評価</button>
+    <button aria-label="再生リストに保存" onclick="document.querySelector('[role=group]').hidden=false"><span aria-hidden="true">保存</span></button>
+    </div></main>
     <div role="group" aria-label="動画の保存先..." hidden>
       <h2>保存先...</h2>
       <div role="menu">
         <div role="menuitem" aria-label="Watch later, 非公開, 選択されていません"
-          onclick="this.ariaLabel='Watch later, 非公開, 選択されています'"><span>後で見る</span></div>
+          onclick="this.ariaLabel='Watch later, 非公開, 選択されています'"><span aria-hidden="true">後で見る</span></div>
         <div role="menuitem" aria-label="試験用の工作集, 限定公開, 選択されていません"
           onclick="this.closest('[role=group]').remove();document.querySelector('[role=status]').textContent='「試験用の工作集」に保存しました'">
-          <span>試験用の工作集</span>
+          <span aria-hidden="true">試験用の工作集</span>
         </div>
       </div>
     </div>
@@ -331,7 +332,7 @@ try {
   await yt.goto('https://www.youtube.com/watch?v=Yt_Mock-123&list=private');
   await yt.waitForTimeout(600);
   await yt.getByText('コメント').click();
-  await yt.getByRole('button', { name: '再生リストに保存' }).click();
+  await yt.getByRole('button', { name: '再生リストに保存' }).locator('span').click();
   await yt.waitForTimeout(850);
   assert.equal(await cards.count(), 2);
   await yt.getByText('後で見る').click();

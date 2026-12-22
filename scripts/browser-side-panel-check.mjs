@@ -73,14 +73,10 @@ async function checkLayout(panel, width) {
 }
 
 async function checkSearch(panel) {
-  // このフレームでのみ権限と実行先を模擬する。外部への検索や移動は行わない。
+  // 実際の検索権限を使い、このフレームでのみ実行先を模擬する。
   await panel.evaluate(() => {
-    const api = window.browser?.runtime?.id ? window.browser : chrome;
-    const contains = api.permissions.contains.bind(api.permissions);
     const send = chrome.runtime.sendMessage.bind(chrome.runtime);
     window.searchRequests = [];
-    api.permissions.contains = (p) =>
-      p.permissions?.includes('search') ? Promise.resolve(true) : contains(p);
     chrome.runtime.sendMessage = (message, ...args) => {
       if (message?.type !== 'truefav:quick-search:run') return send(message, ...args);
       window.searchRequests.push([message.action, message.text]);
@@ -90,6 +86,9 @@ async function checkSearch(panel) {
   const search = panel.locator('input[type=search]');
   const action = panel.locator('.panel-search-action');
   const requests = () => panel.evaluate(() => window.searchRequests);
+  await panel.locator('input[placeholder="検索 / URL"]').waitFor();
+  await panel.evaluate(() => chrome.storage.local.set({ 'truefav:quick-search:web': false }));
+  await panel.locator('input[type=search]:not([placeholder="検索 / URL"])').waitFor();
   await search.fill('端末内のみ');
   await links(panel);
   await search.press('Shift+Enter');

@@ -54,8 +54,8 @@ function chromeTips(api: typeof chrome, openSettings: EmptyLibraryOptions['openS
     'search',
     uiText('クイック検索の設定', 'Quick search settings'),
     uiText(
-      '保存したリンクを検索して、Tabで候補を選び、Enterで開きます。タブ検索とWeb検索は、それぞれ許可して使えます。',
-      'Search your saved links, press Tab to choose one and Enter to open it. Open tabs and web search each need your permission.',
+      'Tabで候補を選び、Enterで開きます。Web検索がオンのときは、候補を選ばずにEnterでWeb検索、Shift+EnterでTrueFav内を検索します。',
+      'Press Tab to select a link and Enter to open it. With web search on, press Enter without a selection to search the web or Shift+Enter to search TrueFav.',
     ),
   );
   row(

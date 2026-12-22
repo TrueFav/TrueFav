@@ -3,9 +3,50 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import 'fake-indexeddb/auto';
 import { storeId } from '../src/lib/launcher-protocol';
-import { searchIntent, webSearchEnabled, webSearchKey } from '../src/lib/quick-search';
+import { newTabSuggestionsKey, searchIntent, webSearchEnabled, webSearchKey } from '../src/lib/quick-search';
 import { removePosts, saveBookmark } from '../src/lib/repository';
-import { registerSearch, runSearch } from '../src/lib/search-command';
+import { initializeSearchSettings, registerSearch, runSearch } from '../src/lib/search-command';
+
+test('Chrome版を新しく入れた時だけWeb検索とNew Tabの保存済み候補をオンにする', async () => {
+  const initial = { [webSearchKey]: true, [newTabSuggestionsKey]: true };
+  const writes: Record<string, boolean>[] = [];
+  let bytes = 0;
+  let chromeBuild = true;
+  const api = {
+    runtime: {
+      getManifest: () => ({
+        web_accessible_resources: chromeBuild ? [{ resources: ['page-panel.html'] }] : undefined,
+      }),
+    },
+    storage: {
+      local: {
+        async getBytesInUse() {
+          if (bytes < 0) throw Error('unavailable');
+          return bytes;
+        },
+        async set(data: Record<string, boolean>) {
+          writes.push(data);
+          bytes = 100;
+        },
+      },
+    },
+  } as unknown as typeof chrome;
+  for (const reason of ['update', 'chrome_update', 'shared_module_update'])
+    await initializeSearchSettings(api, { reason });
+  await initializeSearchSettings(api, { reason: 'install', previousVersion: '0.20.4' });
+  chromeBuild = false;
+  await initializeSearchSettings(api, { reason: 'install' });
+  chromeBuild = true;
+  bytes = -1;
+  await assert.rejects(initializeSearchSettings(api, { reason: 'install' }), /unavailable/);
+  assert.deepEqual(writes, []);
+  bytes = 0;
+  await initializeSearchSettings(api, { reason: 'install' });
+  assert.deepEqual(writes, [initial]);
+  // 開発版を読み込み直しても、オフにした設定や初期化後の変更は上書きしない。
+  await initializeSearchSettings(api, { reason: 'install' });
+  assert.deepEqual(writes, [initial]);
+});
 
 const tab = { id: 7, windowId: 2, active: true, incognito: false } as chrome.tabs.Tab;
 const blocked = [

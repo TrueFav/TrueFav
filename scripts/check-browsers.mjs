@@ -14,6 +14,7 @@ const driveFile = 'https://www.googleapis.com/auth/drive.file';
 function checkPermissions(manifest, target) {
   const required = ['storage', 'activeTab', 'scripting', 'contextMenus'];
   if (target !== 'safari') required.push('identity');
+  if (target === 'chrome') required.push('search');
   assert.equal(manifest.manifest_version, 3);
   assert.deepEqual([...manifest.permissions].sort(), required.sort(), target + ' 必須権限');
   assert.equal(manifest.side_panel, undefined);
@@ -33,7 +34,7 @@ function checkPermissions(manifest, target) {
   );
   assert.deepEqual(
     manifest[unused],
-    target === 'chrome' ? ['favicon', 'search', 'tabs'] : undefined,
+    target === 'chrome' ? ['favicon', 'tabs'] : undefined,
     target + ' ' + unused,
   );
   assert.equal(manifest.host_permissions, undefined);

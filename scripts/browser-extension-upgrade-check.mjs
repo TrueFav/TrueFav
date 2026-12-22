@@ -30,12 +30,14 @@ const versions = [
   '0.20.2',
   '0.20.3',
   '0.20.4',
+  '0.20.5',
 ];
 const atLeast = (manifest, version) => versions.indexOf(manifest.version) >= versions.indexOf(version);
 const hasPanel = atLeast(after, '0.19.9');
 const hasPagePanel = atLeast(after, '0.20.1');
 const hadStandardPanel = atLeast(before, '0.19.9') && !atLeast(before, '0.20.1');
 const usesStandardPanel = hasPanel && !hasPagePanel;
+const searchRequired = atLeast(after, '0.20.5');
 assert.ok(
   versions.includes(before.version) && versions.indexOf(before.version) < versions.indexOf(after.version),
 );
@@ -51,12 +53,16 @@ assert.equal(before.permissions.includes('sidePanel'), hadStandardPanel);
 if (usesStandardPanel) assert.deepEqual(after.side_panel, { default_path: 'side-panel.html' });
 if (hasPagePanel) {
   assert.equal(after.side_panel, undefined);
-  assert.deepEqual(after.optional_permissions, ['favicon', 'search', 'tabs']);
+  assert.deepEqual(
+    after.optional_permissions,
+    searchRequired ? ['favicon', 'tabs'] : ['favicon', 'search', 'tabs'],
+  );
 } else {
   assert.deepEqual(after.optional_permissions, before.optional_permissions);
 }
 const expectedGrants = before.permissions.filter((key) => key !== 'sidePanel');
 if (usesStandardPanel) expectedGrants.push('sidePanel');
+if (searchRequired && !expectedGrants.includes('search')) expectedGrants.push('search');
 expectedGrants.sort();
 assert.deepEqual([...after.permissions].sort(), expectedGrants);
 for (const field of ['host_permissions', 'optional_host_permissions'])
@@ -124,6 +130,11 @@ async function snapshot(page, seed = false) {
         read(tx.objectStore('meta').get(actions)),
       ]);
       const stored = await chrome.storage.local.get(actions);
+      const search = await chrome.storage.local.get([
+        'truefav:quick-search:web',
+        'truefav:new-tab:suggestions',
+        'truefav:quick-search:tabs',
+      ]);
       const permissions = await chrome.permissions.getAll();
       const optional = await chrome.permissions.contains({ origins: ['https://www.youtube.com/*'] });
       return {
@@ -132,6 +143,7 @@ async function snapshot(page, seed = false) {
         sync,
         choices,
         saved: stored[actions],
+        search,
         grants: permissions.permissions.sort(),
         origins: permissions.origins.sort(),
         optional,
@@ -252,6 +264,7 @@ try {
       true,
     );
     const data = await snapshot(page, true);
+    if (searchRequired) assert.deepEqual(data.search, {}, '旧版は検索設定を未指定のまま更新する');
     assert.equal(data.posts.length, 1);
     assert.equal(data.pending.length, 1);
     assert.equal(data.sync.provider, 'dropbox');
@@ -280,6 +293,11 @@ try {
         !flags['truefav-social-start'] && (version === '0.19.4' || flags['truefav-updated-to'] === version)
       );
     }, after.version);
+    if (searchRequired) {
+      const current = await snapshot(page);
+      assert.deepEqual(current.search, initial.data.search, '更新で検索設定を初期オンに変更しない');
+      assert.ok(current.grants.includes('search'));
+    }
     const notice = page.locator('#release-notice');
     if (after.version !== '0.19.4') {
       const tab = hasPagePanel
@@ -305,7 +323,14 @@ try {
         if (atLeast(after, '0.20.2')) {
           if (atLeast(after, '0.20.3')) {
             if (atLeast(after, '0.20.4')) {
-              assert.match(await details.innerText(), /Google Keep.*phixiv.*クイック検索/s);
+              if (searchRequired) {
+                const latest = await details.innerText();
+                for (const label of ['クイック検索', 'TrueFav New Tab', 'Shift+Enter']) {
+                  assert.ok(latest.includes(label), label);
+                }
+              }
+              const migration = searchRequired ? updates.locator('.release-migration') : details;
+              assert.match(await migration.textContent(), /Google Keep.*phixiv.*クイック検索/s);
               assert.match(
                 await updates.locator('.release-progress').textContent(),
                 /0\.20\.3.*照合.*受信.*送信.*クイック検索/s,

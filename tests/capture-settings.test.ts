@@ -165,6 +165,31 @@ function playlistMenu(enabled?: (key: string) => boolean) {
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 850));
 
+test('YouTubeの高評価・保存・保存先の装飾アイコンを押した場合も状態変化を確認して保存する', async () => {
+  const { press, find, actions, close } = playlistMenu();
+  try {
+    find('ytd-watch-metadata').insertAdjacentHTML(
+      'afterbegin',
+      '<like-button-view-model><button id="like" aria-label="他 567 人もこの動画を高く評価しました" aria-pressed="false"></button></like-button-view-model>',
+    );
+    for (const id of ['like', 'save', 'list']) {
+      find('#' + id).insertAdjacentHTML('afterbegin', '<span aria-hidden="true"><svg><path/></svg></span>');
+    }
+
+    press('#like path');
+    find('#like').setAttribute('aria-pressed', 'true');
+    await Promise.resolve();
+    press('#save path');
+    press('#list path');
+    assert.deepEqual(actions, []);
+    find('#list').setAttribute('aria-label', '工作, 限定公開, 選択されています');
+    await settle();
+    assert.deepEqual(actions, ['like', 'bookmark']);
+  } finally {
+    await close();
+  }
+});
+
 test('YouTube reads the menu item state and distinguishes Watch later in a Japanese menu', async () => {
   const { press, find, actions, close } = playlistMenu();
   try {

@@ -16,11 +16,11 @@ export const welcomeTranslations: Readonly<Record<string, readonly [string, stri
       '设置手机分享菜单，然后在手机和电脑上连接同一个云存储账号。如果电脑损坏，也可以在新电脑上恢复已同步的卡片。',
       '設定手機分享選單，再讓手機與電腦連接同一個雲端儲存空間帳號。即使電腦損壞，也能在新電腦上還原已同步的卡片。',
     ],
-  'Search your saved links, press Tab to choose one and Enter to open it. Open tabs and web search each need your permission.':
+  'Press Tab to select a link and Enter to open it. With web search on, press Enter without a selection to search the web or Shift+Enter to search TrueFav.':
     [
-      '저장한 링크를 검색하고 Tab으로 선택한 후 Enter로 여세요. 열린 탭 검색과 웹 검색은 각각 허용해야 사용할 수 있습니다.',
-      '搜索已保存的链接，按 Tab 选择，再按 Enter 打开。搜索已打开的标签页和搜索网页需要分别授权。',
-      '搜尋已儲存的連結，按 Tab 選取，再按 Enter 開啟。搜尋已開啟的分頁和搜尋網頁需要分別授權。',
+      'Tab으로 링크를 선택하고 Enter로 여세요. 웹 검색이 켜져 있으면 선택 없이 Enter를 눌러 웹을 검색하거나 Shift+Enter로 TrueFav 안에서 검색하세요.',
+      '按 Tab 选择链接，按 Enter 打开。开启网页搜索后，不选择建议时按 Enter 搜索网页，按 Shift+Enter 在 TrueFav 中搜索。',
+      '按 Tab 選取連結，按 Enter 開啟。開啟網頁搜尋後，未選取建議時按 Enter 搜尋網頁，按 Shift+Enter 在 TrueFav 中搜尋。',
     ],
   'Choose In-page sidebar, then click the TrueFav icon on a web page to open or close it. Automatic display needs access to all sites.':
     [

@@ -9,7 +9,7 @@ import { updatedKey } from './lib/release-notice';
 import { hasPagePanel, panelSender, registerPagePanel } from './lib/page-panel';
 import { watchPagePanelAuto } from './lib/page-panel-auto';
 import { openSearchWindow } from './lib/search-window';
-import { registerSearch } from './lib/search-command';
+import { initializeSearchSettings, registerSearch } from './lib/search-command';
 import { registerNewTab } from './lib/new-tab';
 import { validateCaptureRecovery } from './lib/capture-recovery';
 import { visitLibrary } from './lib/library-visit';
@@ -99,6 +99,8 @@ const languageReady = webext().storage?.local?.get
   : Promise.resolve();
 
 webext().runtime.onInstalled.addListener((details) => {
+  // 初回設定の書き込みが始まる前に、既存の保存領域が空か確認する。
+  void initializeSearchSettings(webext(), details).catch(() => {});
   if (details?.reason === 'update' && details.previousVersion && webext().storage?.local) {
     const current = webext().runtime.getManifest().version;
     if (details.previousVersion !== current)
