@@ -1,3 +1,8 @@
+import { profileTranslations } from './profile-translations';
+import { backupTranslations } from './backup-translations';
+import { autoSecurityTranslations } from './auto-security-translations';
+import { passwordTranslations } from './password-translations';
+import { profileNoticeTranslations } from './profile-notice-translations';
 import { assistanceTranslations } from './assistance-translations';
 import { launcherTranslations } from './launcher-translations';
 import { libraryShortcutTranslations } from './library-shortcut-translations';
@@ -19,11 +24,57 @@ import { welcomeTranslations } from './welcome-translations';
 // 英語の画面文言をキーに、韓国語、簡体字、繁体字の順に訳文を並べる。
 // 利用者が保存したタイトル、メモ、タグは翻訳しない。
 export const translations: Readonly<Record<string, readonly [string, string, string]>> = {
+  ...profileTranslations,
+  ...backupTranslations,
+  ...autoSecurityTranslations,
+  ...passwordTranslations,
+  'Could not protect saved credentials.': [
+    '저장된 인증 정보를 보호할 수 없습니다.',
+    '无法保护已保存的凭据。',
+    '無法保護已儲存的認證資訊。',
+  ],
+  ...profileNoticeTranslations,
   ...assistanceTranslations,
   'Add table': ['표 추가', '添加表格', '新增表格'],
+  'Expand editor': ['넓게 편집', '展开编辑器', '展開編輯器'],
+  'Draft unavailable. Save the note before closing.': [
+    '임시 저장할 수 없습니다. 닫기 전에 메모를 저장하세요.',
+    '无法暂存草稿。关闭前请保存笔记。',
+    '無法暫存草稿。關閉前請儲存筆記。',
+  ],
+  'An earlier draft is available. Autosave is paused until you restore or discard it.': [
+    '이전 초안이 있습니다. 복원하거나 삭제할 때까지 임시 저장을 일시 중지합니다.',
+    '存在先前的草稿。在恢复或丢弃前，自动暂存将暂停。',
+    '有先前的草稿。復原或捨棄前，會暫停自動暫存。',
+  ],
+  'Restore draft': ['초안 복원', '恢复草稿', '復原草稿'],
+  'Discard draft': ['초안 삭제', '丢弃草稿', '捨棄草稿'],
+  'Replace your current edits with the draft?': [
+    '편집 중인 내용을 초안으로 바꿀까요?',
+    '将正在编辑的内容替换为草稿？',
+    '要以草稿取代編輯中的內容嗎？',
+  ],
+  'Draft restored. Save to apply your changes.': [
+    '초안을 복원했습니다. 저장하면 카드에 적용됩니다.',
+    '草稿已恢复，保存后才会更新卡片。',
+    '已復原草稿，儲存後才會更新卡片。',
+  ],
+  'Draft saved on this device': ['이 기기에 임시 저장했습니다', '草稿已暂存到此设备', '草稿已暫存到此裝置'],
+  'There are unsaved notes in the web app. Restore and save the drafts or discard them before continuing.': [
+    '웹 앱에 저장하지 않은 메모가 있습니다. 초안을 복원하여 저장하거나 삭제한 다음 계속하세요.',
+    '网页版中有未保存的笔记。请先恢复并保存草稿或丢弃草稿。',
+    '網頁版中有未儲存的筆記。請先復原並儲存草稿，或捨棄草稿。',
+  ],
+  'Back to form': ['원래 화면으로', '返回原界面', '返回原畫面'],
+  'Start typing to see your preview.': [
+    '입력하면 여기에 미리보기가 표시됩니다.',
+    '输入正文后，预览会显示在这里。',
+    '輸入內容後，預覽會顯示在這裡。',
+  ],
   'Add row': ['행 추가', '添加行', '新增列'],
   'Add column': ['열 추가', '添加列', '新增欄'],
   'Undo edit': ['실행 취소', '撤销编辑', '復原編輯'],
+  'Redo edit': ['다시 실행', '重做编辑', '重做編輯'],
   'Heading {0}': ['제목 {0}', '表头 {0}', '標題 {0}'],
   'Row {0}, column {1}': ['{0}행 {1}열', '第 {0} 行，第 {1} 列', '第 {0} 列，第 {1} 欄'],
   'Edit up to 1,000 cells per table and 100,000 characters per note.': [
@@ -72,11 +123,11 @@ export const translations: Readonly<Record<string, readonly [string, string, str
     '此私人副本未经加密。仅在打开链接时连接外部网站。',
     '此私人副本未加密。只在開啟連結時連線至外部網站。',
   ],
-  'All notes now use Markdown. The original text stays intact. In the preview below your text, check off tasks or select “Add table” to edit cells and paste data from Excel.':
+  'All notes now use Markdown. The original text stays intact. Check off tasks in the preview. Select “Add table” in the toolbar to edit cells and paste data from Excel.':
     [
-      '모든 메모에 Markdown이 적용되며 원문은 그대로 유지됩니다. 입력란 아래 미리보기에서 할 일을 체크하거나 ‘표 추가’를 눌러 셀을 편집하고 Excel 데이터를 붙여넣을 수 있습니다.',
-      '所有笔记均按 Markdown 格式显示，原文保持不变。在输入框下方的预览区可以勾选待办事项，也可以点击“添加表格”直接编辑单元格或粘贴 Excel 数据。',
-      '所有筆記都以 Markdown 格式顯示，原文保持不變。你可以在輸入欄下方的預覽區勾選待辦事項，或按下「新增表格」直接編輯儲存格、貼上 Excel 資料。',
+      '모든 메모에 Markdown이 적용되며 원문은 그대로 유지됩니다. 입력란 아래 미리보기에서 할 일을 체크하거나 도구 모음에서 ‘표 추가’를 눌러 셀을 편집하고 Excel 데이터를 붙여넣을 수 있습니다.',
+      '所有笔记均按 Markdown 格式显示，原文保持不变。在输入框下方的预览区可以勾选待办事项，也可以点击工具栏中的“添加表格”直接编辑单元格或粘贴 Excel 数据。',
+      '所有筆記都以 Markdown 格式顯示，原文保持不變。你可以在輸入欄下方的預覽區勾選待辦事項，或按下工具列的「新增表格」直接編輯儲存格、貼上 Excel 資料。',
     ],
   'Import an Obsidian folder with internal links and images. Importing tags is optional. Export your notes as a ZIP of Markdown files.':
     [

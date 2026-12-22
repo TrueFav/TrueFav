@@ -32,6 +32,7 @@ const versions = [
   '0.20.4',
   '0.20.5',
   '0.20.6',
+  '0.21.0',
 ];
 const atLeast = (manifest, version) => versions.indexOf(manifest.version) >= versions.indexOf(version);
 const hasPanel = atLeast(after, '0.19.9');
@@ -56,7 +57,11 @@ if (hasPagePanel) {
   assert.equal(after.side_panel, undefined);
   assert.deepEqual(
     after.optional_permissions,
-    searchRequired ? ['favicon', 'tabs'] : ['favicon', 'search', 'tabs'],
+    atLeast(after, '0.21.0')
+      ? ['favicon', 'tabs', 'bookmarks']
+      : searchRequired
+        ? ['favicon', 'tabs']
+        : ['favicon', 'search', 'tabs'],
   );
 } else {
   assert.deepEqual(after.optional_permissions, before.optional_permissions);
@@ -138,6 +143,20 @@ async function snapshot(page, seed = false) {
       ]);
       const permissions = await chrome.permissions.getAll();
       const optional = await chrome.permissions.contains({ origins: ['https://www.youtube.com/*'] });
+      if (sync?.sealedTokens) {
+        const { version, iv, bytes } = sync.sealedTokens;
+        if (
+          'token' in sync ||
+          'refreshToken' in sync ||
+          version !== 1 ||
+          !(iv instanceof Uint8Array) ||
+          iv.length !== 12 ||
+          !(bytes instanceof ArrayBuffer) ||
+          bytes.byteLength <= 16
+        )
+          throw new Error('Invalid saved credential envelope');
+        sync.sealedTokens = true;
+      }
       return {
         posts,
         pending,
@@ -292,6 +311,11 @@ try {
   const browser = await context.browser().newBrowserCDPSession();
   await browser.send('Extensions.loadUnpacked', { path: extension });
   const expected = { ...initial.data, grants: expectedGrants };
+  if (atLeast(after, '0.21.0')) {
+    const { token, ...metadata } = expected.sync;
+    assert.equal(token, 'fixture-only');
+    expected.sync = { ...metadata, sealedTokens: true };
+  }
   await run(after, async (page, card) => {
     assert.equal(await verifyCard(card), initial.savedAt);
     // 再インストールで同じIDが割り当てられただけの場合を合格にしない。
@@ -332,7 +356,15 @@ try {
           if (atLeast(after, '0.20.3')) {
             if (atLeast(after, '0.20.4')) {
               if (searchRequired) {
-                if (atLeast(after, '0.20.6')) assert.match(await details.innerText(), /Markdown.*Obsidian/s);
+                if (atLeast(after, '0.21.0')) {
+                  assert.match(await details.innerText(), /プロファイル.*Google Drive.*Dropbox.*暗号化/s);
+                  assert.match(
+                    await updates.locator('.release-markdown').textContent(),
+                    /0\.20\.6.*Markdown.*Obsidian/s,
+                  );
+                  assert.equal(await page.locator('.topbar .profile-menu').count(), 1);
+                } else if (atLeast(after, '0.20.6'))
+                  assert.match(await details.innerText(), /Markdown.*Obsidian/s);
                 const latest = atLeast(after, '0.20.6')
                   ? await updates.locator('.release-web-search').textContent()
                   : await details.innerText();

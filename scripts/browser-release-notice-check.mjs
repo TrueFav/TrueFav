@@ -12,10 +12,17 @@ const context = await launchFixture('', resolve(process.env.TRUEFAV_BUILD || 'di
   height: 900,
 });
 const errors = [];
-const version = '0.20.6';
+const version = '0.21.0';
 const noticeKey = 'truefav:notice:' + version;
 const previousChromeKey = 'truefav:notice:0.20.1';
-const previousWebKey = 'truefav:notice:0.20.4';
+const previousWebKey = 'truefav:notice:0.20.6';
+const profiles = {
+  ja: ['プロファイル', '暗号化', 'パスワード'],
+  en: ['Profiles', 'encrypt', 'password'],
+  ko: ['프로필', '암호화', '비밀번호'],
+  'zh-CN': ['配置文件', '加密', '密码'],
+  'zh-TW': ['設定檔', '加密', '密碼'],
+};
 const syncText = {
   ja: '全件照合中',
   en: 'startup check',
@@ -153,7 +160,11 @@ async function checkNotice(page, lang, extension) {
   assert.ok((await page.title()).includes(titles[lang]));
   assert.equal(await page.evaluate((k) => localStorage.getItem(k), noticeKey), '1');
   const latest = dialog.locator(current);
-  assert.match(await latest.innerText(), /Markdown.*Obsidian/s);
+  const description = await latest.innerText();
+  for (const word of ['Google Drive', 'Dropbox', '12', ...profiles[lang]])
+    assert.ok(description.includes(word), lang + ' ' + word);
+  assert.equal(await latest.locator('.release-general').count(), 1);
+  assert.match(await dialog.locator('.release-markdown').textContent(), /0\.20\.6.*Markdown.*Obsidian/s);
   const webSearch = dialog.locator('.release-web-search');
   const text = await webSearch.textContent();
   assert.ok(text.includes('0.20.5'));
@@ -278,6 +289,7 @@ try {
   await web.evaluate((k) => {
     localStorage.removeItem(k);
     localStorage.setItem('truefav:notice:0.20.4', '1');
+    localStorage.setItem('truefav:notice:0.20.6', '1');
   }, noticeKey);
   await web.goto(fixture + '/index.html');
   for (const lang of Object.keys(phrases)) await checkNotice(web, lang, false);

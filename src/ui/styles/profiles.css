@@ -1,0 +1,327 @@
+.profile-obscured body {
+  visibility: hidden !important;
+}
+.profile-obscured dialog {
+  visibility: hidden !important;
+}
+.profile-menu,
+.profile-exit {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #884127;
+  background: #fbf2e9;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  min-width: 0;
+}
+.profile-menu:hover,
+.profile-exit:hover {
+  background: #f7e2d1;
+}
+.profile-menu .icon,
+.profile-exit .icon {
+  width: 17px;
+  height: 17px;
+  flex: none;
+}
+.profile-menu span,
+.profile-exit span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.topbar .profile-menu {
+  max-width: 156px;
+}
+.profile-exit {
+  background: #904425;
+  color: white;
+}
+.profile-exit:hover {
+  background: #783519;
+}
+.dialog.profile-dialog {
+  width: min(600px, calc(100vw - 24px));
+}
+.dialog.profile-dialog[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+.profile-dialog .dialog-body,
+.profile-create,
+.profile-column,
+.profile-security,
+.profile-unlock {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.profile-dialog .dialog-body {
+  gap: 22px;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.profile-dialog .dialog-body > * {
+  flex-shrink: 0;
+}
+.profile-dialog h3 {
+  font-size: 16px;
+  font-weight: 600;
+  margin: 0;
+  color: var(--ink);
+}
+.profile-create {
+  background: #fcf7f1;
+  border-radius: 16px;
+  padding: 18px;
+}
+.profile-security {
+  border: none;
+  padding: 0;
+  margin: 0;
+}
+.profile-security[hidden],
+.profile-warning:empty {
+  display: none;
+}
+.profile-create .button {
+  align-self: flex-end;
+}
+.profile-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 600;
+  min-width: 0;
+  color: #795641;
+}
+.profile-field .text-input,
+.profile-options .text-input {
+  font-size: 16px;
+  min-width: 0;
+  max-width: 100%;
+  width: 100%;
+  font-weight: 400;
+  min-height: 40px;
+}
+.password-control {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px;
+}
+.password-toggle {
+  min-width: 54px;
+  min-height: 42px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  color: #884127;
+  background: var(--paper, #fffdfa);
+  font-size: 13px;
+  font-weight: 600;
+}
+.password-toggle:hover,
+.password-control input[type='text'] + .password-toggle {
+  background: #f7e2d1;
+}
+.profile-caption,
+.profile-warning,
+.profile-info small {
+  font-weight: 400;
+  font-size: 13px;
+  line-height: 1.65;
+  color: #7b6252;
+  overflow-wrap: anywhere;
+  margin: 0;
+}
+.profile-warning {
+  color: #a72818;
+}
+.profile-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  min-height: 36px;
+  overflow-wrap: anywhere;
+}
+.profile-check input {
+  flex: none;
+  accent-color: #a0492b;
+  min-width: 18px;
+  min-height: 18px;
+}
+.profile-entry {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+}
+.profile-entry.active {
+  background: #f4f6ef;
+  color: #4e653d;
+  border-color: #e5eadc;
+}
+.profile-entry.created {
+  border-color: #c8744f;
+}
+.profile-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.profile-info strong,
+.profile-account strong,
+.profile-title,
+.profile-empty h2 {
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.profile-options,
+.profile-account {
+  display: flex;
+  align-items: center;
+  gap: 8px 12px;
+  flex-wrap: wrap;
+  grid-column: 1/-1;
+}
+.profile-options > .text-input {
+  flex: 1;
+  min-width: 106px;
+}
+.profile-options .profile-field {
+  flex-direction: row;
+  align-items: center;
+  font-size: 12px;
+}
+.profile-options .profile-field select {
+  width: auto;
+  min-height: 34px;
+  font-size: 13px;
+  padding: 4px 7px;
+}
+.profile-device {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+.profile-device-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding: 12px;
+  border-radius: 10px;
+  background: #fcf7f1;
+}
+.profile-device-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.profile-device .button,
+.profile-device-unlock {
+  max-width: 100%;
+  height: auto;
+  min-height: 38px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.profile-device [role='status']:not(:empty) {
+  margin-top: 6px;
+  color: #4e653d;
+}
+.profile-account {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+.profile-account strong {
+  width: 100%;
+}
+.profile-landing {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  background: #f7f3ed;
+  grid-column: 1/-1;
+}
+.profile-unlock {
+  width: min(390px, calc(100vw - 32px));
+  padding: 28px;
+  background: var(--paper, #fffdfa);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  box-shadow: 0 15px 60px #4d2f1e12;
+}
+.profile-unlock > .icon,
+.profile-empty > .icon {
+  color: #b55432;
+  width: 30px;
+  height: 30px;
+}
+.profile-title {
+  margin: 0 0 10px;
+}
+.profile-choice {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: 12px;
+  max-height: 25vh;
+  overflow: auto;
+  background: #faf5ee;
+}
+.profile-empty h2 {
+  margin: 12px 0 20px;
+}
+.profile-empty button {
+  margin: 4px;
+}
+@media (max-width: 840px) {
+  .topbar:has(.profile-menu) .breadcrumbs > span,
+  .topbar:has(.profile-menu) .breadcrumbs > .icon {
+    display: none;
+  }
+  .topbar:has(.profile-menu) .topbar-utilities {
+    min-width: 0;
+    max-width: calc(100% - 40px);
+  }
+  .topbar .profile-menu,
+  .profile-exit {
+    padding: 8px;
+    gap: 4px;
+    font-size: 12px;
+  }
+  .topbar .profile-exit {
+    flex: none;
+  }
+  .topbar:has(.profile-exit) .sync-pill span {
+    display: none;
+  }
+  .profile-create {
+    padding: 12px;
+  }
+  .profile-entry {
+    padding: 9px;
+    gap: 7px;
+  }
+}
+@media (max-width: 480px) {
+  .topbar .profile-menu {
+    max-width: 106px;
+  }
+  .topbar:has(.profile-menu) .sync-pill {
+    min-width: 0;
+  }
+  .topbar:has(.profile-menu) .sync-pill span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}

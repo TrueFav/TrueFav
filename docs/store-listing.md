@@ -12,15 +12,16 @@ TrueFav — いいねとブックマーク
 
 「窓際で本が読める、あの喫茶店。どこで見たっけ？」
 
-TrueFavなら「窓際」で、保存したSNSの投稿、取り込んだ記事本文、自分のメモをまとめて検索できます。端末内での保存と検索は、アカウント登録なしで使えます。
+TrueFavなら「窓際」で、保存したSNSの投稿、取り込んだ記事本文、自分のメモをまとめて検索。端末内での保存と検索に登録は不要です。
 
-・右クリックや、連携したSNSの「いいね」「ブックマーク」で保存。タグやメモも付けられます。
-・Alt＋Shift＋Fで検索窓を開き、候補を選ぶと保存したページへ。新規導入時は、候補を選ばずにEnterでChromeの既定の検索エンジンへ、Shift＋EnterでTrueFav内を検索できます。Web検索はオフにできます。
-・サイドバーでは複数のタグで絞り込み、よく使う条件に名前を付けて保存できます。
+・右クリックや、連携したSNSの「いいね」「ブックマーク」で保存。タグやメモも追加できます。
+・Alt＋Shift＋Fで検索窓を開き、候補を選ぶと保存したページへ。新規導入時は候補を選ばずにEnterでChromeの既定の検索エンジンへ、Shift＋EnterでTrueFav内を検索。Web検索はオフにできます。
+・サイドバーでタグを組み合わせ、よく使う絞り込み条件を保存。
+・Markdownメモで表を編集したり、一覧でタスクにチェックを入れたりできます。
 
-ブラウザのブックマークやGoogle Keepのメモも移せます。ご自身のクラウドと同期すれば、スマホからも同じカードを探せます。
+Chromeのブックマークをフォルダーごとに選んで直接取り込めます。仕事と趣味を別々のプロファイルに整理。新しいプロファイルは作成時にロックと暗号化を選べます。対応環境では端末認証でも開けます。
 
-カードやメモは端末に保存します。同期とAI連携は初期オフ。公式MCPサーバーは共有内容を一時処理し、カードやメモの内容は保存しません。AIからの変更依頼は承認後に反映します。
+カードやメモは端末に保存。同期とAI連携は初期オフです。自分のクラウドと同期すればスマホでも同じカードを探せます。公式MCPサーバーは共有内容を一時処理し、カードやメモの内容は保存しません。AIからの変更依頼は承認後に反映します。
 
 画像のプレビューでは保存前でも配信元に接続します。任意のphixiv連携を使うと、作品IDなどが外部サービスに伝わります。
 
@@ -41,7 +42,7 @@ TrueFavなら「窓際」で、保存したSNSの投稿、取り込んだ記事�
 
 ### 掲載準備中の版
 
-本体0.20.5では `search` が必須権限になります。新規導入時のWeb検索と新しいタブの候補表示、更新時の設定維持を、掲載文・権限理由・審査手順と照合してください。TrueFav New Tab 1.1.2は別の申請です。検索設定は本体が管理し、専用拡張には `search` を追加しません。
+本体0.21.0では、利用者が直接移行を選んだときに限り、任意の `bookmarks` 権限を求めます。今回新たに得た許可を読み取り後に解除すること、Chromeのブックマーク自体は変更しないことを審査手順と照合してください。TrueFav New Tabは別の申請です。
 
 ### 原稿と掲載先
 
@@ -68,7 +69,7 @@ TrueFavなら「窓際」で、保存したSNSの投稿、取り込んだ記事�
 | `activeTab` | 右クリックやショートカットで保存を指示したタブからURL、タイトルなどを取得します。拡張アイコンを押したタブではURLを保存済みのリンクと照合し、保存を指示されたときにページ情報を取得します。ページ内サイドバーやショートカットで呼び出す検索窓の表示にも、この一時的なアクセスを使います。 |
 | `tabs`（任意） | 「詳細設定」→「クイック検索」で「開いているタブを候補に表示」をオンにした場合だけ許可を求めます。他の通常タブのタイトルとURLを端末内で照合し、選んだタブに切り替えます。HTTP・HTTPSのページが対象で、シークレットタブは除外します。タブ一覧は保存・同期・外部送信しません。 |
 | `search` | クイック検索、サイドバー、アドレスバーの tf モード、任意の別拡張TrueFav New Tabから、候補を選ばずに確定した検索語でChromeの既定の検索エンジンを利用します。通常のURLは直接開きます。新規導入時にWeb検索はオンで、詳細設定からオフにできます。TrueFavは入力中の検索語を外部に送らず、既定の検索エンジンを変更しません。 |
-| `favicon`（任意） | 「サイトのアイコンを表示」をオンにした場合だけ、保存済みのリンクを見分けやすくするため、ページ内サイドバーでChromeの `_favicon` を使い、端末内にあるサイトのアイコンを表示します。TrueFavはアイコンを外部サイトから取得せず、画像を保存・同期しません。オフにするとこの権限を解除します。 |
+| `favicon`（任意） | 保存したリンクを一覧とページ内サイドバーで見分けやすくするため、Chromeの `_favicon` で端末内のアイコンを表示します。「サイトのアイコンを表示」は初回設定でチェック済みですが、選択を反映して許可した場合だけ使います。拡張版は外部サイトに画像を取りに行かず、保存・同期もしません。オフにすると権限を解除します。 |
 | `contextMenus` | 右クリックでページを保存したり、選択した文章を追加したり、YouTube動画の投稿者としてチャンネルのリンクを指定したりできます。 |
 | `scripting` | 保存対象から記事、作品情報、メタタグの画像候補を読み取り、許可されたサイトで同梱の連携スクリプトを実行します。ショートカットで呼び出した検索窓をページ内に表示します。ツールバーの操作や、利用者がIDを許可した拡張からの依頼で、現在アクセスできる通常のタブにサイドバーを表示します。他の拡張からの依頼でサイトの権限は増えません。手動で閉じると全タブで閉じ、次の手動表示まで自動表示も停止します。自動表示を希望して全サイトへのアクセスを許可した場合のみ、自動表示用のスクリプトを登録します。 |
 | 常時実行するサイト | `https://x.com/*` と `https://twitter.com/*` に `content.js` を読み込みます。初期設定では「いいね」が対象で、保存前に確認します。 |
@@ -79,7 +80,7 @@ TrueFavなら「窓際」で、保存したSNSの投稿、取り込んだ記事�
 
 **英語での `search` 権限理由**　TrueFav uses Chrome’s default search engine when you submit a query without choosing a suggestion in Quick search, the sidebar, tf mode in the address bar or the optional TrueFav New Tab extension. It opens regular URLs directly. Web search is on for new installations and can be turned off in Advanced settings. TrueFav does not send queries off the device as you type or change your default search engine.
 
-**英語での `favicon` の権限理由**　When users enable “Show site icons”, TrueFav uses Chrome’s `_favicon` to display local site icons next to saved links in the in-page sidebar. TrueFav does not fetch icons from external sites, store them or sync them. Disabling this option removes the permission.
+**英語での `favicon` の権限理由**　TrueFav uses Chrome’s `_favicon` to help users identify saved links in the library and in-page sidebar. “Show site icons” is preselected during setup and takes effect only after users apply their selection and grant permission. The extension uses local icons without fetching them from external sites, storing them or syncing them. Turning the option off revokes the permission.
 
 **公式Web版との通信**　拡張の導入確認と一覧の起動は公式Web版だけを対象とし、カード・検索語・認証情報は渡しません。利用者が別途引き継ぎを始めたときのみ、専用の画面からサービス名を渡すか、確認のうえ端末内でカードをコピーします。容量解放ではカードと保存済み記事本文を端末内で照合し、利用者が削除を選ぶと再照合してからこのPCのWeb版だけを整理します。カードの共有プレビューと不具合報告用の診断表示は端末内で行います。
 
@@ -104,7 +105,7 @@ TrueFavなら「窓際」で、保存したSNSの投稿、取り込んだ記事�
 ### 審査担当者向けの試験手順案
 
 日本語の新規Chromeプロファイルでログインせずに確認できます。同期・AI連携・開いているタブの候補は初期オフです。
-1. https://example.com/ で拡張アイコン→「一覧を開く」。初回は「ブックマーク中心」「ページ内サイドバー」→「選択を反映」。元のタブのサイドバーで「このページを保存」。確認画面が出たら保存します。
+1. https://example.com/ で拡張アイコン→「一覧を開く」。初回は「ブックマーク中心」「ページ内サイドバー」→「選択を反映」。サイトのアイコンの許可は任意です。元のタブのサイドバーで「このページを保存」。確認画面が出たら保存します。
 2. Alt+Shift+F（未割当なら「詳細設定」→「クイック検索」→「ショートカットを変更」）で「example」を入力。Tabで候補を選びEnterで開きます。
 3. 同じ欄で「example」を入力し、候補を選ばずEnterでChromeの既定の検索エンジンに送ります。Shift+Enterなら保存済みの一覧を検索します。アドレスバーの tf → Tab でも検索できます。
 4. 「詳細設定」→「クイック検索」でWeb検索と新しいタブへの候補表示を個別にオフにできます。新規導入時はどちらもオンで、更新時は設定を引き継ぎます。別拡張TrueFav New Tabの追加は任意です。

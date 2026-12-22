@@ -491,9 +491,12 @@ async function open(fragment, inspect, language = 'ja') {
       Object.defineProperty(win, key, { value, configurable: true });
     Object.defineProperty(win.navigator, 'locks', {
       value: {
-        // 同期はオプションを指定し、MCP は名前と関数だけでロックを取得する。
-        request(_name, optionsOrCallback, callback) {
-          return (callback ?? optionsOrCallback)();
+        // 1画面だけの試験。取得成功時は実際のWeb Locksと同じくロックを渡す。
+        async request(name, optionsOrCallback, callback) {
+          return (callback ?? optionsOrCallback)({
+            name,
+            mode: optionsOrCallback.mode || 'exclusive',
+          });
         },
       },
     });

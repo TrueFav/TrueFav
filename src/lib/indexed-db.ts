@@ -1,4 +1,5 @@
 import { UserError } from './user-error';
+import { persistVault } from './profile-commits';
 import { uiText } from './i18n';
 
 // リクエスト単体の完了と、書き込み全体の確定は別々に待つ。
@@ -24,6 +25,7 @@ export async function commitWrites(tx: IDBTransaction, write: () => void | Promi
   try {
     await write();
     await done;
+    if (tx.mode === 'readwrite') await persistVault(tx.db);
   } catch (error) {
     try {
       tx.abort();

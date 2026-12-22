@@ -1,6 +1,8 @@
 ## TrueFav の素材の利用条件
 
-TrueFav 0.20.6 の独自コード、文書、以下の独自のデモ素材は [MITライセンス](LICENSE.txt) で利用できます。改変や商用利用、再配布の際には、著作権表示と許諾文を残してください。同梱の `LICENSE.txt` をそのまま添えると両方を残せます。
+TrueFav 0.21.0 の独自コード、文書、以下の独自のデモ素材は [MITライセンス](LICENSE.txt) で利用できます。改変や商用利用、再配布の際には、著作権表示と許諾文を残してください。同梱の `LICENSE.txt` をそのまま添えると両方を残せます。
+
+暗号化したプロファイルをメモリ内で扱うため、fake-indexeddb（Apache-2.0）のタスク実行部分をブラウザ用に変更して同梱しています。ライセンスは配布物の `THIRD_PARTY_LICENSES.txt` に収録しています。
 
 ### MITで利用できるデモ素材
 
@@ -23,5 +25,6 @@ TrueFavの名称やロゴを自分の製品のブランドとして使う権利�
 
 ### 第三者のソフトウェアと保存したデータ
 
+- 作品の保存元を示すpixiv、YouTube、ニコニコ（動画・静画）、Instagram、TikTokのマークには、[Simple Icons 16.41.0](https://github.com/simple-icons/simple-icons/tree/16.41.0) の図形と色を使用しています。各商標の権利はそれぞれの権利者に帰属し、TrueFavのMITライセンスの対象外です。[Simple Iconsの注意事項](https://github.com/simple-icons/simple-icons/blob/16.41.0/DISCLAIMER.md)もご確認ください。
 - 同梱ライブラリにはそれぞれのライセンスが適用されます。拡張版とWeb版では `THIRD_PARTY_LICENSES.txt`、単体デモでは設定の「ライセンス」で確認できます。
 - 外部サービスの名称やリンク先の作品、利用者が保存した投稿、記事、メモ、画像、バックアップは、TrueFavのMITライセンスの対象外です。

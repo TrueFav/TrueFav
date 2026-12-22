@@ -55,16 +55,6 @@ function description(q: Query) {
   ].filter((s): s is string => !!s);
 }
 
-function pinIcon() {
-  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  svg.setAttribute('viewBox', '0 0 24 24');
-  svg.setAttribute('aria-hidden', 'true');
-  const path = document.createElementNS(svg.namespaceURI, 'path');
-  path.setAttribute('d', 'M8 3h8l-1 8 3 3v1H6v-1l3-3zM12 15v6');
-  svg.append(path);
-  return svg;
-}
-
 export function createLibraryShortcuts(options: Options) {
   const store = createShortcutStore(isDemo);
   const section = el('nav', 'saved-searches');
@@ -249,7 +239,7 @@ export function createLibraryShortcuts(options: Options) {
       : uiText('「{0}」をピン留め', 'Pin “{0}”', tag);
     pin.setAttribute('aria-label', pin.title);
     pin.setAttribute('aria-pressed', String(pinned));
-    pin.append(pinIcon());
+    pin.append(icon('pin'));
     pin.onclick = () =>
       void action(async () => {
         pin.disabled = true;

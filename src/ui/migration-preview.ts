@@ -37,11 +37,12 @@ function sourceLabels(kind: MigrationSummary['kind']) {
 
 // 設定画面の転送状況を残したまま、取り込む内容を別のダイアログで確認する。
 // 外部ファイル由来の文字列は、リンクやHTMLとして扱わない。
-export function previewMigration(info: MigrationSummary) {
+export function previewMigration(info: MigrationSummary, input?: 'chrome' | 'urls') {
   const overlay = el('dialog', 'dialog migration-preview');
   const heading = el('div', 'dialog-heading');
   const labels = sourceLabels(info.kind);
-  const title = el('h2', '', labels.heading);
+  const pasted = input === 'urls';
+  const title = el('h2', '', pasted ? uiText('取り込む項目を確認', 'Review links') : labels.heading);
   title.id = 'migration-title';
   heading.append(title);
   overlay.setAttribute('aria-labelledby', title.id);
@@ -54,7 +55,7 @@ export function previewMigration(info: MigrationSummary) {
   for (const [label, value] of [
     [uiText('新規追加', 'New items'), info.added],
     [uiText('登録済み・削除済み', 'Existing or deleted'), info.existing],
-    [uiText('ファイル内の重複', 'Duplicates in file'), info.repeated],
+    [input ? uiText('重複', 'Duplicates') : uiText('ファイル内の重複', 'Duplicates in file'), info.repeated],
     [uiText('取り込み対象外', 'Unsupported items'), info.skipped + info.oversized],
   ] as const) {
     const item = el('div');
@@ -139,7 +140,7 @@ export function previewMigration(info: MigrationSummary) {
   const include = el('input');
   include.type = 'checkbox';
   const markdown = info.kind === 'markdown';
-  const offerTags = markdown ? info.hasMarkdownTags : !!labels.tags;
+  const offerTags = markdown ? info.hasMarkdownTags : !pasted && !!labels.tags;
   include.checked = !markdown && offerTags;
   const selected = new Set(info.groups.map(({ id }) => id));
   const submit = button('', 'button primary', () => {
@@ -147,8 +148,7 @@ export function previewMigration(info: MigrationSummary) {
   });
   const [added, , repeated] = numbers;
   if (info.added) {
-    const filter = migrationFilter(info, selected, refresh);
-    body.append(filter);
+    if (!pasted) body.append(migrationFilter(info, selected, refresh));
     const omitted = el('p');
     if (labels.tags && offerTags) {
       const choice = el('label', 'migration-tags');

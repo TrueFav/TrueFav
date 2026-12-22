@@ -24,7 +24,8 @@ function fixture(t: TestContext) {
   const denied = new Set<string>();
   const failing = new Set<string>();
   const injected: number[] = [];
-  const contains = async ({ origins }: { origins: string[] }) => origins.every((o) => !denied.has(o));
+  const contains = async ({ origins = [], permissions = [] }: chrome.permissions.Permissions) =>
+    [...origins, ...permissions].every((p) => !denied.has(p));
   const request = t.mock.fn(contains);
   const fetch = t.mock.method(globalThis, 'fetch', async () => assert.fail('復元時の外部通信'));
   const api = {
@@ -77,6 +78,30 @@ test('初回のSNS選択を新規インストール時だけ案内し、未選�
   await enableInitialSites([]);
   assert.equal(request.mock.callCount(), 0);
   assert.equal(storage[key], undefined);
+});
+
+test('初回にアイコンだけを許可してもサイトのアクセス権や登録は追加しない', async (t) => {
+  const { scripts, request, storage } = fixture(t);
+  await enableInitialSites([], true);
+  assert.equal(request.mock.callCount(), 1);
+  assert.deepEqual(request.mock.calls[0].arguments, [{ permissions: ['favicon'] }]);
+  assert.equal(scripts.size, 0);
+  assert.equal(storage[key], undefined);
+});
+
+test('初回のアイコンとSNSの許可は一度に求め、拒否後はアイコンを外して再試行できる', async (t) => {
+  const { scripts, request, storage, denied } = fixture(t);
+  denied.add('favicon');
+  await assert.rejects(enableInitialSites(['youtube'], true));
+  assert.deepEqual(request.mock.calls[0].arguments, [
+    { permissions: ['favicon'], origins: [youtube.origin + '/*'] },
+  ]);
+  assert.equal(scripts.size, 0);
+  assert.equal(storage[key], undefined);
+  await enableInitialSites(['youtube'], false);
+  assert.equal(request.mock.callCount(), 2);
+  assert.deepEqual(request.mock.calls[1].arguments, [{ origins: [youtube.origin + '/*'] }]);
+  assert.deepEqual([...scripts.keys()], [youtubeId]);
 });
 
 test('選んだSNSだけの許可をまとめて求め、次の起動時も同じ連携を復元する', async (t) => {

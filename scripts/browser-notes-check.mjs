@@ -10,6 +10,30 @@ const phone = { width: 390, height: 844 };
 const origin = 'https://truefav.invalid';
 const root = resolve(process.env.TRUEFAV_WEB_BUILD || 'web-dist');
 
+// チェック表示が変わった時点では保存中のことがある。対象のカードで本文全体の確定を待つ。
+async function waitForCardMemo(page, card, expected) {
+  const id = await card.locator('.card-checkbox input').inputValue();
+  await page.waitForFunction(
+    ([id, expected]) =>
+      new Promise((resolve, reject) => {
+        const open = indexedDB.open('truefav');
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const db = open.result;
+          const tx = db.transaction('posts');
+          const read = tx.objectStore('posts').get(id);
+          tx.oncomplete = () => resolve(read.result?.memo === expected);
+          tx.onabort = () => reject(tx.error);
+          db.close();
+        };
+      }),
+    [id, expected],
+    { polling: 50 },
+  );
+  assert.equal(await page.locator('dialog[open], .memo-editor').count(), 0, '一覧の操作で編集を開かない');
+  assert.equal(await card.locator('.card-checkbox input').isChecked(), false, 'カードは選択しない');
+}
+
 async function checkFolder(page) {
   await mkdir('test-results/notes', { recursive: true });
   const folder = await mkdtemp(resolve('test-results/notes/vault-'));
@@ -101,6 +125,23 @@ async function check(page, url) {
   const memo = form.locator('textarea[name=memo]');
   const title = form.locator('input[name=title]');
   const tags = form.locator('input[name=tags]');
+  const wide = page.locator('dialog.markdown-workspace[open]');
+  const sourceInput = wide.locator('textarea[name=memo]');
+  const wideSave = wide.locator('.markdown-save');
+  async function expand(from) {
+    await from.getByRole('button', { name: '広く編集' }).click();
+    await sourceInput.waitFor();
+    assert.ok(await sourceInput.evaluate((n) => document.activeElement === n));
+    const left = await sourceInput.boundingBox();
+    const right = await wide.locator('.markdown-preview').boundingBox();
+    if (size.width > 800) {
+      assert.ok(left.width > 400 && left.height > 400);
+      assert.ok(left.x + left.width < right.x);
+    } else {
+      assert.ok(left.y + left.height < right.y);
+    }
+    await checkWidth();
+  }
   const save = modal.getByRole('button', { name: '保存する', exact: true });
   const close = modal.getByRole('button', { name: '閉じる', exact: true });
   const cards = page.locator('.post-grid .post-card');
@@ -143,12 +184,46 @@ async function check(page, url) {
   await add.click();
   assert.equal(await form.locator('input[type=url]').count(), 0);
   assert.ok(await save.isDisabled());
-  await memo.fill('  \n ');
+  const undo = form.locator('.markdown-undo');
+  const redo = form.locator('.markdown-redo');
+  assert.ok(await undo.isDisabled());
+  assert.ok(await redo.isDisabled());
+  await memo.pressSequentially('alpha');
+  await memo.press('Control+z');
+  assert.equal(await memo.inputValue(), '', '連続入力はまとめて戻す');
   assert.ok(await save.isDisabled());
-  await memo.fill('保存しない下書き');
+  await memo.press('Control+Shift+z');
+  assert.equal(await memo.inputValue(), 'alpha');
+  await memo.evaluate((n) => n.setSelectionRange(0, 5));
+  await form.locator('.markdown-tools [data-format=bold]').click();
+  assert.equal(await memo.inputValue(), '**alpha**');
+  await undo.click();
+  assert.equal(await memo.inputValue(), 'alpha');
+  assert.deepEqual(await memo.evaluate((n) => [n.selectionStart, n.selectionEnd]), [0, 5]);
+  await memo.press('Control+y');
+  assert.equal(await memo.inputValue(), '**alpha**');
+  await memo.press('Control+z');
+  await memo.fill('別の下書き');
+  assert.ok(await redo.isDisabled(), '新しい変更を加えたら古いやり直しは消す');
+  await memo.fill('  \n ');
+  await form.locator('.memo-draft-status[data-state="clean"]').waitFor({ state: 'attached' });
+  assert.ok(await save.isDisabled());
+  await expand(form);
+  assert.ok(await wideSave.isDisabled());
+  await sourceInput.fill('保存しない下書き');
+  assert.ok(await wideSave.isEnabled());
+  if (size.width > 800) {
+    await page.mouse.click(2, 2);
+    assert.ok(await wide.isVisible(), '余白を押しても編集中の画面を閉じない');
+  }
+  await sourceInput.press('Escape');
+  assert.equal(await memo.inputValue(), '保存しない下書き');
+  assert.ok(await memo.evaluate((n) => document.activeElement === n));
   await modal.getByRole('button', { name: 'キャンセル' }).click();
   await add.click();
   assert.equal(await memo.inputValue(), '');
+  await form.locator('.memo-draft-discard').click();
+  await form.locator('.memo-draft-status[data-state="clean"]').waitFor({ state: 'attached' });
   await memo.fill(firstText);
   await tags.fill('旅、スケッチ');
   await tags.press('Enter');
@@ -168,7 +243,8 @@ async function check(page, url) {
   await form.locator('.editable-tag').filter({ hasText: 'スケッチ' }).click();
   await tags.fill('夕景');
   await memo.fill(nextText);
-  await memo.press('Control+Enter');
+  await expand(form);
+  await sourceInput.press('Control+Enter');
   await modal.waitFor({ state: 'detached' });
   assert.equal(await cards.count(), 1);
   await checkNote(nextText, ['旅', '夕景']);
@@ -225,21 +301,67 @@ async function check(page, url) {
   assert.equal(await preview.locator('table').count(), 1);
   assert.equal(await preview.locator('img').count(), 0);
   await preview.locator('input[type=checkbox]').first().check();
+  await preview.locator('input[type=checkbox]').first().press('Control+z');
+  assert.equal(await memo.inputValue(), source);
+  await redo.click();
+  assert.ok(await preview.locator('input[type=checkbox]').first().isChecked());
   await checkWidth();
   await shot('markdown');
   assert.equal(await memo.inputValue(), source.replace('[ ]', '[x]'));
-  await save.click();
+  await memo.evaluate((n) => n.setSelectionRange(2, 4));
+  await expand(form);
+  assert.deepEqual(await sourceInput.evaluate((n) => [n.selectionStart, n.selectionEnd]), [2, 4]);
+  await shot('wide');
+  await wide.getByRole('button', { name: '行き先', exact: true }).click();
+  await page.locator('.markdown-reader .markdown-body').filter({ hasText: '夕焼け' }).waitFor();
+  await page.keyboard.press('Escape');
+  await page.locator('.markdown-reader').waitFor({ state: 'detached' });
+  assert.equal(await sourceInput.inputValue(), source.replace('[ ]', '[x]'));
+  await wideSave.click();
   await modal.waitFor({ state: 'detached' });
   await page.reload();
   const packing = note.filter({ hasText: '持ち物' });
   await packing.locator('.markdown-body').waitFor();
+  const tasks = packing.locator('.markdown-task input');
+  assert.equal(await tasks.count(), 2);
+  assert.ok(await tasks.first().isChecked());
+  await tasks.first().uncheck();
+  await waitForCardMemo(page, packing, source);
+  await page.reload();
+  assert.equal(await tasks.first().isChecked(), false);
+  assert.equal(await tasks.last().isChecked(), true, '別のチェック項目は変更しない');
+  await tasks.first().press('Space');
+  await waitForCardMemo(page, packing, source.replace('[ ]', '[x]'));
+  await page.reload();
+  assert.ok(await tasks.first().isChecked());
+  // 最初の保存中に別の項目も切り替えた場合は、どちらも保存される。
+  await tasks.evaluateAll((inputs) => inputs.forEach((input) => input.click()));
+  await waitForCardMemo(page, packing, source.replace('[x]', '[ ]'));
+  await page.reload();
+  assert.equal(await tasks.first().isChecked(), false);
+  assert.equal(await tasks.last().isChecked(), false);
+  await tasks.evaluateAll((inputs) => inputs.forEach((input) => input.click()));
+  await waitForCardMemo(page, packing, source.replace('[ ]', '[x]'));
+  await page.reload();
   await packing.getByRole('button', { name: '行き先', exact: true }).click();
   await modal.locator('.markdown-body').filter({ hasText: '夕焼け' }).waitFor();
   await close.last().click();
   await packing.getByRole('button', { name: 'メモを編集', exact: true }).click();
   assert.equal(await memo.inputValue(), source.replace('[ ]', '[x]'));
   await memo.fill('**切符**');
-  await form.getByRole('button', { name: '表を追加' }).click();
+  await expand(form);
+  await wide.getByRole('button', { name: '表を追加' }).click();
+  const cell = wide.locator('.markdown-cell').first();
+  await cell.fill('駅');
+  await cell.press('Escape');
+  assert.ok(await wide.isVisible(), 'セル内のEscでエディタ全体を閉じない');
+  assert.equal(await cell.inputValue(), '');
+  await cell.fill('停車駅');
+  await wide.locator('.markdown-undo').click();
+  assert.equal(await cell.inputValue(), '');
+  await wide.locator('.markdown-shrink').click();
+  await redo.click();
+  assert.ok((await memo.inputValue()).includes('停車駅'));
   const cells = preview.locator('.markdown-cell');
   assert.equal(await cells.count(), 4);
   const paste = (at, text) =>
@@ -254,6 +376,11 @@ async function check(page, url) {
   assert.equal(await cells.count(), 9);
   assert.equal(await cells.nth(8).inputValue(), '=1+2');
   await cells.nth(3).fill('東京');
+  await cells.nth(3).press('Control+z');
+  assert.equal(await cells.nth(3).inputValue(), '東京駅');
+  assert.ok(await cells.nth(3).evaluate((n) => n === document.activeElement));
+  await page.keyboard.press('Control+Shift+z');
+  assert.equal(await cells.nth(3).inputValue(), '東京');
   await cells.nth(3).press('Tab');
   assert(await cells.nth(4).evaluate((n) => n === document.activeElement));
   await cells.nth(4).press('Enter');
@@ -288,33 +415,45 @@ async function check(page, url) {
   await page.locator('.heading-actions').getByRole('button', { name: 'URLを追加' }).click();
   const bookmark = page.locator('#bookmark-form');
   await bookmark.locator('input[type=url]').fill('https://truefav.invalid/test-article');
-  await bookmark.locator('textarea[name=memo]').fill('**要確認**');
+  const articleMemo = '**要確認**\n- [ ] 時刻表を読む';
+  const completedMemo = articleMemo.replace('[ ]', '[x]');
+  await bookmark.locator('textarea[name=memo]').fill(articleMemo);
   assert.equal(
     await bookmark.locator('.markdown-controls input[type=checkbox]:not(.markdown-task input)').count(),
     0,
   );
   assert.equal(await bookmark.locator('.markdown-preview strong').textContent(), '要確認');
-  await save.click();
+  await expand(bookmark);
+  await wideSave.click();
   await modal.waitFor({ state: 'detached' });
   await page.reload();
   const cardMemo = page.locator('.post-grid .card-memo');
   await cardMemo.locator('.memo-text strong').waitFor();
+  const articleTask = cardMemo.locator('.markdown-task input');
+  await articleTask.check();
+  await waitForCardMemo(page, cards.filter({ has: page.locator('.card-memo') }), completedMemo);
+  await page.reload();
+  assert.ok(await articleTask.isChecked());
+  assert.equal(await cardMemo.locator('.memo-text strong').textContent(), '要確認');
   await cardMemo.locator('.memo-edit').click();
   const inline = page.locator('.memo-editor');
   assert.equal(
     await inline.locator('.markdown-controls input[type=checkbox]:not(.markdown-task input)').count(),
     0,
   );
-  assert.equal(await inline.locator('textarea').inputValue(), '**要確認**');
-  await inline.locator('textarea').fill('**確認済み**');
+  assert.equal(await inline.locator('textarea').inputValue(), completedMemo);
+  await expand(inline);
+  await sourceInput.fill('**確認済み**');
+  await sourceInput.press('Escape');
   assert.equal(await inline.locator('.markdown-preview strong').textContent(), '確認済み');
-  await inline.locator('button[type=submit]').click();
+  await expand(inline);
+  await wideSave.click();
   await inline.waitFor({ state: 'detached' });
   await page.reload();
   await cardMemo.waitFor();
   assert.equal(await cardMemo.locator('.memo-text strong').textContent(), '確認済み');
   console.log(
-    'PASS Markdown editor, link, preview tasks, card mode',
+    'PASS Markdown editor, undo and redo, expanded view, link, preview and saved tasks, card mode',
     size.width > 800 ? 'and folder with local images, aliases, tags, hidden files' : '',
   );
   assert.deepEqual(errors, []);

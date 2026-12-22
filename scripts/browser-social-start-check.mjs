@@ -43,12 +43,12 @@ function mockSites() {
   api.commands.getAll = async () => [{ name: 'quick-search', shortcut: window.testShortcut }];
   api.permissions.request = async (request) => {
     state.requests.push(request);
-    if (window.allowSites) state.granted.push(...request.origins);
+    if (window.allowSites) state.granted.push(...(request.origins ?? []), ...(request.permissions ?? []));
     keep();
     return window.allowSites;
   };
-  api.permissions.contains = async (request) =>
-    !!request.origins?.every((origin) => state.granted.includes(origin));
+  api.permissions.contains = async ({ origins = [], permissions = [] }) =>
+    [...origins, ...permissions].every((p) => state.granted.includes(p));
   api.scripting.getRegisteredContentScripts = async (options) =>
     state.scripts.filter((script) => !options?.ids || options.ids.includes(script.id));
   api.scripting.registerContentScripts = async (scripts) => {
@@ -69,7 +69,7 @@ async function readState(page) {
       pending: saved[key] === true,
       x: saved['truefav-settings']?.captureEnabled ?? true,
       sites: (saved['truefav-social-sites'] ?? []).map((site) => site.network).sort(),
-      requests: requests.map(({ origins, ...rest }) => ({ ...rest, origins: [...origins].sort() })),
+      requests: requests.map((r) => (r.origins ? { ...r, origins: [...r.origins].sort() } : r)),
       registered: scripts.flatMap((script) => script.matches).sort(),
     };
   }, key);
@@ -137,6 +137,7 @@ try {
   const tips = page.locator('.empty-chrome-tips');
   const pick = (network) => panel.locator('input[type=checkbox][value="' + network + '"]');
   const apply = panel.locator('#social-start-apply');
+  const icons = panel.getByRole('checkbox', { name: 'サイトのアイコンを表示', exact: true });
   const mode = (key) => panel.locator('input[name=first-use][value="' + key + '"]');
   const sidebar = panel.getByRole('radio', { name: 'ページ内サイドバー', exact: true });
   const library = panel.getByRole('radio', { name: 'TrueFavの一覧', exact: true });
@@ -165,13 +166,14 @@ try {
   const values = async (selector) =>
     panel.locator(selector).evaluateAll((items) => items.map((input) => input.value).sort());
   assert.deepEqual(
-    await values('input[type=checkbox]'),
+    await values('.social-start-sites input[type=checkbox]'),
     sites,
     '手動保存専用のサイトを含めず、対象すべてを表示する',
   );
   assert.deepEqual(await values('input[name=first-use]'), ['all', 'bookmarks', 'social']);
   assert.deepEqual(await values('input[name=first-toolbar]'), ['library', 'sidebar']);
-  assert.deepEqual(await values('input:checked'), ['sidebar', 'social', 'x']);
+  assert.deepEqual(await values('input:checked'), ['favicon', 'sidebar', 'social', 'x']);
+  assert.ok(await icons.isChecked());
   assert.ok(await sidebar.isChecked());
   const defaultPanelChoice = await panelChoice();
   assert.deepEqual(await readState(page), initial);
@@ -218,6 +220,7 @@ try {
   await page.setViewportSize({ width: 1280, height: 900 });
   await reoffer();
   await panel.waitFor();
+  await icons.uncheck();
   await apply.click();
   await panel.waitFor({ state: 'detached' });
   await tips.waitFor();
@@ -233,6 +236,9 @@ try {
   assert.ok(await pick('youtube').isChecked());
   await mode('bookmarks').check();
   assert.ok(await library.isChecked(), '表示する内容を変えてもアイコンの選択を維持する');
+  assert.ok(await icons.isVisible());
+  assert.ok(await icons.isChecked());
+  await icons.uncheck();
   await apply.click();
   await panel.waitFor({ state: 'detached' });
   assert.deepEqual(
@@ -268,9 +274,9 @@ try {
   await panel.locator('[role=alert]').filter({ hasText: '許可されません' }).waitFor();
   assert.equal(await tips.isVisible(), false);
   assert.ok(await apply.isEnabled());
-  assert.deepEqual(await values('input:checked'), ['all', 'bluesky', 'sidebar', 'youtube']);
+  assert.deepEqual(await values('input:checked'), ['all', 'bluesky', 'favicon', 'sidebar', 'youtube']);
   assert.deepEqual(await panelChoice(), ['bookmarks', false], '権限拒否後は初期表示も変えない');
-  const request = { origins: chosen };
+  const request = { origins: chosen, permissions: ['favicon'] };
   assert.deepEqual(
     await readState(page),
     { ...initial, requests: [request] },
@@ -297,7 +303,7 @@ try {
   assert.deepEqual(await readState(page), applied);
   assert.deepEqual(errors, []);
   console.log(
-    'PASS: no permission for X, optional site access limited to selection, denial, retry and retained settings.',
+    'PASS: default site icon choice, no permission for X alone, combined request, denial, retry and retained settings.',
   );
 } finally {
   await context.close();

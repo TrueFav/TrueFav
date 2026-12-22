@@ -21,6 +21,7 @@ import { fold } from '../lib/query';
 import { createPanelCapture } from './panel-capture';
 import { createPanelPresets } from './panel-presets';
 import { createSideSearch } from './side-search';
+import { chromeSiteIcon, watchSiteIcons } from './site-icons';
 import { safeUrl } from '../lib/validation';
 import { button, el, icon, iconButton } from './elements';
 import { createPanelFilters, filterError, filterKey, networkName, panelModes } from './side-panel-filters';
@@ -351,19 +352,8 @@ function link(item: Favorite) {
   const marker = el('span', 'item-icon');
   marker.append(icon(network ? 'link' : 'bookmark'));
   if (showIcons) {
-    // Chromeの内部URLだけを使う。見つからなくてもリンク先に問い合わせない。
-    const src = new URL(api.runtime.getURL('/_favicon/'));
-    src.searchParams.set('pageUrl', a.href);
-    src.searchParams.set('size', '16');
-    const image = el('img');
-    image.alt = '';
-    image.width = image.height = 16;
-    image.loading = 'lazy';
-    image.referrerPolicy = 'no-referrer';
-    image.onerror = () => image.remove();
-    image.src = src.href;
     marker.classList.add('site-icon');
-    marker.append(image);
+    marker.append(chromeSiteIcon(api, a.href, 16));
   }
   if (network) marker.classList.add('social');
   a.append(marker, info, icon('external'));
@@ -519,19 +509,10 @@ async function load() {
   }
 }
 
-// オン・オフは権限の状態から毎回判断し、保存データには持たせない。
-let iconCheck = 0;
-async function refreshIcons(changes?: chrome.permissions.Permissions) {
-  if (changes && !changes.permissions?.includes('favicon')) return;
-  const current = ++iconCheck;
-  const enabled = await api.permissions.contains({ permissions: ['favicon'] }).catch(() => false);
-  if (current !== iconCheck || enabled === showIcons) return;
+watchSiteIcons(api, (enabled) => {
   showIcons = enabled;
   if (posts.length) render();
-}
-api.permissions.onAdded.addListener(refreshIcons);
-api.permissions.onRemoved.addListener(refreshIcons);
-void refreshIcons();
+});
 
 async function start() {
   // 初回描画前に絞り込みを読み、指定外の保存内容が一瞬見えることも防ぐ。

@@ -8,6 +8,7 @@ import { button, el } from './elements';
 import { isDemo, library, type LibraryView } from './library-state';
 import { sharingPanel } from './mcp-card-preview';
 import { tagField } from './tag-editor';
+import { memoRecovery } from './memo-draft';
 
 // 独立したメモは本文が必須。ページ用のURL・投稿者・画像取得の処理は通さない。
 export function editNote({ render, refresh }: LibraryView, current?: Bookmark) {
@@ -43,11 +44,12 @@ export function editNote({ render, refresh }: LibraryView, current?: Bookmark) {
   titleLabel.append(title);
   memoLabel.append(memo);
   const tags = tagField(current ? { site: '', tags: current.tags } : undefined);
-  const format = markdownEditor(memo, current);
+  const save = button(uiText('保存する', 'Save'), 'button primary', undefined, 'check');
+  const format = markdownEditor(memo, save, current);
+  const clearDraft = memoRecovery(memo, format.root, { id: current?.id, title });
   form.append(titleLabel, memoLabel, format.root, tags.element);
   modal.body.append(form);
 
-  const save = button(uiText('保存する', 'Save'), 'button primary', undefined, 'check');
   save.type = 'submit';
   save.setAttribute('form', form.id);
   const validate = () => {
@@ -90,6 +92,7 @@ export function editNote({ render, refresh }: LibraryView, current?: Bookmark) {
           render();
         } else {
           await saveNote(input, current);
+          await clearDraft?.();
           await refresh();
         }
         modal.close();

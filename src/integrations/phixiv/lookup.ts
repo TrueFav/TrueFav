@@ -12,6 +12,15 @@ export async function phixivAccess() {
   }
 }
 
+// 制限の通知は作品ごとではなくタブ内で共有。期限が過ぎても自動再送しない。
+let pausedUntil = 0;
+function pause(response: Response) {
+  const retry = response.headers.get('Retry-After')?.trim() ?? '';
+  const now = Date.now();
+  const until = /^\d+$/.test(retry) ? now + Number(retry) * 1000 : Date.parse(retry);
+  pausedUntil = Math.max(pausedUntil, Number.isFinite(until) && until > now ? until : now + 60_000);
+}
+
 // カードの表示のためだけに読む。本文、作者等は使わず、応答は端末や同期先に保存しない。
 async function firstImage(id: string, url: string, signal: AbortSignal) {
   const response = await fetch(url, {
@@ -22,6 +31,7 @@ async function firstImage(id: string, url: string, signal: AbortSignal) {
     referrerPolicy: 'no-referrer',
     headers: { Accept: 'application/json' },
   });
+  if (response.status === 429 || response.status === 503) pause(response);
   const reader = response.body?.getReader();
   if (!reader) return;
   try {
@@ -47,10 +57,25 @@ async function firstImage(id: string, url: string, signal: AbortSignal) {
 const recent = new Map<string, { expires: number; image?: string }>();
 const watchers = new Map<Element, (fallback?: boolean) => void>();
 const starts = new WeakMap<Element, () => void>();
+const waiting = new Set<Element>();
+const active = new Set<Element>();
 let observer: IntersectionObserver | undefined;
+
+// 同じタブでは、表示中の作品の照会から画像の読み込みまでを合わせて2件まで。
+function startVisible() {
+  for (const frame of waiting) {
+    if (active.size >= 2) break;
+    waiting.delete(frame);
+    const start = starts.get(frame);
+    if (!start) continue;
+    active.add(frame);
+    start();
+  }
+}
 
 export function forgetPhixivCovers() {
   recent.clear();
+  waiting.clear();
   // 一覧の再描画だけでは、関連カードなどの表示待ちや照会中の処理は止まらない。
   for (const stop of [...watchers.values()]) stop(true);
   observer = undefined;
@@ -78,24 +103,47 @@ export function lookupOnDisplay(
   const url = knownImage ? undefined : phixivStatusUrl(id);
   if (!knownImage && (!url || !extension)) return show();
   const controller = new AbortController();
-  const stop = (fallback = false) => {
+  let loading: HTMLImageElement | undefined;
+  let imageTimer: ReturnType<typeof setTimeout> | undefined;
+  const stop = (fallback = false, failure?: LookupFailure) => {
+    if (watchers.get(frame) !== stop) return;
     observer?.unobserve(frame);
     starts.delete(frame);
+    waiting.delete(frame);
     watchers.delete(frame);
+    if (active.delete(frame)) queueMicrotask(startVisible);
+    clearTimeout(imageTimer);
     controller.abort();
-    if (fallback && frame.isConnected) show();
+    if (loading && !loading.complete) loading.removeAttribute('src');
+    if (fallback && frame.isConnected) show(undefined, failure);
   };
-  const canContinue = () => !controller.signal.aborted && frame.isConnected && isEnabled();
+  const canContinue = () =>
+    !controller.signal.aborted && frame.isConnected && isEnabled() && Date.now() >= pausedUntil;
   watchers.set(frame, stop);
+  function present(image?: string, failure?: LookupFailure) {
+    if (watchers.get(frame) !== stop) return;
+    if (!image || !canContinue()) return stop(true, failure);
+    show(image);
+    // 失効したURLからの復旧処理が、同じ枠を新しい照会で置き換える場合がある。
+    if (watchers.get(frame) !== stop) return;
+    const img = frame.querySelector('img');
+    if (!img || img.src !== image || img.complete) return stop();
+    loading = img;
+    const done = () => {
+      loading = undefined;
+      stop();
+    };
+    const options = { capture: true, signal: controller.signal };
+    img.addEventListener('load', done, options);
+    img.addEventListener('error', done, options);
+    imageTimer = setTimeout(() => stop(true, 'timeout'), 25_000);
+  }
   async function resolve() {
-    observer?.unobserve(frame);
     const cached = recent.get(id);
     let image: string | undefined;
     let failure: LookupFailure | undefined;
-    const timeout = setTimeout(() => {
-      failure = 'timeout';
-      controller.abort();
-    }, 10000);
+    // 権限の確認が返らない場合も、ほかの作品を待たせ続けない。
+    const timeout = setTimeout(() => stop(true, 'timeout'), 10_000);
     try {
       // 設定だけが残る場合がある。保存済みの画像URLも許可を確認してから渡す。
       const access = await phixivAccess();
@@ -116,24 +164,22 @@ export function lookupOnDisplay(
       // タイムアウトや予期しない応答は従来の候補へ戻す。
     } finally {
       clearTimeout(timeout);
-      if (watchers.get(frame) === stop) {
-        watchers.delete(frame);
-        if (frame.isConnected) show(canContinue() ? image : undefined, failure);
-      }
+      present(image, failure);
     }
   }
   observer ??= new IntersectionObserver((entries) => {
     for (const entry of entries) {
-      if (entry.isIntersecting) starts.get(entry.target)?.();
+      if (entry.isIntersecting && starts.has(entry.target)) waiting.add(entry.target);
+      else waiting.delete(entry.target);
     }
+    startVisible();
   });
   starts.set(frame, () => {
+    observer?.unobserve(frame);
     starts.delete(frame);
     if (!canContinue()) return stop(true);
-    if (knownImage && !extension) {
-      stop();
-      show(knownImage);
-    } else void resolve();
+    if (knownImage && !extension) present(knownImage);
+    else void resolve();
   });
   observer.observe(frame);
 }

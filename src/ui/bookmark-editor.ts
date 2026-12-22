@@ -1,4 +1,5 @@
 import { markdownEditor } from './markdown-note';
+import { memoRecovery } from './memo-draft';
 import { UserError } from '../lib/user-error';
 import { pageImageEditor } from './page-image-editor';
 import { isVideoPage } from '../lib/video-thumbnail';
@@ -405,7 +406,8 @@ function showEditor(
   save.setAttribute('form', form.id);
   const memoDraft = trackMemo(memo, save, item?.memo);
   const attachments = attachmentEditor(modal.box, item?.attachments, save);
-  const format = markdownEditor(memo, item);
+  const format = markdownEditor(memo, save, item);
+  const clearDraft = memoRecovery(memo, format.root, { id: item?.id, url });
   memo.parentElement!.after(format.root, attachments.panel);
   const savedVideoImage = current?.pageImage && isVideoPage(current.url);
   const image =
@@ -482,7 +484,8 @@ function showEditor(
     if (save.disabled || profile.busy() || profile.channel?.valid() === false) return;
     const tags = myTags?.read();
     if (myTags && !tags) return;
-    save.disabled = true;
+    // 保存対象が決まった後に入力・復元した内容まで下書きから消さないようにする。
+    form.inert = save.disabled = true;
     const submitted = url.value;
 
     void action(async () => {
@@ -522,6 +525,7 @@ function showEditor(
             library.searched = '';
           } else {
             await updateAnnotations(tweet.id, changes, undefined, memoDraft.base);
+            await clearDraft?.();
             await refresh();
           }
 
@@ -609,6 +613,7 @@ function showEditor(
           library.searched = '';
         } else {
           await saveBookmarkForm(draft, removeBody.checked, current ? memoDraft.base : undefined);
+          await clearDraft?.();
           if (origin && revisit.checked !== wasEnabled) await setRevisitSite(origin, revisit.checked);
           await refresh();
         }
@@ -621,6 +626,7 @@ function showEditor(
             : uiText('ブックマークを保存しました', 'Bookmark saved'),
         );
       } catch (error) {
+        form.inert = false;
         if (existing && error instanceof SavedLinkError) {
           if (url.value === submitted && modal.box.open) existing(error);
         } else {

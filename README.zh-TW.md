@@ -23,7 +23,7 @@
 - **[網頁版](https://truefav.github.io/guide/zh-TW/#save)**　在「新增網址」貼上連結。沒有連結的靈感可以用「新增筆記」記下來。也可以[從手機分享](https://truefav.github.io/guide/zh-TW/#mobile)或[收藏檔案連結](https://truefav.github.io/guide/zh-TW/#files)。
 - **[Chrome 擴充功能](https://truefav.github.io/guide/zh-TW/#chrome)**　在網頁上按一下滑鼠右鍵即可儲存。在[社群網站連動](https://truefav.github.io/guide/zh-TW/#social)中，可選擇在 X 上按讚或加入書籤時儲存貼文。
 - **[Chrome 頁面內側邊欄](https://truefav.github.io/guide/zh-TW/#side-panel)**　自 0.20.1 起，按一下工具列圖示就能尋找已儲存的連結，同時保留網頁原有寬度。拖曳左側邊緣可調整寬度。在「進階設定 → 側邊欄」中還能設定多久後自動隱藏。經你允許後，還能顯示 Chrome 中的網站圖示。手動關閉會影響同一個 Chrome 設定檔下的所有分頁。自動隱藏只會影響目前的網頁。
-- **[快速搜尋](https://truefav.github.io/guide/zh-TW/#quick-search)**　在 Chrome 中，可透過側邊欄、中央搜尋框或網址列的 <code>tf</code> + Tab 開啟已儲存的連結。全新安裝本體 0.20.6 時，預設開啟網頁搜尋及 [TrueFav New Tab 1.1.2](https://truefav.github.io/guide/zh-TW/#new-tab) 的已儲存連結建議。已開啟的分頁建議預設為關閉。更新時保留原有設定。
+- **[快速搜尋](https://truefav.github.io/guide/zh-TW/#quick-search)**　在 Chrome 中，可透過側邊欄、中央搜尋框或網址列的 <code>tf</code> + Tab 開啟已儲存的連結。全新安裝本體 0.21.0 時，預設開啟網頁搜尋及 [TrueFav New Tab 1.1.2](https://truefav.github.io/guide/zh-TW/#new-tab) 的已儲存連結建議。已開啟的分頁建議預設為關閉。更新時保留原有設定。
 - **影片縮圖**　透過擴充功能儲存 YouTube 或 Niconico 影片播放頁面時，只有在確認圖片與影片相符後，才會記錄圖片網址。手動附加的圖片會優先顯示，也可以編輯卡片移除縮圖。
 - **[用 Markdown 寫筆記](https://truefav.github.io/guide/zh-TW/#search)**　獨立筆記和卡片備註都支援標題、表格和清單。可以在輸入欄下方的預覽區編輯表格、貼上從 Excel 複製的儲存格，也能將筆記和附圖一起匯出成 ZIP 檔案。
 - **[從其他應用程式匯入](https://truefav.github.io/migrate/zh-TW/)**　可以從瀏覽器書籤（HTML）、Evernote 筆記（ENEX）和 Google Keep 的記事與清單中，選擇要匯入的內容。也支援 Raindrop.io 和 Pocket 的 CSV、Obsidian 和 Notion 的 Markdown 檔案。還能直接從 TrueFav 的離線閱讀用 HTML 檔案還原。
@@ -67,7 +67,7 @@
 
 ## 從原始碼執行
 
-此原始碼對應 TrueFav **0.20.6**。Chrome 擴充功能本體和 TrueFav New Tab 分別接受審查，推出時間可能不同。移轉後若要釋放網頁版占用的空間，兩邊都必須是 0.19.4 以上版本。詳見[如何確認目前的版本](https://truefav.github.io/guide/zh-TW/#version) · [更新紀錄](CHANGELOG.md)。
+此原始碼對應 TrueFav **0.21.0**。Chrome 擴充功能本體和 TrueFav New Tab 分別接受審查，推出時間可能不同。移轉後若要釋放網頁版占用的空間，兩邊都必須是 0.19.4 以上版本。詳見[如何確認目前的版本](https://truefav.github.io/guide/zh-TW/#version) · [更新紀錄](CHANGELOG.md)。
 
 請使用 Node.js 22.18 以上版本，在專案根目錄執行以下指令。在本機儲存與搜尋時，連線設定可以留空。
 

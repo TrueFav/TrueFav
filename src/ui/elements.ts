@@ -1,8 +1,11 @@
 import { currentLanguage, uiText } from '../lib/i18n';
 
 export type IconName =
+  | 'profile'
+  | 'lock'
   | 'file'
   | 'bookmark'
+  | 'pin'
   | 'edit'
   | 'memo'
   | 'heart'
@@ -36,7 +39,10 @@ const paths: Record<IconName, string[]> = {
     'M5 3h14a2 2 0 0 1 2 2v10l-6 6H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z',
     'M15 21v-4a2 2 0 0 1 2-2h4M7 8h10M7 12h5',
   ],
+  profile: ['M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 21a8 6 0 0 1 16 0'],
+  lock: ['M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 14v3'],
   bookmark: ['M6 3h12v18l-6-4-6 4z'],
+  pin: ['M8 3h8l-1 8 3 3v1H6v-1l3-3zM12 15v6'],
   edit: ['M14 5l5 5M4 16 16 4a2 2 0 0 1 3 0l1 1a2 2 0 0 1 0 3L8 20l-5 1z'],
   heart: [
     'M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z',

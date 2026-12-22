@@ -44,6 +44,7 @@ export async function showSocialStart(main: HTMLElement) {
   panel.append(title);
   const sites = el('div', 'social-start-sites');
   let sidebar: HTMLInputElement | undefined;
+  let siteIcons: HTMLInputElement | undefined;
   let mode: SidePanelMode = 'social';
   if (hasPanel) {
     const radio = (group: HTMLElement, id: string, checked: boolean, name: string, hint?: string) => {
@@ -125,6 +126,30 @@ export async function showSocialStart(main: HTMLElement) {
     sidebar = radio(toolbar, 'sidebar', inPage, uiText('ページ内サイドバー', 'In-page sidebar'));
     radio(toolbar, 'library', !inPage, uiText('TrueFavの一覧', 'TrueFav library'));
     panel.append(choices, toolbar);
+    // SNSの選択やツールバーの動作にかかわらず、一覧でも使える。
+    const icons = el('div', 'social-start-options social-start-icons');
+    const row = el('label');
+    siteIcons = el('input');
+    siteIcons.type = 'checkbox';
+    siteIcons.value = 'favicon';
+    siteIcons.checked = true;
+    const label = uiText('サイトのアイコンを表示', 'Show site icons');
+    const description = el(
+      'small',
+      '',
+      uiText(
+        '「選択を反映」でChromeの許可を求め、端末内のアイコンを一覧とサイドバーに表示します。',
+        'Apply selection to ask Chrome for permission to show icons from this device in your library and sidebar.',
+      ),
+    );
+    description.id = 'first-site-icons-hint';
+    siteIcons.setAttribute('aria-label', label);
+    siteIcons.setAttribute('aria-describedby', description.id);
+    const caption = el('span');
+    caption.append(el('strong', '', label), description);
+    row.append(siteIcons, caption);
+    icons.append(row);
+    panel.append(icons);
     sites.append(el('h3', '', uiText('よく使うSNSを選ぶ', 'Choose your social sites')));
   }
   const prompt = el(
@@ -224,7 +249,7 @@ export async function showSocialStart(main: HTMLElement) {
         if (mode !== 'bookmarks')
           for (const [network, input] of picks) if (network !== 'x' && input.checked) selected.push(network);
         // 選択前には権限要求・ページ取得をしない。拒否時はXを含めて設定を変えない。
-        await enableInitialSites(selected);
+        await enableInitialSites(selected, siteIcons?.checked);
         if ((mode === 'bookmarks' || picks.get('x')?.checked === false) && library.settings.captureEnabled)
           library.settings = await updateSettings({ captureEnabled: false });
         if (sidebar) await api.storage.local.set({ [filterKey]: { mode }, [pagePanelKey]: sidebar.checked });

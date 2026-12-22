@@ -106,11 +106,27 @@ async function snapshot(page, seed = false) {
         });
       }
       const tx = db.transaction(['posts', 'pending', 'meta']);
-      return await Promise.all([
+      const data = await Promise.all([
         read(tx.objectStore('posts').getAll()),
         read(tx.objectStore('pending').getAll()),
         read(tx.objectStore('meta').get(key)),
       ]);
+      const sync = data[2];
+      if (sync?.sealedTokens) {
+        const { version, iv, bytes } = sync.sealedTokens;
+        if (
+          'token' in sync ||
+          'refreshToken' in sync ||
+          version !== 1 ||
+          !(iv instanceof Uint8Array) ||
+          iv.length !== 12 ||
+          !(bytes instanceof ArrayBuffer) ||
+          bytes.byteLength <= 16
+        )
+          throw new Error('Invalid saved credential envelope');
+        sync.sealedTokens = true;
+      }
+      return data;
     } finally {
       db.close();
     }
@@ -160,6 +176,9 @@ try {
   assert.equal(before[0][0].memo, memo);
   assert.equal(before[1].length, 1);
   assert.equal(before[2].accountId, 'fixture-owner');
+  assert.equal(before[2].token, 'fixture-only');
+  delete before[2].token;
+  before[2].sealedTokens = true;
 
   serving = candidate;
   await page.evaluate(async () => {

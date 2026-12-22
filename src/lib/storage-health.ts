@@ -1,4 +1,4 @@
-import type { BackupState } from './auto-backup';
+import { recoveryLocked, type BackupState } from './auto-backup';
 import type { SyncState } from './sync';
 import type { PendingKind } from './repository';
 
@@ -19,6 +19,7 @@ export function backupCondition(state?: BackupState, supported = true, now = Dat
   if (!state) return 'unknown';
   if (!state.enabled) return 'off';
   if (!supported) return 'paused';
+  if (recoveryLocked(state)) return 'locked';
   if (state.problem === 'folder') return 'folder-error';
   if (state.problem === 'archive') return 'archive-error';
   if (!state.history.length) return 'waiting';

@@ -1,4 +1,4 @@
-import { markdownView } from './markdown-note';
+import { savedMarkdown } from './markdown-note';
 import { articles } from '../integrations/articles';
 import { attachmentSummary } from '../lib/attachment-summary';
 import { uiText } from '../lib/i18n';
@@ -12,7 +12,7 @@ import { clipPost, pixivArtworkId, socialName, socialLabel, youtubeVideoId } fro
 import type { Favorite, Query } from '../lib/types';
 import { safeUrl } from '../lib/validation';
 import { isVideoPage } from '../lib/video-thumbnail';
-import { appendAvatarImage, createCardMedia, releaseCardImages } from './card-media';
+import { appendAvatarImage, createCardMedia, releaseCardImages, type RetainedCovers } from './card-media';
 import { cardText, releaseCardText, searchExcerpt } from './card-text';
 import { dateLabel, dateTimeLabel, publicationTime } from './dates';
 import { dialog } from './dialogs';
@@ -26,9 +26,12 @@ import { cacheTarget } from '../lib/file-cache';
 import { dataTitle, manageFileData } from './file-data';
 import { openFileDialog } from './legacy-file';
 import { addFileThumbnail } from './file-preview';
+import { serviceIcon } from './service-icon';
+import { createLibraryIcons } from './library-icons';
 
 type CardActions = {
   view: LibraryView;
+  pinButton(id: string, title: string): HTMLButtonElement;
   renderSelection(): void;
   addCardBadges(card: HTMLElement, item: Favorite): void;
   openBookmark(item?: Favorite, files?: File[] | 'cover'): void;
@@ -41,6 +44,7 @@ type CardActions = {
 
 export function createCards({
   view,
+  pinButton,
   renderSelection,
   addCardBadges,
   openBookmark,
@@ -51,6 +55,7 @@ export function createCards({
   filterByAuthor,
 }: CardActions) {
   const mountMemo = createMemoEditor(view);
+  const siteIcon = createLibraryIcons();
   const {
     authorLabel,
     authorGroup,
@@ -68,7 +73,7 @@ export function createCards({
   } = createCardMedia(filterByWorkTag, filterByAuthor);
 
   // 一覧と「関連するブックマーク」で同じカードを使う。関連画面では preview が true になる。
-  function postCard(post: Favorite, preview = false): HTMLElement {
+  function postCard(post: Favorite, preview = false, retained?: RetainedCovers): HTMLElement {
     const page = post.kind === 'bookmark';
     const note = page && isNoteUrl(post.url) ? post : undefined;
     const file = page && !note ? describeFile(post) : undefined;
@@ -104,10 +109,22 @@ export function createCards({
     } else if (page) {
       const avatar = el('div', 'avatar page-icon');
       const article = bookmarkKind(post, library.indexes) === 'articles';
+      const fixed = file ? icon('file') : serviceIcon(post.url);
       avatar.append(
-        icon(file ? 'file' : article ? 'memo' : post.social?.actions.includes('like') ? 'heart' : 'bookmark'),
+        fixed ?? icon(article ? 'memo' : post.social?.actions.includes('like') ? 'heart' : 'bookmark'),
       );
-      appendAvatarImage(avatar, post);
+      const image = appendAvatarImage(avatar, post);
+      if (!fixed && siteIcon) {
+        if (image)
+          image.addEventListener(
+            'error',
+            () => {
+              if (avatar.isConnected) siteIcon(avatar, post.url);
+            },
+            { once: true },
+          );
+        else siteIcon(avatar, post.url);
+      }
 
       const source = el('div', 'author');
       const info = el('div', 'source-info');
@@ -178,6 +195,7 @@ export function createCards({
     // 関連画面で編集画面が重なったり、一覧の選択が変わったりしないようにする。
     if (!preview) {
       header.append(
+        pinButton(post.id, cardTitle),
         iconButton(
           note
             ? uiText('メモを編集', 'Edit note')
@@ -248,7 +266,7 @@ export function createCards({
           note.memo ?? '',
           preview ? '' : (query.text ?? ''),
           undefined,
-          markdownView(note.memo ?? '', note),
+          savedMarkdown(note, view),
         ),
       );
     } else if (page) {
@@ -262,7 +280,7 @@ export function createCards({
           );
         if (sample) card.append(pixivSample(post, cardTitle));
         else if (!isDemo && !attached && !post.pixiv?.coverCleared)
-          card.append(pixivPreview(post, artwork, cardTitle, preview ? undefined : choose));
+          card.append(pixivPreview(post, artwork, cardTitle, preview ? undefined : choose, retained));
         else if (!preview) card.append(choose());
       } else if (post.pageImage && !isDemo && !attached && !file && (videoSite || !isSocialBookmark(post))) {
         const image = pageImagePreview(post, cardTitle, videoSite && socialName(videoSite));

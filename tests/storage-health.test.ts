@@ -43,6 +43,10 @@ test('自動バックアップの作成と日々の確認を区別し、設定�
   assert.equal(backupCondition(), 'unknown');
   assert.equal(backupCondition(backup), 'waiting');
   assert.equal(backupCondition(backup, false), 'paused');
+  assert.equal(
+    backupCondition({ ...backup, protection: { id: 'locked', salt: 'fixture', proof: 'fixture' } }),
+    'locked',
+  );
   backup.history.push({ key: 'record', at: 1, hash: 'hash', count: 1, articles: 0, size: 12 });
   const now = Date.now();
   assert.equal(backupCondition(backup, true, now), 'overdue');

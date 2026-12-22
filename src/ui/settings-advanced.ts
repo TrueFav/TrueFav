@@ -11,6 +11,7 @@ import { artworkCovers } from '../integrations/artwork';
 import { quickSearchSettings } from './search-settings';
 import { sidePanelPreferences } from './side-panel-settings';
 import { switchRow } from './social-panel';
+import { webIconSetting } from './web-icon-settings';
 
 export function showAdvancedSettings(panel: HTMLElement, view: LibraryView) {
   const { refresh, render, renderGrid } = view;
@@ -26,6 +27,7 @@ export function showAdvancedSettings(panel: HTMLElement, view: LibraryView) {
       };
     }
   }
+  if (!isDemo && web) panel.append(webIconSetting());
   if (!isDemo && artworkCovers) panel.append(artworkCovers.setting(renderGrid, toast));
 
   panel.append(

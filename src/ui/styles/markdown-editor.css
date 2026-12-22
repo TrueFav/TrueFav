@@ -11,15 +11,29 @@
   flex-wrap: wrap;
   gap: 3px 12px;
 }
-.markdown-bar {
+.markdown-tool-row,
+.markdown-history {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  min-width: 0;
+}
+.markdown-tool-row {
   margin-top: -8px;
+  padding-bottom: 5px;
+  border-bottom: 1px solid var(--line);
+}
+.markdown-history {
+  margin-inline-start: auto;
 }
 .markdown-caption {
   margin-inline-end: auto;
   font-weight: 500;
   color: #806a56;
 }
-.markdown-controls .markdown-action {
+.markdown-controls .markdown-action,
+.markdown-history .markdown-action {
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -34,7 +48,7 @@
   width: 15px;
   height: 15px;
 }
-.markdown-action:hover {
+.markdown-action:enabled:hover {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
@@ -104,8 +118,167 @@
   max-height: 32vh;
   padding: 8px;
 }
-.memo-editor .markdown-bar {
+.memo-editor .markdown-tool-row {
   margin-top: 0;
+}
+
+/* 入力欄と表のスクロールを分けて、長い文章でも上部の操作を残す。 */
+body:has(.markdown-workspace[open]) {
+  overflow: hidden;
+}
+.markdown-workspace {
+  width: min(1480px, calc(100vw - 48px));
+  height: min(1120px, calc(100dvh - 48px));
+  max-width: 100%;
+  max-height: 100%;
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  color: var(--ink);
+  background: #fffdfa;
+  box-shadow: 0 24px 84px #48261026;
+}
+.markdown-workspace::backdrop {
+  background: #49382940;
+  backdrop-filter: blur(3px);
+}
+.markdown-workspace[open] {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+}
+.markdown-workspace .markdown-tool-row {
+  margin: 0;
+  padding: 7px 24px;
+}
+.markdown-workspace .markdown-history {
+  margin-inline-start: 6px;
+  padding-inline-start: 16px;
+  border-inline-start: 1px solid var(--line);
+}
+.markdown-workspace-header,
+.markdown-workspace-header h2,
+.markdown-source-caption {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.markdown-workspace-header {
+  padding: 14px 24px;
+  border-bottom: 1px solid var(--line);
+}
+.markdown-workspace-header h2 {
+  margin-right: auto;
+  font-size: 18px;
+  font-weight: 600;
+}
+.markdown-workspace-header h2 .icon {
+  color: #b36139;
+  width: 21px;
+  height: 21px;
+}
+.markdown-workspace-body {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: minmax(0, 1fr);
+  gap: 20px;
+  padding: 12px 24px 24px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.markdown-source,
+.markdown-workspace .markdown-controls {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.markdown-source-caption,
+.markdown-workspace .markdown-bar {
+  min-height: 36px;
+  margin: 0 0 6px;
+}
+.markdown-source-caption,
+.markdown-workspace .markdown-caption {
+  font-size: 14px;
+  color: #72513b;
+  font-weight: 600;
+}
+.markdown-count {
+  margin-left: auto;
+  font-size: 12px;
+  font-weight: normal;
+  color: #856c55;
+  font-variant-numeric: tabular-nums;
+}
+.markdown-workspace .markdown-expand {
+  display: none;
+}
+.markdown-source textarea,
+.markdown-workspace .markdown-preview {
+  display: block;
+  flex: 1 1 0;
+  min-height: 0;
+  max-height: none;
+  padding: 18px 20px;
+  border-radius: 10px;
+  font-size: 16px;
+  line-height: 1.8;
+}
+.markdown-source textarea {
+  resize: none;
+  color: var(--ink);
+  font-family: ui-monospace, Consolas, monospace;
+  tab-size: 4;
+}
+.markdown-workspace .markdown-preview:empty::before {
+  content: attr(data-empty);
+  color: #88735f;
+  font-size: 14px;
+}
+@media (max-width: 760px) {
+  .markdown-workspace {
+    width: 100%;
+    height: 100dvh;
+    border: 0;
+    border-radius: 0;
+  }
+  .markdown-workspace-header {
+    padding: 10px 12px;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .markdown-workspace .markdown-tool-row {
+    padding: 4px 12px;
+    gap: 0 10px;
+  }
+  .markdown-workspace .markdown-history {
+    padding-inline-start: 0;
+    border: none;
+    margin-inline-start: auto;
+  }
+  .markdown-workspace-header h2 {
+    font-size: 15px;
+  }
+  .markdown-workspace-header .button.small {
+    min-height: 36px;
+    padding: 6px 10px;
+  }
+  .markdown-workspace-header h2 .icon {
+    display: none;
+  }
+  .markdown-workspace-body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: repeat(2, minmax(180px, 1fr));
+    padding: 6px 12px max(12px, env(safe-area-inset-bottom));
+    gap: 10px;
+  }
+  .markdown-source textarea,
+  .markdown-workspace .markdown-preview {
+    padding: 10px 12px;
+  }
 }
 @media (max-width: 600px) {
   .markdown-cell {
@@ -114,7 +287,8 @@
   .markdown-preview {
     padding: 8px;
   }
-  .markdown-controls .markdown-action {
+  .markdown-controls .markdown-action,
+  .markdown-history .markdown-action {
     min-height: 36px;
   }
 }

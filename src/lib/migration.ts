@@ -7,6 +7,7 @@ import type {
   ChooseColumns,
 } from '../integrations/migrations/source';
 import { detectMigrationCsv } from './migration-csv';
+import type { ImportedBookmarks } from './bookmarks-direct';
 import { noteUrl } from './note-url';
 import { addMigrationCards, existingMigrationKeys, notifyArticleChanges } from './repository';
 import { savedLinkKey } from './saved-link';
@@ -121,6 +122,16 @@ export async function migrateSource(
     id = 'hatena';
   const parsed = await migrationSource(id).read(files, choose);
   if (parsed) return prepareMigration(parsed, id, approve, progress, imported);
+}
+
+// 直接読み込んだ候補も、HTMLと同じ順序で選択・重複判定・取り消し用の記録を行う。
+export function migrateBookmarks(
+  parsed: ImportedBookmarks,
+  approve: Approve,
+  progress?: Progress,
+  imported?: Imported,
+) {
+  return prepareMigration(parsed, 'bookmarks', approve, progress, imported);
 }
 
 // 既存の一括取り込み入口も、明示的な移行元選択と同じ読取処理を使う。

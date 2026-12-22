@@ -1,11 +1,17 @@
 import { inspectionResult } from './backup-inspection';
+import { backupPassword } from './backup-password';
+import { passwordField } from './password-field';
 import type { BackupJob } from '../integrations/automation/contract';
 import { currentLanguage, uiText } from '../lib/i18n';
 import {
   backupState,
   clearRecoveryHistory,
   enableBackups,
+  encryptRecovery,
+  recoveryArchive,
   recoveryFile,
+  recoveryLocked,
+  unlockRecovery,
   type BackupState,
 } from '../lib/auto-backup';
 import { restoreBackup } from '../lib/backup';
@@ -53,6 +59,69 @@ export function recoveryControls(panel: HTMLElement, { refresh }: LibraryView, j
       );
     }
 
+    function clearButton() {
+      return button(
+        uiText('自動バックアップを停止して履歴を削除', 'Stop and clear local backup history'),
+        'button danger-quiet small',
+        () => {
+          const message = state.protection
+            ? uiText(
+                'このブラウザの自動バックアップをすべて削除し、暗号化の設定も消しますか？ カードや外部ファイルは残ります。再開時には暗号化を設定し直してください。',
+                'Delete all automatic backups in this browser and reset encryption? Cards and external files will remain. Set up encryption again before restarting backups.',
+              )
+            : uiText(
+                'このブラウザの自動バックアップをすべて削除しますか？ 保存中のカードとフォルダーのファイルは残ります。',
+                'Clear all automatic backups in this browser? Your library and folder files will remain.',
+              );
+          if (confirm(message))
+            run(async () => {
+              await clearRecoveryHistory();
+            });
+        },
+      );
+    }
+
+    if (recoveryLocked(state)) {
+      const form = el('form', 'profile-column');
+      const input = el('input', 'text-input');
+      input.type = 'password';
+      input.autocomplete = 'current-password';
+      input.required = true;
+      input.maxLength = 1024;
+      const label = passwordField(uiText('パスワード', 'Password'), input);
+      const submit = button(
+        uiText('自動バックアップのロックを解除', 'Unlock automatic backups'),
+        'button secondary small',
+      );
+      submit.type = 'submit';
+      form.append(
+        el('h3', 'panel-title', uiText('自動バックアップ', 'Automatic backups')),
+        el(
+          'p',
+          'field-hint',
+          uiText(
+            '暗号化した履歴を開くには、自動バックアップ専用のパスワードを入力してください。入力するまで自動作成も休止します。',
+            'Enter your automatic backup password to open encrypted history. Automatic backups pause until you enter it.',
+          ),
+        ),
+        label,
+        submit,
+      );
+      form.onsubmit = (event) => {
+        event.preventDefault();
+        const password = input.value;
+        input.value = '';
+        run(async () => {
+          await unlockRecovery(password);
+          if (state.enabled) await job?.schedule();
+        });
+      };
+      box.append(form);
+      if (state.enabled || state.folder) box.append(stopButton());
+      box.append(clearButton());
+      return;
+    }
+
     // 作成機能を外した版でも、過去のバックアップを取り出し、保存先との連携を解除できる。
     if (job) {
       try {
@@ -80,32 +149,54 @@ export function recoveryControls(panel: HTMLElement, { refresh }: LibraryView, j
         ),
         stopButton(),
       );
-    } else if (!state.history.length) {
+    } else if (!state.history.length && !state.protection) {
       box.remove();
       return;
     }
 
-    // 自動作成をオフにしても、すでに残っている履歴から復元できる。
-    if (!state.enabled && !state.history.length) return;
+    // オンにする前から保護の状態を示す。自動作成をオフにしても以前の履歴から復元できる。
     box.append(
       el(
         'p',
         'field-hint',
-        uiText(
-          'バックアップは暗号化されず、後から削除したカードも古い世代に残ります。ブラウザのデータを消すと端末内の履歴も消えます。',
-          'Backups are unencrypted. Older copies can contain deleted cards. Clearing browser data removes local history.',
-        ),
+        state.protection
+          ? uiText(
+              '自動バックアップは暗号化済みです。一覧を開き直すたびにここでパスワードを入力すると、自動作成を再開できます。以前フォルダーに保存したJSONLは平文のままです。',
+              'Automatic backups are encrypted. Each time you reopen the library, enter your password here to resume. Older JSONL files in folders remain unencrypted.',
+            )
+          : uiText(
+              '自動バックアップは平文です。専用のパスワードを設定すると、このブラウザの履歴と今後の自動バックアップを暗号化します。以前フォルダーに保存したJSONLは変わりません。一覧を開き直すたびに再入力が必要です。',
+              'Automatic backups are unencrypted. Set a password to encrypt local history and future automatic backups. Earlier JSONL files in folders stay unchanged. Re-enter your password each time you reopen the library.',
+            ),
       ),
     );
 
-    if (!state.history.length) return;
+    if (!state.protection && job)
+      box.append(
+        button(
+          uiText('自動バックアップを暗号化', 'Encrypt automatic backups'),
+          'button secondary small',
+          () =>
+            run(async () => {
+              const password = await backupPassword(true);
+              if (password === undefined) return;
+              await encryptRecovery(password);
+              if (state.enabled) await job.schedule();
+            }),
+          'lock',
+        ),
+      );
+    if (!state.history.length) {
+      if (state.protection) box.append(clearButton());
+      return;
+    }
     box.append(
       el(
         'p',
         'field-hint',
         uiText(
-          '復元では既存カードを上書きしません。破損時はJSONLをダウンロードして、空の環境に取り込めます。',
-          'Restore keeps existing cards. To recover from corruption, download a JSONL copy and import it into an empty library.',
+          '復元では既存カードを上書きしません。古い世代には削除済みのカードも残ります。ブラウザのデータを消すと端末内の履歴も消えます。',
+          'Restoring keeps existing cards. Older copies may contain deleted cards. Clearing browser data removes local history.',
         ),
       ),
     );
@@ -138,13 +229,15 @@ export function recoveryControls(panel: HTMLElement, { refresh }: LibraryView, j
           }),
         ),
         button(
-          'JSONL',
+          point.encrypted ? '.tfbackup' : 'JSONL',
           'button secondary small',
           () =>
             run(async () => {
               download(
-                await recoveryFile(point),
-                'truefav-' + date.toISOString().replace(/[:.]/g, '-') + '.jsonl',
+                await recoveryArchive(point),
+                'truefav-' +
+                  date.toISOString().replace(/[:.]/g, '-') +
+                  (point.encrypted ? '.tfbackup' : '.jsonl'),
                 'application/octet-stream',
               );
             }),
@@ -184,25 +277,7 @@ export function recoveryControls(panel: HTMLElement, { refresh }: LibraryView, j
       box.append(row);
     }
 
-    box.append(
-      button(
-        uiText('自動バックアップを停止して履歴を削除', 'Stop and clear local backup history'),
-        'button danger-quiet small',
-        () => {
-          if (
-            confirm(
-              uiText(
-                'このブラウザの自動バックアップをすべて削除しますか？ 保存中のカードとフォルダーのファイルは残ります。',
-                'Clear all automatic backups in this browser? Your library and folder files will remain.',
-              ),
-            )
-          )
-            run(async () => {
-              await clearRecoveryHistory();
-            });
-        },
-      ),
-    );
+    box.append(clearButton());
   };
 
   // 操作中は run の終了時に描き直すため、自動処理の通知では画面を差し替えない。

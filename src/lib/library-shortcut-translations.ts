@@ -26,6 +26,12 @@ export const libraryShortcutTranslations: Readonly<Record<string, readonly [stri
   'Unpin “{0}”': ['‘{0}’ 고정 해제', '取消置顶“{0}”', '取消置頂「{0}」'],
   'Pin “{0}”': ['‘{0}’ 고정', '置顶“{0}”', '置頂「{0}」'],
   'Tag unpinned': ['태그 고정을 해제했습니다', '已取消置顶标签', '已取消置頂標籤'],
+  'Card unpinned': ['카드 고정을 해제했습니다', '已取消置顶卡片', '已取消置頂卡片'],
+  'Pinned to the top of this library on this device': [
+    '이 기기의 목록 맨 위에 고정했습니다',
+    '已置顶到此设备的列表顶部',
+    '已固定在這部裝置的清單頂端',
+  ],
   'Tag pinned in this library only': [
     '이 목록에만 태그를 고정했습니다',
     '仅在当前列表中置顶了标签',

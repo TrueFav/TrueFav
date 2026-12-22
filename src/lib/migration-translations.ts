@@ -3,6 +3,48 @@ export const migrationTranslations: Readonly<Record<string, readonly [string, st
   'Import from another service': ['다른 서비스에서 가져오기', '从其他服务导入', '從其他服務匯入'],
   'Import source': ['가져올 서비스', '导入来源', '匯入來源'],
   'Browser bookmarks': ['브라우저 북마크', '浏览器书签', '瀏覽器書籤'],
+  'Read bookmarks from Chrome': ['Chrome에서 직접 읽기', '直接从 Chrome 读取', '直接從 Chrome 讀取'],
+  'Paste URLs': ['URL 붙여넣기', '粘贴网址', '貼上網址'],
+  'Paste one URL per line.': [
+    '한 줄에 URL 하나씩 붙여넣으세요.',
+    '请每行粘贴一个网址。',
+    '請每行貼上一個網址。',
+  ],
+  'Review links': ['가져올 링크 확인', '确认要导入的链接', '確認要匯入的連結'],
+  'Choose a bookmarks HTML file': ['북마크 HTML 파일 선택', '选择书签 HTML 文件', '選擇書籤 HTML 檔案'],
+  Duplicates: ['중복', '重复项', '重複項目'],
+  'Checking links…': ['링크 확인 중…', '正在检查链接…', '正在檢查連結…'],
+  'Checking… {0} checked.': [
+    '확인 중… {0}개 확인됨.',
+    '正在检查…已检查 {0} 项。',
+    '正在檢查…已檢查 {0} 項。',
+  ],
+  'Allow access, then choose folders to import. TrueFav leaves your bookmarks unchanged and releases newly granted access after reading.':
+    [
+      '권한을 허용한 뒤 가져올 폴더를 선택하세요. 원본 북마크는 변경하지 않으며, 이번에 받은 권한은 읽은 직후 해제합니다.',
+      '授权后选择要导入的文件夹。TrueFav 不会修改原有书签，读取后会立即移除本次授予的权限。',
+      '授權後選擇要匯入的資料夾。TrueFav 不會修改原有書籤，讀取後會立即移除這次授予的權限。',
+    ],
+  'Paste links to import them. To keep folders, use the Chrome extension or select an HTML file.': [
+    '링크만 붙여넣어도 됩니다. 폴더를 유지하려면 Chrome 확장 프로그램을 사용하거나 HTML 파일을 선택하세요.',
+    '粘贴链接即可导入。要保留文件夹，请使用 Chrome 扩展程序或选择 HTML 文件。',
+    '貼上連結即可匯入。若要保留資料夾，請使用 Chrome 擴充功能或選擇 HTML 檔案。',
+  ],
+  'Permission declined. No bookmarks were read. You can paste URLs instead.': [
+    '권한을 허용하지 않아 북마크를 읽지 않았습니다. URL을 붙여넣을 수도 있습니다.',
+    '未获授权，没有读取书签。您也可以粘贴网址。',
+    '未獲授權，未讀取書籤。您也可以貼上網址。',
+  ],
+  'Could not read Chrome bookmarks. Try again or paste URLs.': [
+    'Chrome 북마크를 읽지 못했습니다. 다시 시도하거나 URL을 붙여넣으세요.',
+    '无法读取 Chrome 书签。请重试或粘贴网址。',
+    '無法讀取 Chrome 書籤。請重試或貼上網址。',
+  ],
+  'Could not release bookmark access. Check the extension settings in Chrome.': [
+    '북마크 접근 권한을 해제하지 못했습니다. Chrome 확장 프로그램 설정을 확인하세요.',
+    '无法移除书签访问权限。请检查 Chrome 扩展程序设置。',
+    '無法移除書籤存取權限。請檢查 Chrome 擴充功能設定。',
+  ],
   'Hatena Bookmark': ['하테나 북마크', 'Hatena Bookmark', 'Hatena Bookmark'],
   '{0} ({1})': ['{0} ({1})', '{0}（{1}）', '{0}（{1}）'],
   'Import notes from Google Keep': [

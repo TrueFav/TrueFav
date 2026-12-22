@@ -1,4 +1,4 @@
-import { markdownEditor, markdownView } from './markdown-note';
+import { markdownEditor, savedMarkdown } from './markdown-note';
 import { uiText } from '../lib/i18n';
 import { updateMemo } from '../lib/client';
 import type { Favorite } from '../lib/types';
@@ -8,6 +8,7 @@ import { action, toast } from './dialogs';
 import { button, el, iconButton } from './elements';
 import { isDemo, library, memoEditors, query, type LibraryView } from './library-state';
 import { trackMemo } from './memo-conflict';
+import { memoRecovery } from './memo-draft';
 
 // 同じカードが一覧と関連カードの両方に表示されても、下書きは混ぜない。
 const memoKey = (id: string, preview: boolean) => (preview ? 'preview-memo-' : 'memo-') + id;
@@ -25,20 +26,24 @@ export function discardPreviewEdit(id: string) {
   memoEditors.delete(memoKey(id, true));
 }
 
-export function createMemoEditor({ refresh, renderGrid }: LibraryView) {
+export function createMemoEditor(libraryView: LibraryView) {
+  const { refresh, renderGrid } = libraryView;
   function mountMemo(card: HTMLElement, post: Favorite, preview: boolean) {
     const key = memoKey(post.id, preview);
     let view: HTMLElement | undefined = memoEditors.get(key);
 
     if (!view && post.memo) {
-      const edit = iconButton(uiText('メモを編集', 'Edit note'), 'memo', () => editMemo(card, post, preview));
+      const edit = iconButton(uiText('メモを編集', 'Edit note'), 'memo', () => {
+        const latest = library.posts.find((item) => item.id === post.id);
+        if (latest) editMemo(card, latest, preview);
+      });
       edit.classList.add('memo-edit');
       view = cardText(
         key,
         post.memo,
         preview ? '' : (query.text ?? ''),
         { memoEdit: edit },
-        markdownView(post.memo, post),
+        savedMarkdown(post, libraryView),
       );
     }
 
@@ -78,14 +83,15 @@ export function createMemoEditor({ refresh, renderGrid }: LibraryView) {
         mountMemo(owner, current, preview);
         const focus =
           owner.querySelector<HTMLButtonElement>('.memo-edit') ??
-          owner.querySelector<HTMLButtonElement>('.card-header .icon-button');
+          owner.querySelector<HTMLButtonElement>('.card-header .icon-button:not(.card-pin)');
         focus?.focus({ preventScroll: true });
       }
     }
 
     const cancel = button(uiText('キャンセル', 'Cancel'), 'button secondary small', close);
     buttons.append(cancel, save);
-    const format = markdownEditor(input, post);
+    const format = markdownEditor(input, save, post);
+    const clearDraft = memoRecovery(input, format.root, { id: post.id });
     form.append(input, format.root, buttons);
 
     // 文字の変換中は、確定や取り消しのキーを入力側に任せる。
@@ -104,12 +110,13 @@ export function createMemoEditor({ refresh, renderGrid }: LibraryView) {
     form.addEventListener('submit', (event) => {
       event.preventDefault();
       if (save.disabled) return;
-      save.disabled = cancel.disabled = input.readOnly = true;
+      form.inert = save.disabled = cancel.disabled = input.readOnly = true;
 
       void action(async () => {
         try {
           const memo = normalizeMemo(draft.value);
           if ((memo ?? '') === draft.base) {
+            await clearDraft?.();
             if (draft.base !== (post.memo ?? '')) await refresh();
             close();
             return;
@@ -121,6 +128,7 @@ export function createMemoEditor({ refresh, renderGrid }: LibraryView) {
             renderGrid();
           } else {
             await updateMemo(post.id, draft.value, draft.base);
+            await clearDraft?.();
             await refresh();
           }
 
@@ -129,6 +137,7 @@ export function createMemoEditor({ refresh, renderGrid }: LibraryView) {
             memo ? uiText('メモを保存しました', 'Note saved') : uiText('メモを消去しました', 'Note removed'),
           );
         } catch (error) {
+          form.inert = false;
           format.edit();
           draft.showConflict(error);
         } finally {

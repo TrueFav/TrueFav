@@ -187,6 +187,29 @@ export const sidePanelTranslations: Readonly<Record<string, readonly [string, st
   ],
   'Side panel': ['측면 패널', '侧边栏', '側邊面板'],
   'Show site icons': ['사이트 아이콘 표시', '显示网站图标', '顯示網站圖示'],
+  'TrueFav loads icons for visible cards. Saved sites and any sites they redirect to can see your IP address and the request time. Page paths and search terms are not sent.':
+    [
+      '화면에 보이는 카드의 아이콘을 저장한 사이트에서 직접 가져옵니다. 저장한 사이트와 리디렉션 대상에 IP 주소와 접속 시각이 알려집니다. 저장한 페이지의 경로나 검색어는 보내지 않습니다.',
+      '直接从所收藏的网站加载屏幕上可见卡片的图标。网站及其重定向目标可以看到你的 IP 地址和访问时间，但不会收到页面路径或搜索词。',
+      '直接從收藏的網站載入畫面上可見卡片的圖示。網站及其重新導向的目的地可以看到你的 IP 位址和連線時間，但不會收到網頁路徑或搜尋詞。',
+    ],
+  'No icons are requested until you apply your selection. You can change this later in Advanced settings.': [
+    '선택을 적용하기 전에는 아이콘을 요청하지 않습니다. 나중에 고급 설정에서 변경할 수 있습니다.',
+    '应用选择前不会请求图标。之后可在高级设置中修改。',
+    '套用選擇前不會要求圖示。之後可在進階設定中變更。',
+  ],
+  'Could not save settings.': ['설정을 저장하지 못했습니다.', '无法保存设置。', '無法儲存設定。'],
+  'Apply selection to ask Chrome for permission to show icons from this device in your library and sidebar.':
+    [
+      '선택 사항을 적용하면 Chrome에 권한을 요청하여 이 기기의 아이콘을 목록과 사이드바에 표시합니다.',
+      '应用选择时将请求 Chrome 授权，在收藏列表和侧边栏中显示本机的图标。',
+      '套用選擇時會向 Chrome 要求權限，在收藏清單和側邊欄中顯示本機的圖示。',
+    ],
+  'Permission was denied. Uncheck any options you don’t need or try again.': [
+    '권한이 거부되었습니다. 필요 없는 항목의 선택을 해제하거나 다시 시도하세요.',
+    '未获得授权。请取消勾选不需要的选项或重试。',
+    '未取得權限。請取消勾選不需要的選項或再試一次。',
+  ],
   'Open from other extensions': ['다른 확장 프로그램에서 열기', '从其他扩展程序打开', '從其他擴充功能開啟'],
   'Allowed ({0})': ['허용 {0}개', '已允许 {0} 个', '已允許 {0} 個'],
   'Only add trusted extensions that support TrueFav. They can open the sidebar in tabs TrueFav can access. They won’t receive your saved cards.':
@@ -224,11 +247,11 @@ export const sidePanelTranslations: Readonly<Record<string, readonly [string, st
     '无法添加此扩展程序 ID。',
     '無法新增這個擴充功能 ID。',
   ],
-  'Icons load quickly from Chrome on this device. Missing icons use a generic symbol. TrueFav does not contact external sites for icons or store them.':
+  'The library and sidebar use icons from Chrome on this device. TrueFav does not contact external sites for icons or store them.':
     [
-      'Chrome이 이 기기에 저장한 아이콘을 빠르게 표시합니다. 아이콘이 없으면 기본 기호를 표시합니다. TrueFav는 아이콘을 가져오기 위해 외부 사이트에 접속하거나 아이콘을 저장하지 않습니다.',
-      '快速显示 Chrome 保存在此设备上的图标。找不到时使用通用图标。TrueFav 不会访问外部网站获取图标，也不会保存图标。',
-      '快速顯示 Chrome 儲存在此裝置上的圖示。找不到時會使用通用圖示。TrueFav 不會連線至外部網站取得圖示，也不會儲存圖示。',
+      '목록과 사이드바에서 이 기기의 Chrome에 있는 아이콘을 사용합니다. TrueFav는 아이콘을 가져오기 위해 외부 사이트에 접속하거나 아이콘을 저장하지 않습니다.',
+      '收藏列表和侧边栏使用本机 Chrome 中的图标。TrueFav 不会访问外部网站获取图标，也不会保存图标。',
+      '收藏清單和側邊欄使用本機 Chrome 中的圖示。TrueFav 不會連線至外部網站取得圖示，也不會儲存圖示。',
     ],
   'Site icons remain off.': [
     '사이트 아이콘은 꺼진 상태로 유지됩니다.',
@@ -367,5 +390,25 @@ export const sidePanelTranslations: Readonly<Record<string, readonly [string, st
     '현재 페이지를 저장할 수 없습니다.',
     '无法保存当前页面。',
     '無法儲存目前的網頁。',
+  ],
+  'Note formatting': ['메모 서식', '笔记格式', '筆記格式'],
+  Heading: ['제목', '标题', '標題'],
+  Bold: ['굵게', '加粗', '粗體'],
+  Italic: ['기울임꼴', '斜体', '斜體'],
+  'Insert link': ['링크 삽입', '插入链接', '插入連結'],
+  'Link text': ['링크 텍스트', '链接文字', '連結文字'],
+  'Bulleted list': ['글머리 기호 목록', '无序列表', '項目符號清單'],
+  'Numbered list': ['번호 매기기 목록', '有序列表', '編號清單'],
+  Checklist: ['체크리스트', '核对清单', '核取清單'],
+  'Code formatting': ['코드 서식', '代码格式', '程式碼格式'],
+  'Notes can contain up to 100,000 characters.': [
+    '메모는 최대 100,000자까지 입력할 수 있습니다.',
+    '笔记最多可输入 100,000 个字符。',
+    '筆記最多可輸入 100,000 個字元。',
+  ],
+  'Select one line without square brackets for the link text.': [
+    '링크 텍스트는 대괄호가 없는 한 줄을 선택하세요.',
+    '请选择不含方括号的单行文本作为链接文字。',
+    '請選取不含方括號的單行文字作為連結文字。',
   ],
 };

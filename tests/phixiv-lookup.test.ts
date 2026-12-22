@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test, type TestContext } from 'node:test';
 import { setImmediate as settle } from 'node:timers/promises';
-import { forgetPhixivCovers, lookupOnDisplay } from '../src/integrations/phixiv/lookup';
+import { forgetPhixivCovers, lookupOnDisplay, releasePhixivCovers } from '../src/integrations/phixiv/lookup';
 import { phixivStatusImage, phixivStatusUrl } from '../src/integrations/phixiv/status';
 
 const id = '124748386';
@@ -81,14 +81,14 @@ test('別の配信元・署名・別作品・2枚目・不正な日時・原寸�
     assert.equal(phixivStatusImage(id, status(url)), undefined, url);
 });
 
-test('別タブで表紙をオフにしたら表示待ち・許可確認中の照会を始めず、通信中なら中止する', async (t) => {
-  let enter: (frame: HTMLElement) => void;
+function mockDisplay(t: TestContext) {
+  let notify: (frame: HTMLElement, visible: boolean) => void;
   const observed = new Set<Element>();
   class Observer {
     constructor(callback: IntersectionObserverCallback) {
-      enter = (target) =>
+      notify = (target, isIntersecting) =>
         callback(
-          [{ target, isIntersecting: true } as unknown as IntersectionObserverEntry],
+          [{ target, isIntersecting } as unknown as IntersectionObserverEntry],
           this as unknown as IntersectionObserver,
         );
     }
@@ -110,6 +110,12 @@ test('別タブで表紙をオフにしたら表示待ち・許可確認中の�
     });
   }
   t.after(forgetPhixivCovers);
+  const enter = (frame: HTMLElement, visible = true) => notify(frame, visible);
+  return { enter, observed, contains };
+}
+
+test('別タブで表紙をオフにしたら表示待ち・許可確認中の照会を始めず、通信中なら中止する', async (t) => {
+  const { enter, observed, contains } = mockDisplay(t);
   const requests: AbortSignal[] = [];
   t.mock.method(globalThis, 'fetch', (_url: string, { signal }: { signal: AbortSignal }) => {
     requests.push(signal);
@@ -134,10 +140,10 @@ test('別タブで表紙をオフにしたら表示待ち・許可確認中の�
   // storageイベントより先にスクロールや許可確認の完了が届く場合。
   const waiting = register();
   const known = register(image);
-  enter!(register());
+  enter(register());
   enabled = false;
-  enter!(waiting);
-  enter!(known);
+  enter(waiting);
+  enter(known);
   await settle();
   assert.equal(contains.mock.callCount(), 1);
   assert.equal(requests.length, 0);
@@ -146,7 +152,7 @@ test('別タブで表紙をオフにしたら表示待ち・許可確認中の�
   // 一覧外のカードも中止し、遅れて届く表示通知や通信結果で再開しない。
   enabled = true;
   const later = register();
-  enter!(register());
+  enter(register());
   await settle();
   assert.equal(requests.length, 1);
   assert.equal(requests[0].aborted, false);
@@ -155,8 +161,100 @@ test('別タブで表紙をオフにしたら表示待ち・許可確認中の�
   assert.equal(requests[0].aborted, true);
   assert.equal(observed.size, 0);
   enabled = true;
-  enter!(later);
+  enter(later);
   await settle();
   assert.equal(requests.length, 1);
   assert.deepEqual(shown, [undefined, undefined, undefined, undefined, undefined]);
+});
+
+test('作品照会と画像の読み込みは合計2件までにし、画面外の待機中の表紙を飛ばす', async (t) => {
+  const { enter, observed } = mockDisplay(t);
+  const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json(status(image)));
+  function register(number: string, known?: string) {
+    const img = Object.assign(new EventTarget(), {
+      src: '',
+      complete: false,
+      removeAttribute() {
+        this.src = '';
+      },
+    });
+    const frame = { isConnected: true, querySelector: () => img } as unknown as HTMLElement;
+    lookupOnDisplay(
+      frame,
+      number,
+      () => true,
+      (src) => {
+        img.src = src ?? '';
+      },
+      known,
+    );
+    enter(frame);
+    return { img, frame };
+  }
+  const first = register(id);
+  const second = register('2', image.replace(id, '2'));
+  const third = register('3', image.replace(id, '3'));
+  const fourth = register('4', image.replace(id, '4'));
+  await settle();
+  assert.equal(fetch.mock.callCount(), 1);
+  assert.equal(first.img.src, image);
+  assert.equal(second.img.src, image.replace(id, '2'));
+  assert.deepEqual(observed, new Set([third.frame, fourth.frame]));
+  enter(third.frame, false);
+  first.img.dispatchEvent(new Event('load'));
+  await settle();
+  assert.equal(third.img.src, '');
+  assert.equal(fourth.img.src, image.replace(id, '4'));
+  second.img.dispatchEvent(new Event('error'));
+  await settle();
+  assert.equal(third.img.src, '');
+  enter(third.frame);
+  await settle();
+  assert.equal(third.img.src, image.replace(id, '3'));
+  const queued = register('5');
+  releasePhixivCovers({ querySelectorAll: () => [fourth.frame, queued.frame] } as unknown as HTMLElement);
+  await settle();
+  assert.equal(fourth.img.src, '');
+  assert.equal(fetch.mock.callCount(), 1);
+  assert.equal(observed.size, 0);
+});
+
+test('429・503の後は別作品や既知URLも待機し、期限後も表示操作なしに再送しない', async (t) => {
+  const { enter } = mockDisplay(t);
+  let now = Date.UTC(2000, 0, 1);
+  t.mock.method(Date, 'now', () => now);
+  const responses = [
+    new Response(null, { status: 429, headers: { 'Retry-After': '30' } }),
+    new Response(null, { status: 503 }),
+    new Response(null, { status: 503, headers: { 'Retry-After': new Date(now + 100_000).toUTCString() } }),
+  ];
+  const fetch = t.mock.method(globalThis, 'fetch', async () => responses.shift()!);
+  const shown: (string | undefined)[] = [];
+  function show(number: string, known?: string) {
+    const frame = { isConnected: true, querySelector: () => null } as unknown as HTMLElement;
+    lookupOnDisplay(
+      frame,
+      number,
+      () => true,
+      (src) => shown.push(src),
+      known,
+    );
+    enter(frame);
+  }
+  for (const [index, delay] of [30_000, 60_000, 10_000].entries()) {
+    show(id);
+    await settle();
+    assert.equal(fetch.mock.callCount(), index + 1);
+    now += delay - 1;
+    show('2');
+    show(id, image);
+    await settle();
+    assert.deepEqual(shown.splice(0), [undefined, undefined, undefined]);
+    now++;
+    await settle();
+    assert.equal(fetch.mock.callCount(), index + 1);
+    show(id, image);
+    await settle();
+    assert.deepEqual(shown.splice(0), [image]);
+  }
 });

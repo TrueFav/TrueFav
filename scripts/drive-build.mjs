@@ -15,5 +15,11 @@ export function scopeDriveAdapter(code, id) {
   );
   if (!scoped.includes(GOOGLE_SCOPES[0]))
     throw new Error('Review Google Drive OAuth scopes for this version of remotestoragejs.');
-  return scoped;
+  // beta.10 の3種類の転送先は、configure 時に認証を localStorage にも複製する。
+  // TrueFav の接続設定だけを残す。依存ライブラリの更新時には3か所すべてを再確認する。
+  const writes =
+    /localStorage\.setItem\(\w+,JSON\.stringify\(\{userAddress:this\.userAddress,[^{}()]*?token:this\.token[^{}()]*?\}\)\)/g;
+  if (scoped.match(writes)?.length !== 3)
+    throw new Error('Review the remoteStorage credential cache before building.');
+  return scoped.replace(writes, '(void 0)');
 }

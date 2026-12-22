@@ -3,6 +3,8 @@ import { verifyBackup } from '../lib/backup';
 import { currentLanguage, uiText } from '../lib/i18n';
 import { extractOfflineBackup } from '../lib/offline-import';
 import { button, el } from './elements';
+import { openBackupFile } from './backup-password';
+import { userErrorMessage } from '../lib/user-error';
 
 // 復元と同一の検査だけを使う。件数はファイル内の総数であり、復元で増える件数とは異なる。
 export function inspectionResult(stats: { count: number; articles: number }) {
@@ -19,19 +21,16 @@ export function inspectBackupControl() {
   const box = el('details', 'backup-inspection');
   const picker = el('input');
   picker.type = 'file';
-  picker.accept = '.jsonl,.html,.htm';
+  picker.accept = '.tfbackup,.jsonl,.html,.htm';
   picker.hidden = true;
-  picker.setAttribute(
-    'aria-label',
-    uiText('バックアップの検査（JSONL・閲覧用HTML）', 'Check a backup (JSONL or offline HTML)'),
+  const label = uiText(
+    'バックアップの検査（暗号化・JSONL・閲覧用HTML）',
+    'Check a backup (encrypted, JSONL or offline HTML)',
   );
+  picker.setAttribute('aria-label', label);
   const status = el('p', 'field-hint');
   status.setAttribute('role', 'status');
-  const pick = button(
-    uiText('バックアップの検査（JSONL・閲覧用HTML）', 'Check a backup (JSONL or offline HTML)'),
-    'button secondary small',
-    () => picker.click(),
-  );
+  const pick = button(label, 'button secondary small', () => picker.click());
   picker.addEventListener('change', async () => {
     const file = picker.files?.[0];
     picker.value = '';
@@ -43,14 +42,22 @@ export function inspectBackupControl() {
     status.textContent = uiText('ファイルを確認しています…', 'Checking file…');
     status.removeAttribute('data-result');
     try {
-      const blob = /\.html?$/i.test(file.name) ? await extractOfflineBackup(file) : file;
+      const opened = await openBackupFile(file);
+      if (!opened) {
+        status.textContent = uiText('キャンセルしました。', 'Canceled.');
+        return;
+      }
+      const blob = opened === file && /\.html?$/i.test(file.name) ? await extractOfflineBackup(file) : opened;
       const stats = await verifyBackup(blob);
       status.textContent = inspectionResult(stats);
       status.dataset.result = 'ok';
-    } catch {
-      status.textContent = uiText(
-        'このファイルを確認できませんでした。元のファイルを残し、別のバックアップも検査してください。',
-        'Could not verify this file. Keep the original and check another backup.',
+    } catch (error) {
+      status.textContent = userErrorMessage(
+        error,
+        uiText(
+          'このファイルを確認できませんでした。元のファイルを残し、別のバックアップも検査してください。',
+          'Could not verify this file. Keep the original and check another backup.',
+        ),
       );
       status.dataset.result = 'error';
     } finally {

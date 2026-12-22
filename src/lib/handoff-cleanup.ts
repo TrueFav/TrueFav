@@ -5,6 +5,7 @@ import { commitWrites, request } from './indexed-db';
 import { savedLinkPrefix } from './saved-link-index';
 import {
   CARD_VERSIONS_KEY,
+  cardPinPrefix,
   handoffTransaction,
   LAST_SYNC_KEY,
   supportsArticle,
@@ -57,6 +58,7 @@ type Issue =
   | 'trash'
   | 'original'
   | 'pending'
+  | 'draft'
   | 'sharing'
   | 'empty'
   | 'changed'
@@ -130,6 +132,7 @@ async function inspect(tx: IDBTransaction, source: boolean, salt: string, signal
   const connected = credentials != null;
   if (source) {
     if (await request(meta.count(range('local-file:')))) throw new CleanupBlocked('original');
+    if (await request(meta.count(range('memo-draft:')))) throw new CleanupBlocked('draft');
     for (const key of ['truefav-mcp-remote', 'truefav-mcp-export']) {
       if ((await request(meta.get(key))) != null) throw new CleanupBlocked('sharing');
     }
@@ -401,6 +404,7 @@ export async function reviewWebCopy(
         meta.delete('truefav-mcp-history');
         for (const prefix of [
           savedLinkPrefix,
+          cardPinPrefix,
           'article-body:',
           'article-index:',
           'file-cache:',

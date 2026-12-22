@@ -358,6 +358,7 @@ function markdownTools() {
             check.type = 'checkbox';
             check.checked = task[1] !== ' ';
             check.disabled = !options?.onCheck;
+            if (options?.onCheck) check.dataset.taskOffset = String(index);
             check.setAttribute('aria-label', body.slice(task[0].length) || task[0]);
             check.addEventListener('click', (event) => event.stopPropagation());
             check.addEventListener('change', () => options?.onCheck?.(index, check.checked));

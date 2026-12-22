@@ -22,10 +22,29 @@ import { showAdvancedSettings } from './settings-advanced';
 import { releaseHistory } from './release-notice';
 import type { CloudProvider } from '../lib/cloud-auth';
 import { backupControls } from './transfer-panel';
+import { inProfile } from '../lib/profile-context';
+import { profileButton } from './profile-panel';
+import { profileStatusPanel } from './profile-session';
 
 export type SettingsTab = 'general' | 'advanced' | 'social' | 'storage' | 'ai' | 'data';
 
 export function showSettings(view: LibraryView, tab: SettingsTab, suggested?: CloudProvider) {
+  if (inProfile()) {
+    if (tab !== 'data') return profileStatusPanel();
+    const transfer = dialog(uiText('バックアップとデータ管理', 'Backups & data'));
+    transfer.body.append(
+      el(
+        'p',
+        'notice',
+        uiText(
+          '書き出したファイルは暗号化されません。安全な場所に保管してください。',
+          'Manual exports are not encrypted. Keep them somewhere safe.',
+        ),
+      ),
+    );
+    backupControls(transfer.body, view);
+    return;
+  }
   const { refresh, renderGrid } = view;
   const modal = dialog(uiText('TrueFavの設定', 'TrueFav settings'), editionLabel());
   modal.box.classList.add('settings-dialog');
@@ -150,6 +169,7 @@ export function showSettings(view: LibraryView, tab: SettingsTab, suggested?: Cl
 
   function showGeneral() {
     panel.append(languageSelector());
+    if (!isDemo) panel.append(profileButton());
     launcherSettings(panel);
     if (!isDemo)
       panel.append(

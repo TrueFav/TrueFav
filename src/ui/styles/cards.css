@@ -27,6 +27,36 @@
   border-color: #d69e81;
   box-shadow: 0 0 0 1px #e9c9b7;
 }
+.pinned-cards {
+  column-span: all;
+  display: grid;
+  align-items: start;
+  grid-template-columns: repeat(auto-fit, minmax(min(270px, 100%), 1fr));
+  column-gap: inherit;
+}
+.pinned-cards > .post-card {
+  min-width: 0;
+}
+.post-grid[data-layout] .pinned-cards {
+  display: contents;
+}
+.card-header .card-pin {
+  flex-shrink: 0;
+  margin-right: -6px;
+}
+.card-pin[aria-pressed='false'] .icon {
+  transform: rotate(30deg);
+}
+.card-header .card-pin[aria-pressed='true'] {
+  color: #a14c2d;
+  background: #fcf0e8;
+}
+.card-pin[aria-pressed='true'] .icon {
+  fill: currentColor;
+}
+.post-card:has(.card-pin[aria-pressed='true']):not(.selected) {
+  border-color: #debca6;
+}
 
 /* 投稿者と選択欄 */
 .card-header {

@@ -3,13 +3,16 @@ import { uiText } from '../lib/i18n';
 import { renderMarkdown, type MarkdownOptions, type MarkdownTable } from '../lib/markdown';
 import { serializeMarkdownTable } from '../lib/markdown-table';
 import { gridEditor, type Cell } from './markdown-grid';
+import { expandMarkdown } from './markdown-workspace';
+import { markdownHistory } from './markdown-history';
+import { markdownTools } from './markdown-tools';
 import { markdownLinks } from '../lib/markdown-links';
 import { hasDeferredImages } from '../lib/attachment-summary';
 import { imageSrc } from '../lib/attachments';
-import { loadAttachments } from '../lib/client';
-import { library } from './library-state';
-import { button, el } from './elements';
-import { dialog } from './dialogs';
+import { loadAttachments, MemoConflictError, updateMemo } from '../lib/client';
+import { isDemo, library, type LibraryView } from './library-state';
+import { button, el, iconButton } from './elements';
+import { action, dialog } from './dialogs';
 
 // 一覧が入れ替わったら古いメモと索引を解放できるようにする。
 const indexes = new WeakMap<Favorite[], ReturnType<typeof markdownLinks<Favorite>>>();
@@ -67,21 +70,42 @@ function deferred(body: HTMLElement, post: Favorite) {
   observer.observe(body);
 }
 
-// リンクをたどっても一覧の検索や編集中の下書きを捨てない。
-function readLinked(first: Favorite) {
-  const modal = dialog(uiText('メモ', 'My note'));
+// 通常の dialog() は前の画面を閉じる。編集中のプレビューから読むときはその上に重ねる。
+function linkedReader() {
+  const title = uiText('メモ', 'My note');
+  if (!document.querySelector('dialog[open]')) return dialog(title);
+  const box = el('dialog', 'dialog markdown-reader');
+  box.setAttribute('aria-label', title);
+  const close = () => box.close();
+  const head = el('div', 'dialog-heading');
+  head.append(el('h2', '', title), iconButton(uiText('閉じる', 'Close'), 'close', close));
+  const body = el('div', 'dialog-body');
+  const footer = el('div', 'dialog-footer');
+  box.append(head, body, footer);
+  document.body.append(box);
+  box.addEventListener('close', () => box.remove(), { once: true });
+  box.showModal();
+  return { box, body, footer, close };
+}
+
+function readLinked(first: Favorite, view?: LibraryView) {
+  const modal = linkedReader();
   const history: Favorite[] = [];
   const back = button(uiText('戻る', 'Back'), 'button secondary', () => show(history.pop()!));
   modal.footer.append(back, button(uiText('閉じる', 'Close'), 'button primary', modal.close));
   function show(post: Favorite) {
     releaseMarkdown(modal.body);
     back.disabled = !history.length;
+    post = library.posts.find((item) => item.id === post.id) ?? post;
     const title = el('h3', '', post.kind === 'bookmark' ? post.title : '');
     title.tabIndex = -1;
-    const content = markdownView(post.memo ?? '', post, undefined, (next) => {
+    const open = (next: Favorite) => {
       history.push(post);
       show(next);
-    });
+    };
+    const content = view
+      ? savedMarkdown(post, view, open)
+      : markdownView(post.memo ?? '', post, undefined, open);
     modal.body.replaceChildren(title, content);
     modal.body.scrollTop = 0;
     title.focus();
@@ -113,21 +137,67 @@ export function markdownView(
   return body;
 }
 
-export function markdownEditor(input: HTMLTextAreaElement, post?: Favorite) {
+// 保存済みのカードではチェック記号だけを差し替える。エディタのプレビューは通常の下書きに留める。
+export function savedMarkdown(
+  post: Favorite,
+  view: LibraryView,
+  open = (next: Favorite) => readLinked(next, view),
+) {
+  let saved = post.memo ?? '';
+  let pending = saved;
+  let writing = false;
+  const body = markdownView(saved, post, check, open);
+
+  function check(index: number, checked: boolean) {
+    pending = pending.slice(0, index) + (checked ? 'x' : ' ') + pending.slice(index + 1);
+    if (writing) return;
+    writing = true;
+    void action(async () => {
+      try {
+        // 連続操作中も直前に保存した本文を比較元にして、別タブの変更を上書きしない。
+        while (saved !== pending) {
+          const next = pending;
+          if (isDemo) {
+            const current = library.posts.find((item) => item.id === post.id);
+            if (current?.memo !== saved) throw new MemoConflictError(current?.memo ?? '');
+            library.posts = library.posts.map((item) => (item === current ? { ...item, memo: next } : item));
+            library.searched = '';
+          } else await updateMemo(post.id, next, saved);
+          saved = next;
+        }
+      } catch (error) {
+        // 関連カードやリンク先の表示は、一覧が更新されても開いたまま残る。
+        pending = saved;
+        for (const box of body.querySelectorAll<HTMLInputElement>('input[data-task-offset]')) {
+          box.checked = saved[Number(box.dataset.taskOffset)] !== ' ';
+        }
+        throw error;
+      } finally {
+        writing = false;
+        if (isDemo) view.render();
+        else await view.refresh();
+      }
+    });
+  }
+  return body;
+}
+
+export function markdownEditor(input: HTMLTextAreaElement, save: HTMLButtonElement, post?: Favorite) {
   const root = el('div', 'markdown-controls');
   const bar = el('div', 'markdown-bar');
   const preview = el('div', 'markdown-preview');
+  preview.dataset.empty = uiText(
+    '本文を入力すると、ここに表示されます。',
+    'Start typing to see your preview.',
+  );
   const message = el('div', 'markdown-feedback');
   message.setAttribute('role', 'status');
-  const history: string[] = [];
-  let editing: HTMLInputElement | undefined;
   let writing = false;
   let source = input.value;
-  const undo = button(uiText('元に戻す', 'Undo edit'), 'markdown-action', () => {
-    if (!history.length || input.readOnly || input.disabled) return;
-    const previous = history.pop()!;
-    editing = undefined;
-    write(previous);
+  const toolbar = el('div', 'markdown-tool-row');
+  toolbar.append(markdownTools(input, addTable));
+  const history = markdownHistory(input, preview, toolbar, (text) => {
+    write(text);
     paint();
   });
   function tooLarge() {
@@ -145,7 +215,6 @@ export function markdownEditor(input: HTMLTextAreaElement, post?: Favorite) {
     } finally {
       writing = false;
     }
-    undo.hidden = history.length === 0;
     message.textContent = '';
   }
   // セルに入力中はフォーカスと日本語変換を保つため、本文だけを書き換える。
@@ -155,12 +224,9 @@ export function markdownEditor(input: HTMLTextAreaElement, post?: Favorite) {
       tooLarge();
       return false;
     }
-    if (!field || field !== editing) {
-      history.push(source);
-      if (history.length > 20) history.shift();
-    }
-    editing = field;
+    history.capture();
     input.setRangeText(text, start, end, 'preserve');
+    history.record(source, field);
     write(input.value);
     return true;
   }
@@ -223,21 +289,21 @@ export function markdownEditor(input: HTMLTextAreaElement, post?: Favorite) {
     });
     if (replace(end, end, gap + table)) paint({ start: end + gap.length, row: 0, column: 0 });
   }
-  input.addEventListener('input', () => {
+  input.addEventListener('input', (event) => {
     if (writing) return;
-    editing = undefined;
-    history.length = 0;
-    undo.hidden = true;
+    history.record(source, event instanceof InputEvent ? event.inputType : undefined);
     message.textContent = '';
     paint();
   });
-  undo.hidden = true;
-  bar.append(
-    el('span', 'markdown-caption', uiText('プレビュー', 'Preview')),
-    undo,
-    button(uiText('表を追加', 'Add table'), 'markdown-action markdown-add-table', addTable, 'grid'),
+  const expand = button(
+    uiText('広く編集', 'Expand editor'),
+    'markdown-action markdown-expand',
+    () => expandMarkdown(input, root, toolbar, save),
+    'external',
   );
-  root.append(bar, message, preview);
+  expand.setAttribute('aria-haspopup', 'dialog');
+  bar.append(el('span', 'markdown-caption', uiText('プレビュー', 'Preview')), expand);
+  root.append(toolbar, bar, message, preview);
   paint();
   return { root, edit: () => input.focus() };
 }

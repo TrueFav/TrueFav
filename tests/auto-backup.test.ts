@@ -5,15 +5,21 @@ import {
   backupState,
   clearRecoveryHistory,
   enableBackups,
+  encryptRecovery,
+  lockRecovery,
   mirrorBackup,
+  recoveryArchive,
   recoveryFile,
+  recoveryLocked,
   runAutoBackup,
   setBackupFolder,
   setBackupShortcuts,
+  unlockRecovery,
   type BackupFolder,
 } from '../src/lib/auto-backup';
 import { listPosts, saveBookmark, setMeta, updateMemo, updateTrash } from '../src/lib/repository';
 import { readBackupSnapshot, restoreBackup } from '../src/lib/backup';
+import { decryptBackup, isEncryptedBackup } from '../src/lib/encrypted-backup';
 import { attached } from './image-fixture';
 import { createShortcutStore, libraryShortcutsKey } from '../src/lib/library-shortcuts';
 
@@ -328,4 +334,142 @@ test('端末内への保存後に中断しても、次回の確認でフォル�
   assert.equal(retry.mirrors.length, 1);
   assert.equal(await files.get(retry.mirrors[0].name)?.text(), await archive.text());
   await clearRecoveryHistory();
+});
+
+async function resetRecoveryFixture() {
+  lockRecovery();
+  await new Promise<void>((resolve, reject) => {
+    const reset = indexedDB.deleteDatabase('truefav-recovery');
+    reset.onsuccess = () => resolve();
+    reset.onerror = () => reject(reset.error);
+  });
+}
+
+test('自動作成をオンにする前に専用パスワードを設定でき、再起動後は入力するまで休止する', async (t) => {
+  await clearRecoveryHistory();
+  t.after(resetRecoveryFixture);
+  await assert.rejects(encryptRecovery('  12345678901  '));
+  await assert.rejects(unlockRecovery('wrong password'));
+  assert.equal((await backupState()).protection, undefined);
+  const password = 'separate backup password';
+  await encryptRecovery(password);
+  const ready = await backupState();
+  assert.ok(ready.protection);
+  assert.equal(ready.enabled, false);
+  assert.deepEqual(Object.keys(ready.protection).sort(), ['id', 'proof', 'salt']);
+  assert.equal(JSON.stringify(ready).includes(password), false);
+  await enableBackups(true);
+  await saveBookmark({ url: 'https://auto.example/first', title: '初回から暗号化', text: '' });
+  lockRecovery();
+  const before = await backupState();
+  assert.ok(recoveryLocked(before));
+  assert.deepEqual(await runAutoBackup(false), before);
+  await assert.rejects(unlockRecovery('wrong password'));
+  assert.deepEqual(await backupState(), before);
+  await unlockRecovery(password);
+  const state = await runAutoBackup(false);
+  const archive = await recoveryArchive(state.history[0]);
+  await assert.rejects(decryptBackup(archive, 'wrong password'));
+  assert.ok((await (await decryptBackup(archive, password)).text()).includes('初回から暗号化'));
+  lockRecovery();
+  const stopped = await enableBackups(false);
+  assert.equal(stopped.enabled, false);
+  assert.deepEqual(stopped.protection, ready.protection);
+  assert.deepEqual(stopped.history, state.history);
+  await assert.rejects(enableBackups(true));
+  await unlockRecovery(password);
+  await enableBackups(true);
+  assert.ok((await runAutoBackup(true)).history[0].encrypted);
+});
+
+test('自動バックアップの暗号化で履歴全世代と今後のフォルダー保存を保護し、既存の外部JSONLは保持する', async (t) => {
+  await clearRecoveryHistory();
+  t.after(resetRecoveryFixture);
+  const { folder, files } = folderFixture();
+  const clone = globalThis.structuredClone;
+  t.mock.method(globalThis, 'structuredClone', (value: any) =>
+    value?.folder === folder ? { ...clone({ ...value, folder: undefined }), folder } : clone(value),
+  );
+  const password = 'backup fixture 074276';
+  const marker = 'HarborFootpath927530';
+  const card = await saveBookmark({ url: 'https://auto.example/locked', title: '保存先の保護', text: '' });
+  await enableBackups(true);
+  await setBackupFolder(folder);
+  for (const n of [1, 2, 3]) {
+    await updateMemo(card.id, marker + n);
+    await runAutoBackup(true, now + n * day);
+  }
+  const old = await backupState();
+  const originals = new Map(files);
+  assert.equal(originals.size, 3);
+  for (const name of originals.keys()) assert.ok(name.endsWith('.jsonl'));
+  // 途中で容量不足になっても旧世代は3件とも復元できる。
+  const put = IDBObjectStore.prototype.put;
+  let copies = 0;
+  t.mock.method(
+    IDBObjectStore.prototype,
+    'put',
+    function (this: IDBObjectStore, ...args: Parameters<typeof put>) {
+      if (this.name === 'backups' && args[0] instanceof Blob && ++copies === 2)
+        throw new DOMException('容量不足', 'QuotaExceededError');
+      return put.apply(this, args);
+    },
+  );
+  await assert.rejects(encryptRecovery(password), { name: 'QuotaExceededError' });
+  assert.deepEqual((await backupState()).history, old.history);
+  assert.equal((await backupState()).protection, undefined);
+  for (const point of old.history) assert.ok((await (await recoveryFile(point)).text()).includes(marker));
+
+  await encryptRecovery(password);
+  const protectedState = await backupState();
+  assert.ok(protectedState.protection);
+  assert.equal(protectedState.history.length, 3);
+  assert.equal(protectedState.mirrors.length, 0);
+  assert.equal(JSON.stringify(protectedState).includes(password), false);
+  for (const point of protectedState.history) {
+    const file = await recoveryArchive(point);
+    assert.ok(await isEncryptedBackup(file));
+    assert.ok(!(await file.text()).includes(marker));
+    assert.ok((await (await recoveryFile(point)).text()).includes(marker));
+  }
+  lockRecovery();
+  assert.ok(recoveryLocked(await backupState()));
+  await assert.rejects(runAutoBackup(true));
+  await assert.rejects(recoveryFile(protectedState.history[0]));
+  await assert.rejects(unlockRecovery('incorrect password'));
+  await assert.rejects(encryptRecovery('replacement password'));
+  assert.deepEqual((await backupState()).history, protectedState.history);
+  await unlockRecovery(password);
+  assert.ok(!recoveryLocked(await backupState()));
+
+  const first = await runAutoBackup(true, now + 4 * day);
+  assert.equal(first.history.length, 3);
+  assert.equal(first.mirrors.length, 1);
+  const exported = files.get(first.mirrors[0].name)!;
+  assert.ok(exported.name.endsWith('.tfbackup'));
+  assert.ok(!(await exported.text()).includes(marker));
+  assert.ok((await (await decryptBackup(exported, password)).text()).includes(marker + 3));
+  for (const n of [5, 6, 7]) {
+    await updateMemo(card.id, marker + n);
+    const updated = await runAutoBackup(true, now + n * day);
+    assert.equal(updated.problem, undefined);
+    assert.ok(updated.history.every((point) => point.encrypted));
+    for (const slot of updated.mirrors) assert.ok(await isEncryptedBackup(files.get(slot.name)!));
+  }
+  assert.equal(files.size, 6);
+  for (const [name, file] of originals) assert.equal(files.get(name), file);
+  const beforeClear = new Map(files);
+  lockRecovery();
+  await clearRecoveryHistory();
+  const reset = await backupState();
+  assert.equal(reset.protection, undefined);
+  assert.equal(reset.enabled, false);
+  assert.equal(reset.folder, undefined);
+  assert.equal(reset.history.length, 0);
+  assert.deepEqual(files, beforeClear);
+  await assert.rejects(unlockRecovery(password));
+  await enableBackups(true);
+  const latest = await runAutoBackup(true);
+  assert.ok(!latest.history[0].encrypted);
+  assert.ok((await (await recoveryFile(latest.history[0])).text()).includes(marker + 7));
 });

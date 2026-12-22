@@ -6,9 +6,12 @@ import { listPosts, loadAttachments } from '../lib/client';
 import { exportMarkdown } from '../lib/markdown-export';
 import { currentLanguage, uiText } from '../lib/i18n';
 import { writeBackup } from '../lib/backup';
+import { writeEncryptedBackup } from '../lib/encrypted-backup';
+import { backupPassword, openBackupFile } from './backup-password';
 import { writeOfflineHtml } from '../lib/offline-viewer';
 import { extractOfflineBackup } from '../lib/offline-import';
-import { migrateSource } from '../lib/migration';
+import { migrateBookmarks, migrateSource } from '../lib/migration';
+import { readBookmarks, type BookmarkInput } from './bookmark-import';
 import type { MigrationId } from '../integrations/migrations';
 import { migrationPicker } from './migration-picker';
 import { undoMigration } from '../lib/repository';
@@ -41,18 +44,23 @@ async function saveBackup(
   progress: (count: number) => void,
   html: boolean,
   includeShortcuts: boolean,
+  password?: string,
 ) {
   const picker = (
     window as Window & {
       showSaveFilePicker?: (options: { suggestedName: string }) => Promise<FileSystemFileHandle>;
     }
   ).showSaveFilePicker;
-  const receipt = picker ? trackFile(html ? 'html' : 'jsonl') : undefined;
+  const receipt = picker
+    ? trackFile(password !== undefined ? 'tfbackup' : html ? 'html' : 'jsonl')
+    : undefined;
   const options = { includeShortcuts, record: receipt?.record };
   const write = (sink: (part: Blob) => Promise<void>) =>
-    html
-      ? writeOfflineHtml(sink, progress, options)
-      : writeBackup(sink, progress, undefined, undefined, options);
+    password !== undefined
+      ? writeEncryptedBackup(password, sink, progress, undefined, options)
+      : html
+        ? writeOfflineHtml(sink, progress, options)
+        : writeBackup(sink, progress, undefined, undefined, options);
 
   // 保存先を直接選べる環境では、MCP共有先との重複を確認してから少しずつ書き込む。
   if (picker) {
@@ -79,7 +87,7 @@ async function saveBackup(
   return { ...stats, download: true };
 }
 
-type Operation = 'backup' | 'html' | 'export' | 'import' | 'undo';
+type Operation = 'backup' | 'encrypted' | 'html' | 'export' | 'import' | 'undo';
 type Report = (operation: Operation, message: string, state: 'busy' | 'done' | 'error') => void;
 
 // タブを切り替えると設定欄が作り直される。作業中だけ、最新の欄に進捗を引き継ぐ。
@@ -132,11 +140,18 @@ export function backupControls(panel: HTMLElement, { refresh }: LibraryView, tra
   }
   const file = el('input');
   const inspection = inspectBackupControl();
-  const migration = migrationPicker((kind, files) => {
-    void run('import', uiText('ファイルを確認しています…', 'Checking file…'), (progress) =>
-      importSelection(kind, files, progress),
-    );
-  });
+  const migration = migrationPicker(
+    (kind, files) => {
+      void run('import', uiText('ファイルを確認しています…', 'Checking file…'), (progress) =>
+        importSelection(kind, files, progress),
+      );
+    },
+    (source) => {
+      void run('import', uiText('リンクを確認しています…', 'Checking links…'), (progress) =>
+        importSelection('bookmarks', source, progress),
+      );
+    },
+  );
   const { picker, choose, chooseFolder } = migration;
   migration.setDisabled(isDemo);
   const undo = el('div', 'migration-undo');
@@ -209,13 +224,20 @@ export function backupControls(panel: HTMLElement, { refresh }: LibraryView, tra
     other.textContent = '';
     target.textContent = message;
     target.dataset.state = state;
-    file.disabled = backup.disabled = offline.disabled = extras.input.disabled = busy || isDemo;
+    file.disabled =
+      backup.disabled =
+      encrypted.disabled =
+      offline.disabled =
+      extras.input.disabled =
+        busy || isDemo;
     migration.setDisabled(busy || isDemo);
     for (const control of inspection.querySelectorAll<HTMLInputElement | HTMLButtonElement>('button,input'))
       control.disabled = busy || inspection.getAttribute('aria-busy') === 'true';
     showUndo(busy);
     for (const btn of exports.querySelectorAll('button')) btn.disabled = busy;
-    const control = { import: file, undo: undoButton, backup, html: offline, export: exports }[operation];
+    const control = { import: file, undo: undoButton, backup, encrypted, html: offline, export: exports }[
+      operation
+    ];
     if (busy) control.setAttribute('aria-busy', 'true');
     else control.removeAttribute('aria-busy');
 
@@ -233,9 +255,17 @@ export function backupControls(panel: HTMLElement, { refresh }: LibraryView, tra
       return;
     }
 
-    const focused = [file, choose, chooseFolder, backup, offline, ...exports.querySelectorAll('button')].find(
-      (node) => node === document.activeElement,
-    );
+    const focused = [
+      file,
+      choose,
+      chooseFolder,
+      migration.bookmarks.direct,
+      migration.bookmarks.preview,
+      backup,
+      encrypted,
+      offline,
+      ...exports.querySelectorAll('button'),
+    ].find((node) => node === document.activeElement);
     const job = { operation, report, message: initial };
     active = job;
     if (operation === 'import') recentMigration = [];
@@ -266,10 +296,13 @@ export function backupControls(panel: HTMLElement, { refresh }: LibraryView, tra
     }
   }
 
-  function exportLibrary(format: 'backup' | 'html') {
+  function exportLibrary(format: 'backup' | 'html' | 'encrypted') {
     void run(format, uiText('バックアップを準備しています…', 'Preparing backup…'), async (progress) => {
       const html = format === 'html';
-      const name = 'truefav-' + date() + (html ? '.html' : '.jsonl');
+      const password = format === 'encrypted' ? await backupPassword(true) : undefined;
+      if (format === 'encrypted' && password === undefined)
+        return uiText('キャンセルしました。', 'Canceled.');
+      const name = 'truefav-' + date() + (html ? '.html' : format === 'encrypted' ? '.tfbackup' : '.jsonl');
       const stats = await saveBackup(
         name,
         (n) => {
@@ -277,6 +310,7 @@ export function backupControls(panel: HTMLElement, { refresh }: LibraryView, tra
         },
         html,
         extras.input.checked,
+        password,
       );
       if (!stats) return uiText('キャンセルしました。', 'Canceled.');
       if ('download' in stats)
@@ -300,19 +334,28 @@ export function backupControls(panel: HTMLElement, { refresh }: LibraryView, tra
     });
   }
 
+  const encrypted = button(
+    uiText('暗号化してバックアップ', 'Create encrypted backup'),
+    'button primary',
+    () => exportLibrary('encrypted'),
+    'lock',
+  );
+  encrypted.id = 'export-encrypted-backup';
   const backup = button(
     uiText('本文を含めてバックアップ', 'Back up with article text'),
-    'button primary',
+    'button secondary',
     () => exportLibrary('backup'),
     'download',
   );
+  backup.id = 'export-jsonl-backup';
   const offline = button(
     uiText('オフライン閲覧用HTMLを保存', 'Save offline HTML'),
     'button secondary',
     () => exportLibrary('html'),
     'download',
   );
-  backup.disabled = offline.disabled = extras.input.disabled = isDemo;
+  backup.disabled = encrypted.disabled = offline.disabled = extras.input.disabled = isDemo;
+  encrypted.setAttribute('aria-describedby', 'backup-security ' + result.id);
   backup.setAttribute('aria-describedby', result.id);
   const offlineHint = el(
     'p',
@@ -325,7 +368,16 @@ export function backupControls(panel: HTMLElement, { refresh }: LibraryView, tra
   offlineHint.id = 'offline-viewer-hint';
   offline.setAttribute('aria-describedby', offlineHint.id + ' ' + result.id);
   const backupActions = el('div', 'backup-actions');
-  backupActions.append(backup, offline);
+  backupActions.append(encrypted, backup, offline);
+  const security = el(
+    'p',
+    'panel-description',
+    uiText(
+      '記事本文、添付画像、メモ、タグを保存します。パスワードで保護できるのは暗号化バックアップ（.tfbackup）です。通常のJSONL、閲覧用HTML、その他の書き出しは暗号化されないため、保管場所にご注意ください。',
+      'Save article text, attachments, notes and tags. Choose an encrypted backup (.tfbackup) for password protection. Standard JSONL, offline HTML and other exports are unencrypted. Store them privately.',
+    ),
+  );
+  security.id = 'backup-security';
 
   // 添付画像はJSON内で文字列になる。元の画像ファイルとは容量が異なるので、文字列の長さで見積もる。
   let imageBytes = 0,
@@ -357,14 +409,7 @@ export function backupControls(panel: HTMLElement, { refresh }: LibraryView, tra
           ),
         ]
       : []),
-    el(
-      'p',
-      'panel-description',
-      uiText(
-        '記事の検索用本文、添付画像、メモ、タグを含むJSONLファイルを作ります。暗号化されないため、保管場所にご注意ください。',
-        'Create a JSONL file with searchable articles, attached images, notes and tags. Keep it safe as it is unencrypted.',
-      ),
-    ),
+    security,
     extras.label,
     backupActions,
     offlineHint,
@@ -483,8 +528,8 @@ export function backupControls(panel: HTMLElement, { refresh }: LibraryView, tra
       'p',
       'panel-description',
       uiText(
-        'TrueFavの閲覧用HTMLはそのまま復元できます。JSONLと同様、未取得の記事本文を補い、既存のカードは上書きしません。削除したカードや本文は復活しません。',
-        'Restore directly from TrueFav offline HTML or JSONL. Missing articles can be restored without overwriting existing cards or bringing back deleted cards or text.',
+        '暗号化バックアップ（.tfbackup）を選ぶとパスワード入力欄が開きます。JSONLや閲覧用HTMLも復元できます。未取得の記事本文を補い、既存のカードを上書きしたり削除済みのカードや本文を復活させたりしません。',
+        'Choose a .tfbackup file to enter its password. You can also restore JSONL or offline HTML. Missing articles are restored without overwriting cards or bringing back deleted cards or text.',
       ),
     ),
     el(
@@ -508,7 +553,7 @@ export function backupControls(panel: HTMLElement, { refresh }: LibraryView, tra
   const sharing = el('p', 'field-hint', importSharingNotice());
   sharing.id = 'transfer-sharing-notice';
   const accepted = formatList(
-    [...new Set(['JSONL', 'HTML', 'ENEX', ...labels, 'CSV'])],
+    [...new Set(['.tfbackup', 'JSONL', 'HTML', 'ENEX', ...labels, 'CSV'])],
     uiText('・', ' or '),
   );
   const upload = el('label', 'upload-area');
@@ -522,6 +567,7 @@ export function backupControls(panel: HTMLElement, { refresh }: LibraryView, tra
   const extensions = transfer.formats.map((format) => '.' + format.extension);
   const mimeTypes = transfer.formats.map((format) => format.mimeType.split(';')[0]);
   file.accept = [
+    '.tfbackup',
     '.jsonl',
     '.html',
     '.htm',
@@ -533,11 +579,11 @@ export function backupControls(panel: HTMLElement, { refresh }: LibraryView, tra
 
   file.setAttribute('aria-describedby', sharing.id + ' ' + status.id);
 
-  async function importSelection(kind: MigrationId, files: readonly File[], progress: Progress) {
+  async function importSelection(kind: MigrationId, source: File[] | BookmarkInput, progress: Progress) {
     const report = (phase: 'check' | 'restore', n: number, total: number) => {
       progress(
         phase === 'check'
-          ? uiText('ファイルを確認中… {0}件を確認しました。', 'Checking file… {0} checked.', count(n))
+          ? uiText('確認中… {0}件を確認しました。', 'Checking… {0} checked.', count(n))
           : uiText(
               '取り込み中… {1}件中{0}件を処理しました。',
               'Importing… {0} of {1} processed.',
@@ -550,8 +596,16 @@ export function backupControls(panel: HTMLElement, { refresh }: LibraryView, tra
     const remember = (cards: Bookmark[]) => {
       recentMigration = cards;
     };
-    const result = await migrateSource(kind, files, previewMigration, report, remember, chooseNotionColumns);
+    const result = Array.isArray(source)
+      ? await migrateSource(kind, source, previewMigration, report, remember, chooseNotionColumns)
+      : await migrateBookmarks(
+          await readBookmarks(source),
+          (info) => previewMigration(info, source.type),
+          report,
+          remember,
+        );
     if (!result) return uiText('カードは追加されませんでした。', 'No cards were added.');
+    if (!Array.isArray(source) && source.type === 'urls') migration.bookmarks.urls.value = '';
     await refresh();
     return result.unselected
       ? uiText(
@@ -574,6 +628,14 @@ export function backupControls(panel: HTMLElement, { refresh }: LibraryView, tra
     if (!picked) return;
     void run('import', uiText('ファイルを確認しています…', 'Checking file…'), async (progress) => {
       const name = picked.name.toLowerCase();
+      const opened = await openBackupFile(picked);
+      if (!opened) return uiText('取り込みをキャンセルしました。', 'Import canceled.');
+      if (opened !== picked) {
+        const restored = await restoreLibrary(opened, confirmBackupRestore, progress);
+        if (!restored) return uiText('取り込みをキャンセルしました。', 'Import canceled.');
+        await refresh();
+        return restored;
+      }
       // 拡張子だけで移行データと判断せず、先頭行が一致したときだけ選択画面へ進む。
       if (name.endsWith('.csv')) {
         const header = await picked.slice(0, 8192).text();

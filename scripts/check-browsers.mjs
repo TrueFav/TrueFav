@@ -34,7 +34,7 @@ function checkPermissions(manifest, target) {
   );
   assert.deepEqual(
     manifest[unused],
-    target === 'chrome' ? ['favicon', 'tabs'] : undefined,
+    target === 'chrome' ? ['favicon', 'tabs', 'bookmarks'] : undefined,
     target + ' ' + unused,
   );
   assert.equal(manifest.host_permissions, undefined);

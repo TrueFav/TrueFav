@@ -195,7 +195,7 @@ export async function offerSocialStart(reason?: string) {
 
 // 既定ドメインだけを対象にし、追加サーバーは従来どおり「SNS連携」で検証する。
 // 権限ダイアログは利用者のクリックから直接、選択した分を一度に開く。
-export async function enableInitialSites(selected: SocialNetwork[]) {
+export async function enableInitialSites(selected: SocialNetwork[], siteIcons = false) {
   const sites = [...new Set(selected)].map((network) => {
     const origin = socialOrigins[network];
     if (!Object.hasOwn(socialOrigins, network) || !hasCaptureAdapter(network) || isManualOnlyUrl(origin))
@@ -204,11 +204,22 @@ export async function enableInitialSites(selected: SocialNetwork[]) {
       );
     return { origin, network };
   });
-  if (!sites.length) return;
+  if (!sites.length && !siteIcons) return;
   const api = webext();
   const origins = sites.map(({ origin }) => pattern(origin));
-  if (!(await api.permissions.request({ origins })))
-    throw new UserError(uiText('このサイトへのアクセスが許可されませんでした。', 'Site access denied.'));
+  const access: chrome.permissions.Permissions = {};
+  if (origins.length) access.origins = origins;
+  if (siteIcons) access.permissions = ['favicon'];
+  if (!(await api.permissions.request(access)))
+    throw new UserError(
+      siteIcons
+        ? uiText(
+            '許可されませんでした。不要な項目のチェックを外すか、もう一度お試しください。',
+            'Permission was denied. Uncheck any options you don’t need or try again.',
+          )
+        : uiText('このサイトへのアクセスが許可されませんでした。', 'Site access denied.'),
+    );
+  if (!sites.length) return;
 
   await withSiteLock(async () => {
     const registered = await listSocialSites();

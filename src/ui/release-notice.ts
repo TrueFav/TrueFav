@@ -8,7 +8,7 @@ import { button, el, icon, iconButton } from './elements';
 import { isDemo, library, web } from './library-state';
 import './styles/release-notice.css';
 
-type Open = (tab: 'advanced' | 'data' | 'storage' | 'social') => void;
+type Open = (tab: 'general' | 'advanced' | 'data' | 'storage' | 'social') => void;
 const heading = (version: string) => uiText('{0}の更新内容', 'What’s new in {0}', version);
 function supportsSidebar() {
   return !web && !isDemo && hasPagePanel(webext());
@@ -666,6 +666,71 @@ function earlierDetails(open: Open) {
   return body;
 }
 
+function profileDetails(open: Open) {
+  const body = el('div', 'release-details');
+  const actions = el('div', 'release-actions');
+  actions.append(
+    button(
+      uiText('基本設定', 'General'),
+      'button secondary small release-general',
+      () => open('general'),
+      'settings',
+    ),
+  );
+  body.append(
+    el(
+      'p',
+      '',
+      uiText(
+        '仕事の資料と趣味のメモを分けて保存・検索できます。一覧右上の「プロファイル」から作成してください。これまでのカードはメインに残ります。',
+        'Keep work resources and personal notes in separate libraries. Select Profiles at the top right to get started. Your existing cards stay in the main library.',
+      ),
+    ),
+    el(
+      'p',
+      '',
+      uiText(
+        'この端末だけに保存するか、Google DriveやDropboxで同期するかを選べます。同じアカウントで複数のプロファイルを使い、端末ごとに同期するものを選べます。',
+        'Keep a profile on this device or sync it with Google Drive or Dropbox. You can use one account for several profiles and choose which ones to sync on each device.',
+      ),
+    ),
+    el(
+      'p',
+      '',
+      uiText(
+        '追加プロファイルの「ロックと暗号化」は作成時に選びます。パスワードは日本語の単語を組み合わせて12文字以上にできます。入力した文字も表示して確認できます。',
+        'Choose Lock and encrypt when creating a profile. You can combine unrelated words into a password of at least 12 characters and show what you typed to check it.',
+      ),
+    ),
+    el(
+      'p',
+      '',
+      uiText(
+        '対応環境では「端末認証を設定」で、次回から顔・指紋・PINなどでも開けます。他の端末ではパスワードが必要です。忘れたパスワードは復旧できません。',
+        'On supported devices, select Set up device unlock to open a profile with your face, fingerprint or PIN. Keep your password for other devices. TrueFav cannot recover it.',
+      ),
+    ),
+    el(
+      'p',
+      '',
+      uiText(
+        '手動で書き出すファイルにパスワードを設定するには「暗号化してバックアップ」を選びます。通常のJSONLや閲覧用HTMLは暗号化されません。',
+        'Select Create encrypted backup to protect a manual backup with a password. Standard JSONL and offline HTML files remain unencrypted.',
+      ),
+    ),
+    el(
+      'p',
+      '',
+      uiText(
+        '「自動バックアップを暗号化」では、履歴と今後の自動バックアップを専用のパスワードで保護できます。開き直したらパスワードを入力して再開します。',
+        'Choose Encrypt automatic backups to protect your backup history and future automatic backups with a separate password. Enter it again when you reopen TrueFav to resume backups.',
+      ),
+    ),
+    actions,
+  );
+  return body;
+}
+
 function releaseContents(open: Open) {
   const history = el('article', 'release-history');
   const search = el('details', 'release-web-search');
@@ -678,8 +743,8 @@ function releaseContents(open: Open) {
       'p',
       '',
       uiText(
-        'すべてのメモをMarkdownで表示します。原文はそのままです。入力欄の下のプレビューで、チェックリストに印を付けたり、「表を追加」からセルを編集したり、Excelのデータを貼り付けたりできます。',
-        'All notes now use Markdown. The original text stays intact. In the preview below your text, check off tasks or select “Add table” to edit cells and paste data from Excel.',
+        'すべてのメモをMarkdownで表示します。原文はそのままです。プレビューでチェックリストに印を付けたり、ツールバーの「表を追加」からセルを編集したり、Excelのデータを貼り付けたりできます。',
+        'All notes now use Markdown. The original text stays intact. Check off tasks in the preview. Select “Add table” in the toolbar to edit cells and paste data from Excel.',
       ),
     ),
     el(
@@ -692,6 +757,8 @@ function releaseContents(open: Open) {
     ),
     actions,
   );
+  const markdown = el('details', 'release-markdown');
+  markdown.append(el('summary', '', heading('0.20.6')), notes);
   const migration = el('details', 'release-migration');
   migration.append(el('summary', '', heading('0.20.4')), progressDetails(open));
   const prior = el('details', 'release-progress');
@@ -700,8 +767,9 @@ function releaseContents(open: Open) {
   sync.append(el('summary', '', heading('0.20.2')), syncDetails(open));
   history.append(
     el('h2', '', heading(noticeVersion)),
-    notes,
+    profileDetails(open),
     previousLabel(),
+    markdown,
     search,
     migration,
     prior,

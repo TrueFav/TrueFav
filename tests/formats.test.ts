@@ -99,11 +99,11 @@ test('登録を変えると書き出し・取り込みの案内が切り替わ�
   const standard = render([jsonFormat, csvFormat]);
   assert.equal(
     standard.querySelector<HTMLInputElement>('.upload-area input')?.accept,
-    '.jsonl,.html,.htm,.enex,.json,.csv,text/html,application/json,text/csv',
+    '.tfbackup,.jsonl,.html,.htm,.enex,.json,.csv,text/html,application/json,text/csv',
   );
   assert.equal(
     standard.querySelector('.upload-area input')?.getAttribute('aria-label'),
-    '取り込むJSONL・HTML・ENEX・JSON・CSVファイル',
+    '取り込む.tfbackup・JSONL・HTML・ENEX・JSON・CSVファイル',
   );
   assert.match(standard.textContent!, /JSON・CSVは添付画像を含み/);
   assert.match(standard.textContent!, /暗号化されない/);
@@ -114,12 +114,13 @@ test('登録を変えると書き出し・取り込みの案内が切り替わ�
     const empty = render([]);
     assert.equal(
       empty.querySelector<HTMLInputElement>('.upload-area input')?.accept,
-      '.jsonl,.html,.htm,.enex,.csv,text/html,text/csv',
+      '.tfbackup,.jsonl,.html,.htm,.enex,.csv,text/html,text/csv',
     );
     assert.match(empty.querySelector('.upload-area span')?.textContent ?? '', /JSONL.*HTML.*ENEX/);
     assert.equal(empty.querySelector('.export-actions'), null);
-    // JSONLとその閲覧用HTMLは追加のデータ交換形式を外しても使える。
-    assert.equal(empty.querySelectorAll('.backup-actions button').length, 2);
+    // 暗号化バックアップ、JSONLとその閲覧用HTMLは追加のデータ交換形式を外しても使える。
+    assert.equal(empty.querySelectorAll('.backup-actions button').length, 3);
+    assert.ok(empty.querySelector('.backup-actions .primary#export-encrypted-backup'));
     // 交換形式の登録を外しても移行元の選択とバックアップ検査は使える。
     const source = empty.querySelector<HTMLSelectElement>('#migration-source')!;
     for (const id of ['markdown', 'hatena', 'notion', 'keep'])
@@ -140,8 +141,8 @@ test('登録を変えると書き出し・取り込みの案内が切り替わ�
       assert.equal(
         file.accept,
         format === csvFormat
-          ? '.jsonl,.html,.htm,.enex,.csv,text/html,text/csv'
-          : '.jsonl,.html,.htm,.enex,.' +
+          ? '.tfbackup,.jsonl,.html,.htm,.enex,.csv,text/html,text/csv'
+          : '.tfbackup,.jsonl,.html,.htm,.enex,.' +
               format.extension +
               ',.csv,text/html,' +
               format.mimeType.split(';')[0] +

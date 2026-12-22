@@ -18,6 +18,7 @@ const sections = [
   'cloud-mcp',
   'mcp',
   'sync',
+  'profiles',
   'migration',
   'backup',
 ];

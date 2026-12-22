@@ -689,7 +689,14 @@ async function checkMigrationLinks(browser, locale, width) {
     assert.deepEqual(await tasks.allTextContents(), ['お茶', '水']);
     assert.equal(await tasks.nth(0).locator('input').isChecked(), true);
     assert.equal(await tasks.nth(1).locator('input').isChecked(), false);
-    assert.equal(await tasks.locator('input:disabled').count(), 2);
+    // 移行したチェックリストも、通常のメモと同様に一覧から変更できる。
+    assert.equal(await tasks.locator('input:enabled').count(), 2);
+    const original = await tasks.nth(1).locator('input').elementHandle();
+    await original.check();
+    // チェックマークはクリック直後に変わる。保存完了で一覧が描き直されてから再読み込みする。
+    await original.waitForElementState('hidden');
+    await page.reload();
+    await tasks.locator('input:checked').nth(1).waitFor();
     assert.equal(await card.locator('.tag-pill').textContent(), '旅行');
     assert.equal(await select.count(), 0);
     await page.goto(entry + '#migrate=__proto__');

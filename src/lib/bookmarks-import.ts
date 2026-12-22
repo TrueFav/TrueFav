@@ -1,13 +1,13 @@
+import type { ImportedLink as ImportedBookmark } from '../integrations/migrations/source';
 import { safeUrl } from './validation';
 
-interface ImportedBookmark {
-  url: string;
-  title: string;
-  tags: string[];
-  folders: string[];
-  folderId?: number;
-  savedAt?: string;
-  description?: string;
+export function isBookmarkUrl(url: string): boolean {
+  return (
+    /^https?:\/\//i.test(url) &&
+    !/[\u0000-\u001f\u007f]/.test(url) &&
+    !!safeUrl(url) &&
+    new URL(url).hostname.replace(/\.$/, '') !== 'files.truefav.invalid'
+  );
 }
 
 const entities: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
@@ -35,7 +35,7 @@ function readBookmark(attributes: string, folders: string[]): ImportedBookmark |
   // 元の公開範囲を引き継げないため、非公開指定がある項目は同期・AI共有の対象にしない。
   if (fields.has('private') && !/^(?:0|false)$/i.test(fields.get('private')!)) return;
   const url = fields.get('href') ?? '';
-  if (!/^https?:\/\//i.test(url) || /[\u0000-\u001f\u007f]/.test(url) || !safeUrl(url)) return;
+  if (!isBookmarkUrl(url)) return;
   const values = (fields.get('tags') ?? '').split(',', 50_001);
   if (values.length > 50_000) throw new SyntaxError();
   const tags = values.map((tag) => tag.trim()).filter(Boolean);

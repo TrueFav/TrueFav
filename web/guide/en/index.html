@@ -95,6 +95,7 @@
             <li><a href="#cloud-mcp">Cloud AI</a></li>
             <li><a href="#mcp">Local AI</a></li>
             <li><a href="#sync">Sync devices</a></li>
+            <li><a href="#profiles">Profiles and locks</a></li>
             <li><a href="#migration">Import from other apps</a></li>
             <li><a href="#backup">Backups</a></li>
           </ol>
@@ -129,12 +130,33 @@
               YouTube link that starts at a specific time can have its own card. If the card is in the trash,
               restore it first.
             </p>
+            <p>
+              <strong>Show site icons in the web app.</strong> This option is preselected during setup. Icons
+              load only after you choose <strong>Apply selection</strong>. <strong>Not now</strong> leaves it
+              off. You can change it in Advanced on each device.
+            </p>
+            <p>
+              When enabled, your device requests <code>/favicon.ico</code> directly from public HTTPS sites as
+              cards for ordinary web pages come into view. If a site redirects the request, your device also
+              connects to the image host. Each host sees your IP address and the time of the request. All
+              requests, including redirects, omit the saved page’s path, search terms, cookies and referrer.
+              Images you set manually and built-in service logos take priority.
+            </p>
           </section>
           <section id="search">
             <h2>Find it by a detail</h2>
             <p>
               Type <strong>window seat</strong> into search. Try a title, an author’s name or a phrase from a
               note. Select a tag or site to narrow the results. Clear filters to see everything again.
+            </p>
+            <p>
+              Select the pin at the top right of any card to keep it at the top of your library. Select it
+              again to unpin. If you pin several cards, those matching your search and filters appear at the
+              top in the order you pinned them, newest first.
+            </p>
+            <p>
+              Library pins stay on this device, separate from links pinned in the sidebar or on new tabs. They
+              are excluded from sync, backups and AI sharing. Pins in the demo are temporary.
             </p>
             <p>
               On desktop, select “Hide sidebar” above the list to make more room for cards. Select “Show
@@ -146,12 +168,26 @@
               when you edit them.
             </p>
             <p>
-              Type <code>## Trip plans</code> on one line and <code>- [ ] Buy tickets</code> on the next. The
-              preview directly below the text shows the heading and checklist as you type. Checking an item in
-              the preview updates the text too.
+              Select <strong>Expand editor</strong> for a larger writing area and preview. Use the formatting
+              buttons to add headings and lists without memorizing Markdown. Press Enter in a list to start
+              the next item. You can also undo and redo edits.
             </p>
             <p>
-              Select <strong>Add table</strong> in the preview to start with two columns. Type directly into
+              TrueFav automatically keeps a draft on this device that you can restore when you resume editing.
+              Drafts never leave the device or sync. Saving your note deletes the draft.
+            </p>
+            <p>
+              Type <code>## Trip plans</code> on one line and <code>- [ ] Buy tickets</code> on the next. The
+              preview directly below the text shows the heading and checklist as you type.
+            </p>
+            <p>
+              <strong>Check or uncheck an item in the library to save the change immediately.</strong> This
+              works for standalone notes and notes on cards. Changes in the editor preview only appear on the
+              card after you save the note. Changes in the demo are temporary. Checklists in exported HTML are
+              read-only.
+            </p>
+            <p>
+              Select <strong>Add table</strong> in the toolbar to start with two columns. Type directly into
               cells, move between them with Tab or Enter, and add rows or columns as needed. You can paste a
               range of cells from Excel or other tab-separated data. TrueFav treats formulas as text. Select
               <strong>Save</strong> to keep your changes.
@@ -197,8 +233,8 @@
                 </li>
               </ul>
               <p>
-                Each library keeps its own searches and pins. In 0.19.6 or later, selecting the option for
-                JSONL or offline HTML also saves search terms, which can contain personal information.
+                Each library keeps its own searches and pinned tags. In 0.19.6 or later, selecting the option
+                for JSONL or offline HTML also saves search terms, which can contain personal information.
                 Automatic backups have a separate option. You can opt in when copying cards from the web app
                 if both versions support it. Sync and AI sharing exclude searches and pins. Permission to
                 search file data is never saved.
@@ -284,7 +320,7 @@
             </p>
             <h3 id="update-history">Read past updates</h3>
             <p>
-              When a notice such as <strong>“See what’s new in 0.20.3”</strong> appears at the top of your
+              When a notice such as <strong>“See what’s new in 0.21.0”</strong> appears at the top of your
               library, select it to open the update history in TrueFav. Opening the notice or dismissing it
               with × marks it as read and removes it from the library.
             </p>
@@ -350,10 +386,15 @@
               the sidebar only in regular tabs that TrueFav can already access.
             </p>
             <p>
-              <strong>Show site icons</strong> is off by default. If you turn it on and grant permission, the
-              sidebar uses icons from Chrome on your device, or a generic icon when none is available. TrueFav
-              does not fetch icons from external sites, store them or sync them. Turning this option off
-              removes the icon permission.
+              <strong>Show site icons</strong> is preselected on a fresh install. Choose
+              <strong>Apply selection</strong> and grant permission to show icons from Chrome on this device
+              in your library and sidebar. <strong>Not now</strong> leaves it off. Updates keep your existing
+              setting.
+            </p>
+            <p>
+              The extension uses a generic symbol if an icon is missing. It does not fetch icons from external
+              sites, store them or sync them. Turn the option off in Advanced → Sidebar to revoke the
+              permission.
             </p>
             <p>
               Select <strong>Save this page</strong> to save with your usual settings. If you’ve already saved
@@ -393,10 +434,11 @@
                 <strong>Tab</strong> and use Chrome’s usual controls.
               </li>
               <li>
-                A fresh install of TrueFav for Chrome 0.20.6 turns on <strong>Include web search</strong>.
-                Press <strong>Enter</strong> without selecting a suggestion to open a regular URL or send your
-                query to Chrome’s default search engine. To turn this off, go to Advanced → Quick search in
-                the main extension. Updating from an earlier version keeps your settings.
+                A fresh install of TrueFav for Chrome 0.20.6 or later turns on
+                <strong>Include web search</strong>. Press <strong>Enter</strong> without selecting a
+                suggestion to open a regular URL or send your query to Chrome’s default search engine. To turn
+                this off, go to Advanced → Quick search in the main extension. Updating from an earlier
+                version keeps your settings.
               </li>
               <li>
                 To return to a page that’s already open, turn on <strong>Suggest open tabs</strong> under
@@ -437,11 +479,12 @@
               move to the search box. If you start typing right away, Chrome uses the address bar.
             </p>
             <p>
-              A fresh install of the main extension 0.20.6 turns on “Show search suggestions on new tabs”
-              under <a href="#quick-search">Quick search</a>. New Tab passes your input to the main extension
-              on this device as you type and displays the titles and URLs of matching saved links. If “Suggest
-              open tabs” is also on, results include matching tabs and their IDs for switching. You can change
-              suggestions and web search separately. Updating New Tab alone leaves both settings unchanged.
+              A fresh install of the main extension 0.20.6 or later turns on “Show search suggestions on new
+              tabs” under <a href="#quick-search">Quick search</a>. New Tab passes your input to the main
+              extension on this device as you type and displays the titles and URLs of matching saved links.
+              If “Suggest open tabs” is also on, results include matching tabs and their IDs for switching.
+              You can change suggestions and web search separately. Updating New Tab alone leaves both
+              settings unchanged.
             </p>
             <p>
               Links pinned in the sidebar are hidden by default. To show them, open
@@ -596,7 +639,7 @@
             <p>
               Choose from X, pixiv, YouTube, Bluesky, misskey.io, TikTok, Niconico Video, Niconico Seiga and
               mastodon.social. Select <strong>Apply selection</strong> to let Chrome ask for any additional
-              access needed for those sites only. <strong>Not now</strong> keeps the defaults.
+              access needed for your selected sites and features. <strong>Not now</strong> keeps the defaults.
             </p>
             <p>
               To change sites or triggers later, or add a specific Misskey or Mastodon server, go to
@@ -962,13 +1005,79 @@
               even when excluded from AI sharing. Connecting an AI assistant requires separate permission.
             </p>
           </section>
+          <section id="profiles">
+            <h2>Keep work and personal cards separate</h2>
+            <p>
+              In 0.21.0 and later, each additional profile starts with an empty library. Your existing cards
+              stay in Main. Opening TrueFav in a new tab or reloading the page takes you back to Main.
+            </p>
+            <ol class="steps">
+              <li>
+                Select <strong>Profiles</strong> at the top right of your library or go to Settings &amp; data
+                → General → Profiles.
+              </li>
+              <li>
+                Enter a name and choose This device only or a Google Drive or Dropbox account. Several
+                profiles can share your main account. You can also connect a different account.
+              </li>
+              <li>
+                For a private library, select <strong>Lock and encrypt</strong>. Set a password of at least 12
+                characters and choose how long to wait before locking an idle profile. For additional
+                profiles, you choose whether to use a lock at creation and cannot change that choice later.
+                <strong>TrueFav cannot recover a forgotten password.</strong>
+              </li>
+              <li>
+                Select Create profile, then Open. You can edit and search the cards and notes in that library.
+                Before stepping away, save your edits and select Lock at the top right to return to Main.
+              </li>
+            </ol>
+            <p>
+              For profiles and backups, try a passphrase made of several unrelated words. You can show what
+              you typed to check it when nobody else can see your screen.
+            </p>
+            <details>
+              <summary>How can I skip typing my password each time?</summary>
+              <p>
+                In Main, open Profiles and select <strong>Set up device unlock</strong> next to a locked
+                profile. Enter its password, select Enable in this browser and follow the prompts.
+              </p>
+              <p>
+                Next time, select <strong>Use device unlock</strong>. Your device may use your face,
+                fingerprint or PIN. Skip setup if other people can also unlock this device.
+              </p>
+              <p>
+                Your browser and passkey must both support the WebAuthn PRF extension. Keep your password for
+                other devices and browsers. Select Remove device unlock in Main to clear this registration in
+                the current browser. Encrypted backups still require their own passwords.
+              </p>
+            </details>
+            <h3>Choose which libraries to sync on your phone</h3>
+            <p>
+              Open the profile on the first device and wait for sync to finish. On your phone, open Profiles
+              and select <strong>Choose on this device</strong> for the same account. Check the libraries you
+              want and apply your selection. A profile syncs only while open. Locked profiles start syncing
+              after you unlock them. Turning off Sync on this device keeps existing copies on the device and
+              in the cloud.
+            </p>
+            <p>
+              Social captures, right-click saves, Quick Search, the sidebar, TrueFav New Tab, AI sharing and
+              automatic backups use Main only.
+            </p>
+            <aside>
+              <strong>What the lock protects</strong>
+              <p>
+                Locked libraries encrypt cards and notes on your device and in synced copies. Profile names
+                remain visible. Even without a lock, TrueFav encrypts cloud credentials with a browser key.
+                Anyone who can use that browser may still access your connections.
+              </p>
+            </aside>
+          </section>
           <section id="migration">
             <h2>Import from other apps</h2>
             <p>
               In the destination library, open
               <strong>Settings &amp; data → Backups &amp; data → Import from another service</strong>. In
-              <a href="#version">0.20.4 or later</a>, choose an import source first, then use the button below
-              it to open your file.
+              <a href="#version">0.20.4 or later</a>, choose an import source to see your options.
             </p>
             <p>
               In the web app, you can start from the <a href="../../migrate/en/">migration guide</a>. Choose a
@@ -980,18 +1089,29 @@
               by tag, check whether any tags you bring over match your sharing settings.
             </aside>
             <h3>Browser bookmarks and Evernote notes</h3>
+            <p>Choose <strong>Browser bookmarks</strong>. From 0.21.0, you can import without a file.</p>
+            <ul>
+              <li>
+                In the extension, choose <strong>Read bookmarks from Chrome</strong> and grant access. TrueFav
+                reads the list once for the preview and leaves your bookmarks unchanged.
+              </li>
+              <li>
+                In the web app or extension, enter one page URL per line under <strong>Paste URLs</strong>,
+                then select <strong>Review links</strong>. The bookmark manager’s address won’t work here.
+              </li>
+              <li>
+                <strong>From a file.</strong> Open a bookmarks HTML file exported by your browser. For
+                Evernote notes, switch the source to <strong>Evernote</strong> and open an ENEX file.
+              </li>
+            </ul>
             <p>
               <a href="../../videos/en/#episode-3"
-                ><span aria-hidden="true">▶</span> Import selected bookmarks (30 seconds)</a
+                ><span aria-hidden="true">▶</span> Import selected bookmarks from HTML (30 seconds)</a
               >
             </p>
             <ol class="steps">
               <li>
-                Choose <strong>Browser bookmarks</strong> to open an HTML export from your browser, or
-                <strong>Evernote</strong> to open an ENEX file.
-              </li>
-              <li>
-                <strong>For bookmarks, select folders.</strong> You can select Travel and Travel › Kyoto
+                <strong>For Chrome or HTML, select folders.</strong> You can select Travel and Travel › Kyoto
                 separately, as well as bookmarks outside any folder.
                 <strong>For Evernote, select tags.</strong> A note with any of the selected tags qualifies.
                 You can also include untagged notes.
@@ -1000,6 +1120,7 @@
                 Choose whether to add folder names and tags to <strong>My tags</strong>. This choice leaves
                 your selection intact. If you include tags, other tags on the selected notes come over too.
               </li>
+              <li>Check the counts and sample cards in the preview before you import.</li>
             </ol>
             <details>
               <summary>What transfers and how much you can import</summary>
@@ -1114,6 +1235,29 @@
               used by cards and notes, attached images, article text and indexes, file covers and search data,
               and automatic backups. It includes Trash. The space freed by removal can differ.
             </p>
+            <h3>Create a password-protected backup</h3>
+            <p>
+              Select <strong>Backups &amp; data → Create encrypted backup</strong> and set a separate password
+              of at least 12 characters. To restore on this or another device, import the
+              <code>.tfbackup</code> file and enter that password. If you forget it, the file cannot be
+              restored.
+            </p>
+            <h3>Encrypt automatic backups</h3>
+            <p>
+              Under Backups &amp; data, select <strong>Encrypt automatic backups</strong>. Set a password of
+              at least 12 characters for automatic backups. This setting is independent of the password for
+              manual encrypted backups. TrueFav cannot recover a forgotten password.
+            </p>
+            <p>
+              This encrypts existing backup history in this browser and future automatic backups saved to a
+              folder as <code>.tfbackup</code> files. Existing JSONL files remain unencrypted.
+            </p>
+            <p>
+              After reopening TrueFav or reloading the page, select
+              <strong>Unlock automatic backups</strong> and enter your password. Automatic backups pause until
+              you do.
+            </p>
+            <h3>Export and restore an unencrypted JSONL backup</h3>
             <ol class="steps">
               <li>
                 In <strong>Backups &amp; data</strong>, export a JSONL backup with article text. Keep it

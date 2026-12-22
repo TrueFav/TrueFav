@@ -37,7 +37,7 @@ async function setup(t: TestContext) {
     document.body.replaceChildren(panel);
     backupControls(panel, view);
     const input = panel.querySelector<HTMLInputElement>('.upload-area input')!;
-    const backup = panel.querySelector<HTMLButtonElement>('.button.primary')!;
+    const backup = panel.querySelector<HTMLButtonElement>('#export-jsonl-backup')!;
     const read = panel.querySelector('#transfer-import-status')!;
     const write = panel.querySelector('.backup-result')!;
     const controls = [...panel.querySelectorAll<HTMLInputElement | HTMLButtonElement>('button,input')];

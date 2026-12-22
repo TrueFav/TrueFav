@@ -17,7 +17,19 @@ const { googleClientId, dropboxAppKey } = publicConfig(
 await viteBuild({
   base: './',
   build: { target: ['chrome116', 'firefox140', 'safari17'], sourcemap: false },
-  plugins: [{ name: 'truefav-drive-file', enforce: 'pre', transform: scopeDriveAdapter }],
+  plugins: [
+    { name: 'truefav-drive-file', enforce: 'pre', transform: scopeDriveAdapter },
+    {
+      // テスト用環境の動的コード生成を配布物に含めない。ブラウザ用の処理のみ使う。
+      name: 'profile-browser-scheduling',
+      enforce: 'pre',
+      transform(source, id) {
+        if (!id.replaceAll('\\', '/').endsWith('/fake-indexeddb/build/esm/lib/scheduling.js')) return;
+        if (!source.includes('export const queueTask')) throw new Error('Review IndexedDB scheduling.');
+        return 'export const queueTask = fn => globalThis.scheduler?.postTask ? scheduler.postTask(fn) : setTimeout(fn, 0);';
+      },
+    },
+  ],
 });
 
 // PDF.js は一覧の初期表示に組み込まず、必要なときだけ同梱のモジュールを読む。
@@ -103,6 +115,7 @@ if (!embeddedVersion)
   throw new Error('Review the embedded webfinger.js notice after updating remoteStorage.');
 
 const packages = [
+  ['fake-indexeddb', 'LICENSE'],
   ['remotestoragejs', 'LICENSE'],
   ['papaparse', 'LICENSE'],
   ['pdfjs-dist', 'LICENSE'],
@@ -115,6 +128,7 @@ const notices = await Promise.all(
     const pkg = JSON.parse(await readFile(`node_modules/${name}/package.json`, 'utf8'));
     let text = await readFile(`node_modules/${name}/${license}`, 'utf8');
     let label = `${name} ${pkg.version}`;
+    if (name === 'fake-indexeddb') label += ' (browser-only scheduler substituted by TrueFav)';
 
     if (name === 'remotestoragejs')
       text += '\n' + (await readFile(remoteDir + '/remotestorage.js.LICENSE.txt', 'utf8'));
@@ -142,6 +156,12 @@ notices.push(
     '\n',
 );
 
+notices.push(
+  'Simple Icons 16.41.0 (pixiv, YouTube, Niconico, Instagram, TikTok)\n' +
+    '='.repeat(60) +
+    '\nhttps://github.com/simple-icons/simple-icons/tree/16.41.0 (CC0-1.0)\n' +
+    'Trademarks belong to their respective owners. See https://github.com/simple-icons/simple-icons/blob/16.41.0/DISCLAIMER.md\n',
+);
 await writeFile('dist/THIRD_PARTY_LICENSES.txt', notices.join('\n\n'));
 console.log(`TrueFav extension ID: ${extensionId}`);
 console.log(

@@ -385,6 +385,7 @@ async function checkLegacyCard(context, origin) {
     await storedCard(page, legacy);
     await page.reload();
     await checkCover(card, original);
+    assert.ok(await card.locator('.avatar .service-icon[data-service="pixiv"]').isVisible());
     assert.equal(await notice.count(), 0);
     if (withoutPlugin) {
       await page.evaluate(

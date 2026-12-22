@@ -26,6 +26,11 @@ function reason(error: unknown) {
         ? 'pending'
         : undefined;
   switch (issue) {
+    case 'draft':
+      return uiText(
+        'Web版に未保存のメモがあります。下書きを復元して保存するか、不要な下書きを破棄してからお試しください。',
+        'There are unsaved notes in the web app. Restore and save the drafts or discard them before continuing.',
+      );
     case 'syncChanged':
       return uiText(
         '拡張版の同期状態が変わりました。同期を確認して、もう一度照合してください。',

@@ -1,0 +1,15 @@
+.memo-draft-status:not(:empty) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  color: #6e614f;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.memo-draft-status:is([data-state='offer'], [data-state='error']) {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #fff2e6;
+  color: #804427;
+}

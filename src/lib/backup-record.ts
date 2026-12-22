@@ -8,7 +8,7 @@ export const downloadAttemptKey = 'truefav:backup-download-started';
 type Version = [id: string, updatedAt: string, digest: string | null];
 export interface FileReceipt {
   at: number;
-  source: 'folder' | 'html' | 'jsonl';
+  source: 'folder' | 'html' | 'jsonl' | 'tfbackup';
   versions: Version[];
 }
 

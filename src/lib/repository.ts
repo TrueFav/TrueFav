@@ -1,5 +1,6 @@
 import { UserError } from './user-error';
 import { commitWrites, request } from './indexed-db';
+import { isCredentialKey, protectCredential, readCredential } from './credential-store';
 import { scanRecords } from './record-scan';
 import { webext } from './extension';
 import { uiText } from './i18n';
@@ -17,7 +18,8 @@ import type {
 import { bookmarkId, createBookmark } from './bookmark';
 import { linkUsage, openedLink, rankedLinks, rankingKey, rankingUpdated } from './search-ranking';
 import { SavedLinkError, savedLinkKey } from './saved-link';
-import { indexSavedLink, otherSavedLink, prepareSavedLink, savedLinkReady } from './saved-link-index';
+import { indexSavedLink, otherSavedLink, prepareSavedLink } from './saved-link-index';
+import { inProfile, libraryDatabase as db } from './profile-context';
 import { createNote, isNoteUrl, type NoteInput } from './note';
 import { prepareArticle, type ArticleBody, type ArticleIndex, type PreparedArticle } from './article-search';
 import type { ArticleText } from './article';
@@ -83,8 +85,7 @@ import { parseMcpRequest, type McpRequest, type WriteOp } from './mcp-request';
 
 // posts はカード、pending は同期待ちの版、meta は記事本文や端末ごとの設定を持つ。
 // 変更通知は同じ画面の購読者と、別タブの購読者にそれぞれ一度だけ届ける。
-let dbPromise: Promise<IDBDatabase> | undefined;
-type Listener = (edits?: LocalEdits) => void;
+type Listener = (edits?: LocalEdits, received?: boolean) => void;
 const listeners = new Set<Listener>();
 const channel =
   typeof BroadcastChannel !== 'undefined' &&
@@ -92,7 +93,9 @@ const channel =
     ? new BroadcastChannel('truefav-changes')
     : undefined;
 // 別タブには更新があったことだけを伝え、カードやメモは送らない。
-channel?.addEventListener('message', () => notifyListeners());
+channel?.addEventListener('message', () => {
+  if (!inProfile()) notifyListeners();
+});
 
 export function subscribe(listener: Listener): () => void {
   listeners.add(listener);
@@ -101,52 +104,13 @@ export function subscribe(listener: Listener): () => void {
   };
 }
 
-function notifyListeners(edits?: LocalEdits) {
-  for (const listener of listeners) listener(edits);
+function notifyListeners(edits?: LocalEdits, received?: boolean) {
+  for (const listener of listeners) listener(edits, received);
 }
 
-function notify(edits?: LocalEdits) {
-  notifyListeners(edits);
-  channel?.postMessage('changed');
-}
-
-function db() {
-  if (dbPromise) return dbPromise;
-
-  // 容量不足などで開けなかった接続や、ブラウザが強制終了した接続は使い回さない。
-  // 古い接続から遅れて通知されても、新しい接続は残す。
-  function release() {
-    if (dbPromise === opening) dbPromise = undefined;
-  }
-
-  const opening = new Promise<IDBDatabase>((resolve, reject) => {
-    const req = indexedDB.open('truefav', 1);
-
-    req.onupgradeneeded = () => {
-      req.result.createObjectStore('posts', { keyPath: 'id' });
-      req.result.createObjectStore('pending', { keyPath: 'id' });
-      // 新規端末で最初に大量のデータを同期しても、初回保存で全件を読み直さない。
-      req.result.createObjectStore('meta').put(true, savedLinkReady);
-    };
-
-    // 別タブがデータベースを更新できるよう、版が変わるときは接続を手放す。
-    req.onsuccess = () => {
-      const database = req.result;
-      database.onclose = release;
-      database.onversionchange = () => {
-        database.close();
-        release();
-      };
-      resolve(database);
-    };
-
-    req.onerror = () => reject(req.error);
-  });
-
-  dbPromise = opening;
-  // open() がリクエストを返す前に例外を投げた場合も、次の操作で開き直せる。
-  void opening.catch(release);
-  return opening;
+function notify(edits?: LocalEdits, received?: boolean) {
+  notifyListeners(edits, received);
+  if (!inProfile()) channel?.postMessage('changed');
 }
 
 // 引き継ぎ専用タブは同期を起動せず、照合と端末内の整理を同じトランザクションで行う。
@@ -308,7 +272,7 @@ export async function isAutomaticOutput(handle: FileSystemFileHandle) {
   const target = await getMeta<ExportRecord>('truefav-mcp-export');
   if (target?.handle && (await handle.isSameEntry(target.handle))) return true;
   if (target?.inbox && (await handle.isSameEntry(target.inbox.handle))) return true;
-  if (!/^truefav-[a-f0-9-]{36}\.jsonl$/i.test(handle.name)) return false;
+  if (!/^truefav-[a-f0-9-]{36}\.(?:jsonl|tfbackup)$/i.test(handle.name)) return false;
 
   const { folder, mirrors } = await backupState();
   if (!folder || !mirrors.some((slot) => slot.name === handle.name)) return false;
@@ -858,8 +822,8 @@ export async function commitArticleSync(
   return true;
 }
 
-export function notifyArticleChanges() {
-  notify();
+export function notifyArticleChanges(received = false) {
+  notify(undefined, received);
 }
 
 const revisitKey = 'article-revisit-origins';
@@ -1842,6 +1806,8 @@ async function changeTrash(
             const deletion: PendingChange = { id, updatedAt };
             if (action === 'expire') deletion.expired = { from: item.updatedAt, article };
             indexSavedLink(tx, item, true);
+            tx.objectStore('meta').delete('memo-draft:card:' + id);
+            tx.objectStore('meta').delete(cardPinPrefix + id);
             store.put(deletionMarker(item.kind, id, updatedAt));
             tx.objectStore('pending').put(deletion);
             removed.add(id);
@@ -1880,7 +1846,7 @@ export async function removePosts(ids: string[]): Promise<void> {
 
 // 同時刻なら削除を優先する。それでも同じなら、正規化した内容を比較して
 // どの端末でも同じ版を採用する。remote は validatedRecord で正規化済み。
-function preferRemote(remote: Favorite, local?: Favorite): boolean {
+export function preferRemote(remote: Favorite, local?: Favorite): boolean {
   if (!local) return true;
   if (remote.updatedAt !== local.updatedAt) return remote.updatedAt > local.updatedAt;
   if (!!remote.deletedAt !== !!local.deletedAt) return !!remote.deletedAt;
@@ -2196,6 +2162,26 @@ export async function unchangedRemoteIds(remote: ReadonlyMap<string, Favorite>) 
   return same;
 }
 
+// 追加プロファイルの初回受信。検証済みのカードをまとめて保存し、
+// 受信するたびに一覧全体を暗号化し直すのを避ける。削除記録は通常の処理に任せる。
+export async function seedProfile(records: ReadonlyMap<string, Favorite>) {
+  if (!inProfile() || !records.size) return false;
+  const tx = (await db()).transaction(['posts', 'pending', 'meta'], 'readwrite');
+  const posts = tx.objectStore('posts');
+  // 通信中にこの端末で編集していたら競合判定を省略しない。
+  if ((await request(posts.count())) || (await request(tx.objectStore('pending').count()))) return false;
+  await commitWrites(tx, () => {
+    for (const post of records.values()) {
+      if (post.deletedAt) continue;
+      posts.add(post);
+      indexSavedLink(tx, post);
+      indexFileCard(tx, post);
+    }
+  });
+  notify(undefined, true);
+  return true;
+}
+
 export async function mergeRemote(input: Favorite, options: MergeOptions = {}): Promise<boolean> {
   const remote = await validatedRecord(input);
   const tx = (await db()).transaction(['posts', 'pending', 'meta'], 'readwrite');
@@ -2255,6 +2241,10 @@ export async function mergeRemote(input: Favorite, options: MergeOptions = {}): 
       const version = await request<ArticleVersion | undefined>(meta.get(key));
       if (version?.digest === null && version.updatedAt === expired.article) meta.delete(key);
     }
+    if (remote.deletedAt) {
+      tx.objectStore('meta').delete('memo-draft:card:' + remote.id);
+      tx.objectStore('meta').delete(cardPinPrefix + remote.id);
+    }
     if (remote.deletedAt && local) await dropMcpHistory(tx, new Set([remote.id]));
     if ((remote.deletedAt || remote.trashedAt) && local) await dropSearchChoices(tx, new Set([remote.id]));
     if (remote.kind === 'bookmark' && remote.deletedAt) {
@@ -2269,7 +2259,7 @@ export async function mergeRemote(input: Favorite, options: MergeOptions = {}): 
     tx.objectStore('pending').delete(remote.id);
   });
 
-  notify();
+  notify(undefined, true);
   return true;
 }
 
@@ -2409,14 +2399,68 @@ export async function metaTransaction() {
 }
 
 export async function getMeta<T>(key: string): Promise<T | undefined> {
+  if (isCredentialKey(key)) return (await readCredential<T>(await db(), key)).value;
   const store = (await db()).transaction('meta').objectStore('meta');
   return request(store.get(key));
 }
 
 export async function setMeta(key: string, value: unknown): Promise<void> {
+  if (isCredentialKey(key)) value = await protectCredential(key, value);
   const tx = (await db()).transaction('meta', 'readwrite');
   await commitWrites(tx, () => {
     tx.objectStore('meta').put(value, key);
+  });
+}
+
+// 一覧のピンはこの端末の表示設定。本文や更新日時に触れず、ゴミ箱から戻した際には維持する。
+export const cardPinPrefix = 'library-card-pin:';
+type CardPin = { id: string; order: number };
+export async function listCardPins(): Promise<string[]> {
+  const store = (await db()).transaction('meta').objectStore('meta');
+  const rows: CardPin[] = await request(store.getAll(prefixRange(cardPinPrefix)));
+  return rows.sort((a, b) => b.order - a.order).map((pin) => pin.id);
+}
+
+export async function setCardPin(id: string, pinned: boolean) {
+  const tx = (await db()).transaction(['meta', 'posts'], 'readwrite');
+  const meta = tx.objectStore('meta');
+  await commitWrites(tx, async () => {
+    const key = cardPinPrefix + id;
+    if (!pinned) {
+      meta.delete(key);
+      return;
+    }
+    const post: Favorite | undefined = await request(tx.objectStore('posts').get(id));
+    if (!post || post.trashedAt || post.deletedAt)
+      throw new UserError(uiText('保存先の投稿が見つかりません。', 'Saved post not found.'));
+    // 時計の変更や別タブでの同時操作に左右されないように、同じトランザクションで順番を決める。
+    const rows: CardPin[] = await request(meta.getAll(prefixRange(cardPinPrefix)));
+    if (rows.some((pin) => pin.id === id)) return;
+    const order = rows.reduce((max, pin) => Math.max(max, pin.order), 0) + 1;
+    meta.put({ id, order }, key);
+  });
+}
+
+// 未保存の原稿はカードとは別に扱う。同期キューや検索索引、バックアップに入れない。
+export type MemoDraft = { revision: string; memo: string; title?: string; site?: string };
+export type DraftTarget = 'new-note' | 'new-link' | `card:${string}`;
+export function readMemoDraft(target: DraftTarget) {
+  return getMeta<MemoDraft>('memo-draft:' + target);
+}
+export async function changeMemoDraft(target: DraftTarget, expected?: string, next?: MemoDraft) {
+  const key = 'memo-draft:' + target;
+  const tx = (await db()).transaction(['meta', 'posts'], 'readwrite');
+  await commitWrites(tx, async () => {
+    const store = tx.objectStore('meta');
+    const current: MemoDraft | undefined = await request(store.get(key));
+    // 同じカードを別タブでも編集しているときに、相手の下書きを上書き・削除しない。
+    if (current?.revision !== expected) throw Error('Draft changed');
+    if (next && target.startsWith('card:')) {
+      const item: Favorite | undefined = await request(tx.objectStore('posts').get(target.slice(5)));
+      if (!item || item.deletedAt || item.trashedAt) throw Error('Card unavailable');
+    }
+    if (next) store.put(next, key);
+    else store.delete(key);
   });
 }
 

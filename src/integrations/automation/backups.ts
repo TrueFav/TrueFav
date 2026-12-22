@@ -2,6 +2,7 @@ import { UserError } from '../../lib/user-error';
 import {
   backupState,
   enableBackups,
+  recoveryLocked,
   runAutoBackup,
   setBackupFolder,
   setBackupShortcuts,
@@ -16,6 +17,7 @@ import { shortcutChoice } from '../../ui/backup-flow';
 
 let backupBusy = false;
 let backupTimer: ReturnType<typeof setTimeout> | undefined;
+let passwordNotice = false;
 
 function scheduleBackup() {
   if (isDemo || backupTimer || library.loadFailed || !library.posts.length) return;
@@ -36,6 +38,18 @@ async function autoBackup(force: boolean) {
 
   try {
     const state = await runAutoBackup(force);
+    if (state.enabled && recoveryLocked(state)) {
+      if (!passwordNotice)
+        toast(
+          uiText(
+            '暗号化した自動バックアップは休止中です。「バックアップとデータ管理」でパスワードを入力してください。',
+            'Encrypted automatic backups are paused. Enter your password in Backups & data.',
+          ),
+        );
+      passwordNotice = true;
+      return;
+    }
+    passwordNotice = false;
     panelUpdates.backups?.(state);
     if (state.problem)
       toast(
@@ -66,10 +80,15 @@ export const automaticBackups: BackupJob = {
       el(
         'small',
         '',
-        uiText(
-          '一覧を開いているときに1日1回確認し、変更があればこのブラウザに直近3世代のJSONLを保存します。ゴミ箱は含みません。',
-          'While the library is open, check daily and keep the last three changed JSONL snapshots in this browser. Trash is excluded.',
-        ),
+        state.protection
+          ? uiText(
+              '一覧を開いているときに1日1回確認し、変更があれば暗号化して直近3世代を保存します。ゴミ箱は含みません。',
+              'While the library is open, check daily and keep the last three changed backups encrypted. Trash is excluded.',
+            )
+          : uiText(
+              '一覧を開いているときに1日1回確認し、変更があればこのブラウザに直近3世代のJSONLを保存します。ゴミ箱は含みません。',
+              'While the library is open, check daily and keep the last three changed JSONL snapshots in this browser. Trash is excluded.',
+            ),
       ),
     );
     row.append(desc, toggle);

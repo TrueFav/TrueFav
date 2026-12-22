@@ -32,6 +32,28 @@
   min-height: 44px;
   height: auto;
 }
+.bookmark-inputs {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.bookmark-inputs summary {
+  padding: 8px 0;
+  font-weight: 600;
+  cursor: pointer;
+}
+.bookmark-inputs textarea {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  height: auto;
+  min-height: 5.5em;
+  margin: 6px 0 10px;
+  resize: vertical;
+}
+.bookmark-inputs .button {
+  width: 100%;
+}
 .migration-undo {
   display: flex;
   flex-wrap: wrap;

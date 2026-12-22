@@ -1,6 +1,11 @@
 // お気に入り一覧の入口。起動時の流れは末尾の init() からたどれる。
 // refresh() は端末のデータを読み直し、render() は画面全体、renderGrid() は検索結果と選択欄を更新する。
 
+import { currentProfile, enterProfile, watchProfile } from './profile-session';
+import { profileHeader, showProfiles } from './profile-panel';
+import { inProfile, mainDatabase } from '../lib/profile-context';
+import { migrateCredentials } from '../lib/credential-store';
+import { completeProfileLogin, profileLoginPending } from '../lib/profile-accounts';
 import { userErrorMessage } from '../lib/user-error';
 import { editionLabel } from './edition';
 import { spaceNotice } from './storage-health';
@@ -40,9 +45,10 @@ import { sharedDraft } from '../lib/web-share';
 import { editBookmark } from './bookmark-editor';
 import { mobileActions } from './mobile-actions';
 import { editNote } from './note-editor';
-import { releaseCardImages } from './card-media';
+import { releaseCardImages, retainCovers, type RetainedCovers } from './card-media';
 import { releaseCardText } from './card-text';
 import { createCards } from './cards';
+import { createCardPins } from './card-pins';
 import { demoArticles, demoPosts } from './demo';
 import { createDemoTour } from './demo-tour';
 import { action, currentDialog, dialog, panelUpdates, toast, toastNode } from './dialogs';
@@ -54,6 +60,7 @@ import { createShortcutStore } from '../lib/library-shortcuts';
 import { findSavedLink } from '../lib/saved-link';
 import { createLibraryShortcuts } from './library-shortcuts';
 import { showSocialStart } from './social-start';
+import { offerWebIcons } from './web-icon-settings';
 import { isReleasePageOpen, showReleaseNotice } from './release-notice';
 import { handoffPage, handoffButton } from './web-handoff';
 import {
@@ -251,7 +258,7 @@ function buildSearchExamples() {
 }
 
 // デモでは端末のデータに触れる追加機能を一つも起動しない。
-const features = createLibraryFeatures(isDemo ? {} : libraryFeatures, {
+const features = createLibraryFeatures(isDemo || inProfile() ? {} : libraryFeatures, {
   items: () => library.posts,
   selection: selected,
   dialog,
@@ -259,7 +266,7 @@ const features = createLibraryFeatures(isDemo ? {} : libraryFeatures, {
   error: (text) => toast(text, true),
 });
 
-const jobs = createJobs(isDemo ? [] : Object.values(automations), () =>
+const jobs = createJobs(isDemo || inProfile() ? [] : Object.values(automations), () =>
   toast(uiText('自動処理を開始できませんでした。', 'An automatic task could not start.'), true),
 );
 
@@ -269,8 +276,10 @@ const openBookmark = editBookmark.bind(null, view);
 const openTags = editTags.bind(null, view);
 const { openTrash, deleteSelected, refreshTrash } = createTrashView(view, sidebar);
 
+const cardPins = createCardPins(renderGrid);
 const postCard = createCards({
   view,
+  pinButton: cardPins.button,
   renderSelection,
   addCardBadges: features.addCardBadges,
   openBookmark,
@@ -446,7 +455,8 @@ function buildTopbar() {
 
     window.addEventListener('online', () => {
       update();
-      if (library.sync.provider && library.sync.status !== 'standby') void syncNow().catch(() => {});
+      if (!inProfile() && library.sync.provider && library.sync.status !== 'standby')
+        void syncNow().catch(() => {});
     });
     window.addEventListener('offline', update);
     update();
@@ -463,6 +473,7 @@ function buildTopbar() {
   }
 
   utilities.append(syncPill);
+  if (!isDemo) profileHeader(utilities);
   topbar.append(breadcrumbs, utilities);
 
   if (isDemo) {
@@ -497,7 +508,7 @@ function buildHeading() {
         () => location.reload(),
         'refresh',
       )
-    : web
+    : web && !inProfile()
       ? button(
           uiText('スマホから保存', 'Save from phone'),
           'button secondary',
@@ -512,7 +523,7 @@ function buildHeading() {
         );
 
   const actions = [secondaryAction];
-  if (!isDemo) {
+  if (!isDemo && !inProfile()) {
     const addFile = button(
       uiText('ファイルを追加', 'Add file'),
       'button secondary add-file',
@@ -1090,14 +1101,15 @@ function renderGrid() {
 
   // 絞り込みや並び順を変えたら先頭の60件に戻す。選択操作では表示件数を保つ。
   const queryKey = JSON.stringify([query, includeFiles]);
-  releaseCardImages(grid);
   releaseCardText(grid, queryKey !== previousQuery);
   if (queryKey !== previousQuery) {
     pageLimit = 60;
     previousQuery = queryKey;
   }
 
-  const visible = searchLibrary(library.posts, query, library.bodyHits, library.indexes, fileSearch.matches);
+  const visible = cardPins.order(
+    searchLibrary(library.posts, query, library.bodyHits, library.indexes, fileSearch.matches),
+  );
   fileResultsSource = includeFiles ? library.posts : undefined;
   resultLabel.replaceChildren(
     el('strong', '', visible.length.toLocaleString()),
@@ -1107,14 +1119,43 @@ function renderGrid() {
 
   // カードを並べ直しても、編集中のメモにそのまま入力できるようにする。
   const focusedMemo = grid.querySelector<HTMLTextAreaElement>('.memo-editor textarea:focus');
-  grid.replaceChildren();
-  emptyArea.replaceChildren();
-  visible.slice(0, pageLimit).forEach((post) => grid.append(postCard(post)));
+  const task = grid.querySelector<HTMLInputElement>('.markdown-task input[data-task-offset]:focus');
+  const taskBody = task?.closest('.markdown-body')?.id;
+  const retained = retainCovers(grid);
+  try {
+    releaseCardImages(grid);
+    grid.replaceChildren();
+    emptyArea.replaceChildren();
+    appendCards(visible, 0, pageLimit, retained);
+  } finally {
+    retained.release();
+  }
   if (focusedMemo?.isConnected) focusedMemo.focus({ preventScroll: true });
+  // チェックの保存でカードを描き直しても、続けてSpaceやTabで操作できるようにする。
+  if (task && taskBody) {
+    const target = document
+      .getElementById(taskBody)
+      ?.querySelector<HTMLInputElement>(`input[data-task-offset="${Number(task.dataset.taskOffset)}"]`);
+    if (target && target.getAttribute('aria-label') === task.getAttribute('aria-label'))
+      target.focus({ preventScroll: true });
+  }
 
   renderPagination(visible);
   if (!visible.length) renderEmptyState();
   renderSelection();
+}
+
+function appendCards(visible: Favorite[], start: number, end: number, retained?: RetainedCovers) {
+  // 通常の段組みでは先頭の数件が縦に並ぶため、複数のピンだけ先に横方向へ並べる。
+  let pinned = grid.querySelector<HTMLElement>('.pinned-cards');
+  if (!start && visible.length > 1 && cardPins.has(visible[1].id)) {
+    pinned = el('div', 'pinned-cards');
+    grid.append(pinned);
+  }
+  for (let i = start; i < Math.min(end, visible.length); i++) {
+    const container = pinned && cardPins.has(visible[i].id) ? pinned : grid;
+    container.append(postCard(visible[i], false, retained));
+  }
 }
 
 function renderPagination(visible: Favorite[]) {
@@ -1129,9 +1170,8 @@ function renderPagination(visible: Favorite[]) {
         'button secondary',
         () => {
           // すでに並べたカードには触れず、同じ結果から次の60件だけを追加する。
-          const next = visible.slice(pageLimit, pageLimit + 60);
+          appendCards(visible, pageLimit, pageLimit + 60);
           pageLimit += 60;
-          for (const post of next) grid.append(postCard(post));
           renderPagination(visible);
         },
         'plus',
@@ -1153,6 +1193,15 @@ function renderEmptyState() {
       ),
     );
     emptyArea.append(empty);
+  } else if (!library.posts.length && currentProfile && !library.loadFailed && !library.trash.length) {
+    const first = el('div', 'empty-state profile-empty');
+    first.append(
+      icon('profile'),
+      el('h2', '', currentProfile.descriptor.name),
+      button(uiText('メモを追加', 'Add note'), 'button secondary', () => editNote(view), 'memo'),
+      button(uiText('URLを追加', 'Add URL'), 'button primary', () => openBookmark(), 'plus'),
+    );
+    emptyArea.append(first);
   } else if (!library.posts.length) {
     emptyArea.append(
       emptyLibrary({
@@ -1162,7 +1211,9 @@ function renderEmptyState() {
         addBookmark: () => openBookmark(),
         openTrash,
         openSettings,
-        handoff: handoffButton(view, (provider) => showSettings(view, 'storage', provider)),
+        handoff: inProfile()
+          ? undefined
+          : handoffButton(view, (provider) => showSettings(view, 'storage', provider)),
       }),
     );
   } else {
@@ -1226,6 +1277,7 @@ async function readLibrary(sequence: number) {
     listArticleIndexes(),
     getSettings(),
     listRevisitSites(),
+    cardPins.read(),
   ]);
 
   if (sequence !== refreshSequence) return false;
@@ -1306,8 +1358,9 @@ function readShare() {
     const draft = sharedDraft(hash);
     if (!draft) return;
 
+    const expanded = document.querySelector<HTMLDialogElement>('.markdown-workspace[open]');
     if (
-      currentDialog?.open &&
+      (currentDialog?.open || expanded) &&
       !window.confirm(
         uiText(
           '編集中の内容を閉じて、共有されたリンクを開きますか？',
@@ -1317,6 +1370,7 @@ function readShare() {
     )
       return;
 
+    expanded?.querySelector<HTMLButtonElement>('.markdown-shrink')?.click();
     openBookmark(undefined, [], draft);
   } catch (error) {
     toast(
@@ -1350,6 +1404,7 @@ async function loadDemo() {
 }
 
 function watchLibrary() {
+  cardPins.start();
   const space = spaceNotice(() => openSettings('general'));
   tabNotice.after(space.notice);
   window.addEventListener('pagehide', () => {
@@ -1383,6 +1438,15 @@ function watchLibrary() {
 }
 
 async function init() {
+  if (inProfile()) {
+    if (web && location.origin === officialSite) await holdWebLibrary().catch(() => {});
+    if (!(await enterProfile(app))) return;
+    buildLayout();
+    watchLibrary();
+    await refresh();
+    if (!library.loadFailed) watchProfile(renderStatus);
+    return;
+  }
   if (web && !isDemo && handoffPage(app)) return;
   // 認証の戻り先や共有リンクはURLを消す前に区別し、そのままWeb版で処理する。
   const unavailable = web && !isDemo && (await chooseStartupLibrary(app));
@@ -1390,7 +1454,23 @@ async function init() {
     // ロックを許可しない環境でも、通常の一覧は開く。容量解放側ではロックを必須にする。
     await holdWebLibrary().catch(() => {});
   }
-  const login = web && !isDemo ? takeWebLogin() : undefined;
+  const callback = web && !isDemo ? takeWebLogin() : undefined;
+  // 認証結果をURLから外してから旧版の接続情報を保護する。端末の一覧は単独で開ける。
+  if (!isDemo) {
+    try {
+      await migrateCredentials(await mainDatabase());
+    } catch (error) {
+      toast(
+        userErrorMessage(
+          error,
+          uiText('保存先の認証情報を保護できませんでした。', 'Could not protect saved credentials.'),
+        ),
+        true,
+      );
+    }
+  }
+  const profileLogin = profileLoginPending(callback) ? callback : undefined;
+  const login = profileLogin ? undefined : callback;
   buildLayout();
 
   const registration =
@@ -1418,17 +1498,19 @@ async function init() {
   if (!web && !library.loadFailed) {
     void listenForVisits(async (target) => {
       // 別タブの操作で入力中のフォームを閉じない。
-      if (currentDialog?.open || isReleasePageOpen()) return 'busy';
+      const busy = () =>
+        currentDialog?.open || isReleasePageOpen() || document.querySelector('.markdown-workspace[open]');
+      if (busy()) return 'busy';
       if (target.kind === 'lookup') {
         openQuery({ text: target.text, sort: 'saved-desc' });
       } else if (target.kind === 'search') {
         const saved = (await createShortcutStore(false).load()).searches.find((s) => s.id === target.id);
         if (!saved) return 'missing';
-        if (currentDialog?.open || isReleasePageOpen()) return 'busy';
+        if (busy()) return 'busy';
         openQuery(saved.query);
       } else {
         await refresh();
-        if (currentDialog?.open || isReleasePageOpen()) return 'busy';
+        if (busy()) return 'busy';
         if (library.loadFailed) return 'failed';
         if (target.kind === 'recover') {
           const found = findSavedLink(library.posts, target.url);
@@ -1444,12 +1526,13 @@ async function init() {
       return 'opened';
     });
   }
+  if (web && !library.loadFailed && !callback && !unavailable && !location.hash) offerWebIcons(main);
   if (!web && !library.loadFailed)
     void showSocialStart(main).catch(() => {
       // SNSの初回案内を出せない環境でも、一覧と通常の設定は利用できる。
     });
   if (unavailable) void showLauncherFallback(main, openSettings);
-  else if (!login)
+  else if (!callback)
     void showReleaseNotice(main, openSettings).catch(() => {
       // 案内の既読状態が読めない場合も、通常の一覧と同期は利用できる。
     });
@@ -1462,7 +1545,12 @@ async function init() {
       if (!isDemo && !currentDialog?.open) openMigrationLink(() => openSettings('data'));
     };
     window.addEventListener('hashchange', openMigration);
-    if (login) openSettings('storage');
+    if (profileLogin)
+      void action(async () => {
+        await completeProfileLogin(profileLogin);
+        await showProfiles();
+      });
+    else if (login) openSettings('storage');
     else if (location.hash === '#phone-setup' && !currentDialog?.open) {
       // 使い方ガイドから設定画面に直接案内する。再読込時には一覧に戻す。
       history.replaceState(null, '', location.pathname + location.search);

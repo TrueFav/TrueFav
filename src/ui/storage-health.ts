@@ -144,6 +144,10 @@ function backupText(backup: BackupState | undefined, supported: boolean) {
     unknown: uiText('自動バックアップを確認できません。', 'Could not check automatic backups.'),
     off: uiText('自動バックアップはオフです。', 'Automatic backups are off.'),
     paused: uiText('この版では自動バックアップは休止中です。', 'Automatic backups are paused in this build.'),
+    locked: uiText(
+      '暗号化した自動バックアップは休止中です。「バックアップとデータ管理」でパスワードを入力してください。',
+      'Encrypted automatic backups are paused. Enter your password in Backups & data.',
+    ),
     'folder-error': uiText(
       'フォルダーに保存できません。再選択して権限を確認してください。',
       'Could not write to the folder. Select it again to renew access.',

@@ -4,6 +4,8 @@ import { verifyBackup, writeBackup } from './backup';
 import { uiText } from './i18n';
 import { matchesMcpTag, sharedCard } from './mcp-scope';
 import { getMeta, setMeta } from './repository';
+import { mainDatabase } from './profile-context';
+import { request } from './indexed-db';
 import type { Favorite } from './types';
 import { normalizeTags } from './validation';
 import type { WriteOp } from './mcp-request';
@@ -103,7 +105,9 @@ export function writeOutsideMcpFile<T>(
   write: (stream: FileSystemWritableFileStream) => Promise<T>,
 ) {
   return exclusive(async () => {
-    const entry = await current();
+    // 追加プロファイルの書き出しでも、共有ファイルと受信箱の指定はメインで照合する。
+    const meta = (await mainDatabase()).transaction('meta').objectStore('meta');
+    const entry = await request<ExportRecord | undefined>(meta.get(key));
     if (entry) {
       // 休止中や初回出力を確認できない場合にも、接続先のAIが読める可能性がある。
       let separate = false;

@@ -41,6 +41,9 @@
 .social-start-modes label {
   padding-block: 12px;
 }
+.social-start-icons label {
+  grid-column: 1 / -1;
+}
 .social-start-options label:has(:checked) {
   border-color: var(--accent);
   background: #fff3ec;

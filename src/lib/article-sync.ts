@@ -27,7 +27,7 @@ const invalid = () =>
   new UserError(uiText('保存先の記事本文を検証できませんでした。', 'Couldn’t verify the remote article.'));
 
 // 保存済みの圧縮データはそのまま使い、文字列のときだけ gzip で圧縮する。
-async function encodeBody(body: ArticleBody): Promise<string> {
+export async function encodeBody(body: ArticleBody): Promise<string> {
   const bytes =
     typeof body === 'string'
       ? new Uint8Array(
@@ -42,7 +42,7 @@ async function encodeBody(body: ArticleBody): Promise<string> {
   return btoa(binary);
 }
 
-async function decodeRecord(
+export async function decodeRecord(
   id: string,
   raw: unknown,
 ): Promise<{ version: Version; item: PreparedArticle | null }> {
@@ -85,7 +85,7 @@ async function decodeRecord(
 
 // タグの編集で記事本文の新旧が逆転しないよう、本文独自の更新日時を使う。
 // 同時刻なら削除を優先し、どちらも本文がある場合はハッシュの順で決める。
-function compare(a: Version, b: Version) {
+export function compare(a: Version, b: Version) {
   if (a.updatedAt !== b.updatedAt) return a.updatedAt < b.updatedAt ? -1 : 1;
   if (a.digest === b.digest) return 0;
   if (a.digest === null) return 1;

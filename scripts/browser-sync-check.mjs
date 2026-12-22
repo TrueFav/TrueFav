@@ -129,6 +129,7 @@ try {
   phase = 'credential restore and upload';
   await page.reload();
   await page.getByRole('button', { name: 'remoteStorageに接続済み' }).waitFor({ timeout: 30_000 });
+  assert.equal(await page.evaluate(() => JSON.stringify(localStorage).includes('fixture-token')), false);
   assert.deepEqual(files.get(`truefav/posts/${postId}.json`)?.value.tags, ['この端末']);
   const pendingCount = await page.evaluate(async () => {
     const db = await new Promise((resolve) => {

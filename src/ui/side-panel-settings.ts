@@ -184,8 +184,8 @@ export function sidePanelPreferences(container: HTMLElement, posts: Favorite[], 
     'p',
     'panel-guide',
     uiText(
-      'Chromeが端末に保存したアイコンをすぐに表示します。見つからない場合は共通のアイコンを使います。TrueFavはアイコンを外部に取りに行かず、保存もしません。',
-      'Icons load quickly from Chrome on this device. Missing icons use a generic symbol. TrueFav does not contact external sites for icons or store them.',
+      '一覧とサイドバーで、この端末のChromeにあるアイコンを使います。TrueFavはアイコンを外部に取りに行かず、保存もしません。',
+      'The library and sidebar use icons from Chrome on this device. TrueFav does not contact external sites for icons or store them.',
     ),
   );
   iconGuide.id = 'panel-site-icons-guide';
@@ -328,8 +328,9 @@ export function sidePanelPreferences(container: HTMLElement, posts: Favorite[], 
       status.textContent = filterError();
     }
   }
-  pageOptions.append(icons.row, iconStatus, iconGuide, controls.fields, access.section);
+  pageOptions.append(controls.fields, access.section);
   group.append(el('span', '', uiText('ツールバーのアイコン', 'Toolbar icon')), choices, pageOptions);
+  group.append(icons.row, iconStatus, iconGuide);
   group.append(
     el('strong', '', uiText('新しいタブでTrueFavを使う', 'Use TrueFav on new tabs')),
     el(

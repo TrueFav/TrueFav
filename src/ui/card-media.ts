@@ -12,7 +12,8 @@ import { fold, searchTerms, workTagGroup } from '../lib/query';
 import { pixivArtworkId, socialInfo } from '../lib/social';
 import type { Bookmark, Favorite, Post, Query, WorkTagSite } from '../lib/types';
 import { safeUrl } from '../lib/validation';
-import { attachmentPreview } from './attachment-preview';
+import { attachmentPreview, releaseCardImages as releasePreviews } from './attachment-preview';
+import { releaseLibraryIcons } from './library-icons';
 import { fillText } from './card-text';
 import { publicationTime } from './dates';
 import { demoPixivArt } from './demo';
@@ -20,7 +21,33 @@ import { currentDialog, dialog, toast } from './dialogs';
 import { button, el, icon } from './elements';
 import { isDemo, library, query } from './library-state';
 
-export { releaseCardImages } from './attachment-preview';
+export function releaseCardImages(container: HTMLElement) {
+  releaseLibraryIcons(container);
+  releasePreviews(container);
+}
+
+interface CoverSlot {
+  key: string;
+  frame: HTMLAnchorElement;
+  action: { choose: () => HTMLElement };
+  help?: HTMLElement;
+  session: Set<string>;
+}
+const slots = new WeakMap<Element, CoverSlot>();
+
+// 同じ一覧を同期的に描き直す間だけ表紙を退避する。終了時に一覧から消えた照会を中止する。
+export function retainCovers(grid: HTMLElement) {
+  const frames = new Map<string, CoverSlot>();
+  const unused = el('div');
+  for (const node of grid.querySelectorAll('.pixiv-preview, .phixiv-cover-help')) {
+    const slot = slots.get(node);
+    if (!slot) continue;
+    frames.set(slot.key, slot);
+    unused.append(node);
+  }
+  return { frames, release: () => artworkCovers?.release(unused) };
+}
+export type RetainedCovers = ReturnType<typeof retainCovers>;
 
 // 読み込みが成功するまでは、投稿者の頭文字やページの記号を残しておく。
 export function appendAvatarImage(avatar: HTMLElement, item: Favorite) {
@@ -39,6 +66,7 @@ export function appendAvatarImage(avatar: HTMLElement, item: Favorite) {
   img.addEventListener('error', () => img.remove(), { once: true });
   img.src = source;
   avatar.append(img);
+  return img;
 }
 
 export function createCardMedia(
@@ -423,16 +451,38 @@ export function createCardMedia(
   // 一覧の再描画ですぐに同じ失敗を繰り返さない。タブを閉じると記録も消える。
   const failedPreviews = new Set<string>();
 
-  function pixivPreview(post: Bookmark, artwork: string, title: string, choose?: () => HTMLElement) {
+  function pixivPreview(
+    post: Bookmark,
+    artwork: string,
+    title: string,
+    choose?: () => HTMLElement,
+    retained?: RetainedCovers,
+  ) {
     const urls = pixivPreviewUrls(artwork, post.pixiv?.previewUrl);
-    const extra = artworkCovers?.preview(
-      artwork,
-      post.url,
-      post.pixiv?.previewUrl,
-      post.pixiv?.coverSource ?? post.pageImage,
-      choose,
-    );
-    return previewLink(post, title, 'pixiv-preview', urls, choose, extra);
+    const source = post.pixiv?.coverSource ?? post.pageImage;
+    const key = JSON.stringify([post.id, post.url, artwork, post.pixiv?.previewUrl, source]);
+    const action = choose && { choose };
+    const select = action && (() => action.choose());
+    const extra = artworkCovers?.preview(artwork, post.url, post.pixiv?.previewUrl, source, select);
+    // 許可の変更・オフ・手動再試行では失敗記録も交換される。その場合は古い表紙を引き継がない。
+    const previous = retained?.frames.get(key);
+    if (choose && previous && previous.session === extra?.failedImages) {
+      retained?.frames.delete(key);
+      previous.action.choose = choose;
+      const img = previous.frame.querySelector('img');
+      if (img) img.alt = title;
+      if (!previous.help) return previous.frame;
+      previous.help.querySelector('.pixiv-choose-cover')?.replaceWith(choose());
+      if (!previous.frame.parentNode) return previous.help;
+      const pair = document.createDocumentFragment();
+      pair.append(previous.frame, previous.help);
+      return pair;
+    }
+    const frame = previewLink(post, title, 'pixiv-preview', urls, select, extra);
+    if (action && extra?.failedImages) {
+      slots.set(frame, { key, frame, action, session: extra.failedImages });
+    }
+    return frame;
   }
 
   function pageImagePreview(post: Bookmark, title: string, videoSource?: string) {
@@ -494,13 +544,20 @@ export function createCardMedia(
       if (extra && !hasHelp) {
         const help = extra.fallback(src);
         if (help) {
+          const slot = slots.get(frame);
+          if (slot) slot.help = help;
           frame.after(help);
           hasHelp = true;
         }
       }
       if (!src) {
         if (choose && !hasHelp) frame.replaceWith(choose());
-        else frame.remove();
+        else {
+          // 通常の候補も失敗した場合は、再試行用の案内だけを引き継ぐ。
+          const slot = slots.get(frame);
+          if (slot?.help) slots.set(slot.help, slot);
+          frame.remove();
+        }
         return;
       }
 

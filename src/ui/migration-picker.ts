@@ -5,9 +5,13 @@ import {
   type MigrationId,
 } from '../integrations/migrations';
 import { uiText } from '../lib/i18n';
+import { bookmarkInputs, type BookmarkInput } from './bookmark-import';
 import { button, el } from './elements';
 
-export function migrationPicker(onChoose: (id: MigrationId, files: File[]) => void) {
+export function migrationPicker(
+  onChoose: (id: MigrationId, files: File[]) => void,
+  onBookmarks: (source: BookmarkInput) => void,
+) {
   const panel = el('section', 'migration-import');
   const title = el('h3', 'panel-title', uiText('ほかのサービスから移行', 'Import from another service'));
   const label = el('label', '', uiText('移行元', 'Import source'));
@@ -15,6 +19,7 @@ export function migrationPicker(onChoose: (id: MigrationId, files: File[]) => vo
   select.id = label.htmlFor = 'migration-source';
   const hint = el('p', 'field-hint');
   hint.id = 'migration-source-hint';
+  const bookmarks = bookmarkInputs(onBookmarks);
   const picker = el('input');
   picker.type = 'file';
   picker.hidden = true;
@@ -45,7 +50,11 @@ export function migrationPicker(onChoose: (id: MigrationId, files: File[]) => vo
         : id === 'hatena'
           ? uiText('はてなブックマーク', 'Hatena Bookmark')
           : name;
-    const entry = el('option', '', uiText('{0}（{1}）', '{0} ({1})', display, format));
+    const entry = el(
+      'option',
+      '',
+      id === 'bookmarks' ? display : uiText('{0}（{1}）', '{0} ({1})', display, format),
+    );
     entry.value = id;
     select.append(entry);
   }
@@ -54,7 +63,10 @@ export function migrationPicker(onChoose: (id: MigrationId, files: File[]) => vo
     if (!isMigrationId(id)) return;
     const source = migrationSource(id);
     choose.id = 'import-' + id;
-    choose.querySelector('span')!.textContent = source.label();
+    choose.querySelector('span')!.textContent =
+      id === 'bookmarks'
+        ? uiText('ブックマークのHTMLを選ぶ', 'Choose a bookmarks HTML file')
+        : source.label();
     picker.value = '';
     picker.accept = source.accept;
     picker.multiple = !!source.multiple;
@@ -63,7 +75,9 @@ export function migrationPicker(onChoose: (id: MigrationId, files: File[]) => vo
       chooseFolder.remove();
       folder.remove();
     }
-    hint.textContent = source.hint();
+    if (id === 'bookmarks') hint.after(bookmarks.panel);
+    else bookmarks.panel.remove();
+    hint.textContent = id === 'bookmarks' ? bookmarks.hint : source.hint();
   }
   panel.append(title, label, select, hint, choose, picker);
   select.addEventListener('change', update);
@@ -78,9 +92,19 @@ export function migrationPicker(onChoose: (id: MigrationId, files: File[]) => vo
     if (files.length && select.value === 'markdown') onChoose('markdown', files);
   });
   function setDisabled(disabled: boolean) {
-    for (const control of [picker, choose, select, chooseFolder, folder]) control.disabled = disabled;
+    for (const control of [
+      picker,
+      choose,
+      select,
+      chooseFolder,
+      folder,
+      bookmarks.urls,
+      bookmarks.direct,
+      bookmarks.preview,
+    ])
+      control.disabled = disabled;
   }
-  return { panel, picker, choose, select, chooseFolder, setDisabled };
+  return { panel, picker, choose, select, chooseFolder, bookmarks, setDisabled };
 }
 
 // 移行ガイドから移動してもファイル選択・読み取り・保存は利用者の操作を待つ。

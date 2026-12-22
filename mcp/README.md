@@ -1,4 +1,4 @@
-# TrueFav MCP 0.20.6
+# TrueFav MCP 0.21.0
 
 この手順はパソコンで動かすローカル版用です。Google DriveやDropboxを使ってAIと連携する方法は[公式ガイド](https://truefav.github.io/guide/#cloud-mcp)をご覧ください。自分でクラウド用サーバーを設置する場合は[サーバーの構築手順](https://github.com/TrueFav/TrueFav/blob/main/remote/README.md)を参照してください。ローカル版のZIPにサーバー用の認証情報は含まれません。
 
@@ -18,7 +18,7 @@ TrueFav MCPの独自コード、文書、オリジナルのデモ素材にはMIT
 
 Node.js 22.18以上が必要です。以降はPowerShellでの例です。
 
-**単体ZIPで始める場合**は `TrueFav-MCP-0.20.6.zip` を使います。TrueFav本体のZIPとは別です。必要に応じて `Get-FileHash .\TrueFav-MCP-0.20.6.zip -Algorithm SHA256` の結果を配布元の `TrueFav-MCP-0.20.6-SHA256.txt` と照合します。ZIPを展開し、`package.json` と `mcp` フォルダーがある場所で実行してください。ビルドや `npm install` は不要です。
+**単体ZIPで始める場合**は `TrueFav-MCP-0.21.0.zip` を使います。TrueFav本体のZIPとは別です。必要に応じて `Get-FileHash .\TrueFav-MCP-0.21.0.zip -Algorithm SHA256` の結果を配布元の `TrueFav-MCP-0.21.0-SHA256.txt` と照合します。ZIPを展開し、`package.json` と `mcp` フォルダーがある場所で実行してください。ビルドや `npm install` は不要です。
 
 ```powershell
 node mcp/server.mjs --demo --query "ネルドリップ"
@@ -32,23 +32,23 @@ node mcp/server.mjs --demo --query "ネルドリップ"
 
 自分のメモを使うには、自動更新で「メモ」を選び、サーバーの起動引数に `--memos` を加えます。AIは検索のたびに共有ファイルを参照できるので、別の会話でも同じ資料を手がかりにできます。
 
-**npmパッケージで試す場合**は、配布された `truefav-mcp-0.20.6.tgz` のあるフォルダーで次を実行します。サンプルが24件あれば成功です。
+**npmパッケージで試す場合**は、配布された `truefav-mcp-0.21.0.tgz` のあるフォルダーで次を実行します。サンプルが24件あれば成功です。
 
 ```powershell
-npx.cmd --offline --yes "--package=$PWD/truefav-mcp-0.20.6.tgz" truefav-mcp --demo --check
+npx.cmd --offline --yes "--package=$PWD/truefav-mcp-0.21.0.tgz" truefav-mcp --demo --check
 ```
 
 npmレジストリにこのバージョンが公開された後は、パッケージ名でも起動できます。初回の取得には通信が必要です。macOS・Linuxでは `npx.cmd` を `npx` に置き換えてください。
 
 ```powershell
-npx.cmd --yes truefav-mcp@0.20.6 --demo --query "ネルドリップ"
+npx.cmd --yes truefav-mcp@0.21.0 --demo --query "ネルドリップ"
 ```
 
 ## 2. AIクライアントに接続する
 
 単体ZIPの展開先で、利用するクライアントのコマンドを1つ実行します。`--config` は現在のPCに合わせた設定を表示します。ファイルは書き換えません。出力にはNode.jsとサーバーの絶対パスが入るため、展開先はそのまま残します。
 
-npmパッケージを使い続ける場合は、`.tgz` のあるフォルダーで `npm.cmd install --global --offline --ignore-scripts ./truefav-mcp-0.20.6.tgz` を実行し、以下の `node mcp/server.mjs` を `truefav-mcp.cmd` に置き換えます。macOS・Linuxでは `.cmd` を外してください。npxの一時キャッシュから生成した設定はキャッシュの削除で動かなくなることがあります。
+npmパッケージを使い続ける場合は、`.tgz` のあるフォルダーで `npm.cmd install --global --offline --ignore-scripts ./truefav-mcp-0.21.0.tgz` を実行し、以下の `node mcp/server.mjs` を `truefav-mcp.cmd` に置き換えます。macOS・Linuxでは `.cmd` を外してください。npxの一時キャッシュから生成した設定はキャッシュの削除で動かなくなることがあります。
 
 | クライアント | 設定を表示するコマンド | 追加先 |
 | --- | --- | --- |
@@ -88,7 +88,7 @@ claude --mcp-config "$HOME\truefav-mcp.json"
 
 ### A. 指定したマイタグのカードを自動で書き出す
 
-TrueFav 0.20.6では「設定とデータ管理」の「AI連携」に自動更新と受信箱があります。0.18.5では同じ設定とバックアップが「データ管理」にあります。初期設定はオフです。ファイルへの書き込みと排他制御に対応したブラウザ（File System Access APIとWeb Locks）が必要です。使えない場合は下の手動バックアップを利用してください。
+TrueFav 0.21.0では「設定とデータ管理」の「AI連携」に自動更新と受信箱があります。0.18.5では同じ設定とバックアップが「データ管理」にあります。初期設定はオフです。ファイルへの書き込みと排他制御に対応したブラウザ（File System Access APIとWeb Locks）が必要です。使えない場合は下の手動バックアップを利用してください。
 
 1. 「設定とデータ管理」→「AI連携」→「MCP用ファイルの自動更新」を開き、対象のマイタグを1つ指定します。初期値は「AI用」です。
 2. 必要に応じて「記事本文」「メモ」「共有を許可した添付画像」「ファイルカード」を選びます。

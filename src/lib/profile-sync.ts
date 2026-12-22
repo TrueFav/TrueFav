@@ -1,0 +1,147 @@
+import type { Favorite } from './types';
+import type { Profile, ProfileStore } from './profiles';
+import { readDescriptor, sameDescriptor } from './profiles';
+import { openProfile, sealProfile } from './profile-vault';
+import { hasUnsentArticles, profileArticles, receiveArticles } from './profile-articles';
+import {
+  articleChangeStamp,
+  commitSyncResult,
+  listRecords,
+  mergeRemote,
+  pendingIds,
+  preferRemote,
+  seedProfile,
+  validatedRecord,
+  type PendingMemoConflict,
+} from './repository';
+import { inProfile, libraryDatabase } from './profile-context';
+import { commitWrites, request } from './indexed-db';
+
+type Snapshot = { format: 1; id: string; writer: string; posts: Favorite[]; articles: unknown[] };
+
+function requireValid(value: unknown): asserts value {
+  if (!value) throw new Error('Invalid profile snapshot');
+}
+const context = (name: string) => 'truefav:cards:1:' + name;
+const file = (p: Profile) => p.descriptor.id + '.' + p.writer + '.data';
+
+export async function encodeProfileData(
+  p: Profile,
+  key: CryptoKey | undefined,
+  posts: Favorite[],
+  articles: unknown[],
+) {
+  requireValid(!!p.descriptor.lock === !!key);
+  const data: Snapshot = { format: 1, id: p.descriptor.id, writer: p.writer, posts, articles };
+  const text = JSON.stringify(data);
+  return key ? sealProfile(key, context(file(p)), text) : text;
+}
+
+export async function decodeProfileData(p: Profile, key: CryptoKey | undefined, name: string, text: string) {
+  requireValid(!!p.descriptor.lock === !!key);
+  const item: Snapshot = JSON.parse(key ? await openProfile(key, context(name), text) : text);
+  requireValid(
+    item?.format === 1 &&
+      item.id === p.descriptor.id &&
+      item.id + '.' + item.writer + '.data' === name &&
+      Array.isArray(item.posts) &&
+      Array.isArray(item.articles),
+  );
+  return item;
+}
+
+export async function profileCopies(
+  p: Profile,
+  key: CryptoKey | undefined,
+  store: ProfileStore,
+  check: () => void,
+) {
+  const id = p.descriptor.id;
+  check();
+  requireValid(p.enabled && p.account && !!p.descriptor.lock === !!key);
+  const descriptor = await readDescriptor(store, id);
+  check();
+  const names = (await store.list()).filter((name) => name.startsWith(id + '.') && name.endsWith('.data'));
+  if (descriptor) requireValid(sameDescriptor(descriptor, p.descriptor));
+  else {
+    requireValid(!names.length);
+    check();
+    await store.write(id + '.profile', JSON.stringify(p.descriptor));
+  }
+  const remote = new Map<string, Favorite>();
+  const articles: unknown[] = [];
+  let own: Snapshot | undefined;
+  for (const name of names) {
+    check();
+    const raw = await store.read(name);
+    requireValid(raw);
+    const copy = await decodeProfileData(p, key, name, raw);
+    if (name === file(p)) own = copy;
+    for (const input of copy.posts) {
+      const post = await validatedRecord(input);
+      if (preferRemote(post, remote.get(post.id))) remote.set(post.id, post);
+    }
+    for (const article of copy.articles) articles.push(article);
+  }
+  return { remote, own, articles };
+}
+
+// 同じ端末の最新の控えだけを置き換える。別の端末が直前に書いたファイルには触らない。
+export async function syncProfile(
+  p: Profile,
+  key: CryptoKey | undefined,
+  store: ProfileStore,
+  check: () => void,
+) {
+  requireValid(inProfile());
+  const { remote, own, articles } = await profileCopies(p, key, store, check);
+  check();
+  const local = new Map((await listRecords()).map((post) => [post.id, post]));
+  const conflicts = new Map<string, PendingMemoConflict>();
+  check();
+  const seeded = !local.size && (await seedProfile(remote));
+  for (const post of remote.values()) {
+    check();
+    if (seeded && !post.deletedAt) continue;
+    if (JSON.stringify(local.get(post.id)) === JSON.stringify(post)) continue;
+    await mergeRemote(post, { onConflict: (c) => conflicts.set(c.id, c) });
+  }
+  check();
+  if (conflicts.size) return [...conflicts.values()];
+  const posts = await listRecords();
+  await receiveArticles(articles, posts, check);
+  const articleStamp = await articleChangeStamp();
+  const bodies = await profileArticles(posts);
+  check();
+  // 初回の読み取りだけで別端末の全データを複製しない。
+  const dirty = (await pendingIds()).size > 0;
+  const changed = own
+    ? JSON.stringify(own.posts) !== JSON.stringify(posts) ||
+      JSON.stringify(own.articles) !== JSON.stringify(bodies)
+    : dirty ||
+      posts.some((post) => preferRemote(post, remote.get(post.id))) ||
+      hasUnsentArticles(bodies, articles, posts);
+  if (changed) {
+    const encoded = await encodeProfileData(p, key, posts, bodies);
+    check();
+    await store.write(file(p), encoded);
+    check();
+    requireValid((await store.read(file(p))) === encoded);
+  }
+  check();
+  if (dirty) {
+    // 確認中に編集したカードを同期待ちから消さない。
+    const tx = (await libraryDatabase()).transaction('pending', 'readwrite');
+    const store = tx.objectStore('pending');
+    await commitWrites(tx, async () => {
+      const snapshot = new Map(posts.map((post) => [post.id, post.updatedAt]));
+      for (const row of await request(store.getAll())) {
+        if (snapshot.get(row.id) === row.updatedAt) store.delete(row.id);
+      }
+    });
+  }
+  check();
+  const ready = await commitSyncResult(new Date().toISOString(), new Map(), articleStamp);
+  if (!ready) throw new Error('Profile changed during sync');
+  return [];
+}
