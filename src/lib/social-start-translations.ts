@@ -1,4 +1,9 @@
 export const socialStartTranslations: Readonly<Record<string, readonly [string, string, string]>> = {
+  'Pin TrueFav in Chrome’s Extensions menu to keep the icon on your toolbar.': [
+    'Chrome 확장 프로그램 메뉴에서 TrueFav를 고정하면 도구 모음에 아이콘이 항상 표시됩니다.',
+    '在 Chrome 的扩展程序菜单中固定 TrueFav，工具栏上就会一直显示它的图标。',
+    '在 Chrome 的擴充功能選單中釘選 TrueFav，即可在工具列上隨時使用圖示。',
+  ],
   'Review post': ['게시물 확인', '查看帖子', '檢視貼文'],
   'Open the saved card or review the post URL before saving it.': [
     '이미 저장한 카드는 열립니다. 저장되지 않은 게시물은 URL을 확인한 후 저장할 수 있습니다.',

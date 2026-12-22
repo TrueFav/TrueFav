@@ -1,4 +1,43 @@
 export const migrationTranslations: Readonly<Record<string, readonly [string, string, string]>> = {
+  'Import notes': ['메모 가져오기', '导入笔记', '匯入記事'],
+  'Import from another service': ['다른 서비스에서 가져오기', '从其他服务导入', '從其他服務匯入'],
+  'Import source': ['가져올 서비스', '导入来源', '匯入來源'],
+  'Browser bookmarks': ['브라우저 북마크', '浏览器书签', '瀏覽器書籤'],
+  'Hatena Bookmark': ['하테나 북마크', 'Hatena Bookmark', 'Hatena Bookmark'],
+  '{0} ({1})': ['{0} ({1})', '{0}（{1}）', '{0}（{1}）'],
+  'Import notes from Google Keep': [
+    'Google Keep 메모 가져오기',
+    '从 Google Keep 导入笔记',
+    '從 Google Keep 匯入記事',
+  ],
+  'Choose an HTML bookmark export from your browser. You can select folders.': [
+    '브라우저에서 내보낸 북마크 HTML 파일을 선택하세요. 폴더별로 가져올 수 있습니다.',
+    '选择从浏览器导出的书签 HTML 文件。可以按文件夹选择。',
+    '選擇從瀏覽器匯出的書籤 HTML 檔。可依資料夾選取。',
+  ],
+  'Choose an ENEX export from Evernote. You can select tags.': [
+    'Evernote에서 내보낸 ENEX 파일을 선택하세요. 태그별로 가져올 수 있습니다.',
+    '选择从 Evernote 导出的 ENEX 文件。可以按标签选择。',
+    '選擇從 Evernote 匯出的 ENEX 檔。可依標籤選取。',
+  ],
+  'Unzip Google Takeout and select JSON files in the Keep folder. Choose up to 1,000 files (2 MB each, 50 MB total).':
+    [
+      'Google Takeout에서 받은 ZIP 파일을 풀고 Keep 폴더의 JSON 파일을 선택하세요. 파일당 2 MB, 한 번에 최대 1,000개, 총 50 MB까지 선택할 수 있습니다.',
+      '解压 Google Takeout 的 ZIP 文件，选择 Keep 文件夹中的 JSON 文件。每次最多选择 1,000 个文件，单个文件不超过 2 MB，合计不超过 50 MB。',
+      '解壓縮 Google Takeout 的 ZIP 檔，選取 Keep 資料夾中的 JSON 檔。每次最多選取 1,000 個檔案，每個檔案不超過 2 MB，合計不超過 50 MB。',
+    ],
+  'Text and checklists are saved as plain text. Labels become tags. Trash, attachments and reminders are excluded.':
+    [
+      '본문과 체크리스트는 일반 텍스트로 저장하고 라벨은 태그로 가져옵니다. 휴지통, 첨부 파일, 알림은 제외합니다.',
+      '正文和核对清单以纯文本保存，标签可导入为我的标签。不导入回收站中的笔记、附件和提醒。',
+      '內文和核取清單會儲存為純文字，標籤可匯入為我的標籤。不匯入垃圾桶內的記事、附件和提醒。',
+    ],
+  'Unzip the Markdown & CSV export. Choose the database CSV for links or switch to Obsidian (Markdown) for pages. Attachments are excluded.':
+    [
+      '마크다운과 CSV로 내보낸 ZIP을 푸세요. 링크는 데이터베이스 CSV를, 페이지는 가져올 서비스에서 Obsidian(Markdown)을 선택하세요. 첨부 파일은 제외합니다.',
+      '用 Markdown 和 CSV 格式导出并解压。导入链接请选择数据库 CSV，导入页面请将来源切换到 Obsidian（Markdown）。不包含附件。',
+      '以 Markdown 和 CSV 格式匯出並解壓縮。匯入連結請選資料庫 CSV，匯入頁面請將來源切換為 Obsidian（Markdown）。不含附件。',
+    ],
   '{0} items outside these results are also selected.': [
     '검색 결과 외에 {0}개가 더 선택되어 있습니다.',
     '搜索结果以外另有 {0} 项已选中。',

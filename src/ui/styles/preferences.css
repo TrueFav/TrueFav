@@ -153,3 +153,23 @@
   color: #493e32;
   background: #fffdf9;
 }
+
+.backup-inspection {
+  margin: 12px 0;
+  border: 1px solid var(--line);
+  padding: 12px;
+  border-radius: 12px;
+}
+.backup-inspection summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.backup-inspection [data-result='error'] {
+  color: #a13a17;
+}
+.backup-inspection .button {
+  white-space: normal;
+  height: auto;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}

@@ -1,6 +1,6 @@
 {
   "name": "truefav",
-  "version": "0.20.2",
+  "version": "0.20.4",
   "license": "MIT",
   "private": true,
   "type": "module",
@@ -38,6 +38,7 @@
     "check:web-update": "node scripts/browser-web-update-check.mjs",
     "check:mcp-ui": "node scripts/browser-mcp-check.mjs",
     "check:ai": "node scripts/browser-ai-check.mjs",
+    "check:phixiv-plugin": "node scripts/check-phixiv-plugin.mjs",
     "check:phixiv": "node scripts/browser-phixiv-check.mjs",
     "check:pixiv-cover": "node scripts/browser-pixiv-cover-check.mjs",
     "check:side-panel": "node scripts/browser-side-panel-check.mjs && node scripts/browser-page-panel-check.mjs",
@@ -57,6 +58,7 @@
     "build:pages": "node scripts/build-pages.mjs",
     "check:pages": "node --test tests/pages-build.test.ts tests/pages-drive.test.ts && node scripts/browser-pages-check.mjs",
     "check:web": "node scripts/check-web.mjs",
+    "check:library-pages": "node scripts/browser-library-pages-check.mjs",
     "check:sync-tabs": "node scripts/browser-sync-tabs-check.mjs",
     "check:browsers": "node --import tsx scripts/check-browsers.mjs",
     "build:example": "node scripts/build-module-example.mjs",

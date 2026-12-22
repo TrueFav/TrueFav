@@ -1,6 +1,7 @@
 import { domainTag, manualOnlyDomains, siteName } from './domain-tags';
 import { isSocialBookmark } from './post-details';
 import { filterPosts, fold, searchTerms, searchText, tagSuggestions } from './query';
+import { quickMatcher } from './quick-match';
 import { savedLinkKey } from './saved-link';
 import { captureOrigins } from './social';
 import type { Favorite } from './types';
@@ -10,14 +11,23 @@ export type SidePanelMode = 'bookmarks' | 'social' | 'all';
 export interface SidePanelSettings {
   mode: SidePanelMode;
   tag?: string;
+  tags?: string[];
   network?: string;
+}
+
+// 1件のときは従来の形式を保ち、複数のときも旧版が先頭のタグを読めるようにする。
+export const panelTagLimit = 32;
+export function panelTags(settings: SidePanelSettings) {
+  return settings.tags ?? (settings.tag ? [settings.tag] : []);
 }
 
 interface Options {
   query?: string;
+  suggestSimilar?: boolean;
   pinned?: readonly string[];
   limit?: number;
   links?: readonly string[];
+  ranking?: readonly string[];
   excludeUrls?: Pick<ReadonlySet<string>, 'has'>;
 }
 
@@ -27,10 +37,21 @@ export function normalizeSidePanelSettings(value?: unknown): SidePanelSettings {
   const input = value as Record<string, unknown>;
   if (Object.hasOwn(input, 'mode') && (input.mode === 'social' || input.mode === 'all'))
     settings.mode = input.mode;
-  if (Object.hasOwn(input, 'tag') && typeof input.tag === 'string') {
-    const tag = input.tag.trim().normalize('NFC');
-    if (tag && tag.length <= 80) settings.tag = tag;
+  const selected = new Set<string>();
+  const raw =
+    Object.hasOwn(input, 'tags') && Array.isArray(input.tags)
+      ? input.tags.slice(0, panelTagLimit)
+      : Object.hasOwn(input, 'tag')
+        ? [input.tag]
+        : [];
+  for (const value of raw) {
+    if (typeof value !== 'string') continue;
+    const tag = value.trim().normalize('NFC');
+    if (tag && tag.length <= 80) selected.add(tag);
   }
+  const tags = [...selected];
+  if (tags.length) settings.tag = tags[0];
+  if (tags.length > 1) settings.tags = tags;
   // 旧版や追加サービスから保存したSNSも絞り込みの対象にできる。
   if (
     settings.mode !== 'bookmarks' &&
@@ -117,7 +138,9 @@ function indexLinks(posts: readonly Favorite[]) {
     return aliases.get(savedLinkKey(href));
   }
   function candidates(settings: SidePanelSettings, options: Options) {
-    const { mode, tag, network } = normalizeSidePanelSettings(settings);
+    const normalized = normalizeSidePanelSettings(settings);
+    const { mode, network } = normalized;
+    const selected = panelTags(normalized);
     const words = searchTerms(options.query);
     if (!modes.has(mode)) {
       const rows =
@@ -132,13 +155,23 @@ function indexLinks(posts: readonly Favorite[]) {
         ? Math.max(0, Math.floor(options.limit))
         : 50;
     const pins = new Map(options.links?.map((id, index) => [id, index]));
+    // 検索語のない「最近の保存」には開いた順を混ぜない。固定リンクの順序も維持する。
+    if (words.length && options.ranking) {
+      for (const id of options.ranking) {
+        if (!pins.has(id)) pins.set(id, pins.size);
+      }
+    }
     const kept: Favorite[] = [],
       recent: Favorite[] = [];
     let total = 0;
     let first: Favorite | undefined;
     let firstRank = Infinity;
+    const matchingTabs = new Set<string>();
+    const similar = options.suggestSimilar && options.query ? quickMatcher(options.query) : undefined;
+    const fallback: Favorite[] = [];
     for (const item of rows) {
-      if ((network && services.get(item) !== network) || (tag && !item.tags.includes(tag))) continue;
+      if ((network && services.get(item) !== network) || selected.some((tag) => !item.tags.includes(tag)))
+        continue;
       if (words.length) {
         const text = searchText(item, textCache);
         let more = extra.get(item);
@@ -148,8 +181,11 @@ function indexLinks(posts: readonly Favorite[]) {
           );
           extra.set(item, more);
         }
-        if (words.some(({ negative, term }) => negative === (text.includes(term) || more.includes(term))))
+        if (words.some(({ negative, term }) => negative === (text.includes(term) || more.includes(term)))) {
+          if (similar && total < limit && fallback.length < 10000 && !options.excludeUrls?.has(item.url))
+            fallback.push(item);
           continue;
+        }
       }
       // Enter で開く保存リンクは、タブとの重複を除く前の並びで決める。
       const rank = pins.get(item.id);
@@ -157,13 +193,27 @@ function indexLinks(posts: readonly Favorite[]) {
         first = item;
         firstRank = rank ?? Infinity;
       }
-      if (options.excludeUrls?.has(item.url)) continue;
+      if (options.excludeUrls?.has(item.url)) {
+        matchingTabs.add(item.url);
+        continue;
+      }
       total++;
       const bucket = rank !== undefined ? kept : recent;
       if (bucket === kept || bucket.length < limit) bucket.push(item);
     }
     if (kept.length > 1) kept.sort((a, b) => pins.get(a.id)! - pins.get(b.id)!);
-    return { items: kept.concat(recent).slice(0, limit), first, total, pinned, tags, networks };
+    const items = kept.concat(recent).slice(0, limit);
+    if (similar && items.length < limit) {
+      // 文字通りの一致で候補が埋まるときは、読み変換も誤入力の照合も行わない。
+      const approximate = fallback.map((item) => ({ item, score: similar(item) })).filter((row) => row.score);
+      approximate.sort(
+        (a, b) => a.score - b.score || (pins.get(a.item.id) ?? Infinity) - (pins.get(b.item.id) ?? Infinity),
+      );
+      items.push(...approximate.slice(0, limit - items.length).map((row) => row.item));
+      total += approximate.length;
+      first ??= items[0];
+    }
+    return { items, first, total, pinned, tags, networks, matchingTabs };
   }
   return { find, candidates };
 }

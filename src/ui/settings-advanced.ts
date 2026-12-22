@@ -7,7 +7,7 @@ import { withDomainTag } from '../lib/domain-tags';
 import { action, dialog, panelUpdates, toast } from './dialogs';
 import { button, el } from './elements';
 import { isDemo, library, web, type LibraryView } from './library-state';
-import { phixivCoverSetting } from './phixiv-covers';
+import { artworkCovers } from '../integrations/artwork';
 import { quickSearchSettings } from './search-settings';
 import { sidePanelPreferences } from './side-panel-settings';
 import { switchRow } from './social-panel';
@@ -26,7 +26,7 @@ export function showAdvancedSettings(panel: HTMLElement, view: LibraryView) {
       };
     }
   }
-  if (!isDemo) panel.append(phixivCoverSetting(renderGrid));
+  if (!isDemo && artworkCovers) panel.append(artworkCovers.setting(renderGrid, toast));
 
   panel.append(
     switchRow(

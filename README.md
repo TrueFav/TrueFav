@@ -14,7 +14,7 @@ Save social posts, articles, cloud file links and notes in one place with TrueFa
 
 Remember the quiet window seat where you could read, but not the café’s name? In the tour, save a fictional café and search for **window seat**. Then see what your saved cafés might reveal about your taste. The 24 sample cards stay separate from your library. The AI reply is prewritten and nothing is sent to an AI service.
 
-Watch on YouTube in [English](https://youtu.be/fPPxbu9TdSM) or [Japanese](https://youtu.be/g6xLjA_367w).
+[TrueFav in 30 seconds](https://truefav.github.io/videos/en/) · Watch on YouTube in [English](https://youtu.be/fPPxbu9TdSM) or [Japanese](https://youtu.be/g6xLjA_367w).
 
 ![The English TrueFav demo showing saved posts, articles and notes as cards](web/about/en/gallery.png)
 
@@ -23,14 +23,14 @@ Watch on YouTube in [English](https://youtu.be/fPPxbu9TdSM) or [Japanese](https:
 - **[Web app](https://truefav.github.io/guide/en/#save)** — Paste a link in **Add URL**, or use **Add note** without a link. You can also [share from your phone](https://truefav.github.io/guide/en/#mobile) or [save a file link](https://truefav.github.io/guide/en/#files).
 - **[Chrome extension](https://truefav.github.io/guide/en/#chrome)** — Right-click a page to save it. In [Social integrations](https://truefav.github.io/guide/en/#social), choose whether to save posts when you like or bookmark them on X.
 - **[The in-page sidebar in Chrome](https://truefav.github.io/guide/en/#side-panel)** — From 0.20.1, click the toolbar icon to find saved links without shrinking the page. Drag the left edge to resize the sidebar. Set an auto-hide delay under Advanced → Sidebar. With your permission, it can also show site icons from Chrome. Use × to close it in every tab in this Chrome profile. Auto-hide affects only the current page.
-- **[Quick search](https://truefav.github.io/guide/en/#quick-search)** — In the 0.20.2 Chrome extension, open saved links from the sidebar, a centered search box or the address bar with <code>tf</code> + Tab. Switching to open tabs, suggestions in [TrueFav New Tab 1.1.0](https://truefav.github.io/guide/en/#new-tab) and searches with Chrome’s default search engine are separate options. All three are off by default.
+- **[Quick search](https://truefav.github.io/guide/en/#quick-search)** — In the 0.20.4 Chrome extension, open saved links from the sidebar, a centered search box or the address bar with <code>tf</code> + Tab. Switching to open tabs, suggestions in [TrueFav New Tab 1.1.0](https://truefav.github.io/guide/en/#new-tab) and searches with Chrome’s default search engine are separate options. All three are off by default.
 - **Video thumbnails** — When you save a YouTube or Niconico video page in the extension, TrueFav checks that the thumbnail matches the video and saves its URL without copying the image. Manually attached images take priority. You can remove the thumbnail by editing the card.
-- **[Import your collection](https://truefav.github.io/guide/en/#migration)** — Choose items from browser bookmarks in HTML, Evernote notes in ENEX or existing CSV exports from Raindrop.io and Pocket. Import individual Markdown files from Obsidian or Notion. You can also restore directly from a TrueFav offline HTML file.
+- **[Import your collection](https://truefav.github.io/migrate/en/)** — Pick the browser bookmarks (HTML), Evernote notes (ENEX) or Google Keep notes and checklists you want to bring over. You can also import CSV exports from Raindrop.io and Pocket, import Markdown files from Obsidian and Notion, or restore a TrueFav offline HTML file.
 
 **What’s new in 0.20.0**
 
 - **Avoid duplicate links** — Paste a link to a post you saved through the X integration or a short URL for a YouTube video you already saved, and TrueFav points you to the existing card. You can still save a link to a specific playback position separately.
-- **Import links and undo an import** — Choose links from a Notion database CSV or a Hatena Bookmark HTML export. After a selective import, you can move just the new, unchanged cards to Trash. Use **Undo last import** before reloading the tab or starting another import.
+- **[Import links and undo an import](https://truefav.github.io/guide/en/#migration)** — Choose links from a Notion database CSV or a Hatena Bookmark HTML export. After a selective import, you can move just the new, unchanged cards to Trash. Use **Undo last import** before reloading the tab or starting another import.
 - **[TrueFav New Tab 1.0.0](https://truefav.github.io/guide/en/#new-tab)** — Enable this optional extension alongside TrueFav for Chrome 0.20.0 or later to replace the new tab page with a search box for your library. Pinned links are hidden by default. Enable them in the main extension under Advanced → Sidebar (General → Side panel in 0.20.0).
 
 [Search](https://truefav.github.io/guide/en/#search) across titles, authors, saved post text, captured article text and your notes. You can add tags at any time.
@@ -66,7 +66,7 @@ If you enable write requests, your assistant can propose saving a chat summary a
 
 ## Run from source
 
-This source tree is for TrueFav **0.20.2**. Chrome reviews the main extension and TrueFav New Tab separately, so their release dates may differ. Freeing up space in the web app after transfer requires 0.19.4 or later in both apps. [Check which version is open](https://truefav.github.io/guide/en/#version) · [changelog](CHANGELOG.md).
+This source tree is for TrueFav **0.20.4**. Chrome reviews the main extension and TrueFav New Tab separately, so their release dates may differ. Freeing up space in the web app after transfer requires 0.19.4 or later in both apps. [Check which version is open](https://truefav.github.io/guide/en/#version) · [changelog](CHANGELOG.md).
 
 Use Node.js 22.18 or later. From the project root, run the following commands. Leave the connection settings blank for local saving and search.
 
@@ -80,7 +80,7 @@ Append `?demo=1&tour=1&lang=en` to the displayed URL. Use `?demo=1` to explore w
 
 Run `npm run build` and [load `dist` in Chrome](docs/guide.md#chromeに読み込む). Run `npm run build:web` for the web app or `npm run verify` for the full checks.
 
-Developer guides in Japanese cover [setup](docs/development.md), [social integrations](docs/integrations.md), [new features](docs/features.md), [hosting an MCP server](remote/README.md) and [releases](docs/release.md).
+Developer guides in Japanese cover [setup](docs/development.md), [social integrations](docs/integrations.md), [adding import sources](docs/migrations.md), [new features](docs/features.md), [hosting an MCP server](remote/README.md) and [releases](docs/release.md).
 
 ## Feedback
 

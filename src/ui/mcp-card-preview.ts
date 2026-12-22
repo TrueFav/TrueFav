@@ -2,7 +2,7 @@ import { currentLanguage, uiText } from '../lib/i18n';
 import { cardSharing, type CardSharing } from '../lib/mcp-card-preview';
 import type { Favorite } from '../lib/types';
 import { el } from './elements';
-import { phixivNotice } from './mcp-phixiv';
+import { phixivPlugin } from '../integrations/artwork';
 
 function status(row: CardSharing) {
   if (row.status === 'paused') return uiText('更新休止中', 'Updates paused');
@@ -38,6 +38,39 @@ function badge(row: CardSharing) {
   return label;
 }
 
+function guidance(row: CardSharing) {
+  if (row.reason === 'removed') return;
+  if (row.reason === 'tag')
+    return uiText(
+      '共有する場合は、このカードに「{0}」をマイタグとして付け、保存後に「AI連携」で更新してください。',
+      'To share, add “{0}” as a personal tag, save the card and update AI integration.',
+      row.tag,
+    );
+  if (row.reason === 'site')
+    return uiText(
+      'サイト名以外のマイタグをカードと共有設定の両方に指定してください。',
+      'Use the same personal tag on the card and in sharing settings. Choose a tag other than the site name.',
+    );
+  if (row.reason)
+    return uiText(
+      '「AI連携」で共有する項目と対象カードを確認してください。設定の変更は同じ条件のほかのカードにも適用されます。',
+      'Review the fields and cards selected in AI integration. Changes also apply to other matching cards.',
+    );
+  if (row.kind === 'local')
+    return uiText(
+      'PCの共有ファイルを更新し、AIが同じファイルを参照しているか確認してください。',
+      'Update the shared file on your computer and check that AI is using the same file.',
+    );
+  return row.status === 'eligible'
+    ? uiText(
+        'タイトルやマイタグで検索してみてください。見つからなければ、AI側でTrueFavの接続を確認してください。',
+        'Try the title or a personal tag. If the card is missing, check the TrueFav connection in your AI app.',
+      )
+    : uiText(
+        '「AI連携」でクラウドの共有状況を確認し、「今すぐ更新」を押してください。更新後にAIで検索し直します。',
+        'In AI integration, check cloud sharing and select Update now. Search again after the update.',
+      );
+}
 function preview(row: CardSharing) {
   const box = el('section', 'sharing-preview');
   const hint = (text: string) => box.append(el('p', '', text));
@@ -56,13 +89,33 @@ function preview(row: CardSharing) {
     hint(uiText('「AI連携」で更新状況を確認してください。', 'Check for updates in AI integration.'));
   const reason = exclusion(row);
   if (reason) hint(reason);
+  const next = guidance(row);
+  if (next) {
+    const help = el('div', 'sharing-help');
+    help.append(
+      el('strong', '', uiText('AIから見つからないとき', 'If AI cannot find this card')),
+      el('p', '', next),
+    );
+    if (!reason && (row.memoExcluded || row.articleExcluded))
+      help.append(
+        el(
+          'p',
+          '',
+          uiText(
+            '「AI連携」で共有する項目と対象カードを確認してください。設定の変更は同じ条件のほかのカードにも適用されます。',
+            'Review the fields and cards selected in AI integration. Changes also apply to other matching cards.',
+          ),
+        ),
+      );
+    box.append(help);
+  }
   const fields = row.fields;
   if (!fields) return box;
   if (row.memoExcluded)
     hint(uiText('メモの共有がオフのため、メモは除きます。', 'Note sharing is off. The note is excluded.'));
   if (row.articleExcluded) hint(uiText('記事本文は共有しません。', 'Article text is excluded.'));
   if (row.imagesExcluded) hint(uiText('添付画像は共有しません。', 'Attached images are excluded.'));
-  if (fields.phixivUrl) hint(phixivNotice());
+  if (phixivPlugin && fields.phixivUrl) hint(phixivPlugin.mcp.notice());
   if (row.split)
     hint(
       uiText(
@@ -83,7 +136,7 @@ function preview(row: CardSharing) {
   }
   field(uiText('タイトル', 'Title'), fields.title);
   field('URL', fields.url);
-  field(uiText('画像閲覧用リンク（phixiv）', 'Viewing link (phixiv)'), fields.phixivUrl);
+  if (phixivPlugin) field(phixivPlugin.mcp.fieldLabel(), fields.phixivUrl);
   field(uiText('ファイル名', 'File name'), fields.fileName);
   field(uiText('投稿者名', 'Author'), fields.author);
   field(uiText('マイタグ', 'My tags'), fields.tags.join(' · '));

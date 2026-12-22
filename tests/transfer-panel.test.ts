@@ -70,11 +70,10 @@ test('保存先の選択中は取り込みと全形式の書き出しを止め�
   Object.assign(window, { showSaveFilePicker: pick });
   const first = open();
   first.backup.click();
-  assert.equal(first.controls.length, 12);
-  assert.ok(first.controls.some((control) => control.id === 'import-notion'));
-  assert.ok(first.controls.some((control) => control.id === 'import-hatena'));
-  assert.ok(first.controls.some((control) => control.id === 'import-markdown'));
-  assert.ok(first.controls.some((control) => control.matches('input[type=file][multiple]')));
+  const selector = document.querySelector<HTMLSelectElement>('#migration-source')!;
+  assert.equal(selector.disabled, true);
+  for (const id of ['notion', 'hatena', 'markdown', 'keep'])
+    assert.ok(selector.querySelector('option[value="' + id + '"]'));
   assert.ok(first.controls.every((node) => node.disabled));
 
   const next = open();
@@ -212,6 +211,9 @@ test('Notionの列選択と確認後、設定を開き直しても直前の取�
   const { listPosts, removePosts } = await import('../src/lib/repository');
   const before = await listPosts();
   const { read } = open();
+  const selector = document.querySelector<HTMLSelectElement>('#migration-source')!;
+  selector.value = 'notion';
+  selector.dispatchEvent(new window.Event('change') as unknown as Event);
   const file = document.querySelector<HTMLInputElement>('#import-notion + input')!;
   const sample = new File(
     ['名前,訪問先,タグ,メモ,担当\n図書館,https://library.example/place,外出,市内,個人用'],

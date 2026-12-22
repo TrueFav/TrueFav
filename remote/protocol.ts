@@ -24,7 +24,7 @@ import {
   splitExcerpt,
   type SplitIndex,
 } from '../src/lib/mcp-split';
-import { phixivLink } from '../src/lib/phixiv';
+import { phixivAvailable, phixivLink } from '../src/lib/phixiv';
 import { fold, searchTerms } from '../src/lib/query';
 
 type Store = {
@@ -589,7 +589,11 @@ export async function handleMcp(request: Request, store: Store, allowWrite: bool
     );
     if (method === 'tools/list') {
       const tools = available.map(({ definition }) => {
-        if (!index.scope.phixiv || !['search_bookmarks', 'get_bookmark'].includes(definition.name))
+        if (
+          !phixivAvailable ||
+          !index.scope.phixiv ||
+          !['search_bookmarks', 'get_bookmark'].includes(definition.name)
+        )
           return definition;
         return {
           ...definition,

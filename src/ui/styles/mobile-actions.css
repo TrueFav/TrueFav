@@ -1,0 +1,114 @@
+.mobile-actions {
+  display: none;
+}
+@media (max-width: 600px) {
+  .web-app .main:has(> .mobile-actions) {
+    padding-bottom: calc(76px + env(safe-area-inset-bottom));
+  }
+  html:has(.mobile-actions) {
+    scroll-padding-bottom: calc(78px + env(safe-area-inset-bottom));
+  }
+  .web-app .mobile-actions {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 3;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: stretch;
+    padding: 6px max(10px, env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom))
+      max(10px, env(safe-area-inset-left));
+    background: #fffdf9;
+    border-top: 1px solid var(--line);
+    box-shadow: 0 -3px 16px #64452c0d;
+    gap: 5px;
+  }
+  .web-app .mobile-actions button {
+    min-height: 48px;
+    padding: 5px 2px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    font-size: 12px;
+    line-height: 1.2;
+    border-radius: 11px;
+    overflow-wrap: anywhere;
+    color: var(--ink);
+  }
+  .web-app .mobile-actions button:active {
+    background: #f8ece2;
+  }
+  .web-app .mobile-actions .mobile-add {
+    color: #fff;
+    background: #a54b30;
+  }
+  .web-app .mobile-actions .mobile-add:active {
+    background: #8d4028;
+  }
+  .web-app .main:not(:has(.post-card)) .mobile-tags {
+    display: none;
+  }
+  .web-app .main:not(:has(.post-card)) .mobile-actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .web-app:has(
+      .sidebar.open,
+      .batch-bar:not([hidden]),
+      input:not([type='checkbox']):focus,
+      textarea:focus,
+      [contenteditable]:focus,
+      dialog[open]
+    )
+    .mobile-actions {
+    display: none;
+  }
+  .web-app:has(.mobile-actions) .toast:not(.modal-toast) {
+    bottom: calc(80px + env(safe-area-inset-bottom));
+  }
+  .web-app .dialog.mobile-tag-picker[open] {
+    margin: auto auto 0;
+    width: min(100%, 500px);
+    max-height: min(72dvh, 540px);
+    display: flex;
+    flex-direction: column;
+    border-radius: 18px 18px 0 0;
+  }
+  .web-app .mobile-tag-picker .dialog-body {
+    padding: 4px 12px;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  .mobile-card-choice {
+    display: grid;
+    grid-template-columns: 20px minmax(0, 1fr);
+    width: 100%;
+    min-height: 48px;
+    align-items: center;
+    gap: 2px 8px;
+    padding: 11px 8px;
+    text-align: start;
+    border-bottom: 1px solid var(--line);
+    color: var(--ink);
+    font-size: 14px;
+  }
+  .mobile-card-choice .icon {
+    color: var(--accent);
+  }
+  .mobile-card-choice span {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+  }
+  .mobile-card-choice small {
+    grid-column: 2;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .mobile-tag-picker .dialog-footer {
+    padding-bottom: calc(12px + env(safe-area-inset-bottom));
+  }
+}

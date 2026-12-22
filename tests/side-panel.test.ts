@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   normalizeSidePanelSettings,
+  panelTags,
   sidePanelCandidates,
   sidePanelNetwork,
   savedPanelLink,
@@ -42,6 +43,43 @@ test('サイドパネルは通常のブックマークが既定。不正な設�
     normalizeSidePanelSettings({ mode: 'all', tag: 'a'.repeat(81), network: 'https://x.com' }),
     { mode: 'all' },
   );
+});
+
+test('サイドバーの複数タグは正規化して保存し、1件に減らしたら旧版と同じ形式に戻る', () => {
+  const settings = normalizeSidePanelSettings({
+    mode: 'all',
+    tag: '置き換え前',
+    tags: [' カ\u3099イド ', 'ガイド', '', '旅', 5, 'a'.repeat(81)],
+    query: '一時入力',
+  });
+  assert.deepEqual(settings, { mode: 'all', tag: 'ガイド', tags: ['ガイド', '旅'] });
+  assert.deepEqual(normalizeSidePanelSettings(settings), settings);
+  assert.deepEqual(normalizeSidePanelSettings({ ...settings, tags: ['旅'] }), { mode: 'all', tag: '旅' });
+  assert.deepEqual(normalizeSidePanelSettings({ ...settings, tags: [] }), { mode: 'all' });
+  assert.deepEqual(panelTags(normalizeSidePanelSettings({ tag: '旅' })), ['旅']);
+  assert.deepEqual(panelTags(normalizeSidePanelSettings(Object.create({ tags: ['旅'] }))), []);
+  assert.equal(
+    panelTags(normalizeSidePanelSettings({ tags: Array.from({ length: 100 }, (_, i) => String(i)) })).length,
+    32,
+  );
+});
+
+test('サイドバーはタグをすべて含む保存リンクをSNS・複数の検索語・除外語と組み合わせて検索する', () => {
+  const match = { ...post, tags: ['旅', '公園'] };
+  const other = link('公園の散歩', undefined, ['旅', '公園']);
+  const rows = [match, other, link('公園', undefined, ['公園']), link('散歩', undefined, ['旅'])];
+  const settings = { mode: 'all' as const, tags: ['公園', '旅'] };
+  assert.deepEqual(sidePanelCandidates(rows, settings, { links: [other.id] }).items, [other, match]);
+  assert.deepEqual(sidePanelCandidates(rows, { ...settings, network: 'x' }).items, [match]);
+  assert.deepEqual(sidePanelCandidates(rows, settings, { query: '公園 散歩 -朝' }).items, [other]);
+  assert.deepEqual(sidePanelCandidates(rows, { ...settings, tags: ['公園', '消えたタグ'] }).items, []);
+  const tab = sidePanelCandidates(rows, settings, {
+    query: '駅 散歩',
+    excludeUrls: new Set(rows.map((row) => row.url)),
+  });
+  assert.deepEqual([...tab.matchingTabs], [match.url]);
+  assert.equal(tab.first, match);
+  assert.equal(tab.total, 0);
 });
 
 test('保存時のSNS情報がない投稿URLも本体と同じくSNSに分類する', () => {
@@ -116,6 +154,7 @@ test('ゴミ箱、削除済み、内部キー、認証情報付き・不正なUR
       tags: ['クラウド'],
       pinned: [],
       networks: [],
+      matchingTabs: new Set(),
     });
 });
 

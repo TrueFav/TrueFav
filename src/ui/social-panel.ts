@@ -83,10 +83,7 @@ const socialDescriptions: Record<CaptureService, string> = {
     '表示中の投稿から本文、投稿者、画像のURLなどを保存します。',
     'Save text, author and image URLs from the visible post.',
   ),
-  pixiv: uiText(
-    '作品名、作者、タグを保存します。「詳細設定」で表紙の表示にphixivを使えます。',
-    'Save the title, creator and tags. You can use phixiv for covers in Advanced.',
-  ),
+  pixiv: uiText('作品名、作者、タグを保存します。', 'Save the title, creator and tags.'),
   youtube: uiText(
     '動画のURLとタイトルを保存します。再生ページでチャンネルのリンクを右クリックすると、投稿者を登録できます。',
     'Save the video URL and title. Right-click a channel link on the video page to set the creator.',
@@ -151,54 +148,8 @@ function shortcutAddress() {
   return { address, copy };
 }
 
-export function webSharing(panel: HTMLElement) {
-  panel.append(
-    el('h3', 'panel-title', uiText('スマホからリンクを保存', 'Save links from your phone')),
-    el(
-      'p',
-      'panel-description',
-      uiText(
-        '共有したURLを確認し、必要ならメモを添えて「保存する」を押します。共有先に表示されない場合は「URLを追加」に貼り付けられます。',
-        'Check the shared URL, add a note if you like and tap Save. You can also paste a link in Add URL.',
-      ),
-    ),
-  );
-
-  const android = el('section', 'sharing-guide');
-  android.append(
-    el('h4', '', uiText('Android・PC', 'Android and desktop')),
-    el(
-      'p',
-      '',
-      uiText(
-        'ChromeのメニューからTrueFavをインストールして一度開きます。ほかのアプリで「共有」を押し、TrueFavを選んでください。',
-        'Install TrueFav from the Chrome menu and open it once. In another app, tap Share and choose TrueFav.',
-      ),
-    ),
-  );
-
-  if (installPrompt) {
-    const install = button(
-      uiText('TrueFavをインストール', 'Install TrueFav'),
-      'button primary small',
-      () =>
-        void action(async () => {
-          const prompt = installPrompt;
-          if (!prompt) return;
-          installPrompt = undefined;
-          install.remove();
-          await prompt.prompt();
-        }),
-      'download',
-    );
-    android.append(install);
-  }
-
-  // iPadのデスクトップ表示も考慮する。判別できない環境にも手動の作成手順は表示する。
-  const appleMobile =
-    /iPhone|iPad|iPod/.test(navigator.userAgent) ||
-    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  const ios = el('section', 'sharing-guide shortcut-guide');
+// 配布用ショートカットの保存先は公式サイト固定。独自の設置先ではそのURLで作成する。
+function manualShortcutSetup(ios: HTMLElement, appleMobile: boolean) {
   const { address, copy } = shortcutAddress();
   const controls = el('div', 'shortcut-actions');
   controls.append(copy);
@@ -208,37 +159,7 @@ export function webSharing(panel: HTMLElement) {
     controls.append(create);
   }
 
-  ios.append(el('h4', '', uiText('iPhone・iPad', 'iPhone and iPad')));
-  const installUrl =
-    appleMobile &&
-    !isDemo &&
-    shortcutInstallUrl(
-      location.href,
-      document.querySelector<HTMLMetaElement>('meta[name="truefav-ios-shortcut"]')?.content,
-    );
-  const manualSetup = installUrl ? el('details') : ios;
-  if (installUrl) {
-    const install = el('a', 'button primary small', uiText('「TrueFavに保存」を追加', 'Get Save to TrueFav'));
-    install.href = installUrl;
-    install.rel = 'noopener noreferrer';
-    install.target = '_blank';
-    manualSetup.append(
-      el('summary', '', uiText('自分でショートカットを作る', 'Build the shortcut manually')),
-    );
-    ios.append(
-      el(
-        'p',
-        '',
-        uiText(
-          'iCloudで内容を確認し、追加します。共有メニューから使うと公式Web版でリンクを確認できます。',
-          'Review the shortcut in iCloud and add it. Use it from the share sheet to review a link in the official web app.',
-        ),
-      ),
-      install,
-      manualSetup,
-    );
-  }
-  manualSetup.append(
+  ios.append(
     el(
       'p',
       '',
@@ -294,6 +215,130 @@ export function webSharing(panel: HTMLElement) {
     ),
   );
 
+  ios.append(steps);
+}
+
+export function webSharing(panel: HTMLElement) {
+  panel.append(
+    el('h3', 'panel-title', uiText('スマホからリンクを保存', 'Save links from your phone')),
+    el(
+      'p',
+      'panel-description',
+      uiText(
+        '共有したURLを確認し、必要ならメモを添えて「保存する」を押します。共有先に表示されない場合は「URLを追加」に貼り付けられます。',
+        'Check the shared URL, add a note if you like and tap Save. You can also paste a link in Add URL.',
+      ),
+    ),
+  );
+
+  const android = el('section', 'sharing-guide');
+  android.append(
+    el('h4', '', uiText('Android・PC', 'Android and desktop')),
+    el(
+      'p',
+      '',
+      uiText(
+        'ChromeのメニューからTrueFavをインストールして一度開きます。ほかのアプリで「共有」を押し、TrueFavを選んでください。',
+        'Install TrueFav from the Chrome menu and open it once. In another app, tap Share and choose TrueFav.',
+      ),
+    ),
+  );
+
+  if (installPrompt) {
+    const install = button(
+      uiText('TrueFavをインストール', 'Install TrueFav'),
+      'button primary small',
+      () =>
+        void action(async () => {
+          const prompt = installPrompt;
+          if (!prompt) return;
+          installPrompt = undefined;
+          install.remove();
+          await prompt.prompt();
+        }),
+      'download',
+    );
+    android.append(install);
+  }
+
+  // iPadのデスクトップ表示も考慮する。判別できない環境にも手動の作成手順は表示する。
+  const appleMobile =
+    /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const ios = el('section', 'sharing-guide shortcut-guide');
+  const heading = el('h4', '', uiText('iPhone・iPad', 'iPhone and iPad'));
+  ios.append(heading);
+  // 端末判定は案内順と端末固有の操作にだけ使う。PCからも配布リンクを渡せるようにする。
+  const shortcut = document.querySelector<HTMLMetaElement>('meta[name="truefav-ios-shortcut"]');
+  const installUrl = shortcutInstallUrl(location.href, shortcut?.content);
+  if (installUrl && !isDemo) {
+    const install = el('a', 'button primary small', uiText('「TrueFavに保存」を追加', 'Get Save to TrueFav'));
+    install.href = installUrl;
+    install.rel = 'noopener noreferrer';
+    install.target = '_blank';
+    const actions = el('div', 'shortcut-actions shortcut-install');
+    actions.append(install);
+    if (!appleMobile) {
+      const copy = button(
+        uiText('追加リンクをコピー', 'Copy shortcut link'),
+        'button secondary small',
+        async () => {
+          try {
+            await navigator.clipboard.writeText(installUrl);
+            toast(uiText('コピーしました', 'Copied'));
+          } catch {
+            // コピーが許可されない場合も、手動で転送できるようにする。
+            const link = el('input', 'text-input');
+            link.readOnly = true;
+            link.value = installUrl;
+            link.setAttribute('aria-label', uiText('ショートカット用のURL', 'Shortcut URL'));
+            copy.replaceWith(link);
+            link.focus();
+            link.select();
+            toast(uiText('選択したURLをコピーしてください', 'Copy the selected URL'));
+          }
+        },
+        'link',
+      );
+      actions.append(copy);
+    }
+    const introduction = el('div');
+    introduction.append(
+      el(
+        'p',
+        '',
+        uiText(
+          'iPhone・iPadで下のリンクを開き、ショートカットを追加します。次からは共有メニューで「TrueFavに保存」を選べます。',
+          'Open the link on your iPhone or iPad and add the shortcut. Then choose Save to TrueFav from the share sheet.',
+        ),
+      ),
+      actions,
+    );
+    // 公式配布に同梱した画像だけを使い、表示時にiCloudや外部の生成サービスに接続しない。
+    const png = shortcut?.dataset.qr;
+    if (!appleMobile && png && /^[A-Za-z0-9+/]+={0,2}$/.test(png)) {
+      const pair = el('div', 'shortcut-pair');
+      const qr = el('figure', 'shortcut-qr');
+      const image = el('img');
+      image.alt = '';
+      image.width = image.height = 180;
+      image.src = 'data:image/png;base64,' + png;
+      qr.append(
+        image,
+        el('figcaption', '', uiText('iPhone・iPadでスキャン', 'Scan with your iPhone or iPad camera')),
+      );
+      introduction.prepend(heading);
+      pair.append(introduction, qr);
+      ios.append(pair);
+    } else ios.append(introduction);
+  } else if (installUrl) {
+    const setup = el('a', 'text-link', uiText('スマホから保存', 'Save from phone'));
+    setup.href = './index.html#phone-setup';
+    ios.append(setup);
+  } else {
+    manualShortcutSetup(ios, appleMobile);
+  }
+
   const test = el('div', 'shortcut-test');
   const manual = uiText(
     'ブラウザで開いたページの共有メニューから試せます。公開の使い方ガイドで「TrueFavに保存」を選び、URLが表示されたらキャンセルしてください。',
@@ -332,7 +377,6 @@ export function webSharing(panel: HTMLElement) {
     test.append(hint, actions);
   } else test.append(el('p', '', manual));
 
-  manualSetup.append(steps);
   ios.append(
     test,
     el(

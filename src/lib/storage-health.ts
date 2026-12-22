@@ -1,5 +1,6 @@
 import type { BackupState } from './auto-backup';
 import type { SyncState } from './sync';
+import type { PendingKind } from './repository';
 
 // estimate はこの保存領域に対するブラウザの概算。端末やクラウドの空き容量とは別。
 export function usagePercent(value?: StorageEstimate) {
@@ -88,13 +89,47 @@ function known(value: unknown, allowed: string[]) {
   return typeof value === 'string' && allowed.includes(value) ? value : 'unknown';
 }
 
+// プレビューを開いた時点の工程。待ち行列だけから停止や送信中とは推測しない。
+function syncPhase(sync: SyncState) {
+  switch (sync.status) {
+    case 'local':
+      return 'n/a';
+    case 'standby':
+      return 'other tab';
+    case 'connecting':
+      return 'connecting';
+    case 'connected':
+      return sync.pendingMemoCount ? 'waiting for review' : 'idle';
+    case 'error':
+      return sync.needsReconnect ? 'paused / reconnect' : 'paused / error';
+    case 'syncing': {
+      const progress = sync.progress;
+      const check =
+        sync.fullCheck === 'startup' ? ' / startup' : sync.fullCheck === 'connection' ? ' / connection' : '';
+      if (!progress) return 'starting' + check;
+      if (progress.phase === 'articles') {
+        if (progress.sending && progress.receiving) return 'transferring articles' + check;
+        if (progress.sending) return 'sending articles' + check;
+        if (progress.receiving) return 'receiving articles' + check;
+        return 'checking articles' + check;
+      }
+      return (
+        known(progress.phase, ['preparing', 'checking', 'receiving', 'sending', 'verifying', 'finishing']) +
+        check
+      );
+    }
+    default:
+      return 'unknown';
+  }
+}
+
 export function diagnosticReport(info: {
   version: string;
   web: boolean;
   edition?: import('./edition').Edition;
   userAgent: string;
   sync: SyncState;
-  pending?: number;
+  pending?: PendingKind;
   backup?: BackupState;
   supported: boolean;
   percent?: number;
@@ -109,7 +144,8 @@ export function diagnosticReport(info: {
       : status;
   const provider = known(sync.provider, ['googledrive', 'dropbox', 'remotestorage']);
   const version = /^\d+\.\d+\.\d+$/.test(info.version) ? info.version : 'unknown';
-  const queue = pending === undefined ? 'unknown' : pending ? 'yes' : 'no';
+  const kind = usesSync(sync) ? known(pending, ['none', 'recheck', 'changes', 'mixed']) : 'n/a';
+  const queue = kind === 'none' ? 'no' : kind === 'unknown' || kind === 'n/a' ? kind : 'yes';
   // 区分だけを出力し、拡張 ID、URL、独自のビルド名は含めない。
   const channel =
     info.edition === 'chrome-store' || info.edition === 'chrome-dev' ? ' / ' + info.edition : '';
@@ -122,7 +158,9 @@ export function diagnosticReport(info: {
       (provider !== 'unknown' ? ' / ' + provider : '') +
       (sync.needsReconnect ? ' / reconnect' : '') +
       (sync.pendingMemoCount ? ' / review' : ''),
-    'Sync queue: ' + (usesSync(sync) ? queue : 'n/a'),
+    'Sync queue: ' + queue,
+    'Sync phase: ' + syncPhase(sync),
+    'Queue contents: ' + kind,
     'Auto backup: ' + backupCondition(info.backup, info.supported),
     'Browser storage: ' + (percent === undefined ? 'unknown' : lowSpace(percent) ? 'low' : 'under-90%'),
     'Last operation error (tab): ' + (lastFailure ?? 'none recorded'),

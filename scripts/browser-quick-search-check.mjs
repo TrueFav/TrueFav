@@ -11,6 +11,7 @@ const temp = await mkdtemp(join(tmpdir(), 'truefav-quick-search-'));
 const dir = join(temp, 'extension');
 const home = 'https://walk.example/guide';
 const saved = 'https://books.example/forest';
+const newer = 'https://shelf.example/river';
 const direct = 'https://walk.example/map';
 const tabKey = 'truefav:quick-search:tabs';
 const webKey = 'truefav:quick-search:web';
@@ -85,10 +86,28 @@ try {
   await form.locator('input[name=tags]').fill('散歩');
   await library.getByRole('dialog').getByRole('button', { name: '保存する', exact: true }).click();
   await form.waitFor({ state: 'detached' });
+  await library.getByRole('button', { name: 'URLを追加', exact: true }).click();
+  await form.locator('input[type=url]').fill(newer);
+  await form.getByLabel('タイトル', { exact: true }).fill('森の図書館');
+  await library.getByRole('dialog').getByRole('button', { name: '保存する', exact: true }).click();
+  await form.waitFor({ state: 'detached' });
   const site = await context.newPage();
   await site.goto(home);
   const searches = () => worker.evaluate(() => self.quickFixture.searches);
   const closed = () => site.locator('html > div').waitFor({ state: 'detached' });
+  // キーを押した瞬間に拡張のフレームが消えると、Chromiumがそのフレームへ送った
+  // キーの応答を返さないことがある。消えたのを確認してから元ページでキーを離す。
+  async function closeWithKey(key, shift = false) {
+    const frame = site.frame({ url: /\/page-panel\.html$/ });
+    assert.ok(frame);
+    if (shift) await site.keyboard.down('Shift');
+    const removed = site.waitForEvent('framedetached', { predicate: (f) => f === frame });
+    await Promise.race([site.keyboard.down(key), removed]);
+    await removed;
+    await closed();
+    await site.keyboard.up(key);
+    if (shift) await site.keyboard.up('Shift');
+  }
   const lookup = (text) =>
     library.waitForFunction((query) => document.querySelector('input[type=search]')?.value === query, text);
   async function open() {
@@ -128,6 +147,13 @@ try {
   }
 
   const local = await open();
+  await local.input.fill('としょかん');
+  await local.result.filter({ hasText: '森の図書館' }).waitFor();
+  await local.input.fill('かふぇ');
+  await local.result.filter({ hasText: '森の古書店' }).waitFor();
+  await local.input.fill('コショテン');
+  await local.result.filter({ hasText: '森の古書店' }).waitFor();
+  assert.deepEqual(await searches(), []);
   await local.input.fill('古書');
   await local.result.filter({ hasText: '森の古書店' }).waitFor();
   assert.ok(!['web', 'url'].includes(await local.primary.getAttribute('data-intent')));
@@ -136,7 +162,7 @@ try {
       path: join(process.env.TRUEFAV_SCREENSHOTS, 'quick-search.png'),
       animations: 'disabled',
     });
-  await site.keyboard.press('Enter');
+  await closeWithKey('Enter');
   await lookup('古書');
   await closed();
   assert.deepEqual(await searches(), []);
@@ -167,6 +193,10 @@ try {
   await toggle.waitFor();
   assert.equal(await toggle.isChecked(), false);
   assert.equal(await library.locator('#quick-search-new-tab').isChecked(), false);
+  const rankToggle = library.locator('#quick-search-ranking:enabled');
+  assert.equal(await rankToggle.isChecked(), false);
+  await rankToggle.click();
+  await library.locator('#quick-search-ranking:enabled:checked').waitFor();
   await toggle.click();
   await library.locator('.quick-search-settings [role=status]:not(:empty)').waitFor();
   assert.equal(await toggle.isChecked(), false);
@@ -197,15 +227,15 @@ try {
   await choice.result.filter({ hasText: '森の古書店' }).waitFor();
   assert.equal(await choice.primary.getAttribute('data-intent'), 'web');
   await site.keyboard.press('ArrowDown');
-  await openTab(saved, () => site.keyboard.press('Enter'));
+  await openTab(saved, () => closeWithKey('Enter'));
   const url = await open();
   await url.input.fill('walk.example/map');
   assert.equal(await url.primary.getAttribute('data-intent'), 'url');
-  await openTab(direct, () => site.keyboard.press('Enter'));
+  await openTab(direct, () => closeWithKey('Enter'));
   const internal = await open();
   await internal.input.fill('森の古書店');
   await internal.result.waitFor();
-  await site.keyboard.press('Shift+Enter');
+  await closeWithKey('Enter', true);
   await lookup('森の古書店');
   const dismiss = await open();
   await dismiss.input.fill('夜景');
@@ -213,16 +243,14 @@ try {
   await site.keyboard.press('Enter');
   await dismiss.input.dispatchEvent('compositionend');
   assert.equal(await dismiss.input.inputValue(), '夜景');
-  await site.keyboard.press('Escape');
-  await closed();
+  await closeWithKey('Escape');
   await site.locator('button:focus').waitFor();
   assert.deepEqual(await searches(), [], '選択・直接移動・一覧検索・変換中・取消でWeb検索しない');
   const web = await open();
   await web.input.fill('近くの古書店');
   assert.equal(await web.primary.getAttribute('data-intent'), 'web');
   assert.deepEqual(await searches(), [], '入力だけで検索語を送信しない');
-  await site.keyboard.press('Enter');
-  await closed();
+  await closeWithKey('Enter');
   const first = { text: '近くの古書店', disposition: 'NEW_TAB' };
   assert.deepEqual(await searches(), [first]);
 
@@ -269,6 +297,10 @@ try {
     );
   const enter = (text) =>
     worker.evaluate((query) => self.quickFixture.entered(query, 'newForegroundTab'), text);
+  assert.deepEqual(
+    (await suggest('森の')).map((row) => row.content),
+    [saved, newer],
+  );
   const rows = await suggest('古書');
   assert.deepEqual(
     rows.map((row) => row.content),
@@ -351,7 +383,7 @@ try {
   await site.keyboard.press('Shift+Tab');
   assert.equal(await existing.input.getAttribute('aria-activedescendant'), null);
   await site.keyboard.press('Tab');
-  await site.keyboard.press('Enter');
+  await closeWithKey('Enter');
   await switched();
   console.log('PASS 検索窓から既存タブへ移動');
   await site.bringToFront();
@@ -421,6 +453,35 @@ try {
   assert.deepEqual(await searches(), [first, second, third]);
   console.log('PASS 別ウィンドウにあるタブとウィンドウをアクティブ化');
   await target.close();
+  await newtab.bringToFront();
+  const ranked = () =>
+    newtab.evaluate(
+      (id) => chrome.runtime.sendMessage(id, { type: 'truefav.new-tab.suggest', text: '森の' }),
+      mainId,
+    );
+  assert.deepEqual(await ranked(), [
+    { url: saved, title: '森の古書店 & カフェ' },
+    { url: newer, title: '森の図書館' },
+  ]);
+  await library.bringToFront();
+  await library.locator('.settings-button').click();
+  await library.locator('#settings-tab-advanced').click();
+  await library.locator('.quick-search-settings > summary').click();
+  assert.ok(await rankToggle.isChecked());
+  await rankToggle.click();
+  await library.locator('#quick-search-ranking:enabled:not(:checked)').waitFor();
+  assert.deepEqual(
+    (await suggest('森の')).map((row) => row.content),
+    [newer, saved],
+  );
+  await rankToggle.click();
+  await library.locator('#quick-search-ranking:enabled:checked').waitFor();
+  await newtab.bringToFront();
+  assert.deepEqual(
+    (await ranked()).map((row) => row.url),
+    [newer, saved],
+  );
+  console.log('PASS 開いた保存リンクの優先、tfとNew Tabの順序、オフで集計を消去');
   assert.deepEqual(errors, []);
   console.log('PASS クイック検索、設定の拒否と許可、候補、URL、Shift+Enter、Esc、IME、tf、検索語の送信範囲');
 } catch (error) {

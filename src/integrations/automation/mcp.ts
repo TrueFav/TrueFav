@@ -6,7 +6,7 @@ import { panelUpdates, toast } from '../../ui/dialogs';
 import { button, el } from '../../ui/elements';
 import { isDemo, library } from '../../ui/library-state';
 import { mcpPaused, mcpWarning } from '../../ui/mcp-panel';
-import { phixivHint, phixivLabel } from '../../ui/mcp-phixiv';
+import { phixivPlugin } from '../artwork';
 import { pollInbox } from '../../ui/mcp-inbox-panel';
 import { remoteWarning } from '../../ui/mcp-remote-panel';
 import type { McpJob } from './contract';
@@ -128,9 +128,6 @@ export const mcpUpdates: McpJob = {
     const memos = option(uiText('メモ', 'My note'), state?.memos);
     const images = option(uiText('共有を許可した添付画像', 'Approved attachments'), state?.images);
     const files = option(uiText('ファイルカード', 'File cards'), state?.files);
-    const phixiv = option(phixivLabel(), !active || state?.phixiv === true);
-    phixiv.id = 'mcp-phixiv';
-    phixiv.autocomplete = 'off';
     const fileHint = el(
       'p',
       'field-hint',
@@ -142,7 +139,8 @@ export const mcpUpdates: McpJob = {
     fileHint.id = 'mcp-files-hint';
     fileHint.hidden = !files.checked;
     files.setAttribute('aria-describedby', fileHint.id);
-    controls.append(options, fileHint, phixivHint(phixiv));
+    controls.append(options, fileHint);
+    const viewing = phixivPlugin?.mcp.addViewingOption(options, controls, 'mcp', state);
 
     if (!state) {
       const start = button(
@@ -156,7 +154,7 @@ export const mcpUpdates: McpJob = {
               memos: memos.checked,
               images: images.checked,
               files: files.checked,
-              ...(phixiv.checked && { phixiv: true as const }),
+              ...viewing?.(),
             };
 
             const file = await mcpPicker!.call(window, { suggestedName: 'truefav-mcp.jsonl' });

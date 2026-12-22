@@ -184,10 +184,8 @@ export function installDrivePagination(value: unknown): void {
 
       const url = new URL('https://www.googleapis.com/drive/v2/files');
       url.searchParams.set('q', `'${queryId}' in parents and trashed = false${filter}`);
-      url.searchParams.set(
-        'fields',
-        'nextPageToken,items(downloadUrl,etag,fileSize,id,mimeType,title,labels)',
-      );
+      // 本文を読むときに改めて取得するダウンロードURLを、全件の一覧には含めない。
+      url.searchParams.set('fields', 'nextPageToken,items(etag,fileSize,id,mimeType,title,labels(trashed))');
       url.searchParams.set('maxResults', '1000');
       if (pageToken) url.searchParams.set('pageToken', pageToken);
 

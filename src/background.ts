@@ -672,6 +672,7 @@ async function refreshSocialItem(tabId: number, url: string, signal: AbortSignal
           work = {
             ...(work?.authorId && !later.authorId ? work : later),
             previewUrl: preferredPixivPreview(work?.previewUrl, later.previewUrl),
+            coverSource: preferredPixivPreview(work?.coverSource, later.coverSource),
           };
         }
         if (work && (await enabled())) return work;

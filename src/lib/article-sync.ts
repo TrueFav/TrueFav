@@ -93,7 +93,20 @@ function compare(a: Version, b: Version) {
   return a.digest < b.digest ? -1 : 1;
 }
 
-export async function syncArticles(remote: Store, account: string, records: Favorite[], alive: () => void) {
+export interface ArticleProgress {
+  done: number;
+  total?: number;
+  sending: number;
+  receiving: number;
+}
+
+export async function syncArticles(
+  remote: Store,
+  account: string,
+  records: Favorite[],
+  alive: () => void,
+  progress?: (value: ArticleProgress) => void,
+) {
   const pages = records.filter(supportsArticle);
   if (!pages.length) return;
 
@@ -102,6 +115,8 @@ export async function syncArticles(remote: Store, account: string, records: Favo
     // 競合したら、双方の版を取り直してからやり直す。
     for (let attempt = 0; attempt < 3; attempt++) {
       alive();
+      const status: ArticleProgress = { done: 0, sending: 0, receiving: 0 };
+      progress?.({ ...status });
       const versions = await articleSnapshot();
       const listing = await remote.get(folder);
       alive();
@@ -118,6 +133,18 @@ export async function syncArticles(remote: Store, account: string, records: Favo
       const entries = listing.statusCode === 404 ? {} : (listing.body as Record<string, { ETag?: string }>);
       let retry = false;
 
+      // 同じ組で受信と送信が重なることもある。フォルダー一覧は送受信件数に含めない。
+      async function transfer<T>(direction: 'sending' | 'receiving', operation: () => Promise<T>) {
+        status[direction]++;
+        progress?.({ ...status });
+        try {
+          return await operation();
+        } finally {
+          status[direction]--;
+          progress?.({ ...status });
+        }
+      }
+
       async function reconcile(page: Bookmark) {
         alive();
         const { id } = page;
@@ -132,7 +159,7 @@ export async function syncArticles(remote: Store, account: string, records: Favo
         const sameBase = etag && before?.base?.account === account && before.base.etag === etag;
         let incoming: Awaited<ReturnType<typeof decodeRecord>> | undefined;
         if (Object.hasOwn(entries, name) && !sameBase) {
-          const response = await remote.get(path);
+          const response = await transfer('receiving', () => remote.get(path));
           alive();
           // 一覧の取得後にファイルが消えた。古い一覧のまま書き戻さない。
           if (response.statusCode === 404) {
@@ -191,11 +218,13 @@ export async function syncArticles(remote: Store, account: string, records: Favo
 
           // 新規作成は同名ファイルがない場合だけ、更新は取得時の版と同じ場合だけ許可する。
           alive();
-          const result = await remote.put(
-            path,
-            JSON.stringify(data),
-            'application/json',
-            incoming || sameBase ? { ifMatch: etag } : { ifNoneMatch: '*' },
+          const result = await transfer('sending', () =>
+            remote.put(
+              path,
+              JSON.stringify(data),
+              'application/json',
+              incoming || sameBase ? { ifMatch: etag } : { ifNoneMatch: '*' },
+            ),
           );
 
           // 412 は、確認後に別の端末が書き込んだことを示す。
@@ -224,8 +253,19 @@ export async function syncArticles(remote: Store, account: string, records: Favo
 
       // 一度に展開する本文を6件までに抑え、メモリを使いすぎないようにする。
       const work = pages.filter((page) => versions.has(page.id) || Object.hasOwn(entries, page.id + '.json'));
+      status.total = work.length;
+      progress?.({ ...status });
       for (let i = 0; i < work.length; i += 6) {
-        const results = await Promise.allSettled(work.slice(i, i + 6).map(reconcile));
+        const results = await Promise.allSettled(
+          work.slice(i, i + 6).map(async (page) => {
+            await reconcile(page);
+            // 再確認が必要になった回を全件完了とは表示しない。
+            if (!retry) {
+              status.done++;
+              progress?.({ ...status });
+            }
+          }),
+        );
         const failure = results.find((result) => result.status === 'rejected');
         if (failure) throw failure.reason;
       }

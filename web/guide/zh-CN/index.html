@@ -37,6 +37,7 @@
           <a class="demo" href="../../index.html?demo=1&amp;tour=1&amp;lang=zh-CN"
             >体验这三个步骤 <span aria-hidden="true">→</span></a
           >
+          <p><a href="../../videos/zh-CN/">30 秒了解 TrueFav</a></p>
         </div>
         <svg class="book" viewBox="0 0 340 210" fill="none" aria-hidden="true">
           <defs>
@@ -201,6 +202,11 @@
                 >Chrome 应用商店中的 TrueFav 页面</a
               >，选择<strong>“添加至 Chrome”</strong>。
             </p>
+            <p>
+              <a href="../../videos/zh-CN/#episode-2"
+                ><span aria-hidden="true">▶</span> 右键点击或点赞保存（30 秒）</a
+              >
+            </p>
             <details>
               <summary>为什么 Chrome 提示此扩展程序不受信任？</summary>
               <p>
@@ -235,7 +241,7 @@
             </p>
             <h3 id="update-history">回顾更新内容</h3>
             <p>
-              收藏库顶部出现<strong>“查看 0.20.2 更新内容”</strong
+              收藏库顶部出现<strong>“查看 0.20.3 更新内容”</strong
               >等带有版本号的提示时，点击即可在应用内查看更新记录。打开提示或点击 ×
               关闭后，提示会标为已读并从收藏库顶部消失。
             </p>
@@ -311,6 +317,15 @@
               </p>
             </details>
             <h3 id="quick-search">用快速搜索打开已保存的链接</h3>
+            <p>
+              <a href="../../videos/zh-CN/#episode-1"
+                ><span aria-hidden="true">▶</span> 查找打开的标签页和保存的链接（30 秒）</a
+              >
+            </p>
+            <p>
+              在侧边栏同时选中“旅行”和“咖啡馆”，就能找到同时带有这两个标签的卡片。再输入“京都 车站
+              -停业”，即可保留同时包含“京都”和“车站”、不含“停业”的结果。再次点击已选标签即可取消该条件。
+            </p>
             <ol class="steps">
               <li>
                 在 Chrome 扩展版 0.20.1 中，可使用侧边栏的搜索框，也可按推荐快捷键
@@ -340,6 +355,10 @@
                 内搜索。
               </li>
             </ol>
+            <p>
+              在 Chrome 扩展程序 0.20.3
+              的“高级设置”→“快速搜索”中，可优先显示常用或最近打开的链接。例如，搜索“咖啡馆”时，常打开的店铺会更靠前。固定链接的顺序不变。此功能默认关闭，关闭后会清除此设备上的使用记录。
+            </p>
             <p>
               如需分配或更改快捷键，请点击<strong>“高级设置 → 快速搜索 → 更改快捷键”</strong>。在打开的
               <code>chrome://extensions/shortcuts</code> 页面上，找到 TrueFav
@@ -510,18 +529,25 @@
             <details id="pixiv-covers">
               <summary>如何在列表中查看完整的 pixiv 图片？</summary>
               <p>
-                从 0.19.8 起，首次显示支持此功能的封面时，可选择<strong>“使用 phixiv”</strong>，或开启<strong
+                TrueFav 0.20.4 内置 phixiv 插件，封面功能默认关闭。开启<strong
                   >“设置与数据管理 → 高级设置 → 通过 phixiv 显示 pixiv 封面”</strong
-                >。此设置在当前浏览器中适用于以前和今后保存的作品。
+                >后，此设置适用于当前浏览器中已保存和今后保存的作品。更新后会保留原有选择。
               </p>
               <p>
                 在<strong>Chrome 扩展程序</strong>中开启时，只会额外请求访问
-                <code>www.phixiv.net</code> 的权限。显示没有图片地址的旧卡片时，扩展程序会用作品 ID 直接向
+                <code>www.phixiv.net</code> 的权限。显示没有图片地址的卡片时，扩展程序会用作品 ID 直接向
                 phixiv 查询，并且只使用返回结果中第一张图的路径。
               </p>
               <p>
-                <strong>网页版</strong>仅在已知图片地址时使用
-                phixiv。两个版本都会优先用完整的第一张图作为自动封面，无法获取时沿用原来的显示方式。原作品链接、手动选择的封面和隐藏封面的设置都会保留。
+                <strong>手机或电脑上的网页版</strong
+                >可以显示完整的第一张图片，前提是卡片中已记录图片路径。如果用 Chrome
+                扩展程序重新打开作品页面后补全了图片信息，可通过同一云端账号同步到网页版。
+              </p>
+              <p>
+                <strong>图片仍然被裁剪？</strong
+                >请查看卡片上的提示。如果从手机分享的只有作品网址，或图片加载失败，预览图本身可能已经过裁剪。从
+                0.20.4 起，可选择“在 phixiv
+                上打开”，在新标签页中查看作品，也可选择“选择封面”，使用本机图片。原作品链接、手动选择的封面和隐藏封面的设置都会保留。
               </p>
               <p>
                 查询时，第三方服务 phixiv 会收到作品 ID 和你的 IP
@@ -724,8 +750,8 @@
             <details>
               <summary>AI 能看到完整的 pixiv 作品吗？</summary>
               <p>
-                从 0.19.8 起，首次设置云端共享或本机自动更新时，系统会预先勾选“向 AI 提供查看 pixiv
-                作品的链接”。如果不想提供链接，请在开始共享前取消勾选。
+                从 0.20.4 起，新设置云端共享或本机自动更新时，查看链接默认关闭。如需向 AI
+                提供链接，请在开始共享前勾选“向 AI 提供查看 pixiv 作品的链接”。此选项与封面设置相互独立。
               </p>
               <p>
                 现有的连接设置和共享范围保持不变。连接云端后，可在“AI 连接”中查看是否显示<strong
@@ -788,9 +814,18 @@
           <section id="sync">
             <h2>跨设备同步</h2>
             <p>
+              <a href="../../videos/zh-CN/#episode-4"
+                ><span aria-hidden="true">▶</span> 在电脑上找到用手机保存的咖啡馆（30 秒）</a
+              >
+            </p>
+            <p>
               同步是可选的。初次使用时，建议通过
               <strong>Google Drive 或 Dropbox</strong>
               同步，方便在手机等其他设备上使用同一批卡片。如果电脑出现故障，可以在新设备上连接同一账号，恢复已同步的卡片。
+            </p>
+            <p>
+              在“存储与同步”中查看当前进度。启动时也会核对未更改的卡片。开始接收或发送后，数量表示该步骤的进度。即使待核对的卡片为
+              0，时间也要等文章正文同步完成后才会更新。
             </p>
             <p>
               删除操作也会双向同步，请先分别<a href="#backup">备份各个收藏库</a
@@ -803,10 +838,14 @@
           </section>
           <section id="migration">
             <h2>从其他应用导入</h2>
-            <p><a href="#version">确认当前版本</a></p>
             <p>
-              在要存放这些内容的收藏库中打开<strong>“设置与数据管理 → 备份与数据管理”</strong>。从 0.19.8
-              起，可以先选取少量内容试用，例如只导入旅行书签。
+              在要存放这些内容的收藏库中，打开<strong
+                >“设置与数据管理 → 备份与数据管理 → 从其他服务导入”</strong
+              >。从 <a href="#version">0.20.4 版</a>起，先选择“导入来源”，再点击下方的按钮打开文件。
+            </p>
+            <p>
+              网页版也可以从<a href="../../migrate/zh-CN/">迁移指南</a
+              >开始。选择服务后，打开的导入界面会自动选好来源。
             </p>
             <aside>
               <strong>导入前，请检查同步和 AI 共享设置。</strong>如果你与 AI
@@ -814,11 +853,15 @@
               AI 共享的标签。
             </aside>
             <h3>浏览器书签和 Evernote 笔记</h3>
+            <p>
+              <a href="../../videos/zh-CN/#episode-3"
+                ><span aria-hidden="true">▶</span> 选择要导入的书签（30 秒）</a
+              >
+            </p>
             <ol class="steps">
               <li>
-                将浏览器书签导出为 HTML，或将 Evernote 笔记导出为
-                ENEX。点击<strong>“选择文件导入”</strong>并选取文件。TrueFav 从 0.19.7
-                起会自动识别这两种格式。
+                选择“浏览器书签”，打开浏览器导出的 HTML 文件。要导入 Evernote 笔记，请选择“Evernote”并打开
+                ENEX 文件。
               </li>
               <li>
                 <strong>书签按文件夹选择。</strong>“旅行”和“旅行 ›
@@ -844,10 +887,20 @@
                 个字符或笔记超过 10 万个字符的条目会被跳过，预览中会显示相应数量。
               </p>
             </details>
+            <h3 id="import-keep">Google Keep 笔记和清单</h3>
+            <p>
+              用 Google Takeout 导出 Keep 数据，解压 ZIP 文件。将导入来源设为 Google Keep，点击<strong
+                >“从 Google Keep 导入笔记”</strong
+              >，选择 Keep 文件夹中的 JSON 文件。每次最多选择 1,000 个文件，每个文件不超过 2 MB，合计不超过 50
+              MB。
+            </p>
+            <p>
+              可以按标签筛选，按需将标签加入“我的标签”。笔记和清单以纯文本保存，保留各项的勾选状态。回收站中的笔记、附件和提醒不会导入。
+            </p>
             <h3 id="import-csv">来自 Raindrop.io 和 Pocket 的 CSV 文件</h3>
             <p>
-              从 0.19.9 起，点击<strong>“选择文件导入”</strong>，打开之前导出的 UTF-8 编码的 CSV 文件。如果是
-              ZIP 文件，请先解压。
+              选择 Raindrop.io 或 Pocket 作为导入来源，打开之前导出的 UTF-8 编码的 CSV 文件。如果是 ZIP
+              文件，请先解压。
             </p>
             <ul>
               <li>
@@ -875,7 +928,8 @@
             </p>
             <h3 id="import-markdown">来自 Obsidian 或 Notion 的 Markdown 文件</h3>
             <p>
-              点击<strong>“导入 Markdown”</strong>。如果使用 Obsidian，请从笔记库中选取 <code>.md</code> 或
+              将导入来源设为“Obsidian（Markdown）”，再点击<strong>“导入 Markdown”</strong>。如果使用
+              Obsidian，请从笔记库中选取 <code>.md</code> 或
               <code>.markdown</code> 文件。可一次选择多个文件，再逐个勾选。
             </p>
             <p>

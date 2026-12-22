@@ -25,7 +25,7 @@ import { matchesRemoteCard } from '../lib/mcp-scope';
 import { action, panelUpdates } from './dialogs';
 import { button, el, guideLink, helpPath, icon } from './elements';
 import { library, web } from './library-state';
-import { phixivHint, phixivLabel, phixivNotice } from './mcp-phixiv';
+import { phixivPlugin } from '../integrations/artwork';
 import { reviewRequests, label, conflict } from './mcp-review';
 
 type Remote = NonNullable<Awaited<ReturnType<typeof remoteState>>>;
@@ -382,14 +382,8 @@ export function remoteControls(panel: HTMLElement, enabled: boolean) {
           tell(dropboxFullMessage(), true);
           return;
         }
-        if (error instanceof UnsupportedPhixiv) {
-          tell(
-            uiText(
-              'このサーバーではphixivへのリンクに対応しているか確認できません。画像閲覧用リンクをオフにするか、接続先を確認してください。',
-              'Could not verify support for phixiv links. Turn off pixiv viewing links or check the server.',
-            ),
-            true,
-          );
+        if (phixivPlugin && error instanceof UnsupportedPhixiv) {
+          tell(phixivPlugin.mcp.unsupported(), true);
           return;
         }
         tell(
@@ -534,10 +528,7 @@ export function remoteControls(panel: HTMLElement, enabled: boolean) {
       uiText('共有リンクを含むファイルカード', 'File cards including shared links'),
       'files',
     );
-    const phixiv = option(phixivLabel(), 'phixiv');
-    // 接続前の選択欄のみ。既存の接続・共有ファイルの設定には触れない。
-    phixiv.checked = true;
-    options.append(phixivHint(phixiv));
+    const viewing = phixivPlugin?.mcp.addViewingOption(options, options, 'remote');
     const split = option(splitLabel(), 'split');
     const extra = el('div', 'inbox-options mcp-split-options');
     extra.hidden = true;
@@ -613,7 +604,7 @@ export function remoteControls(panel: HTMLElement, enabled: boolean) {
         ...(all.checked ? { all: true as const, tag: '' } : { tag: tag.input.value.trim().normalize('NFC') }),
         files: files.checked,
         memos: memos.checked,
-        ...(phixiv.checked && { phixiv: true as const }),
+        ...viewing?.(),
       };
     }
     function selectedCount() {
@@ -881,6 +872,11 @@ export function remoteControls(panel: HTMLElement, enabled: boolean) {
       ),
     );
     const actions = el('div', 'recovery-actions');
+    // プラグインを外しても、以前アップロードした共有範囲は接続を解除するまで残り得る。
+    if (state.phixiv === true) {
+      body.append(hint(uiText('pixivの画像閲覧用リンクはオンです。', 'Viewing links for pixiv are on.')));
+      if (phixivPlugin) body.append(hint(phixivPlugin.mcp.notice()));
+    }
     if (state.paused) {
       body.append(
         el(
@@ -905,15 +901,9 @@ export function remoteControls(panel: HTMLElement, enabled: boolean) {
       ]
         .filter(Boolean)
         .join(' · ');
-      body.append(
-        hint(scope),
-        hint(
-          state.phixiv === true
-            ? uiText('pixivの画像閲覧用リンクはオンです。', 'Viewing links for pixiv are on.')
-            : uiText('pixivの画像閲覧用リンクはオフです。', 'Viewing links for pixiv are off.'),
-        ),
-      );
-      if (state.phixiv === true) body.append(hint(phixivNotice()));
+      body.append(hint(scope));
+      if (phixivPlugin && state.phixiv !== true)
+        body.append(hint(uiText('pixivの画像閲覧用リンクはオフです。', 'Viewing links for pixiv are off.')));
       body.append(
         hint(
           uiText(

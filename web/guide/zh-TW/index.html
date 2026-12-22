@@ -37,6 +37,7 @@
           <a class="demo" href="../../index.html?demo=1&amp;tour=1&amp;lang=zh-TW"
             >體驗這三個步驟<span aria-hidden="true">→</span></a
           >
+          <p><a href="../../videos/zh-TW/">30 秒認識 TrueFav</a></p>
         </div>
         <svg class="book" viewBox="0 0 340 210" fill="none" aria-hidden="true">
           <defs>
@@ -202,6 +203,11 @@
                 >Chrome 線上應用程式商店的 TrueFav 頁面</a
               >，選取<strong>「加到 Chrome」</strong>。
             </p>
+            <p>
+              <a href="../../videos/zh-TW/#episode-2"
+                ><span aria-hidden="true">▶</span> 按右鍵或按讚儲存（30 秒）</a
+              >
+            </p>
             <details>
               <summary>為什麼 Chrome 顯示不信任這個擴充功能？</summary>
               <p>
@@ -236,7 +242,7 @@
             </p>
             <h3 id="update-history">回顧更新內容</h3>
             <p>
-              收藏庫頂端出現「<strong>查看 0.20.2 更新內容</strong
+              收藏庫頂端出現「<strong>查看 0.20.3 更新內容</strong
               >」等含版本號碼的提示時，按一下即可在應用程式內查看更新紀錄。開啟提示或按 ×
               關閉後，提示會標示為已讀，並從收藏庫頂端消失。
             </p>
@@ -312,6 +318,15 @@
               </p>
             </details>
             <h3 id="quick-search">用快速搜尋開啟已儲存的連結</h3>
+            <p>
+              <a href="../../videos/zh-TW/#episode-1"
+                ><span aria-hidden="true">▶</span> 尋找開啟的分頁和儲存的連結（30 秒）</a
+              >
+            </p>
+            <p>
+              在側邊欄同時選取「旅行」和「咖啡館」，就能找到同時有這兩個標籤的卡片。再輸入「京都 車站
+              -歇業」，即可保留同時包含「京都」和「車站」、不含「歇業」的結果。再次點選已選的標籤即可取消該條件。
+            </p>
             <ol class="steps">
               <li>
                 在 Chrome 擴充功能 0.20.1 中，可使用側邊欄的搜尋框，也可按建議的快速鍵
@@ -339,6 +354,10 @@
                 <strong>Shift+Enter</strong> 即可搜尋 TrueFav 收藏庫。本體的收藏庫一律只在 TrueFav 內搜尋。
               </li>
             </ol>
+            <p>
+              在 Chrome 擴充功能 0.20.3
+              的「進階設定」→「快速搜尋」中，可優先顯示常用或最近開啟的連結。例如，搜尋「咖啡店」時，常開啟的店家會較靠前。固定連結的順序不變。此功能預設關閉，關閉後會清除此裝置上的使用記錄。
+            </p>
             <p>
               若要指派或變更快速鍵，請按一下「<strong>進階設定 → 快速搜尋 → 變更快速鍵</strong>」。在開啟的
               <code>chrome://extensions/shortcuts</code> 頁面中，找到 TrueFav
@@ -508,18 +527,25 @@
             <details id="pixiv-covers">
               <summary>如何在清單中查看完整的 pixiv 圖片？</summary>
               <p>
-                自 0.19.8 起，首次顯示支援這項功能的封面時，可選擇「<strong>使用 phixiv</strong
-                >」，或開啟「<strong>設定與資料管理 → 進階設定 → 透過 phixiv 顯示 pixiv 封面</strong
-                >」。這項設定在目前的瀏覽器中適用於過去及日後儲存的作品。
+                TrueFav 0.20.4 內建 phixiv 外掛程式，封面功能預設關閉。開啟「<strong
+                  >設定與資料管理 → 進階設定 → 透過 phixiv 顯示 pixiv 封面</strong
+                >」後，這項設定適用於目前瀏覽器中已儲存和日後儲存的作品。更新後會保留原有選擇。
               </p>
               <p>
                 在<strong>Chrome 擴充功能</strong>中開啟時，只會額外要求存取
-                <code>www.phixiv.net</code> 的權限。顯示沒有圖片網址的舊卡片時，擴充功能會用作品 ID 直接向
+                <code>www.phixiv.net</code> 的權限。顯示沒有圖片網址的卡片時，擴充功能會用作品 ID 直接向
                 phixiv 查詢，而且只使用回傳結果中第一張圖的路徑。
               </p>
               <p>
-                <strong>網頁版</strong>僅在已知圖片網址時使用
-                phixiv。兩個版本都會優先以完整的第一張圖作為自動封面，無法取得時則沿用原本的顯示方式。原作連結、手動選取的封面和隱藏封面的設定都會保留。
+                <strong>手機或電腦上的網頁版</strong
+                >可以顯示完整的第一張圖片，前提是卡片中已記錄圖片路徑。若使用 Chrome
+                擴充功能重新開啟作品頁面後補上了圖片資訊，可透過同一個雲端帳號同步到網頁版。
+              </p>
+              <p>
+                <strong>圖片仍然遭到裁切？</strong
+                >請查看卡片上的提示。若從手機分享的只有作品網址，或圖片載入失敗，預覽圖本身可能已遭裁切。從
+                0.20.4 起，可選擇「在 phixiv
+                上開啟」，在新分頁中查看作品，也可選擇「選擇封面」來使用裝置上的圖片。原作連結、手動選取的封面和隱藏封面的設定都會保留。
               </p>
               <p>
                 查詢時，第三方服務 phixiv 會收到作品 ID 和你的 IP
@@ -722,8 +748,8 @@
             <details>
               <summary>AI 能看見完整的 pixiv 作品嗎？</summary>
               <p>
-                自 0.19.8 起，首次設定雲端分享或本機自動更新時，系統會預先勾選「向 AI 提供瀏覽 pixiv
-                作品的連結」。若不想提供連結，請在開始分享前取消勾選。
+                自 0.20.4 起，新設定雲端分享或本機自動更新時，瀏覽連結預設關閉。如需向 AI
+                提供連結，請在開始分享前勾選「向 AI 提供瀏覽 pixiv 作品的連結」。此選項與封面分開設定。
               </p>
               <p>
                 既有的連線設定與分享範圍維持不變。連上雲端後，可在「AI 連線」查看是否顯示「<strong
@@ -786,9 +812,18 @@
           <section id="sync">
             <h2>跨裝置同步</h2>
             <p>
+              <a href="../../videos/zh-TW/#episode-4"
+                ><span aria-hidden="true">▶</span> 在電腦上找到用手機儲存的咖啡店（30 秒）</a
+              >
+            </p>
+            <p>
               你可以自行決定是否同步。初次使用時，建議透過
               <strong>Google Drive 或 Dropbox</strong>
               同步，就能在手機等其他裝置上使用同一批卡片。若電腦故障，可在新裝置上連線至同一個帳號，還原已同步的卡片。
+            </p>
+            <p>
+              在「儲存與同步」中查看目前進度。啟動時也會核對未變更的卡片。開始接收或傳送後，數量會切換為該步驟的進度。即使待核對的卡片為
+              0，時間也要等文章內文同步完成後才會更新。
             </p>
             <p>
               刪除操作也會雙向同步，請先分別<a href="#backup">備份每個收藏庫</a
@@ -801,10 +836,14 @@
           </section>
           <section id="migration">
             <h2>從其他應用程式匯入</h2>
-            <p><a href="#version">確認目前的版本</a></p>
             <p>
-              在要存放這些內容的收藏庫中開啟「<strong>設定與資料管理 → 備份與資料管理</strong>」。自 0.19.8
-              起，可以先選一些項目試試，例如只匯入旅遊書籤。
+              在要存放這些內容的收藏庫中，開啟「<strong
+                >設定與資料管理 → 備份與資料管理 → 從其他服務匯入</strong
+              >」。從 <a href="#version">0.20.4 版</a>開始，先選擇「匯入來源」，再按下方的按鈕開啟檔案。
+            </p>
+            <p>
+              網頁版也可以從<a href="../../migrate/zh-TW/">移轉指南</a
+              >開始。選擇服務後，匯入畫面就會自動選好來源。
             </p>
             <aside>
               <strong>匯入前，請檢查同步和 AI 分享設定。</strong>如果你將所有卡片分享給
@@ -812,11 +851,15 @@
               AI 的標籤。
             </aside>
             <h3>瀏覽器書籤和 Evernote 筆記</h3>
+            <p>
+              <a href="../../videos/zh-TW/#episode-3"
+                ><span aria-hidden="true">▶</span> 選擇要匯入的書籤（30 秒）</a
+              >
+            </p>
             <ol class="steps">
               <li>
-                將瀏覽器書籤匯出為 HTML，或將 Evernote 筆記匯出為
-                ENEX。按一下「<strong>選擇檔案匯入</strong>」並選取檔案。TrueFav 自 0.19.7
-                起會自動辨識這兩種格式。
+                選擇「瀏覽器書籤」，開啟瀏覽器匯出的 HTML 檔。要匯入 Evernote 筆記，請選擇「Evernote」並開啟
+                ENEX 檔。
               </li>
               <li>
                 <strong>依資料夾選擇書籤。</strong>「旅遊」和「旅遊 ›
@@ -843,10 +886,20 @@
                 個字元或筆記超過 10 萬個字元的項目會略過，預覽中會顯示相應的數量。
               </p>
             </details>
+            <h3 id="import-keep">Google Keep 記事和清單</h3>
+            <p>
+              使用 Google Takeout 匯出 Keep 資料，解壓縮 ZIP 檔。將匯入來源設為 Google Keep，按一下「<strong
+                >從 Google Keep 匯入記事</strong
+              >」，選取 Keep 資料夾中的 JSON 檔。每次最多選取 1,000 個檔案，每個檔案不超過 2 MB，合計不超過 50
+              MB。
+            </p>
+            <p>
+              可以依標籤篩選，視需要將標籤加入「我的標籤」。記事和清單會儲存為純文字，並保留各項目的勾選狀態。垃圾桶內的記事、附件及提醒不會匯入。
+            </p>
             <h3 id="import-csv">來自 Raindrop.io 和 Pocket 的 CSV 檔案</h3>
             <p>
-              自 0.19.9 起，按一下「<strong>選擇檔案匯入</strong>」，開啟先前匯出的 UTF-8 編碼 CSV
-              檔案。如果是 ZIP 檔案，請先解壓縮。
+              選擇 Raindrop.io 或 Pocket 作為匯入來源，開啟先前匯出的 UTF-8 編碼 CSV 檔案。如果是 ZIP
+              檔案，請先解壓縮。
             </p>
             <ul>
               <li>
@@ -873,7 +926,8 @@
             </p>
             <h3 id="import-markdown">來自 Obsidian 或 Notion 的 Markdown 檔案</h3>
             <p>
-              按一下「<strong>匯入 Markdown</strong>」。如果使用 Obsidian，請從筆記庫選取 <code>.md</code> 或
+              將匯入來源設為「Obsidian（Markdown）」，再按一下「<strong>匯入 Markdown</strong>」。如果使用
+              Obsidian，請從筆記庫選取 <code>.md</code> 或
               <code>.markdown</code> 檔案。可以一次選取多個檔案，再逐一勾選。
             </p>
             <p>

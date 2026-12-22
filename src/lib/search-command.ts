@@ -6,6 +6,8 @@ import { searchSuggestions } from './quick-search-results';
 import { activateTab, matchingTabs } from './open-tabs';
 import { openTabLabel, openTabsKey, type SearchLink } from './quick-search';
 import { registerSearchWindow } from './search-window';
+import { recordSearchChoice } from './repository';
+import { safeUrl } from './validation';
 
 type Launch = (source?: chrome.tabs.Tab) => Promise<number | undefined>;
 type Where = 'currentTab' | 'newForegroundTab' | 'newBackgroundTab' | 'fromPopup';
@@ -116,7 +118,11 @@ function registerOmnibox(api: typeof chrome, launch: Launch) {
       .then(async ([tab]) => {
         if (!tab?.active || tab.incognito || !text.trim()) return;
         if (picked?.tabId != null) return activateTab(api, tab, picked.tabId, picked.url);
-        if (picked) return navigate(api, tab, text, where);
+        if (picked) {
+          await navigate(api, tab, text, where);
+          await recordSearchChoice(picked.url).catch(() => {});
+          return true;
+        }
         return runSearch(api, launch, tab, text, action, where);
       })
       .catch(() => {});
@@ -153,7 +159,14 @@ export function registerSearch(api: typeof chrome, launch: Launch) {
       matchingTabs(api, message.text, tab).then(reply, () => reply([]));
       return true;
     }
-    if (message?.type === 'truefav:quick-search:run') {
+    if (message?.type === 'truefav:quick-search:chosen') {
+      recordSearchChoice(message.url).then(
+        () => reply(true),
+        () => reply(false),
+      );
+      return true;
+    }
+    if (message?.type === 'truefav:quick-search:run' || message?.type === 'truefav:quick-search:open') {
       // 小窓の中に結果タブを作ると閉じたときに失われる。通常のウィンドウへ戻す。
       const popup = sender.frameId === 0;
       const target = popup
@@ -164,18 +177,25 @@ export function registerSearch(api: typeof chrome, launch: Launch) {
           })
         : Promise.resolve(tab);
       target
-        .then((source) =>
-          source
-            ? runSearch(
-                api,
-                launch,
-                source,
-                message.text,
-                message.action,
-                popup ? 'fromPopup' : 'newForegroundTab',
-              )
-            : false,
-        )
+        .then(async (source) => {
+          if (!source?.active || source.incognito) return false;
+          if (message.type === 'truefav:quick-search:open') {
+            // 新しいタブが開くと検索窓は消えるので、本体側で選択の記録まで完了する。
+            const url = safeUrl(message.url);
+            if (!url) return false;
+            await navigate(api, source, url, 'newForegroundTab');
+            await recordSearchChoice(url).catch(() => {});
+            return true;
+          }
+          return runSearch(
+            api,
+            launch,
+            source,
+            message.text,
+            message.action,
+            popup ? 'fromPopup' : 'newForegroundTab',
+          );
+        })
         .then(reply, () => reply(false));
       return true;
     }

@@ -1,3 +1,4 @@
+import { phixivAvailable } from './phixiv';
 import { approveBatch, type BatchProgress } from './mcp-batch';
 import { prepareRemoteIndex, type RemoteScope } from './mcp-remote-index';
 import { prepareSplitIndex, splitDigest, type SplitOptions } from './mcp-split';
@@ -301,6 +302,7 @@ export function pairRemote(
 ) {
   const split = details === undefined ? undefined : { ...details };
   return exclusive(async () => {
+    if (input.phixiv && !phixivAvailable) throw new UnsupportedPhixiv();
     if (await getMeta(key)) throw new Error('MCP already connected');
     const origin = remoteOrigin(server);
     const storage = key + ':' + origin;

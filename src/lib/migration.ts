@@ -1,15 +1,12 @@
 import { bookmarkId, createBookmark } from './bookmark';
-import { parseBookmarksHtml, parseHatenaBookmarks } from './bookmarks-import';
-import { parseEnex } from './enex-import';
-import { parseMarkdownFiles } from './markdown-import';
-import {
-  notionColumnNames,
-  parseMigrationCsv,
-  parseNotionCsv,
-  type MigrationCsvKind,
-  type NotionColumns,
-} from './migration-csv';
-import { readMigrationText } from './migration-file';
+import { migrationSource, type MigrationId } from '../integrations/migrations';
+import type {
+  ImportedLink,
+  ImportedNote,
+  ParsedMigration,
+  ChooseColumns,
+} from '../integrations/migrations/source';
+import { detectMigrationCsv } from './migration-csv';
 import { noteUrl } from './note-url';
 import { addMigrationCards, existingMigrationKeys, notifyArticleChanges } from './repository';
 import { savedLinkKey } from './saved-link';
@@ -17,10 +14,7 @@ import { normalizePost } from './validation';
 import { UserError } from './user-error';
 import type { Bookmark } from './types';
 
-type EnexNote = ReturnType<typeof parseEnex>['notes'][number];
-type Link = ReturnType<typeof parseBookmarksHtml>['bookmarks'][number];
-type MarkdownNote = Awaited<ReturnType<typeof parseMarkdownFiles>>['notes'][number];
-type Entry = Link | EnexNote | MarkdownNote;
+type Entry = ImportedLink | ImportedNote;
 
 interface Preview {
   added: number;
@@ -34,7 +28,7 @@ export interface MigrationGroup {
   count: number;
 }
 export interface MigrationSummary extends Preview {
-  kind: 'enex' | 'bookmarks' | 'markdown' | 'hatena' | 'notion' | MigrationCsvKind;
+  kind: MigrationId;
   groups: MigrationGroup[];
   preview(selected: ReadonlySet<number>): Preview;
   total: number;
@@ -52,21 +46,9 @@ type Approve = (summary: MigrationSummary) => Promise<MigrationChoice | undefine
 type Progress = (phase: 'check' | 'restore', count: number, total: number) => void;
 type Imported = (cards: Bookmark[]) => void;
 
-// タイトルや本文が同じでも、作成時刻や元のリンクが異なるノートは別に扱う。
-// ENEXには通常GUIDがない。同じファイルでの再試行に備え、内容から安定した内部キーを得る。
-async function enexCard(entry: EnexNote): Promise<Bookmark> {
-  const memo = [
-    entry.body,
-    entry.sourceUrl && !entry.body.split('\n').includes(entry.sourceUrl) ? entry.sourceUrl : '',
-  ]
-    .filter(Boolean)
-    .join('\n\n');
-  const key = entry.guid ? ['guid', entry.guid] : ['content', entry.created, entry.title, memo];
-  return noteCard(entry, memo, 'truefav:enex:1:' + JSON.stringify(key));
-}
-
-async function noteCard(entry: EnexNote | MarkdownNote, memo: string, identity: string): Promise<Bookmark> {
-  const hex = (await bookmarkId(identity)).slice(4);
+async function noteCard(entry: ImportedNote, kind: MigrationId): Promise<Bookmark> {
+  // ENEX / Markdown の旧版と同じキーを維持し、移行元ごとに名前空間を分ける。
+  const hex = (await bookmarkId('truefav:' + kind + ':1:' + JSON.stringify(entry.identity))).slice(4);
   const url = noteUrl(
     [
       hex.slice(0, 8),
@@ -82,7 +64,7 @@ async function noteCard(entry: EnexNote | MarkdownNote, memo: string, identity: 
     id: await bookmarkId(url),
     url,
     title: entry.title,
-    memo,
+    memo: entry.body,
     savedAt,
     updatedAt: entry.updated || savedAt,
   });
@@ -90,18 +72,7 @@ async function noteCard(entry: EnexNote | MarkdownNote, memo: string, identity: 
   return card;
 }
 
-function makeCard(entry: Entry) {
-  if ('folders' in entry) return linkCard(entry);
-  if (!('fileName' in entry)) return enexCard(entry);
-  // コピー日時が変わっても同じ原稿は重ねない。編集した原稿は以前のメモを上書きしない。
-  return noteCard(
-    entry,
-    entry.body,
-    'truefav:markdown:1:' + JSON.stringify([entry.originalTitle ?? entry.title, entry.body.trim()]),
-  );
-}
-
-async function linkCard(entry: Link) {
+async function linkCard(entry: ImportedLink) {
   if (new URL(entry.url).hostname.replace(/\.$/, '') === 'files.truefav.invalid') throw new SyntaxError();
   const card = await createBookmark(
     { url: entry.url, title: entry.title, text: '', memo: entry.description },
@@ -123,6 +94,26 @@ function addTags(card: Bookmark, tags: string[]) {
   return omitted;
 }
 
+export async function migrateSource(
+  id: MigrationId,
+  files: readonly File[],
+  approve: Approve,
+  progress?: Progress,
+  imported?: Imported,
+  choose?: ChooseColumns,
+) {
+  if (!files.length || (!migrationSource(id).multiple && files.length !== 1)) throw new SyntaxError();
+  // 一般のHTML選択欄でも、はてなの非公開ブックマークを通常のリンクとして取り込まない。
+  if (
+    id === 'bookmarks' &&
+    /<title>\s*(?:はてなブックマーク|hatena(?:::|\s+)bookmark)/i.test(await files[0].slice(0, 16384).text())
+  )
+    id = 'hatena';
+  const parsed = await migrationSource(id).read(files, choose);
+  if (parsed) return prepareMigration(parsed, id, approve, progress, imported);
+}
+
+// 既存の一括取り込み入口も、明示的な移行元選択と同じ読取処理を使う。
 export async function migrateLibrary(
   file: Blob,
   kind: 'enex' | 'bookmarks' | 'csv' | 'hatena',
@@ -130,26 +121,11 @@ export async function migrateLibrary(
   progress?: Progress,
   imported?: Imported,
 ) {
-  const text = await readMigrationText(file, kind === 'enex');
-  if (kind === 'csv') {
-    const parsed = parseMigrationCsv(text);
-    return prepareMigration(parsed.bookmarks, parsed.kind, parsed, approve, progress, imported);
-  }
-  if (
-    kind === 'bookmarks' &&
-    /<title>\s*(?:はてなブックマーク|hatena(?:::|\s+)bookmark)/i.test(text.slice(0, 4096))
-  )
-    kind = 'hatena';
-  const parsed =
-    kind === 'enex'
-      ? parseEnex(text)
-      : kind === 'hatena'
-        ? parseHatenaBookmarks(text)
-        : parseBookmarksHtml(text, { includeFolderIds: true });
-  return prepareMigration(
-    'notes' in parsed ? parsed.notes : parsed.bookmarks,
-    kind,
-    parsed,
+  const id = kind === 'csv' ? detectMigrationCsv(await file.slice(0, 8192).text()) : kind;
+  if (!id) throw new SyntaxError();
+  return migrateSource(
+    id,
+    [file instanceof File ? file : new File([file], 'import')],
     approve,
     progress,
     imported,
@@ -158,16 +134,19 @@ export async function migrateLibrary(
 
 export async function migrateNotionCsv(
   file: Blob,
-  choose: (names: string[]) => Promise<NotionColumns | undefined>,
+  choose: ChooseColumns,
   approve: Approve,
   progress?: Progress,
   imported?: Imported,
 ) {
-  const text = await readMigrationText(file, false);
-  const columns = await choose(notionColumnNames(text));
-  if (!columns) return;
-  const parsed = parseNotionCsv(text, columns);
-  return prepareMigration(parsed.bookmarks, 'notion', parsed, approve, progress, imported);
+  return migrateSource(
+    'notion',
+    [file instanceof File ? file : new File([file], 'notion.csv')],
+    approve,
+    progress,
+    imported,
+    choose,
+  );
 }
 
 export async function migrateMarkdown(
@@ -176,8 +155,7 @@ export async function migrateMarkdown(
   progress?: Progress,
   imported?: Imported,
 ) {
-  const parsed = await parseMarkdownFiles(files);
-  return prepareMigration(parsed.notes, 'markdown', parsed, approve, progress, imported);
+  return migrateSource('markdown', files, approve, progress, imported);
 }
 
 type Row = { key: string; card: Bookmark; groups: number[]; tags: string[] };
@@ -204,13 +182,14 @@ function collect(rows: Row[], selected?: ReadonlySet<number>) {
 }
 
 async function prepareMigration(
-  entries: Entry[],
-  kind: MigrationSummary['kind'],
-  parsed: { skipped: number; oversized?: number; resources?: number; encrypted?: number },
+  parsed: ParsedMigration,
+  kind: MigrationId,
   approve: Approve,
   progress?: Progress,
   imported?: Imported,
 ) {
+  const entries: Entry[] = 'notes' in parsed ? parsed.notes : parsed.bookmarks;
+  const grouping = migrationSource(kind).groupBy;
   const stats = {
     kind,
     total: entries.length + parsed.skipped + (parsed.oversized ?? 0),
@@ -221,7 +200,7 @@ async function prepareMigration(
     encrypted: parsed.encrypted ?? 0,
   };
   // 確認を終えるまで、カードの保存も共有先への送信も開始しない。
-  const links = kind !== 'enex' && kind !== 'markdown';
+  const links = 'bookmarks' in parsed;
   const existing = await existingMigrationKeys(links);
   const rows: Row[] = [];
   const groups: MigrationGroup[] = [];
@@ -230,7 +209,7 @@ async function prepareMigration(
   function group(names: string[], folderId?: number) {
     const key = folderId ?? JSON.stringify(names);
     let found = byKey.get(key);
-    if (!found || kind === 'markdown') {
+    if (!found || grouping === 'files') {
       found = { id: groups.length, names, count: 0 };
       groups.push(found);
       byKey.set(key, found);
@@ -249,17 +228,11 @@ async function prepareMigration(
           return;
         }
         try {
-          const card = await makeCard(entry);
+          const card = 'folders' in entry ? await linkCard(entry) : await noteCard(entry, kind);
           return { card, entry };
         } catch (error) {
           if (!(error instanceof UserError || error instanceof SyntaxError)) throw error;
-          if (
-            'sourceUrl' in entry &&
-            entry.sourceUrl &&
-            entry.sourceUrl.length + entry.body.length + 2 > 100000
-          )
-            stats.oversized++;
-          else stats.skipped++;
+          stats.skipped++;
         }
       }),
     );
@@ -271,14 +244,14 @@ async function prepareMigration(
         stats.existing++;
         continue;
       }
-      if ('folders' in entry && (kind === 'bookmarks' || kind === 'raindrop')) {
+      if ('folders' in entry && (grouping === 'folders' || grouping === 'collections')) {
         rows.push({
           key,
           card,
           groups: [group(entry.folders, entry.folderId)],
           tags: [...entry.tags, ...entry.folders],
         });
-      } else if ('fileName' in entry) {
+      } else if ('fileName' in entry && entry.fileName && grouping === 'files') {
         rows.push({ key, card, groups: [group([entry.fileName])], tags: [] });
       } else {
         rows.push({

@@ -1,5 +1,5 @@
-import { webext } from '../lib/extension';
-import { phixivStatusImage, phixivStatusUrl } from '../lib/phixiv-lookup';
+import { webext } from '../../lib/extension';
+import { phixivStatusImage, phixivStatusUrl } from './status';
 
 export const phixivSite = { origins: ['https://www.phixiv.net/*'] };
 export const canLookUpCovers = () => !!webext()?.runtime?.id;
@@ -37,11 +37,15 @@ async function firstImage(id: string, url: string, signal: AbortSignal) {
 
 // 一覧の並べ直しで同じ作品を連続して問い合わせない。タブ内の短期記録に限定。
 const recent = new Map<string, { expires: number; image?: string }>();
-const watchers = new WeakMap<Element, () => void>();
+const watchers = new Map<Element, (fallback?: boolean) => void>();
+const starts = new WeakMap<Element, () => void>();
 let observer: IntersectionObserver | undefined;
 
 export function forgetPhixivCovers() {
   recent.clear();
+  // 一覧の再描画だけでは、関連カードなどの表示待ちや照会中の処理は止まらない。
+  for (const stop of [...watchers.values()]) stop(true);
+  observer = undefined;
 }
 
 export function releasePhixivCovers(container: HTMLElement) {
@@ -50,15 +54,27 @@ export function releasePhixivCovers(container: HTMLElement) {
   }
 }
 
-export function lookupOnDisplay(frame: HTMLElement, id: string, show: (image?: string) => void) {
-  const url = phixivStatusUrl(id);
-  if (!url || !canLookUpCovers() || typeof IntersectionObserver === 'undefined') return show();
+export function lookupOnDisplay(
+  frame: HTMLElement,
+  id: string,
+  isEnabled: () => boolean,
+  show: (image?: string) => void,
+  knownImage?: string,
+) {
+  watchers.get(frame)?.();
+  if (!isEnabled()) return show();
+  if (typeof IntersectionObserver === 'undefined') return show(knownImage);
+  const url = knownImage ? undefined : phixivStatusUrl(id);
+  if (!knownImage && (!url || !canLookUpCovers())) return show();
   const controller = new AbortController();
-  const stop = () => {
+  const stop = (fallback = false) => {
     observer?.unobserve(frame);
+    starts.delete(frame);
     watchers.delete(frame);
     controller.abort();
+    if (fallback && frame.isConnected) show();
   };
+  const canContinue = () => !controller.signal.aborted && frame.isConnected && isEnabled();
   watchers.set(frame, stop);
   async function resolve() {
     observer?.unobserve(frame);
@@ -66,11 +82,11 @@ export function lookupOnDisplay(frame: HTMLElement, id: string, show: (image?: s
     let image: string | undefined;
     const timeout = setTimeout(() => controller.abort(), 4500);
     try {
-      if (!(await webext().permissions.contains(phixivSite)) || controller.signal.aborted) return;
+      if (!(await webext().permissions.contains(phixivSite)) || !canContinue()) return;
       if (cached && cached.expires > Date.now()) image = cached.image;
       else {
         image = await firstImage(id, url!, controller.signal);
-        if (controller.signal.aborted) return;
+        if (!canContinue()) return;
         if (recent.size >= 256) recent.delete(recent.keys().next().value!);
         recent.set(id, { image, expires: Date.now() + (image ? 300_000 : 30_000) });
       }
@@ -78,7 +94,10 @@ export function lookupOnDisplay(frame: HTMLElement, id: string, show: (image?: s
       // タイムアウトや予期しない応答は従来の候補へ戻す。
     } finally {
       clearTimeout(timeout);
-      if (watchers.delete(frame) && frame.isConnected) show(image);
+      if (watchers.get(frame) === stop) {
+        watchers.delete(frame);
+        if (frame.isConnected) show(canContinue() ? image : undefined);
+      }
     }
   }
   observer ??= new IntersectionObserver((entries) => {
@@ -88,10 +107,11 @@ export function lookupOnDisplay(frame: HTMLElement, id: string, show: (image?: s
   });
   starts.set(frame, () => {
     starts.delete(frame);
-    if (frame.isConnected && watchers.has(frame)) void resolve();
-    else stop();
+    if (!canContinue()) return stop(true);
+    if (knownImage) {
+      stop();
+      show(knownImage);
+    } else void resolve();
   });
   observer.observe(frame);
 }
-
-const starts = new WeakMap<Element, () => void>();

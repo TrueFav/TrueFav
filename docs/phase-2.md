@@ -32,9 +32,9 @@ TrueFavを複数のタブで開いているときは、先に開いたタブで�
 
 ### iPhone・iPad
 
-Web版の「設定とデータ管理」→「スマホから保存」から、[iPhone・iPadの初回設定](guide.md#iphoneipadの初回設定)を行います。[Appleの新規作成画面を開く仕組み](https://support.apple.com/ja-jp/guide/shortcuts/apda283236d7/ios)を使います。ボタンが表示されない場合は「ショートカット」アプリの「＋」から作成できます。[共有シートに表示](https://support.apple.com/ja-jp/guide/shortcuts/apd163eb9f95/ios)をオンにし、入力にURLとテキストを選びます。
+公式Web版は[「スマホから保存」](https://truefav.github.io/index.html#phone-setup)から「TrueFavに保存」を追加します。共有メニューで「TrueFavに保存」を選んでリンクを保存できます。
 
-受け取った入力全体を1回だけURLエンコードし、コピーした設定用URLの `#share=&text=` の直後に付けて開きます。単独のURLと、リンク1件を含む文章の両方を同じショートカットで受け取れます。元のアプリがURLだけを共有する場合は投稿本文は付きません。従来の `#share=` にエンコードしたリンクを付ける形式も引き続き使えます。
+独自のWeb版で[ショートカットを作る場合](ios-shortcut.md)は、受け取った入力全体を1回だけURLエンコードし、コピーした設定用URLの `#share=&text=` の直後に付けて開きます。単独のURLと、リンク1件を含む文章の両方を同じショートカットで受け取れます。元のアプリがURLだけを共有する場合は投稿本文は付きません。従来の `#share=` にエンコードしたリンクを付ける形式も引き続き使えます。
 
 [ホーム画面への追加](https://support.apple.com/ja-jp/guide/iphone/iphea86e5236/ios)もできます。ショートカットから開くブラウザとホーム画面版は、ローカル保存領域が分かれる場合があります。普段利用するブラウザをそろえるか、同じ保存先に接続してください。
 

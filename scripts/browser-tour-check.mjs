@@ -79,11 +79,59 @@ try {
   await install.waitFor();
   assert.equal(await install.locator('a.primary').getAttribute('href'), shortcut);
   assert.equal(await install.locator('a.primary').getAttribute('rel'), 'noopener noreferrer');
+  assert.equal(await install.locator('.shortcut-qr').count(), 0);
   await setup.screenshot({ path: resolve(out, 'ios-install.png') });
   assert.ok(await install.getByRole('button', { name: 'Test with text' }).isVisible());
-  assert.equal(await install.locator('input').isVisible(), false);
-  await install.locator('summary').click();
-  assert.equal(await install.locator('input').inputValue(), app + 'index.html#share=&text=');
+  const manual = install.locator('summary, input, ol, a[href^="shortcuts:"]');
+  assert.equal(await manual.count(), 0);
+  // PCやAndroidでも、作成手順ではなく同じ配布先を表示する。
+  await setup.addInitScript(() => {
+    Object.defineProperty(navigator, 'userAgent', { value: 'Mozilla/5.0 (X11; Linux x86_64)' });
+    Object.defineProperty(navigator, 'clipboard', {
+      value: {
+        writeText: async (text) => {
+          if (window.shortcutLink) throw new DOMException('', 'NotAllowedError');
+          window.shortcutLink = text;
+        },
+      },
+    });
+  });
+  await setup.goto('about:blank');
+  await setup.setViewportSize({ width: 1280, height: 800 });
+  await setup.goto(app + 'index.html');
+  const empty = setup.locator('.empty-state');
+  await empty.getByRole('button', { name: 'Set up phone sharing' }).click();
+  await setup.locator('#settings-tab-social[aria-selected=true]').waitFor();
+  const qr = install.locator('.shortcut-qr img');
+  if (configured === 'https://www.icloud.com/shortcuts/8e23a52e63e74bf585ceed2211f6a2be') {
+    await qr.waitFor();
+    assert.match(await qr.getAttribute('src'), /^data:image\/png;base64,/);
+    assert.equal(
+      await qr.evaluate(async (img) => {
+        await img.decode();
+        return img.naturalWidth;
+      }),
+      45,
+    );
+    await setup.setViewportSize({ width: 320, height: 800 });
+    assert.equal(await qr.isVisible(), false);
+    await setup.setViewportSize({ width: 1280, height: 800 });
+  } else assert.equal(await qr.count(), 0);
+  await setup.keyboard.press('Escape');
+  await setup.locator('dialog[open]').waitFor({ state: 'detached' });
+  await empty.getByRole('button', { name: 'Storage & sync', exact: true }).click();
+  await setup.locator('#settings-tab-storage[aria-selected=true]').waitFor();
+  await setup.keyboard.press('Escape');
+  await setup.locator('dialog[open]').waitFor({ state: 'detached' });
+  await setup.locator('.heading-actions button[aria-label="Save from phone"]').click();
+  await install.waitFor();
+  assert.equal(await install.locator('a.primary').getAttribute('href'), shortcut);
+  assert.equal(await manual.count(), 0);
+  const copy = install.getByRole('button', { name: 'Copy shortcut link' });
+  await copy.click();
+  assert.equal(await setup.evaluate(() => window.shortcutLink), shortcut);
+  await copy.click();
+  assert.equal(await install.locator('input').inputValue(), shortcut);
   assert.deepEqual(requests, []);
   await phone.close();
   for (const [locale, width] of [

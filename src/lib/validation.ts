@@ -280,7 +280,7 @@ export function normalizeBookmark(input: unknown): BookmarkDraft {
   const file = localFileInfo(url, v.file);
   const pageImage = v.deletedAt || file ? undefined : normalizePageImage(url, v.pageImage);
   const fileCloudUrl = normalizeFileCloudUrl(file, v.fileCloudUrl);
-  const pixiv = normalizePixivWork(url, v.pixiv);
+  const pixiv = normalizePixivWork(url, v.pixiv, v.deletedAt || file ? undefined : v.pageImage);
   const instagram = normalizeInstagram(url, v.instagram);
   const nicoTags = normalizeNicoTags(url, v.nicoTags);
   const nicoAuthor = normalizeNicoAuthor(url, v.nicoAuthor);

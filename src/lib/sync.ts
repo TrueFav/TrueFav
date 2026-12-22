@@ -1,5 +1,6 @@
 import { UserError, userErrorMessage } from './user-error';
 import { watchSyncTab, type OtherTabStatus } from './sync-tabs';
+import { SyncWatch } from './sync-watch';
 import { webext } from './extension';
 import { uiText } from './i18n';
 import RemoteStorage from 'remotestoragejs';
@@ -8,6 +9,7 @@ import type { Favorite } from './types';
 import {
   listRecords,
   listPending,
+  countPending,
   markSynced,
   markAllPending,
   articleChangeStamp,
@@ -26,7 +28,7 @@ import {
 } from './repository';
 import { commitWrites } from './indexed-db';
 import { normalizePost } from './validation';
-import { syncArticles } from './article-sync';
+import { syncArticles, type ArticleProgress } from './article-sync';
 import { CardVersions } from './card-versions';
 import { articleDigest } from './article-search';
 import { canUploadOriginal, canReadOriginal, uploadOriginal, readOriginal } from './cloud-original';
@@ -46,10 +48,21 @@ export { parseAuthorizationResult } from './web-auth';
 export type { PendingMemoConflict } from './repository';
 export { parseStorageInfo, requireHttps } from '../integrations/cloud/remotestorage';
 
+// 件数は現在の工程だけを示す。送信対象と、保存先で実際に確認した件数は区別する。
+export type SyncProgress =
+  | { phase: 'preparing' | 'checking' | 'verifying'; done: number; total: number }
+  | { phase: 'receiving'; received: number }
+  | { phase: 'sending'; total: number }
+  | ({ phase: 'articles' } & ArticleProgress)
+  | { phase: 'finishing' };
+
 export interface SyncState {
   status: 'local' | 'connecting' | 'syncing' | 'connected' | 'error' | 'standby';
   // 担当タブの表示用。通常の定期同期・手動同期には付けない。
   fullCheck?: 'startup' | 'connection';
+  progress?: SyncProgress;
+  // 前面の同期担当タブでしばらく進捗を確認できない。通信失敗とは区別する。
+  delayed?: boolean;
   otherTab?: OtherTabStatus;
   loginPending?: boolean;
   needsReconnect?: boolean;
@@ -182,6 +195,11 @@ class SyncOwner {
   private rejectRead?: (error: Error) => void;
   private lastSynced?: string;
   private cardVersions?: CardVersions;
+  private progressTimer?: ReturnType<typeof setTimeout>;
+  private nextProgress?: SyncProgress;
+  private readonly watch = new SyncWatch((delayed) => {
+    if (!this.stopped && owner === this && state.status === 'syncing') publish({ ...state, delayed });
+  });
   private authInvalid = false;
   private webReconnect?: 'resume' | 'choose';
   private attached = false;
@@ -247,6 +265,8 @@ class SyncOwner {
     message?: string,
     details: Pick<SyncState, 'driveRejected' | 'fullCheck'> = {},
   ) {
+    this.clearProgress();
+    if (!this.stopped && status === 'syncing') this.watch.start();
     // 期限は担当タブでの表示専用。タブ間通知には従来どおり状態だけを渡す。
     const expiresAt =
       this.credentials?.provider === 'googledrive' && !extensionAvailable()
@@ -264,6 +284,36 @@ class SyncOwner {
         pendingMemoCount: this.memoConflicts.size,
         message,
       });
+  }
+
+  clearProgress() {
+    this.watch.stop();
+    this.clearProgressTimer();
+  }
+
+  private clearProgressTimer() {
+    clearTimeout(this.progressTimer);
+    this.progressTimer = undefined;
+    this.nextProgress = undefined;
+  }
+
+  // 進行中の件数は担当タブの表示専用。連続する取得のたびに画面を書き換えない。
+  private progress(next: SyncProgress) {
+    if (this.stopped || owner !== this || state.status !== 'syncing') return;
+    this.watch.activity();
+    if (state.progress?.phase !== next.phase) {
+      this.clearProgressTimer();
+      publish({ ...state, progress: next });
+      return;
+    }
+    this.nextProgress = next;
+    if (this.progressTimer) return;
+    this.progressTimer = setTimeout(() => {
+      const progress = this.nextProgress;
+      this.clearProgressTimer();
+      if (progress && !this.stopped && owner === this && state.status === 'syncing')
+        publish({ ...state, progress });
+    }, 250);
   }
 
   private fail(error: unknown, loginFailed = false) {
@@ -406,6 +456,8 @@ class SyncOwner {
       });
       this.rs.stopSync();
 
+      // フォルダーの次ページや送信中の個別応答も進捗。処理名が同じでも待機を解除する。
+      this.rs.on('wire-done', () => this.watch.activity());
       this.rs.on('error', (error: unknown) => {
         if ((error as { name?: string })?.name === 'Unauthorized') this.authInvalid = true;
         this.lastError = this.authInvalid
@@ -546,6 +598,11 @@ class SyncOwner {
     });
   }
 
+  private noTransferTasks() {
+    const sync = this.rs!.sync;
+    return !sync.hasTasks() && !Object.keys(sync._running).length && !sync._finishedTasks.length;
+  }
+
   private async completedCycle(): Promise<void> {
     const rs = this.rs!;
     this.lastError = undefined;
@@ -600,12 +657,7 @@ class SyncOwner {
         .then(() => {
           // beta.10 は処理がないと sync-done を送らない。待機中・実行中・完了済みが
           // すべて空のときだけ、イベントを待たずに終了する。
-          if (
-            !rs.sync.hasTasks() &&
-            Object.keys(rs.sync._running).length === 0 &&
-            rs.sync._finishedTasks.length === 0
-          )
-            finish();
+          if (this.noTransferTasks()) finish();
         })
         .catch((error) => finish(new UserError(errorMessage(error))));
     });
@@ -662,6 +714,9 @@ class SyncOwner {
     if (!listing || typeof listing !== 'object') return posts;
 
     const files = Object.keys(listing).filter((name) => !name.endsWith('/'));
+    const checked = this.cardVersions?.checkedCount ?? 0;
+    const total = checked + files.length;
+    this.progress({ phase: 'checking', done: checked, total });
     for (let offset = 0; offset < files.length; offset += READ_BATCH_SIZE) {
       const batch = files.slice(offset, offset + READ_BATCH_SIZE);
       const loaded = await this.readCached(
@@ -669,6 +724,7 @@ class SyncOwner {
         uiText('保存先の投稿を取得できませんでした。', 'Couldn’t retrieve the remote post.'),
       );
       for (const post of loaded) posts.set(post.id, post);
+      this.progress({ phase: 'checking', done: checked + offset + loaded.length, total });
     }
 
     return posts;
@@ -679,10 +735,11 @@ class SyncOwner {
     const remote = await this.readRemote();
     const conflicts = new Map<string, PendingMemoConflict>();
     const unchanged = await unchangedRemoteIds(remote);
+    this.cardVersions?.addChecked(remote);
 
     for (const post of remote.values()) {
       this.checkTransfer();
-      if (unchanged.has(post.id)) continue;
+      if (unchanged.has(post.id) || this.cardVersions?.isChecked(post.id)) continue;
       await mergeRemote(post, {
         onUnverified,
         onConflict: (conflict) => conflicts.set(post.id, conflict),
@@ -756,6 +813,7 @@ class SyncOwner {
       const articleStamp = await articleChangeStamp();
       await this.syncArticleBodies(posts);
       this.checkTransfer();
+      this.progress({ phase: 'finishing' });
       if (await this.saveSyncResult(articleStamp, posts)) return;
     }
     throw ongoingChanges();
@@ -764,11 +822,54 @@ class SyncOwner {
   private async reconcilePosts(): Promise<Favorite[]> {
     // 最初に最新の一覧を要求し、rs.js の転送完了後に実際の内容を読む。
     const unverified: Favorite[] = [];
+    let unchanged: Favorite[] | undefined;
+    this.progress({ phase: 'checking', done: 0, total: 0 });
     const read = async () => {
-      await this.listRemoteFiles();
+      const files = await this.listRemoteFiles();
+      // 全件を今回の一覧で確認できたときだけ、rs.js が再度一覧を取得する
+      // 転送処理を省く。未確認の送信や競合、取得中の編集があれば通常どおり照合する。
+      const versions = this.cardVersions;
+      if (
+        versions?.checkedCount &&
+        files &&
+        typeof files === 'object' &&
+        !Array.isArray(files) &&
+        !Object.keys(files).length &&
+        !this.memoConflicts.size &&
+        !unverified.length
+      ) {
+        const records = await listRecords();
+        const checked = versions.checkedListing;
+        this.checkTransfer();
+        if (
+          checked?.size === records.length &&
+          !this.lastError &&
+          this.noTransferTasks() &&
+          records.every((post) => samePost(checked.get(post.id), post))
+        ) {
+          const posts = new Map<string, Favorite>();
+          versions.addChecked(posts);
+          unchanged = records;
+          return posts;
+        }
+      }
       return this.refreshRemotePosts((post) => unverified.push(post));
     };
-    let remote = this.cardVersions ? await this.cardVersions.read(this.rs!.remote, read) : await read();
+    const withVersions = (load: () => Promise<Map<string, Favorite>>) =>
+      this.cardVersions
+        ? this.cardVersions.read(
+            this.rs!.remote,
+            load,
+            (received) => this.progress({ phase: 'receiving', received }),
+            (done, total) =>
+              this.progress(
+                done < total ? { phase: 'preparing', done, total } : { phase: 'checking', done: 0, total: 0 },
+              ),
+          )
+        : load();
+    let remote = await withVersions(read);
+    // 照合した版だけを確認待ちから外した後にも、別タブでの編集を見落とさない。
+    if (unchanged && !(await countPending())) return unchanged;
 
     // 応答を失った後に追記し、再送時にも切断する場合がある。前回送った版を
     // 保存先から直接確認してから、今回送る内容を決める。
@@ -783,18 +884,29 @@ class SyncOwner {
       const pending = (await listPending()).filter(available);
 
       if (changed.length) {
-        await rememberOutgoingMemos(changed);
-        try {
-          for (const post of changed) {
-            this.checkTransfer();
-            await this.client!.storeObject('post', `posts/${post.id}.json`, post);
-          }
-        } catch (error) {
-          // 途中まで登録された送信待ちのカードも、復旧時に端末から読み直す。
-          this.attached = false;
-          throw error;
+        if (this.cardVersions?.needsRead(changed)) {
+          unverified.length = 0;
+          remote = await withVersions(read);
+          await this.verifyPendingPosts(unverified, remote);
+          continue;
         }
-        remote = await this.refreshRemotePosts();
+        await rememberOutgoingMemos(changed);
+        // ローカル照合は送信の予約より先に済ませる。予約から完了通知の監視までの間に
+        // 照合を挟むと、送信が先に失敗したときの通知を取りこぼす。
+        remote = await withVersions(async () => {
+          this.progress({ phase: 'sending', total: changed.length });
+          try {
+            for (const post of changed) {
+              this.checkTransfer();
+              await this.client!.storeObject('post', `posts/${post.id}.json`, post);
+            }
+          } catch (error) {
+            // 途中まで登録された送信待ちのカードも、復旧時に端末から読み直す。
+            this.attached = false;
+            throw error;
+          }
+          return this.refreshRemotePosts();
+        });
       }
 
       // 送信した直後の再編集を見落とさないよう、送信前に控えた版を確認する。
@@ -808,22 +920,30 @@ class SyncOwner {
     throw ongoingChanges();
   }
 
-  private async verifyPendingPosts(pending: Favorite[], remote: Map<string, Favorite>) {
+  private async verifyPendingPosts(candidates: Favorite[], remote: Map<string, Favorite>) {
+    // 端末とキャッシュの版が揃ってから保存先に問い合わせる。再試行待ちのカードは数えない。
+    const pending = candidates.filter((post) => samePost(remote.get(post.id), post));
+    let done = 0;
+    if (pending.length) this.progress({ phase: 'verifying', done, total: pending.length });
     for (let offset = 0; offset < pending.length; offset += READ_BATCH_SIZE) {
       this.checkTransfer();
       const batch = pending.slice(offset, offset + READ_BATCH_SIZE);
 
       // 1件失敗しても、同時に確認中のカードはまだ端末側を書き換える場合がある。
       // 全件の処理を終えてからエラーを返し、再同期や接続解除と重ならないようにする。
-      const results = await Promise.allSettled(batch.map((post) => this.verifyUpload(post, remote)));
+      const results = await Promise.allSettled(
+        batch.map(async (post) => {
+          await this.verifyUpload(post, remote);
+          // 同時に確認している他のファイルがまだ応答しなくても、済んだ分は表示できる。
+          this.progress({ phase: 'verifying', done: ++done, total: pending.length });
+        }),
+      );
       const failure = results.find((result) => result.status === 'rejected');
       if (failure) throw failure.reason;
     }
   }
 
   private async verifyUpload(post: Favorite, remote: Map<string, Favorite>) {
-    if (!samePost(remote.get(post.id), post)) return;
-
     // rs.js のキャッシュだけでは送信成功と判断できない。保存先から直接読み直す。
     const result = await deadline(
       this.rs!.remote.get(`/truefav/posts/${post.id}.json`),
@@ -878,6 +998,7 @@ class SyncOwner {
       accountId,
       posts,
       () => this.checkTransfer(),
+      (details) => this.progress({ phase: 'articles', ...details }),
     );
   }
 
@@ -1153,6 +1274,7 @@ function releaseSyncOwnership() {
   tabs?.close();
   tabs = undefined;
   if (owner) {
+    owner.clearProgress();
     owner.stopFileTransfers();
     owner.stopped = true;
     owner.rs?.stopSync();

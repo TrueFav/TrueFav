@@ -320,7 +320,10 @@ async function checkPhoneSetup(browser, width) {
   }, width > 600);
   const page = await context.newPage();
   await page.goto(guide + '#mobile');
-  await page.locator('#iphone summary').click();
+  if (await page.locator('#iphone .install-shortcut').count()) {
+    assert.equal(await page.locator('#iphone ol').count(), 0);
+    assert.ok(await page.locator('#iphone .install-shortcut').isVisible());
+  } else await page.locator('#iphone summary').click();
   await page.locator('#iphone a[href="../index.html#phone-setup"]').click();
   const ios = page.locator('dialog[open] .shortcut-guide');
   await ios.waitFor();

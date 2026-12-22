@@ -1,25 +1,5 @@
 /* ブックマークの詳細、折りたたみ、編集 */
 
-.phixiv-consent {
-  margin-bottom: 16px;
-  padding: 16px 18px;
-  border: 1px solid #ddcfbf;
-  border-radius: 12px;
-  background: #fffdf8;
-  color: #5a4734;
-  overflow-wrap: anywhere;
-}
-.phixiv-consent p {
-  font-size: 13px;
-  line-height: 1.7;
-  margin: 6px 0 12px;
-}
-.phixiv-consent > div {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-
 /* ページ見出し、投稿者、公開日時 */
 .heading-actions {
   display: flex;
@@ -238,6 +218,38 @@
 }
 .page-image-preview.video-thumbnail img {
   aspect-ratio: 16 / 9;
+}
+.pixiv-preview img.artwork-full {
+  width: auto;
+  max-width: 100%;
+  margin-inline: auto;
+  object-fit: contain;
+}
+.phixiv-cover-help {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin-bottom: 10px;
+  line-height: 1.55;
+  color: #795e4e;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.phixiv-cover-help span {
+  width: 100%;
+}
+.phixiv-cover-help a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  color: #914229;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.phixiv-cover-help .pixiv-choose-cover {
+  margin: 0;
+  min-height: 40px;
 }
 .page-image-preview:hover,
 .pixiv-preview:hover {

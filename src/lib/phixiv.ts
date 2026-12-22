@@ -1,8 +1,14 @@
-import { pixivArtworkId } from './pixiv-url';
+import { artworkLink } from '../integrations/phixiv/link';
 
-// MCPの返答時だけ作品番号から作る。元のURLの検索条件やフラグメントは外部に渡さない。
+// Web・拡張・PC版MCP・クラウドMCPの共通登録表。DOMやブラウザの権限には依存しない。
+// 外すときは上のimportと登録行を削除する。既存ファイルの共有設定は引き続き読める。
+const viewingLinks: { phixiv?: (url: string) => string | undefined } = {
+  phixiv: artworkLink,
+};
+
+export const phixivAvailable = !!viewingLinks.phixiv;
 export function phixivLink(url: string | undefined, enabled: boolean | undefined): { phixivUrl?: string } {
   if (enabled !== true || typeof url !== 'string') return {};
-  const id = pixivArtworkId(url);
-  return id ? { phixivUrl: 'https://www.phixiv.net/artworks/' + id } : {};
+  const phixivUrl = viewingLinks.phixiv?.(url);
+  return phixivUrl ? { phixivUrl } : {};
 }

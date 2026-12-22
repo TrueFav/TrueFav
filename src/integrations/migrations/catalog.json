@@ -1,0 +1,10 @@
+[
+  { "id": "bookmarks", "name": "Browser bookmarks", "format": "HTML" },
+  { "id": "enex", "name": "Evernote", "format": "ENEX" },
+  { "id": "markdown", "name": "Obsidian", "format": "Markdown" },
+  { "id": "keep", "name": "Google Keep", "format": "JSON" },
+  { "id": "notion", "name": "Notion", "format": "CSV" },
+  { "id": "raindrop", "name": "Raindrop.io", "format": "CSV" },
+  { "id": "pocket", "name": "Pocket", "format": "CSV" },
+  { "id": "hatena", "name": "Hatena Bookmark", "format": "HTML" }
+]

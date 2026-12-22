@@ -7,7 +7,7 @@ import { normalizePost } from '../src/lib/validation';
 import { installDrivePagination } from '../src/lib/drive-pagination';
 import { installDriveFolderFix } from '../src/lib/drive-folders';
 import { installDrivePutFix } from '../src/lib/drive-upload';
-import { installDropboxPutFix } from '../src/lib/dropbox-compat';
+import { installDropboxPutFix, prepareDropboxCursor } from '../src/lib/dropbox-compat';
 import {
   choosePendingMemo,
   cloudFileAccess,
@@ -32,6 +32,7 @@ import {
   listArticleIndexes,
   readArticleBodies,
   articleSnapshot,
+  CARD_VERSIONS_KEY,
   metaTransaction,
   restoreBatch,
   getMeta,
@@ -909,8 +910,13 @@ async function runSyncLifecycle(
   );
   let state: SyncState = { status: 'standby' };
   const scope = context.mock.method(RemoteStorage.prototype, 'scope');
+  const progress: NonNullable<SyncState['progress']>[] = [];
   function receiveState(next: SyncState) {
     state = next;
+    if (next.progress) {
+      assert.equal(next.status, 'syncing');
+      progress.push(next.progress);
+    }
   }
   let stop = startSync(
     receiveState,
@@ -936,6 +942,13 @@ async function runSyncLifecycle(
     };
     await waitFor(() => state.status === 'connected');
     assert.equal(state.provider, provider);
+    assert.equal(state.progress, undefined);
+    assert.ok(progress.some((p) => p.phase === 'checking'));
+    assert.ok(progress.some((p) => p.phase === 'finishing'));
+    if (!web) {
+      assert.ok(progress.some((p) => p.phase === 'sending' && p.total > 0));
+      assert.ok(progress.some((p) => p.phase === 'verifying' && p.total > 0));
+    }
     assert.equal(!!state.driveExpiresAt, provider === 'googledrive' && web);
     assert.equal(
       (await getMeta<{ token: string }>('truefav:sync-credentials'))?.token,
@@ -983,10 +996,19 @@ async function runSyncLifecycle(
       async (t) => {
         const serve = globalThis.fetch;
         const downloaded: string[] = [];
+        let listings = 0;
         // アダプターのキャッシュを経由する取得も数える。記事本文は同名の別ファイル。
         t.mock.method(globalThis, 'fetch', async (input: RequestInfo | URL, options?: RequestInit) => {
           const { pathname } = new URL(String(input));
           const response = await serve(input, options);
+          if (pathname === '/drive/v2/files' && (options?.method ?? 'GET') === 'GET') {
+            const { items } = await response.clone().json();
+            if (items.some((item: { title: string }) => item.title === id + '.json')) listings++;
+          }
+          if (pathname === '/2/files/list_folder') {
+            const { path, recursive } = JSON.parse(String(options?.body));
+            if (recursive || path === '/remotestorage/truefav/posts') listings++;
+          }
           if (pathname.startsWith('/fixture-download/') || pathname === '/2/files/download') {
             const body = await response.clone().json();
             if (body.kind === 'bookmark' || body.kind === 'post') downloaded.push(body.id);
@@ -995,9 +1017,16 @@ async function runSyncLifecycle(
         });
         async function restart() {
           downloaded.length = 0;
+          progress.length = 0;
           const version = remoteVersion();
           await reopen();
           assert.equal(state.status, 'connected');
+          assert.equal(state.progress, undefined);
+          assert.equal(
+            progress.some((p) => p.phase === 'receiving'),
+            downloaded.length > 0,
+          );
+          assert.ok(!progress.some((p) => p.phase === 'sending'));
           assert.deepEqual(await listPending(), []);
           assert.equal(remoteVersion(), version, '照合だけでは保存先を書き換えない');
         }
@@ -1029,6 +1058,37 @@ async function runSyncLifecycle(
         await restart();
         assert.deepEqual(downloaded, []);
         assert.deepEqual(await listRecords(), latest);
+
+        // 過去の照合記録が多い端末でも、現在の一覧だけで照合する。実際に1万件を
+        // 転送せず、既に両方から消えたカードの照合記録を混ぜて一括処理を通す。
+        const snapshot = await getMeta<{ account: string; rows: [string, unknown][] }>(CARD_VERSIONS_KEY);
+        assert.ok(snapshot?.rows.length);
+        for (let i = 0; i < 512; i++) snapshot.rows.push([String(70000 + i), snapshot.rows[0][1]]);
+        await setMeta(CARD_VERSIONS_KEY, snapshot);
+        listings = 0;
+        await restart();
+        assert.equal(listings, 1, '一括照合で全件が一致した起動では、一覧を一度だけ取得する');
+        assert.deepEqual(downloaded, []);
+        assert.deepEqual(await listRecords(), latest);
+        listings = 0;
+        await syncNow();
+        assert.equal(listings, 1, '次の同期では新しい一覧を一度取得する');
+        assert.equal(state.status, 'connected');
+        assert.deepEqual(downloaded, []);
+        assert.deepEqual(await listPending(), []);
+        const next = {
+          ...changed,
+          text: changed.text.replace('site-sync', 'sync-test'),
+          updatedAt: new Date(Date.parse(changed.updatedAt) + 1).toISOString(),
+        };
+        editRemote(id, next);
+        listings = 0;
+        await syncNow();
+        assert.ok(listings > 0, '同じ接続での他端末の変更も新しい一覧で確認する');
+        assert.equal(state.status, 'connected');
+        assert.deepEqual([...new Set(downloaded)], [id]);
+        assert.equal((await listRecords()).find((item) => item.id === id)?.text, next.text);
+        assert.deepEqual(await listPending(), []);
       },
     );
     if (web) {
@@ -1652,6 +1712,108 @@ test(
     }
   },
 );
+
+test('Dropboxの差分位置は確認後だけ採用し、通信断・認証更新・別の取得にまたがって使わない', async () => {
+  let response = { status: 200, responseText: JSON.stringify({ cursor: 'position' }) };
+  let offline = false;
+  let requests = 0;
+  const backend = {
+    connected: true,
+    token: 'first',
+    _initialFetchDone: false,
+    _fetchDeltaPromise: null as Promise<void> | null,
+    _fetchDeltaCursor: null as string | null,
+    put() {},
+    _getMetadata() {},
+    _uploadSimple() {},
+    _shareIfNeeded() {},
+    _revCache: { set() {} },
+    async _request(method: string, url: string, options: { body: unknown }) {
+      assert.equal(method, 'POST');
+      assert.equal(url, 'https://api.dropboxapi.com/2/files/list_folder/get_latest_cursor');
+      assert.deepEqual(options.body, { path: '/remotestorage', recursive: true, include_deleted: true });
+      requests++;
+      if (offline) throw new Error('offline');
+      return response;
+    },
+  };
+  installDropboxPutFix(backend);
+  const confirm = await prepareDropboxCursor(backend);
+  assert.ok(confirm);
+  assert.equal(backend._fetchDeltaCursor, null);
+  backend.token = 'second';
+  confirm();
+  assert.equal(backend._fetchDeltaCursor, null);
+  const concurrent = await prepareDropboxCursor(backend);
+  assert.ok(concurrent);
+  backend._fetchDeltaPromise = Promise.resolve();
+  concurrent();
+  assert.equal(backend._fetchDeltaCursor, null);
+  assert.equal(await prepareDropboxCursor(backend), undefined);
+  assert.equal(requests, 2);
+  backend._fetchDeltaPromise = null;
+  offline = true;
+  await assert.rejects(prepareDropboxCursor(backend), /offline/);
+  assert.equal(backend._fetchDeltaCursor, null);
+  offline = false;
+  for (const invalid of ['not JSON', '{}', '{"cursor":0}', '{"cursor":""}']) {
+    response = { status: 200, responseText: invalid };
+    assert.equal(await prepareDropboxCursor(backend), undefined);
+  }
+  response = { status: 409, responseText: '{"cursor":"failed"}' };
+  assert.equal(await prepareDropboxCursor(backend), undefined);
+  response = { status: 200, responseText: '{"cursor":"latest"}' };
+  const apply = await prepareDropboxCursor(backend);
+  assert.ok(apply);
+  apply();
+  assert.equal(backend._fetchDeltaCursor, 'latest');
+  assert.equal(await prepareDropboxCursor(backend), undefined);
+});
+
+test('Dropboxの初回の一覧だけ親の版をまとめて計算し、通信断後も更新を止めない', async () => {
+  for (const interrupt of [false, true]) {
+    const folder = '/truefav/posts/';
+    let active = true;
+    let revision = 'old';
+    let calls = 0;
+    const backend = {
+      put() {},
+      _request() {},
+      _getMetadata() {},
+      _uploadSimple() {},
+      _shareIfNeeded() {},
+      _revCache: {
+        set() {},
+        get: () => revision,
+        deactivatePropagation() {
+          active = false;
+        },
+        activatePropagation() {
+          revision = 'complete';
+          active = true;
+        },
+      },
+      async _getFolder(path: string) {
+        if (path === folder && !calls++) {
+          assert.equal(active, false);
+          if (interrupt) throw new Error('offline');
+        } else assert.equal(active, true);
+        return { statusCode: 200, body: { file: { ETag: 'one' } }, revision };
+      },
+    };
+    installDropboxPutFix(backend);
+    await backend._getFolder('/truefav/articles/');
+    if (interrupt) await assert.rejects(backend._getFolder(folder), /offline/);
+    else
+      assert.deepEqual(await backend._getFolder(folder), {
+        statusCode: 200,
+        body: { file: { ETag: 'one' } },
+        revision: 'complete',
+      });
+    assert.equal(active, true);
+    await backend._getFolder(folder);
+  }
+});
 
 test(
   'real Dropbox adapter and SyncOwner refresh, upload, pull, protect races, and disconnect',

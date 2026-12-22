@@ -1,3 +1,4 @@
+import { assistanceTranslations } from './assistance-translations';
 import { launcherTranslations } from './launcher-translations';
 import { libraryShortcutTranslations } from './library-shortcut-translations';
 import { migrationTranslations } from './migration-translations';
@@ -11,12 +12,14 @@ import { quickSearchTranslations } from './quick-search-translations';
 import { sidePanelTranslations } from './side-panel-translations';
 import { socialStartTranslations } from './social-start-translations';
 import { socialDiagnosticsTranslations } from './social-diagnostics-translations';
+import { syncWatchTranslations } from './sync-watch-translations';
 import { storageSizeTranslations } from './storage-size-translations';
 import { welcomeTranslations } from './welcome-translations';
 
 // 英語の画面文言をキーに、韓国語、簡体字、繁体字の順に訳文を並べる。
 // 利用者が保存したタイトル、メモ、タグは翻訳しない。
 export const translations: Readonly<Record<string, readonly [string, string, string]>> = {
+  ...assistanceTranslations,
   ...launcherTranslations,
   ...libraryShortcutTranslations,
   ...migrationTranslations,
@@ -42,6 +45,7 @@ export const translations: Readonly<Record<string, readonly [string, string, str
   ...releaseTranslations,
   ...socialStartTranslations,
   ...socialDiagnosticsTranslations,
+  ...syncWatchTranslations,
   'Couldn’t confirm the automatic save': [
     '자동 저장 여부를 확인할 수 없습니다',
     '无法确认是否已自动保存',
@@ -56,12 +60,12 @@ export const translations: Readonly<Record<string, readonly [string, string, str
   ...storageSizeTranslations,
   ...welcomeTranslations,
   'Get Save to TrueFav': ['‘TrueFav에 저장’ 추가', '添加“保存到 TrueFav”', '加入「儲存到 TrueFav」'],
-  'Build the shortcut manually': ['단축어 직접 만들기', '手动创建快捷指令', '手動建立捷徑'],
-  'Review the shortcut in iCloud and add it. Use it from the share sheet to review a link in the official web app.':
+  'Copy shortcut link': ['단축어 링크 복사', '复制快捷指令链接', '複製捷徑連結'],
+  'Open the link on your iPhone or iPad and add the shortcut. Then choose Save to TrueFav from the share sheet.':
     [
-      'iCloud에서 단축어를 확인한 다음 추가하세요. 공유 시트에서 실행하면 공식 웹 앱에서 링크를 확인할 수 있습니다.',
-      '在 iCloud 中检查并添加快捷指令。从共享表单使用它，在官方网页版中确认链接。',
-      '在 iCloud 檢查並加入捷徑。從分享選單使用捷徑，在官方網頁版確認連結。',
+      'iPhone 또는 iPad에서 아래 링크를 열고 단축어를 추가하세요. 다음부터 공유 메뉴에서 ‘TrueFavに保存’을 선택하세요.',
+      '在 iPhone 或 iPad 上打开下方链接并添加快捷指令。之后在共享菜单中选择“TrueFavに保存”。',
+      '在 iPhone 或 iPad 上開啟下方連結並加入捷徑。之後在分享選單中選擇「TrueFavに保存」。',
     ],
   'Try saving, searching and AI in three steps': [
     '저장, 검색, AI 활용을 3단계로 체험하기',
@@ -2132,10 +2136,10 @@ export const translations: Readonly<Record<string, readonly [string, string, str
     '保存当前帖子的正文、作者及图片网址。',
     '儲存目前貼文的正文、作者及圖片網址。',
   ],
-  'Save the title, creator and tags. You can use phixiv for covers in Advanced.': [
-    '작품 제목, 작가, 태그를 저장합니다. 고급 설정에서 표지에 phixiv를 사용할 수 있습니다.',
-    '保存作品标题、作者和标签。可在高级设置中选择通过 phixiv 显示封面。',
-    '儲存作品標題、作者和標籤。可在進階設定中選擇透過 phixiv 顯示封面。',
+  'Save the title, creator and tags.': [
+    '작품 제목, 작가, 태그를 저장합니다.',
+    '保存作品标题、作者和标签。',
+    '儲存作品標題、作者和標籤。',
   ],
   'Set this channel as the video creator': [
     '이 채널을 동영상 게시자로 등록',
@@ -2606,6 +2610,23 @@ export const translations: Readonly<Record<string, readonly [string, string, str
     '启动检查中，正在核对所有卡片…',
     '啟動檢查中，正在核對所有卡片…',
   ],
+  'Checking cards on this device…': [
+    '이 기기의 카드 확인 중…',
+    '正在检查设备上的卡片…',
+    '正在檢查裝置上的卡片…',
+  ],
+  'Checking cards…': ['카드 대조 중…', '正在核对卡片…', '正在核對卡片…'],
+  'Downloading cards…': ['카드 수신 중…', '正在接收卡片…', '正在接收卡片…'],
+  'Uploading cards…': ['카드 전송 중…', '正在上传卡片…', '正在上傳卡片…'],
+  'Verifying saved cards…': ['저장소의 카드 확인 중…', '正在验证已保存的卡片…', '正在驗證已儲存的卡片…'],
+  'Transferring articles…': ['본문 송수신 중…', '正在收发文章正文…', '正在收發文章內文…'],
+  'Uploading articles…': ['본문 전송 중…', '正在上传文章正文…', '正在上傳文章內文…'],
+  'Downloading articles…': ['본문 수신 중…', '正在接收文章正文…', '正在接收文章內文…'],
+  'Checking articles…': ['본문 대조 중…', '正在核对文章正文…', '正在核對文章內文…'],
+  'Saving sync status…': ['동기화 결과 저장 중…', '正在记录同步结果…', '正在記錄同步結果…'],
+  'Downloaded: {0}': ['수신 완료 {0}건', '已接收 {0} 项', '已接收 {0} 項'],
+  'To upload: {0}': ['전송 대상 {0}건', '待上传共 {0} 项', '待上傳共 {0} 項'],
+  'Checked: {0} of {1}': ['확인한 항목 {0} / {1}건', '已核对 {0} / {1} 项', '已核對 {0} / {1} 項'],
   'Checking all cards on connection…': [
     '연결 시 모든 카드 확인 중…',
     '已连接，正在核对所有卡片…',

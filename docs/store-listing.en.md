@@ -59,13 +59,13 @@ Local saves and searches send us no cards, notes or queries. Sync and AI default
 
 Images and link checks contact sites even without sync. Previews contact image hosts and may send post IDs to public APIs before saving. Supported articles save up to 50,000 visible characters by default, including signed-in content. Disable in Advanced.
 
-Allow phixiv once to prefer uncropped covers for past and future pixiv saves. With extra site permission, the extension queries phixiv directly by artwork ID for missing image paths as cards appear. This service sees your IP and image paths. Disable in Advanced.
+The bundled phixiv plugin can show full pixiv covers. This is off by default. Enable it in Advanced for past and future saves. With site permission, it asks phixiv directly for missing paths by artwork ID as cards appear. The service sees your IP and image paths.
 
 ### AI access
 
 - Connect Google Drive or Dropbox separately for plain-text search data and requests.
 - Share by tag or opt into all present and future cards. Notes and file cards need permission. Trash, attachments and originals are excluded.
-- New connections include phixiv links for shared pixiv art by default. This is separate from covers. You can opt out before sharing. Existing settings stay. Opening a link sends phixiv the artwork ID.
+- New AI connections omit phixiv links for shared pixiv art by default. Opt in separately from covers. Existing settings stay. Opening a link sends phixiv the artwork ID.
 - Standard (4 MiB) covers the first 2,000 characters per post, summary or permitted note. No article text.
 - Split storage allows a 4 MiB index and eight 4 MiB detail files. Search covers 240 characters per field. Opt into notes up to 100,000 characters and non-searchable article text up to 50,000 separately.
 - AI can read permitted details and tags on all shared cards. Search expires 7 days after updates, or 30 or 90 on eligible new connections. Failed updates can leave stale data. Cloud files and AI history can outlast disconnection.

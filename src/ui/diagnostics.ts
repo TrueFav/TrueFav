@@ -1,5 +1,5 @@
 import { backupState } from '../lib/auto-backup';
-import { countPending } from '../lib/client';
+import { pendingKind } from '../lib/client';
 import { uiText } from '../lib/i18n';
 import { diagnosticReport, usesSync } from '../lib/storage-health';
 import { button, el, icon } from './elements';
@@ -15,7 +15,7 @@ export function issuePreview(version: string, supported: boolean) {
   const heading = el('h3', 'panel-title', uiText('不具合報告用の診断情報', 'Diagnostics for bug reports'));
   heading.tabIndex = -1;
   const preview = el('textarea', 'text-input');
-  preview.rows = 8;
+  preview.rows = 10;
   preview.readOnly = true;
   preview.spellcheck = false;
   preview.setAttribute('aria-label', heading.textContent!);
@@ -96,7 +96,7 @@ export function issuePreview(version: string, supported: boolean) {
     const [backup, percent, pending] = await Promise.all([
       checkStatus(backupState),
       browserUsage(),
-      usesSync(sync) ? checkStatus(countPending) : undefined,
+      usesSync(sync) ? checkStatus(pendingKind) : undefined,
     ]);
     if (current !== revision || !section.isConnected) return;
     report = diagnosticReport({

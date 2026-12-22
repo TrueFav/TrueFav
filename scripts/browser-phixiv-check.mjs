@@ -9,7 +9,8 @@ const artwork = 'https://www.pixiv.net/artworks/123456789';
 const viewing = 'https://www.phixiv.net/artworks/123456789';
 const browser = await chromium.launch({ headless: true, executablePath: process.env.TRUEFAV_CHROME });
 
-async function check(locale, width) {
+async function check(locale, width, withoutPlugin) {
+  let root = process.env.TRUEFAV_WEB_BUILD || 'web-dist';
   const context = await browser.newContext({
     locale,
     serviceWorkers: 'block',
@@ -23,7 +24,7 @@ async function check(locale, width) {
     const req = route.request();
     const url = new URL(req.url());
     if (url.origin === site && /^\/(?:assets\/|icons\/)?[\w.-]+$/.test(url.pathname))
-      return route.fulfill({ path: resolve('web-dist', url.pathname.slice(1)) });
+      return route.fulfill({ path: resolve(root, url.pathname.slice(1)) });
     // 一覧の表紙用に既存のpixiv公式プレビューだけが要求される。phixiv宛てなら失敗。
     if (
       req.resourceType() === 'image' &&
@@ -56,7 +57,7 @@ async function check(locale, width) {
   await page.addInitScript(() => {
     window.showSaveFilePicker = async ({ suggestedName }) => {
       const dir = await navigator.storage.getDirectory();
-      return dir.getFileHandle(suggestedName, { create: true });
+      return dir.getFileHandle(window.secondExport ? 'second.jsonl' : suggestedName, { create: true });
     };
   });
 
@@ -75,8 +76,9 @@ async function check(locale, width) {
     await remote.locator('#remote-dropbox').waitFor();
     await remote.locator('#remote-code').fill('a'.repeat(43));
     await remote.locator('#remote-next').click();
-    await cloudOption.waitFor();
-    assert.equal(await cloudOption.isChecked(), true);
+    await remote.locator('#remote-files').waitFor();
+    if (withoutPlugin && root === withoutPlugin) assert.equal(await cloudOption.count(), 0);
+    else assert.equal(await cloudOption.isChecked(), false);
   };
   const fit = async (selector = '.settings-dialog') =>
     assert.ok(await page.locator(selector).evaluate((el) => el.scrollWidth <= el.clientWidth + 2));
@@ -91,7 +93,7 @@ async function check(locale, width) {
     } else await page.locator('.empty-state').waitFor();
     await open();
     await page.locator('#ai-setup-local').click();
-    assert.equal(await localOption.isChecked(), true);
+    assert.equal(await localOption.isChecked(), false);
     await fit();
     await page.locator('#ai-setup-search').click();
     await next();
@@ -111,6 +113,8 @@ async function check(locale, width) {
     await fit();
     assert.deepEqual(calls, []);
     if (japanese) {
+      await cloudOption.check();
+      assert.equal(await localOption.isChecked(), false);
       // 非対応のサーバーにはコードもカードも渡さず、設定画面からやり直せる。
       await press(remote, '共有を開始');
       await remote.getByText(/phixivへのリンクに対応/).waitFor();
@@ -121,7 +125,8 @@ async function check(locale, width) {
       assert.equal(uploads.at(-1).scope.phixiv, true);
       assert.equal(uploads.at(-1).items[0].url, artwork);
       assert.ok(!JSON.stringify(uploads).includes(viewing));
-      assert.equal(await localOption.isChecked(), true);
+      assert.equal(await localOption.isChecked(), false);
+      await localOption.check();
       await press(local, '新しいファイルを選んで開始');
       await local.getByText('自動更新を停止', { exact: true }).waitFor();
       assert.ok(await localOption.isChecked());
@@ -143,22 +148,53 @@ async function check(locale, width) {
       assert.equal(await preview.locator('a, img').count(), 0);
       await fit('#bookmark-form .card-sharing');
       await page.keyboard.press('Escape');
+      // 同じ端末データのままプラグインを含まない構成でも確認する。
+      if (withoutPlugin) {
+        root = withoutPlugin;
+        await page.reload();
+        await page.locator('.post-card').waitFor();
+      }
       await open();
       await remote.locator('summary').click();
+      await remote.getByText(/画像閲覧用リンクはオン/).waitFor();
+      if (withoutPlugin) {
+        await local.getByText(/画像閲覧用リンクはオン/).waitFor();
+        assert.equal(await localOption.count(), 0);
+        assert.equal(await cloudOption.count(), 0);
+        await local.getByText(/いったん自動更新を止め/).waitFor();
+        await remote.getByText(/接続を解除し、再接続時/).waitFor();
+        assert.equal(uploads.at(-1).scope.phixiv, true);
+      }
       await press(remote, '接続を解除');
       await next();
-      await cloudOption.uncheck();
+      const before = calls.length;
       await press(remote, '共有を開始');
-      await remote.getByText(/画像閲覧用リンクはオフ/).waitFor();
+      await remote.getByRole('button', { name: '接続を解除', exact: true }).waitFor();
+      if (withoutPlugin) assert.equal(await remote.getByText(/画像閲覧用リンク/).count(), 0);
+      else await remote.getByText(/画像閲覧用リンクはオフ/).waitFor();
+      assert.deepEqual(calls.slice(before), ['pair', 'publish']);
       assert.ok(!Object.hasOwn(uploads.at(-1).scope, 'phixiv'));
       assert.equal(uploads.at(-1).items[0].url, artwork);
-      assert.ok(await localOption.isChecked());
+      if (!withoutPlugin) assert.ok(await localOption.isChecked());
       await press(local, '自動更新を停止');
       await local.getByRole('button', { name: '新しいファイルを選んで開始', exact: true }).waitFor();
-      assert.equal(await localOption.isChecked(), true);
+      if (withoutPlugin) assert.equal(await localOption.count(), 0);
+      else assert.equal(await localOption.isChecked(), false);
+      await page.evaluate(() => {
+        window.secondExport = true;
+      });
+      await press(local, '新しいファイルを選んで開始');
+      await local.getByText('自動更新を停止', { exact: true }).waitFor();
+      const second = await page.evaluate(async () => {
+        const file = await (await navigator.storage.getDirectory()).getFileHandle('second.jsonl');
+        return (await file.getFile()).text();
+      });
+      assert.equal(JSON.parse(second.split('\n')[0]).mcp.phixiv, false);
+      assert.ok(second.includes(artwork));
+      assert.ok(!second.includes(viewing));
     }
     assert.deepEqual(errors, []);
-    console.log(locale, width, 'OK');
+    console.log(locale, width, withoutPlugin ? 'without plugin after reload' : 'plugin', 'OK');
   } catch (error) {
     console.error(locale, width, errors, calls);
     throw error;
@@ -170,6 +206,7 @@ async function check(locale, width) {
 try {
   await check('ja-JP', 1200);
   for (const locale of ['ja-JP', 'en-US', 'ko-KR', 'zh-CN', 'zh-TW']) await check(locale, 375);
+  if (process.env.TRUEFAV_NO_PHIXIV_BUILD) await check('ja-JP', 390, process.env.TRUEFAV_NO_PHIXIV_BUILD);
 } finally {
   await browser.close();
 }

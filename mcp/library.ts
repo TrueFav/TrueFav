@@ -14,7 +14,7 @@ import { describeFile } from '../src/lib/file-card';
 import { fileLink } from '../src/lib/file-links';
 import { postAuthor, postText } from '../src/lib/post-details';
 import { bookmarkCardTitle } from '../src/lib/pixiv';
-import { phixivLink } from '../src/lib/phixiv';
+import { phixivAvailable, phixivLink } from '../src/lib/phixiv';
 import { MAX_IMAGES } from '../src/lib/attachments';
 import { canShareCard, requiresFilePermission, sharedCard } from '../src/lib/mcp-scope';
 import { parseMcpRequest } from '../src/lib/mcp-request';
@@ -31,7 +31,7 @@ import {
 import { QUERY_KINDS, type Bookmark, type Favorite, type Query } from '../src/lib/types';
 import { demoArticles, demoPosts } from '../src/ui/demo';
 
-export { siteName };
+export { siteName, phixivAvailable };
 export { parseInbox, MAX_INBOX_BYTES, MAX_REQUEST_BYTES } from '../src/lib/mcp-request';
 
 export type Options = {
@@ -417,7 +417,7 @@ async function loadSharedData(options: Options): Promise<SharedData> {
     const file = await openAsBlob(options.file);
     const entries = await readBackupSnapshot(file, allowed, options.articles, (settings) => {
       // 自動共有の許可を優先し、通常のバックアップと旧形式は起動時の明示指定に限る。
-      phixiv = settings.phixiv ?? options.phixiv === true;
+      phixiv = phixivAvailable && (settings.phixiv ?? options.phixiv === true);
     });
     for (const entry of entries) include(entry.post, entry.article?.item);
   } else {

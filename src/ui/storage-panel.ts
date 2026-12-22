@@ -17,7 +17,15 @@ import { button, el, icon } from './elements';
 import { isDemo, library, memoEditors, providerNames, web } from './library-state';
 import { policyLinks } from './preferences';
 import { syncGuidance } from './sync-guidance';
-import { otherTabInfo, reconnectLabel, syncCompletion, syncingLabel, tabGuidance } from './sync-status';
+import {
+  otherTabInfo,
+  reconnectLabel,
+  syncAdvice,
+  syncCompletion,
+  syncingLabel,
+  syncProgressText,
+  tabGuidance,
+} from './sync-status';
 import { pendingChanges } from './storage-health';
 
 // Web版の認証は同じタブから移動する。設定と一覧のどちらから始めても下書きを残す。
@@ -268,6 +276,32 @@ export function createStoragePanel(
       );
 
     const status = el('div', 'connection-status');
+    const progress = el('p', 'sync-progress');
+    const advice = el('p', 'sync-advice');
+    function updateAdvice() {
+      const text =
+        library.sync.status === 'error' && !isRegisteredProvider(library.sync.provider)
+          ? ''
+          : syncAdvice(library.sync);
+      advice.hidden = !text;
+      if (advice.textContent !== text) advice.textContent = text;
+    }
+    panelUpdates.stopSyncAdvice?.();
+    const browser = window;
+    browser.addEventListener('online', updateAdvice);
+    browser.addEventListener('offline', updateAdvice);
+    panelUpdates.stopSyncAdvice = () => {
+      browser.removeEventListener('online', updateAdvice);
+      browser.removeEventListener('offline', updateAdvice);
+    };
+    // 読み上げでは状態の移行だけを通知し、件数の更新で操作を中断しない。
+    progress.setAttribute('aria-live', 'off');
+    function updateProgress() {
+      const text = syncProgressText(library.sync);
+      progress.hidden = !text;
+      if (progress.textContent !== text) progress.textContent = text;
+      updateAdvice();
+    }
     status.setAttribute('role', 'status');
     const statusLabels: Record<Exclude<SyncState['status'], 'syncing'>, string> = {
       local: uiText('現在はこの端末だけに保存しています', 'Saved only on this device'),
@@ -394,8 +428,14 @@ export function createStoragePanel(
       const other = otherTabInfo(library.sync);
       status.classList.toggle('has-error', library.sync.status === 'error' || !!other?.attention);
       const label =
-        library.sync.status === 'syncing' ? syncingLabel(library.sync) : statusLabels[library.sync.status];
+        library.sync.status === 'syncing'
+          ? syncingLabel(library.sync, true)
+          : statusLabels[library.sync.status];
       status.replaceChildren(el('strong', '', other?.label ?? label));
+      if (library.sync.status === 'syncing') {
+        status.append(progress);
+        updateProgress();
+      }
       if (other) status.append(...tabGuidance(other));
       if (current)
         status.append(
@@ -403,6 +443,10 @@ export function createStoragePanel(
         );
       if (library.sync.address) status.append(el('p', '', library.sync.address));
       if (library.sync.message) status.append(el('p', '', library.sync.message));
+      if (!isDemo && (library.sync.status === 'syncing' || library.sync.status === 'error')) {
+        updateAdvice();
+        status.append(advice);
+      }
       if (!isDemo) {
         status.append(changes.line);
         void changes.update();
@@ -639,6 +683,7 @@ export function createStoragePanel(
 
     panel.append(providerTabs, providerPanel, buttons);
     panelUpdates.sync = updateStatus;
+    panelUpdates.syncProgress = updateProgress;
     if (providerOptions.length) renderProvider();
     else {
       providerTabs.hidden = true;

@@ -1,3 +1,4 @@
+import { phixivAvailable } from '../src/lib/phixiv';
 import type { OAuthHelpers } from '@cloudflare/workers-oauth-provider';
 import type { D1Database, KVNamespace, RateLimit } from '@cloudflare/workers-types';
 import { isLanguage, type Language } from './languages';
@@ -577,7 +578,7 @@ export async function publisher(env: Env, request: Request, action: string, body
       compact: true,
       reuse: true,
       paged: true,
-      phixiv: true,
+      ...(phixivAvailable && { phixiv: true }),
     });
   // 旧版はpairの未知のフィールドを無視するため、延長には別の経路を使う。
   // 期間は接続時にのみ決め、再送やAIへの認可では変更しない。

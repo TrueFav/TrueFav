@@ -1,3 +1,4 @@
+import { phixivAvailable } from './phixiv';
 import { UserError } from './user-error';
 import { verifyBackup, writeBackup } from './backup';
 import { uiText } from './i18n';
@@ -219,7 +220,7 @@ async function replace(handle: Target, blob: Blob, previous?: ExportRecord) {
 export function startMcpExport(file: FileSystemFileHandle, scope: McpScope): Promise<McpState> {
   return exclusive(async () => {
     const [tag] = normalizeTags([scope.tag]);
-    if (!tag || !/\.jsonl$/i.test(file.name) || (await current()))
+    if ((scope.phixiv && !phixivAvailable) || !tag || !/\.jsonl$/i.test(file.name) || (await current()))
       throw new Error('Invalid MCP export settings');
 
     const handle = file as Target;

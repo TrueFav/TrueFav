@@ -34,7 +34,9 @@ const visited = new Set();
 
 function compile(name) {
   if (visited.has(name)) return;
-  if (!/^(?:mcp\/library|src\/(?:lib\/[\w-]+|ui\/demo(?:-cover)?))\.ts$/.test(name))
+  if (
+    !/^(?:mcp\/library|src\/(?:integrations\/phixiv\/link|lib\/[\w-]+|ui\/demo(?:-cover)?))\.ts$/.test(name)
+  )
     throw new Error('Unexpected dependency ' + name);
   visited.add(name);
 

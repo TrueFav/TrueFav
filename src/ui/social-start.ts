@@ -108,7 +108,19 @@ export async function showSocialStart(main: HTMLElement) {
     heading.id = 'first-toolbar-title';
     toolbar.setAttribute('role', 'radiogroup');
     toolbar.setAttribute('aria-labelledby', heading.id);
-    toolbar.append(heading);
+    const hint = el(
+      'small',
+      '',
+      uiText(
+        'Chromeの拡張機能メニューでTrueFavを固定すると、アイコンをいつでも使えます。',
+        'Pin TrueFav in Chrome’s Extensions menu to keep the icon on your toolbar.',
+      ),
+    );
+    hint.id = 'first-toolbar-hint';
+    toolbar.setAttribute('aria-describedby', hint.id);
+    const toolbarIntro = el('div');
+    toolbarIntro.append(heading, hint);
+    toolbar.append(toolbarIntro);
     const inPage = (await api.storage.local.get(pagePanelKey))[pagePanelKey] !== false;
     sidebar = radio(toolbar, 'sidebar', inPage, uiText('ページ内サイドバー', 'In-page sidebar'));
     radio(toolbar, 'library', !inPage, uiText('TrueFavの一覧', 'TrueFav library'));

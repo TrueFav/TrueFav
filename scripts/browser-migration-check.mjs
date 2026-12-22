@@ -389,6 +389,7 @@ async function check(page, entry, target) {
     await finish(/1件を取り込みました/);
 
     // はてなブックマークはコメントのタグでも選べる。非公開の項目は候補にも出さない。
+    await page.locator('#migration-source').selectOption('hatena');
     await page.locator('#import-hatena + input').setInputFiles({
       name: 'hatena.html',
       mimeType: 'text/html',
@@ -405,6 +406,7 @@ async function check(page, entry, target) {
     await finish(/1件を取り込みました/);
 
     // 任意の列を選ぶ専用画面。無効な列の重複指定も、割り当てない列の内容も取り込まない。
+    await page.locator('#migration-source').selectOption('notion');
     await page.locator('#import-notion + input').setInputFiles({
       name: 'places.csv',
       mimeType: 'text/csv',
@@ -442,6 +444,7 @@ async function check(page, entry, target) {
     await finish(/ゴミ箱に移動しました（1件）.*0件/);
 
     // Markdown専用ボタンから複数選択。検索結果にないファイルの選択も維持する。
+    await page.locator('#migration-source').selectOption('markdown');
     const [picker] = await Promise.all([
       page.waitForEvent('filechooser'),
       page.locator('#import-markdown').click(),
@@ -598,7 +601,107 @@ const browser = await chromium.launch({
   proxy: { server: 'http://127.0.0.1:1' },
   args: ['--disable-background-networking', '--host-resolver-rules=MAP * ~NOTFOUND'],
 });
+async function checkMigrationLinks(browser, locale, width) {
+  const page = await webPage(browser, width);
+  const errors = [];
+  page.setDefaultTimeout(8000);
+  page.on('pageerror', (error) => errors.push(error.message));
+  page.on('request', (request) => {
+    const url = new URL(request.url());
+    if (url.protocol.startsWith('http') && url.origin !== origin) errors.push(url.origin);
+  });
+  await page.addInitScript((lang) => localStorage.setItem('truefav-language', lang), locale);
+  const select = page.locator('#migration-source');
+  let opened = 0;
+  page.on('filechooser', () => opened++);
+  try {
+    const entry = origin + '/index.html';
+    await page.goto(entry + '#migrate=bookmarks');
+    await select.waitFor();
+    assert.equal(await select.inputValue(), 'bookmarks');
+    assert.equal(await page.locator('html').getAttribute('lang'), locale);
+    assert.equal(page.url(), entry);
+    assert.ok(await page.locator('#import-bookmarks').isVisible());
+    assert.ok(await select.evaluate((el) => el.getBoundingClientRect().top < innerHeight));
+    await page.keyboard.press('Escape');
+    await select.waitFor({ state: 'detached' });
+    await page.goto(entry + '#migrate=keep');
+    await page.locator('#import-keep').waitFor();
+    assert.equal(await select.inputValue(), 'keep');
+    assert.equal(opened, 0);
+    const row = page.locator('.migration-import');
+    assert.ok(
+      await row.evaluate(async (el) => {
+        await document.fonts.ready;
+        return [el, ...el.querySelectorAll('button,select,p')].every(
+          (e) => e.scrollWidth <= e.clientWidth + 1,
+        );
+      }),
+    );
+    await page.screenshot({ path: 'test-results/migration/keep-' + locale + '.png', animations: 'disabled' });
+    const [picker] = await Promise.all([
+      page.waitForEvent('filechooser'),
+      page.locator('#import-keep').click(),
+    ]);
+    assert.ok(picker.isMultiple());
+    const stamp = 1700000000000000;
+    const files = [
+      {
+        title: '買い物リスト',
+        labels: [{ name: '旅行' }],
+        listContent: [
+          { text: 'お茶', isChecked: true },
+          { text: '水', isChecked: false },
+        ],
+      },
+      { title: '秘密の本文', labels: [{ name: '日常' }], textContent: '対象外' },
+      { title: 'ゴミ箱', textContent: '対象外', isTrashed: true },
+    ];
+    await picker.setFiles(
+      files.map((note, i) => ({
+        name: i + '.json',
+        mimeType: 'application/json',
+        buffer: Buffer.from(JSON.stringify({ createdTimestampUsec: stamp + i, ...note })),
+      })),
+    );
+    const preview = page.locator('dialog.migration-preview[open]');
+    await preview.waitFor();
+    assert.deepEqual(await preview.locator('.migration-counts strong').allTextContents(), [
+      '2',
+      '0',
+      '0',
+      '1',
+    ]);
+    await preview.locator('.migration-option').filter({ hasText: '日常' }).locator('input').uncheck();
+    assert.equal(await preview.locator('.migration-samples strong').textContent(), '買い物リスト');
+    await preview.locator('.primary').click();
+    await page.locator('#transfer-import-status[data-state=done]').waitFor();
+    await page.keyboard.press('Escape');
+    await page.reload();
+    const card = page.locator('.post-grid .note-card');
+    await card.waitFor();
+    assert.equal(await card.count(), 1);
+    assert.equal(await card.locator('.post-text').textContent(), '- [x] お茶\n- [ ] 水');
+    assert.equal(await card.locator('.tag-pill').textContent(), '旅行');
+    assert.equal(await select.count(), 0);
+    await page.goto(entry + '#migrate=__proto__');
+    assert.equal(await select.count(), 0);
+    assert.equal(opened, 1);
+    assert.deepEqual(errors, []);
+    console.log('PASS', locale, width, 'migration links, Keep multi-file selection, labels, persistence');
+  } finally {
+    await page.close();
+  }
+}
 try {
+  for (const [locale, width] of [
+    ['ja', 1280],
+    ['ko', 390],
+    ['en', 320],
+    ['zh-CN', 320],
+    ['zh-TW', 320],
+  ])
+    await checkMigrationLinks(browser, locale, width);
   for (const width of [desktop.width, 390, 320])
     await check(await webPage(browser, width), origin + '/index.html', 'web');
 } finally {

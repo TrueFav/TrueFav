@@ -89,6 +89,11 @@ test('Google Drive listing follows nextPageToken beyond 1,000 files and populate
   assert.equal(requests[1].searchParams.get('pageToken'), 'page +/2=');
   assert.equal(requests[0].searchParams.get('maxResults'), '1000');
   assert.match(requests[0].searchParams.get('fields')!, /nextPageToken/);
+  for (const page of requests) {
+    const fields = page.searchParams.get('fields')!;
+    assert.match(fields, /labels\(trashed\)/);
+    assert.doesNotMatch(fields, /downloadUrl/);
+  }
   assert.equal(requests[0].searchParams.get('q'), "'parent-id' in parents and trashed = false");
 });
 

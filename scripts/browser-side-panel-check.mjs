@@ -205,6 +205,16 @@ async function checkOpenTabs(panel) {
     article,
     'https://weather.example/',
   ]);
+  const settings = panel.locator('.panel-settings');
+  await settings.locator('summary').click();
+  await settings.locator('select[name=tag]').selectOption('散歩');
+  await settings.locator('select[name=addTag]').selectOption('花見');
+  await settings.locator('summary').click();
+  await links(panel);
+  assert.equal(await tabs.count(), 1, '絞り込み中は条件に合う保存リンクのタブだけを表示');
+  assert.equal(await tabs.first().getAttribute('data-url'), article);
+  await panel.locator('.panel-clear').click();
+  assert.equal(await tabs.count(), 0);
   await checkLayout(panel, 112);
   await search.fill('公園');
   await tabs.first().waitFor();
@@ -270,8 +280,8 @@ try {
   const library = await context.newPage();
   await library.goto(index);
   await library.locator('.empty-state').waitFor();
-  await add(library, article, '公園の散歩道', '散歩');
-  await add(library, tweet, '水辺の散歩道', '散歩');
+  await add(library, article, '公園の散歩道', '散歩,花見');
+  await add(library, tweet, '水辺の散歩道', '散歩,川沿い');
   await add(library, video, '港の夜景', '映像');
   const pin = library.locator('.sidebar .shortcut-row').filter({ hasText: '散歩' }).locator('.pin-tag');
   await pin.click();
@@ -361,8 +371,74 @@ try {
   assert.equal(await pinned.innerText(), '散歩');
   await pinned.click();
   await links(panel, article, tweet);
+  const folder = panel.locator('.panel-folders');
+  await folder.locator('summary').click();
+  assert.match(await folder.locator('.panel-filter-help').innerText(), /複数のタグ/);
+  await folder.locator('.folder-list button[aria-pressed=true]').waitFor();
+  assert.equal(await pinned.getAttribute('aria-pressed'), 'true');
+  await folder.getByRole('button', { name: '花見', exact: true }).click();
+  await links(panel, article);
+  const chips = panel.locator('.panel-filter-chips button');
+  const queryInput = panel.locator('input[type=search]');
+  assert.deepEqual(await chips.allTextContents(), ['#散歩', '#花見']);
+  for (const width of [112, 180, 320]) await checkLayout(panel, width);
+  const presetKey = 'truefav:side-panel:presets';
+  const filterSettings = panel.locator('.panel-settings summary');
+  const name = panel.locator('.preset-save input:not([type=checkbox])');
+  const savePreset = panel.locator('.preset-submit');
+  const chooser = panel.locator('.preset-picker select');
+  const records = () => panel.evaluate(async (k) => (await chrome.storage.local.get(k))[k], presetKey);
+  await queryInput.fill('公園');
+  await filterSettings.click();
+  await name.fill('散歩と花見');
+  await savePreset.click();
+  await chooser.waitFor();
+  assert.equal((await records())[0].query, '', '明示的に選ばない検索語は保存しない');
+  await name.fill('散歩と花見');
+  await savePreset.click();
+  await panel.locator('.preset-status').filter({ hasText: '別の名前' }).waitFor();
+  assert.equal((await records()).length, 1);
+  await name.fill('公園の花見');
+  await panel.locator('.preset-save input[type=checkbox]').check();
+  await savePreset.click();
+  await chooser.locator('option').nth(2).waitFor({ state: 'attached' });
+  assert.equal((await records())[0].query, '公園');
+  await checkLayout(panel, 112);
+  await filterSettings.click();
+  await panel.locator('.panel-clear').click();
+  await links(panel, article, report, tweet, video);
+  await chooser.selectOption({ label: '公園の花見' });
+  await links(panel, article);
+  assert.equal(await queryInput.inputValue(), '公園');
+  const remove = panel.locator('.preset-picker .icon-button');
+  await remove.click();
+  await panel.locator('.preset-confirm button').first().click();
+  assert.equal((await records()).length, 2);
+  await remove.click();
+  await panel.locator('.preset-confirm button').last().click();
+  await chooser.locator('option').nth(2).waitFor({ state: 'detached' });
+  assert.equal((await records()).length, 1);
+  await chooser.selectOption({ label: '散歩と花見' });
+  assert.equal(await queryInput.inputValue(), '');
+  assert.deepEqual(await chips.allTextContents(), ['#散歩', '#花見']);
+  console.log('PASS 絞り込みを名前付きで保存・切替・削除、検索語は任意、重複名を防止');
+  await mode('social').click();
+  await links(panel);
+  await mode('all').click();
+  await links(panel, article);
+  await queryInput.fill('散歩 道 -公園');
+  await links(panel);
+  await chips.last().click();
+  await links(panel, tweet);
+  assert.equal(await queryInput.inputValue(), '散歩 道 -公園');
+  await panel.locator('.panel-clear').click();
+  await links(panel, article, report, tweet, video);
+  assert.equal(await queryInput.inputValue(), '');
+  assert.equal(await queryInput.evaluate((el) => el === document.activeElement), true);
+  console.log('PASS タグを重ねてキーワードと併用、個別解除・一括クリア、モード切替、112px幅');
   await reset();
   await links(panel, article, report);
+  assert.equal(await panel.locator('.preset-picker option').last().innerText(), '散歩と花見');
   assert.equal(await mode('bookmarks').getAttribute('aria-pressed'), 'true');
   const settings = panel.locator('.panel-settings');
   await settings.locator('summary').click();
@@ -372,10 +448,23 @@ try {
   assert.equal(await settings.locator('select[name=network] option[value=pixiv]').count(), 1);
   await settings.locator('select[name=network]').selectOption('x');
   await settings.locator('select[name=tag]').selectOption('散歩');
+  await settings.locator('select[name=addTag]').selectOption('川沿い');
+  await panel.locator('input[type=search]').fill('記憶しない検索語');
   await panel.locator('button.panel-default').click();
   await defaults(panel, 'social', '散歩', 'x');
+  assert.deepEqual(await panel.evaluate(async (k) => (await chrome.storage.local.get(k))[k], filters), {
+    mode: 'social',
+    network: 'x',
+    tag: '散歩',
+    tags: ['散歩', '川沿い'],
+  });
   await reset();
   await links(panel, tweet);
+  assert.deepEqual(await panel.locator('.panel-filter-chips button').allTextContents(), [
+    'X',
+    '#散歩',
+    '#川沿い',
+  ]);
   assert.equal(await mode('social').getAttribute('aria-pressed'), 'true');
 
   // 一覧ボタンは開いているタブを再利用する。初期設定とツールバー動作は別々に変更できる。
@@ -394,6 +483,9 @@ try {
   await preferences.locator('select[name=mode] option[value=social]:checked').waitFor({ state: 'attached' });
   assert.equal(await preferences.locator('select[name=network]').inputValue(), 'x');
   assert.equal(await preferences.locator('select[name=tag]').inputValue(), '散歩');
+  assert.equal(await preferences.locator('select[name=additionalTag]').inputValue(), '川沿い');
+  await preferences.locator('select[name=additionalTag]').selectOption('');
+  await library.waitForFunction(async (k) => !(await chrome.storage.local.get(k))[k]?.tags, filters);
   assert.equal(await toolbar.isChecked(), true);
   await showLibrary.check();
   await library.waitForFunction(async (k) => (await chrome.storage.local.get(k))[k] === false, action);

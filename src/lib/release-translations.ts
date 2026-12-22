@@ -1,4 +1,28 @@
 export const releaseTranslations: Readonly<Record<string, readonly [string, string, string]>> = {
+  'In the sidebar, select several tags to find cards that have them all. Refine the results with keywords or exclude a word with a minus sign.':
+    [
+      '사이드바에서 태그를 여러 개 선택하면 모두 포함하는 카드만 표시됩니다. 검색어를 조합하거나 제외할 단어 앞에 -를 붙일 수 있습니다.',
+      '在侧边栏选择多个标签，即可找到同时包含这些标签的卡片。可以组合多个关键词，也可以在要排除的词前加上减号。',
+      '在側邊欄選取多個標籤，即可找到同時有這些標籤的卡片。可以組合多個關鍵字，也可以在要排除的字詞前加上減號。',
+    ],
+  'To install the iPhone or iPad shortcut from a computer, open Save from phone on the official web app and scan the QR code.':
+    [
+      '컴퓨터에서 ‘스마트폰에서 저장’을 열고 iPhone 또는 iPad 카메라로 QR 코드를 스캔하세요.',
+      '如果你正在使用电脑，请打开“从手机保存”，用 iPhone 或 iPad 的相机扫描二维码。',
+      '如果你正在使用電腦，請開啟「從手機儲存」，用 iPhone 或 iPad 的相機掃描 QR Code。',
+    ],
+  'Open Storage & sync to see whether TrueFav is checking, receiving or sending cards and article text. The count refers to the current step.':
+    [
+      '저장소 및 동기화에서 카드와 기사 본문의 대조, 수신, 전송 진행 상황을 확인할 수 있습니다. 건수는 현재 단계에 따라 달라집니다.',
+      '在“存储与同步”中可查看卡片和文章正文的核对、接收和发送进度。数量随当前步骤变化。',
+      '在「儲存與同步」中可查看卡片與文章內文的核對、接收及傳送進度。數量會隨目前步驟切換。',
+    ],
+  'In Advanced → Quick search, you can give priority to saved links you open often or have opened recently. This option is off by default and uses activity recorded on this device.':
+    [
+      '고급 설정 → 빠른 검색에서 자주 열거나 최근에 연 저장 링크를 우선 표시할 수 있습니다. 기본값은 꺼짐이며 이 기기에 기록된 정보만 사용합니다.',
+      '在“高级设置”→“快速搜索”中，可以优先显示常用或最近打开的已保存链接。此选项默认关闭，仅使用本机记录。',
+      '在「進階設定」→「快速搜尋」中，可以優先顯示常用或最近開啟的已儲存連結。此選項預設關閉，僅使用本機記錄。',
+    ],
   'At startup, TrueFav skips downloading cards that match the version it last verified on Google Drive or Dropbox. It still downloads cards on the first check or when they change.':
     [
       'TrueFav를 시작할 때 Google Drive 또는 Dropbox에서 마지막으로 확인한 버전과 일치하는 카드는 다시 다운로드하지 않습니다. 처음 확인하는 카드나 변경된 카드는 다운로드합니다.',
@@ -124,11 +148,11 @@ export const releaseTranslations: Readonly<Record<string, readonly [string, stri
       '在“高级设置”中选择外部服务 phixiv，即可显示支持此功能的 pixiv 作品的完整封面。',
       '在「進階設定」中選擇外部服務 phixiv，即可顯示支援此功能的 pixiv 作品的完整封面。',
     ],
-  'New AI connections include phixiv viewing links for pixiv works by default. You can uncheck this option before connecting.':
+  'Starting with 0.20.4, opt in before connecting if you want to share pixiv viewing links with a new AI connection.':
     [
-      'AI를 새로 연결할 때는 pixiv 작품을 볼 수 있는 phixiv 링크 공유가 기본으로 선택됩니다. 연결 전에 선택을 해제할 수 있습니다.',
-      '新建 AI 连接时，默认勾选分享 pixiv 作品的 phixiv 浏览链接。可以在连接前取消勾选。',
-      '建立新的 AI 連線時，預設勾選分享 pixiv 作品的 phixiv 瀏覽連結。可以在連線前取消勾選。',
+      '0.20.4부터 새 AI 연동에서 pixiv 작품 감상용 링크를 공유하려면 연결 전에 직접 선택하세요.',
+      '从 0.20.4 起，如需向新连接的 AI 提供 pixiv 作品查看链接，请在连接前勾选。',
+      '從 0.20.4 起，如需向新連線的 AI 提供 pixiv 作品瀏覽連結，請在連線前勾選。',
     ],
   'Cover display and sharing links with AI are separate settings. When AI opens a link, phixiv receives the artwork ID. Existing connections are unchanged.':
     [

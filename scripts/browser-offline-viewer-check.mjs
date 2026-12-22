@@ -85,6 +85,19 @@ async function restore(page, url, buffer, html = false) {
   await page.locator('.empty-state').waitFor();
   await page.locator('.settings-button').click();
   await page.locator('#settings-tab-data').click();
+  // 同じファイルを先に検査しても、この後の復元で3件すべて新規追加される。
+  const inspect = page.locator('.backup-inspection');
+  await inspect.locator('summary').click();
+  const sample = {
+    name: html ? 'walk.HTML' : 'walk.jsonl',
+    mimeType: html ? 'text/html' : 'application/x-ndjson',
+    buffer,
+  };
+  await inspect.locator('input').setInputFiles({ ...sample, buffer: buffer.subarray(0, 64) });
+  await inspect.locator('[data-result=error]').waitFor();
+  await inspect.locator('input').setInputFiles(sample);
+  await inspect.locator('[data-result=ok]').waitFor();
+  assert.match(await inspect.innerText(), /カード3件、記事本文1件/);
   page.once('dialog', (d) => d.accept());
   await page.locator('.upload-area input').setInputFiles({
     name: html ? 'walk.HTML' : 'walk.jsonl',

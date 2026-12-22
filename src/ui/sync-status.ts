@@ -1,16 +1,84 @@
 import { currentLanguage, uiText } from '../lib/i18n';
-import type { SyncState } from '../lib/sync';
+import type { SyncProgress, SyncState } from '../lib/sync';
 import { el } from './elements';
 
 export function syncInProgress(sync: SyncState) {
   return sync.status === 'syncing' || (sync.status === 'standby' && sync.otherTab === 'syncing');
 }
 
-export function syncingLabel(sync: SyncState) {
+function phaseLabel(progress: SyncProgress) {
+  switch (progress.phase) {
+    case 'preparing':
+      return uiText('端末のカードを確認中…', 'Checking cards on this device…');
+    case 'checking':
+      return uiText('カードを照合中…', 'Checking cards…');
+    case 'receiving':
+      return uiText('カードを受信中…', 'Downloading cards…');
+    case 'sending':
+      return uiText('カードを送信中…', 'Uploading cards…');
+    case 'verifying':
+      return uiText('保存先を確認中…', 'Verifying saved cards…');
+    case 'articles':
+      if (progress.sending && progress.receiving)
+        return uiText('記事本文を送受信中…', 'Transferring articles…');
+      if (progress.sending) return uiText('記事本文を送信中…', 'Uploading articles…');
+      if (progress.receiving) return uiText('記事本文を受信中…', 'Downloading articles…');
+      return uiText('記事本文を照合中…', 'Checking articles…');
+    case 'finishing':
+      return uiText('同期結果を記録中…', 'Saving sync status…');
+  }
+}
+
+// 設定では全件照合のきっかけを見出しに残し、現在の作業とその件数を別の行に出す。
+export function syncProgressText(sync: SyncState) {
+  const p = sync.progress;
+  if (sync.status !== 'syncing' || !p) return '';
+  const label = phaseLabel(p);
+  const number = (value: number) => value.toLocaleString(currentLanguage());
+  if (p.phase === 'receiving')
+    return label + ' ' + uiText('受信済み {0}件', 'Downloaded: {0}', number(p.received));
+  if (p.phase === 'sending') return label + ' ' + uiText('送信対象 {0}件', 'To upload: {0}', number(p.total));
+  if (p.phase === 'finishing' || !p.total) return label;
+  return label + ' ' + uiText('確認済み {0} / {1}件', 'Checked: {0} of {1}', number(p.done), number(p.total));
+}
+
+export function syncingLabel(sync: SyncState, summary = false) {
+  if (!summary && sync.delayed) return uiText('同期に時間がかかっています', 'Sync is taking longer');
+  if (
+    !summary &&
+    sync.progress &&
+    !(sync.fullCheck && ['preparing', 'checking'].includes(sync.progress.phase))
+  )
+    return phaseLabel(sync.progress);
   if (sync.fullCheck === 'startup') return uiText('起動時の全件照合中…', 'Checking all cards at startup…');
   if (sync.fullCheck === 'connection')
     return uiText('接続時の全件照合中…', 'Checking all cards on connection…');
   return uiText('同期しています…', 'Syncing…');
+}
+
+export function syncAdvice(sync: SyncState) {
+  const delayed = sync.status === 'syncing' && sync.delayed;
+  const failed = sync.status === 'error' && sync.provider && !sync.needsReconnect;
+  if (!delayed && !failed) return '';
+  if (typeof navigator !== 'undefined' && navigator.onLine === false)
+    return delayed
+      ? uiText(
+          'ブラウザはオフラインです。通信を確認し、この画面を開いたままお待ちください。',
+          'Your browser reports being offline. Check your connection and keep this page open.',
+        )
+      : uiText(
+          'ブラウザはオフラインです。通信が戻ったら「今すぐ同期」を押してください。',
+          'Your browser reports being offline. Once you’re back online, select Sync now.',
+        );
+  if (delayed)
+    return uiText(
+      '15秒以上、進捗を確認できていません。通信状態を確認し、この画面を開いたままお待ちください。',
+      'No progress reported for at least 15 seconds. Check your connection and keep this page open.',
+    );
+  return uiText(
+    '上の案内を確認してから「今すぐ同期」を押してください。解決しない場合は、端末のデータを消さずにバックアップを残してください。',
+    'Follow the guidance above, then select Sync now. If the issue persists, keep your local data and make a backup.',
+  );
 }
 
 // 同期の途中で表示できる日時は、カードと本文の両方を確認し終えた前回のもの。

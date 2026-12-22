@@ -5,10 +5,8 @@ import { loadAttachments } from '../lib/client';
 import { instagramEmbed } from '../lib/instagram';
 import { normalizePageImage } from '../lib/page-image';
 import { normalizeVideoThumbnail } from '../lib/video-thumbnail';
-import { bookmarkCardTitle } from '../lib/pixiv';
-import { pixivCoverUrls } from '../lib/pixiv-cover';
-import { phixivCoversEnabled } from './phixiv-covers';
-import { canLookUpCovers, lookupOnDisplay } from './phixiv-lookup';
+import { bookmarkCardTitle, pixivPreviewUrls } from '../lib/pixiv';
+import { artworkCovers, type ArtworkPreview } from '../integrations/artwork';
 import { authorProfile, postAuthor, postAvatar, postText } from '../lib/post-details';
 import { fold, searchTerms, workTagGroup } from '../lib/query';
 import { pixivArtworkId, socialInfo } from '../lib/social';
@@ -426,15 +424,15 @@ export function createCardMedia(
   const failedPreviews = new Set<string>();
 
   function pixivPreview(post: Bookmark, artwork: string, title: string, choose?: () => HTMLElement) {
-    const enabled = phixivCoversEnabled();
-    const urls = pixivCoverUrls(artwork, post.pixiv?.previewUrl, enabled === true);
-    const missing = urls[0]?.startsWith('https://embed.pixiv.net/');
-    const lookup = enabled && missing && canLookUpCovers() ? artwork : undefined;
-    const frame = previewLink(post, title, 'pixiv-preview', urls, choose, lookup);
-    if (enabled === undefined && (!missing || canLookUpCovers())) {
-      frame.dataset.phixivCover = '';
-    }
-    return frame;
+    const urls = pixivPreviewUrls(artwork, post.pixiv?.previewUrl);
+    const extra = artworkCovers?.preview(
+      artwork,
+      post.url,
+      post.pixiv?.previewUrl,
+      post.pixiv?.coverSource ?? post.pageImage,
+      choose,
+    );
+    return previewLink(post, title, 'pixiv-preview', urls, choose, extra);
   }
 
   function pageImagePreview(post: Bookmark, title: string, videoSource?: string) {
@@ -455,7 +453,7 @@ export function createCardMedia(
     className: string,
     urls: string[],
     choose?: () => HTMLElement,
-    lookup?: string,
+    extra?: ArtworkPreview,
   ) {
     const frame = el('a', className);
     frame.href = safeUrl(post.url);
@@ -468,13 +466,22 @@ export function createCardMedia(
     img.decoding = 'async';
     img.referrerPolicy = 'no-referrer';
 
+    let hasHelp = false;
+    let fullCover: string | undefined;
     function showNext() {
       if (!frame.isConnected) return;
       // 各候補はこのカードで一度だけ試す。通信に時間がかかっても前の候補には戻らない。
       let src = urls.shift();
       while (src && failedPreviews.has(src)) src = urls.shift();
+      if (extra && !hasHelp) {
+        const help = extra.fallback(src);
+        if (help) {
+          frame.after(help);
+          hasHelp = true;
+        }
+      }
       if (!src) {
-        if (choose) frame.replaceWith(choose());
+        if (choose && !hasHelp) frame.replaceWith(choose());
         else frame.remove();
         return;
       }
@@ -484,13 +491,15 @@ export function createCardMedia(
         setTimeout(() => failedPreviews.delete(src), 15_000);
         showNext();
       };
+      img.classList.toggle('artwork-full', src === fullCover);
       img.src = src;
     }
     frame.append(img);
     requestAnimationFrame(() => {
-      if (!lookup || !frame.isConnected) return showNext();
-      lookupOnDisplay(frame, lookup, (image) => {
-        if (image && phixivCoversEnabled()) urls.unshift(image);
+      if (!extra || !frame.isConnected) return showNext();
+      extra.resolve(frame, (image) => {
+        fullCover = image;
+        if (image) urls.unshift(image);
         showNext();
       });
     });

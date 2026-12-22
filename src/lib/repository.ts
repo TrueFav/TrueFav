@@ -15,6 +15,7 @@ import type {
   Settings,
 } from './types';
 import { bookmarkId, createBookmark } from './bookmark';
+import { linkUsage, openedLink, rankedLinks, rankingKey, rankingUpdated } from './search-ranking';
 import { SavedLinkError, savedLinkKey } from './saved-link';
 import { indexSavedLink, otherSavedLink, prepareSavedLink, savedLinkReady } from './saved-link-index';
 import { createNote, isNoteUrl, type NoteInput } from './note';
@@ -55,6 +56,7 @@ import {
   normalizeTags,
   normalizeYoutubeChannel,
   publicationDate,
+  safeUrl,
 } from './validation';
 import { editPostText } from './text-links';
 import { isSocialBookmark, postAuthor, postText } from './post-details';
@@ -230,6 +232,62 @@ export async function readPinnedLinks(ids: readonly string[]) {
 
 export async function listLibraryPosts() {
   return (await listLibraryRecords()).filter((p) => !p.deletedAt && !p.trashedAt);
+}
+
+// 設定と集計を同じキーで管理し、オフにした後に遅れた記録で復活しないようにする。
+export async function searchRanking() {
+  const rows = linkUsage(await getMeta(rankingKey));
+  return rows && rankedLinks(rows, Date.now());
+}
+
+export async function setSearchRanking(enabled: boolean) {
+  const tx = (await db()).transaction('meta', 'readwrite');
+  await commitWrites(tx, async () => {
+    const meta = tx.objectStore('meta');
+    if (!enabled) meta.delete(rankingKey);
+    else if (!linkUsage(await request(meta.get(rankingKey)))) meta.put([], rankingKey);
+  });
+  rankingUpdated();
+}
+
+export async function recordSearchChoice(input: string) {
+  const url = safeUrl(input);
+  if (!url) return;
+  const key = savedLinkKey(url);
+  const ids = [await bookmarkId(url)];
+  if (key?.startsWith('x:')) ids.push(key.slice(2));
+  const tx = (await db()).transaction(['meta', 'posts'], 'readwrite');
+  let changed = false;
+  await commitWrites(tx, async () => {
+    const meta = tx.objectStore('meta');
+    const rows = linkUsage(await request(meta.get(rankingKey)));
+    if (!rows) return;
+    for (const id of ids) {
+      const post = await request<Favorite | undefined>(tx.objectStore('posts').get(id));
+      if (
+        !post ||
+        post.deletedAt ||
+        post.trashedAt ||
+        post.purged ||
+        (post.kind === 'bookmark' && post.file) ||
+        safeUrl(post.url) !== url
+      )
+        continue;
+      meta.put(openedLink(rows, id, Date.now()), rankingKey);
+      changed = true;
+      break;
+    }
+  });
+  if (changed) rankingUpdated();
+}
+
+async function dropSearchChoices(tx: IDBTransaction, ids: ReadonlySet<string>) {
+  if (!ids.size) return;
+  const meta = tx.objectStore('meta');
+  const rows = linkUsage(await request(meta.get(rankingKey)));
+  if (!rows?.length) return;
+  const keep = rows.filter(({ id }) => !ids.has(id));
+  if (keep.length !== rows.length) meta.put(keep, rankingKey);
 }
 
 // 引き継ぎの案内では件数だけ必要。画像やカード一覧を保持せずに数える。
@@ -411,6 +469,27 @@ export async function countPending(): Promise<number> {
   return request(tx.objectStore('pending').count());
 }
 
+export type PendingKind = 'none' | 'recheck' | 'changes' | 'mixed';
+
+// 診断画面を開いたときだけ、送信待ちと起動時の確認待ちを区別する。
+// 変更の比較用メモを含む行があるため小分けに読み、分類以外は画面に渡さない。
+export async function pendingKind(): Promise<PendingKind> {
+  const store = (await db()).transaction('pending').objectStore('pending');
+  let start: IDBKeyRange | undefined;
+  let kind: PendingKind = 'none';
+  for (;;) {
+    const rows = await request<PendingChange[]>(store.getAll(start, 128));
+    for (const row of rows) {
+      const next =
+        row.recheck === true && !row.memoBase && !row.unverifiedMemo && !row.expired ? 'recheck' : 'changes';
+      if (kind !== 'none' && next !== kind) return 'mixed';
+      kind = next;
+    }
+    if (rows.length < 128) return kind;
+    start = IDBKeyRange.lowerBound(rows[rows.length - 1].id, true);
+  }
+}
+
 // バックアップ状況ではゴミ箱を除き、現在の一覧にあるIDだけを照合する。画像は読み直さない。
 export async function pendingIds() {
   const store = (await db()).transaction('pending').objectStore('pending');
@@ -543,7 +622,7 @@ export async function savePost(input: CapturedPost, preview = false): Promise<Re
   return result;
 }
 
-async function validatedRecord(input: Favorite): Promise<Favorite> {
+export async function validatedRecord(input: Favorite): Promise<Favorite> {
   const item = normalizePost(input);
   if (item.kind === 'bookmark' && !item.purged && item.id !== (await bookmarkId(item.url))) {
     throw new UserError(
@@ -1047,6 +1126,9 @@ export async function fillSavedPixiv(
         previewUrl: canRefreshPixivPreview(page)
           ? preferredPixivPreview(page.pixiv?.previewUrl, work.previewUrl)
           : page.pixiv?.previewUrl,
+        coverSource: canRefreshPixivPreview(page)
+          ? preferredPixivPreview(page.pixiv?.coverSource, work.coverSource)
+          : page.pixiv?.coverSource,
         coverCleared: page.pixiv?.coverCleared,
       });
       if (merged && page.pixiv?.author && !page.pixiv.authorId && page.pixiv.author !== work.author)
@@ -1158,12 +1240,16 @@ function memoForEdit(current: string | undefined, input: string | undefined, bas
 
 // 作品情報を再取得できなかった場合は、前回の作者や作品タグを残す。
 function mergeWorkDetails(page: Bookmark, old: Bookmark, input: BookmarkDraft, editing: boolean) {
-  if (old.pixiv || page.pixiv?.previewUrl) {
+  if (old.pixiv || page.pixiv?.previewUrl || page.pixiv?.coverSource) {
     const merged = { ...old.pixiv, ...page.pixiv };
     merged.previewUrl =
       editing || !canRefreshPixivPreview(old)
         ? old.pixiv?.previewUrl
         : preferredPixivPreview(old.pixiv?.previewUrl, page.pixiv?.previewUrl);
+    merged.coverSource =
+      editing || !canRefreshPixivPreview(old)
+        ? old.pixiv?.coverSource
+        : preferredPixivPreview(old.pixiv?.coverSource, page.pixiv?.coverSource);
     // 作者名が変わったときに、前の作者のIDを使い回さない。
     if (!page.pixiv?.authorId && old.pixiv?.author !== merged.author) delete merged.authorId;
     page.pixiv = normalizePixivWork(page.url, merged);
@@ -1715,6 +1801,7 @@ async function changeTrash(
   const tx = (await db()).transaction(['posts', 'pending', 'meta'], 'readwrite');
   const store = tx.objectStore('posts');
   const removed = new Set<string>();
+  const hidden = new Set<string>();
   let changed = 0;
 
   await commitWrites(tx, async () => {
@@ -1759,10 +1846,12 @@ async function changeTrash(
             tx.objectStore('pending').put(deletion);
             removed.add(id);
           }
+          if (action !== 'restore') hidden.add(id);
           changed++;
         }),
       );
     }
+    await dropSearchChoices(tx, hidden);
     await dropMcpHistory(tx, removed);
   });
 
@@ -2167,6 +2256,7 @@ export async function mergeRemote(input: Favorite, options: MergeOptions = {}): 
       if (version?.digest === null && version.updatedAt === expired.article) meta.delete(key);
     }
     if (remote.deletedAt && local) await dropMcpHistory(tx, new Set([remote.id]));
+    if ((remote.deletedAt || remote.trashedAt) && local) await dropSearchChoices(tx, new Set([remote.id]));
     if (remote.kind === 'bookmark' && remote.deletedAt) {
       dropLocalFile(tx, remote.id);
       if (!local || (!local.url.startsWith(localFileUrl) && !isNoteUrl(local.url)))
@@ -2235,6 +2325,34 @@ export async function readRecheck(id: string) {
   if (post && !post.deletedAt && !post.trashedAt && post.updatedAt === row.updatedAt) return post;
 }
 
+// 大きな一覧ではカードと送信状態を同一時点でまとめて読む。
+// 編集前のメモや画像が入るため、送信待ちの値を一度に全件は保持しない。
+export async function batchRechecks(ids: ReadonlyMap<string, unknown>) {
+  const tx = (await db()).transaction(['pending', 'posts']);
+  const pending = tx.objectStore('pending');
+  const blocked = new Map<string, string | null>();
+  let start: IDBKeyRange | undefined;
+  for (;;) {
+    const rows = await request<PendingChange[]>(pending.getAll(start, 256));
+    for (const row of rows) {
+      if (ids.has(row.id))
+        blocked.set(
+          row.id,
+          row.recheck && !row.unverifiedMemo && !row.memoBase && !row.expired ? row.updatedAt : null,
+        );
+    }
+    if (rows.length < 256) break;
+    start = IDBKeyRange.lowerBound(rows[rows.length - 1].id, true);
+  }
+  const posts: Favorite[] = [];
+  await scanRecords(tx.objectStore('posts'), (post) => {
+    if (!ids.has(post.id) || post.deletedAt || post.trashedAt) return;
+    if (blocked.has(post.id) && blocked.get(post.id) !== post.updatedAt) return;
+    posts.push(post);
+  });
+  return posts;
+}
+
 // 照合の途中で編集されていれば、たとえ同時刻でもその変更は通常の送信対象に残す。
 export async function finishRechecks(confirmed: ReadonlyMap<string, string>) {
   if (!confirmed.size) return;
@@ -2244,7 +2362,14 @@ export async function finishRechecks(confirmed: ReadonlyMap<string, string>) {
     await Promise.all(
       Array.from(confirmed, async ([id, updatedAt]) => {
         const row = await request<PendingChange | undefined>(store.get(id));
-        if (row?.recheck && !row.unverifiedMemo && row.updatedAt === updatedAt) store.delete(id);
+        if (
+          row?.recheck &&
+          !row.unverifiedMemo &&
+          !row.memoBase &&
+          !row.expired &&
+          row.updatedAt === updatedAt
+        )
+          store.delete(id);
       }),
     );
   });

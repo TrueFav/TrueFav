@@ -9,6 +9,8 @@ export interface PixivWork {
   tags?: string[];
   /** 作品の1枚目の縮小画像または共有用の画像。画像ファイルは取り込まない。 */
   previewUrl?: string;
+  /** 共有プレビューと別に確認できた同じ作品の1枚目。phixivを有効にした端末だけで使う。 */
+  coverSource?: string;
   /** 自分で表紙を外した作品には、再訪しても自動で付け直さない。 */
   coverCleared?: true;
 }
@@ -86,8 +88,17 @@ function masterImage(value: string) {
 
 // 公開日時まで検証できたものだけ、切り抜きやサイズの指定を外す。
 export function pixivMasterPath(id: string, previewUrl?: string) {
-  if (!previewUrl || previewUrl.length > 512 || !/^[1-9]\d{0,19}$/.test(id)) return;
-  const meta = masterImage(previewUrl);
+  if (typeof previewUrl !== 'string' || previewUrl.length > 512 || !/^[1-9]\d{0,19}$/.test(id)) return;
+  // 過去のカードやメタタグが正方形用のURLでも、同一作品の1枚目と日時を再検査する。
+  // 変換は表紙の候補だけに限定し、プレビューの許可条件は広げない。
+  const meta =
+    masterImage(previewUrl) ??
+    masterImage(
+      previewUrl.replace(
+        /^https:\/\/i\.pximg\.net\/(?:c\/[1-9]\d{0,3}x[1-9]\d{0,3}(?:_(?:[1-9]\d?|100))?(?:_a2)?(?:_webp)?\/)?(img-master\/img\/[1-9]\d{3}(?:\/\d{2}){5}\/\d+_p0)_square1200\.(?:jpe?g|png|webp)$/,
+        'https://i.pximg.net/$1_master1200.jpg',
+      ),
+    );
   if (meta?.id === id) return 'img-master/img/' + meta.datePath + '/' + id + '_p0_master1200.jpg';
 }
 
@@ -119,13 +130,28 @@ export function pixivPreviewUrls(id: string, previewUrl?: string) {
   return primary && primary !== fallback ? [primary, fallback] : [fallback];
 }
 
-export function normalizePixivWork(url: string, value: unknown): PixivWork | undefined {
-  if (!value || typeof value !== 'object') return;
+export function normalizePixivWork(
+  url: string,
+  value: unknown,
+  legacyImage?: unknown,
+): PixivWork | undefined {
+  if (
+    (!value || typeof value !== 'object') &&
+    (typeof legacyImage !== 'string' || !legacyImage.startsWith('https://i.pximg.net/'))
+  )
+    return;
 
-  const raw = value as Record<string, unknown>;
+  const raw = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>;
   const id = pixivArtworkId(url);
   const coverCleared = raw.coverCleared === true && !!id;
   const previewUrl = id && previewForArtwork(id, raw.previewUrl);
+  const coverSource =
+    id &&
+    !coverCleared &&
+    !pixivMasterPath(id, previewUrl) &&
+    [raw.coverSource, legacyImage].find(
+      (src): src is string => typeof src === 'string' && !!pixivMasterPath(id, src),
+    );
 
   // 旧形式の作品URLでも、手動で表紙を外した記録は保持する。
   if (!socialLink(socialOrigins.pixiv, url)) return coverCleared ? { coverCleared } : undefined;
@@ -146,7 +172,7 @@ export function normalizePixivWork(url: string, value: unknown): PixivWork | und
         ),
       ].slice(0, 10)
     : [];
-  if (!title && !author && !tags.length && !previewUrl && !coverCleared) return;
+  if (!title && !author && !tags.length && !previewUrl && !coverSource && !coverCleared) return;
 
   return {
     ...(title && { title }),
@@ -154,6 +180,7 @@ export function normalizePixivWork(url: string, value: unknown): PixivWork | und
     ...(authorId && { authorId }),
     ...(tags.length && { tags }),
     ...(previewUrl && { previewUrl }),
+    ...(coverSource && { coverSource }),
     ...(coverCleared && { coverCleared: true as const }),
   };
 }
@@ -179,17 +206,23 @@ export function pixivWorkFromPage(url: string, page?: PixivPage): PixivWork | un
   const id = pixivArtworkId(url);
   // 表示中の作品の縮小画像を、切り抜かれていることがある共有用画像より優先する。
   let previewUrl = id && previewForArtwork(id, page.previewUrl);
-  if (id && !previewUrl) {
+  let coverSource: string | undefined;
+  if (id && !pixivMasterPath(id, previewUrl)) {
     // 共有画像に付く更新時刻は保存しない。別の引数や署名は取り除かず候補から外す。
     const decorated = 'https://embed.pixiv.net/decorate.php?illust_id=' + id;
-    for (const src of page.previews ?? []) {
+    for (const src of page.previews?.slice(0, 12) ?? []) {
       if (typeof src !== 'string' || src.length > 512) continue;
       const candidate = src.replace(/&mdate=[1-9]\d{9}$/, '') === decorated ? decorated : src;
-      previewUrl = previewForArtwork(id, candidate);
-      if (previewUrl) break;
+      // オフの端末では従来どおり先頭の有効なメタ画像を表示する。
+      const checked = previewForArtwork(id, candidate);
+      previewUrl ??= checked;
+      if (pixivMasterPath(id, candidate)) {
+        coverSource = candidate;
+        if (previewUrl) break;
+      }
     }
   }
-  return normalizePixivWork(url, { title, author, authorId, tags: page.tags, previewUrl });
+  return normalizePixivWork(url, { title, author, authorId, tags: page.tags, previewUrl, coverSource });
 }
 
 // この関数は chrome.scripting で対象タブに渡すため、外部の関数や変数に依存させない。

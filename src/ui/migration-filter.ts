@@ -1,4 +1,5 @@
 import { currentLanguage, uiText } from '../lib/i18n';
+import { migrationSource } from '../integrations/migrations';
 import type { MigrationSummary } from '../lib/migration';
 import { button, el } from './elements';
 
@@ -6,10 +7,10 @@ const count = (n: number) => n.toLocaleString(currentLanguage());
 const pageSize = 60;
 
 function filterLabels(kind: MigrationSummary['kind']) {
-  switch (kind) {
-    case 'markdown':
+  switch (migrationSource(kind).groupBy) {
+    case 'files':
       return { title: uiText('取り込むファイル', 'Files to import') };
-    case 'bookmarks':
+    case 'folders':
       return {
         title: uiText('取り込むフォルダー', 'Folders to import'),
         empty: uiText('フォルダーなし', 'No folder'),
@@ -18,7 +19,7 @@ function filterLabels(kind: MigrationSummary['kind']) {
           'Each folder includes only its direct links. Select subfolders separately.',
         ),
       };
-    case 'raindrop':
+    case 'collections':
       return {
         title: uiText('取り込むコレクション', 'Collections to import'),
         empty: uiText('コレクションなし', 'No collection'),
@@ -27,8 +28,7 @@ function filterLabels(kind: MigrationSummary['kind']) {
           'Each collection includes only its direct links. Select nested collections separately.',
         ),
       };
-    case 'hatena':
-    case 'notion':
+    case 'links':
       return {
         title: uiText('取り込むタグ', 'Link tags to include'),
         empty: uiText('タグなし', 'No tags'),
@@ -37,7 +37,7 @@ function filterLabels(kind: MigrationSummary['kind']) {
           'Links matching any selected tag are included. Importing tags keeps their other tags too.',
         ),
       };
-    case 'pocket':
+    case 'articles':
       return {
         title: uiText('取り込むタグ', 'Article tags to include'),
         empty: uiText('タグなし', 'No tags'),
@@ -46,7 +46,7 @@ function filterLabels(kind: MigrationSummary['kind']) {
           'Articles matching any selected tag are included. Importing tags keeps their other tags too.',
         ),
       };
-    case 'enex':
+    case 'notes':
       return {
         title: uiText('取り込むタグ', 'Tags to include'),
         empty: uiText('タグなし', 'No tags'),
@@ -197,7 +197,8 @@ export function migrationFilter(info: MigrationSummary, selected: Set<number>, c
         changed();
       });
       row.append(input, el('bdi', ungrouped ? 'ungrouped' : '', name));
-      if (info.kind !== 'markdown') row.append(el('span', 'migration-size', count(size)));
+      if (migrationSource(info.kind).groupBy !== 'files')
+        row.append(el('span', 'migration-size', count(size)));
       list.append(row);
     }
     pager.hidden = shown.length <= pageSize;

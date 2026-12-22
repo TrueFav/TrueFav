@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { phixivStatusImage, phixivStatusUrl } from '../src/lib/phixiv-lookup';
+import { setImmediate as settle } from 'node:timers/promises';
+import { forgetPhixivCovers, lookupOnDisplay } from '../src/integrations/phixiv/lookup';
+import { phixivStatusImage, phixivStatusUrl } from '../src/integrations/phixiv/status';
 
 const id = '124748386';
 const image = 'https://www.phixiv.net/i/img-master/img/2024/11/30/00/00/47/124748386_p0_master1200.jpg';
@@ -77,4 +79,84 @@ test('別の配信元・署名・別作品・2枚目・不正な日時・原寸�
     image + '#private',
   ])
     assert.equal(phixivStatusImage(id, status(url)), undefined, url);
+});
+
+test('別タブで表紙をオフにしたら表示待ち・許可確認中の照会を始めず、通信中なら中止する', async (t) => {
+  let enter: (frame: HTMLElement) => void;
+  const observed = new Set<Element>();
+  class Observer {
+    constructor(callback: IntersectionObserverCallback) {
+      enter = (target) =>
+        callback(
+          [{ target, isIntersecting: true } as unknown as IntersectionObserverEntry],
+          this as unknown as IntersectionObserver,
+        );
+    }
+    observe(frame: Element) {
+      observed.add(frame);
+    }
+    unobserve(frame: Element) {
+      observed.delete(frame);
+    }
+  }
+  const contains = t.mock.fn(async () => true);
+  const browser = { runtime: { id: 'test' }, permissions: { contains } };
+  for (const [name, value] of Object.entries({ browser, IntersectionObserver: Observer })) {
+    const old = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { configurable: true, value });
+    t.after(() => {
+      if (old) Object.defineProperty(globalThis, name, old);
+      else Reflect.deleteProperty(globalThis, name);
+    });
+  }
+  t.after(forgetPhixivCovers);
+  const requests: AbortSignal[] = [];
+  t.mock.method(globalThis, 'fetch', (_url: string, { signal }: { signal: AbortSignal }) => {
+    requests.push(signal);
+    return new Promise<Response>((_, reject) =>
+      signal.addEventListener('abort', () => reject(signal.reason)),
+    );
+  });
+  let enabled = true;
+  const shown: (string | undefined)[] = [];
+  function register(knownImage?: string) {
+    const frame = { isConnected: true } as HTMLElement;
+    lookupOnDisplay(
+      frame,
+      id,
+      () => enabled,
+      (src) => shown.push(src),
+      knownImage,
+    );
+    return frame;
+  }
+
+  // storageイベントより先にスクロールや許可確認の完了が届く場合。
+  const waiting = register();
+  const known = register(image);
+  enter!(register());
+  enabled = false;
+  enter!(waiting);
+  enter!(known);
+  await settle();
+  assert.equal(contains.mock.callCount(), 1);
+  assert.equal(requests.length, 0);
+  assert.deepEqual(shown, [undefined, undefined, undefined]);
+
+  // 一覧外のカードも中止し、遅れて届く表示通知や通信結果で再開しない。
+  enabled = true;
+  const later = register();
+  enter!(register());
+  await settle();
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].aborted, false);
+  enabled = false;
+  forgetPhixivCovers();
+  assert.equal(requests[0].aborted, true);
+  assert.equal(observed.size, 0);
+  enabled = true;
+  enter!(later);
+  await settle();
+  assert.equal(requests.length, 1);
+  assert.deepEqual(shown, [undefined, undefined, undefined, undefined, undefined]);
 });

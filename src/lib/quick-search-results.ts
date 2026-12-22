@@ -1,5 +1,5 @@
 import { combineSuggestions, matchingTabs } from './open-tabs';
-import { listLibraryPosts, subscribe } from './repository';
+import { listLibraryPosts, searchRanking, subscribe } from './repository';
 import { linkPins, linkPinsKey, normalizeSidePanelSettings, sidePanelCandidates } from './side-panel';
 import { searchFilterKey, type SearchLink } from './quick-search';
 
@@ -21,16 +21,19 @@ export async function quickLinks(api: typeof chrome, text: string, limit = 6): P
   expiry = setTimeout(() => {
     cached = undefined;
   }, 30000);
-  const [posts, local] = await Promise.all([
+  const [posts, local, ranking] = await Promise.all([
     (cached ??= listLibraryPosts().catch((error) => {
       cached = undefined;
       throw error;
     })),
     api.storage.local.get([searchFilterKey, linkPinsKey]),
+    searchRanking().catch(() => undefined),
   ]);
   const result = sidePanelCandidates(posts, normalizeSidePanelSettings(local[searchFilterKey]), {
     query: text,
+    suggestSimilar: true,
     links: linkPins(local[linkPinsKey]),
+    ranking,
     limit,
   });
   // 専用拡張とアドレスバーには記事本文・投稿本文・メモ・内部ID・タグを含めない。

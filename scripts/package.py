@@ -51,7 +51,14 @@ WEB_GUIDES = {
     *(f'about/{lang}/{name}' for lang in DOC_LANGUAGES for name in ('index.html', 'gallery.png', 'preview.png')),
     *(f'guide/{lang}/{name}' for lang in DOC_LANGUAGES for name in ('index.html', 'search.png')),
 }
+WEB_MEDIA = {
+    'collections.css',
+    *(f'videos/{n}-{lang}.{ext}' for n in range(1,5) for lang in ('ja','en') for ext in ('mp4','png','vtt')),
+    *(f'videos/{n}-{lang}.vtt' for n in range(1,5) for lang in ('ko','zh-CN','zh-TW')),
+}
 WEB_FILES = {
+    *WEB_MEDIA,
+    *(f'{section}/{lang}index.html' for section in ('migrate','videos') for lang in ('','en/','ko/','zh-CN/','zh-TW/')),
     'manifest.webmanifest', 'sw.js', 'handoff.html', 'icons/180.png', 'icons/192.png', 'icons/512.png',
     *WEB_GUIDES,
 }
@@ -71,8 +78,9 @@ SOURCE_ROOT = {
     'scripts/new-tab.json', 'public/page-panel.js',
     *REMOTE_SOURCE,
     *READMES, 'CHANGELOG.md', 'MAINTENANCE.md', 'LICENSE.txt', 'ASSETS.md', '.nvmrc', '.gitignore',
+    '.github/workflows/social-capture.yml', 'src/integrations/migrations/catalog.json',
     '.github/FUNDING.yml', '.github/workflows/pages.yml', 'web/pages/index.html', 'web/pages/style.css',
-    *(f'web/{name}' for name in WEB_GUIDES),
+    *(f'web/{name}' for name in WEB_GUIDES | WEB_MEDIA),
     '.github/ISSUE_TEMPLATE/bug_report.yml', '.github/ISSUE_TEMPLATE/feature_request.yml',
     '.gitattributes', '.prettierrc.json', '.prettierignore', 'index.html',
     'package.json', 'package-lock.json', 'tsconfig.json', 'truefav.config.example.json',

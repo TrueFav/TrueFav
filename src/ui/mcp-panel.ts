@@ -1,4 +1,5 @@
 import type { McpJob } from '../integrations/automation/contract';
+import { phixivPlugin } from '../integrations/artwork';
 import { currentLanguage, uiText } from '../lib/i18n';
 import {
   acknowledgeMcpFile,
@@ -84,6 +85,17 @@ export function mcpControls(panel: HTMLElement, job?: McpJob) {
     box.toggleAttribute('data-configured', active);
     controls.replaceChildren();
     tell('');
+
+    // 以前書き出したファイルはプラグインを外しても残る。共有を停止するまで設定を示す。
+    if (state?.phixiv && (!phixivPlugin || !job || state.paused || state.unverified)) {
+      controls.append(
+        el(
+          'p',
+          'field-hint',
+          uiText('pixivの画像閲覧用リンクはオンです。', 'Viewing links for pixiv are on.'),
+        ),
+      );
+    }
 
     // 確認できなかったファイルには触れず、設定の記録だけを解除する。
     if (state?.unverified) {

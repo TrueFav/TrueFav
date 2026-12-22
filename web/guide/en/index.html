@@ -36,6 +36,7 @@
           <a class="demo" href="../../index.html?demo=1&amp;tour=1&amp;lang=en"
             >Try all three steps <span aria-hidden="true">→</span></a
           >
+          <p><a href="../../videos/en/">TrueFav in 30 seconds</a></p>
         </div>
         <svg class="book" viewBox="0 0 340 210" fill="none" aria-hidden="true">
           <defs>
@@ -222,6 +223,11 @@
               >
               and select <strong>Add to Chrome</strong>.
             </p>
+            <p>
+              <a href="../../videos/en/#episode-2"
+                ><span aria-hidden="true">▶</span> Save with a right-click or a like (30 seconds)</a
+              >
+            </p>
             <details>
               <summary>Why does Chrome say the extension isn’t trusted?</summary>
               <p>
@@ -258,7 +264,7 @@
             </p>
             <h3 id="update-history">Read past updates</h3>
             <p>
-              When a notice such as <strong>“See what’s new in 0.20.2”</strong> appears at the top of your
+              When a notice such as <strong>“See what’s new in 0.20.3”</strong> appears at the top of your
               library, select it to open the update history in TrueFav. Opening the notice or dismissing it
               with × marks it as read and removes it from the library.
             </p>
@@ -343,6 +349,16 @@
               </p>
             </details>
             <h3 id="quick-search">Open saved links with Quick search</h3>
+            <p>
+              <a href="../../videos/en/#episode-1"
+                ><span aria-hidden="true">▶</span> Find an open tab or a saved link (30 seconds)</a
+              >
+            </p>
+            <p>
+              In the sidebar, select both Travel and Cafés to find cards with both tags. Type “Kyoto station
+              -closed” to keep results containing both Kyoto and station and exclude those containing closed.
+              Select a tag again to remove that filter.
+            </p>
             <ol class="steps">
               <li>
                 In TrueFav for Chrome 0.20.1, use the search box in the sidebar or press
@@ -375,6 +391,12 @@
                 stays within TrueFav.
               </li>
             </ol>
+            <p>
+              In the Chrome extension 0.20.3, go to Advanced → Quick search and turn on “Prioritize frequent
+              and recent links”. If “café” matches several saved cafés, the ones you open often can move up
+              the list. Pinned links stay in order. This option is off by default. Turning it off clears the
+              records on this device.
+            </p>
             <p>
               To assign or change the shortcut, select
               <strong>Advanced → Quick search → Change shortcut</strong>. On the
@@ -584,21 +606,27 @@
             <details id="pixiv-covers">
               <summary>How can I see the full pixiv image in my library?</summary>
               <p>
-                In 0.19.8 or later, choose <strong>Use phixiv</strong> when an eligible cover first appears.
-                You can also turn on
-                <strong>Settings &amp; data → Advanced → Show pixiv covers via phixiv</strong>. Your choice
-                applies to past and future saves in this browser.
+                TrueFav 0.20.4 includes an optional phixiv plugin. Covers are off by default. Turn on
+                <strong>Settings &amp; data → Advanced → Show pixiv covers via phixiv</strong> to use it for
+                past and future saves in this browser. Updates keep your previous choice.
               </p>
               <p>
                 <strong>In the Chrome extension,</strong> turning this on requests additional access only to
-                <code>www.phixiv.net</code>. When you view an older card with no known image location, the
-                extension asks phixiv directly using the artwork ID. It uses only the path to the first image
-                from the response.
+                <code>www.phixiv.net</code>. When you view a card with no known image location, the extension
+                asks phixiv directly using the artwork ID. It uses only the path to the first image from the
+                response.
               </p>
               <p>
-                <strong>The web app</strong> uses phixiv only when it already knows the image location. Both
-                versions try to show the full first image for automatic covers and fall back to the usual
-                preview if needed. Original links, manually chosen covers and hidden covers stay unchanged.
+                <strong>The web app on your phone or computer</strong> can show the entire first image if the
+                card includes its image path. If revisiting the artwork with the Chrome extension adds that
+                information, sync both devices to the same cloud account to use it on the web.
+              </p>
+              <p>
+                <strong>Still seeing a cropped image?</strong> Check the notice on the card. If you shared
+                only the artwork URL from your phone or the image failed to load, the preview itself may be
+                cropped. From 0.20.4, select “Open on phixiv” to view the artwork in another tab or “Choose
+                cover” to use your own image. The original link, custom covers and hidden covers stay
+                unchanged.
               </p>
               <p>
                 The third-party service phixiv receives the artwork ID and your IP address during a lookup,
@@ -812,9 +840,9 @@
             <details>
               <summary>Can AI see the whole pixiv artwork?</summary>
               <p>
-                In 0.19.8 or later, “Give AI links to view pixiv artwork” is selected when you first set up
-                cloud sharing or automatic updates on your PC. To leave out these links, uncheck the box
-                before you start sharing.
+                Starting with 0.20.4, viewing links are off by default when you set up a new cloud connection
+                or automatic updates on your PC. To include them, select “Give AI links to view pixiv artwork”
+                before you start sharing. This choice is independent of the cover setting.
               </p>
               <p>
                 Your existing connections and sharing choices stay the same. While connected to the cloud,
@@ -885,9 +913,20 @@
           <section id="sync">
             <h2>Sync your devices</h2>
             <p>
+              <a href="../../videos/en/#episode-4"
+                ><span aria-hidden="true">▶</span> Save a café on your phone and find it on your computer (30
+                seconds)</a
+              >
+            </p>
+            <p>
               Sync is optional. We recommend <strong>Google Drive or Dropbox</strong> to get started. Use the
               same cards on your phone and other devices. If your computer fails, connect to the same account
               on a new device to recover previously synced cards.
+            </p>
+            <p>
+              Check progress in Storage & sync. The startup check includes unchanged cards. When TrueFav
+              starts receiving or sending data, the count switches to that step. Even when no cards are
+              waiting, the time shown is for the previous sync until article text finishes syncing.
             </p>
             <p>
               Deletions sync both ways, so keep a <a href="#backup">separate backup of each library</a> before
@@ -902,10 +941,15 @@
           </section>
           <section id="migration">
             <h2>Import from other apps</h2>
-            <p><a href="#version">Check which version is open</a></p>
             <p>
-              In the library you want to use, open <strong>Settings &amp; data → Backups &amp; data</strong>.
-              In 0.19.8 or later, you can try a small selection first, such as just your travel bookmarks.
+              In the destination library, open
+              <strong>Settings &amp; data → Backups &amp; data → Import from another service</strong>. In
+              <a href="#version">0.20.4 or later</a>, choose an import source first, then use the button below
+              it to open your file.
+            </p>
+            <p>
+              In the web app, you can start from the <a href="../../migrate/en/">migration guide</a>. Choose a
+              service there to open the importer with that source selected.
             </p>
             <aside>
               <strong>Check sync and AI sharing before importing.</strong> If you share all cards with AI, new
@@ -913,11 +957,15 @@
               by tag, check whether any tags you bring over match your sharing settings.
             </aside>
             <h3>Browser bookmarks and Evernote notes</h3>
+            <p>
+              <a href="../../videos/en/#episode-3"
+                ><span aria-hidden="true">▶</span> Import selected bookmarks (30 seconds)</a
+              >
+            </p>
             <ol class="steps">
               <li>
-                Export your browser bookmarks as HTML or your Evernote notes as ENEX. Select
-                <strong>Choose file to import</strong>. TrueFav 0.19.7 or later recognizes both formats
-                automatically.
+                Choose <strong>Browser bookmarks</strong> to open an HTML export from your browser, or
+                <strong>Evernote</strong> to open an ENEX file.
               </li>
               <li>
                 <strong>For bookmarks, select folders.</strong> You can select Travel and Travel › Kyoto
@@ -948,10 +996,21 @@
                 100,000.
               </p>
             </details>
+            <h3 id="import-keep">Google Keep notes and checklists</h3>
+            <p>
+              Export Keep with Google Takeout and unzip the archive. Choose Google Keep as the source, select
+              <strong>Import notes from Google Keep</strong> and open the JSON files in the Keep folder. You
+              can select up to 1,000 files at once, up to 2 MB each and 50 MB total.
+            </p>
+            <p>
+              Filter by label and choose whether to keep labels as tags. Notes and checklists become plain
+              text, including the marks for checked and unchecked items. TrueFav skips trashed notes,
+              attachments and reminders.
+            </p>
             <h3 id="import-csv">CSV files from Raindrop.io and Pocket</h3>
             <p>
-              In 0.19.9 or later, select <strong>Choose file to import</strong> and open an exported UTF-8 CSV
-              file. Extract ZIP archives first.
+              Choose Raindrop.io or Pocket as the source and open your exported UTF-8 CSV file. Extract ZIP
+              archives first.
             </p>
             <ul>
               <li>
@@ -981,7 +1040,8 @@
             </p>
             <h3 id="import-markdown">Markdown files from Obsidian or Notion</h3>
             <p>
-              Select <strong>Import Markdown</strong>. For Obsidian, choose <code>.md</code> or
+              Choose <strong>Obsidian (Markdown)</strong> as the source, then select
+              <strong>Import Markdown</strong>. For Obsidian, choose <code>.md</code> or
               <code>.markdown</code> files from your vault. You can choose several at once, then narrow your
               selection by file.
             </p>

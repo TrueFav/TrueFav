@@ -60,6 +60,71 @@
   font-size: 12px;
 }
 
+/* 用途を選んでいる間は、同じ設定を別の場所から変更する導線を出さない。 */
+#social-start ~ .content .empty-chrome-tips {
+  display: none;
+}
+.empty-chrome-tips {
+  max-width: 490px;
+  margin: 18px auto;
+  border-block: 1px solid var(--line);
+  padding-block: 10px 14px;
+  display: grid;
+  gap: 8px;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.empty-chrome-tip {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  gap: 10px;
+}
+.empty-chrome-tip > .icon {
+  width: 18px;
+  height: 18px;
+  margin-top: 8px;
+  color: #985638;
+}
+.empty-chrome-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+}
+.empty-chrome-link {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  text-align: start;
+  min-height: 34px;
+  padding: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: #89442e;
+}
+.empty-chrome-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.empty-chrome-link .icon {
+  flex: none;
+  width: 15px;
+  height: 15px;
+}
+.empty-chrome-tip kbd {
+  padding: 1px 7px;
+  border: 1px solid var(--line);
+  border-bottom-width: 2px;
+  border-radius: 6px;
+  background: var(--white);
+  font: 600 12px/1.5 var(--font);
+}
+.empty-chrome-tip p {
+  margin: 0;
+  font-size: 13px;
+  color: #695646;
+}
+
 .empty-privacy {
   max-width: 490px;
   margin: 20px auto 0;
@@ -121,11 +186,17 @@
 .empty-transfer .button {
   flex: 1 1 auto;
   max-width: 100%;
+  height: auto;
+  text-decoration: none;
   white-space: normal;
   line-height: 1.4;
 }
+.empty-transfer .empty-import-note {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
 .empty-transfer .handoff-open {
-  flex-basis: 100%;
   color: #903f27;
   border-color: #dca689;
   background: #fff4e6;

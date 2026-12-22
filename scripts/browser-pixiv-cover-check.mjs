@@ -9,6 +9,7 @@ import { chromium } from 'playwright';
 import { launchFixture } from './extension-fixture.mjs';
 
 const root = resolve(process.argv[2] || process.env.TRUEFAV_WEB_BUILD || 'web-dist');
+const withoutPlugin = process.env.TRUEFAV_TEST_NO_PHIXIV === '1';
 const site = 'https://covers.invalid';
 const setting = 'truefav-phixiv-covers';
 const artwork = 'https://www.pixiv.net/artworks/456';
@@ -44,6 +45,23 @@ async function checkCover(card, src) {
   assert.equal(await image.getAttribute('referrerpolicy'), 'no-referrer');
   assert.equal(await preview.getAttribute('href'), artwork);
   assert.equal(await card.locator('a.page-title').getAttribute('href'), artwork);
+  if (src === proxyImage) {
+    assert.equal(await card.locator('.phixiv-cover-help').count(), 0);
+    assert.ok(
+      await image.evaluate((img) => {
+        const { width, height } = img.getBoundingClientRect();
+        return (
+          width > 0 &&
+          height > 0 &&
+          width <= img.naturalWidth &&
+          height <= img.naturalHeight &&
+          width <= img.parentElement.clientWidth &&
+          Math.abs(width / height - img.naturalWidth / img.naturalHeight) < 0.01
+        );
+      }),
+      '細長い作品は自然な縦横比で、拡大や切り抜きなし',
+    );
+  }
 }
 
 async function storedCard(page, seed) {
@@ -74,12 +92,13 @@ const browser = await chromium.launch({
 });
 
 async function check(width) {
-  const page = await browser.newPage({
+  const context = await browser.newContext({
     locale: 'ja-JP',
     viewport: { width, height: 850 },
     offline: true,
     serviceWorkers: 'block',
   });
+  const page = await context.newPage();
   page.setDefaultTimeout(8000);
   const errors = [];
   const calls = [];
@@ -107,6 +126,7 @@ async function check(width) {
   const card = page.locator('.post-grid .bookmark-card');
   const preview = card.locator('a.pixiv-preview');
   const notice = page.locator('.phixiv-consent');
+  const help = card.locator('.phixiv-cover-help');
   async function checkImage(expected) {
     await checkCover(card, expected.at(-1));
     assert.deepEqual(calls, expected);
@@ -118,36 +138,122 @@ async function check(width) {
     calls.length = 0;
     await page.reload();
     await checkImage(expected);
-    assert.equal(await notice.isVisible(), !mode);
+    assert.equal(await notice.count(), 0);
   }
 
   try {
     await page.goto(site + '/index.html');
     await page.locator('.empty-state').waitFor();
-    await storedCard(page, saved);
-    // 初回の案内中に作品IDやパスをphixivへ渡さない。選択後は開いている一覧も更新する。
-    await display(null, [source]);
-    assert.match(await notice.innerText(), /IPアドレス/);
-    const consent = width > 600;
-    calls.length = 0;
-    await notice
-      .getByRole('button', { name: consent ? 'phixivを使う' : '今の表示を続ける', exact: true })
-      .click();
-    await notice.waitFor({ state: 'hidden' });
-    assert.equal(await page.evaluate((key) => localStorage.getItem(key), setting), consent ? 'on' : 'off');
-    if (consent) await checkImage([proxyImage]);
-    else {
-      await preview.locator('img[src="' + source + '"]').waitFor();
-      await preview.locator('img').evaluate((img) => img.decode());
-      assert.equal(calls.includes(proxyImage), false);
+    if (withoutPlugin) {
+      // 直前の版でオンにしていた場合も、登録を外せば画像・API・権限依頼はすべて止まる。
+      await storedCard(page, saved);
+      await display('on', [source]);
+      if (!(await page.locator('.settings-button').isVisible()))
+        await page.locator('.breadcrumbs button').first().click();
+      await page.locator('.settings-button').click();
+      await page.locator('#settings-tab-advanced').click();
+      assert.equal(await page.locator('#phixiv-covers').count(), 0);
+      assert.deepEqual(calls, [source]);
+      assert.equal(await page.evaluate((k) => localStorage.getItem(k), setting), 'on');
+      assert.deepEqual(errors, []);
+      console.log('PASS without plugin', width, 'saved pixiv preview, original URL, no setting or traffic');
+      return;
     }
+    if (width <= 390) {
+      // スマホの共有でURLしか入らないカード。IDから日付を推測したりAPIを呼び出したりしない。
+      await page.evaluate((key) => localStorage.setItem(key, 'on'), setting);
+      await page.goto(site + '/index.html#share=' + encodeURIComponent(artwork));
+      await page.locator('button[form=bookmark-form]').click();
+      await checkCover(card, embed);
+      assert.deepEqual(calls, [embed]);
+      assert.match(await help.innerText(), /1枚目の画像情報がない/);
+      const open = help.locator('a');
+      assert.equal(await open.getAttribute('href'), 'https://www.phixiv.net/artworks/456');
+      assert.equal(await open.getAttribute('referrerpolicy'), 'no-referrer');
+      assert.equal(await open.getAttribute('rel'), 'noopener noreferrer');
+      assert.equal(await help.locator('.pixiv-choose-cover').count(), 1);
+      await page.evaluate((key) => localStorage.removeItem(key), setting);
+    }
+    await storedCard(page, saved);
+    // 初回は無効で一覧には勧誘を出さない。設定を開くだけでは作品IDを送らない。
+    await display(null, [source]);
+    assert.equal(await page.evaluate((key) => localStorage.getItem(key), setting), null);
+    if (!(await page.locator('.settings-button').isVisible()))
+      await page.locator('.breadcrumbs button').first().click();
+    await page.locator('.settings-button').click();
+    await page.locator('#settings-tab-advanced').click();
+    const first = page.locator('#phixiv-covers');
+    assert.equal(await first.isChecked(), false);
+    assert.match(await first.locator('..').innerText(), /IPアドレス.*プラグイン/s);
+    assert.deepEqual(calls, [source]);
+    calls.length = 0;
+    await first.check();
+    await page.keyboard.press('Escape');
+    await checkImage([proxyImage]);
     await display('off', [source]);
+    if (width === 390) {
+      // 同期済みの画像パスがあっても、画面外でのオン→オフではphixivに接続しない。
+      const other = await context.newPage();
+      await other.route(site + '/settings.html', (route) =>
+        route.fulfill({ contentType: 'text/html', body: '<title>設定変更用タブ</title>' }),
+      );
+      await other.goto(site + '/settings.html');
+      await page.bringToFront();
+      const outside = await page.addStyleTag({
+        content: '.post-grid .pixiv-preview { transform: translateY(300vh) !important }',
+      });
+      const change = (mode) =>
+        other.evaluate(([key, value]) => localStorage.setItem(key, value), [setting, mode]);
+      await change('on');
+      await preview.locator('img:not([src])').waitFor({ state: 'attached' });
+      await page.evaluate(
+        () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
+      );
+      assert.equal(await preview.locator('img').getAttribute('src'), null);
+      await change('off');
+      await preview.locator('img[src="' + source + '"]').waitFor({ state: 'attached' });
+      await outside.evaluate((style) => style.remove());
+      await checkCover(card, source);
+      assert.ok(calls.every((url) => url === source));
+      assert.deepEqual(errors, []);
+      await other.close();
+    }
     await display('on', [proxyImage]);
+    if (width <= 390) {
+      await page.locator('.layout-switch button[data-layout=compact]').click();
+      await checkCover(card, proxyImage);
+      await page.locator('.layout-switch button[data-layout=cards]').click();
+      // 共有用画像とは別に、同じ作品のパスが同期された場合と過去のカードの場合。
+      for (const seed of [
+        { ...saved, pixiv: { previewUrl: embed, coverSource: source } },
+        { ...saved, pixiv: { previewUrl: embed }, pageImage: source },
+        {
+          ...saved,
+          pixiv: { previewUrl: embed },
+          pageImage: source.replace('250x250_80_webp', '250x250_80_a2').replace('_master1200', '_square1200'),
+        },
+      ]) {
+        await storedCard(page, seed);
+        for (const mode of ['off', 'on']) {
+          calls.length = 0;
+          await page.evaluate(([key, mode]) => localStorage.setItem(key, mode), [setting, mode]);
+          await page.reload();
+          const expected = mode === 'on' ? proxyImage : embed;
+          await checkCover(card, expected);
+          assert.deepEqual(calls, [expected]);
+          assert.deepEqual(await storedCard(page), seed);
+          assert.equal(await help.count(), 0);
+        }
+      }
+      await storedCard(page, saved);
+    }
     failures.add(proxyImage);
     await display('on', [proxyImage, source]);
+    assert.match(await help.innerText(), /読み込めませんでした/);
     failures.add(source);
     await display('on', [proxyImage, source, embed]);
     await display('off', [source, embed]);
+    assert.equal(await help.count(), 0);
 
     // 詳細設定からも切り替え可能。カードのリンクと保存済みの画像候補を変更しない。
     if (!(await page.locator('.settings-button').isVisible()))
@@ -178,18 +284,35 @@ async function check(width) {
     assert.equal(await preview.count(), 0);
     assert.deepEqual(calls, []);
     assert.deepEqual(await storedCard(page), hidden);
+    const manual = {
+      ...saved,
+      attachments: {
+        images: [
+          {
+            data: 'UklGRjwAAABXRUJQVlA4IDAAAADQAQCdASoIAAgAAgA0JaACdLoB+AADsAD+8MQL/yC5YXXI1/8gP+QH/ID/+PIAAAA=',
+          },
+        ],
+        cover: 0,
+      },
+    };
+    await storedCard(page, manual);
+    await page.reload();
+    await card.locator('.attached-preview.artwork-cover .attached-cover img').waitFor();
+    assert.deepEqual(calls, []);
+    assert.deepEqual(await storedCard(page), manual);
+    assert.equal(await help.count(), 0);
     assert.deepEqual(errors, []);
     console.log('PASS', width, 'pixiv links, phixiv opt-in, no referrer, full image and fallback order');
   } catch (error) {
     console.error({ width, calls, errors });
     throw error;
   } finally {
-    await page.close();
+    await context.close();
   }
 }
 
 try {
-  for (const width of [1280, 390]) await check(width);
+  for (const width of [1280, 390, 320]) await check(width);
 } finally {
   await browser.close();
 }
@@ -244,14 +367,38 @@ async function checkLegacyCard(context, origin) {
     await storedCard(page, legacy);
     await page.reload();
     await checkCover(card, original);
-    await notice.waitFor();
+    assert.equal(await notice.count(), 0);
+    if (withoutPlugin) {
+      await page.evaluate(
+        ([key, origin]) => {
+          localStorage.setItem(key, 'on');
+          sessionStorage.setItem('test-permissions', JSON.stringify([{ origins: [origin] }]));
+        },
+        [setting, origin],
+      );
+      await page.reload();
+      await checkCover(card, original);
+      await page.locator('.settings-button').click();
+      await page.locator('#settings-tab-advanced').click();
+      assert.equal(await page.locator('#phixiv-covers').count(), 0);
+      assert.equal(await value(), 'on');
+      assert.deepEqual(await requests(), [{ origins: [origin] }]);
+      assert.deepEqual(calls, []);
+      assert.deepEqual(errors, []);
+      console.log('PASS without plugin: existing permission and preference ignored');
+      return;
+    }
+    await page.locator('.settings-button').click();
+    await page.locator('#settings-tab-advanced').click();
+    const toggle = page.locator('#phixiv-covers');
+    assert.equal(await toggle.isChecked(), false);
     assert.equal(await value(), null);
     assert.deepEqual(await requests(), []);
     assert.deepEqual(calls, []);
 
     // ブラウザでアクセスを拒否しても設定を有効にせず、IDを問い合わせない。
     await page.evaluate(() => (window.testDeny = true));
-    await notice.getByRole('button', { name: 'phixivを使う', exact: true }).click();
+    await toggle.click();
     await page.getByText('phixivへのアクセスが許可されませんでした。', { exact: true }).waitFor();
     assert.equal(await value(), null);
     assert.deepEqual(calls, []);
@@ -261,8 +408,8 @@ async function checkLegacyCard(context, origin) {
     const style = await page.addStyleTag({
       content: '.post-grid .pixiv-preview { transform: translateY(300vh) !important }',
     });
-    await notice.getByRole('button', { name: 'phixivを使う', exact: true }).click();
-    await notice.waitFor({ state: 'hidden' });
+    await toggle.check();
+    await page.keyboard.press('Escape');
     assert.equal(await value(), 'on');
     assert.deepEqual(await requests(), [{ origins: [origin] }]);
     const preview = card.locator('a.pixiv-preview');

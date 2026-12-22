@@ -149,8 +149,10 @@ export function dialog(
 export const panelUpdates: {
   stopPanelPreferences?: () => void;
   stopPendingChanges?: () => void;
+  stopSyncAdvice?: () => void;
   protection?: () => void;
   sync?: () => void;
+  syncProgress?: () => void;
   backups?: (state: BackupState) => void;
   mcp?: (state: McpState | undefined) => void;
   remote?: () => void;
@@ -162,8 +164,11 @@ export function clearPanelUpdates() {
   panelUpdates.stopPanelPreferences = undefined;
   panelUpdates.stopPendingChanges?.();
   panelUpdates.stopPendingChanges = undefined;
+  panelUpdates.stopSyncAdvice?.();
+  panelUpdates.stopSyncAdvice = undefined;
   panelUpdates.protection = undefined;
   panelUpdates.sync = undefined;
+  panelUpdates.syncProgress = undefined;
   panelUpdates.backups = undefined;
   panelUpdates.mcp = undefined;
   panelUpdates.remote = undefined;

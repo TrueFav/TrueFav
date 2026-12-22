@@ -53,11 +53,14 @@ const policies = ['', '.en', '.ko', '.zh-CN', '.zh-TW'].map((suffix) => `docs/pr
 const originals = ['LICENSE.txt', 'ASSETS.md', ...policies];
 for (const name of zipFiles) {
   const path = name.replaceAll('\\', '/');
-  if (['mcp', 'src', 'src/lib', 'src/ui', 'docs'].includes(path)) continue;
+  if (
+    ['mcp', 'src', 'src/lib', 'src/ui', 'src/integrations', 'src/integrations/phixiv', 'docs'].includes(path)
+  )
+    continue;
   if (!originals.includes(path)) {
     assert.match(
       path,
-      /^(?:README\.md|docs\/continuity\.md|package\.json|mcp\/(?:server\.mjs|library\.js)|src\/(?:lib|ui)\/[\w-]+\.js)$/,
+      /^(?:README\.md|docs\/continuity\.md|package\.json|mcp\/(?:server\.mjs|library\.js)|src\/integrations\/phixiv\/link\.js|src\/(?:lib|ui)\/[\w-]+\.js)$/,
     );
   }
   assert.ok(readFileSync(join(cwd, name)).equals(readFileSync(join(packaged, name))), name);

@@ -1,4 +1,5 @@
 // Exercise generated files in an isolated DOM with an in-memory IndexedDB.
+import { tsImport } from 'tsx/esm/api';
 import { Window } from 'happy-dom';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import { readFileSync, existsSync } from 'node:fs';
@@ -6,6 +7,7 @@ import assert from 'node:assert/strict';
 import { Script } from 'node:vm';
 import { localePath, pageLocales, publicBase, withMetadata } from './web-metadata.mjs';
 
+const { phixivAvailable } = await tsImport('../src/lib/phixiv.ts', import.meta.url);
 const read = (file) => readFileSync('web-dist/' + file, 'utf8');
 const base = publicBase(process.env.TRUEFAV_WEB_PUBLIC_URL);
 const locales = { ja: 'ja_JP', en: 'en_US', ko: 'ko_KR', 'zh-CN': 'zh_CN', 'zh-TW': 'zh_TW' };
@@ -18,7 +20,7 @@ async function checkSearchFiles() {
   }
   assert.equal(read('robots.txt'), 'User-agent: *\nDisallow:\n\nSitemap: ' + base + 'sitemap.xml\n');
   const expected = [base, base + 'privacy.html'];
-  for (const section of ['about/', 'guide/'])
+  for (const section of ['about/', 'guide/', 'migrate/', 'videos/'])
     for (const lang of Object.keys(locales)) expected.push(base + section + localePath(lang));
   const win = new Window();
   try {
@@ -32,7 +34,7 @@ async function checkSearchFiles() {
       found.push(href);
       const links = [...entry.getElementsByTagName('xhtml:link')];
       const section = href.slice(base.length).split('/')[0];
-      if (section === 'about' || section === 'guide') {
+      if (['about', 'guide', 'migrate', 'videos'].includes(section)) {
         const targets = [...Object.keys(locales), 'x-default'];
         assert.deepEqual(
           links.map((link) => link.getAttribute('hreflang')),
@@ -136,9 +138,36 @@ async function checkPageHead(file, expectedRules) {
           assert.equal(installs[0].rel, 'noopener noreferrer');
           assert.ok(installs[0].matches('#mobile .install-shortcut'));
           assert.equal(installs[0].closest('details'), null);
-          assert.ok(doc.querySelector('#iphone'));
+          assert.ok(installs[0].matches('#iphone .install-shortcut'));
+          assert.equal(doc.querySelector('#iphone ol, #iphone summary'), null);
         }
         const lang = language || 'ja';
+        if (page === 'migrate' || page === 'videos') {
+          assert.equal(doc.documentElement.lang, lang);
+          assert.equal(doc.querySelectorAll('header .languages a').length, 5);
+          if (page === 'migrate') {
+            const registry = JSON.parse(readFileSync('src/integrations/migrations/catalog.json', 'utf8'));
+            assert.equal(doc.querySelectorAll('article').length, registry.length);
+            for (const { id } of registry)
+              assert.ok(
+                doc
+                  .getElementById(id)
+                  .querySelector('.cta')
+                  .getAttribute('href')
+                  .endsWith('#migrate=' + id),
+              );
+          } else {
+            assert.equal(doc.querySelectorAll('video[preload="none"][controls]').length, 8);
+            for (const el of doc.querySelectorAll('video,track')) {
+              for (const key of el.tagName === 'VIDEO' ? ['src', 'poster'] : ['src']) {
+                const path = el.getAttribute(key).replace(/^(?:\.\.\/)+/, '');
+                assert.match(path, /^videos\/[1-4]-(ja|en|ko|zh-CN|zh-TW)\.(png|mp4|vtt)$/);
+                assert.ok(readFileSync('web/' + path).equals(readFileSync('web-dist/' + path)));
+              }
+            }
+          }
+          return;
+        }
         const storeURL =
           'https://chromewebstore.google.com/detail/truefav/fccbmenenimjnpoimmbdpjmdbelmikeo?hl=' +
           lang +
@@ -309,13 +338,14 @@ const appRules = [
 const webClient = await checkPageHead('index.html', appRules);
 const handoffScript = await checkPageHead('handoff.html', appRules);
 for (const lang of pageLocales)
-  for (const page of ['about', 'guide'])
+  for (const page of ['about', 'guide', 'migrate', 'videos'])
     await checkPageHead(page + '/' + localePath(lang) + 'index.html', [
       "default-src 'none'",
       "img-src 'self'",
       "style-src 'self'",
       "base-uri 'none'",
       "form-action 'none'",
+      ...(page === 'videos' ? ["media-src 'self'"] : []),
     ]);
 for (const path of [
   'about/style.css',
@@ -526,7 +556,7 @@ await open('', async (doc, win) => {
   assert.equal(doc.querySelector('#phixiv-covers, .side-panel-preferences, .domain-backfill'), null);
   assert.doesNotMatch(doc.querySelector('#settings-panel').textContent, /保存元サイトを自動で記録/);
   doc.querySelector('#settings-tab-advanced').click();
-  assert.ok(doc.querySelector('#phixiv-covers'));
+  assert.equal(!!doc.querySelector('#phixiv-covers'), phixivAvailable);
   assert.match(doc.querySelector('#settings-panel').textContent, /保存元サイトを自動で記録/);
   assert.equal(doc.querySelector('#truefav-language, .side-panel-preferences'), null);
   doc.querySelector('#settings-tab-storage').click();

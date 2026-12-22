@@ -11,6 +11,7 @@ const mime = {
   '.webmanifest': 'application/manifest+json',
   '.png': 'image/png',
   '.mp4': 'video/mp4',
+  '.vtt': 'text/vtt; charset=utf-8',
   '.txt': 'text/plain; charset=utf-8',
   '.xml': 'application/xml; charset=utf-8',
   '.md': 'text/plain; charset=utf-8',
@@ -25,6 +26,7 @@ await readFile(new URL('index.html', root));
 // 単独で配布されるスクリプトなので、ビルド用モジュールには依存しない。
 const pages = new Set([
   'languages.css',
+  'collections.css',
   'about/style.css',
   'about/preview.png',
   'guide/style.css',
@@ -32,6 +34,17 @@ const pages = new Set([
   'guide/sync.png',
 ]);
 for (const dir of ['', 'en/', 'ko/', 'zh-CN/', 'zh-TW/']) {
+  pages.add('migrate/' + dir + 'index.html');
+  pages.add('videos/' + dir + 'index.html');
+  for (const n of [1, 2, 3, 4]) {
+    const lang = dir ? dir.slice(0, -1) : 'ja';
+    const prefix = 'videos/' + n + '-' + lang;
+    pages.add(prefix + '.vtt');
+    if (lang === 'ja' || lang === 'en') {
+      pages.add(prefix + '.mp4');
+      pages.add(prefix + '.png');
+    }
+  }
   pages.add('about/' + dir + 'index.html');
   pages.add('about/' + dir + 'gallery.png');
   pages.add('about/' + dir + 'preview.png');

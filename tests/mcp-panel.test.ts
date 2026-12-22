@@ -25,6 +25,7 @@ test('ファイル共有は初期状態でオフ。確認用の件数と注意�
   }
 
   const { mcpUpdates } = await import('../src/integrations/automation/mcp');
+  const { phixivPlugin } = await import('../src/integrations/artwork');
   const { library } = await import('../src/ui/library-state');
   const language = currentLanguage();
   const previous = library.posts;
@@ -68,17 +69,30 @@ test('ファイル共有は初期状態でオフ。確認用の件数と注意�
     });
     const files = controls.querySelector<HTMLInputElement>('[aria-describedby="mcp-files-hint"]')!;
     const hint = controls.querySelector<HTMLElement>('#mcp-files-hint')!;
-    const phixiv = controls.querySelector<HTMLInputElement>('#mcp-phixiv')!;
-    assert.equal(phixiv.getAttribute('aria-describedby'), 'mcp-phixiv-hint');
-    assert.match(controls.querySelector('#mcp-phixiv-hint')!.textContent!, /phixivに作品ID/);
+    const phixiv = controls.querySelector<HTMLInputElement>('#mcp-phixiv');
+    const linkHint = controls.querySelector('#mcp-phixiv-hint');
+    if (phixivPlugin) {
+      assert.ok(phixiv);
+      assert.equal(phixiv.getAttribute('aria-describedby'), 'mcp-phixiv-hint');
+      assert.match(linkHint!.textContent!, /phixivに作品ID/);
+    } else {
+      assert.equal(phixiv, null);
+      assert.equal(linkHint, null);
+    }
     return { files, hint, phixiv };
   }
 
   const { files, hint, phixiv } = panel();
-  // 新規設定では閲覧用リンクだけが選択済み。ファイルの共有とは別に外せる。
-  assert.equal(phixiv.checked, true);
-  phixiv.click();
-  assert.equal(phixiv.checked, false);
+  // 新規設定では閲覧用リンクも未選択。ファイルの共有とは別に選べる。
+  if (phixiv) {
+    assert.equal(phixiv.checked, false);
+    assert.equal(phixiv.autocomplete, 'off');
+    phixiv.click();
+    assert.equal(phixiv.checked, true);
+    assert.equal(files.checked, false);
+    phixiv.click();
+    assert.equal(phixiv.checked, false);
+  }
   assert.equal(files.checked, false);
   assert.equal(hint.hidden, true);
   assert.match(message, /対象は1件/);
@@ -101,11 +115,15 @@ test('ファイル共有は初期状態でオフ。確認用の件数と注意�
   };
   const legacy = panel(old);
   assert.equal(legacy.files.checked, false);
-  assert.equal(legacy.phixiv.checked, false);
-  assert.equal(legacy.phixiv.disabled, true);
+  if (legacy.phixiv) {
+    assert.equal(legacy.phixiv.checked, false);
+    assert.equal(legacy.phixiv.disabled, true);
+  }
   const active = panel({ ...old, files: true, phixiv: true });
-  assert.equal(active.phixiv.checked, true);
-  assert.equal(active.phixiv.disabled, true);
+  if (active.phixiv) {
+    assert.equal(active.phixiv.checked, true);
+    assert.equal(active.phixiv.disabled, true);
+  }
   assert.equal(active.files.checked, true);
   assert.equal(active.files.disabled, true);
   assert.equal(active.hint.hidden, false);

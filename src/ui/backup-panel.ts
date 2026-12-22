@@ -1,3 +1,4 @@
+import { inspectionResult } from './backup-inspection';
 import type { BackupJob } from '../integrations/automation/contract';
 import { currentLanguage, uiText } from '../lib/i18n';
 import {
@@ -130,6 +131,12 @@ export function recoveryControls(panel: HTMLElement, { refresh }: LibraryView, j
 
       row.append(
         title,
+        button(uiText('復元せずに検査', 'Check without restoring'), 'button secondary small', () =>
+          run(async () => {
+            await recoveryFile(point);
+            toast(inspectionResult(point));
+          }),
+        ),
         button(
           'JSONL',
           'button secondary small',

@@ -39,6 +39,8 @@ function mockSites() {
   const keep = () => sessionStorage.setItem(stateKey, JSON.stringify(state));
   window.mockSites = state;
   window.allowSites = false;
+  window.testShortcut = 'Ctrl+Shift+H';
+  api.commands.getAll = async () => [{ name: 'quick-search', shortcut: window.testShortcut }];
   api.permissions.request = async (request) => {
     state.requests.push(request);
     if (window.allowSites) state.granted.push(...request.origins);
@@ -126,11 +128,13 @@ try {
   await browserPage.goto(fixture + '/index.html');
   await browserPage.locator('.empty-state').waitFor();
   assert.equal(await browserPage.locator('#social-start').count(), 0);
+  assert.equal(await browserPage.locator('.empty-chrome-tips').count(), 0);
   await browserPage.close();
 
   const page = await context.newPage();
   await page.addInitScript(mockSites);
   const panel = page.locator('#social-start');
+  const tips = page.locator('.empty-chrome-tips');
   const pick = (network) => panel.locator('input[type=checkbox][value="' + network + '"]');
   const apply = panel.locator('#social-start-apply');
   const mode = (key) => panel.locator('input[name=first-use][value="' + key + '"]');
@@ -152,9 +156,12 @@ try {
   await page.goto(index + '?demo=1');
   await page.locator('.post-card').first().waitFor();
   assert.equal(await panel.count(), 0);
+  assert.equal(await tips.count(), 0);
   assert.deepEqual(await readState(page), initial);
   await page.goto(index);
   await panel.waitFor();
+  assert.match(await panel.locator('#first-toolbar-hint').innerText(), /TrueFavを固定/);
+  assert.equal(await tips.isVisible(), false, '初回の選択中には同じ設定へ別の場所から誘導しない');
   const values = async (selector) =>
     panel.locator(selector).evaluateAll((items) => items.map((input) => input.value).sort());
   assert.deepEqual(
@@ -180,6 +187,26 @@ try {
   await panel.locator('#social-start-later').click();
   await panel.waitFor({ state: 'detached' });
   const skipped = { ...initial, pending: false };
+  await tips.waitFor();
+  const shortcut = tips.locator('kbd');
+  assert.equal(await shortcut.innerText(), 'Ctrl+Shift+H');
+  await tips.getByRole('button', { name: 'クイック検索の設定' }).click();
+  await page.locator('#settings-tab-advanced[aria-selected=true]').waitFor();
+  await page.locator('.quick-search-settings[open] > summary:focus').waitFor();
+  for (const option of ['web', 'tabs']) {
+    const input = page.locator('#quick-search-' + option + ':enabled');
+    await input.waitFor();
+    assert.equal(await input.isChecked(), false);
+  }
+  await page.evaluate(() => {
+    window.testShortcut = '';
+  });
+  await page.keyboard.press('Escape');
+  await shortcut.filter({ hasText: 'ショートカット未設定' }).waitFor();
+  await tips.getByRole('button', { name: 'サイドバーの設定' }).click();
+  await page.locator('.side-panel-preferences[open] > summary:focus').waitFor();
+  await page.keyboard.press('Escape');
+  await page.locator('#settings-panel').waitFor({ state: 'hidden' });
   assert.deepEqual(await readState(page), skipped);
   assert.deepEqual(await panelChoice(), defaultPanelChoice, 'あとではアイコンやパネルの設定も変えない');
   await page.reload();
@@ -193,6 +220,7 @@ try {
   await panel.waitFor();
   await apply.click();
   await panel.waitFor({ state: 'detached' });
+  await tips.waitFor();
   assert.deepEqual(await readState(page), skipped, 'Xのみでは追加権限を求めない');
   assert.deepEqual(await panelChoice(), ['social', true], 'SNS中心でもアイコンはサイドバーが既定');
   await reoffer();
@@ -238,6 +266,7 @@ try {
   assert.deepEqual(await readState(page), initial);
   await apply.click();
   await panel.locator('[role=alert]').filter({ hasText: '許可されません' }).waitFor();
+  assert.equal(await tips.isVisible(), false);
   assert.ok(await apply.isEnabled());
   assert.deepEqual(await values('input:checked'), ['all', 'bluesky', 'sidebar', 'youtube']);
   assert.deepEqual(await panelChoice(), ['bookmarks', false], '権限拒否後は初期表示も変えない');

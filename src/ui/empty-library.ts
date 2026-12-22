@@ -1,4 +1,6 @@
+import { webext } from '../lib/extension';
 import { currentLanguage, uiText } from '../lib/i18n';
+import { hasPagePanel } from '../lib/page-panel';
 import { button, el, guideLink, icon } from './elements';
 import { syncGuidance } from './sync-guidance';
 
@@ -9,7 +11,83 @@ interface EmptyLibraryOptions {
   handoff?: HTMLButtonElement;
   addBookmark(): void;
   openTrash(): void;
-  openSettings(tab: 'social' | 'data' | 'storage'): void;
+  openSettings(tab: 'social' | 'data' | 'storage' | 'advanced'): void;
+}
+
+function chromeTips(api: typeof chrome, openSettings: EmptyLibraryOptions['openSettings']) {
+  const tips = el('div', 'empty-chrome-tips');
+  const shortcut = el('kbd');
+  shortcut.hidden = true;
+  // ほかの拡張と競合すると推奨キーが使えない。実際の割り当てだけを表示する。
+  async function readShortcut() {
+    try {
+      const commands = await api.commands.getAll();
+      const keys = commands.find((item) => item.name === 'quick-search')?.shortcut;
+      shortcut.textContent = keys || uiText('ショートカット未設定', 'No keyboard shortcut assigned');
+      shortcut.hidden = false;
+    } catch {
+      shortcut.hidden = true;
+    }
+  }
+  function row(section: string, symbol: 'search' | 'bookmark', label: string, description: string) {
+    const line = el('div', 'empty-chrome-tip');
+    const link = button(label, 'empty-chrome-link', () => {
+      openSettings('advanced');
+      const target = document.querySelector<HTMLDetailsElement>('#settings-panel .' + section);
+      if (!target) return;
+      target.open = true;
+      target.querySelector('summary')?.focus();
+      // Chromeのショートカット画面から戻り、設定を閉じたときに最新のキーに合わせる。
+      target.closest('dialog')?.addEventListener('close', readShortcut, { once: true });
+    });
+    link.append(icon('chevron'));
+    const title = el('div', 'empty-chrome-title');
+    title.append(link);
+    if (symbol === 'search') title.append(shortcut);
+    const text = el('div');
+    text.append(title, el('p', '', description));
+    line.append(icon(symbol), text);
+    tips.append(line);
+  }
+  row(
+    'quick-search-settings',
+    'search',
+    uiText('クイック検索の設定', 'Quick search settings'),
+    uiText(
+      '保存したリンクを検索して、Tabで候補を選び、Enterで開きます。タブ検索とWeb検索は、それぞれ許可して使えます。',
+      'Search your saved links, press Tab to choose one and Enter to open it. Open tabs and web search each need your permission.',
+    ),
+  );
+  row(
+    'side-panel-preferences',
+    'bookmark',
+    uiText('サイドバーの設定', 'Sidebar settings'),
+    uiText(
+      '「ページ内サイドバー」を選ぶと、WebページでTrueFavアイコンを押して開閉できます。自動表示には全サイトへのアクセス許可が必要です。',
+      'Choose In-page sidebar, then click the TrueFav icon on a web page to open or close it. Automatic display needs access to all sites.',
+    ),
+  );
+  void readShortcut();
+  return tips;
+}
+
+function phoneSetup(web: boolean, openSettings: EmptyLibraryOptions['openSettings']) {
+  const style = 'button secondary empty-phone-setup';
+  if (web)
+    return button(
+      uiText('スマホの共有メニューを設定', 'Set up phone sharing'),
+      style,
+      () => openSettings('social'),
+      'link',
+    );
+
+  // 拡張版の「SNS連携」はスマホの設定ではない。Web版の該当タブを直接開く。
+  const setup = el('a', style, uiText('スマホの設定をWeb版で開く', 'Open phone setup in the web app'));
+  setup.href = 'https://truefav.github.io/index.html#phone-setup';
+  setup.rel = 'noopener noreferrer';
+  setup.target = '_blank';
+  setup.append(icon('external'));
+  return setup;
 }
 
 function privacyNotice() {
@@ -157,33 +235,45 @@ export function emptyLibrary(options: EmptyLibraryOptions) {
       tour,
       el('small', '', uiText('デモでの変更は保存されません。', 'Changes in the demo won’t be saved.')),
     );
-    empty.append(demo, privacyNotice());
-
+    empty.append(demo);
     // 開いた時点ではクラウドに接続しない。引き継ぎ方法は利用者が選ぶ。
-    const { recommendation, benefits } = syncGuidance(web);
+    const { recommendation } = syncGuidance(web);
     const transfer = el('section', 'empty-transfer');
-    const choices = el('div', 'empty-actions');
-    if (options.handoff) {
-      options.handoff.id = 'handoff-open';
-      choices.append(options.handoff);
-    }
-    choices.append(
+    const connect = el('div', 'empty-actions');
+    connect.append(
+      phoneSetup(web, openSettings),
       button(
         uiText('保存先と同期', 'Storage & sync'),
         'button secondary',
         () => openSettings('storage'),
         'cloud',
       ),
-      backup,
     );
     transfer.append(
       el('h3', '', recommendation ?? uiText('すでにTrueFavをお使いですか？', 'Already using TrueFav?')),
     );
-    if (recommendation) transfer.append(el('p', '', benefits));
+    if (recommendation)
+      transfer.append(
+        el(
+          'p',
+          '',
+          uiText(
+            'スマホの共有メニューを設定し、PCとスマホの両方で同じアカウントに接続します。同期済みのカードはPCが故障しても引き継げます。',
+            'Set up sharing on your phone, then connect both devices to the same cloud account. If your computer breaks, you can recover your synced cards on a new one.',
+          ),
+        ),
+      );
+    const choices = el('div', 'empty-actions');
+    if (options.handoff) {
+      options.handoff.id = 'handoff-open';
+      choices.append(options.handoff);
+    }
+    choices.append(backup);
     transfer.append(
+      connect,
       el(
         'p',
-        '',
+        'empty-import-note',
         options.handoff
           ? uiText(
               'このChromeのWeb版を開き、同じ保存先で同期するか、カードを一度だけコピーできます。',
@@ -197,6 +287,8 @@ export function emptyLibrary(options: EmptyLibraryOptions) {
       choices,
     );
     empty.append(transfer);
+    if (!web && hasPagePanel(webext())) empty.append(chromeTips(webext(), openSettings));
+    empty.append(privacyNotice());
   }
   return empty;
 }

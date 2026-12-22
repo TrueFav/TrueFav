@@ -3,11 +3,14 @@ import { editionName, identifyEdition } from '../lib/edition';
 import { webext } from '../lib/extension';
 import { currentLanguage, languageKey, uiText } from '../lib/i18n';
 import { createShortcutStore, libraryShortcutsKey } from '../lib/library-shortcuts';
-import { listLibraryPosts, subscribe } from '../lib/repository';
+import { listLibraryPosts, searchRanking, subscribe } from '../lib/repository';
+import { rankingKey } from '../lib/search-ranking';
 import {
   linkPinsKey,
   linkPins,
   normalizeSidePanelSettings,
+  panelTagLimit,
+  panelTags,
   sidePanelCandidates,
   sidePanelNetwork,
   type SidePanelMode,
@@ -16,6 +19,7 @@ import {
 import type { Favorite } from '../lib/types';
 import { fold } from '../lib/query';
 import { createPanelCapture } from './panel-capture';
+import { createPanelPresets } from './panel-presets';
 import { createSideSearch } from './side-search';
 import { safeUrl } from '../lib/validation';
 import { button, el, icon, iconButton } from './elements';
@@ -29,6 +33,7 @@ const batch = 50;
 let limit = batch;
 let posts: Favorite[] = [];
 let pinned: string[] = [];
+let ranking: string[] | undefined;
 let filters = normalizeSidePanelSettings();
 const shortcuts = createShortcutStore(false);
 let showIcons = false;
@@ -145,7 +150,7 @@ searchRow.append(icon('search'), search);
 const modes = el('div', 'panel-modes');
 const labels = panelModes();
 const modeButtons = (Object.keys(labels) as SidePanelMode[]).map((mode) => {
-  const b = button(labels[mode], '', () => setFilters({ mode, tag: filters.tag }));
+  const b = button(labels[mode], '', () => setFilters({ ...filters, mode, network: undefined }));
   b.dataset.mode = mode;
   return b;
 });
@@ -183,9 +188,22 @@ folderSearch.type = 'text';
 folderSearch.autocomplete = 'off';
 folderSearch.placeholder = uiText('タグを探す', 'Find a tag');
 folderSearch.setAttribute('aria-label', folderSearch.placeholder);
-folders.append(folderTitle, folderSearch, folderList);
+const tagHelp = el(
+  'small',
+  'panel-filter-help',
+  uiText(
+    '複数のタグはすべて一致。検索語は空白で区切り、-語で除外。',
+    'Match all selected tags. Separate keywords with spaces. Use -word to exclude.',
+  ),
+);
+folders.append(folderTitle, tagHelp, folderSearch, folderList);
 let folderTags: string[] = [];
 let folderLimit = 30;
+function toggleTag(tag?: string) {
+  const tags = panelTags(filters);
+  const next = !tag ? [] : tags.includes(tag) ? tags.filter((t) => t !== tag) : [...tags, tag];
+  setFilters({ ...filters, tags: next });
+}
 function showTags() {
   folderSearch.hidden = folderTags.length <= 12 && !folderSearch.value;
   const term = fold(folderSearch.value.trim());
@@ -194,16 +212,18 @@ function showTags() {
     folderSearch.value = '';
     folderLimit = 30;
     folders.open = false;
-    setFilters({ ...filters, tag });
+    toggleTag(tag);
     folderTitle.focus();
   };
+  const selected = panelTags(filters);
   const all = button(uiText('すべてのタグ', 'All tags'), '', () => choose(), 'grid');
   all.setAttribute('aria-pressed', String(!filters.tag));
   folderList.replaceChildren(
     all,
     ...matches.slice(0, folderLimit).map((t) => {
       const b = button(t, '', () => choose(t), 'tag');
-      b.setAttribute('aria-pressed', String(t === filters.tag));
+      b.setAttribute('aria-pressed', String(selected.includes(t)));
+      b.disabled = selected.length >= panelTagLimit && !selected.includes(t);
       b.title = t;
       return b;
     }),
@@ -254,14 +274,73 @@ search.addEventListener('input', () => {
   if (search.value) folders.open = false;
 });
 const top = el('div', 'panel-top');
+const presets = createPanelPresets(
+  () => ({ filters, query: search.value.trim() }),
+  (next, text) => {
+    // 選択しただけで検索語を外部の検索先に渡さない。
+    sideSearch.clear();
+    search.value = text;
+    folders.open = false;
+    folderSearch.value = '';
+    folderLimit = 30;
+    preferences.open = false;
+    setFilters(next);
+  },
+);
+search.addEventListener('input', presets.sync);
+preferences.append(presets.form);
 top.append(header, save, saved, status, searchRow, sideSearch.action, sideSearch.error, modes);
-root.append(top, folders, preferences, quick, recall, heading, list, more);
+const activeFilters = el('div', 'active-panel-filters');
+const chips = el('div', 'panel-filter-chips');
+function clearFilters() {
+  sideSearch.clear();
+  folderSearch.value = '';
+  folderLimit = 30;
+  setFilters({ mode: filters.mode });
+  search.focus();
+}
+const clearLabel = uiText('絞り込みを解除', 'Clear filters');
+activeFilters.append(chips, button(clearLabel, 'panel-clear', clearFilters));
+activeFilters.hidden = true;
+root.append(
+  top,
+  presets.picker,
+  presets.message,
+  activeFilters,
+  folders,
+  preferences,
+  quick,
+  recall,
+  heading,
+  list,
+  more,
+);
+
+function filterChip(label: string, remove: () => void) {
+  const b = button(label, '', () => {
+    const index = Array.from(chips.children).indexOf(b);
+    remove();
+    const next = chips.children[index] ?? chips.lastElementChild;
+    if (next instanceof HTMLButtonElement) next.focus();
+    else search.focus();
+  });
+  b.append(icon('close'));
+  b.title = uiText('「{0}」を解除', 'Remove filter “{0}”', label);
+  b.setAttribute('aria-label', b.title);
+  return b;
+}
 
 function link(item: Favorite) {
   const a = el('a', 'panel-item');
   a.href = safeUrl(item.url);
   a.target = '_blank';
   a.rel = 'noopener noreferrer';
+  const chosen = (event: MouseEvent) => {
+    if (ranking && !event.defaultPrevented && (event.button === 0 || event.button === 1))
+      void api.runtime.sendMessage({ type: 'truefav:quick-search:chosen', url: a.href }).catch(() => {});
+  };
+  a.addEventListener('click', chosen);
+  a.addEventListener('auxclick', chosen);
   const domain = new URL(a.href).hostname.replace(/^www\./, '');
   const network = sidePanelNetwork(item);
   const caption = item.kind === 'post' ? item.text || item.author.name : item.title || item.text;
@@ -316,28 +395,37 @@ function setFilters(next: SidePanelSettings) {
 
 function render(refreshControls = false): string | undefined {
   const query = search.value.trim();
+  presets.sync();
   const result = sidePanelCandidates(posts, filters, {
     query,
     pinned,
     limit,
     links: pins,
+    ranking,
     excludeUrls: sideSearch.tabs.size ? sideSearch.tabs : undefined,
   });
   const { mode, tag, network } = filters;
   if (refreshControls) {
+    const selected = panelTags(filters);
+    chips.replaceChildren(...selected.map((t) => filterChip('#' + t, () => toggleTag(t))));
+    if (network)
+      chips.prepend(filterChip(networkName(network), () => setFilters({ ...filters, network: undefined })));
+    activeFilters.hidden = !chips.childElementCount;
     for (const b of modeButtons) b.setAttribute('aria-pressed', String(b.dataset.mode === mode));
     controls.update(filters, result);
     folders.hidden = !result.tags.length && !tag;
-    folderLabel.textContent = tag ? '#' + tag : uiText('タグから探す', 'Browse by tag');
+    folderLabel.textContent = tag
+      ? uiText('タグを追加', 'Add a tag')
+      : uiText('タグから探す', 'Browse by tag');
     folderTags = [...result.pinned, ...result.tags.filter((t) => !result.pinned.includes(t))];
     if (folders.open) showTags();
-    current.textContent =
-      [network && networkName(network), tag && '#' + tag].filter(Boolean).join(' · ') || filterTitle;
+    else folderList.replaceChildren();
     const oldFocus = quick.contains(document.activeElement) ? document.activeElement?.textContent : undefined;
     quick.replaceChildren(
       ...result.pinned.map((t) => {
-        const b = button('#' + t, '', () => setFilters({ ...filters, tag: t === tag ? undefined : t }));
-        b.setAttribute('aria-pressed', String(t === tag));
+        const b = button('#' + t, '', () => toggleTag(t));
+        b.setAttribute('aria-pressed', String(selected.includes(t)));
+        b.disabled = selected.length >= panelTagLimit && !selected.includes(t);
         return b;
       }),
     );
@@ -358,7 +446,10 @@ function render(refreshControls = false): string | undefined {
     : result.items.some((p) => pins.includes(p.id))
       ? uiText('固定と最近の保存', 'Pinned and recent')
       : uiText('最近の保存', 'Recent saves');
-  const tabs = Array.from(sideSearch.tabs.values(), sideSearch.tabButton);
+  // タグやSNSで絞り込むときは、該当する保存リンクを開いているタブだけに移動できる。
+  const tabs = Array.from(sideSearch.tabs.values())
+    .filter((tab) => (!tag && !network) || result.matchingTabs.has(tab.url))
+    .map(sideSearch.tabButton);
   const total = result.total + tabs.length;
   count.textContent = String(total);
   list.replaceChildren(...tabs, ...result.items.map(link));
@@ -375,12 +466,8 @@ function render(refreshControls = false): string | undefined {
     empty.append(
       icon('search'),
       el('strong', '', uiText('条件に合うリンクがありません', 'No matching links')),
-      button(uiText('絞り込みを解除', 'Clear filters'), '', () => {
-        sideSearch.clear();
-        setFilters({ mode });
-        search.focus();
-      }),
     );
+    if (activeFilters.hidden) empty.append(button(clearLabel, '', clearFilters));
   } else {
     const message = {
       bookmarks: uiText('まだブックマークがありません', 'No bookmarks yet'),
@@ -397,10 +484,20 @@ function render(refreshControls = false): string | undefined {
 }
 
 let generation = 0;
+let rankingRevision = 0;
+async function refreshRanking() {
+  const n = ++rankingRevision;
+  const next = await searchRanking().catch(() => undefined);
+  if (n !== rankingRevision) return;
+  const reset = ranking && !next;
+  ranking = next;
+  // 別タブでリンクを選んでも、選択中の並びは次の入力まで変えない。
+  if (reset && search.value.trim()) render();
+}
 async function load() {
   const current = ++generation;
   try {
-    const [records, local] = await Promise.all([listLibraryPosts(), shortcuts.load()]);
+    const [records, local] = await Promise.all([listLibraryPosts(), shortcuts.load(), refreshRanking()]);
     if (current !== generation) return;
     posts = records;
     pinned = local.pinned;
@@ -468,6 +565,8 @@ async function start() {
   });
   const channel = new BroadcastChannel(libraryShortcutsKey);
   channel.onmessage = load;
+  const rankChanges = new BroadcastChannel(rankingKey);
+  rankChanges.onmessage = refreshRanking;
   subscribe(load);
   await load();
 }

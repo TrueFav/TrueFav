@@ -1,3 +1,4 @@
+import { writeLibraryPages } from './library-pages.mjs';
 // Web 版の公開先には画面に必要なものだけを出す。拡張専用のファイルや設定は含めない。
 
 import { mkdir, readFile, readdir, writeFile, rm } from 'node:fs/promises';
@@ -21,7 +22,14 @@ if (
   (site !== officialSite || !/^https:\/\/www\.icloud\.com\/shortcuts\/[a-f0-9]{32}$/i.test(shortcut))
 )
   throw Error('公式サイト用のiCloudショートカット共有URLを指定してください。');
-// 折り畳みの外に追加ボタンを置き、手動の手順も残す。タップするまでAppleには接続しない。
+// 公開リンクだけを格納した QR (v5-M、余白込み45px)。配布先を変更するときは
+// 画像とURLを一緒に差し替える。未登録のURLでは古いQRを使わず、通常のリンクだけを出す。
+const shortcutQr =
+  shortcut === 'https://www.icloud.com/shortcuts/8e23a52e63e74bf585ceed2211f6a2be'
+    ? ' data-qr="iVBORw0KGgoAAAANSUhEUgAAAC0AAAAtAQAAAAASYd83AAABK0lEQVR42mP8z8DAwPCTiYGBgYGBAZVi+ah+93OkBRP7wSIueQbGLwm2H8+rMzFwm09vYGBi+LPQiYGBiblGbA8fA+MHVQeG1xYM///d0a3/wfj1xhExt26m33NZ+O8yMLHdt7XpZWD8m8YUfzqT5af8LMmHDQz/tDmOcVUw/ldYf4DrAcPfr0bHmn4w/LjUJXK/gokxxNTjNwPjt+Anst/NGb4uvlc2+QcT4/fjedsZGL+7vHwlGMnEJPAnYRcD0x8N3pMnGVjYhYLN1a8x/dlqqs3IwPj5xkqjtaoM/5Yffc/1g+nTm5/ffzQw/v8hHMvPxPRRfonSAwbG789NDY0ZGb5EnRJhr2D8kvmITa+VieF7FoNBA+P35/s2vjrI9NPo4iyJBkY8wQMAvzJxhuhdD4UAAAAASUVORK5CYII="'
+    : '';
+// 公式の配布リンクがあるときは、手動作成の手順を追加と使い方の案内に置き換える。
+// リンクを選ぶまではAppleに接続しない。
 function installShortcut(html, lang) {
   if (!shortcut) return html;
   const labels = {
@@ -32,7 +40,30 @@ function installShortcut(html, lang) {
     'zh-TW': '在 iPhone 或 iPad 加入「儲存到 TrueFav」',
   };
   const link = `<a class="demo install-shortcut" href="${shortcut}" rel="noopener noreferrer" target="_blank">${labels[lang]} ↗</a>`;
-  return html.replace('<details id="iphone"', link + '\n            <details id="iphone"');
+  const instructions = {
+    ja: 'iPhone・iPadで上のリンクを開き、ショートカットを追加します。次からは保存したいページや投稿の共有メニューで「TrueFavに保存」を選び、リンクを確認して保存します。',
+    en: 'Open the link on your iPhone or iPad and add the shortcut. To save a page or post, choose “TrueFavに保存” (Save to TrueFav) from the share sheet, check the link and save.',
+    ko: 'iPhone 또는 iPad에서 위 링크를 열고 단축어를 추가하세요. 페이지나 게시물의 공유 메뉴에서 ‘TrueFavに保存’(TrueFav에 저장)을 선택하고 링크를 확인한 후 저장하세요.',
+    'zh-CN':
+      '在 iPhone 或 iPad 上打开上方链接，添加快捷指令。之后在网页或帖子的共享菜单中选择“TrueFavに保存”（保存到 TrueFav），确认链接后保存。',
+    'zh-TW':
+      '在 iPhone 或 iPad 上開啟上方連結並加入捷徑。接著在網頁或貼文的分享選單中選擇「TrueFavに保存」（儲存到 TrueFav），確認連結後儲存。',
+  };
+  const scan = {
+    ja: 'PCでご覧の場合は「スマホから保存」を開き、iPhone・iPadのカメラで追加用のQRコードを読み取れます。',
+    en: 'On a computer, open Save from phone and scan the QR code with your iPhone or iPad camera.',
+    ko: '컴퓨터에서 ‘스마트폰에서 저장’을 열고 iPhone 또는 iPad 카메라로 QR 코드를 스캔하세요.',
+    'zh-CN': '如果你正在使用电脑，请打开“从手机保存”，用 iPhone 或 iPad 的相机扫描二维码。',
+    'zh-TW': '如果你正在使用電腦，請開啟「從手機儲存」，用 iPhone 或 iPad 的相機掃描 QR Code。',
+  };
+  const setup =
+    lang === 'ja' ? '<p><a href="../index.html#phone-setup">「スマホから保存」で共有を試す</a></p>' : '';
+  return html.replace(/<details id="iphone"[^>]*>([\s\S]*?)<\/details>/, (_, content) => {
+    // 保存場所がブラウザとホーム画面で分かれる注意書きは残す。
+    const storage = content.match(/<p>[^<]+<\/p>\s*$/)?.[0];
+    if (!storage) throw Error('iPhoneの保存先の注意書きが見つかりません。');
+    return `<div id="iphone">${link}<p>${instructions[lang]}</p>${shortcutQr ? '<p>' + scan[lang] + '</p>' : ''}${setup}${storage}</div>`;
+  });
 }
 const webClient = (process.env.TRUEFAV_WEB_GOOGLE_CLIENT_ID || '').trim();
 if (webClient && !/^[a-zA-Z0-9_-]+\.apps\.googleusercontent\.com$/.test(webClient))
@@ -53,7 +84,7 @@ const app = (await readFile('dist/index.html', 'utf8'))
         '<meta name="referrer" content="no-referrer">',
         "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'self'; script-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; img-src 'self' https: data: blob:; frame-src https://www.instagram.com; connect-src 'self' https:; style-src 'self' 'unsafe-inline'; media-src 'self' blob: https:\">",
         '<meta name="truefav-google-client" content="' + webClient + '">',
-        ...(shortcut ? ['<meta name="truefav-ios-shortcut" content="' + shortcut + '">'] : []),
+        ...(shortcut ? [`<meta name="truefav-ios-shortcut" content="${shortcut}"${shortcutQr}>`] : []),
         '<link rel="manifest" href="./manifest.webmanifest">',
         '<link rel="apple-touch-icon" href="./icons/180.png">',
         '<link rel="icon" href="./icons/192.png">',
@@ -118,6 +149,7 @@ for (const [dir, images] of Object.entries({
       await writeFile(new URL(path + file, out), await readFile('web/' + path + file));
   }
 }
+await writeLibraryPages(out, site);
 for (const [name, data] of shell) await writeFile(new URL(name, out), data);
 // 旧版のサービスワーカーは / と /index.html をキャッシュから返す。
 // 引き継ぎ専用の入口は別のパスで配信し、今後も shell には含めない。

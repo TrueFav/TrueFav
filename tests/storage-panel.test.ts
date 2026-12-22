@@ -3,6 +3,7 @@ import { test, type TestContext } from 'node:test';
 import { Window } from 'happy-dom';
 import config from '../truefav.config.json';
 import { currentLanguage, setLanguage } from '../src/lib/i18n';
+import type { SyncProgress } from '../src/lib/sync';
 
 async function storageDialog(t: TestContext, window: Window, chrome?: unknown) {
   for (const [name, value] of Object.entries({
@@ -27,10 +28,13 @@ async function storageDialog(t: TestContext, window: Window, chrome?: unknown) {
   const oldState = library.sync;
   const previousSync = panelUpdates.sync;
   const previousStop = panelUpdates.stopPendingChanges;
+  const previousAdvice = panelUpdates.stopSyncAdvice;
   const language = currentLanguage();
   t.after(() => {
     panelUpdates.stopPendingChanges?.();
     panelUpdates.stopPendingChanges = previousStop;
+    panelUpdates.stopSyncAdvice?.();
+    panelUpdates.stopSyncAdvice = previousAdvice;
     library.sync = oldState;
     panelUpdates.sync = previousSync;
     setLanguage(language);
@@ -214,6 +218,34 @@ test('Driveの認証期限の目安は最終同期と別の行に表示し、担
   assert.equal(summary.querySelector('strong')?.textContent, '接続時の全件照合中…');
   assert.equal(lines()[0], '初回の同期はまだ完了していません。');
 
+  const step = (progress: SyncProgress) => {
+    library.sync = { ...library.sync, progress };
+    panelUpdates.syncProgress!();
+    return summary.querySelector('.sync-progress')?.textContent;
+  };
+  assert.equal(
+    step({ phase: 'preparing', done: 60, total: 100 }),
+    '端末のカードを確認中… 確認済み 60 / 100件',
+  );
+  assert.equal(step({ phase: 'checking', done: 0, total: 0 }), 'カードを照合中…');
+  assert.equal(step({ phase: 'receiving', received: 7 }), 'カードを受信中… 受信済み 7件');
+  assert.equal(step({ phase: 'sending', total: 3 }), 'カードを送信中… 送信対象 3件');
+  assert.equal(step({ phase: 'verifying', done: 2, total: 12 }), '保存先を確認中… 確認済み 2 / 12件');
+  assert.equal(
+    step({ phase: 'articles', done: 6, total: 15, sending: 1, receiving: 2 }),
+    '記事本文を送受信中… 確認済み 6 / 15件',
+  );
+  assert.equal(summary.querySelector('strong')?.textContent, '接続時の全件照合中…');
+  for (const [language, text] of [
+    ['en', 'Checking cards… Checked: 1 of 7'],
+    ['ko', '카드 대조 중… 확인한 항목 1 / 7건'],
+    ['zh-CN', '正在核对卡片… 已核对 1 / 7 项'],
+    ['zh-TW', '正在核對卡片… 已核對 1 / 7 項'],
+  ]) {
+    setLanguage(language);
+    assert.equal(step({ phase: 'checking', done: 1, total: 7 }), text);
+  }
+
   setLanguage('en');
   library.sync = {
     ...current,
@@ -225,6 +257,7 @@ test('Driveの認証期限の目安は最終同期と別の行に表示し、担
   panelUpdates.sync!();
   assert.equal(lines().at(-1), 'Estimated authorization expiry: ' + expiry.toLocaleString('en'));
   assert.match(summary.textContent!, /rejected access before the expected expiry/);
+  assert.equal(summary.querySelector('.sync-progress'), null);
 
   library.sync = { status: 'standby', otherTab: 'connected' };
   panelUpdates.sync!();
@@ -235,4 +268,55 @@ test('Driveの認証期限の目安は最終同期と別の行に表示し、担
   panelUpdates.sync!();
   assert.equal(lines().length, 1);
   assert.doesNotMatch(summary.textContent!, /Invalid Date|expiry/);
+});
+
+test('同期の遅れと失敗で次の操作を切り替え、再開時には案内を消す', async (t) => {
+  const browser = new Window();
+  const { show, library, panelUpdates } = await storageDialog(t, browser);
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  const network = { onLine: true };
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: network });
+  t.after(() => {
+    if (original) Object.defineProperty(globalThis, 'navigator', original);
+    else Reflect.deleteProperty(globalThis, 'navigator');
+  });
+  const { syncingLabel } = await import('../src/ui/sync-status');
+  for (const language of ['ja', 'en', 'ko', 'zh-CN', 'zh-TW'] as const) {
+    setLanguage(language);
+    library.sync = {
+      status: 'syncing',
+      provider: 'googledrive',
+      fullCheck: 'startup',
+      progress: { phase: 'checking', done: 2, total: 4 },
+    };
+    const dialog = show('googledrive');
+    const advice = dialog.querySelector<HTMLElement>('.sync-advice')!;
+    const first = syncingLabel(library.sync);
+    assert.ok(advice.hidden);
+    library.sync.delayed = true;
+    panelUpdates.syncProgress!();
+    assert.notEqual(syncingLabel(library.sync), first);
+    assert.ok(!advice.hidden);
+    assert.match(advice.textContent!, /15/);
+    network.onLine = false;
+    browser.dispatchEvent(new browser.Event('offline'));
+    assert.match(advice.textContent!, /オフライン|offline|오프라인|离线|離線/);
+    network.onLine = true;
+    browser.dispatchEvent(new browser.Event('online'));
+    assert.match(advice.textContent!, /15/);
+    assert.ok(dialog.querySelector<HTMLButtonElement>('.storage-actions button')!.disabled);
+    library.sync.delayed = false;
+    panelUpdates.syncProgress!();
+    assert.ok(advice.hidden);
+    library.sync = { status: 'error', provider: 'googledrive', message: 'Test' };
+    panelUpdates.sync!();
+    assert.ok(!advice.hidden);
+    assert.match(advice.textContent!, /バックアップ|backup|백업|备份|備份/);
+    library.sync.needsReconnect = true;
+    panelUpdates.sync!();
+    assert.ok(advice.hidden);
+    library.sync = { status: 'connected', provider: 'googledrive' };
+    panelUpdates.sync!();
+    assert.equal(dialog.querySelector('.sync-advice'), null);
+  }
 });

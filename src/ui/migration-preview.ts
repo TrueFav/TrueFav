@@ -1,4 +1,5 @@
 import { currentLanguage, uiText } from '../lib/i18n';
+import { migrationSource } from '../integrations/migrations';
 import type { MigrationChoice, MigrationSummary } from '../lib/migration';
 import { importSharingNotice } from './backup-flow';
 import { button, el } from './elements';
@@ -7,39 +8,29 @@ import { migrationFilter } from './migration-filter';
 const count = (value: number) => value.toLocaleString(currentLanguage());
 
 function sourceLabels(kind: MigrationSummary['kind']) {
-  switch (kind) {
-    case 'markdown':
-      return { heading: uiText('Markdownを取り込む', 'Import Markdown') };
-    case 'enex':
+  const source = migrationSource(kind);
+  const heading =
+    kind === 'notion' ? uiText('Notionのリンクを取り込む', 'Import links from Notion') : source.label();
+  switch (source.groupBy) {
+    case 'files':
+      return { heading };
+    case 'notes':
+      return { heading, tags: uiText('タグをマイタグに取り込む', 'Import note tags as my tags') };
+    case 'articles':
+      return { heading, tags: uiText('記事のタグをマイタグに取り込む', 'Import article tags as my tags') };
+    case 'links':
+      return { heading, tags: uiText('タグをマイタグに取り込む', 'Import link tags as my tags') };
+    case 'collections':
       return {
-        heading: uiText('Evernoteからメモを取り込む', 'Import notes from Evernote'),
-        tags: uiText('タグをマイタグに取り込む', 'Import note tags as my tags'),
-      };
-    case 'pocket':
-      return {
-        heading: uiText('Pocketから記事を取り込む', 'Import articles from Pocket'),
-        tags: uiText('記事のタグをマイタグに取り込む', 'Import article tags as my tags'),
-      };
-    case 'notion':
-    case 'hatena':
-      return {
-        heading:
-          kind === 'notion'
-            ? uiText('Notionのリンクを取り込む', 'Import links from Notion')
-            : uiText('はてなブックマークから取り込む', 'Import from Hatena Bookmark'),
-        tags: uiText('タグをマイタグに取り込む', 'Import link tags as my tags'),
-      };
-    case 'raindrop':
-      return {
-        heading: uiText('Raindrop.ioからブックマークを取り込む', 'Import bookmarks from Raindrop.io'),
+        heading,
         tags: uiText(
           'コレクション名とタグをマイタグに取り込む',
           'Import collection names and tags as my tags',
         ),
       };
-    case 'bookmarks':
+    case 'folders':
       return {
-        heading: uiText('ブラウザからブックマークを取り込む', 'Import browser bookmarks'),
+        heading,
         tags: uiText('フォルダー名とタグをマイタグに取り込む', 'Import folder names and tags as my tags'),
       };
   }
@@ -75,7 +66,14 @@ export function previewMigration(info: MigrationSummary) {
   }
   body.append(summary);
   const explain = (message: string) => body.append(el('p', '', message));
-  if (info.kind === 'markdown') {
+  if (info.kind === 'keep') {
+    explain(
+      uiText(
+        '本文とチェックリストを文字で保存します。ラベルはタグになります。ゴミ箱、添付ファイル、リマインダーは取り込みません。',
+        'Text and checklists are saved as plain text. Labels become tags. Trash, attachments and reminders are excluded.',
+      ),
+    );
+  } else if (info.kind === 'markdown') {
     explain(
       uiText(
         'ファイル名をタイトルにし、本文をメモとして保存します。設定や内部リンクも文字として残ります。画像や添付ファイルは取り込みません。',
@@ -98,7 +96,7 @@ export function previewMigration(info: MigrationSummary) {
           count(info.encrypted),
         ),
       );
-  } else {
+  } else if (!['notes', 'files'].includes(migrationSource(info.kind).groupBy)) {
     if (info.kind === 'hatena')
       explain(
         uiText(
@@ -189,7 +187,7 @@ export function previewMigration(info: MigrationSummary) {
         'p',
         'migration-privacy',
         importSharingNotice() +
-          (info.kind === 'markdown'
+          (labels.tags === undefined
             ? ''
             : ' ' +
               uiText(

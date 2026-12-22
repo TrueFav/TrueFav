@@ -4,7 +4,7 @@
 import { userErrorMessage } from '../lib/user-error';
 import { editionLabel } from './edition';
 import { spaceNotice } from './storage-health';
-import { createPhixivNotice, phixivCoversEnabled, phixivPreference } from './phixiv-covers';
+import { artworkCovers } from '../integrations/artwork';
 import { articles } from '../integrations/articles';
 import { automations } from '../integrations/automation';
 import { createJobs } from '../integrations/automation/jobs';
@@ -38,6 +38,7 @@ import { officialSite } from '../lib/launcher-protocol';
 import { sharedDraft } from '../lib/web-share';
 
 import { editBookmark } from './bookmark-editor';
+import { mobileActions } from './mobile-actions';
 import { editNote } from './note-editor';
 import { releaseCardImages } from './card-media';
 import { releaseCardText } from './card-text';
@@ -79,6 +80,7 @@ import { watchWebUpdates } from './web-update';
 import './style.css';
 import './styles/settings.css';
 import './styles/migration.css';
+import { openMigrationLink } from './migration-picker';
 import './styles/author-filter.css';
 
 document.documentElement.lang = currentLanguage();
@@ -116,15 +118,7 @@ const tagsNav = el('nav', 'tags-nav');
 tagsNav.setAttribute('aria-label', uiText('マイタグ', 'My tags'));
 
 const grid = el('div', 'post-grid');
-const phixivNotice = createPhixivNotice(grid, renderGrid);
-if (!isDemo)
-  window.addEventListener('storage', (event) => {
-    if ((event.key === phixivPreference || event.key === null) && grid.isConnected) {
-      renderGrid();
-      const input = document.querySelector<HTMLInputElement>('#phixiv-covers');
-      if (input) input.checked = phixivCoversEnabled() === true;
-    }
-  });
+if (!isDemo) artworkCovers?.watch(grid, renderGrid);
 const emptyArea = el('div', 'empty-area');
 const loadMoreArea = el('div', 'load-more-area');
 const resultLabel = el('p', 'result-label');
@@ -629,7 +623,6 @@ function buildLayout() {
     buildSearchArea(),
     filterRow,
     buildToolbar(),
-    phixivNotice.notice,
     grid,
     emptyArea,
     loadMoreArea,
@@ -637,6 +630,7 @@ function buildLayout() {
   content.append(buildFooter());
 
   main.append(topbar, content, batchBar);
+  if (web) main.append(mobileActions(searchInput, grid, () => openBookmark(), openTags));
   app.append(sidebar, main, toastNode);
 
   // 文字を入力しているときは、検索のショートカットより「/」の入力を優先する。
@@ -1041,7 +1035,6 @@ function renderGrid() {
       releaseCardImages(grid);
       releaseCardText(grid, true);
       grid.replaceChildren();
-      phixivNotice.update();
       emptyArea.replaceChildren();
       fileResultsSource = undefined;
     }
@@ -1084,7 +1077,6 @@ function renderGrid() {
   grid.replaceChildren();
   emptyArea.replaceChildren();
   visible.slice(0, pageLimit).forEach((post) => grid.append(postCard(post)));
-  phixivNotice.update();
   if (focusedMemo?.isConnected) focusedMemo.focus({ preventScroll: true });
 
   renderPagination(visible);
@@ -1107,7 +1099,6 @@ function renderPagination(visible: Favorite[]) {
           const next = visible.slice(pageLimit, pageLimit + 60);
           pageLimit += 60;
           for (const post of next) grid.append(postCard(post));
-          phixivNotice.update();
           renderPagination(visible);
         },
         'plus',
@@ -1434,18 +1425,34 @@ async function init() {
   if (web) {
     readShare();
     window.addEventListener('hashchange', readShare);
+    const openMigration = () => {
+      if (!isDemo && !currentDialog?.open) openMigrationLink(() => openSettings('data'));
+    };
+    window.addEventListener('hashchange', openMigration);
     if (login) openSettings('storage');
     else if (location.hash === '#phone-setup' && !currentDialog?.open) {
       // 使い方ガイドから設定画面に直接案内する。再読込時には一覧に戻す。
       history.replaceState(null, '', location.pathname + location.search);
       openSettings('social');
-    }
+    } else openMigration();
   }
 
   // 同期が始められなくても、先に読み込んだ端末内のカードは使える。
   try {
     startSync((next) => {
+      const progressOnly = library.sync.status === 'syncing' && next.status === 'syncing' && next.progress;
       library.sync = next;
+      // 件数の更新では、設定全体の再描画や保護状態の再集計を繰り返さない。
+      if (progressOnly && !isDemo) {
+        const label = syncingLabel(next);
+        for (const node of [
+          syncPill.querySelector('span'),
+          statusPanel.querySelector('.status-heading strong'),
+        ])
+          if (node && node.textContent !== label) node.textContent = label;
+        panelUpdates.syncProgress?.();
+        return;
+      }
       renderStatus();
     }, login);
   } catch (error) {

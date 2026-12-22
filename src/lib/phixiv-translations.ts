@@ -1,4 +1,21 @@
 export const phixivTranslations: Readonly<Record<string, readonly [string, string, string]>> = {
+  'The web app needs an image path in addition to the artwork URL. If the path is missing, use “Open on phixiv” on the card.':
+    [
+      '웹 버전에서는 작품 URL 외에 이미지 경로도 필요합니다. 경로가 없으면 카드의 ‘phixiv에서 열기’를 이용하세요.',
+      '网页版还需要作品网址以外的图片路径。若缺少路径，请在卡片上选择“在 phixiv 上打开”。',
+      '網頁版除了作品網址，還需要圖片路徑。若缺少路徑，請在卡片上選擇「在 phixiv 上開啟」。',
+    ],
+  'The first image path is missing. The preview may be cropped.': [
+    '첫 번째 이미지의 경로가 없어 미리보기가 잘릴 수 있습니다.',
+    '缺少第一张图片的路径，预览图可能会被裁剪。',
+    '缺少第一張圖片的路徑，預覽圖可能會遭裁切。',
+  ],
+  'Couldn’t load the first image from phixiv. The preview may be cropped.': [
+    'phixiv에서 첫 번째 이미지를 불러오지 못했습니다. 미리보기가 잘릴 수 있습니다.',
+    '无法从 phixiv 加载第一张图片。预览图可能会被裁剪。',
+    '無法從 phixiv 載入第一張圖片。預覽圖可能會遭裁切。',
+  ],
+  'Open on phixiv': ['phixiv에서 열기', '在 phixiv 上打开', '在 phixiv 上開啟'],
   'Access to phixiv was not granted.': [
     'phixiv 접근이 허용되지 않았습니다.',
     '未获准访问 phixiv。',
@@ -21,13 +38,11 @@ export const phixivTranslations: Readonly<Record<string, readonly [string, strin
       '对于已保存和新保存的作品，如果有图片路径，就会完整显示第一张图。加载时，外部服务 phixiv 会收到作品 ID、图片路径和你的 IP 地址。仅对本浏览器生效，保留手动选择或隐藏的封面。',
       '對於已儲存和新儲存的作品，若有圖片路徑，就會完整顯示第一張圖。載入時，外部服務 phixiv 會收到作品 ID、圖片路徑和你的 IP 位址。僅對此瀏覽器生效，保留手動選取或隱藏的封面。',
     ],
-  'Show uncropped pixiv covers?': [
-    'pixiv 표지를 자르지 않고 표시할까요?',
-    '完整显示 pixiv 封面吗？',
-    '完整顯示 pixiv 封面嗎？',
+  'Optional plugin. Choose separately in AI integration whether to share viewing links.': [
+    '선택 사항인 플러그인입니다. 감상용 링크 공유는 AI 연동에서 따로 선택하세요.',
+    '这是可选插件。是否分享查看链接可在“AI 集成”中单独设置。',
+    '這是選用外掛程式。是否分享瀏覽連結可在「AI 整合」中另行設定。',
   ],
-  'Use phixiv': ['phixiv 사용', '使用 phixiv', '使用 phixiv'],
-  'Keep current previews': ['현재 미리보기 유지', '保留当前预览', '保留目前的預覽'],
   'Give AI links to view pixiv artwork': [
     'AI에 pixiv 작품 감상용 링크 제공',
     '向 AI 提供查看 pixiv 作品的链接',

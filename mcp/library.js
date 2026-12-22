@@ -24,6 +24,7 @@ export const {
   validate,
   ToolError,
   siteName,
+  phixivAvailable,
   parseInbox,
   MAX_INBOX_BYTES,
   MAX_REQUEST_BYTES,

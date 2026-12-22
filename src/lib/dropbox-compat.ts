@@ -16,6 +16,47 @@ interface Metadata {
   rev: string;
 }
 
+interface FolderBackend {
+  _initialFetchDone: boolean;
+  _fetchDeltaPromise: Promise<unknown> | null;
+  _getFolder(path: string): Promise<Result>;
+  _revCache: {
+    get(path: string): string;
+    deactivatePropagation(): void;
+    activatePropagation(): void;
+  };
+}
+
+// rs.js の初回一覧では1件ごとに親フォルダーの全リビジョンをソートする。
+// 最初のカード一覧だけ、同ライブラリの初回差分取得と同じ一括計算を使う。
+function batchFirstListing(backend: FolderBackend) {
+  const cache = backend._revCache;
+  const get = backend._getFolder;
+  if (
+    typeof get !== 'function' ||
+    typeof cache.get !== 'function' ||
+    typeof cache.deactivatePropagation !== 'function' ||
+    typeof cache.activatePropagation !== 'function'
+  )
+    return;
+
+  let first = true;
+  backend._getFolder = async function (path) {
+    if (!first || path !== '/truefav/posts/' || this._initialFetchDone || this._fetchDeltaPromise)
+      return get.call(this, path);
+    first = false;
+    cache.deactivatePropagation();
+    let result: Result;
+    try {
+      result = await get.call(this, path);
+    } finally {
+      // ページの途中で失敗しても、その後の更新が反映される状態に戻す。
+      cache.activatePropagation();
+    }
+    return result.statusCode === 200 ? { ...result, revision: cache.get(path) } : result;
+  };
+}
+
 interface DropboxBackend {
   connected: boolean;
   put(path: string, body: unknown, contentType: string, options?: PutOptions): Promise<Result>;
@@ -36,6 +77,48 @@ interface DropboxBackend {
 }
 
 const installed = new WeakSet<object>();
+
+// 初回の全件照合でカードがすべて一致すると、rs.js の初回差分取得は最初の
+// 編集まで遅れる。次のカード一覧を読む「前」の位置を控え、全ページの照合後に
+// 採用する。読んでいる間の他端末の変更も、削除を含めて差分に残す。
+export async function prepareDropboxCursor(value: object) {
+  if (!installed.has(value)) return;
+  const backend = value as DropboxBackend &
+    FolderBackend & {
+      _fetchDeltaCursor: string | null;
+      token: string;
+    };
+  const token = backend.token;
+  const available = () =>
+    backend.connected &&
+    token &&
+    token === backend.token &&
+    backend._initialFetchDone === false &&
+    backend._fetchDeltaPromise === null &&
+    backend._fetchDeltaCursor === null;
+  if (!available()) return;
+
+  // fetchDelta と同じ範囲。記事本文は常に専用の一覧で別途確認する。
+  const response = await backend._request(
+    'POST',
+    'https://api.dropboxapi.com/2/files/list_folder/get_latest_cursor',
+    {
+      body: { path: '/remotestorage', recursive: true, include_deleted: true },
+      headers: {},
+    },
+  );
+  if (response.status !== 200) return;
+  let cursor: unknown;
+  try {
+    cursor = JSON.parse(response.responseText)?.cursor;
+  } catch {
+    return;
+  }
+  if (typeof cursor !== 'string' || !cursor) return;
+  return () => {
+    if (available()) backend._fetchDeltaCursor = cursor;
+  };
+}
 
 // 日本語のファイル名も HTTP ヘッダーに入るよう、ASCII の範囲外の文字を変換する。
 function headerJSON(value: unknown): string {
@@ -68,6 +151,7 @@ export function installDropboxPutFix(value: unknown): void {
   }
 
   if (installed.has(value)) return;
+  batchFirstListing(value as FolderBackend);
 
   backend.put = async function putConditionally(path, body, contentType, options = {}) {
     if (!this.connected)

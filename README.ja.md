@@ -14,7 +14,7 @@ TrueFavは、SNSの投稿やWeb記事、クラウドのファイルへのリン�
 
 窓際の席で静かに本を読める、あの喫茶店。名前を忘れても、「**窓際**」で探せます。デモでは架空のお店を保存して検索し、AIに好みを聞く例も見られます。サンプル24件は自分の一覧に残りません。回答は用意した例で、AIとの通信はありません。
 
-YouTubeで見る　[日本語版](https://youtu.be/g6xLjA_367w) · [英語版](https://youtu.be/fPPxbu9TdSM)
+[30秒でわかるTrueFav](https://truefav.github.io/videos/) · YouTubeで見る　[日本語版](https://youtu.be/g6xLjA_367w) · [英語版](https://youtu.be/fPPxbu9TdSM)
 
 ![架空の投稿や記事、メモがカードで並ぶTrueFavの日本語デモ](web/about/gallery.png)
 
@@ -23,9 +23,9 @@ YouTubeで見る　[日本語版](https://youtu.be/g6xLjA_367w) · [英語版](h
 - **[Web版](https://truefav.github.io/guide/#save)**　「URLを追加」にリンクを貼り付けます。リンクのないアイデアは「メモを追加」から。[スマホの共有メニュー](https://truefav.github.io/guide/#mobile)や[ファイルのリンクの登録](https://truefav.github.io/guide/#files)も使えます。
 - **[Chrome拡張](https://truefav.github.io/guide/#chrome)**　ページを右クリックして保存できます。[SNS連携](docs/sites.md)で、Xの「いいね」やブックマークを保存のきっかけに選べます。
 - **[Chromeのページ内サイドバー](https://truefav.github.io/guide/#side-panel)**　0.20.1以降では、ツールバーのアイコンから保存したリンクを検索できます。ページの幅はそのままです。左端をドラッグして幅を調整し、「詳細設定」→「サイドバー」で自動で隠すまでの秒数を指定できます。許可するとChrome内のサイトアイコンも表示できます。×を押すと同じChromeプロファイルの全タブで閉じます。自動で隠れるのはそのページだけです。
-- **[クイック検索](https://truefav.github.io/guide/#quick-search)**　Chrome版0.20.2では、サイドバー、中央の検索窓、アドレスバーの <code>tf</code> + Tab から保存したリンクを開けます。開いているタブへの切り替え、[TrueFav New Tab 1.1.0](https://truefav.github.io/guide/#new-tab) での候補表示、Chromeの既定の検索エンジンの利用は個別に選べます。いずれも初期オフです。
+- **[クイック検索](https://truefav.github.io/guide/#quick-search)**　Chrome版0.20.4では、サイドバー、中央の検索窓、アドレスバーの <code>tf</code> + Tab から保存したリンクを開けます。開いているタブへの切り替え、[TrueFav New Tab 1.1.0](https://truefav.github.io/guide/#new-tab) での候補表示、Chromeの既定の検索エンジンの利用は個別に選べます。いずれも初期オフです。
 - **動画のサムネイル**　拡張版でYouTubeやニコニコ動画の視聴ページを保存すると、同じ動画の画像と確認できたときだけ画像URLを記録します。手動の添付画像を優先し、サムネイルは編集で外せます。
-- **[ほかのアプリから移行](https://truefav.github.io/guide/#migration)**　ブラウザのブックマークHTML、EvernoteのENEX、Raindrop.ioやPocketの書き出し済みCSVから必要な項目を選べます。ObsidianやNotionのMarkdownはファイルごとに取り込めます。TrueFavの閲覧用HTMLからも直接復元できます。
+- **[ほかのアプリから移行](https://truefav.github.io/migrate/)**　ブラウザのブックマーク（HTML）、Evernoteのノート（ENEX）、Google Keepのメモとチェックリストを選んで取り込めます。Raindrop.ioやPocketのCSV、ObsidianやNotionのMarkdownも使えます。TrueFavの閲覧用HTMLからは直接復元できます。
 
 **0.20.0の新機能**
 
@@ -66,7 +66,7 @@ TrueFav MCP（Model Context Protocol）を使うと、新しい会話でもAIが
 
 ## ソースから試す
 
-このソースのバージョンは **0.20.2** です。Chrome拡張の本体とTrueFav New Tabは別々に審査されるため、配信時期が異なる場合があります。引き継ぎ後にWeb版の容量を解放するには、両方で0.19.4以降が必要です。[今開いている版の確認方法](https://truefav.github.io/guide/#version) · [変更履歴](CHANGELOG.md)
+このソースのバージョンは **0.20.4** です。Chrome拡張の本体とTrueFav New Tabは別々に審査されるため、配信時期が異なる場合があります。引き継ぎ後にWeb版の容量を解放するには、両方で0.19.4以降が必要です。[今開いている版の確認方法](https://truefav.github.io/guide/#version) · [変更履歴](CHANGELOG.md)
 
 Node.js 22.18以上で、プロジェクトの直下から実行します。端末内での保存と検索は、接続設定を空欄のまま試せます。
 
@@ -80,7 +80,7 @@ npm run dev
 
 拡張版は `npm run build` で作成し、[Chromeに `dist` を読み込みます](docs/guide.md#chromeに読み込む)。Web版も作成するには `npm run build:web`、一通り検証するには `npm run verify` を実行します。
 
-[開発ガイド](docs/development.md) · [SNS連携を追加する](docs/integrations.md) · [新しい機能を追加する](docs/features.md) · [クラウド用MCPサーバーを設置する](remote/README.md) · [配布手順](docs/release.md)
+[開発ガイド](docs/development.md) · [SNS連携を追加する](docs/integrations.md) · [移行元を追加する](docs/migrations.md) · [新しい機能を追加する](docs/features.md) · [クラウド用MCPサーバーを設置する](remote/README.md) · [配布手順](docs/release.md)
 
 ## 不具合や改善の提案
 

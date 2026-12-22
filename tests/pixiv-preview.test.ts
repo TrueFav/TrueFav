@@ -121,7 +121,7 @@ test('pixiv prefers the current work’s Open Graph image, even if Twitter metad
     doc.head.innerHTML = `<meta name="twitter:image" content="${small}">
       <meta property="og:image" content="${shared}4">
       <meta property="og:image" content="${decorated}">`;
-    assert.deepEqual(read(), { previewUrl: decorated });
+    assert.deepEqual(read(), { previewUrl: decorated, coverSource: small });
     doc.head.innerHTML = `<meta property="twitter:image:src" content="${small}">`;
     assert.deepEqual(read(), { previewUrl: small });
     doc.head.innerHTML += `<link rel="canonical" href="${url}4">`;
@@ -189,12 +189,13 @@ test('pixiv accepts only the matching preview, with one distinct fallback for ol
 });
 
 test('display-only pixiv URLs stay out of AI exports, including when sharing images', async () => {
-  const pixiv = { author: '絵描き', previewUrl: decorated };
+  const pixiv = { author: '絵描き', previewUrl: decorated, coverSource: small };
   const card = await createBookmark({ url, title: '絵', text: '', pixiv });
   for (const images of [false, true]) {
     const copy = sharedCard(card, { images, memos: true });
     assert.ok(copy?.kind === 'bookmark');
     assert.deepEqual(copy.pixiv, { author: '絵描き' });
     assert.equal(card.pixiv?.previewUrl, decorated);
+    assert.equal(card.pixiv?.coverSource, small);
   }
 });

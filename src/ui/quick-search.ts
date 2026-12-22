@@ -40,12 +40,8 @@ const box = bindSearch(input, menu, {
   suggest: (text) => chrome.runtime.sendMessage({ type: 'truefav:quick-search:suggest', text }),
   run: requestSearch,
   switchTab: switchOpenTab,
-  open: async (url) => {
-    const parent = port ? undefined : await chrome.windows.getLastFocused({ windowTypes: ['normal'] });
-    if (!port && (!parent?.id || parent.incognito)) return false;
-    await chrome.tabs.create({ url, windowId: parent?.id });
-    return true;
-  },
+  open: async (url) =>
+    (await chrome.runtime.sendMessage({ type: 'truefav:quick-search:open', url })) === true,
   close,
 });
 let seq = 0;

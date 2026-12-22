@@ -6,7 +6,9 @@ import type { Remote } from 'remotestoragejs/release/types/remote';
 import { CardVersions } from '../src/lib/card-versions';
 import type { CloudCredentials } from '../src/lib/cloud-auth';
 import { installDrivePagination } from '../src/lib/drive-pagination';
+import { installDropboxPutFix } from '../src/lib/dropbox-compat';
 import { commitWrites, request } from '../src/lib/indexed-db';
+import { createNote } from '../src/lib/note';
 import {
   CARD_VERSIONS_KEY,
   countPending,
@@ -15,6 +17,9 @@ import {
   listPending,
   markAllPending,
   markSynced,
+  mergeRemote,
+  type PendingMemoConflict,
+  resolveMemoConflict,
   removePosts,
   saveNote,
   setMeta,
@@ -72,6 +77,9 @@ async function fixture(t: TestContext) {
   }
   return {
     saved,
+    remote,
+    base,
+    file,
     check,
     refreshListing: async () => {
       await remote.get(base);
@@ -82,6 +90,241 @@ async function fixture(t: TestContext) {
     initial,
   };
 }
+
+// 現在も一致する1件と、過去に削除したカードの照合記録で大量の一覧の経路を通す。
+async function largeFixture(t: TestContext) {
+  const data = await fixture(t);
+  await markSynced(data.saved.id, data.saved.updatedAt);
+  await markAllPending();
+  const snapshot = await getMeta<{ rows: [string, unknown][] }>(CARD_VERSIONS_KEY);
+  assert.ok(snapshot?.rows.length);
+  for (let i = 0; i < 512; i++) snapshot.rows.push([String(i), snapshot.rows[0][1]]);
+  await setMeta(CARD_VERSIONS_KEY, snapshot);
+  const versions = await CardVersions.load(account);
+  assert.ok(versions);
+  return { ...data, versions };
+}
+
+for (const count of [511, 512, 513]) {
+  test(`照合記録${count}件で通信断後に再起動し、2端末のメモ編集を両方残す`, async (t) => {
+    const { saved, remote, file, base } = await fixture(t);
+    await markSynced(saved.id, saved.updatedAt);
+    await markAllPending();
+    const snapshot = await getMeta<{ rows: [string, unknown][] }>(CARD_VERSIONS_KEY);
+    assert.ok(snapshot);
+    while (snapshot.rows.length < count)
+      snapshot.rows.push([String(snapshot.rows.length), snapshot.rows[0][1]]);
+    await setMeta(CARD_VERSIONS_KEY, snapshot);
+    const first = await CardVersions.load(account);
+    assert.ok(first);
+    await assert.rejects(
+      first.read(remote, async () => {
+        await remote.get(base);
+        if (count < 512) await remote.get(base + file);
+        else first.addChecked(new Map());
+        await saveNote({ memo: '端末Aの追記' }, saved);
+        throw new Error('offline');
+      }),
+      /offline/,
+    );
+    assert.equal((await listPending())[0].memo, '端末Aの追記');
+
+    // プロセス内の比較結果を捨て、保存済みの照合記録だけで再開する。
+    await markAllPending();
+    const next = await CardVersions.load(account);
+    assert.ok(next);
+    const other = {
+      ...saved,
+      memo: '端末Bの追記',
+      updatedAt: new Date(Date.parse(saved.updatedAt) + 1000).toISOString(),
+    };
+    let reads = 0;
+    remote.get = async (path) => {
+      if (path === base) return { statusCode: 200, body: { [file]: { ETag: 'remote-new' } } };
+      reads++;
+      return { statusCode: 200, revision: 'remote-new', body: other };
+    };
+    const conflicts: PendingMemoConflict[] = [];
+    await next.read(remote, async () => {
+      assert.deepEqual((await remote.get(base)).body, { [file]: { ETag: 'remote-new' } });
+      const fileResult = await remote.get(base + file);
+      assert.deepEqual(fileResult.body, other);
+      await mergeRemote(other, { onConflict: (item) => conflicts.push(item) });
+    });
+    assert.equal(reads, 1);
+    assert.equal(conflicts.length, 1);
+    assert.equal(conflicts[0].localMemo, '端末Aの追記');
+    assert.equal(conflicts[0].remoteMemo, '端末Bの追記');
+    const local = (await listPending())[0];
+    assert.equal(local.kind, 'bookmark');
+    await saveNote({ memo: '確認中に再編集' }, local);
+    await assert.rejects(resolveMemoConflict(conflicts[0], 'remote'));
+    assert.equal((await listPending())[0].memo, '確認中に再編集');
+  });
+}
+
+test('Dropboxの最初の編集前に差分の開始位置を確保し、一覧の再確認に成功した場合だけ採用する', async (t) => {
+  const { saved, remote, initial, base, file } = await fixture(t);
+  await markSynced(saved.id, saved.updatedAt);
+  const records = [
+    saved,
+    ...(await Promise.all(Array.from({ length: 1999 }, () => createNote({ memo: '架空' })))),
+  ];
+  const tx = await handoffTransaction('readwrite');
+  await commitWrites(tx, () => {
+    for (const post of records) tx.objectStore('posts').put(post);
+  });
+  await Promise.all(
+    records.map((post) =>
+      initial.remember(remote, post.id, { statusCode: 200, revision: 'rev-1', body: post }),
+    ),
+  );
+  await initial.save(records);
+  const listing = Object.fromEntries(records.map((post) => [post.id + '.json', { ETag: 'rev-1' }]));
+  const checks: Array<() => Promise<void>> = [];
+  for (const kind of ['unchanged', 'changed', 'added', 'interrupted']) {
+    const versions = await CardVersions.load(account);
+    assert.ok(versions);
+    const calls: string[] = [];
+    const backend = {
+      connected: true,
+      token: 'test',
+      _initialFetchDone: false,
+      _fetchDeltaPromise: null,
+      _fetchDeltaCursor: null as string | null,
+      _revCache: new Map(),
+      _getMetadata() {},
+      _uploadSimple() {},
+      _shareIfNeeded() {},
+      put() {},
+      async _request() {
+        calls.push('cursor');
+        return { status: 200, responseText: '{"cursor":"before-listing"}' };
+      },
+      async get(path: string) {
+        assert.equal(path, base);
+        calls.push('list');
+        assert.equal(backend._fetchDeltaCursor, null);
+        const body = { ...listing };
+        if (calls.length > 1) {
+          if (kind === 'interrupted') throw new Error('offline');
+          if (kind === 'changed') body[file] = { ETag: 'rev-2' };
+          if (kind === 'added') body['1.json'] = { ETag: 'new' };
+        }
+        return { statusCode: 200, body };
+      },
+    };
+    installDropboxPutFix(backend);
+    const folder = backend as unknown as Remote;
+    await versions.read(folder, async () => {
+      assert.deepEqual((await folder.get(base)).body, {});
+      versions.addChecked(new Map());
+    });
+    checks.push(async () => {
+      const read = versions.read(folder, () => folder.get(base));
+      if (kind === 'interrupted') await assert.rejects(read, /offline/);
+      else {
+        const { body } = await read;
+        assert.ok(body && typeof body === 'object' && Object.hasOwn(body, file));
+      }
+      assert.deepEqual(calls, ['list', 'cursor', 'list']);
+      assert.equal(backend._fetchDeltaCursor, kind === 'unchanged' ? 'before-listing' : null);
+    });
+  }
+  await saveNote({ memo: '送信前の編集' }, saved);
+  for (const check of checks) await check();
+  assert.deepEqual(
+    (await listPending()).map((post) => post.memo),
+    ['送信前の編集'],
+  );
+});
+
+test('今回取得した一覧の全行が検証できた場合だけ同じ同期内の再取得を省ける', async (t) => {
+  const { base, remote, saved, versions } = await largeFixture(t);
+  const get = remote.get;
+  let extra = true;
+  remote.get = async (path, options) => {
+    const result = await get(path, options);
+    if (!extra || path !== base) return result;
+    assert.ok(result.body && typeof result.body === 'object');
+    return { ...result, body: { ...result.body, '123.json': { ETag: 'new' } } };
+  };
+  await versions.read(remote, async () => {
+    assert.equal(versions.checkedListing, undefined);
+    await remote.get(base);
+    assert.equal(versions.checkedCount, 1);
+    assert.equal(versions.checkedListing, undefined, '新規ファイルがある');
+  });
+  extra = false;
+  await versions.read(remote, async () => {
+    await remote.get(base);
+    assert.deepEqual(versions.checkedListing?.get(saved.id), saved);
+  });
+  assert.equal(versions.checkedListing, undefined, '完了後の一覧は使い回さない');
+  await saveNote({ memo: '未送信の編集' }, saved);
+  await versions.read(remote, async () => {
+    await remote.get(base);
+    assert.equal(versions.checkedListing, undefined);
+  });
+  assert.equal((await listPending())[0]?.memo, '未送信の編集');
+});
+
+test('一括照合の途中の編集は未送信のまま保持し、最後の1件でも実際の一覧に戻す', async (t) => {
+  const { base, file, remote, saved, versions } = await largeFixture(t);
+  const get = remote.get;
+  remote.get = async (path, options) => (options?.ifNoneMatch ? { statusCode: 304 } : get(path, options));
+  await versions.read(remote, async () => {
+    assert.deepEqual((await remote.get(base)).body, {});
+    await saveNote({ memo: '照合中の編集' }, saved);
+    const posts = new Map();
+    versions.addChecked(posts);
+    assert.equal(posts.get(saved.id)?.memo, saved.memo);
+  });
+  const pending = await listPending();
+  assert.equal(pending[0]?.memo, '照合中の編集');
+  assert.ok(versions.needsRead(pending));
+  await versions.read(remote, async () => {
+    const listing = await remote.get(base, { ifNoneMatch: 'folder' });
+    assert.deepEqual(listing.body, { [file]: { ETag: 'rev-1' } });
+    const posts = new Map();
+    versions.addChecked(posts);
+    assert.equal(posts.size, 0);
+  });
+  assert.equal(await countPending(), 1);
+});
+
+test('一括照合で一覧を取得できなければ送信判定を止め、次回の一覧で改めて照合する', async (t) => {
+  const { base, remote, saved, versions } = await largeFixture(t);
+  await assert.rejects(
+    versions.read(remote, async () => {
+      assert.deepEqual((await remote.get(base)).body, {});
+      throw new Error('offline');
+    }),
+    /offline/,
+  );
+  await assert.rejects(versions.read(remote, async () => versions.addChecked(new Map())));
+  assert.equal(await countPending(), 1);
+  await versions.read(remote, async () => {
+    assert.deepEqual((await remote.get(base)).body, {});
+    const posts = new Map();
+    versions.addChecked(posts);
+    assert.equal(posts.get(saved.id)?.memo, saved.memo);
+  });
+  assert.equal(await countPending(), 0);
+});
+
+test('一括照合中に保存先の版が変わったカードはその後も通常の読み込み対象に残す', async (t) => {
+  const { base, file, remote, versions, change } = await largeFixture(t);
+  await versions.read(remote, async () => {
+    assert.deepEqual((await remote.get(base)).body, {});
+    change('rev-2');
+    assert.deepEqual((await remote.get(base)).body, { [file]: { ETag: 'rev-2' } });
+    const posts = new Map();
+    versions.addChecked(posts);
+    assert.equal(posts.size, 0);
+  });
+  assert.equal(await countPending(), 1);
+});
 
 test('照合中に一覧で新しい版を検知したときは確認待ちを残す', async (t) => {
   const { saved, check, change, refreshListing } = await fixture(t);

@@ -281,6 +281,70 @@ select {
   width: 100%;
   margin: 6px 0;
 }
+.preset-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px;
+  margin: 0 0 5px;
+}
+.preset-picker select {
+  flex: 1;
+  padding: 5px 2px;
+  font-size: 12px;
+}
+.preset-picker .icon-button {
+  padding: 4px;
+}
+.preset-save {
+  border-top: 1px solid var(--line);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 9px 0 4px;
+  gap: 6px;
+  font-size: 12px;
+}
+.preset-save input:not([type='checkbox']) {
+  border-radius: 7px;
+  border: 1px solid var(--line);
+  padding: 7px 5px;
+}
+.preset-save input:focus-visible {
+  outline: 2px solid var(--accent) !important;
+}
+.preset-save label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.preset-save input[type='checkbox'] {
+  accent-color: var(--accent);
+  flex: none;
+}
+.preset-submit:hover {
+  background: #8c3e26;
+}
+.preset-submit {
+  background: var(--accent);
+  color: white;
+}
+.preset-confirm,
+.preset-status:not(:empty) {
+  width: 100%;
+  padding: 6px;
+  background: var(--soft);
+  border-radius: 7px;
+  font-size: 12px;
+}
+.preset-status:empty {
+  display: none;
+}
+.preset-confirm span {
+  display: block;
+}
+.preset-confirm button:last-child {
+  color: var(--accent);
+}
 .quick-tags:not(:empty) {
   display: flex;
   gap: 6px;
@@ -297,6 +361,56 @@ select {
 .quick-tags button[aria-pressed='true'] {
   background: #764633;
   color: white;
+}
+.panel-filter-help {
+  margin: 0 4px 6px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.active-panel-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  padding-bottom: 4px;
+}
+.panel-filter-chips {
+  min-width: 0;
+  max-width: 100%;
+  max-height: 98px;
+  overflow: auto;
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  flex-wrap: wrap;
+}
+.panel-filter-chips button,
+.panel-clear {
+  padding: 4px 6px;
+  max-width: 100%;
+  gap: 4px;
+  font-size: 12px;
+  border-radius: 14px;
+  color: var(--accent);
+}
+.panel-clear {
+  margin-left: auto;
+}
+.panel-filter-chips button {
+  color: #683928;
+  background: #fae9db;
+}
+.panel-filter-chips button:hover {
+  background: #f1d2bd;
+}
+.panel-filter-chips .icon {
+  width: 13px;
+  height: 13px;
+}
+.panel-filter-chips span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .section-heading {
   margin: 17px 0 6px;

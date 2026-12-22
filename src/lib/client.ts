@@ -12,6 +12,7 @@ export {
   TRASH_TTL,
   listPosts,
   countPending,
+  pendingKind,
   saveBookmark,
   saveNote,
   loadLocalFile,

@@ -3,7 +3,14 @@ import { test } from 'node:test';
 import 'fake-indexeddb/auto';
 import { indexedDB as fakeDb } from 'fake-indexeddb';
 import type { BackupState } from '../src/lib/auto-backup';
-import { countPending, markSynced, removePosts, saveNote } from '../src/lib/repository';
+import {
+  countPending,
+  markAllPending,
+  markSynced,
+  pendingKind,
+  removePosts,
+  saveNote,
+} from '../src/lib/repository';
 import {
   backupCondition,
   diagnosticReport,
@@ -68,8 +75,15 @@ test('送信待ちは同じメモを1件とし、削除した変更も含める'
   assert.equal(await countPending(), before + 1);
   await markSynced(updated.id, updated.updatedAt);
   assert.equal(await countPending(), before);
+  assert.equal(await pendingKind(), 'none');
+  await markAllPending();
+  assert.equal(await pendingKind(), 'recheck');
+  const other = await saveNote({ memo: '同期中に追加' });
+  assert.equal(await pendingKind(), 'mixed');
+  await markSynced(other.id, other.updatedAt);
   await removePosts([updated.id]);
   assert.equal(await countPending(), before + 1);
+  assert.equal(await pendingKind(), 'changes');
 });
 
 test('診断情報は既知の分類だけに絞り、保存した値・エラー内容・生の利用環境を含めない', () => {
@@ -95,7 +109,7 @@ test('診断情報は既知の分類だけに絞り、保存した値・エラ�
       history: [],
       mirrors: [{ name: privateValue, hash: privateValue, size: 217, modified: 3 }],
     } as BackupState,
-    pending: 5843,
+    pending: 'mixed' as const,
     percent: 96,
   };
   rememberFailure(new DOMException(privateValue, 'QuotaExceededError'));
@@ -107,6 +121,8 @@ test('診断情報は既知の分類だけに絞り、保存した値・エラ�
       'Library: no-read-error',
       'Sync: error / googledrive / reconnect / review',
       'Sync queue: yes',
+      'Sync phase: paused / reconnect',
+      'Queue contents: mixed',
       'Auto backup: folder-error',
       'Browser storage: low',
       'Last operation error (tab): quota',
@@ -123,4 +139,48 @@ test('診断情報は既知の分類だけに絞り、保存した値・エラ�
     /example|credential|5843|1927|3829|secret|個人用カード|96/,
   );
   assert.match(diagnosticReport(malformed), /error \(tab\): other/);
+});
+
+test('同期の段階と確認待ちの種類を区別し、件数や任意の文字列を診断情報に出さない', () => {
+  const report = (sync: SyncState, pending?: import('../src/lib/repository').PendingKind) =>
+    diagnosticReport({
+      version: '0.20.3',
+      web: true,
+      supported: false,
+      userAgent: '',
+      loadFailed: false,
+      sync,
+      pending,
+    });
+  const syncing = { status: 'syncing', provider: 'dropbox', fullCheck: 'startup' } as const;
+  for (const phase of ['checking', 'preparing', 'receiving', 'sending', 'verifying', 'finishing'] as const) {
+    const text = report(
+      { ...syncing, progress: { phase, received: 5843, total: 5843, done: 5843 } },
+      'recheck',
+    );
+    assert.ok(text.includes('Sync phase: ' + phase + ' / startup'));
+    assert.match(text, /Queue contents: recheck/);
+    assert.doesNotMatch(text, /5843/);
+  }
+  const articles = report(
+    {
+      ...syncing,
+      fullCheck: 'connection',
+      progress: { phase: 'articles', sending: 0, receiving: 1, done: 0 },
+    },
+    'none',
+  );
+  assert.match(articles, /Sync queue: no\nSync phase: receiving articles \/ connection/);
+  assert.match(
+    report({ status: 'standby', otherTab: 'syncing' }, 'changes'),
+    /Sync phase: other tab\nQueue contents: changes/,
+  );
+  assert.match(report({ status: 'error', provider: 'dropbox' }), /Sync phase: paused \/ error/);
+  const privateText = 'secret-private-value';
+  const malformed = {
+    ...syncing,
+    fullCheck: privateText,
+    progress: { phase: privateText },
+  } as unknown as SyncState;
+  assert.doesNotMatch(report(malformed, privateText as never), /secret|private/);
 });

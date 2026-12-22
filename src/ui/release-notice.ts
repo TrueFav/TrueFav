@@ -1,3 +1,4 @@
+import { phixivAvailable } from '../lib/phixiv';
 import { webext } from '../lib/extension';
 import { uiText } from '../lib/i18n';
 import { hasPagePanel } from '../lib/page-panel';
@@ -66,10 +67,8 @@ function syncDetails(open: Open) {
   return body;
 }
 
-function sidebarDetails(open: Open) {
-  const body = el('div', 'release-details');
-  const actions = el('div', 'release-actions');
-  const search = button(
+function searchButton(open: Open) {
+  return button(
     uiText('クイック検索の設定', 'Quick search settings'),
     'button secondary small release-search',
     () => {
@@ -83,7 +82,124 @@ function sidebarDetails(open: Open) {
     },
     'search',
   );
-  actions.append(advancedButton(open, 'sidebar'), search);
+}
+
+function progressDetails(open: Open) {
+  const body = el('div', 'release-details');
+  const actions = el('div', 'release-actions');
+  actions.append(storageButton(open));
+  body.append(
+    el(
+      'p',
+      '',
+      uiText(
+        'ほかのサービスからの移行にGoogle Keepを追加しました。バックアップは復元せずに検査できます。',
+        'Import from Google Keep and check a backup without restoring it.',
+      ),
+    ),
+    el(
+      'p',
+      '',
+      uiText(
+        '同期の進み具合がしばらく変わらないときは、「保存先と同期」で状況と次の操作を確認できます。',
+        'If sync progress stalls, open Storage & sync to see what to do next.',
+      ),
+    ),
+  );
+  if (phixivAvailable)
+    body.append(
+      el(
+        'p',
+        '',
+        uiText(
+          'phixivを任意のプラグインにしました。「詳細設定」の表紙と、新しいAI連携の閲覧用リンクはそれぞれ初期オフです。以前の設定は引き継ぎます。',
+          'The phixiv plugin is optional. Covers in Advanced and viewing links for new AI connections start off independently. Existing settings are kept.',
+        ),
+      ),
+    );
+  if (web)
+    body.append(
+      el(
+        'p',
+        '',
+        uiText(
+          'スマホでは画面下から検索、タグの編集、URLの追加ができます。',
+          'On a phone, search, edit tags or add a URL from the bottom of the screen.',
+        ),
+      ),
+    );
+  if (supportsSidebar()) {
+    body.append(
+      el(
+        'p',
+        '',
+        uiText(
+          'よく使う絞り込みに名前を付けてサイドバーに保存できます。クイック検索では、読み方や入力が少し違う場合にも候補が出ます。',
+          'Save named filters in the sidebar. Quick search can suggest matches for some alternate readings and minor typos.',
+        ),
+      ),
+    );
+    actions.append(searchButton(open));
+  }
+  actions.append(dataButton(open));
+  body.append(actions);
+  return body;
+}
+function priorProgressDetails(open: Open) {
+  const body = el('div', 'release-details');
+  const actions = el('div', 'release-actions');
+  actions.append(storageButton(open));
+  body.append(
+    el(
+      'p',
+      '',
+      uiText(
+        '「保存先と同期」で、カードや記事本文の照合・受信・送信の進み具合を確認できます。表示する件数は処理ごとに切り替わります。',
+        'Open Storage & sync to see whether TrueFav is checking, receiving or sending cards and article text. The count refers to the current step.',
+      ),
+    ),
+  );
+  if (web && !isDemo && document.querySelector('meta[name="truefav-ios-shortcut"][data-qr]')) {
+    body.append(
+      el(
+        'p',
+        '',
+        uiText(
+          'PCで「スマホから保存」を開くと、QRコードからiPhone・iPadのショートカットを追加できます。',
+          'To install the iPhone or iPad shortcut from a computer, open Save from phone on the official web app and scan the QR code.',
+        ),
+      ),
+    );
+  }
+  if (supportsSidebar()) {
+    body.append(
+      el(
+        'p',
+        '',
+        uiText(
+          'サイドバーでタグを複数選ぶと、すべてのタグが付いたカードを探せます。検索語を組み合わせたり、除外したい語の前に半角の「-」を付けたりできます。',
+          'In the sidebar, select several tags to find cards that have them all. Refine the results with keywords or exclude a word with a minus sign.',
+        ),
+      ),
+      el(
+        'p',
+        '',
+        uiText(
+          '「詳細設定」の「クイック検索」で、よく開くリンクや最近開いたリンクを優先できます。初期設定はオフです。オンにすると、この端末で開いた保存済みリンクの記録を使います。',
+          'In Advanced → Quick search, you can give priority to saved links you open often or have opened recently. This option is off by default and uses activity recorded on this device.',
+        ),
+      ),
+    );
+    actions.append(searchButton(open));
+  }
+  body.append(actions);
+  return body;
+}
+
+function sidebarDetails(open: Open) {
+  const body = el('div', 'release-details');
+  const actions = el('div', 'release-actions');
+  actions.append(advancedButton(open, 'sidebar'), searchButton(open));
   body.append(
     el(
       'p',
@@ -309,35 +425,38 @@ function previousDetails(open: Open) {
       ),
     ),
   );
-  body.append(
-    el(
-      'p',
-      '',
-      uiText(
-        '「詳細設定」で外部サービスのphixivを選ぶと、対応するpixiv作品の表紙を切り抜かずに表示できます。',
-        'In Advanced, you can use the external service phixiv to show uncropped covers for supported pixiv works.',
+  if (phixivAvailable) {
+    body.append(
+      el(
+        'p',
+        '',
+        uiText(
+          '「詳細設定」で外部サービスのphixivを選ぶと、対応するpixiv作品の表紙を切り抜かずに表示できます。',
+          'In Advanced, you can use the external service phixiv to show uncropped covers for supported pixiv works.',
+        ),
       ),
-    ),
-    el(
-      'p',
-      '',
-      uiText(
-        '新しいAI連携では、pixiv作品の閲覧用リンク（phixiv）が選択済みです。不要な場合は接続前に外せます。',
-        'New AI connections include phixiv viewing links for pixiv works by default. You can uncheck this option before connecting.',
+      el(
+        'p',
+        '',
+        uiText(
+          '0.20.4からは新しいAI連携でpixiv作品の閲覧用リンクを渡す場合にだけ、接続前にチェックを入れます。',
+          'Starting with 0.20.4, opt in before connecting if you want to share pixiv viewing links with a new AI connection.',
+        ),
       ),
-    ),
-  );
-  body.append(
-    el(
-      'p',
-      '',
-      uiText(
-        '表紙の表示とAIへのリンク共有は別々に設定できます。AIがリンクを開くと、phixivに作品IDが伝わります。既存の接続設定は変わりません。',
-        'Cover display and sharing links with AI are separate settings. When AI opens a link, phixiv receives the artwork ID. Existing connections are unchanged.',
+    );
+    body.append(
+      el(
+        'p',
+        '',
+        uiText(
+          '表紙の表示とAIへのリンク共有は別々に設定できます。AIがリンクを開くと、phixivに作品IDが伝わります。既存の接続設定は変わりません。',
+          'Cover display and sharing links with AI are separate settings. When AI opens a link, phixiv receives the artwork ID. Existing connections are unchanged.',
+        ),
       ),
-    ),
-  );
-  actions.append(dataButton(open), advancedButton(open, 'phixiv'));
+    );
+  }
+  actions.append(dataButton(open));
+  if (phixivAvailable) actions.append(advancedButton(open, 'phixiv'));
   if (!web) {
     body.append(
       el(
@@ -508,7 +627,11 @@ function earlierDetails(open: Open) {
 
 function releaseContents(open: Open) {
   const history = el('article', 'release-history');
-  history.append(el('h2', '', heading(noticeVersion)), syncDetails(open), previousLabel());
+  const prior = el('details', 'release-progress');
+  prior.append(el('summary', '', heading('0.20.3')), priorProgressDetails(open));
+  const sync = el('details', 'release-sync');
+  sync.append(el('summary', '', heading('0.20.2')), syncDetails(open));
+  history.append(el('h2', '', heading(noticeVersion)), progressDetails(open), previousLabel(), prior, sync);
   if (supportsSidebar()) {
     const sidebar = el('details', 'release-sidebar');
     sidebar.append(el('summary', '', heading('0.20.1')), sidebarDetails(open));

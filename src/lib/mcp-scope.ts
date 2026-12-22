@@ -65,9 +65,10 @@ export function sharedCard(post: Favorite, scope: { memos: boolean; images: bool
     // 投稿者の表示名を共有する場合も、手動で登録したチャンネルのリンクは含めない。
     delete selected.youtubeChannel;
     // pixivの表示用URLはカードの表紙にだけ使う。
-    if (selected.pixiv?.previewUrl) {
+    if (selected.pixiv?.previewUrl || selected.pixiv?.coverSource) {
       selected.pixiv = { ...selected.pixiv };
       delete selected.pixiv.previewUrl;
+      delete selected.pixiv.coverSource;
       if (!Object.keys(selected.pixiv).length) delete selected.pixiv;
     }
     if (selected.file) {

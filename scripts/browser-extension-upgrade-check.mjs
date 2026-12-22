@@ -28,6 +28,8 @@ const versions = [
   '0.20.0',
   '0.20.1',
   '0.20.2',
+  '0.20.3',
+  '0.20.4',
 ];
 const atLeast = (manifest, version) => versions.indexOf(manifest.version) >= versions.indexOf(version);
 const hasPanel = atLeast(after, '0.19.9');
@@ -301,7 +303,16 @@ try {
         );
         details = updates.locator('.release-history > .release-details');
         if (atLeast(after, '0.20.2')) {
-          assert.match(await details.innerText(), /Google Drive.*Dropbox.*全件照合中/s);
+          if (atLeast(after, '0.20.3')) {
+            if (atLeast(after, '0.20.4')) {
+              assert.match(await details.innerText(), /Google Keep.*phixiv.*クイック検索/s);
+              assert.match(
+                await updates.locator('.release-progress').textContent(),
+                /0\.20\.3.*照合.*受信.*送信.*クイック検索/s,
+              );
+            } else assert.match(await details.innerText(), /照合.*受信.*送信.*クイック検索/s);
+            assert.match(await updates.locator('.release-sync').textContent(), /0\.20\.2.*全件照合中/s);
+          } else assert.match(await details.innerText(), /Google Drive.*Dropbox.*全件照合中/s);
           await updates.locator('.release-sidebar > summary').click();
           details = updates.locator('.release-sidebar > .release-details');
         }

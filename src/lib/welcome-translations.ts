@@ -1,4 +1,33 @@
 export const welcomeTranslations: Readonly<Record<string, readonly [string, string, string]>> = {
+  'Scan with your iPhone or iPad camera': [
+    'iPhone 또는 iPad 카메라로 스캔하세요',
+    '用 iPhone 或 iPad 的相机扫码',
+    '用 iPhone 或 iPad 的相機掃描',
+  ],
+  'Set up phone sharing': ['스마트폰 공유 메뉴 설정', '设置手机分享菜单', '設定手機分享選單'],
+  'Open phone setup in the web app': [
+    '웹 버전에서 스마트폰 설정 열기',
+    '在网页版打开手机设置',
+    '在網頁版開啟手機設定',
+  ],
+  'Set up sharing on your phone, then connect both devices to the same cloud account. If your computer breaks, you can recover your synced cards on a new one.':
+    [
+      '스마트폰의 공유 메뉴를 설정한 뒤 스마트폰과 PC에서 같은 클라우드 계정에 연결하세요. PC가 고장 나도 새 PC에서 동기화한 카드를 복구할 수 있습니다.',
+      '设置手机分享菜单，然后在手机和电脑上连接同一个云存储账号。如果电脑损坏，也可以在新电脑上恢复已同步的卡片。',
+      '設定手機分享選單，再讓手機與電腦連接同一個雲端儲存空間帳號。即使電腦損壞，也能在新電腦上還原已同步的卡片。',
+    ],
+  'Search your saved links, press Tab to choose one and Enter to open it. Open tabs and web search each need your permission.':
+    [
+      '저장한 링크를 검색하고 Tab으로 선택한 후 Enter로 여세요. 열린 탭 검색과 웹 검색은 각각 허용해야 사용할 수 있습니다.',
+      '搜索已保存的链接，按 Tab 选择，再按 Enter 打开。搜索已打开的标签页和搜索网页需要分别授权。',
+      '搜尋已儲存的連結，按 Tab 選取，再按 Enter 開啟。搜尋已開啟的分頁和搜尋網頁需要分別授權。',
+    ],
+  'Choose In-page sidebar, then click the TrueFav icon on a web page to open or close it. Automatic display needs access to all sites.':
+    [
+      '페이지 내 사이드바를 선택한 뒤 웹페이지에서 TrueFav 아이콘을 눌러 여닫으세요. 자동 표시는 모든 사이트에 대한 접근 권한이 필요합니다.',
+      '选择「页内侧边栏」后，在网页上点击 TrueFav 图标即可打开或关闭。自动显示需要访问所有网站的权限。',
+      '選取「頁面內側邊欄」後，在網頁上按一下 TrueFav 圖示就能開啟或關閉。自動顯示需要存取所有網站的權限。',
+    ],
   'Your favorites stay with you.': [
     '내가 저장한 즐겨찾기는 내 손에.',
     '你的收藏，由你保管。',

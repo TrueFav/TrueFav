@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import 'fake-indexeddb/auto';
 import { gzipSync, gunzipSync } from 'node:zlib';
-import { syncArticles } from '../src/lib/article-sync';
+import { syncArticles, type ArticleProgress } from '../src/lib/article-sync';
 import { articleDigest, unpack } from '../src/lib/article-search';
 import {
   saveBookmark,
@@ -54,16 +54,22 @@ test('article-only changes transfer once, retry conditional writes, and delete c
   const draft = { url: 'https://sync.example/text', title: 'メモ', text: '概要' };
   const page = await saveBookmark(draft, 'capture', { text: '最初の版', truncated: false });
   const { state, remote } = provider(page.id);
+  const steps: ArticleProgress[] = [];
   const sync = async () =>
     syncArticles(
       remote,
       'A',
       (await listRecords()).filter((p) => p.id === page.id),
       () => {},
+      (step) => steps.push(step),
     );
   await sync();
+  assert.ok(steps.some((step) => step.sending === 1));
+  assert.deepEqual(steps.at(-1), { done: 1, total: 1, sending: 0, receiving: 0 });
+  steps.length = 0;
   await saveBookmark(draft, 'capture', { text: '最初の版', truncated: false });
   await sync();
+  assert.ok(steps.every((step) => !step.sending && !step.receiving));
   assert.equal(state.puts, 1);
   assert.equal(state.reads, 0);
   await saveBookmark(draft, 'capture', { text: '二番目の版', truncated: false });
@@ -74,6 +80,7 @@ test('article-only changes transfer once, retry conditional writes, and delete c
   await saveBookmark(draft, 'capture', { text: '更新した内容', truncated: false });
   await sync();
   assert.equal(state.reads, 1, 'read the new server revision on conflict');
+  assert.ok(steps.some((step) => step.receiving === 1));
   assert.equal(gunzipSync(Buffer.from(String(state.value!.gzip), 'base64')).toString(), '更新した内容');
   await removePosts([page.id]);
   await sync();

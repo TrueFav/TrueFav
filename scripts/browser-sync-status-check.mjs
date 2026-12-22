@@ -24,6 +24,8 @@ const files = [
 const bodies = new Map();
 const tickets = {};
 const listing = Promise.withResolvers();
+const receiving = Promise.withResolvers();
+const sending = Promise.withResolvers();
 const verification = Promise.withResolvers();
 const articles = Promise.withResolvers();
 let rereads = 0;
@@ -92,6 +94,7 @@ async function respond(route) {
     assert.equal(request.method(), 'PUT');
     assert.equal(body.id + '.json', upload);
     assert.equal(body.memo, '同期中に追加');
+    await sending.promise;
     return json(store(body));
   }
   assert.equal(request.method(), 'GET');
@@ -105,6 +108,7 @@ async function respond(route) {
   const file = files.find((item) => item.id === path.split('/').at(-1));
   assert.ok(file && bodies.has(file.id));
   if (url.href === file.downloadUrl) {
+    await receiving.promise;
     // キャッシュへの初回取得は通す。保存先から読み戻す段階で1件だけ応答を保留する。
     if (file.id === 'file-0' && ++rereads > 1) await verification.promise;
     return json(bodies.get(file.id));
@@ -198,6 +202,7 @@ try {
   const before = await snapshot(page, true);
   assert.equal(before.count, 0);
   before.cards.forEach(store);
+  await page.clock.install();
   await page.reload();
   await page.locator('.sync-pill').filter({ hasText: '起動時の全件照合中' }).waitFor({ state: 'attached' });
   if (!(await page.locator('.settings-button').isVisible()))
@@ -210,6 +215,7 @@ try {
   const report = page.locator('#issue-preview textarea');
   await page.locator('#issue-preview button:enabled').waitFor();
   assert.match(await report.inputValue(), /Sync: syncing \/ googledrive\nSync queue: yes/);
+  assert.match(await report.inputValue(), /Sync phase: checking \/ startup\nQueue contents: recheck/);
   await page.locator('#settings-tab-storage').click();
   const status = page.locator('dialog[open] .connection-status');
   const line = status.locator('.pending-changes');
@@ -223,6 +229,8 @@ try {
   await waiting(3);
   assert.match(await status.innerText(), /起動時の全件照合中/);
   assert.match(await status.innerText(), /変更のないカード/);
+  const progress = status.locator('.sync-progress');
+  assert.equal(await progress.innerText(), 'カードを照合中…');
   assert.equal(await line.evaluate((el) => el.classList.contains('health-warning')), false);
 
   const other = await context.newPage();
@@ -231,13 +239,34 @@ try {
   await addNote(other, '同期中に追加');
   await page.bringToFront();
   await waiting(4);
+  await page.locator('.issue-trigger').click();
+  await page.locator('#issue-preview button:enabled').waitFor();
+  assert.match(await report.inputValue(), /Sync phase: checking \/ startup\nQueue contents: mixed/);
+  await page.locator('.issue-trigger').click();
   listing.resolve();
+  await progress.filter({ hasText: 'カードを受信中… 受信済み 0件' }).waitFor();
+  assert.match(await page.locator('.sync-pill').textContent(), /カードを受信中/);
+  receiving.resolve();
+  await progress.filter({ hasText: 'カードを送信中… 送信対象 1件' }).waitFor();
+  assert.equal((await snapshot(page)).last, previous);
+  sending.resolve();
+  await progress.filter({ hasText: '保存先を確認中… 確認済み 3 / 4件' }).waitFor();
   await waiting(1);
   assert.ok(rereads > 1);
+  // 同じ処理で複数回件数が進んだあとに通信が遅れても、監視が続いていること。
+  // 通信は遮断してあるが、ブラウザのオフライン判定は環境によって異なる。
+  const advice = status.locator('.sync-advice');
+  await page.clock.runFor(18_000);
+  const online = await page.evaluate(() => navigator.onLine);
+  await advice.filter({ hasText: online ? '15秒以上' : 'オフライン' }).waitFor();
+  assert.match(await page.locator('.sync-pill').textContent(), /同期に時間がかかっています/);
+  await waiting(1);
   verification.resolve();
 
   // カードが揃っても本文の確認が残っていれば、前回時刻を保ち、同期完了と表示しない。
   await line.filter({ hasText: 'カードの確認待ちは0件' }).waitFor();
+  await progress.filter({ hasText: '記事本文を照合中…' }).waitFor();
+  await advice.waitFor({ state: 'hidden' });
   assert.equal((await snapshot(page)).last, previous);
   assert.ok((await status.innerText()).includes('前回の同期完了：' + before.stamp));
   assert.match(await status.innerText(), /起動時の全件照合中/);
@@ -252,17 +281,23 @@ try {
   assert.ok(after.last > previous);
   assert.ok((await status.innerText()).includes('最終同期：' + after.stamp));
   assert.doesNotMatch(await status.innerText(), /前回の同期完了|変更のないカード|全件照合中/);
+  assert.equal(await progress.count(), 0);
   assert.ok(await status.evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
   await page.locator('.issue-trigger').click();
   await page.locator('#issue-preview button:enabled').waitFor();
   assert.match(await report.inputValue(), /Sync: connected \/ googledrive\nSync queue: no/);
+  assert.match(await report.inputValue(), /Sync phase: idle\nQueue contents: none/);
   assert.deepEqual(errors, []);
-  console.log('PASS モバイルWeb版、Driveの確認待ち3→4→1→0件、同期の完了時だけ時刻を更新');
+  console.log(
+    'PASS モバイルWeb版、Driveの確認待ち3→4→1→0件、照合・受信・送信・本文の進捗、遅延案内と復帰、同期の完了時だけ時刻を更新',
+  );
 } catch (error) {
   console.error(errors);
   throw error;
 } finally {
   listing.resolve();
+  receiving.resolve();
+  sending.resolve();
   verification.resolve();
   articles.resolve();
   await browser.close();

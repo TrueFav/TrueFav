@@ -23,7 +23,7 @@ function fixture(t: TestContext) {
     trashCount: 0,
     addBookmark: t.mock.fn(() => {}),
     openTrash: t.mock.fn(() => {}),
-    openSettings: t.mock.fn((tab: 'social' | 'data' | 'storage') => {
+    openSettings: t.mock.fn((tab: 'social' | 'data' | 'storage' | 'advanced') => {
       if (tab !== 'data') return;
       const dialog = document.createElement('dialog');
       dialog.open = true;
@@ -58,6 +58,12 @@ test('初回はブラウザへの保存とデモの扱いを案内し、Web版�
   assert.match(web.textContent!, /共有メニュー/);
   assert.doesNotMatch(web.textContent!, /SNS連携|右クリック/);
   assert.match(web.textContent!, /バックアップを取り込む/);
+  const external = extension.querySelector<HTMLAnchorElement>('a.empty-phone-setup')!;
+  assert.equal(external.href, 'https://truefav.github.io/index.html#phone-setup');
+  assert.equal(external.target, '_blank');
+  assert.equal(external.rel, 'noopener noreferrer');
+  web.querySelector<HTMLButtonElement>('button.empty-phone-setup')!.click();
+  assert.deepEqual(options.openSettings.mock.calls.at(-1)!.arguments, ['social']);
   for (const screen of [extension, web]) {
     const privacy = screen.querySelector('.empty-privacy')!;
     assert.equal(privacy.querySelector('h3')?.textContent, 'あなたのお気に入りを、私たちは預かりません。');
@@ -71,7 +77,7 @@ test('初回はブラウザへの保存とデモの扱いを案内し、Web版�
     const transfer = screen.querySelector('.empty-transfer')!;
     assert.match(transfer.textContent!, /Web版と拡張版は別々に保存/);
     assert.match(transfer.textContent!, /JSONL/);
-    transfer.querySelector<HTMLButtonElement>('button')!.click();
+    [...transfer.querySelectorAll('button')].find((button) => button.textContent === '保存先と同期')!.click();
     assert.deepEqual(options.openSettings.mock.calls.at(-1)!.arguments, ['storage']);
   }
 });

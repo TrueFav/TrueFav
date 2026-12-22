@@ -35,6 +35,20 @@
 .connection-status .sync-tab-action {
   margin-top: 6px;
 }
+.connection-status .sync-progress {
+  color: #30482d;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.connection-status .sync-advice:not([hidden]) {
+  margin-top: 8px;
+  padding: 9px 12px;
+  background: #fff4e7;
+  color: #733710;
+  border-radius: 8px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
 .sidebar-status .sync-tab-action {
   color: #485940;
   font-size: 12px;

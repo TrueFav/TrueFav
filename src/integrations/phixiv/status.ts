@@ -1,6 +1,5 @@
-import { pixivMasterPath } from './pixiv';
-
-const imageBase = 'https://www.phixiv.net/i/';
+import { pixivMasterPath } from '../../lib/pixiv';
+import { imageBase } from './urls';
 
 function validId(id: string) {
   return typeof id === 'string' && /^[1-9]\d{0,9}$/.test(id) && Number(id) <= 0xffff_ffff;

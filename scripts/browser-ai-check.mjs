@@ -89,10 +89,8 @@ try {
       await box.locator('#remote-code').fill('a'.repeat(43));
       await box.locator('#remote-next').click();
       await box.locator('#remote-usage').filter({ hasText: 'KiB' }).waitFor();
-      assert.equal(await box.locator('input[type=checkbox]:checked').count(), 1);
-      // この試験の旧サーバーは閲覧用リンクに対応しない。
-      assert.ok(await box.locator('#remote-phixiv').isChecked());
-      await box.locator('#remote-phixiv').uncheck();
+      // この試験の旧サーバーには、初期設定のままでも閲覧用リンクの対応確認を求めない。
+      assert.equal(await box.locator('input[type=checkbox]:checked').count(), 0);
       await box.locator('#remote-memos').check();
       await box.locator('#remote-allow-note').check();
       await box.locator('#remote-days').selectOption('90');
@@ -107,6 +105,7 @@ try {
       await stats.getByText(/承認待ちは未確認/).waitFor();
       assert.deepEqual(calls, ['capabilities', 'pair', 'publish']);
       assert.deepEqual(published[0].scope.allowed, ['note']);
+      assert.ok(!Object.hasOwn(published[0].scope, 'phixiv'));
       assert.equal(published[0].scope.files, false);
       await box.getByText('Claudeとつなぐ', { exact: true }).click();
       await box.locator('a[href="https://claude.ai/customize/connectors"]').waitFor();
@@ -162,6 +161,10 @@ try {
         await page.locator('#note-form textarea').fill('未保存の下書き');
         assert.equal((await panel.innerText()).includes(memo), included);
         assert.ok(!(await panel.innerText()).includes('未保存の下書き'));
+        await panel
+          .locator('.sharing-help')
+          .filter({ hasText: included ? /タイトルやマイタグ/ : /マイタグとして付け/ })
+          .waitFor();
         if (!included) await panel.getByText(/共有用のマイタグ/).waitFor();
         assert.ok(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth + 2));
         await shot(included ? 'card-included' : 'card-excluded');
