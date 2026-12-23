@@ -8,6 +8,7 @@ import { action, dialog, panelUpdates, toast } from './dialogs';
 import { button, el } from './elements';
 import { isDemo, library, web, type LibraryView } from './library-state';
 import { artworkCovers } from '../integrations/artwork';
+import { chromeIconSetting } from './chrome-icon-settings';
 import { quickSearchSettings } from './search-settings';
 import { sidePanelPreferences } from './side-panel-settings';
 import { switchRow } from './setting-switch';
@@ -21,14 +22,20 @@ export function showAdvancedSettings(panel: HTMLElement, view: LibraryView) {
     if (hasPagePanel(api)) {
       const stopSidebar = sidePanelPreferences(panel, library.posts, api);
       const stopSearch = quickSearchSettings(panel, api);
+      const stopIcons = chromeIconSetting(panel, api);
       panelUpdates.stopPanelPreferences = () => {
         stopSidebar();
         stopSearch();
+        stopIcons();
       };
     }
   }
   if (!isDemo && web) panel.append(webIconSetting());
-  if (!isDemo && artworkCovers) panel.append(artworkCovers.setting(renderGrid, toast));
+  if (!isDemo && artworkCovers) {
+    const covers = artworkCovers.setting(renderGrid, toast);
+    covers.dataset.setting = 'artworkCovers';
+    panel.append(covers);
+  }
 
   panel.append(
     switchRow(

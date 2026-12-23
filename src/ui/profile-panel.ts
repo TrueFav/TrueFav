@@ -1,6 +1,7 @@
 import { uiText } from '../lib/i18n';
 import { supportsDeviceUnlock } from '../lib/profile-device';
 import { deviceOptions } from './profile-device';
+import { profileBackups } from './profile-health';
 import { userErrorMessage } from '../lib/user-error';
 import {
   createProfile,
@@ -49,7 +50,7 @@ export function profileButton() {
   return button(title(), 'profile-menu', () => void action(() => showProfiles()), 'profile');
 }
 
-export function profileHeader(parent: HTMLElement) {
+export function profileHeader(parent: HTMLElement, openData?: () => void) {
   const p = currentProfile;
   if (!p) {
     parent.append(profileButton());
@@ -58,7 +59,7 @@ export function profileHeader(parent: HTMLElement) {
   const name = button(
     p.descriptor.name,
     'profile-menu',
-    profileStatusPanel,
+    () => profileStatusPanel(openData),
     p.descriptor.lock ? 'lock' : 'profile',
   );
   name.title = p.descriptor.name;
@@ -119,6 +120,7 @@ export async function showProfiles(focus?: string) {
     icon('heart'),
     el('strong', '', mainLabel()),
     el('span', 'profile-caption', uiText('使用中', 'In use')),
+    profileBackups(),
   );
   list.append(base);
   const draw = async () => {
@@ -143,7 +145,7 @@ export async function showProfiles(focus?: string) {
       ),
     );
     const go = button(open(), secondary + ' profile-open', () => switchToProfile(id), 'arrow');
-    row.append(icon(lock ? 'lock' : 'profile'), item, go);
+    row.append(icon(lock ? 'lock' : 'profile'), item, go, profileBackups(p));
     const prefs = el('div', 'profile-options');
     if (p.account) {
       const label = el('label', 'profile-check');
@@ -198,7 +200,15 @@ export async function showProfiles(focus?: string) {
     return row;
   }
   for (const row of rows) list.append(entry(row));
-  body.append(list);
+  body.append(
+    list,
+    help(
+      uiText(
+        '自動バックアップはメインだけが対象です。追加の一覧は開いて個別にバックアップしてください。旧版の記録は一覧を開いた後に反映されます。',
+        'Automatic backups cover Main only. Open each additional profile to back it up separately or see records from earlier versions.',
+      ),
+    ),
+  );
   if (rows.some((row) => row.account))
     body.append(
       help(

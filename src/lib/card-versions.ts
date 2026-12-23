@@ -2,7 +2,7 @@ import type { Remote, RemoteResponse } from 'remotestoragejs/release/types/remot
 import type { CloudCredentials } from './cloud-auth';
 import { uiText } from './i18n';
 import { UserError } from './user-error';
-import { drivePostIds } from './drive-pagination';
+import { drivePostIds, useListedDriveId } from './drive-pagination';
 import { prepareDropboxCursor } from './dropbox-compat';
 import {
   CARD_VERSIONS_KEY,
@@ -15,6 +15,8 @@ import {
 } from './repository';
 import { normalizePost } from './validation';
 import type { Favorite } from './types';
+import { matches, packName, type FileStamp } from './packed-format';
+import { ListingChanged } from './packed-transfer';
 
 const folder = '/truefav/posts/';
 const BATCH_THRESHOLD = 512;
@@ -22,7 +24,7 @@ const BATCH_THRESHOLD = 512;
 const DROPBOX_CURSOR_THRESHOLD = 2_000;
 const card = /^\/truefav\/posts\/(\d{1,30}|web-[a-f0-9]{64})\.json$/;
 type Receipt = { revision: string; file?: string; digest: string };
-type Snapshot = { account: string; rows: [string, Receipt][] };
+type Snapshot = { account: string; rows: [string, Receipt][]; groups?: [string, Receipt][] };
 
 async function digest(value: unknown) {
   const bytes = new TextEncoder().encode(JSON.stringify(value));
@@ -32,6 +34,8 @@ async function digest(value: unknown) {
 
 // あくまで端末内の読み込み最適化。照合記録がない、読めない、または壊れている場合は実体を取得する。
 export class CardVersions {
+  grouped = false;
+  readonly groups = new Map<string, Receipt>();
   private changed = false;
   private readonly rows = new Map<string, Receipt>();
   private readonly previous = new Map<string, Receipt>();
@@ -53,6 +57,13 @@ export class CardVersions {
       const versions = new CardVersions(account, provider === 'googledrive');
       const snapshot = await getMeta<Snapshot>(CARD_VERSIONS_KEY);
       if (snapshot?.account === account && Array.isArray(snapshot.rows)) {
+        if (Array.isArray(snapshot.groups)) {
+          for (const row of snapshot.groups) {
+            if (Array.isArray(row) && packName.test(row[0]) && typeof row[1]?.digest === 'string')
+              versions.groups.set(row[0], row[1]);
+          }
+          versions.grouped = versions.groups.size > 0;
+        }
         for (const row of snapshot.rows) {
           if (!Array.isArray(row) || typeof row[0] !== 'string') continue;
           const receipt = row[1];
@@ -69,6 +80,32 @@ export class CardVersions {
       return versions;
     } catch {
       return;
+    }
+  }
+
+  // 切り替え前にこの端末で照合済みの個別ファイルを再度転送しない。
+  async verifiedSingle(post: Favorite, stamp: FileStamp) {
+    const receipt = this.previous.get(post.id);
+    return matches(receipt, stamp) && receipt?.digest === (await digest(post));
+  }
+
+  async saveGroups(groups: ReadonlyMap<string, Receipt>) {
+    if (
+      this.grouped &&
+      groups.size === this.groups.size &&
+      [...groups].every(([name, stamp]) => {
+        const prior = this.groups.get(name);
+        return matches(prior, stamp) && prior?.digest === stamp.digest;
+      })
+    )
+      return;
+    this.groups.clear();
+    for (const [name, receipt] of groups) this.groups.set(name, receipt);
+    this.grouped = true;
+    try {
+      await setMeta(CARD_VERSIONS_KEY, { account: this.account, rows: [], groups: Array.from(groups) });
+    } catch {
+      // 記録は再取得を省くためだけに使う。書き込めなければ次回は実体を確認する。
     }
   }
 
@@ -118,6 +155,7 @@ export class CardVersions {
   }
 
   addChecked(posts: Map<string, Favorite>) {
+    if (this.grouped) throw new ListingChanged();
     // 直前まで省略していた最後のカードを送信する場合も、キャッシュだけで
     // 「保存先に無い」と判定すると新規作成になってしまう。
     if (this.batch && !this.listing)
@@ -228,6 +266,7 @@ export class CardVersions {
         if (hit) return hit;
       }
       if (id && !options?.ifNoneMatch) receiving?.(downloaded.size);
+      if (id && this.drive) useListedDriveId(remote, path, this.listedId(path));
       // Dropbox のフォルダー版は端末内のキャッシュから 304 になり得る。
       // 一部を省く間は毎回実際の一覧で版を確認し、編集したカードを一覧に戻す。
       const firstListing = this.batch && !this.listing && path === folder;
@@ -241,6 +280,16 @@ export class CardVersions {
           : undefined;
       const result = await original.call(remote, path, refresh ? undefined : options);
       if (path === folder && result.statusCode !== 304) {
+        // 別の端末がまとめて保存した場合も自動認識する。個別カード用の
+        // キャッシュにグループを渡さず、呼び出し側で一覧から取り直す。
+        if (
+          result.statusCode === 200 &&
+          result.body &&
+          Object.keys(result.body).some((n) => packName.test(n))
+        ) {
+          this.grouped = true;
+          return { ...result, body: {} };
+        }
         this.listing =
           result.statusCode === 200 &&
           result.body &&

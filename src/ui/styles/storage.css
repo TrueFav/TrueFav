@@ -210,6 +210,21 @@
   line-height: 1.85;
 }
 
+.packed-sync {
+  display: grid;
+  gap: 5px;
+  margin-top: 14px;
+  border-left: 3px solid #dbb08b;
+  padding: 4px 0 4px 12px;
+  color: #756049;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  line-height: 1.7;
+}
+.packed-sync strong:first-child {
+  font-size: 14px;
+}
+
 .provider-switch-note {
   font-size: 12px;
   color: #ac7955;

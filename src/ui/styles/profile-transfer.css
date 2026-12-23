@@ -1,0 +1,48 @@
+.batch-bar:has(.profile-transfer-open) {
+  width: max-content;
+  max-width: calc(100vw - 264px);
+  flex-wrap: wrap;
+  justify-content: center;
+  row-gap: 6px;
+}
+.profile-transfer-choices {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 20px;
+  color: var(--ink);
+}
+.profile-transfer-preview summary {
+  color: #884127;
+  cursor: pointer;
+  font-weight: 600;
+}
+.profile-transfer-preview ol {
+  padding-left: 24px;
+  max-height: 20vh;
+  overflow: auto;
+  color: #795641;
+  overflow-wrap: anywhere;
+  line-height: 1.65;
+}
+.profile-transfer .dialog-footer {
+  flex-wrap: wrap;
+}
+.profile-transfer .dialog-heading p {
+  font-size: 13px;
+  color: #795641;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 600px) {
+  .batch-bar:has(.profile-transfer-open) {
+    max-width: calc(100vw - 25px);
+  }
+}
+@media (max-width: 480px) {
+  .profile-transfer .dialog-body,
+  .profile-transfer .dialog-footer {
+    padding: 12px;
+  }
+  .profile-transfer .dialog-footer .button {
+    white-space: normal;
+  }
+}

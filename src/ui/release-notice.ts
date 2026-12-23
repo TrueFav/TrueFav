@@ -765,10 +765,54 @@ function releaseContents(open: Open) {
   prior.append(el('summary', '', heading('0.20.3')), priorProgressDetails(open));
   const sync = el('details', 'release-sync');
   sync.append(el('summary', '', heading('0.20.2')), syncDetails(open));
+  const profiles = el('details', 'release-profiles');
+  profiles.append(el('summary', '', heading('0.21.0')), profileDetails(open));
+  const current = el('div', 'release-details');
+  current.append(
+    el(
+      'p',
+      '',
+      uiText(
+        'メインのGoogle Drive・Dropboxでは、接続済みの保存先にも「まとめて同期」を適用します。旧版では読めないため、全端末を0.21.1以降に更新してください。従来の個別ファイルも残るため、クラウドの空き容量をご確認ください。',
+        'Grouped sync now applies to all Google Drive and Dropbox connections in Main. Older versions cannot read grouped cards. Update every device to 0.21.1 or later and check your available cloud storage. TrueFav also keeps the original individual files.',
+      ),
+    ),
+    el(
+      'p',
+      '',
+      uiText(
+        '選択したカードを別のプロファイルにコピー・移動できます。バックアップ日と同期容量も確認できます。',
+        'Copy or move selected cards between profiles. Check backup dates and sync space under Profiles.',
+      ),
+    ),
+    el(
+      'p',
+      '',
+      uiText(
+        'Markdownで検索・置換、見出しへの移動、メモ同士のリンクが使えます。リンク先から参照元のメモもたどれます。',
+        'Find and replace text, jump to headings and link notes in Markdown. Open a linked note to see which notes refer to it.',
+      ),
+    ),
+    el(
+      'p',
+      '',
+      uiText(
+        '設定を横断して検索できます。SNSや右クリックからの保存先はメインです。',
+        'Search across settings. Social actions and right-clicks save to Main.',
+      ),
+    ),
+    button(
+      uiText('基本設定', 'General'),
+      'button secondary small release-general',
+      () => open('general'),
+      'settings',
+    ),
+  );
   history.append(
     el('h2', '', heading(noticeVersion)),
-    profileDetails(open),
+    current,
     previousLabel(),
+    profiles,
     markdown,
     search,
     migration,

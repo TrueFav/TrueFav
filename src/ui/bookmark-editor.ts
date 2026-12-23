@@ -1,3 +1,4 @@
+import { showSaveDestination } from './save-destination';
 import { markdownEditor } from './markdown-note';
 import { memoRecovery } from './memo-draft';
 import { pageImageEditor } from './page-image-editor';
@@ -50,6 +51,7 @@ function showEditor(
   const options = bookmarkOptions(item, { web, demo: isDemo, shared: !!shared });
   const { current, tweet } = options;
   const modal = dialog(options.heading, options.description);
+  if (!item) showSaveDestination(modal.body);
   const form = el('form', 'bookmark-form');
   form.id = 'bookmark-form';
   if (item && !isDemo) form.append(sharingPanel(item));

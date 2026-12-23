@@ -32,7 +32,12 @@ function notifyListeners(edits?: LocalEdits, received?: boolean) {
 
 export function notify(edits?: LocalEdits, received?: boolean) {
   notifyListeners(edits, received);
-  if (!inProfile()) channel?.postMessage('changed');
+  if (!inProfile()) notifyMainTabs();
+}
+
+// 他のプロファイルからメインにコピーした場合は、その画面の購読者を起こさない。
+export function notifyMainTabs() {
+  channel?.postMessage('changed');
 }
 
 // 引き継ぎ専用タブは同期を起動せず、照合と端末内の整理を同じトランザクションで行う。

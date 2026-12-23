@@ -10,6 +10,7 @@ import { sharingExpiresAt } from './mcp-duration';
 import { canAddMcpTag, matchesMcpTag, matchesRemoteCard, memoFitsIndex } from './mcp-scope';
 import { parseMcpRequest, type McpRequest, type WriteOp } from './mcp-request';
 import { createNote } from './note';
+import { bindMemoLinks } from './note-link-store';
 import { libraryDatabase as db } from './profile-context';
 import { domainTagsEnabled, getMeta, notify } from './repository-state';
 import { otherSavedLink, prepareSavedLink } from './saved-link-index';
@@ -29,6 +30,7 @@ export interface McpChange {
   before?: string;
   tags?: string[];
   memo?: string;
+  noteLinks?: Favorite['noteLinks'];
   length?: number;
 }
 export async function mcpHistory() {
@@ -151,6 +153,8 @@ export async function commitMcpRequest(
         log.memo = current.memo;
         next.memo = change.memo;
       }
+      if (change.op !== 'tags' && current.noteLinks) log.noteLinks = current.noteLinks;
+      if (next.memo !== current.memo) await bindMemoLinks(tx, next);
       await saveLocalChange(tx, next, memoBase(current));
     } else {
       // 新規作成で既存のURLや削除記録を上書きしない。
@@ -162,6 +166,7 @@ export async function commitMcpRequest(
       }
       made.updatedAt = revision;
       if (await domainTagsEnabled(tx)) made.tags = withDomainTag(made.url, made.tags);
+      await bindMemoLinks(tx, made);
       await saveLocalChange(tx, made);
     }
     record();
@@ -199,6 +204,8 @@ export async function undoMcpChanges(ids: string[]) {
         const restored = edit.op === 'append' ? post.memo?.slice(0, edit.length) : edit.memo;
         if (restored) next.memo = restored;
         else delete next.memo;
+        if (edit.noteLinks) next.noteLinks = edit.noteLinks;
+        else delete next.noteLinks;
       } else {
         next.trashedAt = new Date().toISOString();
         hidden.add(next.id);

@@ -192,7 +192,8 @@ for (const provider of ['googledrive', 'dropbox'] as const) {
     async (t) => {
       const mock = provider === 'googledrive' ? google() : dropbox();
       connect(t, mock.handle);
-      const store = profileStore({ ...account, provider });
+      const sizes: number[] = [];
+      const store = profileStore({ ...account, provider }, undefined, (bytes) => sizes.push(bytes));
       assert.deepEqual(await store.list(), []);
       assert.equal(await store.read(snapshot), undefined);
       assert.equal(mock.files.size, 0);
@@ -200,6 +201,7 @@ for (const provider of ['googledrive', 'dropbox'] as const) {
       await store.write(manifest, '目録');
       await store.write(snapshot, '第1版');
       await store.write(other, 'ほかの目録');
+      assert.deepEqual(sizes, [Buffer.byteLength('第1版')]);
       mock.events.length = 0;
       assert.deepEqual(await store.list(), [manifest, snapshot, other]);
       assert.deepEqual(mock.events, []);

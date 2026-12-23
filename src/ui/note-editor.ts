@@ -1,3 +1,4 @@
+import { showSaveDestination } from './save-destination';
 import { markdownEditor } from './markdown-note';
 import { saveNote } from '../lib/client';
 import { uiText } from '../lib/i18n';
@@ -22,6 +23,7 @@ export function editNote({ render, refresh }: LibraryView, current?: Bookmark) {
         ),
   );
   const form = el('form', 'bookmark-form note-form');
+  if (!current) showSaveDestination(modal.body);
   form.id = 'note-form';
   if (current && !isDemo) form.append(sharingPanel(current));
 

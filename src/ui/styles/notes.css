@@ -73,3 +73,30 @@
     text-wrap: balance;
   }
 }
+.note-backlinks {
+  margin-block: 10px;
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+  font-size: 13px;
+  color: #7c5039;
+}
+.note-backlinks summary {
+  cursor: pointer;
+  padding-block: 5px;
+}
+.note-backlink {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: inherit;
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  padding: 8px;
+  border-radius: 8px;
+}
+.note-backlink:hover,
+.note-backlink:focus-visible {
+  background: #fff1e6;
+  text-decoration: underline;
+}

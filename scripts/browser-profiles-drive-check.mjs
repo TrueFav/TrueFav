@@ -23,6 +23,7 @@ const sessions = new Map();
 const reads = [];
 const errors = [];
 
+let expireNextRead = false;
 async function drive(route, { pathname, searchParams }) {
   const req = route.request();
   const method = req.method();
@@ -45,6 +46,10 @@ async function drive(route, { pathname, searchParams }) {
     shared: false,
     trashed: false,
   });
+  if (expireNextRead && method === 'GET') {
+    expireNextRead = false;
+    return route.fulfill({ status: 401, headers, json: { error: { code: 401 } } });
+  }
   if (pathname === '/drive/v3/files') {
     if (method === 'POST') {
       const item = create();
@@ -243,7 +248,27 @@ try {
   await cards.filter({ hasText: secret }).waitFor();
   assert.equal(await cards.count(), 1);
   assert.ok(reads.includes(lockedFile) && !reads.includes(ordinaryFile));
+  // クラウドが認証切れを返したとき、変更は端末に残し、次のオンライン復帰で送信する。
+  await cards.getByRole('button', { name: 'メモを編集', exact: true }).click();
+  const changed = 'DriveOfflineRevision';
+  await page.locator('#note-form textarea').fill(changed);
+  expireNextRead = true;
+  await page.locator('#note-form button[type=submit],button[form=note-form][type=submit]').first().click();
+  await cards.filter({ hasText: changed }).waitFor();
+  await menu.click();
+  const status = page.locator('dialog[open] .profile-caption').first();
+  const sync = page.locator('dialog[open] button:enabled').filter({ hasText: '今すぐ同期' });
+  await sync.click();
+  await status.filter({ hasText: /認証|接続/ }).waitFor();
+  assert.equal(expireNextRead, false);
+  assert.equal(content.size, 4);
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await sync.waitFor();
+  await status.filter({ hasText: /最終同期/ }).waitFor();
+  assert.equal(content.size, 5);
+  for (const raw of content.values()) assert.ok(!raw.includes(changed));
   await second.context.close();
+  console.log('PASS simulated Drive authorization failure followed by online recovery');
   assert.deepEqual(errors, []);
   console.log(
     'PASS profiles Drive · shared account, independent snapshots, encrypted recovery on another device',

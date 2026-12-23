@@ -1,4 +1,4 @@
-import { savedMarkdown } from './markdown-note';
+import { appendBacklinks, savedMarkdown } from './markdown-note';
 import { articles } from '../integrations/articles';
 import { attachmentSummary } from '../lib/attachment-summary';
 import { uiText } from '../lib/i18n';
@@ -254,6 +254,7 @@ export function createCards({
           savedMarkdown(note, view),
         ),
       );
+      appendBacklinks(card, note, view);
     } else if (page) {
       if (site?.cover && attached?.cover === undefined) {
         const cover = site.cover({

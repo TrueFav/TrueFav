@@ -25,6 +25,16 @@ export function socialSettings(panel: HTMLElement) {
       ?.storage?.local?.remove(socialStartKey)
       .catch(() => {});
 
+  panel.append(
+    el(
+      'p',
+      'save-destination',
+      uiText(
+        'SNS・右クリック・ショートカットからの保存先は、開いているプロファイルにかかわらずメインです。',
+        'Social actions, right-clicks and shortcuts save to Main, regardless of the open profile.',
+      ),
+    ),
+  );
   saveModeSettings(panel);
   socialSites(panel);
   manualSaveGuide(panel);
@@ -99,6 +109,7 @@ function socialSites(panel: HTMLElement) {
 
   function addSite(network: CaptureService, origin: string, newlyConnected = false) {
     const site = socialSiteRow(network, origin, { diagnostics, newlyConnected, connected });
+    site.row.dataset.network = network;
     inputs.set(origin, site.input);
     if (diagnostics) checks.push(site.check);
     sites.append(site.row);

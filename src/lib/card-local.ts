@@ -98,7 +98,7 @@ export async function setCardPin(id: string, pinned: boolean) {
 // 未保存の原稿はカードとは別に扱う。同期キューや検索索引、バックアップに入れない。
 export type MemoDraft = { revision: string; memo: string; title?: string; site?: string };
 export type DraftTarget = 'new-note' | 'new-link' | `card:${string}`;
-function draftKey(target: DraftTarget) {
+export function draftKey(target: DraftTarget) {
   return 'memo-draft:' + target;
 }
 export function readMemoDraft(target: DraftTarget) {

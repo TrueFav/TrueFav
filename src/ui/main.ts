@@ -3,6 +3,7 @@
 
 import { currentProfile, enterProfile, watchProfile } from './profile-session';
 import { profileHeader, showProfiles } from './profile-panel';
+import { profileTransferButton } from './profile-transfer';
 import { inProfile, mainDatabase } from '../lib/profile-context';
 import { migrateCredentials } from '../lib/credential-store';
 import { completeProfileLogin, profileLoginPending } from '../lib/profile-accounts';
@@ -225,7 +226,7 @@ function buildTopbar() {
   }
 
   utilities.append(sync.syncPill);
-  if (!isDemo) profileHeader(utilities);
+  if (!isDemo) profileHeader(utilities, () => openSettings('data'));
   topbar.append(breadcrumbs, utilities);
 
   if (isDemo) {
@@ -551,6 +552,9 @@ function renderSelection() {
         () => openTags([...selected], true),
         'tag',
       ),
+    );
+    if (!isDemo) batchBar.append(profileTransferButton(view, showProfiles));
+    batchBar.append(
       button(
         uiText('削除', 'Move to trash'),
         'button danger-quiet small',

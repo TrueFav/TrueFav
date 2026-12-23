@@ -17,6 +17,7 @@ import { uiText } from '../lib/i18n';
 import { userErrorMessage } from '../lib/user-error';
 import { library, isDemo } from './library-state';
 import { action, dialog } from './dialogs';
+import { profileBackups, profileCapacity, recoverBackupSummary, warnOnProfileSize } from './profile-health';
 import { button, el, icon } from './elements';
 import './styles/profiles.css';
 
@@ -224,7 +225,7 @@ export async function enterProfile(app: HTMLElement) {
       });
     }
     const database = key ? await openVault(id, key) : await openLibrary('truefav-profile-' + id);
-    bindProfile(database);
+    bindProfile(database, profile.descriptor);
     currentProfile = profile;
     installTimer();
     box.remove();
@@ -267,7 +268,7 @@ export async function syncCurrent() {
     updateStatus();
     const account = await profileCredentials(p.account);
     alive();
-    conflicts = await syncProfile(p, key, profileStore(account, controller.signal), alive);
+    conflicts = await syncProfile(p, key, profileStore(account, controller.signal, warnOnProfileSize), alive);
     alive();
     library.sync = {
       status: 'connected',
@@ -302,6 +303,7 @@ function schedule() {
 export function watchProfile(onStatus: () => void) {
   const p = currentProfile;
   if (!p || !inProfile()) return;
+  void recoverBackupSummary(p.descriptor.id).catch(() => {});
   updateStatus = onStatus;
   subscribe((_, received) => {
     // 受信内容による一覧の再描画から、もう一度全件取得を始めない。
@@ -331,7 +333,7 @@ export function watchProfile(onStatus: () => void) {
   void syncCurrent();
 }
 
-export function profileStatusPanel() {
+export function profileStatusPanel(openData?: () => void) {
   const p = currentProfile;
   if (!p) return;
   const modal = dialog(p.descriptor.name);
@@ -393,10 +395,12 @@ export function profileStatusPanel() {
       detail.append(sync);
     }
   };
+  const health = el('div', 'profile-health');
   const prior = updateStatus;
   const notify = () => {
     prior();
     refresh();
+    if (!running && modal.box.isConnected) health.replaceChildren(profileBackups(p), profileCapacity(p));
   };
   updateStatus = notify;
   modal.box.addEventListener(
@@ -406,7 +410,18 @@ export function profileStatusPanel() {
     },
     { once: true },
   );
-  modal.body.append(status, detail, description);
+  health.append(profileBackups(p), profileCapacity(p));
+  modal.body.append(status, detail, health);
+  if (openData)
+    modal.body.append(
+      button(
+        uiText('バックアップとデータ管理', 'Backups & data'),
+        'button secondary small',
+        openData,
+        'download',
+      ),
+    );
+  modal.body.append(description);
   if (p.enabled)
     modal.body.append(
       el(

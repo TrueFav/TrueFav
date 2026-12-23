@@ -692,7 +692,8 @@ async function checkMigrationLinks(browser, locale, width) {
     // 移行したチェックリストも、通常のメモと同様に一覧から変更できる。
     assert.equal(await tasks.locator('input:enabled').count(), 2);
     const original = await tasks.nth(1).locator('input').elementHandle();
-    await original.check();
+    // 保存が速いと check() の状態再確認前に元の input が消える。押下後の結果を再読み込みで確かめる。
+    await original.click();
     // チェックマークはクリック直後に変わる。保存完了で一覧が描き直されてから再読み込みする。
     await original.waitForElementState('hidden');
     await page.reload();

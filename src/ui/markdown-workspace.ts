@@ -7,6 +7,7 @@ export function expandMarkdown(
   controls: HTMLElement,
   toolbar: HTMLElement,
   save: HTMLButtonElement,
+  dismissNavigation: () => boolean,
 ) {
   const box = el('dialog', 'markdown-workspace');
   const title = uiText('メモを編集', 'Edit note');
@@ -64,7 +65,7 @@ export function expandMarkdown(
   }
   box.addEventListener('cancel', (event) => {
     event.preventDefault();
-    restore();
+    if (!dismissNavigation()) restore();
   });
   box.addEventListener(
     'keydown',
@@ -74,8 +75,9 @@ export function expandMarkdown(
       if (event.key === 'Escape' && !(event.target as HTMLElement).matches('.markdown-cell')) {
         event.preventDefault();
         event.stopPropagation();
-        restore();
+        if (!dismissNavigation()) restore();
       } else if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+        if ((event.target as HTMLElement).closest('.markdown-navigation-panel')) return;
         event.preventDefault();
         event.stopPropagation();
         commit();

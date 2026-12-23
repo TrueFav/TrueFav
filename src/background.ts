@@ -93,14 +93,14 @@ function installMenus() {
   return Promise.resolve(webext().contextMenus.removeAll()).then(() => {
     webext().contextMenus.create({
       id: bookmarkCommand,
-      title: uiText('このページをTrueFavに保存', 'Save this page to TrueFav'),
+      title: uiText('このページをTrueFavに保存（メイン）', 'Save this page to TrueFav (Main)'),
       contexts: ['page', 'selection', 'link', 'image', 'video', 'audio'],
       documentUrlPatterns: ['https://*/*', 'http://*/*'],
     });
 
     webext().contextMenus.create({
       id: manualLinkCommand,
-      title: uiText('このリンクをTrueFavに保存', 'Save this link to TrueFav'),
+      title: uiText('このリンクをTrueFavに保存（メイン）', 'Save this link to TrueFav (Main)'),
       contexts: ['link'],
       targetUrlPatterns: manualOnlyDomains.map((host) => '*://*.' + host + '/*'),
     });
@@ -184,16 +184,32 @@ async function openReview(draft: Reviewable<Bookmark>, requestId?: string) {
   }
 }
 
-async function showBadge(tabId: number, text: string) {
+// ページに新しくUIを挿入せず、拡張アイコンの保存結果にも行き先を明示する。
+const feedback = new Map<number, ReturnType<typeof setTimeout>>();
+async function showBadge(tabId: number, text: string, saved = false) {
+  clearTimeout(feedback.get(tabId));
+  const action = webext().action;
+  const label = saved
+    ? text === 'URL'
+      ? uiText('メインに投稿のリンクのみ保存しました', 'Only the post link was saved to Main')
+      : uiText('メインに保存しました', 'Saved to Main')
+    : '';
+  if (action.setTitle) void action.setTitle({ tabId, title: label }).catch(() => {});
+
   await webext()
     .action.setBadgeText({ tabId, text })
     .catch(() => {});
 
-  setTimeout(() => {
-    void webext()
-      .action.setBadgeText({ tabId, text: '' })
-      .catch(() => {});
-  }, 2500);
+  feedback.set(
+    tabId,
+    setTimeout(() => {
+      feedback.delete(tabId);
+      if (action.setTitle) void action.setTitle({ tabId, title: '' }).catch(() => {});
+      void webext()
+        .action.setBadgeText({ tabId, text: '' })
+        .catch(() => {});
+    }, 2500),
+  );
 }
 
 // 手動保存専用のサイトでは、ブラウザが渡した URL と選択された文章だけを使う。
@@ -332,7 +348,7 @@ async function submitPage(
   }
 
   const badge = await savePageWithArticle(draft, article);
-  await showBadge(tabId, badge);
+  await showBadge(tabId, badge, true);
   return badge === 'URL' ? 'link-only' : 'saved';
 }
 
@@ -384,7 +400,7 @@ async function capturePage(
         await openReview(result, requestId);
         return 'review';
       }
-      await showBadge(tabId, '✓');
+      await showBadge(tabId, '✓', true);
       return isSocialBookmark({ url: draft.url }) ? 'social' : 'saved';
     };
 
@@ -609,8 +625,9 @@ webext().runtime.onMessage.addListener(
 
     handleRequest(message, sender, pageUrl, origin, onX).then(
       (data) => {
-        // 保存済みの添付画像は、サイト内の編集画面には送らない。
+        // 保存済みの添付画像と内部リンクの識別子は、サイト内の編集画面には送らない。
         if (data && 'attachments' in data) delete data.attachments;
+        if (data && 'noteLinks' in data) delete data.noteLinks;
         respond({ ok: true, data });
       },
       (error) =>

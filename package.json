@@ -1,6 +1,6 @@
 {
   "name": "truefav",
-  "version": "0.21.0",
+  "version": "0.21.1",
   "license": "MIT",
   "private": true,
   "type": "module",
@@ -12,6 +12,8 @@
     "setup:config": "node scripts/setup-config.mjs",
     "format": "prettier --write \"{src,mcp,scripts,tests,web,public}/**/*.{ts,js,mjs,css,html}\" index.html tsconfig.json",
     "format:check": "prettier --check \"{src,mcp,scripts,tests,web,public}/**/*.{ts,js,mjs,css,html}\" index.html tsconfig.json",
+    "benchmark:profiles": "node --import tsx scripts/benchmark-profiles.mjs",
+    "check:profile-transfer": "node scripts/browser-profile-transfer-check.mjs",
     "benchmark": "node --import tsx scripts/benchmark.mjs",
     "build:mcp": "node scripts/build-mcp.mjs",
     "check:mcp": "node scripts/check-mcp.mjs",

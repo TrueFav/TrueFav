@@ -283,7 +283,7 @@ export function runAutoBackup(force = false, now = Date.now()) {
     state.checked = now;
     const previous = state.history[0];
     let file: Blob | undefined;
-    const receipt = state.folder ? trackFile('folder') : undefined;
+    const receipt = state.folder ? trackFile('folder', !!secret) : undefined;
 
     try {
       const write = async (part: Blob) => {

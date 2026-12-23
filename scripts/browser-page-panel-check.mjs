@@ -120,6 +120,22 @@ try {
   const page = prefs.locator('[value=page]');
   const always = prefs.locator('[name="' + auto + '"]');
   assert.equal(await page.isVisible(), false, '詳細設定を開いた直後はサイドバー設定を折りたたむ');
+  const icons = library.locator('#settings-panel > [data-setting=siteIcons] input');
+  await icons.waitFor();
+  assert.equal(await prefs.locator('[data-setting=siteIcons]').count(), 0);
+  assert.equal(await icons.isChecked(), false);
+  const settingsSearch = library.locator('.settings-find input');
+  await settingsSearch.fill('ファビコン');
+  await settingsSearch.press('Enter');
+  await library.locator('[data-setting=siteIcons].settings-found').waitFor();
+  assert.equal(await page.isVisible(), false, '検索でアイコンの設定を開いてもサイドバー設定は展開しない');
+  assert.equal(await library.evaluate(() => window.iconRequest), undefined);
+  await icons.click();
+  await library.waitForFunction(
+    () => window.iconRequest && !document.querySelector('[data-setting=siteIcons] input').checked,
+  );
+  assert.deepEqual(await library.evaluate(() => window.iconRequest), ['favicon']);
+  await library.locator('[data-setting=siteIcons] [role=status]').filter({ hasText: 'オフのまま' }).waitFor();
   await expand.click();
   await prefs.locator('[value=page]:checked').waitFor({ state: 'attached' });
   await always.waitFor();
@@ -135,13 +151,6 @@ try {
   assert.equal(await seconds.isVisible(), false);
   const waitValue = async (key, value) =>
     library.waitForFunction(async ([k, v]) => (await chrome.storage.local.get(k))[k] === v, [key, value]);
-  const icons = prefs.locator('[name="truefav:side-panel:favicon"]');
-  assert.equal(await icons.isChecked(), false);
-  await icons.click();
-  await library.waitForFunction(
-    () => window.iconRequest && !document.querySelector('[name="truefav:side-panel:favicon"]').checked,
-  );
-  assert.deepEqual(await library.evaluate(() => window.iconRequest), ['favicon']);
   await always.scrollIntoViewIfNeeded();
   await screenshot(library, 'sidebar-settings');
   const site = await context.newPage();

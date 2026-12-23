@@ -52,7 +52,7 @@ async function save(page, index, withEditor) {
     assert.ok(host?.shadowRoots?.length, 'capture shadow root');
     const panel = host.shadowRoots.flatMap(nodes);
     assert.ok(
-      panel.some((node) => node.nodeValue === 'TrueFavに保存しました'),
+      panel.some((node) => node.nodeValue === 'TrueFavのメインに保存しました'),
       'saved without a review prompt',
     );
     const fields = panel.filter((node) => ['INPUT', 'TEXTAREA'].includes(node.nodeName));

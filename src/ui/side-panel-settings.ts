@@ -26,10 +26,7 @@ export function sidePanelPreferences(container: HTMLElement, posts: Favorite[], 
     el(
       'small',
       '',
-      uiText(
-        'ツールバーの動作、自動表示、サイトのアイコン、新しいタブ',
-        'Toolbar behavior, automatic display, site icons and new tabs',
-      ),
+      uiText('ツールバーの動作、自動表示、新しいタブ', 'Toolbar behavior, automatic display and new tabs'),
     ),
   );
   heading.append(caption, icon('chevron'));
@@ -172,65 +169,6 @@ export function sidePanelPreferences(container: HTMLElement, posts: Favorite[], 
   };
   const pageOptions = el('div', 'panel-page-options');
   pageOptions.append(guide, hide.row, delay, delayGuide, auto.row, autoStatus, permission, revoke);
-  const iconAccess: chrome.permissions.Permissions = { permissions: ['favicon'] };
-  const icons = option(
-    'truefav:side-panel:favicon',
-    uiText('サイトのアイコンを表示', 'Show site icons'),
-    changeIcons,
-  );
-  const iconStatus = el('div');
-  iconStatus.setAttribute('role', 'status');
-  const iconGuide = el(
-    'p',
-    'panel-guide',
-    uiText(
-      '一覧とサイドバーで、この端末のChromeにあるアイコンを使います。TrueFavはアイコンを外部に取りに行かず、保存もしません。',
-      'The library and sidebar use icons from Chrome on this device. TrueFav does not contact external sites for icons or store them.',
-    ),
-  );
-  iconGuide.id = 'panel-site-icons-guide';
-  icons.input.setAttribute('aria-describedby', iconGuide.id);
-  // Chromeの許可状態だけを使う。手動で権限を取り消した場合も表示を合わせる。
-  let iconRevision = 0;
-  async function refreshIcons(requested?: boolean) {
-    const current = ++iconRevision;
-    try {
-      const granted = await api.permissions.contains(iconAccess);
-      if (current !== iconRevision) return;
-      icons.input.checked = granted;
-      icons.input.indeterminate = false;
-      iconStatus.textContent =
-        requested === undefined || granted === requested
-          ? ''
-          : requested
-            ? uiText('サイトのアイコンの表示はオフのままです。', 'Site icons remain off.')
-            : uiText(
-                'アイコンの許可を取り消せませんでした。もう一度お試しください。',
-                'Couldn’t revoke icon access. Try again.',
-              );
-    } catch {
-      if (current !== iconRevision) return;
-      icons.input.indeterminate = true;
-      iconStatus.textContent = uiText(
-        'アイコンの許可を確認できません。設定を開き直してください。',
-        'Couldn’t check icon access. Reopen settings.',
-      );
-    }
-  }
-  async function changeIcons(enabled: boolean) {
-    const focused = document.activeElement === icons.input;
-    icons.input.disabled = true;
-    iconStatus.textContent = '';
-    try {
-      if (enabled) await api.permissions.request(iconAccess);
-      else await api.permissions.remove(iconAccess);
-    } catch {
-      // 拒否や権限変更の失敗も、直後に実際の状態を確認して案内する。
-    }
-    await refreshIcons(enabled);
-    icons.input.disabled = false;
-    if (focused && document.activeElement === document.body) icons.input.focus({ preventScroll: true });
-  }
   const showPins = option(newTabKey, uiText('新しいタブに固定リンクを表示', 'Show pinned links on new tabs'));
   const group = el('fieldset');
   group.disabled = true;
@@ -310,7 +248,7 @@ export function sidePanelPreferences(container: HTMLElement, posts: Favorite[], 
   const access = createSidebarAccess(api);
   async function load() {
     try {
-      await Promise.all([refreshAuto(), refreshIcons()]);
+      await refreshAuto();
       const saved = await api.storage.local.get([
         filterKey,
         newTabKey,
@@ -330,7 +268,6 @@ export function sidePanelPreferences(container: HTMLElement, posts: Favorite[], 
   }
   pageOptions.append(controls.fields, access.section);
   group.append(el('span', '', uiText('ツールバーのアイコン', 'Toolbar icon')), choices, pageOptions);
-  group.append(icons.row, iconStatus, iconGuide);
   group.append(
     el('strong', '', uiText('新しいタブでTrueFavを使う', 'Use TrueFav on new tabs')),
     el(
@@ -364,7 +301,6 @@ export function sidePanelPreferences(container: HTMLElement, posts: Favorite[], 
   };
   api.storage.onChanged.addListener(onChange);
   const refreshPermissions = (change: chrome.permissions.Permissions) => {
-    if (change.permissions?.includes('favicon')) void refreshIcons();
     if (change.origins?.length) void refreshAuto();
   };
   api.permissions.onRemoved.addListener(refreshPermissions);

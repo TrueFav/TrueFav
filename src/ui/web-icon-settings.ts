@@ -63,6 +63,7 @@ function iconChoice(initial: boolean) {
     input.checked = true;
     row.append(input, caption);
   } else {
+    row.dataset.setting = 'siteIcons';
     input.name = key;
     input.checked = choice() === 'on';
     input.onchange = () => save(input.checked);

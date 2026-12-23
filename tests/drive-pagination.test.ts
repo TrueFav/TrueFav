@@ -118,6 +118,7 @@ test('別ページで同じ同期ファイル名に異なるIDが見つかると
   const bookmark = 'web-' + 'a'.repeat(64) + '.json';
   for (const [path, name] of [
     ['/remotestorage/truefav/posts/', '123.json'],
+    ['/remotestorage/truefav/posts/', 'pack-v1-2f.json'],
     ['/remotestorage/trial/posts/', bookmark],
     ['/remotestorage/truefav/articles/', bookmark],
   ]) {

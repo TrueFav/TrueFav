@@ -5,6 +5,7 @@ import { scanRecords } from './record-scan';
 import { indexSavedLink } from './saved-link-index';
 import { memoBase, type MemoBase, type PendingMemoConflict } from './sync-merge';
 import type { Favorite } from './types';
+import { normalizePost } from './validation';
 
 // pending には2種類の行がある。利用者の変更は送信し、全件照合だけの行は一致を確認すれば消せる。
 export interface PendingChange {
@@ -82,19 +83,47 @@ export async function listPending(): Promise<Favorite[]> {
   ).filter((v): v is Favorite => !!v);
 }
 
+// 初回は1件ずつの照会を避けて同期待ちをまとめて読む。少数の編集だけなら該当IDに限定する。
+async function forPending(
+  pending: IDBObjectStore,
+  records: readonly Favorite[],
+  visit: (edit: PendingChange, post: Favorite) => void,
+) {
+  const selected = new Map(records.map((post) => [post.id, post]));
+  if (selected.size < 128 || selected.size * 4 < (await request(pending.count()))) {
+    const ids = [...selected.keys()];
+    for (let i = 0; i < ids.length; i += 128) {
+      const rows = await Promise.all(
+        ids.slice(i, i + 128).map((id) => request<PendingChange | undefined>(pending.get(id))),
+      );
+      for (const row of rows) if (row) visit(row, selected.get(row.id)!);
+    }
+    return;
+  }
+
+  let start: IDBKeyRange | undefined;
+  for (;;) {
+    const rows = await request<PendingChange[]>(pending.getAll(start, 256));
+    for (const row of rows) {
+      const post = selected.get(row.id);
+      if (post) visit(row, post);
+    }
+    if (rows.length < 256) return;
+    start = IDBKeyRange.lowerBound(rows[rows.length - 1].id, true);
+  }
+}
+
 // 送信に成功しても、その応答を受け取る前に通信が切れることがある。
 // 先に送信するメモを控え、復旧後の読み取りで自分の送信分を識別できるようにする。
-export async function rememberOutgoingMemos(posts: Favorite[]): Promise<void> {
+export async function rememberOutgoingMemos(posts: readonly Favorite[]): Promise<void> {
   const tx = (await db()).transaction('pending', 'readwrite');
   const pending = tx.objectStore('pending');
-  await commitWrites(tx, async () => {
-    for (const post of posts) {
-      if (post.deletedAt || post.trashedAt) continue;
-      const edit = await request<PendingChange | undefined>(pending.get(post.id));
-      if (!edit?.memoBase || edit.updatedAt < post.updatedAt) continue;
+  await commitWrites(tx, () =>
+    forPending(pending, posts, (edit, post) => {
+      if (post.deletedAt || post.trashedAt || !edit.memoBase || edit.updatedAt < post.updatedAt) return;
       pending.put({ ...edit, unverifiedMemo: memoBase(post) });
-    }
-  });
+    }),
+  );
 }
 
 export async function markSynced(id: string, updatedAt: string): Promise<void> {
@@ -109,6 +138,53 @@ export async function markSynced(id: string, updatedAt: string): Promise<void> {
       // 直接確認できた送信分まで比較元を進め、送信中の再編集は次回の同期に残す。
       store.put({ id, updatedAt: pending.updatedAt, memoBase: pending.unverifiedMemo });
     }
+  });
+}
+
+// 保存先から直接読み直したカードと、端末の現在の版を同時に照合する。
+// 同じ時刻のまま内容が変わっていても、未送信の変更を消さない。
+export async function markBatchSynced(records: readonly Favorite[]): Promise<void> {
+  if (!records.length) return;
+  const tx = (await db()).transaction(['pending', 'posts'], 'readwrite');
+  const pending = tx.objectStore('pending');
+  const posts = tx.objectStore('posts');
+  await commitWrites(tx, async () => {
+    const total = await request(pending.count());
+    if (!total) return;
+    const expected = new Map<string, Favorite>();
+    await forPending(pending, records, (edit, post) => {
+      if (edit.updatedAt === post.updatedAt) {
+        expected.set(post.id, post);
+      } else if (
+        edit.updatedAt > post.updatedAt &&
+        edit.unverifiedMemo?.updatedAt === post.updatedAt &&
+        JSON.stringify(edit.unverifiedMemo) === JSON.stringify(memoBase(post))
+      ) {
+        // 送信中の再編集は残し、確認できたメモまで比較元を進める。
+        pending.put({ id: post.id, updatedAt: edit.updatedAt, memoBase: edit.unverifiedMemo });
+      }
+    });
+    if (!expected.size) return;
+
+    const confirmed: string[] = [];
+    const check = (local: Favorite) => {
+      const remote = expected.get(local.id);
+      if (remote && JSON.stringify(normalizePost(local)) === JSON.stringify(normalizePost(remote)))
+        confirmed.push(local.id);
+    };
+    if (expected.size >= 128 && expected.size * 4 >= (await request(posts.count()))) {
+      await scanRecords(posts, check);
+    } else {
+      const ids = [...expected.keys()];
+      for (let i = 0; i < ids.length; i += 32) {
+        const batch = await Promise.all(
+          ids.slice(i, i + 32).map((id) => request<Favorite | undefined>(posts.get(id))),
+        );
+        for (const post of batch) if (post) check(post);
+      }
+    }
+    if (confirmed.length === total) pending.clear();
+    else for (const id of confirmed) pending.delete(id);
   });
 }
 

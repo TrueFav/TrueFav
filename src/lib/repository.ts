@@ -19,6 +19,8 @@ import { SavedLinkError, savedLinkKey } from './saved-link';
 import { indexSavedLink, otherSavedLink, prepareSavedLink } from './saved-link-index';
 import { inProfile, libraryDatabase as db } from './profile-context';
 import { createNote, isNoteUrl, type NoteInput } from './note';
+import { readNoteLinks } from './note-bindings';
+import { bindBeforeRename, bindMemoLinks } from './note-link-store';
 import { prepareArticle } from './article-search';
 import type { ArticleText } from './article';
 import { DEFAULT_SETTINGS } from './types';
@@ -133,6 +135,7 @@ export {
   finishRechecks,
   listPending,
   markAllPending,
+  markBatchSynced,
   markSynced,
   pendingIds,
   pendingKind,
@@ -411,6 +414,7 @@ function mergePostCapture(captured: CapturedPost, prior?: Post): Post {
 
   // 再取得した投稿には、端末で付けたメモや画像が含まれない。
   if (old?.memo) result.memo = old.memo;
+  if (old?.noteLinks) result.noteLinks = old.noteLinks;
   if (old?.attachments) result.attachments = old.attachments;
   if (old?.authorOverride !== undefined) result.authorOverride = old.authorOverride;
   if (old?.avatarOverride) result.avatarOverride = old.avatarOverride;
@@ -600,6 +604,7 @@ export async function saveBookmark(
     if (mode === 'new') throw new SavedLinkError(old);
 
     mergeBookmark(page, old, input, mode);
+    if (old.noteLinks) page.noteLinks = old.noteLinks;
     if (mode === 'edit' && baseMemo !== undefined) {
       const memo = memoForEdit(old.memo, input.memo, baseMemo);
       if (memo) page.memo = memo;
@@ -641,6 +646,7 @@ export async function saveBookmark(
     if (unchanged) return;
 
     page.updatedAt = nextDate(prior?.updatedAt);
+    if (page.memo !== old?.memo) await bindMemoLinks(tx, page);
     await saveLocalChange(tx, page, old && memoBase(old));
     indexFileCard(tx, page, prior);
   });
@@ -687,9 +693,16 @@ export async function saveNote(input: NoteInput, current?: Bookmark): Promise<Bo
     throw new UserError(uiText('保存できませんでした。', 'Couldn’t save.'));
   }
 
-  await commitWrites(tx, () => saveLocalChange(tx, saved, old && memoBase(old)));
+  let edits = new Map<string, { previous: string | null; item: Favorite }>();
+  await commitWrites(tx, async () => {
+    if (old?.kind === 'bookmark' && old.title !== saved.title) {
+      edits = await bindBeforeRename(tx, old, saved);
+    } else if (saved.memo !== old?.memo) await bindMemoLinks(tx, saved);
+    await saveLocalChange(tx, saved, old && memoBase(old));
+  });
   // この画面では、いま保存したメモを直接反映できる。別タブは従来どおり読み直す。
-  notify(new Map([[saved.id, { previous: old?.updatedAt ?? null, item: libraryRow(saved) }]]));
+  edits.set(saved.id, { previous: old?.updatedAt ?? null, item: libraryRow(saved) });
+  notify(edits);
   return saved;
 }
 
@@ -854,6 +867,9 @@ export async function commitReview(
 
   await commitWrites(tx, async () => {
     if (prepared) await changeArticle(tx, item.id, prepared);
+    if (old?.noteLinks && !old.deletedAt) item.noteLinks = old.noteLinks;
+    else delete item.noteLinks;
+    if (item.memo !== old?.memo) await bindMemoLinks(tx, item);
     await saveLocalChange(tx, item, old && !old.deletedAt ? memoBase(old) : undefined);
     indexFileCard(tx, item, old);
   });
@@ -880,7 +896,10 @@ export async function updateAnnotations(
   if (changes.attachments !== undefined) rememberCoverChoice(item, previousImages);
   const previous = item.updatedAt;
   item.updatedAt = nextDate(previous);
-  await commitWrites(tx, () => saveLocalChange(tx, item, before));
+  await commitWrites(tx, async () => {
+    if ((item.memo ?? '') !== before.memo) await bindMemoLinks(tx, item);
+    await saveLocalChange(tx, item, before);
+  });
   notify(new Map([[id, { previous, item: libraryRow(item) }]]));
 }
 
@@ -973,6 +992,8 @@ export async function resolveMemoConflict(
     updatedAt: conflict.remoteUpdatedAt,
     tags: edit.memoBase.tags,
   };
+  const links = readNoteLinks(conflict.remoteNoteLinks, remote.memo);
+  if (links) remote.noteLinks = links;
   if (local.kind === 'bookmark' && conflict.remoteYoutubeChannel !== undefined)
     remote.youtubeChannel = normalizeYoutubeChannel(local.url, conflict.remoteYoutubeChannel);
   if (local.kind === 'bookmark' && conflict.remotePageImage !== undefined)
@@ -1054,6 +1075,59 @@ export async function unchangedRemoteIds(remote: ReadonlyMap<string, Favorite>) 
   }
   await Promise.all(batch);
   return same;
+}
+
+// ID順に渡された一組について、画像や未送信のメモを開かずキーだけで確認する。
+// 他のカードが多く範囲の末尾まで届かない場合は、必要なIDだけ調べ直す。
+async function existingKeys(store: IDBObjectStore, batch: Favorite[]) {
+  const range = IDBKeyRange.bound(batch[0].id, batch[batch.length - 1].id);
+  const keys = await request(store.getAllKeys(range, batch.length + 1));
+  if (keys.length <= batch.length) return new Set(keys);
+  return new Set(await Promise.all(batch.map(({ id }) => request(store.getKey(id)))));
+}
+
+// メインの初回受信。追加だけをまとめ、手元の編集・ゴミ箱・削除記録の扱いは
+// mergeRemote に任せる。呼び出し側は今回追加できたIDだけを通常の比較から除く。
+export async function insertMissingRemote(records: readonly Favorite[]): Promise<Set<string>> {
+  const incoming: Favorite[] = [];
+  const batchSize = 256;
+  // URLとIDの照合に非同期の計算があるため、書き込み開始前に検査する。
+  for (let i = 0; i < records.length; i += batchSize) {
+    incoming.push(...(await Promise.all(records.slice(i, i + batchSize).map(validatedRecord))));
+  }
+  incoming.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  if (incoming.some((post, i) => post.id === incoming[i - 1]?.id))
+    throw new UserError(uiText('保存先のカードを確認できませんでした。', 'Couldn’t verify the saved card.'));
+
+  const added = new Set<string>();
+  const live = incoming.filter((post) => !post.deletedAt && !post.trashedAt);
+  try {
+    for (let i = 0; i < live.length; i += batchSize) {
+      const batch = live.slice(i, i + batchSize);
+      const tx = (await db()).transaction(['posts', 'pending', 'meta'], 'readwrite');
+      const posts = tx.objectStore('posts');
+      const inserted: string[] = [];
+      await commitWrites(tx, async () => {
+        // 他のタブで保存されたカードは、ここで同じトランザクション内で検出する。
+        const [existing, pending] = await Promise.all([
+          existingKeys(posts, batch),
+          existingKeys(tx.objectStore('pending'), batch),
+        ]);
+        for (const post of batch) {
+          if (existing.has(post.id) || pending.has(post.id)) continue;
+          posts.add(post);
+          indexSavedLink(tx, post);
+          indexFileCard(tx, post);
+          inserted.push(post.id);
+        }
+      });
+      for (const id of inserted) added.add(id);
+    }
+  } finally {
+    // 途中で容量不足になった場合も、確定した分の表示を一度だけ更新する。
+    if (added.size) notify(undefined, true);
+  }
+  return added;
 }
 
 // 追加プロファイルの初回受信。検証済みのカードをまとめて保存し、

@@ -22,6 +22,7 @@ let ids = 0;
 let uploads = 0;
 let downloads = 0;
 let originalCalls = 0;
+let groupName;
 const headers = { 'Access-Control-Allow-Origin': app, 'Access-Control-Expose-Headers': 'Location' };
 const folderType = 'application/vnd.google-apps.folder';
 const privateItem = { trashed: false, ownedByMe: true, shared: false };
@@ -43,7 +44,7 @@ function v2(item) {
     title: item.name,
     mimeType: item.mimeType,
     etag: '"test-' + item.id + '"',
-    ...(item.card && { downloadUrl: api + '/fixture-download/card' }),
+    ...(item.pack && { downloadUrl: api + '/fixture-download/card' }),
   };
 }
 
@@ -84,26 +85,36 @@ async function respond(route) {
     return json(v2(syncFolder(metadata.title, metadata.parents[0].id)));
   }
   if (method === 'GET' && path === '/drive/v2/files/sync-card') return json(v2(files.get('sync-card')));
-  if (method === 'GET' && path === '/fixture-download/card') return json(files.get('sync-card').card);
+  if (method === 'GET' && path === '/fixture-download/card') return json(files.get('sync-card').pack);
   if (path === '/upload/drive/v2/files') {
     if (method === 'POST') {
-      assert.equal(request.postDataJSON().parents[0].id, 'sync-posts');
+      const metadata = request.postDataJSON();
+      assert.equal(metadata.parents[0].id, 'sync-posts');
+      assert.match(metadata.title, /^pack-v1-[0-3][0-9a-f]\.json$/);
+      groupName = metadata.title;
       assert.ok(!files.has('sync-card'));
       return json({}, { Location: api + path + '?upload_id=card' });
     }
     if (method === 'PUT') {
-      const card = request.postDataJSON();
+      assert.equal(url.searchParams.get('upload_id'), 'card');
+      const pack = request.postDataJSON();
+      assert.equal(pack.format, 1);
+      assert.equal(pack.name, groupName);
+      assert.equal(pack.cards.length, 1);
+      assert.deepEqual(pack.sources, []);
+      const [card] = pack.cards;
+      assert.match(card.id, /^web-[a-f0-9]{64}$/);
       assert.equal(card.url, link);
-      assert.ok(!JSON.stringify(card).includes(text));
+      assert.ok(!JSON.stringify(pack).includes(text));
       assert.equal(card.terms, undefined);
       assert.equal(card.sha256, undefined);
       const item = {
         ...privateItem,
         id: 'sync-card',
-        name: card.id + '.json',
+        name: pack.name,
         parents: ['sync-posts'],
         mimeType: 'application/json',
-        card,
+        pack,
       };
       files.set(item.id, item);
       return json(v2(item));
@@ -285,7 +296,8 @@ try {
   assert.equal(await tags.inputValue(), excessive);
   assert.ok(await modal.locator('.picked-file .file-details').isVisible());
   await tags.fill('観測記録');
-  await send.click();
+  // 原本送信とは別に、カードのグループを書き戻して照合するまで確認する。
+  await Promise.all([page.waitForResponse(api + '/fixture-download/card', { timeout: 30000 }), send.click()]);
   await modal.waitFor({ state: 'hidden' });
   const card = page.locator('.post-card').filter({ hasText: name });
   await card.waitFor();

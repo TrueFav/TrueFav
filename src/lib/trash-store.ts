@@ -84,12 +84,14 @@ async function deleteLocal(tx: IDBTransaction, item: Favorite, updatedAt: string
   tx.objectStore('pending').put(deletion);
 }
 
+type Guard = (tx: IDBTransaction, item: Favorite) => Promise<boolean>;
+
 async function changeTrash(
   ids: string[],
   action: TrashAction | 'delete',
   revisions?: ReadonlyMap<string, string>,
   now = Date.now(),
-  imported?: ReadonlyMap<string, Bookmark>,
+  guard?: Guard,
 ) {
   const tx = (await db()).transaction(['posts', 'pending', 'meta'], 'readwrite');
   const store = tx.objectStore('posts');
@@ -106,7 +108,7 @@ async function changeTrash(
           // 別タブですでに復元・再削除したカードを、古い画面から変更しない。
           if (!item || (revisions && revisions.get(id) !== item.updatedAt)) return;
           if (!canChangeTrash(item, action, now)) return;
-          if (imported && !(await unchangedImport(tx, item, imported.get(id)))) return;
+          if (guard && !(await guard(tx, item))) return;
 
           const updatedAt = nextDate(item.updatedAt);
           if (action === 'move' || action === 'restore') {
@@ -129,9 +131,16 @@ async function changeTrash(
   return changed;
 }
 
+// 取り込み取り消しやプロファイル間の移動では、本文や下書きも同じ取引内で照合する。
+export function trashIfUnchanged(ids: string[], guard: Guard) {
+  return changeTrash(ids, 'move', undefined, Date.now(), guard);
+}
+
 export function undoMigration(added: readonly Bookmark[]) {
   const originals = new Map(added.map((card) => [card.id, card]));
-  return changeTrash([...originals.keys()], 'move', undefined, Date.now(), originals);
+  return trashIfUnchanged([...originals.keys()], (tx, item) =>
+    unchangedImport(tx, item, originals.get(item.id)),
+  );
 }
 
 export function updateTrash(items: Favorite[], action: TrashAction, now = Date.now()) {

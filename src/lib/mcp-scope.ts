@@ -57,6 +57,8 @@ export function sharedCard(post: Favorite, scope: { memos: boolean; images: bool
   if (!canShareCard(post, scope.files, scope.memos)) return;
   const selected = { ...post };
   if (!scope.memos) delete selected.memo;
+  // メモを共有してもリンク先まで共有したことにはならない。内部IDや参照の一覧は渡さない。
+  delete selected.noteLinks;
 
   // ファイルの共有を許可しても、クラウドへの副リンクと照合用ハッシュは渡さない。
   if (selected.kind === 'bookmark') {

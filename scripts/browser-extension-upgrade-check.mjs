@@ -33,6 +33,7 @@ const versions = [
   '0.20.5',
   '0.20.6',
   '0.21.0',
+  '0.21.1',
 ];
 const atLeast = (manifest, version) => versions.indexOf(manifest.version) >= versions.indexOf(version);
 const hasPanel = atLeast(after, '0.19.9');
@@ -357,7 +358,14 @@ try {
             if (atLeast(after, '0.20.4')) {
               if (searchRequired) {
                 if (atLeast(after, '0.21.0')) {
-                  assert.match(await details.innerText(), /プロファイル.*Google Drive.*Dropbox.*暗号化/s);
+                  if (atLeast(after, '0.21.1')) {
+                    assert.match(await details.innerText(), /プロファイル.*Markdown.*検索/s);
+                    assert.match(
+                      await updates.locator('.release-profiles').textContent(),
+                      /0\.21\.0.*Google Drive.*Dropbox.*暗号化/s,
+                    );
+                  } else
+                    assert.match(await details.innerText(), /プロファイル.*Google Drive.*Dropbox.*暗号化/s);
                   assert.match(
                     await updates.locator('.release-markdown').textContent(),
                     /0\.20\.6.*Markdown.*Obsidian/s,
@@ -426,7 +434,10 @@ try {
             assert.ok(await prefs.locator('.panel-placement input[value=page]').isChecked());
             assert.equal(await prefs.locator('.panel-placement input[value=library]').isChecked(), false);
             assert.equal(await prefs.locator('.panel-placement input[value=standard]').count(), 0);
-            assert.equal(await prefs.locator('input[name="truefav:side-panel:favicon"]').isChecked(), false);
+            const icons = atLeast(after, '0.21.1')
+              ? page.locator('#settings-panel > [data-setting=siteIcons] input:enabled')
+              : prefs.locator('input[name="truefav:side-panel:favicon"]');
+            assert.equal(await icons.isChecked(), false);
             assert.equal(await prefs.locator('input[name="truefav:side-panel:action"]').count(), 0);
             assert.equal(await prefs.locator('input[name="truefav:side-panel:compact"]').count(), 0);
           } else {

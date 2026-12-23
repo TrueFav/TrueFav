@@ -19,6 +19,10 @@ import { syncMessages } from './messages/sync';
 import { offlineViewerTranslations } from './offline-viewer-translations';
 import { passwordTranslations } from './password-translations';
 import { profileNoticeTranslations } from './profile-notice-translations';
+import { profileHealthTranslations } from './profile-health-translations';
+import { profileTransferTranslations } from './profile-transfer-translations';
+import { markdownNavigationTranslations } from './markdown-navigation-translations';
+import { workspaceTranslations } from './workspace-translations';
 import { profileTranslations } from './profile-translations';
 import { protectionTranslations } from './protection-translations';
 import { quickSearchTranslations } from './quick-search-translations';
@@ -50,6 +54,10 @@ export const translationTables = {
   offlineViewerTranslations,
   passwordTranslations,
   profileNoticeTranslations,
+  profileHealthTranslations,
+  profileTransferTranslations,
+  markdownNavigationTranslations,
+  workspaceTranslations,
   profileTranslations,
   protectionTranslations,
   quickSearchTranslations,

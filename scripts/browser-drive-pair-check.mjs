@@ -28,8 +28,25 @@ const bodies = new Map();
 const tickets = {};
 const arrivals = new Set();
 const bothStarted = Promise.withResolvers();
+const packName = /^pack-v1-[0-3][0-9a-f]\.json$/;
 let revision = 0;
 let interruption;
+
+// 2端末が同じリンクを登録しても、保存先のグループとカードは各1件になる。
+function uploadedCard(body, name) {
+  assert.match(name, packName);
+  assert.equal(body.name, name);
+  assert.equal(body.format, 1);
+  assert.match(body.digest, /^[a-f0-9]{64}$/);
+  assert.deepEqual(body.sources, []);
+  assert.equal(body.cards.length, 1);
+  const [card] = body.cards;
+  assert.match(card.id, /^web-[a-f0-9]{64}$/);
+  assert.equal(card.url, link);
+  assert.equal(card.title, title);
+  assert.ok(!Object.hasOwn(card, 'memoBase') && !Object.hasOwn(card, 'unverifiedMemo'));
+  return card;
+}
 
 function folder(id, title, parent) {
   return { id, title, parent, mimeType: 'application/vnd.google-apps.folder', etag: '"folder"' };
@@ -93,10 +110,10 @@ async function respond(route, device) {
   }
   if (path === '/drive/v3/files') {
     assert.equal(req.method(), 'GET');
-    const target = /^trashed = false and 'cards' in parents and name = '(web-[a-f0-9]{64}\.json)'$/.exec(
+    const target = /^trashed = false and 'cards' in parents and name = '([^']+)'$/.exec(
       url.searchParams.get('q'),
     )?.[1];
-    assert.ok(target);
+    assert.match(target, packName);
     return json({
       files: files.filter((f) => f.parent === 'cards' && f.title === target).map(({ id }) => ({ id })),
     });
@@ -128,15 +145,15 @@ async function respond(route, device) {
     if (!url.searchParams.has('upload_id')) {
       if (interruption) interruption.starts++;
       const match = req.headers()['if-match'];
-      if (match && match !== existing.etag) return route.fulfill({ status: 412, headers });
+      assert.ok(match);
+      if (match !== existing.etag) return route.fulfill({ status: 412, headers });
       // 更新の開始要求で切断すれば、カードの本文はまだ送られていない。
       if (interruption?.when === 'before' && interruption.starts === 1)
         return route.abort('internetdisconnected');
       return json({}, { Location: api + path + '?uploadType=resumable&upload_id=update-' + device });
     }
     assert.equal(url.searchParams.get('upload_id'), 'update-' + device);
-    assert.equal(body.id + '.json', existing.title);
-    assert.ok(!Object.hasOwn(body, 'memoBase') && !Object.hasOwn(body, 'unverifiedMemo'));
+    const card = uploadedCard(body, existing.title);
     existing.etag = '"updated-' + device + '-' + ++revision + '"';
     existing.fileSize = String(req.postDataBuffer().length);
     bodies.set(existing.id, body);
@@ -145,7 +162,7 @@ async function respond(route, device) {
       // 前の版の取得は数えず、両端末がこの更新を読み戻すことを調べる。
       downloads.clear();
       interruption.writes++;
-      assert.equal(body.memo, interruption.memo);
+      assert.equal(card.memo, interruption.memo);
       if (interruption.when === 'after' && interruption.writes === 1)
         return route.abort('internetdisconnected');
     }
@@ -155,7 +172,7 @@ async function respond(route, device) {
   if (req.method() === 'POST') {
     assert.ok(concurrent || device === 'A', '受信側で新規作成が発生しました');
     assert.equal(body.parents[0].id, 'cards');
-    assert.match(body.title, /^web-[a-f0-9]{64}\.json$/);
+    assert.match(body.title, packName);
     assert.ok(!sessions.has(device), '同じ端末から再送されました');
     sessions.set(device, body.title);
 
@@ -163,15 +180,13 @@ async function respond(route, device) {
   }
   assert.equal(req.method(), 'PUT');
   assert.equal(url.searchParams.get('upload_id'), device);
-  assert.equal(body.id + '.json', sessions.get(device));
-  assert.equal(body.url, link);
-  assert.equal(body.title, title);
-  assert.equal(body.memo, memo);
+  const card = uploadedCard(body, sessions.get(device));
+  assert.equal(card.memo, memo);
   const id = 'file-' + device;
   const item = {
     id,
     parent: 'cards',
-    title: body.id + '.json',
+    title: body.name,
     mimeType: 'application/json',
     etag: '"revision-' + device + '"',
     downloadUrl: api + '/media/' + id,
@@ -305,7 +320,8 @@ async function checkSynced(a, b, first, elapsed) {
     await new Promise((done) => setTimeout(done, 250));
     states = await Promise.all([readLocal(a), readLocal(b)]);
     if (errors.length || bodies.size > 1) break;
-    const [saved] = bodies.values();
+    const [pack] = bodies.values();
+    const saved = pack?.cards[0];
     if (
       saved &&
       downloads.size === 2 &&
@@ -316,7 +332,7 @@ async function checkSynced(a, b, first, elapsed) {
     )
       break;
   } while (Date.now() < deadline);
-  const cards = [...bodies.values()];
+  const cards = [...bodies.values()].flatMap((pack) => pack.cards);
   console.log({
     concurrent,
     ...(interruption && {
@@ -326,7 +342,7 @@ async function checkSynced(a, b, first, elapsed) {
     }),
     elapsedMs: elapsed,
     created: sessions.size,
-    files: cards.length,
+    files: bodies.size,
     distinctIds: new Set(cards.map((card) => card.id)).size,
     readers: downloads.size,
     pending: states.map((state) => state.pending),
@@ -335,7 +351,8 @@ async function checkSynced(a, b, first, elapsed) {
   if (concurrent) assert.equal(arrivals.size, 2, '2つの保存要求が競合していません');
   assert.deepEqual(tickets, {});
   assert.equal(sessions.size, 1);
-  assert.equal(cards.length, 1, '同じリンクに対する模擬Drive上のカードJSONは1件だけのはずです');
+  assert.equal(bodies.size, 1, '模擬Drive上のグループは1件だけのはずです');
+  assert.equal(cards.length, 1, '同じリンクは1件だけのはずです');
   assert.equal(downloads.size, 2, '両端末の読み戻しを確認できませんでした');
   for (const [i, state] of states.entries()) {
     assert.equal(state.rows.length, 1);
@@ -388,8 +405,8 @@ async function checkRecovery(a, b, when) {
   const interrupted = await readLocal(a);
   assert.equal(interrupted.rows[0].memo, next);
   assert.equal(interrupted.pending, 1);
-  const [saved] = bodies.values();
-  assert.equal(saved.memo, when === 'after' ? next : original);
+  const [pack] = bodies.values();
+  assert.equal(pack.cards[0].memo, when === 'after' ? next : original);
 
   if (restart) {
     if (when === 'before') {

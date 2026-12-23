@@ -212,3 +212,51 @@
     grid-column: 2 / -1;
   }
 }
+
+.save-destination {
+  color: #784124;
+  font-weight: 600;
+  font-size: 13px;
+  margin: 8px 0 12px;
+  overflow-wrap: anywhere;
+}
+.settings-find {
+  margin: 8px 0 2px;
+}
+.settings-find .text-input {
+  width: 100%;
+  font-size: 16px;
+}
+.settings-matches:not(:empty) {
+  margin-top: 6px;
+  padding: 5px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  max-height: 32vh;
+  overflow: auto;
+}
+.settings-match {
+  display: flex;
+  align-items: center;
+  text-align: start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px;
+  font-size: 14px;
+  min-height: 40px;
+  width: 100%;
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+.settings-match small {
+  color: #775d49;
+}
+.settings-match:focus-visible,
+.settings-match:hover,
+.settings-found {
+  background: #fff0df;
+}
+.settings-found {
+  outline: 2px solid #b06940;
+  outline-offset: 2px;
+}

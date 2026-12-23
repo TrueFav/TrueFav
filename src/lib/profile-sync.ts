@@ -16,8 +16,9 @@ import {
 } from './repository';
 import { inProfile, libraryDatabase } from './profile-context';
 import { commitWrites, request } from './indexed-db';
+import { profileSnapshot } from './profile-usage';
 
-type Snapshot = { format: 1; id: string; writer: string; posts: Favorite[]; articles: unknown[] };
+type Snapshot = ReturnType<typeof profileSnapshot>;
 
 function requireValid(value: unknown): asserts value {
   if (!value) throw new Error('Invalid profile snapshot');
@@ -32,7 +33,7 @@ export async function encodeProfileData(
   articles: unknown[],
 ) {
   requireValid(!!p.descriptor.lock === !!key);
-  const data: Snapshot = { format: 1, id: p.descriptor.id, writer: p.writer, posts, articles };
+  const data = profileSnapshot(p, posts, articles);
   const text = JSON.stringify(data);
   return key ? sealProfile(key, context(file(p)), text) : text;
 }

@@ -1,6 +1,6 @@
 import { localFileUrl, mergedDate, preferRemote } from './library-record';
 import { youtubeVideoId } from './social';
-import type { Bookmark, Favorite } from './types';
+import type { Bookmark, Favorite, NoteLink } from './types';
 import { canKeepPageImage } from './validation';
 import { isVideoPage } from './video-thumbnail';
 
@@ -11,6 +11,7 @@ type BookmarkChoice = (typeof bookmarkChoices)[number];
 
 export interface MemoBase extends Pick<Bookmark, BookmarkChoice> {
   memo: string;
+  noteLinks?: NoteLink[];
   updatedAt: string;
   // 旧版の同期待ちデータには比較用のタグがない。
   tags?: string[];
@@ -18,6 +19,7 @@ export interface MemoBase extends Pick<Bookmark, BookmarkChoice> {
 
 export function memoBase(item: Favorite): MemoBase {
   const base: MemoBase = { memo: item.memo ?? '', updatedAt: item.updatedAt, tags: [...item.tags] };
+  if (item.noteLinks) base.noteLinks = item.noteLinks.map((link) => ({ ...link }));
   if (item.kind === 'bookmark') {
     for (const field of bookmarkChoices) if (item[field] !== undefined) base[field] = item[field];
   }
@@ -28,6 +30,7 @@ export interface PendingMemoConflict {
   id: string;
   localMemo: string;
   remoteMemo: string;
+  remoteNoteLinks?: NoteLink[];
   localUpdatedAt: string;
   remoteUpdatedAt: string;
   remoteYoutubeChannel?: string;
@@ -44,7 +47,8 @@ type MemoDecision =
 
 export function canMergeMemos(local: Favorite, remote: Favorite) {
   if (local.deletedAt || local.trashedAt || remote.deletedAt || remote.trashedAt) return false;
-  // 完全削除後に保存し直した同じURLへ、以前の投稿者や画像の指定を移さない。
+  // 完全削除後に保存し直した同じURLへ、以前の参照先や投稿者、画像の指定を移さない。
+  if (local.savedAt !== remote.savedAt && (local.noteLinks || remote.noteLinks)) return false;
   if (
     local.kind === 'bookmark' &&
     local.savedAt !== remote.savedAt &&
@@ -70,6 +74,7 @@ export function comparePendingMemo(
   if (
     unverified?.updatedAt === remote.updatedAt &&
     unverified.memo === received.memo &&
+    sameLinks(unverified.noteLinks, received.noteLinks) &&
     (!unverified.tags || JSON.stringify(unverified.tags) === JSON.stringify(received.tags)) &&
     bookmarkChoices.every((field) => unverified[field] === received[field])
   ) {
@@ -84,7 +89,7 @@ export function comparePendingMemo(
   let tagOnly = false;
   if (localMemo === remoteMemo) {
     if (remote.updatedAt <= base.updatedAt) return { kind: 'compare' };
-    const opposite = oppositeBookmark(local, remote, base);
+    const opposite = oppositeChoices(local, remote, base);
     preferred = opposite ?? (preferRemote(remote, local) ? remote : local);
     tagOnly = !opposite && !videoCoverCleared(local, received, base);
   } else if (localMemo !== base.memo && remoteMemo !== base.memo) {
@@ -95,6 +100,7 @@ export function comparePendingMemo(
       id: local.id,
       localMemo,
       remoteMemo,
+      ...(received.noteLinks && { remoteNoteLinks: received.noteLinks }),
       localUpdatedAt: tagUpdate?.updatedAt ?? local.updatedAt,
       remoteUpdatedAt: remote.updatedAt,
       ...(received.youtubeChannel !== undefined && { remoteYoutubeChannel: received.youtubeChannel }),
@@ -129,23 +135,49 @@ export function comparePendingMemo(
 // 旧版で編集したカードから抜けた指定だけを補う。空文字は利用者による解除なので補わない。
 // 完全削除後に同じURLを保存し直すとIDは同じになるため、初回保存日時も照合する。
 export function retainBookmarkChoices(item: Favorite, other: Favorite): Favorite {
-  if (
-    item.kind !== 'bookmark' ||
-    other.kind !== 'bookmark' ||
-    item.deletedAt ||
-    other.deletedAt ||
-    item.url !== other.url ||
-    item.savedAt !== other.savedAt
-  )
+  if (item.deletedAt || other.deletedAt || item.url !== other.url || item.savedAt !== other.savedAt)
     return item;
-  // 旧版でYouTubeのチャンネルとサムネイルがともに抜けている場合は一度に補う。
+  // 投稿にもメモがある。本文を編集した旧版には、以前のリンク先を推測で補わない。
   let repaired = item;
+  if (
+    item.kind === other.kind &&
+    item.id === other.id &&
+    !item.trashedAt &&
+    !other.trashedAt &&
+    item.memo &&
+    item.memo === other.memo &&
+    !item.noteLinks &&
+    other.noteLinks
+  )
+    repaired = { ...item, noteLinks: other.noteLinks };
+  if (item.kind !== 'bookmark' || other.kind !== 'bookmark') return repaired;
+  // 旧版でYouTubeのチャンネルとサムネイルがともに抜けている場合は一度に補う。
   for (const field of bookmarkChoices) {
     if (field === 'pageImage' && !canKeepPageImage(item)) continue;
     if (item[field] === undefined && other[field] !== undefined)
       repaired = { ...repaired, [field]: other[field] };
   }
   return repaired;
+}
+
+function sameLinks(a?: NoteLink[], b?: NoteLink[]) {
+  if (!a || !b) return a === b;
+  return (
+    a.length === b.length &&
+    a.every(({ kind, target, id, followTitle }, index) => {
+      const link = b[index];
+      return (
+        kind === link.kind && target === link.target && id === link.id && followTitle === link.followTitle
+      );
+    })
+  );
+}
+
+// 本文は同じまま、一方の端末だけでリンク先が変わった場合はその指定を残す。
+function changedLinks(local: Favorite, remote: Pick<Favorite, 'noteLinks'>, base: MemoBase) {
+  const changedHere = !!local.noteLinks && !sameLinks(local.noteLinks, base.noteLinks);
+  const changedThere = !!remote.noteLinks && !sameLinks(remote.noteLinks, base.noteLinks);
+  if (changedHere !== changedThere) return changedHere ? local : remote;
 }
 
 export function mergedMemo(
@@ -159,6 +191,16 @@ export function mergedMemo(
   const merged = { ...item, updatedAt: mergedDate(local, remote, mode) };
   if (memo) merged.memo = memo;
   else delete merged.memo;
+
+  // タイトルなどを採った側のメモとは限らない。手動選択でも本文と参照先は一組で扱う。
+  if (base || memo !== item.memo) {
+    const here = memo === local.memo ? local.noteLinks : undefined;
+    const there = memo === remote.memo ? remote.noteLinks : undefined;
+    const links =
+      here && there && base ? (changedLinks(local, remote, base) ?? item).noteLinks : (here ?? there);
+    if (memo && links) merged.noteLinks = links;
+    else delete merged.noteLinks;
+  }
 
   if (base && local.kind === 'bookmark' && merged.kind === 'bookmark' && merged.url === local.url) {
     for (const field of bookmarkChoices) {
@@ -211,9 +253,11 @@ function retainTagRemovals(item: Favorite, removed: string[]): Favorite {
   return tags.length === item.tags.length ? item : { ...item, tags };
 }
 
-// 一方で画像やチャンネルを変更し、もう一方でタグを変更している場合がある。
+// 一方でリンクや画像、チャンネルを変更し、もう一方でタグを変更している場合がある。
 // 片側だけが指定を変えたときは、反対側のカードに新しい指定を反映する。
-function oppositeBookmark(local: Favorite, remote: Favorite, base: MemoBase) {
+function oppositeChoices(local: Favorite, remote: Favorite, base: MemoBase) {
+  const changed = changedLinks(local, remote, base);
+  if (changed) return changed === local ? remote : local;
   if (local.kind !== 'bookmark' || remote.kind !== 'bookmark') return;
   for (const field of bookmarkChoices) {
     if (local[field] === remote[field]) continue;

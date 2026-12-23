@@ -101,7 +101,7 @@ function appendFilePicker(
 
   panel.append(
     el('hr', 'section-divider'),
-    el('h3', 'panel-title', uiText('データを取り込む', 'Import data')),
+    el('h3', 'panel-title import-heading', uiText('データを取り込む', 'Import data')),
     inspection,
     el(
       'p',

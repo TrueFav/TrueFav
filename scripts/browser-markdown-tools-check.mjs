@@ -4,6 +4,82 @@ import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 import { chromium } from 'playwright';
 
+// 古いタイトルが別のメモで再利用されても、表示と移動先は最初に選んだメモを追う。
+async function checkRenamedNote(page) {
+  const add = page.locator('.heading-actions .add-note');
+  const form = page.locator('#note-form');
+  const title = form.locator('input[name=title]');
+  const memo = form.locator('textarea[name=memo]');
+  const card = (name) =>
+    page.locator('.post-grid .note-card').filter({ has: page.getByRole('heading', { name, exact: true }) });
+  const edit = (name) => card(name).getByRole('button', { name: 'メモを編集', exact: true }).click();
+  async function save() {
+    await memo.press('Control+Enter');
+    await form.waitFor({ state: 'detached' });
+  }
+  async function create(name, text) {
+    await add.click();
+    await title.fill(name);
+    await memo.fill(text);
+    await save();
+  }
+
+  const original = '港の資料館';
+  const renamed = '海辺の資料館';
+  const source = card('旅のしおり');
+  const links = source.locator('.markdown-body button');
+  const raw = '[[港の資料館]] と [[港の資料館|集合場所]]';
+  await create(original, '正門前に集合');
+  await add.click();
+  await title.fill('旅のしおり');
+  await form.locator('[data-navigation=link]').click();
+  const filter = form.locator('.markdown-link-picker input');
+  await filter.fill(original);
+  await filter.press('Enter');
+  assert.equal(await memo.inputValue(), '[[港の資料館]]');
+  await memo.press('End');
+  await page.keyboard.insertText(' と [[港の資料館|集合場所]]');
+  assert.equal(await memo.inputValue(), raw);
+  await save();
+  await links.last().waitFor();
+  assert.deepEqual(await links.allTextContents(), [original, '集合場所']);
+
+  await edit(original);
+  await title.fill(renamed);
+  await save();
+  await source.getByRole('button', { name: renamed, exact: true }).waitFor();
+  assert.deepEqual(await links.allTextContents(), [renamed, '集合場所']);
+  await create(original, '別の建物');
+  await page.reload();
+  await card(renamed).waitFor();
+  assert.deepEqual(await links.allTextContents(), [renamed, '集合場所']);
+  assert.equal(await card(original).locator('.note-backlinks').count(), 0);
+
+  const reader = page.locator('dialog[open]');
+  await links.first().click();
+  await reader.getByRole('heading', { name: renamed, exact: true }).waitFor();
+  await reader.locator('.note-backlinks summary').click();
+  await reader.locator('.note-backlink').filter({ hasText: '旅のしおり' }).click();
+  await reader.getByRole('heading', { name: '旅のしおり', exact: true }).waitFor();
+  await reader.getByRole('button', { name: '集合場所', exact: true }).click();
+  await reader.getByRole('heading', { name: renamed, exact: true }).waitFor();
+  assert.equal(await reader.locator('.markdown-body').textContent(), '正門前に集合');
+  await reader.getByRole('button', { name: '閉じる', exact: true }).last().click();
+  await edit('旅のしおり');
+  assert.equal(await memo.inputValue(), raw, '参照元のMarkdownは編集しない');
+  assert.deepEqual(await form.locator('.markdown-preview button').allTextContents(), [renamed, '集合場所']);
+  await reader.getByRole('button', { name: 'キャンセル', exact: true }).click();
+
+  await card(renamed).getByRole('button', { name: 'このメモを削除' }).click();
+  await reader.getByRole('button', { name: 'ゴミ箱に移す', exact: true }).click();
+  await card(renamed).waitFor({ state: 'detached' });
+  await page.reload();
+  await source.locator('.markdown-body').waitFor();
+  await card(original).waitFor();
+  assert.equal(await links.count(), 0, '削除した参照先の代わりに同名メモを開かない');
+  assert.equal(await card(original).locator('.note-backlinks').count(), 0);
+}
+
 const root = resolve(process.argv[2] || process.env.TRUEFAV_WEB_BUILD || 'web-dist');
 const origin = 'https://tools.invalid';
 const browser = await chromium.launch({
@@ -32,6 +108,10 @@ try {
     page.setDefaultTimeout(7500);
     await page.goto(origin + '/index.html');
     await page.locator('.empty-state').waitFor();
+    if (width >= 390) {
+      await checkRenamedNote(page);
+      console.log('PASS', width, 'note rename, custom link labels, backlinks, reload and title reuse');
+    }
     await page.locator('.heading-actions .add-note').click();
     const form = page.locator('#note-form');
     const input = page.locator('dialog[open] textarea[name=memo]');
@@ -60,6 +140,29 @@ try {
       await input.evaluate((el) => el.select());
     };
     await checkWidth();
+    await form.locator('input[name=title]').fill('京都の喫茶店');
+    await input.fill('窓際の席');
+    await input.press('Control+Enter');
+    await form.waitFor({ state: 'detached' });
+    await page.locator('.heading-actions .add-note').click();
+    const navTool = (name) => page.locator('[data-navigation="' + name + '"]');
+    const panel = page.locator('.markdown-navigation-panel');
+    const find = panel.locator('.markdown-find input').first();
+    const replacement = panel.locator('.markdown-find input').last();
+    await select('お店');
+    await navTool('link').click();
+    const filter = panel.locator('.markdown-link-picker input');
+    await filter.fill('京都');
+    await filter.press('Enter');
+    assert.equal(await input.inputValue(), '[[京都の喫茶店|お店]]');
+    assert.equal(await preview.locator('button').textContent(), 'お店');
+    await input.press('Control+z');
+    assert.equal(await input.inputValue(), 'お店');
+    await navTool('find').click();
+    await find.fill('検索');
+    await find.press('Escape');
+    assert.ok(await form.isVisible());
+    assert.ok(await panel.isHidden());
     await select('持ち物');
     await tool('table').click();
     assert.ok((await input.inputValue()).startsWith('持ち物\n\n|'));
@@ -101,6 +204,42 @@ try {
     await form.locator('.markdown-expand').click();
     await page.locator('dialog.markdown-workspace[open]').waitFor();
     await checkWidth();
+    const source = '# 京都\n' + '本文\n'.repeat(100) + '~~~\n# 例\n~~~\n## **喫茶店**\n喫茶店';
+    await input.fill(source);
+    await navTool('outline').click();
+    const headings = panel.locator('.markdown-navigation-list button');
+    assert.equal(await headings.count(), 2);
+    await headings.first().press('ArrowDown');
+    await page.keyboard.press('Enter');
+    assert.equal(await input.evaluate((el) => el.selectionStart), source.indexOf('**喫茶店'));
+    assert.ok(await input.evaluate((el) => el.scrollTop > 0));
+    assert.ok(await preview.evaluate((el) => el.scrollTop > 0));
+    await input.press('Control+f');
+    await find.fill('喫茶店');
+    assert.equal(await panel.locator('.markdown-find-state b').textContent(), '1 / 2');
+    await find.press('Enter');
+    assert.equal(await input.evaluate((el) => el.selectionStart), source.lastIndexOf('喫茶店'));
+    await find.press('Shift+Enter');
+    assert.equal(await input.evaluate((el) => el.selectionStart), source.indexOf('喫茶店'));
+    await replacement.fill('カフェ');
+    await replacement.press('Enter');
+    assert.equal(await input.inputValue(), source.replace('喫茶店', 'カフェ'));
+    await replacement.press('Escape');
+    assert.ok(await page.locator('.markdown-workspace[open]').isVisible());
+    await input.press('Control+z');
+    assert.equal(await input.inputValue(), source);
+    await navTool('find').click();
+    await find.fill('喫茶店');
+    await replacement.fill('$&');
+    await checkWidth();
+    await panel.getByRole('button', { name: 'すべて置換' }).click();
+    assert.equal(
+      await input.inputValue(),
+      source.replaceAll('喫茶店', () => '$&'),
+    );
+    await find.press('Escape');
+    await input.press('Control+z');
+    assert.equal(await input.inputValue(), source);
     await input.fill('- [x] 本');
     await input.press('End');
     await input.press('Enter');

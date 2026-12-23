@@ -250,10 +250,10 @@ export const settingsMessages: TranslationTable = {
   'TrueFav settings': ['TrueFav 설정', 'TrueFav 设置', 'TrueFav 設定'],
   General: ['일반', '常规', '常規'],
   Advanced: ['고급 설정', '高级设置', '進階設定'],
-  'Toolbar behavior, automatic display, site icons and new tabs': [
-    '툴바 동작, 자동 표시, 사이트 아이콘 및 새 탭',
-    '工具栏操作、自动显示、网站图标和新标签页',
-    '工具列操作、自動顯示、網站圖示和新分頁',
+  'Toolbar behavior, automatic display and new tabs': [
+    '툴바 동작, 자동 표시 및 새 탭',
+    '工具栏操作、自动显示和新标签页',
+    '工具列操作、自動顯示和新分頁',
   ],
   'Social sites': ['소셜 연동', '社交网站', '社交網站'],
   'Demo mode. Changes are temporary and storage connections are disabled.': [

@@ -72,6 +72,7 @@ test('利用者の接続画面には、開発者用の設定や登録先を表�
       const box = show(provider);
       const panel = box.querySelector('#provider-panel')!;
       assert.equal(panel.querySelector('a'), null);
+      assert.equal(panel.querySelector('.packed-sync'), null);
       assert.doesNotMatch(panel.textContent!, /setup|redirect|URI|chromiumapp|準備|リダイレクト|設定が必要/i);
       assert.equal(panel.querySelector<HTMLButtonElement>('button[type=submit]')?.disabled, true);
     }
@@ -139,6 +140,41 @@ test('利用者の接続画面には、開発者用の設定や登録先を表�
   assert.equal(ready.querySelector('.sync-tab-action'), null);
   assert.doesNotMatch(ready.textContent!, /先に開いたTrueFav/);
   assert.equal(submit.disabled, false);
+});
+
+test('DriveとDropboxの接続前後にまとめて同期の注意を表示し、切り替え操作は求めない', async (t) => {
+  const browser = new Window({ url: 'https://fixture.example/index.html' });
+  browser.document.head.innerHTML =
+    '<meta name="truefav-google-client" content="fixture.apps.googleusercontent.com">';
+  const { show, library, panelUpdates } = await storageDialog(t, browser);
+  const previousKey = config.dropboxAppKey;
+  t.after(() => {
+    config.dropboxAppKey = previousKey;
+  });
+  config.dropboxAppKey = 'test-key';
+  Object.defineProperty(browser, 'confirm', { value: () => assert.fail('確認を求めない') });
+  setLanguage('ja');
+  for (const provider of ['googledrive', 'dropbox'] as const) {
+    library.sync = { status: 'local' };
+    const box = show(provider);
+    document.body.append(box);
+    const checkNotice = () => {
+      assert.equal(box.querySelectorAll('.packed-sync').length, 1);
+      const notice = box.querySelector('.packed-sync')!;
+      assert.equal(notice.querySelector('input, button, select, [role=switch]'), null);
+      assert.match(notice.textContent!, /まとめて同期.*旧版.*バックアップ.*すべての端末.*0\.21\.1以降/);
+      assert.match(notice.textContent!, /すでに接続した保存先.*自動.*先に同期.*新しい端末/);
+      assert.match(notice.textContent!, /個別ファイルしかない.*空の端末.*初回に1件ずつ/);
+    };
+    checkNotice();
+    assert.equal(library.sync.status, 'local');
+    library.sync = { status: 'connected', provider };
+    panelUpdates.sync!();
+    checkNotice();
+    box.querySelector<HTMLButtonElement>('#provider-tab-remotestorage')!.click();
+    assert.equal(box.querySelector('.packed-sync'), null);
+    box.remove();
+  }
 });
 
 test('Web版のDriveで認証が切れたら再接続、通信エラーなら再同期を案内する', async (t) => {

@@ -1,3 +1,4 @@
+import { settingsSearch } from './settings-search';
 import { version } from '../../package.json';
 import { editionLabel } from './edition';
 import { articles } from '../integrations/articles';
@@ -33,16 +34,6 @@ export function showSettings(view: LibraryView, tab: SettingsTab, suggested?: Cl
   if (inProfile()) {
     if (tab !== 'data') return profileStatusPanel();
     const transfer = dialog(uiText('バックアップとデータ管理', 'Backups & data'));
-    transfer.body.append(
-      el(
-        'p',
-        'notice',
-        uiText(
-          '書き出したファイルは暗号化されません。安全な場所に保管してください。',
-          'Manual exports are not encrypted. Keep them somewhere safe.',
-        ),
-      ),
-    );
     backupControls(transfer.body, view);
     return;
   }
@@ -306,7 +297,7 @@ export function showSettings(view: LibraryView, tab: SettingsTab, suggested?: Cl
   }
 
   renderTab(tab);
-  modal.body.append(tabs, panel);
+  modal.body.append(settingsSearch(options, panel, select), tabs, panel);
   if (report) modal.body.append(report.section);
   modal.footer.append(
     ...(report ? [report.trigger] : []),

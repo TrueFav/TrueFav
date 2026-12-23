@@ -172,6 +172,18 @@ async function check(context, url) {
   await enter('個人用', true);
   await only();
   await add(secret);
+  await menu.click();
+  await page.locator('.profile-health .profile-backup-warning').waitFor();
+  const capacity = page.locator('.profile-capacity meter');
+  await capacity.waitFor();
+  assert.equal(await capacity.getAttribute('max'), String(64 * 1024 ** 2));
+  assert.ok(Number(await capacity.getAttribute('value')) > secret.length);
+  await width();
+  await page.getByRole('button', { name: 'バックアップとデータ管理', exact: true }).click();
+  await page.locator('#export-encrypted-backup').waitFor();
+  assert.equal(await page.locator('#export-jsonl-backup').isVisible(), false);
+  await width();
+  await page.keyboard.press('Escape');
   await home();
   await checkStorage(page);
   await enter('習いごと');
@@ -202,8 +214,29 @@ async function check(context, url) {
     window.showSaveFilePicker = async () => targets.shift();
   });
   await page.locator('.heading-actions').getByText('データを取り込む').click();
+  await page.locator('.profile-plain-exports summary').click();
+  async function confirmPlain(target, approved) {
+    const [message] = await Promise.all([
+      page.waitForEvent('dialog').then(async (dialog) => {
+        if (approved) await dialog.accept();
+        else await dialog.dismiss();
+        return dialog.message();
+      }),
+      target.click(),
+    ]);
+    assert.match(message, /暗号化されません/);
+  }
+  // 追加形式も同じ確認を通る。拒否した場合はファイルの選択や書き込み前に中止する。
+  for (const target of [
+    page.locator('#export-markdown'),
+    page.locator('#export-jsonl-backup'),
+    page.locator('.profile-plain-exports .export-actions button').first(),
+  ]) {
+    await confirmPlain(target, false);
+    await page.locator('#transfer-export-status').filter({ hasText: 'キャンセル' }).waitFor();
+  }
   for (const button of ['本文を含めてバックアップ', 'オフライン閲覧用HTMLを保存']) {
-    await page.getByRole('button', { name: button }).click();
+    await confirmPlain(page.getByRole('button', { name: button }), true);
     await page
       .getByText(/MCP用ファイルへの上書きを防ぐ/)
       .first()
@@ -233,6 +266,18 @@ async function check(context, url) {
     }),
     [0, 0],
   );
+  await page.evaluate(() => {
+    window.showSaveFilePicker = async () => {
+      const dir = await navigator.storage.getDirectory();
+      return dir.getFileHandle('profile.tfbackup', { create: true });
+    };
+  });
+  await page.locator('#export-encrypted-backup').click();
+  const overlay = page.locator('dialog.backup-password[open]');
+  await overlay.locator('input[type=password]').first().fill(password);
+  await overlay.locator('input[type=password]').last().fill(password);
+  await overlay.locator('button[type=submit]').click();
+  await page.locator('#transfer-export-status[data-state=done]').waitFor();
   await page.keyboard.press('Escape');
   // 画面を放置した場合も、手動ロックと同じくメインに戻り、再表示にはパスワードを要求する。
   await page.evaluate(() => {
@@ -241,6 +286,14 @@ async function check(context, url) {
     window.dispatchEvent(new Event('focus'));
   });
   await only(main);
+  await menu.click();
+  const matching = page.locator('.profile-entry[data-name="個人用"] .profile-backups');
+  await matching.filter({ hasText: /最終バックアップ（ファイル）.*暗号化済み/ }).waitFor();
+  assert.equal(
+    await page.locator('.profile-entry .profile-backups').filter({ hasText: '暗号化済み' }).count(),
+    1,
+  );
+  await width();
   await enter('個人用', true);
   await only(secret);
   await page.reload();
@@ -250,7 +303,7 @@ async function check(context, url) {
   console.log(
     'PASS',
     new URL(url).protocol,
-    'main, local, encrypted, wrong password, idle lock, 320px lock, reload, native storage, MCP backup guard',
+    'main, local, encrypted, wrong password, idle lock, 320px lock, reload, native storage, capacity, backup scope, plain export guard, MCP backup guard',
   );
 }
 

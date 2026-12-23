@@ -169,8 +169,9 @@ function renderMemo(p, embedded) {
       return embedded.get(image);
     },
     resolveLink(target, kind) {
-      const note = resolveNote(p, target, kind);
-      if (note) return () => {
+      const { note, label } = resolveNote.details(p, target, kind);
+      if (!note) return;
+      function open() {
         clearTimeout(timer);
         search.value = tags.value = '';
         words = [];
@@ -182,7 +183,8 @@ function renderMemo(p, embedded) {
         article.tabIndex = -1;
         article.focus();
         article.scrollIntoView();
-      };
+      }
+      return { label, open };
     },
     openExternal(url) {
       const link = external(url);

@@ -97,8 +97,7 @@ class SyncOwner {
 
       await this.transport.attachCredentials();
 
-      // 前のタブで送信確認まで終えたかは分からないので、手元の全件を照合する。
-      await markAllPending();
+      await this.prepareCardCheck();
       this.transport.attached = true;
       await this.synchronize(reason);
     } catch (error) {
@@ -115,6 +114,13 @@ class SyncOwner {
     } finally {
       this.changingConnection = false;
     }
+  }
+
+  private async prepareCardCheck() {
+    // グループ形式は必ず全カードから版を再構成して検証する。起動のたびに
+    // 全件分の確認用の行を書かず、未送信の編集や競合の行だけをそのまま残す。
+    const grouped = await this.cards.loadVersions(this.account.credentials!);
+    if (!grouped) await markAllPending();
   }
 
   private show(
@@ -297,13 +303,12 @@ class SyncOwner {
     for (let attempt = 0; attempt < MAX_MERGE_ATTEMPTS; attempt++) {
       this.alive();
       await this.transport.refreshCredentials();
-      if (!attempt && fullCheck) await this.cards.loadVersions(this.account.credentials!);
       const posts = await this.cards.reconcilePosts();
       const articleStamp = await articleChangeStamp();
       await this.syncArticleBodies(posts);
       this.transport.checkTransfer();
       this.reporter.report({ phase: 'finishing' });
-      if (await this.saveSyncResult(articleStamp, posts)) return;
+      if (await this.saveSyncResult(articleStamp)) return;
     }
     throw ongoingChanges();
   }
@@ -355,6 +360,7 @@ class SyncOwner {
       current.remoteYoutubeChannel !== conflict.remoteYoutubeChannel ||
       current.remotePageImage !== conflict.remotePageImage ||
       current.localMemo !== conflict.localMemo ||
+      JSON.stringify(current.remoteNoteLinks) !== JSON.stringify(conflict.remoteNoteLinks) ||
       current.remoteMemo !== conflict.remoteMemo
     ) {
       throw new UserError(
@@ -376,7 +382,7 @@ class SyncOwner {
     }
   }
 
-  private async saveSyncResult(articleStamp: string | undefined, posts: Favorite[]) {
+  private async saveSyncResult(articleStamp: string | undefined) {
     await this.account.afterSync(this.transport.rs!);
 
     // 空き容量不足で記録できなかった場合は、画面にも前回の成功日時を残す。
@@ -387,7 +393,6 @@ class SyncOwner {
       return true;
     }
     this.lastSynced = completedAt;
-    await this.cards.saveVersions(posts);
     this.show(
       'connected',
       uiText('管理画面を開いている間に同期します。', 'Sync runs while this library is open.'),
@@ -460,7 +465,7 @@ class SyncOwner {
       await this.transport.prepareLibrary();
       await this.account.saveCredentials(credentials);
 
-      await markAllPending();
+      await this.prepareCardCheck();
       await this.transport.attachCredentials();
       this.transport.attached = true;
       await this.synchronize('connection');

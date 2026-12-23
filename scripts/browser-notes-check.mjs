@@ -100,6 +100,12 @@ async function checkFolder(page) {
   );
   await card.locator('.markdown-body button').filter({ hasText: '待ち合わせ' }).click();
   await page.locator('dialog[open] strong').filter({ hasText: 'カフェ前' }).waitFor();
+  const reader = page.locator('dialog[open]');
+  await reader.locator('.note-backlinks summary').click();
+  await reader.locator('.note-backlink').filter({ hasText: '散策' }).click();
+  await reader.locator('.markdown-body button').filter({ hasText: '待ち合わせ' }).waitFor();
+  await reader.getByRole('button', { name: '戻る', exact: true }).click();
+  await reader.locator('strong').filter({ hasText: 'カフェ前' }).waitFor();
   await page.locator('dialog[open]').getByRole('button', { name: '閉じる', exact: true }).last().click();
   assert.equal(await page.getByText('テスト用の隠しファイル').count(), 0);
 }
@@ -174,6 +180,31 @@ async function check(page, url) {
 
   await page.goto(url);
   await page.locator('.empty-state').waitFor();
+  if (!(await page.locator('.settings-button').isVisible()))
+    await page.locator('.breadcrumbs button').first().click();
+  await page.locator('.settings-button').click();
+  const settings = page.locator('.settings-find input');
+  await settings.fill('ロック');
+  await settings.press('Enter');
+  await page.locator('.settings-panel .profile-menu.settings-found').waitFor();
+  await settings.fill('Dropbox');
+  await settings.press('Enter');
+  await page.locator('#provider-tab-dropbox[aria-selected=true]').waitFor();
+  await settings.fill('バックアップ');
+  assert.equal(await page.locator('.settings-match').filter({ hasText: '保存容量の内訳' }).count(), 0);
+  await settings.fill('サイズ');
+  await settings.press('Enter');
+  await page.locator('.storage-size.settings-found').waitFor();
+  await settings.fill('設定に存在しない文字列');
+  await settings.press('Escape');
+  assert.equal(await settings.inputValue(), '');
+  if (url.startsWith('chrome-extension:')) {
+    await settings.fill('ＹｏｕＴｕｂｅ');
+    await settings.press('Enter');
+    await page.locator('[data-network=youtube].settings-found').waitFor();
+  }
+  await page.keyboard.press('Escape');
+  await settings.waitFor({ state: 'detached' });
   if (url === origin && size.width > 800) {
     for (const width of [320, 390, 540, 610, 801, 960, 1080, 1440]) {
       await page.setViewportSize({ ...size, width });
@@ -182,6 +213,7 @@ async function check(page, url) {
     await page.setViewportSize(size);
   }
   await add.click();
+  await modal.locator('.save-destination').filter({ hasText: 'メイン' }).waitFor();
   assert.equal(await form.locator('input[type=url]').count(), 0);
   assert.ok(await save.isDisabled());
   const undo = form.locator('.markdown-undo');

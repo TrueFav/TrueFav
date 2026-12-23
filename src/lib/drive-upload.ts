@@ -2,6 +2,7 @@ import { UserError } from './user-error';
 import { createDriveItemOnce, driveMetadata, findDriveChild } from './drive-creation';
 import { uiText } from './i18n';
 import { cleanTitle } from './drive-pagination';
+import { packName } from './packed-format';
 
 const installed = new WeakSet<object>();
 const uploadRoot = 'https://www.googleapis.com/upload/drive/v2/files';
@@ -126,7 +127,13 @@ export function installDrivePutFix(value: unknown): void {
 
   value.put = async (path, body, contentType, options = {}) => {
     const fullPath = cleanTitle(`/remotestorage/${path}`);
-    const id = await value._getFileId(fullPath);
+    // 新規グループは作成予約の中で同名ファイルを直接検索する。
+    // 既に一覧で未作成を確認した名前を探すために全ページを再取得しない。
+    const newGroup =
+      options.ifNoneMatch === '*' &&
+      path.startsWith('/truefav/posts/') &&
+      packName.test(path.slice('/truefav/posts/'.length));
+    const id = newGroup ? undefined : await value._getFileId(fullPath);
     const conflict = { statusCode: 412, revision: 'conflict' };
     if ((id && options.ifNoneMatch === '*') || (!id && options.ifMatch)) return conflict;
 

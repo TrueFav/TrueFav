@@ -8,6 +8,7 @@ import { currentLanguage, uiText } from '../lib/i18n';
 import { exportMarkdown } from '../lib/markdown-export';
 import { writeOutsideMcpFile } from '../lib/mcp-export';
 import { writeOfflineHtml } from '../lib/offline-viewer';
+import { openedProfile } from '../lib/profile-context';
 import { type cardTransfer, IMPORT_CHAR_LIMIT, IMPORT_ROW_LIMIT } from '../lib/transfer';
 import { shortcutChoice } from './backup-flow';
 import { backupPassword } from './backup-password';
@@ -67,7 +68,12 @@ async function saveBackup(file: BackupFile, includeShortcuts: boolean, progress:
 }
 
 // バックアップは常に利用できる。JSONやCSVの登録を外しても復元用の保存手段を残す。
-function appendBackups(panel: HTMLElement, result: HTMLParagraphElement, run: RunTransfer) {
+function appendBackups(
+  panel: HTMLElement,
+  result: HTMLParagraphElement,
+  run: RunTransfer,
+  plain?: HTMLDetailsElement,
+) {
   const extras = shortcutChoice('backup-shortcuts');
 
   function exportLibrary(format: 'backup' | 'html' | 'encrypted') {
@@ -140,7 +146,9 @@ function appendBackups(panel: HTMLElement, result: HTMLParagraphElement, run: Ru
   offlineHint.id = 'offline-viewer-hint';
   offline.setAttribute('aria-describedby', offlineHint.id + ' ' + result.id);
   const backupActions = el('div', 'backup-actions');
-  backupActions.append(encrypted, backup, offline);
+  backupActions.append(encrypted);
+  const plainActions = plain ? el('div', 'backup-actions') : backupActions;
+  plainActions.append(backup, offline);
   const security = el(
     'p',
     'panel-description',
@@ -152,12 +160,29 @@ function appendBackups(panel: HTMLElement, result: HTMLParagraphElement, run: Ru
   security.id = 'backup-security';
 
   panel.append(el('h3', 'panel-title', uiText('コレクションのバックアップ', 'Library backup')));
+  if (openedProfile())
+    panel.append(
+      el(
+        'p',
+        'notice',
+        plain
+          ? uiText(
+              'この一覧だけを保存します。ロックした一覧には、ファイル用のパスワードを設定できる暗号化バックアップをおすすめします。',
+              'This backup covers only the open profile. For a locked profile, choose an encrypted backup and set a password for the file.',
+            )
+          : uiText(
+              'この一覧だけを保存します。メインの自動バックアップには含まれません。',
+              'This backup covers only the open profile. Automatic backups of Main do not include it.',
+            ),
+      ),
+    );
   appendAttachmentSize(panel);
+  if (plain) plain.append(plainActions, offlineHint);
   panel.append(
     security,
     extras.label,
     backupActions,
-    offlineHint,
+    plain ?? offlineHint,
     result,
     el(
       'p',
@@ -315,11 +340,32 @@ export function appendExports(
   const result = el('p', 'import-result backup-result');
   result.id = 'transfer-export-status';
 
-  const { backup, encrypted, html, shortcuts } = appendBackups(panel, result, run);
+  const plain = openedProfile()?.locked ? el('details', 'profile-plain-exports') : undefined;
+  if (plain)
+    plain.append(el('summary', '', uiText('暗号化しない形式で書き出す', 'Export without encryption')));
+
+  // 新たに登録された書き出し形式にも、保存先を選ぶ前に同じ確認を適用する。
+  const checked: RunTransfer = (operation, initial, work) =>
+    run(operation, initial, (progress) => {
+      if (
+        plain &&
+        operation !== 'encrypted' &&
+        !window.confirm(
+          uiText(
+            'このファイルは暗号化されません。プロファイルをロックしても、ファイルを開ける人は内容を読めます。書き出しますか？',
+            'This file will be unencrypted. Anyone with access can read it even when the profile is locked. Export anyway?',
+          ),
+        )
+      )
+        return Promise.resolve(uiText('キャンセルしました。', 'Canceled.'));
+      return work(progress);
+    });
+
+  const { backup, encrypted, html, shortcuts } = appendBackups(panel, result, checked, plain);
   const exports = el('div');
-  appendFormatButtons(exports, transfer, names, result, run);
-  appendMarkdown(exports, result, run);
-  panel.append(exports);
+  appendFormatButtons(exports, transfer, names, result, checked);
+  appendMarkdown(exports, result, checked);
+  (plain ?? panel).append(exports);
 
   const exportButtons = [...exports.querySelectorAll('button')];
   function setBusy(busy: boolean) {

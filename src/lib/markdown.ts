@@ -19,11 +19,15 @@ export interface MarkdownTable {
 
 export interface MarkdownOptions {
   document?: Document;
-  resolveLink?: (target: string, kind: MarkdownKind) => (() => void) | undefined;
+  resolveLink?: (
+    target: string,
+    kind: MarkdownKind,
+  ) => (() => void) | { open: () => void; label?: string } | undefined;
   resolveImage?: (target: string, kind: MarkdownKind, start: number, end: number) => string | undefined;
   openExternal?: (url: string) => void;
   onCheck?: (offset: number, checked: boolean) => void;
   onTable?: (table: HTMLTableElement, info: MarkdownTable) => void;
+  onHeading?: (heading: HTMLHeadingElement, offset: number) => void;
 }
 
 // 書き出した HTML でも同じ処理を使う。外部の変数・モジュールを参照しない。
@@ -161,14 +165,16 @@ function markdownTools() {
       }
 
       const url = !local && kind === 'markdown' && external(target);
-      const open = local
+      const action = local
         ? options?.resolveLink?.(target, kind)
         : url && options?.openExternal && (() => options.openExternal!(url));
-      if (open) {
+      if (action) {
+        const open = typeof action === 'function' ? action : action.open;
+        const title = (typeof action === 'object' && action.label) || target;
         const button = doc.createElement('button');
         button.type = 'button';
-        button.title = target;
-        button.textContent = label || target;
+        button.title = title;
+        button.textContent = label || title;
         button.addEventListener('click', (event) => {
           event.stopPropagation();
           open();
@@ -391,6 +397,7 @@ function markdownTools() {
           .replace(/[ \t]#+$/, '')
           .trimEnd();
         inline(node, title, base + heading[0].length);
+        if (node) options?.onHeading?.(node, base + heading[0].length);
       } else if (rule) add(parent, 'hr');
       else if (
         separator.length &&

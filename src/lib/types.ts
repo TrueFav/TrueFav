@@ -16,6 +16,14 @@ export interface TextLink {
   url: string;
 }
 
+/** 本文は読みやすいMarkdownのまま、解決できた参照だけを同じカードに記録する。 */
+export interface NoteLink {
+  kind: 'wiki' | 'markdown';
+  target: string;
+  id: string;
+  followTitle?: true;
+}
+
 // 投稿とブックマークで共通の保存項目。種類ごとに異なる部分は下の Post と Bookmark にある。
 interface SavedItem {
   id: string;
@@ -30,6 +38,7 @@ interface SavedItem {
 
   /** 利用者が書き込んだメモ。サイトから取得した文章とは分けておく。 */
   memo?: string;
+  noteLinks?: NoteLink[];
   /** Markdown取り込み元の相対パスと別名。端末の絶対パスは保管しない。 */
   notePath?: string;
   noteAliases?: string[];
@@ -138,6 +147,7 @@ export type CapturedPost = Omit<
   | 'updatedAt'
   | 'tags'
   | 'memo'
+  | 'noteLinks'
   | 'notePath'
   | 'noteAliases'
   | 'authorOverride'

@@ -2,6 +2,7 @@ import { CloudUnauthorized, type CloudCredentials } from './cloud-auth';
 import { driveFolderType, isDriveId, waitForDriveId } from './drive-creation';
 import { uiText } from './i18n';
 import { UserError } from './user-error';
+import { profileSyncLimit as limit } from './profile-usage';
 
 export interface ProfileStore {
   list(): Promise<string[]>;
@@ -13,7 +14,6 @@ export interface ProfileStore {
 const folder = 'TrueFav-Profiles';
 const uuid = '[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}';
 const filename = new RegExp('^' + uuid + '\\.(?:profile|' + uuid + '\\.data)$');
-const limit = 64 * 1024 * 1024;
 const binary = 'application/octet-stream';
 const jsonType = 'application/json; charset=UTF-8';
 const drive = 'https://www.googleapis.com/drive/v3/files';
@@ -351,7 +351,11 @@ function dropboxStore(send: Send): ProfileStore {
 }
 
 // 再認証は呼び出し元で行う。アカウントを切り替えても既存の保存先は切り替えない。
-export function profileStore(account: CloudCredentials, signal?: AbortSignal): ProfileStore {
+export function profileStore(
+  account: CloudCredentials,
+  signal?: AbortSignal,
+  onSyncBytes?: (bytes: number) => void,
+): ProfileStore {
   const send = transport(account.token, signal);
   check(account.provider === 'googledrive' || account.provider === 'dropbox');
   const store = account.provider === 'googledrive' ? driveStore(send) : dropboxStore(send);
@@ -363,13 +367,15 @@ export function profileStore(account: CloudCredentials, signal?: AbortSignal): P
     },
     async write(name, data) {
       check(typeof name === 'string' && filename.test(name) && typeof data === 'string');
-      if (data.length > limit || new Blob([data]).size > limit)
+      const bytes = data.length > limit ? undefined : new Blob([data]).size;
+      if (bytes === undefined || bytes > limit)
         throw new UserError(
           uiText(
             '同期用ファイルが64 MiBを超えました。変更は端末に残っています。バックアップを取り、添付画像などを減らしてください。',
             'The sync file exceeds 64 MiB. Changes remain on this device. Back up the library before reducing attachments.',
           ),
         );
+      if (name.endsWith('.data')) onSyncBytes?.(bytes);
       await store.write(name, data);
     },
   };

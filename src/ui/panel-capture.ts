@@ -150,6 +150,7 @@ export function createPanelCapture(
                 ? uiText('SNSに保存しました。', 'Saved to social posts.')
                 : uiText('リンクを保存しました。', 'Link saved.');
         status.replaceChildren(message);
+        if (result !== 'duplicate') status.append(' ', uiText('保存先はメインです。', 'Destination: Main.'));
         if (item && !document.querySelector('.panel-row[data-id="' + CSS.escape(item.id) + '"]'))
           status.append(' ', uiText('現在の表示範囲外です。', 'Outside the current view.'));
         if (item) status.append(openCard(item));

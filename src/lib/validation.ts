@@ -12,6 +12,7 @@ import { fileLink } from './file-links';
 import { normalizePageImage } from './page-image';
 import { isVideoPage } from './video-thumbnail';
 import { isNoteUrl, noteHost } from './note-url';
+import { readNoteLinks } from './note-bindings';
 
 const record = (v: unknown): Record<string, unknown> => {
   if (!v || typeof v !== 'object' || Array.isArray(v))
@@ -368,7 +369,12 @@ export function normalizePost(input: unknown): Favorite {
   if (v.purged === true && v.deletedAt && v.updatedAt === v.deletedAt) {
     return deletionMarker(v.kind as Favorite['kind'], str(v.id, 68), date(v.deletedAt));
   }
-  const dates = {
+  const noteLinks =
+    typeof v.memo === 'string' && v.memo.length <= 100000 && !v.deletedAt
+      ? readNoteLinks(v.noteLinks, v.memo)
+      : undefined;
+  const common = {
+    ...(noteLinks && { noteLinks }),
     ...(!v.deletedAt && v.trashedAt ? { trashedAt: date(v.trashedAt) } : {}),
     savedAt: date(v.savedAt),
     updatedAt: date(v.updatedAt),
@@ -390,7 +396,7 @@ export function normalizePost(input: unknown): Favorite {
         ...normalizeNoteFields(v),
         ...noteMetadata(v),
         tags: normalizeTags(v.tags ?? []),
-        ...dates,
+        ...common,
       };
     }
     const page = normalizeBookmark(input);
@@ -404,7 +410,7 @@ export function normalizePost(input: unknown): Favorite {
       ...(social ? { social } : {}),
       ...(!page.postedAt && v.postedAtCleared === true ? { postedAtCleared: true } : {}),
       tags: normalizeTags(v.tags ?? []),
-      ...dates,
+      ...common,
     };
   }
 
@@ -412,5 +418,5 @@ export function normalizePost(input: unknown): Favorite {
     throw new UserError(uiText('未対応のデータ形式です。', 'Unsupported data format.'));
   const c = normalizeCapture(input);
   const memo = normalizeMemo(v.memo);
-  return { ...c, ...manualFields(v), ...(memo ? { memo } : {}), tags: c.tags ?? [], ...dates };
+  return { ...c, ...manualFields(v), ...(memo ? { memo } : {}), tags: c.tags ?? [], ...common };
 }

@@ -34,15 +34,15 @@ function element<K extends keyof HTMLElementTagNameMap>(
 
 function captureTitle(post: Reviewable): string {
   if (post.review) return uiText('TrueFavに保存しますか？', 'Save to TrueFav?');
-  if (post.kind === 'post') return uiText('TrueFavに保存しました', 'Saved to TrueFav');
+  if (post.kind === 'post') return uiText('TrueFavのメインに保存しました', 'Saved to TrueFav’s main library');
 
   const source = post.social;
   if (source && hasPostAuthor(source.network)) {
     return source.author
-      ? uiText('投稿を保存しました', 'Post saved')
-      : uiText('投稿のリンクのみ保存しました', 'Only the post link was saved');
+      ? uiText('メインに投稿を保存しました', 'Post saved to Main')
+      : uiText('メインに投稿のリンクのみ保存しました', 'Only the post link was saved to Main');
   }
-  return uiText('投稿のリンクを保存しました', 'Post link saved');
+  return uiText('メインに投稿のリンクを保存しました', 'Post link saved to Main');
 }
 
 function appendHeading(panel: HTMLElement, post: Reviewable | string, close: () => void) {
@@ -122,7 +122,10 @@ function appendEditor(panel: HTMLElement, post: Reviewable, close: () => void, a
     'p',
     'status',
     review
-      ? uiText('保存するまで記録・同期されません。', 'Nothing is stored or synced until you save.')
+      ? uiText(
+          '保存先はメインです。保存するまで記録・同期されません。',
+          'Destination: Main. Nothing is stored or synced until you save.',
+        )
       : uiText('入力内容は自動保存されます', 'Changes save automatically'),
   );
   status.setAttribute('role', 'status');
@@ -416,7 +419,7 @@ export class CapturePopover {
 
       try {
         await this.api.save(post.id, changes);
-        status.textContent = uiText('保存しました', 'Saved');
+        status.textContent = uiText('メインに保存しました', 'Saved to Main');
       } catch (error) {
         // 失敗した項目を戻す。同じ欄を再編集していたら、新しい入力を優先する。
         const newer = hasChanges();

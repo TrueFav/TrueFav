@@ -6,7 +6,10 @@ import { gridEditor, type Cell } from './markdown-grid';
 import { expandMarkdown } from './markdown-workspace';
 import { markdownHistory } from './markdown-history';
 import { markdownTools } from './markdown-tools';
+import { markdownNavigation } from './markdown-navigation';
 import { markdownLinks } from '../lib/markdown-links';
+import { noteBacklinks } from '../lib/note-backlinks';
+import { isNoteUrl } from '../lib/note-url';
 import { hasDeferredImages } from '../lib/attachment-summary';
 import { imageSrc } from '../lib/attachments';
 import { loadAttachments, MemoConflictError, updateMemo } from '../lib/client';
@@ -16,14 +19,53 @@ import { action, dialog } from './dialogs';
 
 // 一覧が入れ替わったら古いメモと索引を解放できるようにする。
 const indexes = new WeakMap<Favorite[], ReturnType<typeof markdownLinks<Favorite>>>();
-function resolve(from: Favorite | undefined, target: string, kind: 'wiki' | 'markdown') {
+const incoming = new WeakMap<Favorite[], ReturnType<typeof noteBacklinks>>();
+function noteIndex() {
   const { posts } = library;
   let findNote = indexes.get(posts);
   if (!findNote) {
     findNote = markdownLinks(posts);
     indexes.set(posts, findNote);
   }
-  return findNote(from ?? {}, target, kind);
+  return findNote;
+}
+
+function sourceTitle(post: Favorite) {
+  return (
+    (post.kind === 'bookmark' && post.title) ||
+    post.memo?.trim().split('\n', 1)[0].slice(0, 90) ||
+    uiText('メモ', 'My note')
+  );
+}
+
+export function appendBacklinks(
+  parent: HTMLElement,
+  post: Favorite,
+  view: LibraryView | undefined,
+  open = (source: Favorite) => readLinked(source, view),
+) {
+  if (!isNoteUrl(post.url)) return;
+  const { posts } = library;
+  let links = incoming.get(posts);
+  if (!links) {
+    links = noteBacklinks(posts, noteIndex());
+    incoming.set(posts, links);
+  }
+  const sources = links.get(post.id);
+  if (!sources?.length) return;
+  const details = el('details', 'note-backlinks');
+  details.append(
+    el('summary', '', uiText('このメモへのリンク（{0}件）', 'Links to this note ({0})', sources.length)),
+  );
+  // 長い参照元一覧は開いたときだけ生成し、カードを閉じている間の描画負担を抑える。
+  details.addEventListener('toggle', () => {
+    if (!details.open || details.childElementCount > 1) return;
+    for (const source of sources) {
+      const label = source.kind === 'bookmark' && source.notePath ? source.notePath : sourceTitle(source);
+      details.append(button(label, 'note-backlink', () => open(source), 'link'));
+    }
+  });
+  parent.append(details);
 }
 
 // 添付画像を持つ一覧用の軽量レコードは、表示されたときだけ元画像を読み出す。
@@ -97,7 +139,7 @@ function readLinked(first: Favorite, view?: LibraryView) {
     releaseMarkdown(modal.body);
     back.disabled = !history.length;
     post = library.posts.find((item) => item.id === post.id) ?? post;
-    const title = el('h3', '', post.kind === 'bookmark' ? post.title : '');
+    const title = el('h3', '', sourceTitle(post));
     title.tabIndex = -1;
     const open = (next: Favorite) => {
       history.push(post);
@@ -107,6 +149,7 @@ function readLinked(first: Favorite, view?: LibraryView) {
       ? savedMarkdown(post, view, open)
       : markdownView(post.memo ?? '', post, undefined, open);
     modal.body.replaceChildren(title, content);
+    appendBacklinks(modal.body, post, view, open);
     modal.body.scrollTop = 0;
     title.focus();
   }
@@ -120,11 +163,12 @@ export function markdownView(
   onCheck?: (offset: number, checked: boolean) => void,
   open = readLinked,
   onTable?: MarkdownOptions['onTable'],
+  onHeading?: MarkdownOptions['onHeading'],
 ) {
   const body = renderMarkdown(source, {
     resolveLink(target, kind) {
-      const linked = resolve(post, target, kind);
-      if (linked) return () => open(linked);
+      const { note, label } = noteIndex().details(post ?? {}, target, kind);
+      if (note) return { label, open: () => open(note) };
     },
     resolveImage(target) {
       const image = post?.attachments?.images.find((i) => i.source === target);
@@ -132,6 +176,7 @@ export function markdownView(
     },
     onCheck,
     onTable,
+    onHeading,
   });
   if (post) deferred(body, post);
   return body;
@@ -200,6 +245,18 @@ export function markdownEditor(input: HTMLTextAreaElement, save: HTMLButtonEleme
     write(text);
     paint();
   });
+  const navigation = markdownNavigation(
+    input,
+    preview,
+    toolbar,
+    post?.id,
+    (name) => noteIndex()(post ?? {}, name, 'wiki'),
+    (start, end, text) => {
+      if (!replace(start, end, text)) return false;
+      paint();
+      return true;
+    },
+  );
   function tooLarge() {
     message.textContent = uiText(
       '表の編集は1,000セルまで、メモ全体は10万文字までです。',
@@ -237,6 +294,7 @@ export function markdownEditor(input: HTMLTextAreaElement, save: HTMLButtonEleme
     releaseMarkdown(preview);
     if (!source.trim()) {
       preview.replaceChildren();
+      navigation.setHeadings([]);
       return;
     }
     // 表のサイズを変更すると後続の表やチェックボックスの位置も変わる。
@@ -248,12 +306,20 @@ export function markdownEditor(input: HTMLTextAreaElement, save: HTMLButtonEleme
     }
     function check(offset: number, checked: boolean) {
       const pos = position(offset);
-      if (/[ xX]/.test(source.charAt(pos))) replace(pos, pos + 1, checked ? 'x' : ' ');
+      if (/[ xX]/.test(source.charAt(pos)) && replace(pos, pos + 1, checked ? 'x' : ' '))
+        navigation.refresh();
     }
-    const body = markdownView(source, post, check, readLinked, (element, info) =>
-      tables.push({ element, info, delta: 0 }),
+    const headings: { node: HTMLHeadingElement; offset: number }[] = [];
+    const body = markdownView(
+      source,
+      post,
+      check,
+      readLinked,
+      (element, info) => tables.push({ element, info, delta: 0 }),
+      (node, offset) => headings.push({ node, offset }),
     );
     preview.replaceChildren(body);
+    navigation.setHeadings(headings, position);
     let select: ((cell: Cell) => void) | undefined;
     for (const table of tables) {
       const { element, info } = table;
@@ -266,7 +332,10 @@ export function markdownEditor(input: HTMLTextAreaElement, save: HTMLButtonEleme
           const text = serializeMarkdownTable(next, source.slice(start, end));
           if (!replace(start, end, text, field)) return false;
           if (target) paint({ start, ...target });
-          else table.delta = text.length - (info.end - info.start);
+          else {
+            table.delta = text.length - (info.end - info.start);
+            navigation.refresh();
+          }
           return true;
         },
         tooLarge,
@@ -298,7 +367,7 @@ export function markdownEditor(input: HTMLTextAreaElement, save: HTMLButtonEleme
   const expand = button(
     uiText('広く編集', 'Expand editor'),
     'markdown-action markdown-expand',
-    () => expandMarkdown(input, root, toolbar, save),
+    () => expandMarkdown(input, root, toolbar, save, navigation.dismiss),
     'external',
   );
   expand.setAttribute('aria-haspopup', 'dialog');

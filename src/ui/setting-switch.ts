@@ -12,6 +12,7 @@ export function switchRow(
   syncPair?: (saving: boolean) => void,
 ): HTMLElement {
   const row = el('label', 'setting-row');
+  row.dataset.setting = key;
   const wording = el('span');
   wording.append(el('strong', '', label), el('small', '', description));
 

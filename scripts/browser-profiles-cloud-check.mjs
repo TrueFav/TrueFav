@@ -20,6 +20,15 @@ const ignored = { version: 1, id: randomUUID(), name: '未選択の一覧' };
 const files = new Map();
 const events = [];
 const errors = [];
+let blockUpload = false;
+let heldUpload;
+let resumeUpload;
+const suspended = new Promise((resolve) => {
+  heldUpload = resolve;
+});
+const resume = new Promise((resolve) => {
+  resumeUpload = resolve;
+});
 // 配布物と一致する公開用アプリキーのみ使用。トークン・利用者情報はすべて架空。
 const config = JSON.parse(await readFile('truefav.config.json', 'utf8'));
 const account = {
@@ -93,6 +102,11 @@ async function respond(device, route) {
   }
   assert.equal(api, '/2/files/upload');
   assert.ok(arg.path.startsWith(folder + '/') && !arg.path.includes(ignored.id));
+  if (device === 'A' && blockUpload && arg.path.endsWith('.data')) {
+    heldUpload();
+    await resume;
+    return route.abort('internetdisconnected').catch(() => {});
+  }
   const old = files.get(arg.path);
   assert.deepEqual(arg.mode, old ? { '.tag': 'update', update: old.metadata.rev } : 'add');
   const text = request.postDataBuffer().toString('utf8');
@@ -143,6 +157,20 @@ async function device(id) {
   });
   const page = await context.newPage();
   page.setDefaultTimeout(15000);
+  const session = await context.newCDPSession(page);
+  await session.send('WebAuthn.enable', { enableUI: false });
+  await session.send('WebAuthn.addVirtualAuthenticator', {
+    options: {
+      protocol: 'ctap2',
+      ctap2Version: 'ctap2_1',
+      transport: 'internal',
+      hasResidentKey: true,
+      hasUserVerification: true,
+      isUserVerified: true,
+      automaticPresenceSimulation: true,
+      hasPrf: true,
+    },
+  });
   const menu = page.locator('.topbar .profile-menu');
   const entry = page.locator('.profile-entry[data-name="' + name + '"] .profile-open');
   const unlock = page.locator('.profile-unlock');
@@ -166,7 +194,7 @@ async function device(id) {
   async function enter() {
     await entry.click();
     await unlock.waitFor();
-    if (id === 'B') {
+    if (id === 'B' && !transfers('read').length) {
       await unlock.locator('[name=password]').fill('WrongFixturePassword');
       await unlock.locator('[type=submit]').click();
       await unlock.locator('[role=alert]').filter({ hasText: /\S/ }).waitFor();
@@ -217,7 +245,19 @@ async function device(id) {
   );
   await menu.click();
   await page.locator('.profile-account').waitFor();
-  return { page, menu, entry, enter, note, home, status, only, transfers };
+  async function enroll(remove = false) {
+    await menu.click();
+    const row = page.locator('.profile-entry[data-name="' + name + '"]');
+    const setup = row.locator('.profile-device-setup');
+    const forget = row.locator('.profile-device-remove');
+    await (remove ? forget : setup).click();
+    const form = row.locator('.profile-device-form');
+    if (!remove) await form.locator('input[type=password]').fill(password);
+    await form.locator('button[type=submit]').click();
+    await (remove ? setup : forget).waitFor();
+    await page.keyboard.press('Escape');
+  }
+  return { page, menu, entry, enter, note, home, status, only, transfers, enroll };
 }
 
 try {
@@ -265,7 +305,93 @@ try {
   await a.only(edited);
   assert.ok(a.transfers('read').some((row) => row.name === secondFile));
   await a.home();
+
+  // Aの送信が止まっている間にBが同じカードを編集する。
+  await a.menu.click();
+  await a.enter();
+  await b.menu.click();
+  await b.enter();
+  const local = 'OfflineEditOnDeviceA';
+  const remote = 'ParallelEditOnDeviceB';
+  blockUpload = true;
+  await a.note(local, true);
+  const waitForUpload = a.page.waitForRequest((r) => r.method() === 'POST' && r.url().endsWith('/upload'));
+  await a.menu.click();
+  await a.page.getByRole('button', { name: '今すぐ同期', exact: true }).click();
+  await waitForUpload;
+  await Promise.race([
+    suspended,
+    new Promise((_, reject) => setTimeout(() => reject(new Error('Upload was not blocked')), 10000).unref()),
+  ]);
+  await b.note(remote, true);
+  await b.status(true);
+  await b.home();
+  // 端末時刻だけを進め、送信中の自動ロックを確認。再起動後に平文が残らない。
+  await a.page.evaluate(() => {
+    const now = Date.now();
+    Date.now = () => now + 6 * 60_000;
+    window.dispatchEvent(new Event('focus'));
+  });
+  await a.only(control('A'));
+  resumeUpload();
+  blockUpload = false;
+  assert.equal(await a.page.getByText(local).count(), 0);
+  await a.menu.click();
+  await a.entry.click();
+  await a.page.locator('.profile-unlock [name=password]').fill(password);
+  await a.page.locator('.profile-unlock [type=submit]').click();
+  await a.only(local);
+  await a.menu.click();
+  const conflicts = a.page.locator('dialog[open] .profile-choice');
+  await conflicts.filter({ hasText: remote }).waitFor();
+  assert.deepEqual(await conflicts.allTextContents(), [local, remote]);
+  await a.page.getByRole('button', { name: '端末のメモを残す' }).click();
+  await a.page.locator('dialog[open] button:enabled').filter({ hasText: '今すぐ同期' }).waitFor();
+  await a.page.locator('dialog[open]').getByRole('button', { name: '閉じる', exact: true }).last().click();
+  await a.home();
+  await b.menu.click();
+  await b.enter();
+  await b.only(local);
+  await b.home();
+  // 閉じる前に退避した編集中の下書きはそのプロファイルだけで復元する。
+  await b.menu.click();
+  await b.enter();
+  const bForm = b.page.locator('#note-form');
+  const draft = 'DraftBeforeReload';
+  await b.page.locator('.heading-actions .add-note').click();
+  await bForm.locator('textarea').fill(draft);
+  await bForm.locator('.memo-draft-status[data-state=saved]').waitFor();
+  await b.page.reload();
+  await b.only(control('B'));
+  await b.page.locator('.heading-actions .add-note').click();
+  assert.equal(await bForm.locator('textarea').inputValue(), '');
+  assert.equal(await bForm.locator('.memo-draft-restore').count(), 0);
+  await b.page.keyboard.press('Escape');
+  await b.menu.click();
+  await b.enter();
+  await b.page.locator('.heading-actions .add-note').click();
+  await bForm.locator('.memo-draft-restore').click();
+  assert.equal(await bForm.locator('textarea').inputValue(), draft);
+  await b.page.keyboard.press('Escape');
+  await b.home();
   assert.deepEqual(errors, []);
+  await a.enroll();
+  await b.enroll();
+  await a.enroll(true);
+  await a.menu.click();
+  await a.entry.click();
+  await a.page.locator('.profile-unlock input[type=password]').waitFor();
+  assert.equal(await a.page.locator('.profile-device-unlock:visible').count(), 0);
+  await b.menu.click();
+  await b.entry.click();
+  await b.page.locator('.profile-device-unlock').click();
+  await b.only(local);
+  await b.home();
+  assert.deepEqual(errors, []);
+  console.log('PASS paired virtual authenticators, device A removed while B still unlocks the same profile');
+  console.log(
+    'PASS transfer interrupted by auto-lock, conflicting edits, selection on both devices and protected draft after reload',
+  );
   console.log(
     'PASS Web: offline Dropbox, separate main libraries, selected encrypted profile, no download before unlock, two-way note edit',
   );

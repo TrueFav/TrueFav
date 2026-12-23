@@ -1,3 +1,4 @@
+import { showSaveDestination } from './save-destination';
 import { UserError } from '../lib/user-error';
 import { isAutomaticOutput, saveBookmark, setFileCache, type FileCache } from '../lib/client';
 import { fileLink } from '../lib/file-links';
@@ -51,6 +52,7 @@ export function addFileDialog(view: LibraryView) {
     ),
   );
   const controller = new AbortController();
+  showSaveDestination(modal.body);
   const signal = controller.signal;
   const access = cloudFileAccess();
   const form = el('form', 'bookmark-form cloud-file-form');

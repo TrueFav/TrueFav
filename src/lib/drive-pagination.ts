@@ -49,6 +49,14 @@ export function drivePostIds(listing: object) {
   return postIds.get(listing);
 }
 
+// beta.10 のファイルIDは300msで失効する。今回の完全な一覧で確認したIDに限り、
+// 取得の直前に戻す。保存先からの本文と版のチェックは通常どおり行う。
+export function useListedDriveId(remote: object, path: string, id?: string) {
+  if (!id) return;
+  const cache = (remote as Partial<DriveBackend>)._fileIdCache;
+  cache?.set('/remotestorage' + path, id);
+}
+
 const FOLDER_MIME = 'application/vnd.google-apps.folder';
 const LISTING_MIME = 'application/json; charset=UTF-8';
 const MAX_PAGES = 10_000;
@@ -85,7 +93,7 @@ function isSyncEntry(path: string, name: string): boolean {
   if (/^\/remotestorage\/[^/]+\/$/.test(path)) return name === 'posts/' || name === 'articles/';
   return (
     /^\/(?:remotestorage\/[^/]+\/)?(?:posts|articles)\/$/.test(path) &&
-    /^(?:\d{1,30}|web-[a-f0-9]{64})\.json$/.test(name)
+    /^(?:\d{1,30}|web-[a-f0-9]{64}|pack-v1-[0-3][a-f0-9])\.json$/.test(name)
   );
 }
 

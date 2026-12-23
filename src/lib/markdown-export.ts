@@ -117,15 +117,30 @@ function noteBody(
       used.add(index);
       value = kind === 'wiki' ? assets[index] : relative(from, assets[index]);
     } else {
-      const note = resolve(post, target, kind);
-      if (!note) continue;
+      const { note, label, saved } = resolve.details(post, target, kind);
+      if (!note) {
+        // ZIPにはIDが残らない。参照先のない記録を同名の別ファイルへつながない。
+        if (saved) {
+          const opener = memo.lastIndexOf('[', start - 1) - (kind === 'wiki' ? 1 : 0);
+          if (opener >= offset) {
+            parts.push(memo.slice(offset, opener), '\\');
+            offset = opener;
+          }
+        }
+        continue;
+      }
       const path = paths.get(note)!;
       const anchor = target.indexOf('#');
       value = kind === 'wiki' ? path.slice(0, -3) : relative(from, path);
       if (anchor >= 0) value += target.slice(anchor);
-      // 別名をそのまま参照したWikiリンクは、表示名を残したまま実ファイルへ向ける。
-      if (kind === 'wiki' && note.noteAliases?.includes(target) && memo.startsWith(']]', end))
-        value += '|' + target;
+      // 実ファイル名と表示が異なる場合だけ別名を補う。明示済みのラベルは原文のまま。
+      if (kind === 'wiki' && /^[ \t]*\]\]/.test(memo.slice(end))) {
+        const alias = note.noteAliases?.includes(target.split('#', 1)[0].trim());
+        const display = label ?? (saved || alias ? target : undefined);
+        if (display && display !== value) {
+          value += '|' + display.replace(/[\\[\]|<>\p{Cc}\p{Bidi_Control}]/gu, '_');
+        }
+      }
     }
     parts.push(memo.slice(offset, start), value);
     offset = end;

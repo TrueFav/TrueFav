@@ -8,6 +8,7 @@ import { button, el, icon } from './elements';
 import { isDemo, library, memoEditors, providerNames, web } from './library-state';
 import { policyLinks } from './preferences';
 import { pendingMemoPanel } from './storage-conflicts';
+import { packedSyncNotice } from './storage-packed';
 import { appendProviderFields, providerMark } from './storage-provider';
 import { storageStatus } from './storage-status';
 import { syncGuidance } from './sync-guidance';
@@ -283,6 +284,8 @@ export function createStoragePanel(
       });
 
       switchingNote = el('p', 'provider-switch-note');
+      const notice = configured(selectedProvider) ? packedSyncNotice(selectedProvider) : undefined;
+      if (notice) form.append(notice);
       connect = button('', 'button primary', undefined, 'cloud');
       connect.type = 'submit';
       form.append(switchingNote, connect);

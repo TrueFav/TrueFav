@@ -29,14 +29,14 @@ const sending = Promise.withResolvers();
 const verification = Promise.withResolvers();
 const articles = Promise.withResolvers();
 let rereads = 0;
-let upload;
+const uploads = new Set();
 
 function store(card) {
   const id = 'file-' + bodies.size;
   const file = {
     id,
     parent: 'cards',
-    title: card.id + '.json',
+    title: card.name ?? card.id + '.json',
     etag: '"' + id + '"',
     mimeType: 'application/json',
     downloadUrl: api + '/media/' + id,
@@ -61,7 +61,7 @@ async function respond(route) {
   assert.equal(request.headers().authorization, 'Bearer fixture-only');
   const headers = { 'Access-Control-Allow-Origin': site, 'Access-Control-Expose-Headers': 'Location' };
   const json = (data, extra) => route.fulfill({ headers: { ...headers, ...extra }, json: data });
-  // 4件目の新規作成の予約、同名ファイルの確認、アップロード。
+  // 個別の3件と追加の1件をまとめるための予約、同名ファイルの確認、アップロード。
   if (path === '/drive/v3/files/cards') {
     if (request.method() === 'PATCH') {
       for (const [key, value] of Object.entries(request.postDataJSON().appProperties)) {
@@ -80,20 +80,22 @@ async function respond(route) {
     });
   }
   if (path === '/drive/v3/files') {
-    const target = /name = '(web-[a-f0-9]{64}\.json)'$/.exec(url.searchParams.get('q'))?.[1];
+    const target = /name = '(pack-v1-[0-3][a-f0-9]\.json)'$/.exec(url.searchParams.get('q'))?.[1];
     assert.ok(target);
     return json({ files: files.filter((item) => item.title === target).map(({ id }) => ({ id })) });
   }
   if (path === '/upload/drive/v2/files') {
     const body = request.postDataJSON();
     if (request.method() === 'POST') {
-      assert.equal(upload, undefined);
-      upload = body.title;
-      return json({}, { Location: api + path + '?uploadType=resumable&upload_id=fixture' });
+      assert(!uploads.has(body.title));
+      uploads.add(body.title);
+      return json({}, { Location: api + path + '?uploadType=resumable&upload_id=' + body.title });
     }
     assert.equal(request.method(), 'PUT');
-    assert.equal(body.id + '.json', upload);
-    assert.equal(body.memo, '同期中に追加');
+    assert.equal(body.name, url.searchParams.get('upload_id'));
+    assert.ok(uploads.delete(body.name));
+    assert.equal(body.format, 1);
+    assert.ok(body.cards.length);
     await sending.promise;
     return json(store(body));
   }
@@ -109,8 +111,11 @@ async function respond(route) {
   assert.ok(file && bodies.has(file.id));
   if (url.href === file.downloadUrl) {
     await receiving.promise;
-    // キャッシュへの初回取得は通す。保存先から読み戻す段階で1件だけ応答を保留する。
-    if (file.id === 'file-0' && ++rereads > 1) await verification.promise;
+    // 個別ファイルは受信し、送信後のグループの読み戻しは待たせる。
+    if (file.title.startsWith('pack-v1-')) {
+      rereads++;
+      await verification.promise;
+    }
     return json(bodies.get(file.id));
   }
   assert.equal(path, '/drive/v2/files/' + file.id);
@@ -208,27 +213,32 @@ try {
   if (!(await page.locator('.settings-button').isVisible()))
     await page.locator('.breadcrumbs button').first().click();
   await page.locator('.settings-button').click();
-  await page.locator('.storage-health .pending-changes').filter({ hasText: '確認待ち：3件' }).waitFor();
+  await page
+    .locator('.storage-health .pending-changes')
+    .filter({ hasText: 'カードの確認待ちは0件' })
+    .waitFor();
   await page.locator('#settings-tab-data').click();
   await page.locator('#protection-count').filter({ hasText: '同期中です' }).waitFor();
   await page.locator('.issue-trigger').click();
   const report = page.locator('#issue-preview textarea');
   await page.locator('#issue-preview button:enabled').waitFor();
-  assert.match(await report.inputValue(), /Sync: syncing \/ googledrive\nSync queue: yes/);
-  assert.match(await report.inputValue(), /Sync phase: checking \/ startup\nQueue contents: recheck/);
+  assert.match(await report.inputValue(), /Sync: syncing \/ googledrive\nSync queue: no/);
+  assert.match(await report.inputValue(), /Sync phase: checking \/ startup\nQueue contents: none/);
   await page.locator('#settings-tab-storage').click();
   const status = page.locator('dialog[open] .connection-status');
   const line = status.locator('.pending-changes');
   async function waiting(count) {
-    await line.filter({ hasText: '保存先との確認待ち：' + count + '件' }).waitFor();
+    await line
+      .filter({ hasText: count ? '保存先との確認待ち：' + count + '件' : 'カードの確認待ちは0件' })
+      .waitFor();
     const state = await snapshot(page);
     assert.equal(state.count, count);
     assert.equal(state.last, previous);
     assert.ok((await status.innerText()).includes('前回の同期完了：' + before.stamp));
   }
-  await waiting(3);
+  await waiting(0);
   assert.match(await status.innerText(), /起動時の全件照合中/);
-  assert.match(await status.innerText(), /変更のないカード/);
+  assert.equal(before.cards.length, 3, '起動時の未変更カードは同期待ちに入れない');
   const progress = status.locator('.sync-progress');
   assert.equal(await progress.innerText(), 'カードを照合中…');
   assert.equal(await line.evaluate((el) => el.classList.contains('health-warning')), false);
@@ -238,10 +248,10 @@ try {
   await other.locator('.sync-tab-notice').waitFor();
   await addNote(other, '同期中に追加');
   await page.bringToFront();
-  await waiting(4);
+  await waiting(1);
   await page.locator('.issue-trigger').click();
   await page.locator('#issue-preview button:enabled').waitFor();
-  assert.match(await report.inputValue(), /Sync phase: checking \/ startup\nQueue contents: mixed/);
+  assert.match(await report.inputValue(), /Sync phase: checking \/ startup\nQueue contents: changes/);
   await page.locator('.issue-trigger').click();
   listing.resolve();
   await progress.filter({ hasText: 'カードを受信中… 受信済み 0件' }).waitFor();
@@ -250,9 +260,9 @@ try {
   await progress.filter({ hasText: 'カードを送信中… 送信対象 1件' }).waitFor();
   assert.equal((await snapshot(page)).last, previous);
   sending.resolve();
-  await progress.filter({ hasText: '保存先を確認中… 確認済み 3 / 4件' }).waitFor();
+  await progress.filter({ hasText: '保存先を確認中… 確認済み 0 / 4件' }).waitFor();
   await waiting(1);
-  assert.ok(rereads > 1);
+  assert.ok(rereads >= 1);
   // 同じ処理で複数回件数が進んだあとに通信が遅れても、監視が続いていること。
   // 通信は遮断してあるが、ブラウザのオフライン判定は環境によって異なる。
   const advice = status.locator('.sync-advice');
@@ -277,7 +287,13 @@ try {
   const after = await snapshot(page);
   assert.equal(after.count, 0);
   assert.equal(after.cards.length, 4);
-  assert.equal(bodies.size, 4);
+  const groups = [...bodies.values()].filter((file) => file.format === 1);
+  assert.equal(uploads.size, 0);
+  assert.equal(bodies.size, 3 + groups.length);
+  assert.deepEqual(
+    groups.flatMap((g) => g.cards).sort((a, b) => (a.id < b.id ? -1 : 1)),
+    after.cards,
+  );
   assert.ok(after.last > previous);
   assert.ok((await status.innerText()).includes('最終同期：' + after.stamp));
   assert.doesNotMatch(await status.innerText(), /前回の同期完了|変更のないカード|全件照合中/);
@@ -289,7 +305,7 @@ try {
   assert.match(await report.inputValue(), /Sync phase: idle\nQueue contents: none/);
   assert.deepEqual(errors, []);
   console.log(
-    'PASS モバイルWeb版、Driveの確認待ち3→4→1→0件、照合・受信・送信・本文の進捗、遅延案内と復帰、同期の完了時だけ時刻を更新',
+    'PASS モバイルWeb版、Driveの確認待ち0→1→0件、照合・受信・送信・本文の進捗、遅延案内と復帰、同期の完了時だけ時刻を更新',
   );
 } catch (error) {
   console.error(errors);

@@ -1,6 +1,34 @@
 import type { TranslationTable } from './table';
 
 export const syncMessages: TranslationTable = {
+  'Grouped sync': ['묶음 동기화', '分组同步', '分組同步'],
+  'Older versions cannot read grouped cards. Before syncing, back up your library and update TrueFav to 0.21.1 or later on all devices.':
+    [
+      '이전 버전은 묶음으로 저장한 카드를 읽을 수 없습니다. 동기화하기 전에 백업하고 모든 기기에서 TrueFav를 0.21.1 이상으로 업데이트하세요.',
+      '旧版无法读取分组保存的卡片。同步前，请先备份收藏库，并将所有设备上的 TrueFav 更新至 0.21.1 或更高版本。',
+      '舊版無法讀取分組儲存的卡片。同步前，請先備份收藏庫，並將所有裝置上的 TrueFav 更新至 0.21.1 或更新版本。',
+    ],
+  'TrueFav groups cards automatically, even for existing connections. Sync the device that already has your cards first so your new device can load them faster.':
+    [
+      '이미 연결된 저장소에서도 카드를 자동으로 묶습니다. 카드가 있는 기기에서 먼저 동기화하면 새 기기에서 더 빠르게 불러올 수 있습니다.',
+      'TrueFav 会自动将卡片分组，已连接的存储服务也适用。先在已有卡片的设备上同步，新设备就能更快地读取卡片。',
+      'TrueFav 會自動將卡片分組，已連接的儲存服務也適用。先在已有卡片的裝置上同步，新裝置就能更快地讀取卡片。',
+    ],
+  'If the cloud has only individual files, an empty device downloads them one by one on its first sync.': [
+    '클라우드에 개별 파일만 있으면 카드가 없는 기기에서는 처음 동기화할 때 파일을 하나씩 다운로드합니다.',
+    '如果云端只有单独保存的文件，没有卡片的设备首次同步时需要逐个下载。',
+    '若雲端只有單獨儲存的檔案，沒有卡片的裝置首次同步時需要逐一下載。',
+  ],
+  'Existing individual files are kept up to date alongside the groups, which uses more cloud storage.': [
+    '기존 개별 파일도 유지하고 업데이트하므로 클라우드 저장 공간을 더 사용합니다.',
+    '已单独保存的文件也会保留并继续更新，因此需要更多云存储空间。',
+    '已單獨儲存的檔案也會保留並持續更新，因此需要更多雲端儲存空間。',
+  ],
+  'Couldn’t verify grouped cards. Try syncing again.': [
+    '묶음 동기화 데이터를 확인할 수 없습니다. 다시 동기화해 주세요.',
+    '无法验证分组同步的数据。请重新同步。',
+    '無法驗證分組同步的資料。請重新同步。',
+  ],
   'This build has no cloud sync. Use JSONL to transfer your data.': [
     '이 버전에는 클라우드 동기화가 포함되지 않습니다. JSONL로 데이터를 옮길 수 있습니다.',
     '此版本不包含云同步。可以使用 JSONL 迁移数据。',

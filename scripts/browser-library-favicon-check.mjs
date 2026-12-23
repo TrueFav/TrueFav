@@ -99,6 +99,11 @@ for (const favicon of [false, true]) {
           revoked = !enabled;
           for (const fn of enabled ? added : removed) fn({ permissions: ['favicon'] });
         };
+        api.permissions.remove = async (permissions) => {
+          window.removedPermission = permissions;
+          window.testSiteIcons(false);
+          return true;
+        };
       });
     await page.goto(index.href);
     await page.locator('.empty-state').waitFor();
@@ -149,7 +154,21 @@ for (const favicon of [false, true]) {
     if (favicon) {
       await page.locator('.layout-switch button[data-layout="compact"]').click();
       await check(true);
+      await page.locator('.settings-button').click();
+      await page.locator('#settings-tab-advanced').click();
+      const icons = page.locator('#settings-panel > [data-setting=siteIcons] input:enabled');
+      await icons.and(page.locator(':checked')).waitFor();
+      assert.equal(await page.locator('.side-panel-preferences').evaluate((el) => el.open), false);
       await page.evaluate(() => window.testSiteIcons(false));
+      await icons.and(page.locator(':not(:checked)')).waitFor();
+      await image.waitFor({ state: 'detached' });
+      await page.evaluate(() => window.testSiteIcons(true));
+      await icons.and(page.locator(':checked')).waitFor();
+      await icons.click();
+      await icons.and(page.locator(':not(:checked)')).waitFor();
+      assert.deepEqual(await page.evaluate(() => window.removedPermission), { permissions: ['favicon'] });
+      await page.keyboard.press('Escape');
+      await icons.waitFor({ state: 'detached' });
       await check(false);
       await page.evaluate(() => window.testSiteIcons(true));
       await check(true);

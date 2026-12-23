@@ -1,0 +1,140 @@
+.markdown-navigation {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 10px;
+  margin-inline-start: auto;
+}
+.markdown-navigation .markdown-action,
+.markdown-navigation-panel .markdown-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 34px;
+  padding: 4px 2px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #914226;
+  border-radius: 5px;
+}
+.markdown-navigation .markdown-action[aria-expanded='true'] {
+  background: #f9ebdf;
+  box-shadow: 0 0 0 2px #f9ebdf;
+}
+.markdown-navigation-panel:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px;
+  align-items: start;
+  width: 100%;
+  max-height: min(32dvh, 260px);
+  padding: 6px;
+  border-radius: 8px;
+  background: #f9f2eb;
+  color: #614634;
+  font-size: 13px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.markdown-navigation-panel .text-input {
+  min-width: 0;
+  padding: 5px 8px;
+  min-height: 34px;
+  line-height: 1.4;
+}
+.markdown-navigation-panel .icon-button {
+  height: 34px;
+  color: #844125;
+}
+.markdown-navigation-panel p {
+  margin: 4px;
+  line-height: 1.6;
+}
+.markdown-navigation-panel p:empty {
+  display: none;
+}
+.markdown-navigation-list button {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  width: 100%;
+  min-height: 34px;
+  text-align: start;
+  padding: 5px 8px;
+  border-radius: 6px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.markdown-navigation-list small {
+  color: #825e4a;
+  font-variant-numeric: tabular-nums;
+}
+.markdown-navigation-list button:hover,
+.markdown-navigation-list button:focus-visible {
+  background: white;
+}
+.markdown-find {
+  display: grid;
+  gap: 4px 16px;
+  grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+}
+.markdown-find > div {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.markdown-find .markdown-action {
+  flex: none;
+}
+.markdown-find .icon-button:first-of-type {
+  transform: rotate(180deg);
+}
+.markdown-find-state {
+  grid-column: 1 / -1;
+  font-variant-numeric: tabular-nums;
+}
+.markdown-find-state:empty {
+  display: none;
+}
+.markdown-find-state b {
+  white-space: nowrap;
+  margin-inline-end: 6px;
+}
+.markdown-find-state span {
+  white-space: pre;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.markdown-find-state mark {
+  background: #fed19f;
+  color: inherit;
+}
+.markdown-measure {
+  position: fixed;
+  visibility: hidden;
+  pointer-events: none;
+  left: 0;
+  top: 0;
+  overflow: hidden;
+}
+@media (max-width: 760px), (pointer: coarse) {
+  .markdown-navigation-panel .text-input {
+    font-size: 16px;
+  }
+  .markdown-navigation-panel .icon-button,
+  .markdown-navigation-panel .markdown-action,
+  .markdown-navigation .markdown-action,
+  .markdown-navigation-list button {
+    min-height: 38px;
+  }
+  .markdown-navigation-panel .icon-button {
+    width: 34px;
+  }
+}
+@media (max-height: 560px) {
+  .markdown-workspace .markdown-tool-row {
+    max-height: 48dvh;
+    overflow-y: auto;
+  }
+}

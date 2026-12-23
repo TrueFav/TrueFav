@@ -192,6 +192,48 @@
               range of cells from Excel or other tab-separated data. TrueFav treats formulas as text. Select
               <strong>Save</strong> to keep your changes.
             </p>
+            <details id="note-links">
+              <summary>How do I link my Kyoto trip plan to a note about cafés?</summary>
+              <p>
+                In 0.21.1 or later, save a standalone note titled “Kyoto cafés”. In your “Kyoto trip” note,
+                select <strong>Link to note</strong> and choose “Kyoto cafés”, or type
+                <code>[[Kyoto cafés]]</code>. Select “coffee break” in the text first to use those words as
+                the link label.
+              </p>
+              <p>
+                Save “Kyoto trip”. Under the text of “Kyoto cafés”, expand <strong>Links to this note</strong>
+                to reopen “Kyoto trip”. This return link is called a backlink.
+              </p>
+              <p>
+                TrueFav matches a title, imported file path or alias within the same profile. When the title
+                identifies one note,
+                <strong>the link keeps opening that note even after you rename it.</strong>
+              </p>
+              <p>
+                Rename “Kyoto cafés” to “Cafés in Kyoto” and <code>[[Kyoto cafés]]</code> shows “Cafés in
+                Kyoto” in the preview. <code>[[Kyoto cafés|coffee break]]</code> still shows “coffee break”.
+                The original Markdown stays the same in both cases.
+              </p>
+              <p>
+                If you delete the linked note, the link won’t switch to another note with the same title. If a
+                title matches several notes or a link was already broken, give the note a unique title and
+                select it again with <strong>Link to note</strong>.
+              </p>
+            </details>
+            <details id="note-navigation">
+              <summary>How do I jump to a heading or replace text in a long note?</summary>
+              <p>
+                In 0.21.1 or later, choose a heading in <strong>Outline</strong> to jump there in the editor
+                and preview. Open <strong>Find and replace</strong> or press Ctrl+F (⌘+F on Mac) while editing
+                the text. In the search box, press Enter for the next match or Shift+Enter for the previous
+                one.
+              </p>
+              <p>
+                Search is case-sensitive and includes Markdown symbols and link targets. Choose
+                <strong>Replace</strong> for the current match or <strong>Replace all</strong> for every match
+                in this note. Review your changes and save.
+              </p>
+            </details>
             <p>
               The Chrome extension can capture article text when enabled. Pasting a URL in the web app does
               not fetch the full article. You can search captured text after syncing or importing it.
@@ -393,8 +435,7 @@
             </p>
             <p>
               The extension uses a generic symbol if an icon is missing. It does not fetch icons from external
-              sites, store them or sync them. Turn the option off in Advanced → Sidebar to revoke the
-              permission.
+              sites, store them or sync them. To revoke the permission, turn off Show site icons in Advanced.
             </p>
             <p>
               Select <strong>Save this page</strong> to save with your usual settings. If you’ve already saved
@@ -1004,6 +1045,27 @@
               Normal sync sends cards directly to your storage provider. Notes and attached images can sync
               even when excluded from AI sharing. Connecting an AI assistant requires separate permission.
             </p>
+            <details open>
+              <summary>Grouped sync and compatibility with older versions</summary>
+              <p>
+                In Main, TrueFav automatically groups cards for Google Drive and Dropbox, including existing
+                connections. Older versions cannot read grouped cards.
+                <strong
+                  >Before syncing, <a href="#backup">back up your library</a> and update the web app and
+                  extension to 0.21.1 or later on all your devices.</strong
+                >
+              </p>
+              <p>
+                For a faster transfer,
+                <strong>finish syncing on the device that already has your cards</strong> before connecting
+                your new device to the same account. If the cloud has only individual files, an empty device
+                downloads them one by one on its first sync.
+              </p>
+              <p>
+                After that, TrueFav updates only the groups that change. Article text syncs separately.
+                Keeping existing individual files up to date alongside the groups uses more cloud storage.
+              </p>
+            </details>
           </section>
           <section id="profiles">
             <h2>Keep work and personal cards separate</h2>
@@ -1071,6 +1133,20 @@
                 Anyone who can use that browser may still access your connections.
               </p>
             </aside>
+            <h3 id="profile-transfer">Copying and moving cards</h3>
+            <p>
+              Select cards in the library, choose Copy or move, then select a destination. When moving cards,
+              TrueFav verifies each copy on this device before putting its original in the source trash for 30
+              days. Existing backups and information already shared with AI remain. Duplicates and cards with
+              drafts stay in place. Select linked notes too if you want the links to work in the destination.
+            </p>
+            <p>
+              For synced profiles, finish the first sync before a transfer and reopen the destination
+              afterward to sync. Cards copied to Main follow its AI sharing settings. Check backup records
+              under Profiles. Open a profile and select its name for sync usage. A warning appears at 80% of
+              the 64 MiB per-device file limit. Use encrypted backups for locked profiles. Search settings for
+              Profiles or Backups to find these controls.
+            </p>
           </section>
           <section id="migration">
             <h2>Import from other apps</h2>

@@ -38,18 +38,22 @@ function eligible(post: Favorite): post is Bookmark {
   return supportsArticle(post) && !post.file && !fileLink(post.url);
 }
 
+export function profileArticleRow(post: Favorite, versions: Map<string, ArticleVersion>): Row | undefined {
+  const version = versions.get(post.id);
+  if (!version || !eligible(post)) return;
+  const { updatedAt, digest } = version;
+  if (post.deletedAt && digest !== null) throw conflict();
+  return { format: 1, id: post.id, updatedAt, digest };
+}
+
 // 端末の索引・照合先・アカウント情報は送らない。本文がないページと、削除した本文を区別する。
 export async function profileArticles(posts: Favorite[]): Promise<Row[]> {
   const versions = await articleSnapshot();
   const rows: Row[] = [];
   for (const post of posts) {
-    if (!eligible(post)) continue;
-    const { id } = post;
-    const version = versions.get(id);
-    if (!version) continue;
-    const { updatedAt, digest } = version;
-    if (post.deletedAt && digest !== null) throw conflict();
-    const row: Row = { format: 1, id, updatedAt, digest };
+    const row = profileArticleRow(post, versions);
+    if (!row) continue;
+    const { id, digest } = row;
     if (digest !== null) {
       const content = await readArticleForSync(id);
       if (!content || content.index.id !== id) throw conflict();
