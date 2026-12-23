@@ -4,7 +4,6 @@ import 'fake-indexeddb/auto';
 import { Window } from 'happy-dom';
 import {
   commitReview,
-  fillSavedPublication,
   getCaptureActions,
   getSettings,
   listArticleIndexes,
@@ -20,6 +19,7 @@ import {
   updateMemo,
   updateSettings,
 } from '../src/lib/repository';
+import { fillSavedPublication } from '../src/integrations/revisit/post';
 import { domainTag, isManualOnlyUrl } from '../src/lib/domain-tags';
 import { readPageMetadata } from '../src/lib/bookmark';
 import { extractArticle } from '../src/lib/article';

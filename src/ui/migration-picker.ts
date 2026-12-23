@@ -29,13 +29,7 @@ export function migrationPicker(
   folder.multiple = true;
   const supportsFolders = 'webkitdirectory' in folder;
   if (supportsFolders) folder.webkitdirectory = true;
-  const chooseFolder = button(
-    uiText('Markdownのフォルダーを選択', 'Choose a Markdown folder'),
-    'button secondary',
-    () => folder.click(),
-    'upload',
-  );
-  chooseFolder.id = 'import-markdown-folder';
+  const chooseFolder = button('', 'button secondary', () => folder.click(), 'upload');
   const choose = button('', 'button secondary', () => picker.click(), 'upload');
   for (const control of [choose, chooseFolder])
     control.setAttribute(
@@ -44,12 +38,7 @@ export function migrationPicker(
     );
   select.setAttribute('aria-describedby', hint.id);
   for (const { id, name, format } of migrationCatalog) {
-    const display =
-      id === 'bookmarks'
-        ? uiText('ブラウザのブックマーク', 'Browser bookmarks')
-        : id === 'hatena'
-          ? uiText('はてなブックマーク', 'Hatena Bookmark')
-          : name;
+    const display = migrationSource(id).displayName?.() ?? name;
     const entry = el(
       'option',
       '',
@@ -70,8 +59,12 @@ export function migrationPicker(
     picker.value = '';
     picker.accept = source.accept;
     picker.multiple = !!source.multiple;
-    if (supportsFolders && id === 'markdown') panel.append(chooseFolder, folder);
-    else {
+    folder.value = '';
+    if (supportsFolders && source.noteFiles) {
+      chooseFolder.id = 'import-' + id + '-folder';
+      chooseFolder.querySelector('span')!.textContent = source.noteFiles.folderLabel();
+      panel.append(chooseFolder, folder);
+    } else {
       chooseFolder.remove();
       folder.remove();
     }
@@ -89,7 +82,8 @@ export function migrationPicker(
   folder.addEventListener('change', () => {
     const files = Array.from(folder.files ?? []);
     folder.value = '';
-    if (files.length && select.value === 'markdown') onChoose('markdown', files);
+    const id = select.value;
+    if (files.length && isMigrationId(id) && migrationSource(id).noteFiles) onChoose(id, files);
   });
   function setDisabled(disabled: boolean) {
     for (const control of [

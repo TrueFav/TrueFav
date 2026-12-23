@@ -1,0 +1,164 @@
+import { phixivPlugin } from '../../integrations/artwork';
+import { uiText } from '../../lib/i18n';
+import { sharingExpiresAt } from '../../lib/mcp-duration';
+import { disconnectRemote, forgetRemote, refreshRemote } from '../../lib/mcp-remote';
+import { el } from '../elements';
+import { library } from '../library-state';
+import { label } from '../mcp-review';
+import { remoteRequests } from './approvals';
+import {
+  articleLabel,
+  fullMemoLabel,
+  hint,
+  interval,
+  remoteWarning,
+  splitLabel,
+  type PanelActions,
+  type Remote,
+  type ReviewActions,
+} from './common';
+import { inviteControls } from './invite';
+
+export function showConnection(body: HTMLElement, state: Remote, enabled: boolean, controls: ReviewActions) {
+  const { task, draw } = controls;
+  const { key } = state;
+  let reviewNow: (() => Promise<void>) | undefined;
+  const connectionExpired =
+    state.updatedAt > 0 && Date.now() >= sharingExpiresAt({ updatedAt: state.updatedAt, shareDays: 90 });
+  body.append(
+    el('strong', '', uiText('AIに登録するMCPサーバーのURL', 'MCP server URL for your AI app')),
+    el('code', 'mcp-endpoint', state.origin + '/mcp'),
+    el(
+      'strong',
+      '',
+      state.all
+        ? uiText('すべてのカード（今後の保存分を含む）', 'All cards, including future saves')
+        : '#' + state.tag,
+    ),
+  );
+  const actions = el('div', 'recovery-actions');
+  // プラグインを外しても、以前アップロードした共有範囲は接続を解除するまで残り得る。
+  if (state.phixiv === true) {
+    body.append(hint(uiText('pixivの画像閲覧用リンクはオンです。', 'Viewing links for pixiv are on.')));
+    if (phixivPlugin) body.append(hint(phixivPlugin.mcp.notice()));
+  }
+  if (state.paused) {
+    body.append(
+      el(
+        'p',
+        'recovery-error',
+        uiText(
+          'この端末からの更新を停止しました。サーバーでは以前の共有が続いている可能性があります。接続解除をやり直してください。',
+          'Updates on this device are paused. Previous data may still be shared by the server. Retry disconnecting.',
+        ),
+      ),
+    );
+  } else if (enabled) {
+    const scope = [
+      state.split && splitLabel(),
+      state.split?.fullMemos && fullMemoLabel(),
+      state.split?.articles && articleLabel(),
+      state.memos && uiText('メモの抜粋と単独メモ', 'Note excerpts and standalone notes'),
+      state.files && uiText('共有リンクを含むファイルカード', 'File cards including shared links'),
+      state.allowed.length
+        ? state.allowed.map(label).join(' / ')
+        : uiText('読み取り専用', 'Read-only access'),
+    ]
+      .filter(Boolean)
+      .join(' · ');
+    body.append(hint(scope));
+    if (phixivPlugin && state.phixiv !== true)
+      body.append(hint(uiText('pixivの画像閲覧用リンクはオフです。', 'Viewing links for pixiv are off.')));
+    body.append(
+      hint(
+        uiText(
+          '共有する項目を変更するには、接続を解除し、再接続時に選び直してください。',
+          'To change what you share, disconnect and choose again when you reconnect.',
+        ),
+      ),
+      hint(interval(state.shareDays)),
+    );
+    if (connectionExpired)
+      body.append(
+        el(
+          'p',
+          'recovery-error',
+          uiText(
+            '最終更新から90日が経過しました。接続を解除してから、もう一度接続してください。',
+            'It has been 90 days since the last update. Disconnect, then connect again.',
+          ),
+        ),
+      );
+    else if (state.problem || state.unverified) body.append(el('p', 'recovery-error', remoteWarning()));
+    else if (Date.now() >= sharingExpiresAt(state))
+      body.append(
+        hint(uiText('共有を再開するには今すぐ更新してください。', 'Update now to resume sharing.')),
+      );
+    else {
+      const third = el('strong', '', uiText('3. AIアプリに接続する', '3. Connect your AI app'));
+      body.prepend(third);
+      const { requests, open } = remoteRequests(state, controls);
+      if (state.allowed.length) {
+        reviewNow = open;
+        actions.append(task(uiText('依頼を確認', 'Check requests'), open));
+      }
+      body.append(actions, requests, ...inviteControls(key, task));
+    }
+    const refresh = task(uiText('今すぐ更新', 'Update now'), async () => {
+      if (library.loadFailed || library.transferring) return;
+      await refreshRemote(key);
+      await draw();
+    });
+    refresh.disabled = library.loadFailed;
+    if (!connectionExpired) actions.append(refresh);
+  }
+  if (!actions.parentNode) body.append(actions);
+  // 自動更新モジュールが無効でも、既存の接続は解除できるようにする。
+  appendDisconnect(actions, state, controls);
+  return reviewNow;
+}
+
+function appendDisconnect(actions: HTMLElement, state: Remote, { task, tell, draw }: PanelActions) {
+  const { key } = state;
+  const stop = task(uiText('接続を解除', 'Disconnect'), async () => {
+    if (
+      !state.paused &&
+      !window.confirm(
+        uiText(
+          'このサーバーとの共有を停止して、クラウドの検索用データを削除しますか？ 未処理の依頼はクラウドに残ります。',
+          'Stop sharing with this server and remove the search index from the cloud? Pending requests will remain in cloud storage.',
+        ),
+      )
+    )
+      return;
+    const cleared = await disconnectRemote(key);
+    await draw();
+    tell(
+      cleared
+        ? uiText('接続を解除しました', 'Disconnected')
+        : uiText(
+            '接続を解除しました。クラウドに残っている検索用データは手動で削除してください。',
+            'Disconnected. Remove any remaining cloud search data manually.',
+          ),
+      !cleared,
+    );
+  });
+  stop.className = 'button danger-quiet small';
+  actions.append(stop);
+  if (state.paused)
+    actions.append(
+      task(uiText('この端末の接続設定だけを消す', 'Forget on this device only'), async () => {
+        if (
+          !window.confirm(
+            uiText(
+              'ここから解除をやり直せなくなります。クラウド側でMCPのアクセスを取り消し、共有内容を削除しましたか？',
+              'You will lose the option to disconnect here. Have you revoked MCP access and removed shared content in your cloud storage?',
+            ),
+          )
+        )
+          return;
+        await forgetRemote(key);
+        await draw();
+      }),
+    );
+}

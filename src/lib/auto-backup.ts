@@ -4,44 +4,22 @@ import { uiText } from './i18n';
 import { trackFile } from './backup-record';
 import { decryptBackup, encryptBackup, writeEncryptedBackup, type BackupKey } from './encrypted-backup';
 import { deriveProfileKey, openProfile, profileSalt, sealProfile } from './profile-crypto';
+import {
+  backupState,
+  exclusiveRecovery,
+  initialBackupState,
+  readStoredBackup,
+  saveBackupState,
+  type BackupFolder,
+  type BackupState,
+  type Mirror,
+  type RecoveryPoint,
+} from './recovery-store';
 
-// 復元用の履歴は、普段使うライブラリとは別のデータベースに保存する。
-// 履歴、設定、保存先のフォルダー情報はこのブラウザにだけ残し、同期しない。
+export { backupState, type BackupFolder, type BackupState, type RecoveryPoint } from './recovery-store';
+
 const DAY = 86_400_000;
 const LIMIT = 3;
-
-export type BackupFolder = FileSystemDirectoryHandle & {
-  queryPermission(options: { mode: 'readwrite' }): Promise<PermissionState>;
-  requestPermission(options: { mode: 'readwrite' }): Promise<PermissionState>;
-};
-
-type Mirror = { hash: string; checksum?: string; name: string; size: number; modified: number };
-
-export type RecoveryPoint = {
-  key: string;
-  at: number;
-  size: number;
-  count: number;
-  articles: number;
-  hash: string;
-  checksum?: string;
-  encrypted?: true;
-};
-
-export type BackupState = {
-  enabled: boolean;
-  includeShortcuts?: boolean;
-  checked?: number;
-  history: RecoveryPoint[];
-  folder?: BackupFolder;
-  mirrors: Mirror[];
-  problem?: 'folder' | 'archive';
-  protection?: { id: string; salt: string; proof: string };
-  revision?: string;
-};
-
-const initial = (): BackupState => ({ enabled: false, history: [], mirrors: [] });
-const dbName = 'truefav-recovery';
 
 // 自動バックアップ専用の鍵はこの画面でのみ保持する。パスワードも鍵も保存しない。
 let active: BackupKey | undefined;
@@ -68,89 +46,10 @@ function locked() {
   );
 }
 
-async function transaction<T>(
-  mode: IDBTransactionMode,
-  work: (store: IDBObjectStore, result: (value: T) => void, fail: (error: unknown) => void) => void,
-) {
-  const db = await new Promise<IDBDatabase>((resolve, reject) => {
-    const req = indexedDB.open(dbName, 1);
-    req.onupgradeneeded = () => req.result.createObjectStore('backups');
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
-  });
-
-  try {
-    return await new Promise<T>((resolve, reject) => {
-      const tx = db.transaction('backups', mode);
-      let value: T;
-      let failure: unknown;
-      tx.oncomplete = () => resolve(value);
-      tx.onabort = () => reject(failure ?? tx.error ?? new Error('IDB transaction aborted'));
-
-      const fail = (error: unknown) => {
-        failure = error;
-        tx.abort();
-      };
-      try {
-        work(
-          tx.objectStore('backups'),
-          (result) => {
-            value = result;
-          },
-          fail,
-        );
-      } catch (error) {
-        // 履歴の更新を予約できなかった場合、先に予約した旧世代の削除も取り消す。
-        fail(error);
-      }
-    });
-  } finally {
-    db.close();
-  }
-}
-
-export function backupState() {
-  return transaction<BackupState>('readonly', (store, done) => {
-    const req = store.get('state');
-    req.onsuccess = () => done(req.result ?? initial());
-  });
-}
-
-// 履歴だけが残ったり、履歴にないファイルが残ったりしないよう、同時に更新する。
-async function saveState(
-  state: BackupState,
-  add?: { key: string; file: Blob },
-  remove: RecoveryPoint[] = [],
-  migration?: Map<string, Blob>,
-) {
-  const revision = crypto.randomUUID();
-  await transaction<void>('readwrite', (store, done, fail) => {
-    const current = store.get('state');
-    current.onsuccess = () => {
-      try {
-        // ほかのタブが暗号化を始めた後、古い設定で平文の世代に戻さない。
-        if (current.result?.revision !== state.revision) throw new Error('Backup settings changed');
-        if (add) store.add(add.file, add.key);
-        for (const old of remove) store.delete(old.key);
-        if (migration) for (const [key, file] of migration) store.put(file, key);
-        store.put({ ...state, revision }, 'state');
-        done();
-      } catch (error) {
-        fail(error);
-      }
-    };
-  });
-  state.revision = revision;
-  return state;
-}
-
 async function loadCopy(point: RecoveryPoint) {
   const key = active;
   if (point.encrypted && !key) throw locked();
-  const file = await transaction<Blob>('readonly', (store, done) => {
-    const req = store.get(point.key);
-    req.onsuccess = () => done(req.result);
-  });
+  const file = await readStoredBackup(point);
 
   const unavailable = () =>
     new UserError(
@@ -183,26 +82,10 @@ export async function recoveryArchive(point: RecoveryPoint) {
   return (await loadCopy(point)).file;
 }
 
-// 複数のタブから同時に設定やバックアップの世代を更新しないようにする。
-let queue = Promise.resolve();
-
-async function exclusive<T>(fn: () => Promise<T>): Promise<T> {
-  if (typeof navigator !== 'undefined' && navigator.locks)
-    return await navigator.locks.request(dbName, { mode: 'exclusive' }, fn);
-
-  // Web Locks が使えない場合は、この画面内で順番に実行する。
-  const result = queue.then(fn);
-  queue = result.then(
-    () => {},
-    () => {},
-  );
-  return result;
-}
-
 // 設定前の全世代を暗号化し、復号・照合が完了してから一度の書き込みで置き換える。
 export function encryptRecovery(password: string) {
   const attempt = ++activation;
-  return exclusive(async () => {
+  return exclusiveRecovery(async () => {
     const state = await backupState();
     if (state.protection || password.trim().length < 12 || password.length > 1024) throw locked();
     const id = crypto.randomUUID();
@@ -227,7 +110,7 @@ export function encryptRecovery(password: string) {
     state.mirrors = [];
     state.checked = undefined;
     if (attempt !== activation) throw locked();
-    await saveState(state, undefined, [], copies);
+    await saveBackupState(state, undefined, [], copies);
     if (attempt !== activation) throw locked();
     active = secret;
   });
@@ -235,7 +118,7 @@ export function encryptRecovery(password: string) {
 
 export function unlockRecovery(password: string) {
   const attempt = ++activation;
-  return exclusive(async () => {
+  return exclusiveRecovery(async () => {
     const state = await backupState();
     if (!state.protection || !password || password.length > 1024) throw locked();
     const { id, salt, proof } = state.protection;
@@ -248,7 +131,7 @@ export function unlockRecovery(password: string) {
 }
 
 export function enableBackups(enabled: boolean) {
-  return exclusive(async () => {
+  return exclusiveRecovery(async () => {
     const state = await backupState();
     if (enabled && recoveryLocked(state)) throw locked();
     state.enabled = enabled;
@@ -261,12 +144,12 @@ export function enableBackups(enabled: boolean) {
       delete state.includeShortcuts;
       state.mirrors = [];
     }
-    return saveState(state);
+    return saveBackupState(state);
   });
 }
 
 export function setBackupFolder(folder?: BackupFolder) {
-  return exclusive(async () => {
+  return exclusiveRecovery(async () => {
     const state = await backupState();
     if (!state.enabled) return state;
 
@@ -274,25 +157,29 @@ export function setBackupFolder(folder?: BackupFolder) {
     state.folder = folder;
     state.checked = undefined;
     state.problem = undefined;
-    return saveState(state);
+    return saveBackupState(state);
   });
 }
 
 export function setBackupShortcuts(include: boolean) {
-  return exclusive(async () => {
+  return exclusiveRecovery(async () => {
     const state = await backupState();
     if (!state.enabled) return state;
     if (include) state.includeShortcuts = true;
     else delete state.includeShortcuts;
     state.checked = undefined;
-    return saveState(state);
+    return saveBackupState(state);
   });
 }
 
 export function clearRecoveryHistory() {
-  return exclusive(async () => {
+  return exclusiveRecovery(async () => {
     const state = await backupState();
-    const reset = await saveState({ ...initial(), revision: state.revision }, undefined, state.history);
+    const reset = await saveBackupState(
+      { ...initialBackupState(), revision: state.revision },
+      undefined,
+      state.history,
+    );
     lockRecovery();
     return reset;
   });
@@ -373,7 +260,7 @@ export async function mirrorBackup(
 }
 
 export function runAutoBackup(force = false, now = Date.now()) {
-  return exclusive(async () => {
+  return exclusiveRecovery(async () => {
     const state = await backupState();
 
     // 通常は1日おき、エラー後は1時間おきに確認する。手動実行では待ち時間を省く。
@@ -413,7 +300,7 @@ export function runAutoBackup(force = false, now = Date.now()) {
       // 空のライブラリで過去のバックアップを押し出さない。
       if (!stats.count) {
         state.checked = undefined;
-        return await saveState(state);
+        return await saveBackupState(state);
       }
 
       // 内容に変更がなくても最新のバックアップが読めるか確認する。
@@ -436,14 +323,14 @@ export function runAutoBackup(force = false, now = Date.now()) {
         // フォルダーへの保存もある場合、ここでタブが閉じると外部のコピーは古いまま。
         // 最後まで終わるまでは次回の確認を1日待たせない。
         if (state.folder) updated.checked = undefined;
-        await saveState(updated, { key, file }, same ? [previous] : history.slice(LIMIT));
+        await saveBackupState(updated, { key, file }, same ? [previous] : history.slice(LIMIT));
         if (!state.folder) return updated;
         state.history = updated.history;
         state.revision = updated.revision;
       }
     } catch {
       state.problem = 'archive';
-      return saveState(state);
+      return saveBackupState(state);
     }
 
     // 先にブラウザ内の保存を完了させておくと、フォルダーへの書き込みに失敗しても復元できる。
@@ -461,11 +348,11 @@ export function runAutoBackup(force = false, now = Date.now()) {
         if (state.mirrors[0] !== previousMirror) await receipt?.completed();
       } catch {
         state.problem = 'folder';
-        return saveState(state);
+        return saveBackupState(state);
       }
     }
 
     state.problem = undefined;
-    return saveState(state);
+    return saveBackupState(state);
   });
 }

@@ -1,12 +1,16 @@
 import { bookmarkId, createBookmark } from './bookmark';
-import { migrationSource, type MigrationId } from '../integrations/migrations';
+import {
+  detectMigrationFile,
+  migrationSource,
+  resolveMigrationSource,
+  type MigrationId,
+} from '../integrations/migrations';
 import type {
   ImportedLink,
   ImportedNote,
   ParsedMigration,
   ChooseColumns,
 } from '../integrations/migrations/source';
-import { detectMigrationCsv } from './migration-csv';
 import type { ImportedBookmarks } from './bookmarks-direct';
 import { noteUrl } from './note-url';
 import { addMigrationCards, existingMigrationKeys, notifyArticleChanges } from './repository';
@@ -34,6 +38,7 @@ export interface MigrationSummary extends Preview {
   kind: MigrationId;
   groups: MigrationGroup[];
   preview(selected: ReadonlySet<number>, markdownTags?: boolean): Preview;
+  // 既存の呼び出し元に合わせた名前。本文由来のタグを明示的に選べる場合だけ true。
   hasMarkdownTags: boolean;
   total: number;
   existing: number;
@@ -71,7 +76,7 @@ async function noteCard(entry: ImportedNote, kind: MigrationId): Promise<Bookmar
     url,
     title: entry.title,
     memo: entry.body,
-    ...(kind === 'markdown' && {
+    ...(migrationSource(kind).noteFiles && {
       notePath: entry.notePath,
       noteAliases: entry.noteAliases,
       attachments: entry.images?.length ? { images: entry.images } : undefined,
@@ -113,13 +118,7 @@ export async function migrateSource(
   imported?: Imported,
   choose?: ChooseColumns,
 ) {
-  if (!files.length || (!migrationSource(id).multiple && files.length !== 1)) throw new SyntaxError();
-  // 一般のHTML選択欄でも、はてなの非公開ブックマークを通常のリンクとして取り込まない。
-  if (
-    id === 'bookmarks' &&
-    /<title>\s*(?:はてなブックマーク|hatena(?:::|\s+)bookmark)/i.test(await files[0].slice(0, 16384).text())
-  )
-    id = 'hatena';
+  id = await resolveMigrationSource(id, files);
   const parsed = await migrationSource(id).read(files, choose);
   if (parsed) return prepareMigration(parsed, id, approve, progress, imported);
 }
@@ -142,7 +141,7 @@ export async function migrateLibrary(
   progress?: Progress,
   imported?: Imported,
 ) {
-  const id = kind === 'csv' ? detectMigrationCsv(await file.slice(0, 8192).text()) : kind;
+  const id = kind === 'csv' ? await detectMigrationFile(file, 'import.csv') : kind;
   if (!id) throw new SyntaxError();
   return migrateSource(
     id,
@@ -214,7 +213,7 @@ async function prepareMigration(
   imported?: Imported,
 ) {
   const entries: Entry[] = 'notes' in parsed ? parsed.notes : parsed.bookmarks;
-  const grouping = migrationSource(kind).groupBy;
+  const { groupBy: grouping, confirmTags } = migrationSource(kind);
   const stats = {
     kind,
     total: entries.length + parsed.skipped + (parsed.oversized ?? 0),
@@ -295,20 +294,19 @@ async function prepareMigration(
     }
     progress?.('check', Math.min(i + 32, entries.length), entries.length);
   }
-  const initial = collect(rows, undefined, kind !== 'markdown').preview;
+  const initial = collect(rows, undefined, !confirmTags).preview;
   const choice = await approve({
     ...stats,
     ...initial,
     groups,
-    hasMarkdownTags: kind === 'markdown' && rows.some((row) => row.tags.length > 0),
-    preview: (selected, markdownTags) =>
-      collect(rows, selected, kind !== 'markdown' || !!markdownTags).preview,
+    hasMarkdownTags: !!confirmTags && rows.some((row) => row.tags.length > 0),
+    preview: (selected, markdownTags) => collect(rows, selected, !confirmTags || !!markdownTags).preview,
   });
   if (!choice) return;
   const { cards, preview } = collect(
     rows,
     choice.groups,
-    choice.tags && (kind !== 'markdown' || !!choice.markdownTags),
+    choice.tags && (!confirmTags || !!choice.markdownTags),
   );
   if (!cards.length) return;
   const unselected = rows.length - cards.length - preview.repeated;

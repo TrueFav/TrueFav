@@ -9,7 +9,6 @@ import { cardPublication } from '../src/content/publication';
 import { startSocialCapture } from '../src/content/social';
 import { socialNetworks, socialOrigins, type SocialNetwork } from '../src/lib/social';
 import {
-  fillSavedPublication,
   saveBookmark,
   listPosts,
   listPending,
@@ -17,6 +16,7 @@ import {
   removePosts,
   updateMemo,
 } from '../src/lib/repository';
+import { fillSavedPublication } from '../src/integrations/revisit/post';
 import { exportCSV, exportJSON, parseImport } from '../src/lib/transfer';
 import { demoPosts } from '../src/ui/demo';
 import { filterPosts } from '../src/lib/query';

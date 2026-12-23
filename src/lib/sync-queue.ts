@@ -1,0 +1,202 @@
+import { articleChangeKey } from './article-store';
+import { commitWrites, request } from './indexed-db';
+import { libraryDatabase as db } from './profile-context';
+import { scanRecords } from './record-scan';
+import { indexSavedLink } from './saved-link-index';
+import { memoBase, type MemoBase, type PendingMemoConflict } from './sync-merge';
+import type { Favorite } from './types';
+
+// pending には2種類の行がある。利用者の変更は送信し、全件照合だけの行は一致を確認すれば消せる。
+export interface PendingChange {
+  id: string;
+  updatedAt: string;
+  // 起動時に照合のためだけに追加した行。端末で編集・削除した版には引き継がない。
+  recheck?: true;
+  memoBase?: MemoBase;
+  unverifiedMemo?: MemoBase;
+  // 自動削除を送る前に、ほかの端末で元のゴミ箱の版が変わっていないか確認する。
+  expired?: { from: string; article?: string };
+}
+
+function recheckOnly(row: PendingChange) {
+  return row.recheck === true && !row.memoBase && !row.unverifiedMemo && !row.expired;
+}
+
+// 送信前に何度編集しても、比較するのは最初の編集前のメモ。比較元は端末内にだけ残す。
+export async function queueEdit(tx: IDBTransaction, edit: PendingChange) {
+  const pending = tx.objectStore('pending');
+  const earlier = await request<PendingChange | undefined>(pending.get(edit.id));
+  if (earlier?.memoBase) edit.memoBase = earlier.memoBase;
+  if (earlier?.unverifiedMemo) edit.unverifiedMemo = earlier.unverifiedMemo;
+  pending.put(edit);
+}
+
+// カードと同期待ちの版を同じトランザクションで更新し、片方だけ残るのを防ぐ。
+export function saveLocalChange(tx: IDBTransaction, item: Favorite, before?: MemoBase) {
+  tx.objectStore('posts').put(item);
+  const version = { id: item.id, updatedAt: item.updatedAt };
+  if (before) return queueEdit(tx, { ...version, memoBase: before });
+  indexSavedLink(tx, item);
+  // 新規作成と完全削除には以前のメモを引き継がない。
+  tx.objectStore('pending').put(version);
+}
+
+// 設定の同期待ち表示には、本文・画像・IDを開かず削除の送信待ちも含める。
+export async function countPending(): Promise<number> {
+  const tx = (await db()).transaction('pending');
+  return request(tx.objectStore('pending').count());
+}
+
+export type PendingKind = 'none' | 'recheck' | 'changes' | 'mixed';
+
+// 診断画面を開いたときだけ、送信待ちと起動時の確認待ちを区別する。
+// 変更の比較用メモを含む行があるため小分けに読み、分類以外は画面に渡さない。
+export async function pendingKind(): Promise<PendingKind> {
+  const store = (await db()).transaction('pending').objectStore('pending');
+  let start: IDBKeyRange | undefined;
+  let kind: PendingKind = 'none';
+  for (;;) {
+    const rows = await request<PendingChange[]>(store.getAll(start, 128));
+    for (const row of rows) {
+      const next = recheckOnly(row) ? 'recheck' : 'changes';
+      if (kind !== 'none' && next !== kind) return 'mixed';
+      kind = next;
+    }
+    if (rows.length < 128) return kind;
+    start = IDBKeyRange.lowerBound(rows[rows.length - 1].id, true);
+  }
+}
+
+// バックアップ状況ではゴミ箱を除き、現在の一覧にあるIDだけを照合する。画像は読み直さない。
+export async function pendingIds() {
+  const store = (await db()).transaction('pending').objectStore('pending');
+  return new Set(await request(store.getAllKeys()));
+}
+
+export async function listPending(): Promise<Favorite[]> {
+  const tx = (await db()).transaction(['pending', 'posts']);
+  const keys = await request(tx.objectStore('pending').getAllKeys());
+
+  return (
+    await Promise.all(keys.map((k) => request<Favorite | undefined>(tx.objectStore('posts').get(k))))
+  ).filter((v): v is Favorite => !!v);
+}
+
+// 送信に成功しても、その応答を受け取る前に通信が切れることがある。
+// 先に送信するメモを控え、復旧後の読み取りで自分の送信分を識別できるようにする。
+export async function rememberOutgoingMemos(posts: Favorite[]): Promise<void> {
+  const tx = (await db()).transaction('pending', 'readwrite');
+  const pending = tx.objectStore('pending');
+  await commitWrites(tx, async () => {
+    for (const post of posts) {
+      if (post.deletedAt || post.trashedAt) continue;
+      const edit = await request<PendingChange | undefined>(pending.get(post.id));
+      if (!edit?.memoBase || edit.updatedAt < post.updatedAt) continue;
+      pending.put({ ...edit, unverifiedMemo: memoBase(post) });
+    }
+  });
+}
+
+export async function markSynced(id: string, updatedAt: string): Promise<void> {
+  const tx = (await db()).transaction('pending', 'readwrite');
+  await commitWrites(tx, async () => {
+    const store = tx.objectStore('pending');
+    const pending = await request<PendingChange | undefined>(store.get(id));
+
+    if (pending?.updatedAt === updatedAt) {
+      store.delete(id);
+    } else if (pending?.unverifiedMemo?.updatedAt === updatedAt) {
+      // 直接確認できた送信分まで比較元を進め、送信中の再編集は次回の同期に残す。
+      store.put({ id, updatedAt: pending.updatedAt, memoBase: pending.unverifiedMemo });
+    }
+  });
+}
+
+export async function markAllPending(): Promise<void> {
+  const tx = (await db()).transaction(['posts', 'pending'], 'readwrite');
+  const pending = tx.objectStore('pending');
+
+  await commitWrites(tx, async () => {
+    // 再接続で全件を照合するときも、まだ送れていない編集の比較元を消さない。
+    const existing = new Set(await request(pending.getAllKeys()));
+    await scanRecords(tx.objectStore('posts'), ({ id, updatedAt }) => {
+      if (!existing.has(id)) pending.put({ id, updatedAt, recheck: true });
+    });
+  });
+}
+
+// 全件照合用の行とカードを同じ時点で読む。前回の転送結果が未確認の行は対象外。
+export async function readRecheck(id: string) {
+  const tx = (await db()).transaction(['pending', 'posts']);
+  const row = await request<PendingChange | undefined>(tx.objectStore('pending').get(id));
+  if (!row || !recheckOnly(row)) return;
+  const post = await request<Favorite | undefined>(tx.objectStore('posts').get(id));
+  if (post && !post.deletedAt && !post.trashedAt && post.updatedAt === row.updatedAt) return post;
+}
+
+// 大きな一覧ではカードと送信状態を同一時点でまとめて読む。
+// 編集前のメモや画像が入るため、送信待ちの値を一度に全件は保持しない。
+export async function batchRechecks(ids: ReadonlyMap<string, unknown>) {
+  const tx = (await db()).transaction(['pending', 'posts']);
+  const pending = tx.objectStore('pending');
+  const blocked = new Map<string, string | null>();
+  let start: IDBKeyRange | undefined;
+  for (;;) {
+    const rows = await request<PendingChange[]>(pending.getAll(start, 256));
+    for (const row of rows) {
+      if (ids.has(row.id)) blocked.set(row.id, recheckOnly(row) ? row.updatedAt : null);
+    }
+    if (rows.length < 256) break;
+    start = IDBKeyRange.lowerBound(rows[rows.length - 1].id, true);
+  }
+  const posts: Favorite[] = [];
+  await scanRecords(tx.objectStore('posts'), (post) => {
+    if (!ids.has(post.id) || post.deletedAt || post.trashedAt) return;
+    if (blocked.has(post.id) && blocked.get(post.id) !== post.updatedAt) return;
+    posts.push(post);
+  });
+  return posts;
+}
+
+// 照合の途中で編集されていれば、たとえ同時刻でもその変更は通常の送信対象に残す。
+export async function finishRechecks(confirmed: ReadonlyMap<string, string>) {
+  if (!confirmed.size) return;
+  const tx = (await db()).transaction('pending', 'readwrite');
+  const store = tx.objectStore('pending');
+  await commitWrites(tx, async () => {
+    await Promise.all(
+      Array.from(confirmed, async ([id, updatedAt]) => {
+        const row = await request<PendingChange | undefined>(store.get(id));
+        if (row && recheckOnly(row) && row.updatedAt === updatedAt) store.delete(id);
+      }),
+    );
+  });
+}
+
+export const CARD_VERSIONS_KEY = 'truefav:card-versions-v1';
+export const LAST_SYNC_KEY = 'truefav:last-sync';
+
+// 本文を転送している間も、別のタブや拡張の右クリックからカードを編集できる。
+// 送信待ちの確認と完了日時の記録を同じトランザクションにし、途中の編集を取りこぼさない。
+export async function commitSyncResult(
+  completedAt: string,
+  conflicts: ReadonlyMap<string, PendingMemoConflict>,
+  articleStamp: string | undefined,
+): Promise<boolean> {
+  const tx = (await db()).transaction(['pending', 'meta'], 'readwrite');
+  const pending = tx.objectStore('pending');
+  let ready = false;
+  await commitWrites(tx, async () => {
+    if ((await request(pending.count())) !== conflicts.size) return;
+    if ((await request(tx.objectStore('meta').get(articleChangeKey))) !== articleStamp) return;
+    if (conflicts.size) {
+      // 表示予定の競合だけが残る場合は再送せず、前回の完了日時を維持する。
+      const edits = await request<PendingChange[]>(pending.getAll());
+      ready = edits.every(({ id, updatedAt }) => conflicts.get(id)?.localUpdatedAt === updatedAt);
+      return;
+    }
+    tx.objectStore('meta').put(completedAt, LAST_SYNC_KEY);
+    ready = true;
+  });
+  return ready;
+}

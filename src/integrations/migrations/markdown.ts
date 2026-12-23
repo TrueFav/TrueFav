@@ -53,8 +53,16 @@ function imageIndex(files: File[]) {
 }
 
 export const markdown: MigrationSource = {
+  notices: () => [
+    uiText(
+      'ファイル名をタイトルにし、Markdownの本文、プロパティ、別名、相対パスを保存します。選んだファイルから参照される画像をメモごとに4枚まで添付します。外部の画像は取得しません。',
+      'File names become titles. Markdown, properties, aliases and relative paths are kept. Only images linked from the selected files are attached, up to four per note. External images are never downloaded.',
+    ),
+  ],
   accept: '.md,.markdown,.jpg,.jpeg,.png,.webp,.gif,.avif,.bmp',
   multiple: true,
+  noteFiles: { folderLabel: () => uiText('Markdownのフォルダーを選択', 'Choose a Markdown folder') },
+  confirmTags: true,
   groupBy: 'files',
   label: () => uiText('Markdownを取り込む', 'Import Markdown'),
   hint: () =>

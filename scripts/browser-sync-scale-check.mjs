@@ -35,7 +35,7 @@ const bundle = await build({
   stdin: {
     contents:
       source +
-      '\nimport {restoreBackup} from "./backup"; import {updateMemo,countPending} from "./repository"; window.bench = {SyncOwner,restoreBackup,updateMemo,countPending,listRecords};',
+      '\nimport {restoreBackup} from "./backup"; import {updateMemo,countPending,listRecords} from "./repository"; window.bench = {SyncOwner,restoreBackup,updateMemo,countPending,listRecords};',
     resolveDir: resolve('src/lib'),
     loader: 'ts',
   },
@@ -95,14 +95,14 @@ async function measure(n) {
       let uploads = 0,
         reads = 0,
         verified = 0;
-      owner.credentials = {
+      owner.account.credentials = {
         provider: 'remotestorage',
         address: 'fixture@sync-bench.example',
         href: 'https://sync-bench.example/',
       };
-      owner.refreshCredentials = async () => {};
-      owner.completedCycle = async () => {};
-      owner.client = {
+      owner.transport.refreshCredentials = async () => {};
+      owner.transport.completedCycle = async () => {};
+      owner.transport.client = {
         async storeObject(type, path, value) {
           uploads++;
           remote.set(path, JSON.stringify(value));
@@ -115,7 +115,7 @@ async function measure(n) {
           return JSON.parse(remote.get(path));
         },
       };
-      owner.rs = {
+      owner.transport.rs = {
         remote: {
           async get(path) {
             if (path === '/truefav/articles/') return { statusCode: 404 };

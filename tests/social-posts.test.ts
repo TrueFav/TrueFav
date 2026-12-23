@@ -16,7 +16,6 @@ import {
 import { readPublicPost, verifyMisskey } from '../src/lib/social-api';
 import { filterPosts } from '../src/lib/query';
 import {
-  fillSavedSocialPost,
   listPending,
   listPosts,
   markSynced,
@@ -25,6 +24,7 @@ import {
   updateMemo,
   updateTags,
 } from '../src/lib/repository';
+import { fillSavedSocialPost } from '../src/integrations/revisit/post';
 import { parseImport, exportCSV, exportJSON } from '../src/lib/transfer';
 
 const { bluesky, misskey } = socialOrigins;

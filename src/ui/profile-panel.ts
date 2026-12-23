@@ -20,6 +20,7 @@ import {
 } from '../lib/profile-accounts';
 import { profileStore } from '../lib/profile-cloud-store';
 import { getCloudSetup } from '../lib/cloud-auth';
+import { isRegisteredProvider } from '../integrations/cloud';
 import { webext } from '../lib/extension';
 import { action, dialog, toast } from './dialogs';
 import { button, el, icon } from './elements';
@@ -418,6 +419,7 @@ export async function showProfiles(focus?: string) {
   const connect = el('div', 'profile-options');
   const setup = getCloudSetup();
   for (const provider of ['googledrive', 'dropbox'] as const) {
+    if (!isRegisteredProvider(provider)) continue;
     if (!(provider === 'googledrive' ? setup.googleConfigured : setup.dropboxConfigured)) continue;
     const label = provider === 'googledrive' ? 'Google Drive' : 'Dropbox';
     const add = button(

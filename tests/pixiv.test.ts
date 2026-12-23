@@ -13,7 +13,6 @@ import { createBookmark } from '../src/lib/bookmark';
 import { authorProfile } from '../src/lib/post-details';
 import {
   commitReview,
-  fillSavedPixiv,
   listArticleIndexes,
   listPending,
   listPosts,
@@ -28,6 +27,7 @@ import {
   updateTags,
   updateTrash,
 } from '../src/lib/repository';
+import { fillSavedPixiv } from '../src/integrations/pixiv/revisit';
 import { attached } from './image-fixture';
 import { filterPosts, tagGroups } from '../src/lib/query';
 import { normalizePost } from '../src/lib/validation';

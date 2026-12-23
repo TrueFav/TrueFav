@@ -19,16 +19,45 @@ Node.js の版を nvm で管理している場合は、最初に `nvm use` を�
 
 SNSの保存操作を直すときは [SNS連携の登録表](../src/integrations/capture.ts) から対象サイトの `capture.ts` をたどります。部品の交換、追加用のひな形、機能を外した版での復元試験については [開発の引き継ぎと機能の組み替え](integrations.md) を参照してください。
 
+設計で迷ったら、そのプラグインを外したビルドで以前のカードを開く場面を考えます。カードの読み方、手動編集した内容の保持、削除記録や同期の扱いは本体に残します。サイトごとの操作判定、再訪時に補う項目、移行ファイルの読み方はプラグインで決めます。権限や入力の検査は本体を通します。
+
 自動処理、記事、表示形式、入出力の変更は[内部機能の組み替え](internal-modules.md)を参照してください。標準版の画面では `node scripts/browser-layouts-check.mjs` で表示形式とメモの下書きを検査できます。
 
 ## 「URLを追加」から一覧に出るまで
 
 1. **画面を開く**　`index.html` が `src/ui/main.ts` を読み込みます。末尾の `init()` から始めると、画面の組み立て、初回読み込み、変更通知の受け取りを順に追えます。
 2. **入力する**　`main.ts` の `buildHeading()` が「URLを追加」ボタンを作ります。クリックすると `src/ui/bookmark-editor.ts` の `editBookmark()` が入力欄を開きます。新しいURLと、既存のカードの編集でこの画面を共用します。
-3. **保存する**　フォームの `submit` を探してください。通常のブックマーク保存では `src/lib/client.ts` を通して `src/lib/repository.ts` の `saveBookmark()` を呼びます。保存済みの内容をどう残すかは `mergeBookmark()` で確認できます。端末内のデータベースには IndexedDB を使います。
-4. **一覧に戻る**　`main.ts` の `refresh()` がデータを読み直し、`render()` がサイドバーや一覧を更新します。絞り込みや選択だけが変わったときは `renderGrid()` で表示を更新します。カード1件の描画は `src/ui/cards.ts` の `postCard()` です。
+3. **保存する**　フォームの `submit` を探してください。通常のブックマーク保存では `src/lib/client.ts` を通して [saveBookmark()](../src/lib/repository.ts) を呼びます。既存の内容と今回の入力をどう組み合わせるかは [mergeBookmark()](../src/lib/bookmark-merge.ts) で確認できます。端末内のデータベースには IndexedDB を使います。
+4. **一覧に戻る**　[refresh()](../src/ui/library-refresh.ts) がデータを読み、[main.ts](../src/ui/main.ts) の `render()` がサイドバーや一覧を更新します。絞り込みや選択だけが変わったときは `renderGrid()` で表示を更新します。カード1件の描画は [cards.ts](../src/ui/cards.ts) の `postCard()` です。
 
 画面が手元に持つ現在値は `src/ui/library-state.ts` の `library`、検索条件は `query`、選択中のIDは `selected` です。デモでは画面上のデータだけを書き換えます。保存不具合の再現には、別のテスト用プロファイルでデモを外してください。
+
+## 一覧の変更を追う
+
+[main.ts](../src/ui/main.ts) の冒頭で、一覧に使う機能を組み合わせます。カードに印や操作を加えるときは[一覧のプラグイン](features.md)、表示形式を増やすときは[レイアウトの登録表](layouts.md)から確認します。
+
+- **検索語を入力したとき**　[絞り込み](../src/ui/library-filters.ts)が検索条件を更新し、[検索](../src/ui/library-search.ts)が結果を返します。記事やファイルの検索中は[一覧の描画](../src/ui/library-grid.ts)が結果を待ちます。ページの追加や、編集中のカードを再利用する処理もここにあります。
+- **カードを保存したとき**　[読み込み](../src/ui/library-refresh.ts)が保存前の版を照合します。単独の編集は差分を反映し、複数の通知が重なると端末から読み直します。[試験](../tests/library-refresh.test.ts)では、古い読み込みが後から終わっても新しい表示を上書きしないことを確認します。
+- **タグや同期状態を表示するとき**　[サイドバー](../src/ui/library-sidebar.ts)がタグや保存した検索条件を表示します。上部とサイドバーの同期表示は[一覧の同期表示](../src/ui/library-sync.ts)で一緒に更新します。設定画面の詳細は[同期の進捗](../src/ui/storage-status.ts)と[メモの競合](../src/ui/storage-conflicts.ts)に分かれています。
+
+## 保存と同期の境界
+
+画面や連携機能が使う端末保存の入口は [repository.ts](../src/lib/repository.ts) です。データを更新するときは、カードと同期待ちの記録を同じトランザクションで確定します。データベースの選択、設定値と変更通知は[共通処理](../src/lib/repository-state.ts)と[プロファイル](../src/lib/profile-context.ts)を参照してください。
+
+| 調べたいこと | 担当するファイル |
+| --- | --- |
+| 同期が止まった場所 | [sync.ts](../src/lib/sync.ts) から、[接続と認証](../src/lib/sync-account.ts)、[通信](../src/lib/sync-transport.ts)、[カード照合](../src/lib/sync-cards.ts)、[進捗通知](../src/lib/sync-progress.ts) の順に調べます。再認証の条件は[接続先ごとの処理](cloud-adapters.md)で決めます |
+| 削除や取り消しの後に残す情報 | [trash-store.ts](../src/lib/trash-store.ts) が端末操作と同期受信の後始末を共用します。ゴミ箱への移動で検索候補の利用記録を外し、完全削除で[下書きとピン](../src/lib/card-local.ts)、添付ファイルや記事の索引、[AIの変更履歴](../src/lib/mcp-changes.ts)を片付けます。[復元の試験](../tests/removal-cleanup.test.ts)を参照してください |
+| 保存後に同期待ちが増えた理由 | [sync-queue.ts](../src/lib/sync-queue.ts) が端末での編集と起動時の全件照合を区別します。送信中に編集されたカードは次の同期に残します |
+| 同じメモを別端末でも編集した場合 | [sync-merge.ts](../src/lib/sync-merge.ts) が編集前・端末・クラウドの3つの版を比較します。更新日時と削除の優先関係は [library-record.ts](../src/lib/library-record.ts) で確認できます |
+| 保存した記事の本文が残る条件 | [article-store.ts](../src/lib/article-store.ts) が本文、検索索引、削除記録を管理します。記事の自動取得を外した版でも必要です |
+| バックアップからの復元 | [backup-store.ts](../src/lib/backup-store.ts) が既存のカードや削除記録を照合します。自動実行は [auto-backup.ts](../src/lib/auto-backup.ts)、端末の復元履歴は [recovery-store.ts](../src/lib/recovery-store.ts) が扱います |
+
+## AI連携の設定を変更する
+
+[設定画面の入口](../src/ui/mcp-remote-panel.ts) が表示の更新と非同期処理の順序を管理します。[初回設定](../src/ui/mcp-remote/setup.ts)から、[対象と期間](../src/ui/mcp-remote/scope.ts)、[容量](../src/ui/mcp-remote/capacity.ts)、[クラウドへの接続](../src/ui/mcp-remote/connection.ts)、[AI接続コード](../src/ui/mcp-remote/invite.ts)、[依頼の承認](../src/ui/mcp-remote/approvals.ts)をたどれます。
+
+AIごとの初回接続・再接続の案内は[手順の登録表](../src/integrations/mcp-clients.ts)にあります。ここで変わるのは案内文とリンクだけです。サーバーの認証許可や、カードの共有範囲は変わりません。カードごとの共有内容は[プレビュー](../src/ui/mcp-card-preview.ts)、承認時の保存と取り消しは[変更履歴](../src/lib/mcp-changes.ts)を確認します。
 
 ## 直したい場所から探す
 
@@ -36,6 +65,7 @@ SNSの保存操作を直すときは [SNS連携の登録表](../src/integrations
 | --- | --- | --- |
 | カードの項目を知る | `src/lib/types.ts` | 投稿は `Post`、ページは `Bookmark`。両方を扱う型が `Favorite` |
 | 一覧・画像・メモ | `src/ui/cards.ts`、`card-media.ts`、`memo-editor.ts` | 文字の折りたたみは `card-text.ts`、画像の編集は `attachments.ts` |
+| サイト別の表示と編集 | [表示の登録表](../src/integrations/presentation/index.ts)、[保存処理](../src/ui/bookmark-editor.ts) | [項目の判定](../src/ui/bookmark-options.ts)、[入力欄](../src/ui/bookmark-fields.ts)、[記事本文の設定](../src/ui/bookmark-article.ts)を分ける。専用表示を外しても元の保存形式を維持する |
 | 投稿者履歴・アイコン | `src/ui/author-editor.ts`、`src/lib/author-history.ts` | 管理画面と保存確認で入力欄を共用。履歴は保存済みカードから必要なときに作る。手動の画像と取得時のURLは別に保存する |
 | タグ・ゴミ箱 | `src/ui/tag-editor.ts`、`trash.ts` | 保存元のドメインとマイタグの区別は `src/lib/domain-tags.ts` |
 | 大きな一覧の読み込み | `src/lib/record-scan.ts`、`src/lib/indexed-db.ts` | 初めの64件で画像量を調べる。先読みは読み取り専用。書き込み全体の確定は `commitWrites()` で待つ |
@@ -43,11 +73,15 @@ SNSの保存操作を直すときは [SNS連携の登録表](../src/integrations
 | ファイルの保存 | `src/lib/file-cache.ts`、`local-file-index.ts`、`local-file-formats.ts` | 新規カードはクラウドのURLを使う。表紙や検索情報は端末の `meta` だけに保存し、リンク変更・完全削除で索引と一緒に消す。旧版のコピーや参照の読み出しは `local-files.ts` に残す |
 | Google Driveへの原本保存 | `src/lib/cloud-original-upload.ts`、`cloud-original.ts` | 利用者が指定した転送に限る。非共有の原本フォルダーを同期先と分ける。[保守手順](cloud-adapters.md#google-driveの原本を扱うとき)を参照 |
 | ファイルの表示と検索 | `src/lib/file-derivatives.ts`、`file-terms.ts`、`file-search.ts`、`pdf-preview.ts` | 本文を残さず、縮小した表紙と検索用のビット列を作る。検索結果に誤検出があり得ることを示す。PDF.js更新時は同じ版の本体とワーカーが配布ZIPに入ることを確認 |
-| 設定画面 | `src/ui/settings.ts` | 各タブから `social-panel.ts`、`storage-panel.ts`、`backup-panel.ts`、`transfer-panel.ts`、`mcp-panel.ts` をたどる |
+| 設定画面 | `src/ui/settings.ts` | スマホからの保存は [web-sharing.ts](../src/ui/web-sharing.ts)。SNSの連携は [social-panel.ts](../src/ui/social-panel.ts) と [サイトごとの操作・診断](../src/ui/social-site-row.ts)。保存先・バックアップ・移行・AIは `storage-panel.ts`、`backup-panel.ts`、`transfer-panel.ts`、`mcp-panel.ts` をたどる |
 | 画面の色や余白 | `src/ui/style.css` | 読み込み順はここで確認。各ルールは `styles/`、共通の値は `tokens.css` |
-| 画面の言葉 | `src/lib/i18n.ts`、`translations.ts` | 日本語と英語は呼び出し元の `uiText()`、韓国語・簡体字・繁体字は翻訳表。拡張自体の名前などは `public/_locales/` |
+| 画面の言葉 | [翻訳表](../src/lib/translations.ts)、[プラグイン用の辞書](../src/integrations/translations.ts) | `uiText()` に日本語と英語を書き、英語をキーに韓国語・簡体字・繁体字を機能別の辞書へ登録する。[追加手順](internal-modules.md#プラグインに訳文を加える)を参照。拡張自体の名前などは `public/_locales/` |
 | 拡張でページを保存 | `src/content/index.ts`、`src/background.ts` | ページ上の操作を受け取る側と、保存する側を区別。保存前の確認画面は `src/content/popover.ts` |
-| クラウド同期 | `src/lib/sync.ts`、`article-sync.ts` | 同期を担当するタブ、カードの競合、記事本文の送受信。端末に反映するときの判定は `repository.ts` の `preferRemote()` |
+| SNSのボタンから保存 | [初回の取得項目](../src/integrations/capture-details.ts) | [サイトと操作の照合・保存前の確認](../src/lib/social-capture.ts)と[テスト](../tests/social-capture.test.ts) |
+| SNSの投稿を開き直したときの情報補完 | [再訪時の登録表](../src/integrations/revisit/index.ts) | [連携の確認と中止](../src/lib/social-revisit.ts)、[タブの読み取り](../src/lib/tab-metadata.ts)、[補完できる項目](../src/lib/revisit-card.ts) |
+| 他サービスからの移行 | [移行元の登録表](../src/integrations/migrations/index.ts) | ファイルを読む処理は[移行元ごとのプラグイン](migrations.md)。重複の判定と保存は [migration.ts](../src/lib/migration.ts) |
+| クラウド同期 | `src/lib/sync.ts`、`article-sync.ts` | 同期を担当するタブ、カードの競合、記事本文の送受信。端末に反映するときの判定は [preferRemote()](../src/lib/library-record.ts) |
+| 手動の書き出し・取り込み | [transfer-panel.ts](../src/ui/transfer-panel.ts) | [書き出し](../src/ui/transfer-export.ts)と[取り込み](../src/ui/transfer-import.ts)で進捗表示と二重実行の防止を共用。ファイル形式を増やすときは[入出力の登録表](formats.md)を確認 |
 | データの移行 | `src/lib/backup.ts`、`auto-backup.ts`、`transfer.ts` | 本文を含むJSONL、定期バックアップ、通常のJSON・CSVの順。復元手順は[保守方針](continuity.md) |
 | AIに渡す範囲 | `src/lib/mcp-scope.ts`、`mcp-export.ts` | タグやメモなどの選別と、利用者が指定したファイルの更新。復元用JSONLと共有用JSONLを混同しない |
 | AIからの検索 | `mcp/server.mjs`、`mcp/library.ts` | 通信の受け付けと検索処理。開発時の `mcp/library.js` はTypeScriptを読むための入口。配布時は `scripts/build-mcp.mjs` が変換済みコードを同じ場所に置く |

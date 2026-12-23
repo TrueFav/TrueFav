@@ -3,15 +3,14 @@ import { articles } from '../integrations/articles';
 import { attachmentSummary } from '../lib/attachment-summary';
 import { uiText } from '../lib/i18n';
 import { isSiteTag, sourceSite } from '../lib/domain-tags';
-import { instagramEmbed } from '../lib/instagram';
+import { presentationFor } from '../integrations/presentation';
 import { isNoteUrl } from '../lib/note';
 import { bookmarkCardTitle, isPixivWorkBookmark } from '../lib/pixiv';
 import { authorProfile, isSocialBookmark, postAuthor, postText } from '../lib/post-details';
 import { bookmarkKind, workTagGroup } from '../lib/query';
-import { clipPost, pixivArtworkId, socialName, socialLabel, youtubeVideoId } from '../lib/social';
+import { clipPost, socialName, socialLabel } from '../lib/social';
 import type { Favorite, Query } from '../lib/types';
 import { safeUrl } from '../lib/validation';
-import { isVideoPage } from '../lib/video-thumbnail';
 import { appendAvatarImage, createCardMedia, releaseCardImages, type RetainedCovers } from './card-media';
 import { cardText, releaseCardText, searchExcerpt } from './card-text';
 import { dateLabel, dateTimeLabel, publicationTime } from './dates';
@@ -62,10 +61,8 @@ export function createCards({
     postHeader,
     attachedPreview,
     pageImagePreview,
-    pixivPreview,
-    pixivSample,
+    previewLink,
     showSample,
-    instagramPreview,
     workTags,
     sampleInlineLink,
     postLink,
@@ -81,14 +78,7 @@ export function createCards({
     const cardTitle = page
       ? (note?.title ?? file?.title ?? bookmarkCardTitle(post))
       : (postAuthor(post) || post.author.handle) + uiText('の投稿', '’s post');
-    const artwork = page && pixivArtworkId(post.url);
-    const instagram = page && instagramEmbed(post.url);
-    const videoSite =
-      page && !file && isVideoPage(post.url)
-        ? youtubeVideoId(post.url)
-          ? 'youtube'
-          : 'niconico'
-        : undefined;
+    const site = page && !file && !note ? presentationFor(post.url)?.card?.(post) : undefined;
     const sample = isDemo && post.id.startsWith('demo-');
 
     const card = el('article', 'post-card');
@@ -143,9 +133,7 @@ export function createCards({
             'author-handle',
             article
               ? uiText('記事', 'Articles')
-              : post.pixiv
-                ? uiText('pixiv · ブックマーク', 'pixiv · Bookmark')
-                : uiText('ブックマーク', 'Bookmark'),
+              : (site?.bookmarkLabel ?? uiText('ブックマーク', 'Bookmark')),
           ),
         );
 
@@ -169,7 +157,7 @@ export function createCards({
       const user = post.social?.author;
       const identity = authorLabel(
         post,
-        name || file?.source || (instagram ? 'Instagram' : new URL(post.url).hostname),
+        name || file?.source || site?.sourceName || new URL(post.url).hostname,
         name ? profile : undefined,
       );
       source.append(authorGroup(post, identity, preview));
@@ -229,10 +217,7 @@ export function createCards({
     const attached = attachmentSummary(post);
     if (attached) {
       const images = attachedPreview(post, attached);
-      if (artwork && attached.cover !== undefined) {
-        images.classList.add('artwork-cover');
-        if (attached.count === 1) images.querySelector('.attached-badge')?.remove();
-      }
+      if (attached.cover !== undefined) site?.styleCover?.(images, attached.count);
       card.append(images);
     }
     const fileUrl = page && file && !sample && !isDemo ? cacheTarget(post) : undefined;
@@ -270,20 +255,20 @@ export function createCards({
         ),
       );
     } else if (page) {
-      if (artwork && attached?.cover === undefined) {
-        const choose = () =>
-          button(
-            uiText('サムネイルを選ぶ', 'Choose cover'),
-            'pixiv-choose-cover',
-            () => edit('cover'),
-            'image',
-          );
-        if (sample) card.append(pixivSample(post, cardTitle));
-        else if (!isDemo && !attached && !post.pixiv?.coverCleared)
-          card.append(pixivPreview(post, artwork, cardTitle, preview ? undefined : choose, retained));
-        else if (!preview) card.append(choose());
-      } else if (post.pageImage && !isDemo && !attached && !file && (videoSite || !isSocialBookmark(post))) {
-        const image = pageImagePreview(post, cardTitle, videoSite && socialName(videoSite));
+      if (site?.cover && attached?.cover === undefined) {
+        const cover = site.cover({
+          title: cardTitle,
+          sample,
+          demo: isDemo,
+          attached: !!attached,
+          editCover: preview ? undefined : () => edit('cover'),
+          showSample: () => showSample(post),
+          previewLink,
+          retained,
+        });
+        if (cover) card.append(cover);
+      } else if (post.pageImage && !isDemo && !attached && !file && !isSocialBookmark(post)) {
+        const image = pageImagePreview(post, cardTitle);
         if (image) card.append(image);
       }
 
@@ -299,9 +284,9 @@ export function createCards({
       }
       title.title = cardTitle;
 
-      if (instagram) {
-        if (post.title !== new URL(post.url).hostname) card.append(title);
-        card.append(instagramPreview(post, instagram));
+      if (site?.afterTitle) {
+        if (!site.hideTitle) card.append(title);
+        card.append(site.afterTitle({ demo: isDemo, showSample: () => showSample(post), dialog }));
       } else if (!post.social?.author || !post.text || cardTitle !== post.url) card.append(title);
       if (file?.name && file.name !== cardTitle) card.append(el('div', 'file-name', file.name));
       const fileActions = el('div', 'file-actions');
@@ -428,19 +413,18 @@ export function createCards({
         ),
       );
     } else if (url) {
-      const sns = page && (videoSite ?? post.social?.network ?? clipPost(post.url)?.network);
+      const sns = page && (post.social?.network ?? clipPost(post.url)?.network);
       const link = el(
         'a',
         'original-link',
         file
           ? uiText('ファイルを開く', 'Open file')
-          : sns && sns !== 'pixiv'
-            ? socialName(sns) + uiText('で見る', ' · Open')
-            : artwork
-              ? uiText('pixivで見る', 'Open on pixiv')
-              : page
-                ? uiText('ページを開く', 'Open page')
-                : uiText('Xで見る', 'Open on X'),
+          : (site?.originalLabel ??
+              (sns
+                ? socialName(sns) + uiText('で見る', ' · Open')
+                : page
+                  ? uiText('ページを開く', 'Open page')
+                  : uiText('Xで見る', 'Open on X'))),
       );
       link.href = url;
       link.target = '_blank';

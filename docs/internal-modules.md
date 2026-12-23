@@ -11,9 +11,19 @@
 | 記事本文の取得・再訪時の更新 | [記事](../src/integrations/articles/index.ts)の `capture` | ページの保存、以前許可したサイトの解除、保存済み本文の管理。[交換手順](articles.md) |
 | 記事の全文検索 | [記事](../src/integrations/articles/index.ts)の `search` | 投稿・概要・タイトル・メモ・タグなどの検索。本文の同期、削除、JSONLでの移行 |
 | コンパクト表示 | [表示形式](../src/integrations/layouts/index.ts)の `compact` | 以前の選択にかかわらず標準のカード表示。[表示形式の追加](layouts.md) |
-| JSON・CSV | [入出力形式](../src/integrations/formats/index.ts)の `jsonFormat`、`csvFormat` | 手動のJSONLバックアップと復元。片方だけ残すこともできる。[形式の追加](formats.md) |
+| JSON・CSV | [入出力形式](../src/integrations/formats/index.ts)の `jsonFormat`、`csvFormat` | 手動のJSONLバックアップと復元。[他サービスのCSV移行](migrations.md)は独立して使える。[形式の追加](formats.md) |
+| 保存済みのSNS投稿の再訪補完 | [再訪の登録表](../src/integrations/revisit/index.ts)で対象の配列を `[]` にする | 保存済みの情報の表示と、新しく保存するときの取得。登録行を省くと共通の日付取得が動く |
+| サイト専用のカード表示 | [表示の登録表](../src/integrations/presentation/index.ts)から対象の登録と読み込みを外す | 標準のカードで元のリンク・タイトル・メモを表示。自動保存や再訪時の取得は別々に選べる |
+| 移行元の追加と取り外し | [読み取り処理とカタログ](migrations.md)を一緒に変更する | 取り込み済みのカードの閲覧、JSONLからの復元。他の移行元の自動判定は継続する |
 
 カードの保存と復元、基本検索、タグ、ゴミ箱と完全削除、標準のカード表示は本体で扱います。権限の確認、取り込みデータの検査、削除した本文の再取り込み防止も残します。保存形式や削除記録は登録表を変えるだけで変更しないでください。
+
+## プラグインに訳文を加える
+
+1. 画面を開くたびに `uiText('投稿を表示', 'Show post')` のように日本語と英語の組を渡します。モジュールの読み込み時に訳文を確定すると、後から言語を変更しても表示が切り替わりません。
+2. まず英語の文を検索します。既存の訳文を複数の機能が使う場合は[共通の辞書](../src/lib/messages/common.ts)に一度だけ置きます。個別の訳文は[Instagramの例](../src/integrations/instagram/translations.ts)のように、[辞書の型](../src/lib/messages/table.ts)と文字列だけで作ります。
+3. [プラグインの辞書一覧](../src/integrations/translations.ts)に登録します。ここから画面や通信処理を読み込むと、表示言語を決める前に設定を実行してしまいます。機能を外すときも、その機能だけが使う辞書を切り離せます。
+4. `node --import tsx --test tests/i18n.test.ts` で、同じ英語を複数の辞書に登録していないこと、訳の抜けや引数の違いがないことを確認します。
 
 ## 自動処理を一つ外す
 
@@ -45,6 +55,6 @@ export const automations: Automations = {
 
 1. [開発環境](development.md)を用意して `npm run build:web` を実行します。標準版の `dist` が必要です。
 2. `node scripts/browser-layouts-check.mjs` で、表示の切り替え、選択中のカード、メモの下書き、デモと通常画面の設定を確認します。
-3. `npm run build:example` で試験用のコピーを作ります。自動処理と記事の取得・検索、追加の表示形式、CSVを外し、[SNS・クラウド・一覧機能](integrations.md)の組み合わせも変えます。
+3. `npm run build:example` で試験用のコピーを作ります。自動処理と記事の取得・検索、追加の表示形式、CSVを外し、[SNS・クラウド・一覧機能](integrations.md)の組み合わせも変えます。さらにInstagram専用の表示と辞書を外し、試験用のSNSの辞書を登録し、Google Keepの代わりに架空のメモ移行元を登録します。
 4. 最後に表示された2つのコマンドを順に実行します。[旧データの試験](../scripts/browser-modules-check.mjs)は本文の復元と再出力を確かめます。[構成変更の試験](../scripts/browser-automation-check.mjs)は同じ一時保存領域で標準版と試験版を交互に開き、過去の履歴からの復元、MCPの休止と停止を確かめます。
 5. 標準版を配布するときは[配布前の確認手順](release.md)を使います。試験用のコピーには架空のSNSが含まれます。

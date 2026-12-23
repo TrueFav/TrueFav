@@ -56,6 +56,29 @@ try {
     "import { tiktok } from './tiktok/capture';",
     'tiktok,',
   ]);
+  // 投稿の形式は残し、埋め込み表示だけを外した場合も標準のカードに戻せる。
+  await omit('src/integrations/presentation/index.ts', [
+    "import { instagram } from '../instagram/presentation';",
+    'instagram,',
+  ]);
+  await omit('src/integrations/translations.ts', [
+    "import { instagramMessages } from './instagram/translations';",
+    'instagramMessages,',
+  ]);
+  // 移行元と自動判定を入れ替える。TrueFav本体の復元処理には手を加えない。
+  const migrations = 'src/integrations/migrations/';
+  await omit(migrations + 'index.ts', ["import { keep } from './keep';", 'keep,']);
+  await insertAfter(
+    migrations + 'index.ts',
+    "import { enex } from './enex';",
+    "import { example } from './example';",
+  );
+  await insertAfter(migrations + 'index.ts', 'const readers = {', '  example,');
+  const catalog = JSON.parse(await readFile(source(migrations + 'catalog.json'), 'utf8'));
+  const entries = catalog.filter(({ id }) => id !== 'keep');
+  entries.push({ id: 'example', name: 'Example', format: 'EXAMPLE' });
+  await writeFile(source(migrations + 'catalog.json'), JSON.stringify(entries));
+
   // ひな形をそのまま登録して、従来のサイトと同じ手順で追加できるか確かめる。
   await insertAfter(
     'src/lib/social.ts',
@@ -74,9 +97,24 @@ try {
     '  example,',
   );
   await insertAfter(
-    'src/ui/social-panel.ts',
-    'const socialDescriptions: Record<CaptureService, string> = {',
-    "  example: '試験用の投稿URLと保存操作を記録します。',",
+    'src/integrations/capture-descriptions.ts',
+    'export const socialDescriptions: Record<CaptureService, () => string> = {',
+    "  example: () => uiText('試験用の投稿URLと保存操作を記録します。', 'Save example posts.'),",
+  );
+
+  await writeFile(
+    source('src/integrations/example/translations.ts'),
+    "export const exampleMessages = { 'Save example posts.': ['예시 게시물을 저장합니다.', '保存示例帖子。', '儲存範例貼文。'] } as const;\n",
+  );
+  await insertAfter(
+    'src/integrations/translations.ts',
+    "import { pixivMessages } from './pixiv/translations';",
+    "import { exampleMessages } from './example/translations';",
+  );
+  await insertAfter(
+    'src/integrations/translations.ts',
+    'export const integrationTranslations = {',
+    '  exampleMessages,',
   );
 
   await omit('src/integrations/cloud/index.ts', ["import { dropbox } from './dropbox';", 'dropbox,']);
@@ -113,6 +151,18 @@ try {
 
   const run = (...args) => execFileSync(process.execPath, args, { cwd: staging, stdio: 'inherit' });
   run('node_modules/typescript/bin/tsc', '--noEmit');
+  run(
+    '--import',
+    'tsx',
+    '--input-type=module',
+    '--eval',
+    [
+      "import assert from 'node:assert/strict';",
+      "import { translations } from './src/lib/translations.ts';",
+      "assert.equal(translations['Save example posts.'][0], '예시 게시물을 저장합니다.');",
+      "assert.equal(translations['Play reel'], undefined);",
+    ].join('\n'),
+  );
   run('--import', 'tsx', 'scripts/build.mjs');
   run('--import', 'tsx', 'scripts/check-browsers.mjs');
 

@@ -5,6 +5,7 @@ import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync } from 
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { demoCover } from '../src/ui/demo-cover.ts';
+import { tsImport } from 'tsx/esm/api';
 
 const { version, license } = JSON.parse(readFileSync('package.json', 'utf8'));
 const work = mkdtempSync(join(tmpdir(), 'tf-mcp-check-'));
@@ -68,6 +69,12 @@ for (const name of zipFiles) {
 
 // 両方に古い許諾文やポリシーを入れてしまった場合も検出する。
 const read = (name) => readFileSync(join(cwd, name), 'utf8');
+// 辞書を分け直しても、配布版では同じ言語と文言を参照できる。
+const { translations } = await tsImport('../src/lib/translations.ts', import.meta.url);
+assert.equal(
+  read('src/lib/translations.js'),
+  'export const translations = ' + JSON.stringify(translations) + ';\n',
+);
 const metadata = JSON.parse(read('package.json'));
 assert.equal(metadata.name, 'truefav-mcp');
 assert.equal(metadata.version, version);

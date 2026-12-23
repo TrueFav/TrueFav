@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import 'fake-indexeddb/auto';
 import { indexedDB as fakeDb } from 'fake-indexeddb';
+import { request } from '../src/lib/indexed-db';
 import type { BackupState } from '../src/lib/auto-backup';
 import {
   countPending,
@@ -70,8 +71,13 @@ test('ローカル保存や起動中の待機は未同期として警告しな�
   assert(usesSync({ status: 'error', provider: 'googledrive', needsReconnect: true }));
 });
 
-test('送信待ちは同じメモを1件とし、削除した変更も含める', async () => {
+test('送信待ちは同じメモを1件とし、削除した変更も含める', async (t) => {
   assert.equal(indexedDB, fakeDb);
+  // キュー全体の分類を調べるため、ほかの試験からの未送信データを引き継がない。
+  await request(fakeDb.deleteDatabase('truefav'));
+  t.after(async () => {
+    await request(fakeDb.deleteDatabase('truefav'));
+  });
   const before = await countPending();
   const first = await saveNote({ memo: '待ち件数の試験' });
   assert.equal(await countPending(), before + 1);

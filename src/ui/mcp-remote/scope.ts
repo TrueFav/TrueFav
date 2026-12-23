@@ -1,0 +1,242 @@
+import { phixivPlugin } from '../../integrations/artwork';
+import { currentLanguage, uiText } from '../../lib/i18n';
+import { shareDaysOptions, type ShareDays } from '../../lib/mcp-duration';
+import type { RemoteScope } from '../../lib/mcp-remote-index';
+import type { WriteOp } from '../../lib/mcp-request';
+import { matchesRemoteCard } from '../../lib/mcp-scope';
+import type { SplitOptions } from '../../lib/mcp-split';
+import { el } from '../elements';
+import { library } from '../library-state';
+import { label } from '../mcp-review';
+import { articleLabel, field, fullMemoLabel, hint, interval, splitLabel } from './common';
+
+export interface ShareSelection {
+  scope: RemoteScope;
+  details?: SplitOptions;
+  days: ShareDays;
+}
+
+export function sharingOptions(onChange: () => void) {
+  const noteHint = hint('');
+  const tag = field(uiText('共有するマイタグ', 'Personal tag to share'), 'tag');
+  const choicesLabel = el(
+    'strong',
+    '',
+    uiText('2. AIと共有する範囲を選ぶ', '2. Choose what to share with AI'),
+  );
+  choicesLabel.id = 'remote-scope-label';
+  choicesLabel.tabIndex = -1;
+  const selection = el('div', 'inbox-options');
+  selection.setAttribute('role', 'radiogroup');
+  selection.setAttribute('aria-labelledby', choicesLabel.id);
+  function mode(value: string, title: string) {
+    const row = el('label');
+    const radio = el('input');
+    radio.type = 'radio';
+    radio.name = 'remote-scope';
+    radio.value = value;
+    radio.id = 'remote-' + value;
+    radio.autocomplete = 'off';
+    row.append(radio, el('span', '', title));
+    selection.append(row);
+    return radio;
+  }
+  const tagged = mode('tagged', uiText('指定したマイタグのカード', 'Cards with a specific personal tag'));
+  const all = mode('all', uiText('すべてのカード', 'All cards'));
+  tagged.checked = true;
+  const allHint = hint(
+    uiText(
+      'タグのないカードも、今後保存するカードも対象です。ゴミ箱は除きます。メモとファイルカードは下で選んだ場合だけ共有します。',
+      'Includes untagged cards and future saves. Trash is excluded. Notes and file cards are shared only if selected below.',
+    ),
+  );
+  allHint.id = 'remote-all-hint';
+  all.setAttribute('aria-describedby', allHint.id);
+  tag.input.value = currentLanguage() === 'ja' ? 'AI用' : 'AI';
+  tag.input.maxLength = 80;
+  const tags = el('datalist');
+  tags.id = 'remote-tags';
+  tag.input.setAttribute('list', tags.id);
+  for (const item of library.groups.tags) tags.append(el('option', '', item.tag));
+  const options = el('div', 'inbox-options');
+  function option(title: string, id: string, parent = options) {
+    const checkbox = el('input');
+    checkbox.type = 'checkbox';
+    checkbox.id = 'remote-' + id;
+    checkbox.autocomplete = 'off';
+    const row = el('label');
+    row.append(checkbox, el('span', '', title));
+    parent.append(row);
+    return checkbox;
+  }
+  const memos = option(uiText('メモの抜粋と単独メモ', 'Note excerpts and standalone notes'), 'memos');
+  const files = option(
+    uiText('共有リンクを含むファイルカード', 'File cards including shared links'),
+    'files',
+  );
+  const viewing = phixivPlugin?.mcp.addViewingOption(options, options, 'remote');
+  const split = option(splitLabel(), 'split');
+  const extra = el('div', 'inbox-options mcp-split-options');
+  extra.hidden = true;
+  const explain = hint(
+    uiText(
+      '検索は投稿・概要とメモの先頭各240文字が対象です。AIはカードごとに詳細を取得できます（通常は各2,000文字まで）。索引は4 MiB、詳細は1ファイル4 MiBまで、最大8ファイルです。',
+      'Search covers the first 240 characters of each excerpt and note. AI can fetch details per card, normally up to 2,000 characters per field. The index and each of up to 8 detail files are limited to 4 MiB each.',
+    ),
+  );
+  extra.append(
+    explain,
+    hint(
+      uiText(
+        'まずマイタグで少数のカードを選んで試してください。対応サーバーでは、大きな索引を最大8ファイルに分け、目次を使って必要なファイルだけを読み込みます。共有するカードの範囲は変わりません。',
+        'Start with a few cards selected by tag. Supported servers split a large index into up to 8 files and use a catalog to load only the files needed. The selection of shared cards stays the same.',
+      ),
+    ),
+  );
+  const full = option(fullMemoLabel(), 'full-memos', extra);
+  const articles = option(articleLabel(), 'articles', extra);
+  extra.append(
+    hint(
+      uiText(
+        '選択した内容は共有開始時にクラウドに保存されます。接続したAIは対象の全件を取得できます。メモは最大10万文字、記事は最大5万文字で、ログイン後の情報を含む場合があります。',
+        'Selected details are uploaded when sharing starts. Connected AI apps can retrieve them for every shared card. Notes can contain up to 100,000 characters and articles up to 50,000, potentially including private content.',
+      ),
+    ),
+  );
+  options.append(extra);
+  const splitDetails = (): SplitOptions | undefined =>
+    split.checked ? { fullMemos: memos.checked && full.checked, articles: articles.checked } : undefined;
+  options.append(
+    el('strong', '', uiText('許可する書き込み依頼', 'Allowed write requests')),
+    hint(
+      uiText(
+        'すべてオフなら読み取り専用です。許可した依頼もこの端末で確認してから反映します。',
+        'Leave all off for read-only access. Even allowed requests require your approval on this device.',
+      ),
+    ),
+  );
+  const choices = new Map<WriteOp, HTMLInputElement>();
+  for (const op of ['bookmark', 'note', 'tags', 'append', 'replace'] as const)
+    choices.set(op, option(label(op), 'allow-' + op));
+  options.append(
+    hint(uiText('メモの置き換えには「メモ」の共有が必要です。', 'Share notes to enable replacement.')),
+  );
+  const periodLabel = el('label', 'field-label', uiText('検索できる期間', 'Search access period'));
+  const period = el('select', 'text-input');
+  period.id = periodLabel.htmlFor = 'remote-days';
+  for (const days of shareDaysOptions) {
+    const option = el('option', '', uiText('{0}日間', '{0} days', days));
+    option.value = String(days);
+    period.append(option);
+  }
+  period.value = '7';
+  const days = () => Number(period.value) as ShareDays;
+  const windowHint = hint(interval());
+  period.onchange = () => {
+    windowHint.textContent = interval(days());
+  };
+  const allowedOps = () =>
+    [...choices].filter(([, checkbox]) => checkbox.checked && !checkbox.disabled).map(([op]) => op);
+
+  // 共有対象を狭めたときは、以前選んだ詳細や書き込み許可も外す。
+  function syncOptions() {
+    tag.input.disabled = tag.input.hidden = tag.label.hidden = all.checked;
+    allHint.hidden = !all.checked;
+    const replace = choices.get('replace')!;
+    extra.hidden = !split.checked;
+    full.disabled = !split.checked || !memos.checked;
+    if (full.disabled) full.checked = false;
+    articles.disabled = !split.checked;
+    if (articles.disabled) articles.checked = false;
+    replace.disabled = !memos.checked;
+    if (replace.disabled) replace.checked = false;
+  }
+
+  // 見積もり・確認・送信のすべてで同じ選択条件を使う。
+  function read(): ShareSelection {
+    syncOptions();
+    const selectedTag = tagged.checked ? tag.input.value.trim().normalize('NFC') : '';
+    return {
+      scope: {
+        ...(all.checked ? { all: true, tag: '' } : { tag: selectedTag }),
+        files: files.checked,
+        memos: memos.checked,
+        ...viewing?.(),
+        allowed: allowedOps(),
+      },
+      details: splitDetails(),
+      days: days(),
+    };
+  }
+  selection.onchange = options.onchange = tag.input.oninput = onChange;
+  const fields = [
+    choicesLabel,
+    hint(
+      uiText(
+        '対象カードのURL、タイトル、投稿者、マイタグ、投稿・概要の抜粋を自分のクラウドに保存します。通常は4 MiBまでです。記事本文は下で選んだ場合のみ共有し、添付画像とファイルの原本は送りません。',
+        'Your cloud stores URLs, titles, authors, personal tags and excerpts, normally up to 4 MiB. Article text is shared only if selected below. Attachments and original files are excluded.',
+      ),
+    ),
+    hint(
+      uiText(
+        '接続したAIは共有したカードをすべて検索・取得できます。取得した情報は接続を解除してもAI側の履歴に残ることがあります。',
+        'Connected AI apps can search and retrieve every shared card. Retrieved information may remain in their history after you disconnect.',
+      ),
+    ),
+    selection,
+    allHint,
+    tag.label,
+    tag.input,
+    tags,
+    noteHint,
+    options,
+    periodLabel,
+    period,
+    windowHint,
+  ];
+  return { fields, choicesLabel, noteHint, read };
+}
+
+export function selectedCount(scope: RemoteScope) {
+  return library.posts.filter((post) => matchesRemoteCard(post, scope)).length;
+}
+
+export function confirmSharing({ scope, details }: ShareSelection, noteGoal: boolean) {
+  if (
+    noteGoal &&
+    !scope.allowed.includes('note') &&
+    !window.confirm(
+      uiText(
+        '「メモを追加」がオフのため、AIからメモの保存を依頼できません。このまま共有を開始しますか？',
+        'Add note is off. AI cannot request new notes. Start sharing anyway?',
+      ),
+    )
+  )
+    return false;
+  if (
+    scope.all &&
+    !window.confirm(
+      uiText(
+        '現在の対象カード{0}件と今後保存するカードを、タグに関係なく共有しますか？ 接続したAIは対象の全件を取得できます。メモとファイルカードは選択した場合だけ含まれます。',
+        'Share all {0} eligible cards and future saves, regardless of tags? Connected AI apps can retrieve every shared card. Notes and file cards are included only if selected.',
+        selectedCount(scope),
+      ),
+    )
+  )
+    return false;
+  if (
+    details &&
+    (details.fullMemos || details.articles) &&
+    !window.confirm(
+      uiText(
+        '次の内容をクラウドに保存し、接続したAIに取得を許可しますか？\n{0}',
+        'Upload these details to your cloud and allow connected AI apps to retrieve them?\n{0}',
+        [details.fullMemos && fullMemoLabel(), details.articles && articleLabel()]
+          .filter(Boolean)
+          .join(' / '),
+      ),
+    )
+  )
+    return false;
+  return true;
+}

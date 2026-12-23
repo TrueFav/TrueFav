@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, posix, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
+import { tsImport } from 'tsx/esm/api';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const read = (name) => readFileSync(resolve(root, name), 'utf8');
@@ -31,6 +32,7 @@ function emit(name, text) {
 // library.ts から実際に参照するモジュールだけを配布する。
 // フックを使う開発用の library.js はコピーせず、変換結果を同じ名前で出力する。
 const visited = new Set();
+const { translations } = await tsImport('../src/lib/translations.ts', import.meta.url);
 
 function compile(name) {
   if (visited.has(name)) return;
@@ -39,6 +41,12 @@ function compile(name) {
   )
     throw new Error('Unexpected dependency ' + name);
   visited.add(name);
+
+  // 辞書は登録済みの訳文だけを1つにまとめる。プラグイン本体を配布対象に加えない。
+  if (name === 'src/lib/translations.ts') {
+    emit('src/lib/translations.js', 'export const translations = ' + JSON.stringify(translations) + ';\n');
+    return;
+  }
 
   const output = ts.transpileModule(read(name), {
     fileName: name,

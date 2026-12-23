@@ -14,7 +14,8 @@ import {
 import { readPublicPost, verifyMastodon } from '../src/lib/social-api';
 import { socialTarget, startSocialCapture } from '../src/content/social';
 import { createBookmark } from '../src/lib/bookmark';
-import { saveBookmark, listPosts, fillSavedSocialPost, updateTags } from '../src/lib/repository';
+import { fillSavedSocialPost } from '../src/integrations/revisit/post';
+import { saveBookmark, listPosts, updateTags } from '../src/lib/repository';
 import { filterPosts, tagSuggestions } from '../src/lib/query';
 import { parseImport, exportCSV, exportJSON } from '../src/lib/transfer';
 import { demoPosts } from '../src/ui/demo';

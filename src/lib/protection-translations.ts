@@ -7,7 +7,6 @@ export const protectionTranslations = {
   'Data protection': ['데이터 보호 상태', '数据保护情况', '資料保護狀態'],
   'Sync settings': ['동기화 설정', '同步设置', '同步設定'],
   'Go to backup': ['백업으로 이동', '前往备份', '前往備份'],
-  Unavailable: ['확인할 수 없음', '无法确认', '無法確認'],
   'Sync in progress. Copies outside this browser will be checked when sync finishes.': [
     '동기화 중입니다. 동기화가 끝나면 브라우저 외부에 저장된 사본을 확인합니다.',
     '正在同步。同步完成后将检查浏览器外的保存情况。',

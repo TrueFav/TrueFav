@@ -1,6 +1,4 @@
-import { hasCaptureAdapter } from '../integrations/available';
 import { getCaptureActions, updateSettings } from '../lib/client';
-import { isManualOnlyUrl } from '../lib/domain-tags';
 import { webext } from '../lib/extension';
 import { uiText } from '../lib/i18n';
 import { hasPagePanel, pagePanelKey } from '../lib/page-panel';
@@ -12,6 +10,7 @@ import { toast } from './dialogs';
 import { button, el } from './elements';
 import { isDemo, library, web } from './library-state';
 import { filterKey } from './side-panel-filters';
+import { availableCaptureServices, siteLabel, siteTerms } from './social-options';
 import './styles/social-start.css';
 
 // 新規インストール直後の一覧にだけ表示。空の一覧や連携数だけで初回と判断しない。
@@ -21,9 +20,7 @@ export async function showSocialStart(main: HTMLElement) {
   if (!api?.storage?.local || !api.scripting?.registerContentScripts || !api.permissions?.request) return;
   const pending = async () => (await api.storage.local.get(socialStartKey))[socialStartKey] === true;
   if (!(await pending())) return;
-  const services = (Object.keys(captureOrigins) as CaptureService[]).filter(
-    (network) => hasCaptureAdapter(network) && !isManualOnlyUrl(captureOrigins[network]),
-  );
+  const services = availableCaptureServices();
   if (!services.length || (await listSocialSites()).length || !library.settings.captureEnabled) {
     await api.storage.local.remove(socialStartKey);
     return;
@@ -162,19 +159,7 @@ export async function showSocialStart(main: HTMLElement) {
   );
   const grid = el('div', 'social-start-options');
   const picks = new Map<CaptureService, HTMLInputElement>();
-  const terms = el('p', 'social-start-terms');
-  const link = el('a', '', uiText('Misskey.ioの利用規約', 'Misskey.io terms'));
-  link.href = 'https://support.misskey.io/ja/articles/14193143-%E5%88%A9%E7%94%A8%E8%A6%8F%E7%B4%84';
-  link.target = '_blank';
-  link.rel = 'noopener noreferrer';
-  terms.hidden = true;
-  terms.append(
-    link,
-    uiText(
-      'では、個人利用の範囲を超えるデータ収集を禁止し、年間500件以上の収集には事前連絡を求めています。',
-      ' prohibit collecting data beyond personal use and require advance contact for 500 or more items per year.',
-    ),
-  );
+  sites.append(prompt, grid);
   const triggers = await Promise.all(
     services.map((network) => getCaptureActions(network, captureOrigins[network])),
   );
@@ -186,15 +171,21 @@ export async function showSocialStart(main: HTMLElement) {
     input.checked = network === 'x';
     const info = socialInfo[network];
     const wording = el('span');
-    const name =
-      network === 'misskey' || network === 'mastodon' ? new URL(captureOrigins[network]).hostname : info.name;
+    const origin = captureOrigins[network];
+    const name = siteLabel(network, origin, 'start');
     const actions = triggers[i].map((key) => info.labels[key]).join(' / ');
     wording.append(el('strong', '', name), el('small', '', actions));
-    row.title = new URL(captureOrigins[network]).hostname;
-    if (network === 'misskey')
+    row.title = new URL(origin).hostname;
+    const termsContent = siteTerms(network, origin);
+    if (termsContent) {
+      const terms = el('p', 'social-start-terms');
+      terms.append(termsContent);
+      terms.hidden = !input.checked;
+      sites.append(terms);
       input.addEventListener('change', () => {
         terms.hidden = !input.checked;
       });
+    }
     row.append(input, wording);
     picks.set(network, input);
     grid.append(row);
@@ -227,7 +218,6 @@ export async function showSocialStart(main: HTMLElement) {
     later,
     apply,
   );
-  sites.append(prompt, grid, terms);
   panel.append(sites, notice, footer);
 
   function hide() {

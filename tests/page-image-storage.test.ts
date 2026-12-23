@@ -8,7 +8,6 @@ import { sharedCard } from '../src/lib/mcp-scope';
 import {
   commitReview,
   restoreBatch,
-  fillSavedVideoThumbnail,
   listRecords,
   markSynced,
   mergeRemote,
@@ -22,6 +21,7 @@ import {
   updateTrash,
   type PendingMemoConflict,
 } from '../src/lib/repository';
+import { fillSavedVideoThumbnail } from '../src/integrations/revisit/video';
 import { exportCSV, exportJSON, parseImport } from '../src/lib/transfer';
 import { UserError } from '../src/lib/user-error';
 import { normalizeBookmark, normalizePost } from '../src/lib/validation';

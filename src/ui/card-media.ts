@@ -1,53 +1,30 @@
+import { presentationFor } from '../integrations/presentation';
 import { uiText } from '../lib/i18n';
 import { authorFilter } from '../lib/author-filter';
 import { imageSrc, type Attachments } from '../lib/attachments';
 import { loadAttachments } from '../lib/client';
-import { instagramEmbed } from '../lib/instagram';
 import { normalizePageImage } from '../lib/page-image';
-import { normalizeVideoThumbnail } from '../lib/video-thumbnail';
-import { bookmarkCardTitle, pixivPreviewUrls } from '../lib/pixiv';
-import { artworkCovers, type ArtworkPreview } from '../integrations/artwork';
+import { bookmarkCardTitle } from '../lib/pixiv';
 import { authorProfile, postAuthor, postAvatar, postText } from '../lib/post-details';
 import { fold, searchTerms, workTagGroup } from '../lib/query';
-import { pixivArtworkId, socialInfo } from '../lib/social';
+import { socialInfo } from '../lib/social';
 import type { Bookmark, Favorite, Post, Query, WorkTagSite } from '../lib/types';
 import { safeUrl } from '../lib/validation';
 import { attachmentPreview, releaseCardImages as releasePreviews } from './attachment-preview';
+import { createPreviewLink } from './card-preview';
 import { releaseLibraryIcons } from './library-icons';
 import { fillText } from './card-text';
 import { publicationTime } from './dates';
-import { demoPixivArt } from './demo';
 import { currentDialog, dialog, toast } from './dialogs';
 import { button, el, icon } from './elements';
 import { isDemo, library, query } from './library-state';
+
+export { retainCovers, type RetainedCovers } from './card-preview';
 
 export function releaseCardImages(container: HTMLElement) {
   releaseLibraryIcons(container);
   releasePreviews(container);
 }
-
-interface CoverSlot {
-  key: string;
-  frame: HTMLAnchorElement;
-  action: { choose: () => HTMLElement };
-  help?: HTMLElement;
-  session: Set<string>;
-}
-const slots = new WeakMap<Element, CoverSlot>();
-
-// 同じ一覧を同期的に描き直す間だけ表紙を退避する。終了時に一覧から消えた照会を中止する。
-export function retainCovers(grid: HTMLElement) {
-  const frames = new Map<string, CoverSlot>();
-  const unused = el('div');
-  for (const node of grid.querySelectorAll('.pixiv-preview, .phixiv-cover-help')) {
-    const slot = slots.get(node);
-    if (!slot) continue;
-    frames.set(slot.key, slot);
-    unused.append(node);
-  }
-  return { frames, release: () => artworkCovers?.release(unused) };
-}
-export type RetainedCovers = ReturnType<typeof retainCovers>;
 
 // 読み込みが成功するまでは、投稿者の頭文字やページの記号を残しておく。
 export function appendAvatarImage(avatar: HTMLElement, item: Favorite) {
@@ -183,13 +160,8 @@ export function createCardMedia(
     const published = publicationTime(item);
     if (published) modal.body.append(published);
 
-    const artwork = page && pixivArtworkId(item.url);
-    if (artwork) {
-      const image = el('img', 'pixiv-sample');
-      image.alt = bookmarkCardTitle(item);
-      image.src = demoPixivArt();
-      modal.body.append(image);
-    }
+    const artwork = page && presentationFor(item.url)?.card?.(item)?.sampleImage?.();
+    if (artwork) modal.body.append(artwork);
 
     if (page && item.pixiv && postAuthor(item))
       modal.body.append(el('strong', 'author-name', postAuthor(item)));
@@ -362,235 +334,11 @@ export function createCardMedia(
       card.append(postLink(attachment, sampleInlineLink(post)));
   }
 
-  function instagramPreview(post: Bookmark, embed: NonNullable<ReturnType<typeof instagramEmbed>>) {
-    const label = embed.video ? uiText('リールを再生', 'Play reel') : uiText('投稿を表示', 'Show post');
-    const open = button(
-      label,
-      'instagram-open',
-      () => {
-        if (isDemo && !post.id.startsWith('demo-')) return showSample(post);
-        const modal = dialog(
-          isDemo
-            ? uiText('リールのサンプル', 'Sample reel')
-            : embed.video
-              ? uiText('Instagram リール', 'Instagram reel')
-              : uiText('Instagram 投稿', 'Instagram post'),
-          postAuthor(post),
-        );
-        modal.box.classList.add('instagram-dialog');
+  const previewLink = createPreviewLink();
 
-        if (isDemo) {
-          const clip = el('video', 'instagram-sample');
-          clip.controls = true;
-          clip.playsInline = true;
-          clip.muted = true;
-          clip.autoplay = true;
-          clip.loop = true;
-          clip.src = './instagram-demo.mp4';
-          modal.body.append(clip);
-          if (post.text) modal.body.append(el('p', 'post-text', post.text));
-          modal.footer.append(
-            el(
-              'span',
-              'field-hint',
-              uiText('サンプル動画を端末内で再生しています。', 'Playing the sample video locally.'),
-            ),
-            button(uiText('閉じる', 'Close'), 'button secondary small', modal.close),
-          );
-          return;
-        }
-
-        // 利用者が開いたときに初めて Instagram に接続する。
-        // 再生と説明文の表示は iframe に任せ、拡張側からその中身を読まない。
-        const frame = el('iframe', 'instagram-frame');
-        frame.title = embed.video
-          ? uiText('投稿者とキャプション付きのInstagramリール', 'Instagram reel with creator and caption')
-          : uiText('キャプション付きのInstagram投稿', 'Instagram post with caption');
-        frame.referrerPolicy = 'no-referrer';
-        frame.allowFullscreen = true;
-        frame.allow = 'fullscreen; picture-in-picture; encrypted-media';
-        frame.setAttribute(
-          'sandbox',
-          'allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox',
-        );
-        frame.src = embed.src;
-
-        const external = el('a', 'button secondary small', uiText('Instagramで開く', 'Open on Instagram'));
-        external.href = embed.url;
-        external.target = '_blank';
-        external.rel = 'noopener noreferrer';
-        external.append(icon('external'));
-        modal.body.append(frame);
-        modal.footer.append(
-          el(
-            'span',
-            'field-hint',
-            uiText(
-              '再生や表示ができない場合は元の投稿を開いてください。',
-              'If the preview doesn’t load, open the original post.',
-            ),
-          ),
-          external,
-        );
-
-        modal.box.addEventListener('close', () => frame.remove(), { once: true });
-      },
-      embed.video ? 'play' : 'image',
-    );
-    open.setAttribute('aria-haspopup', 'dialog');
-    open.title = isDemo
-      ? uiText('サンプル動画を見る', 'Watch sample video')
-      : uiText(
-          'Instagramからこの投稿とキャプションを読み込みます',
-          'Load this post and its caption from Instagram',
-        );
-    open.append(icon('chevron'));
-    return open;
-  }
-
-  // 一覧の再描画ですぐに同じ失敗を繰り返さない。タブを閉じると記録も消える。
-  const failedPreviews = new Set<string>();
-
-  function pixivPreview(
-    post: Bookmark,
-    artwork: string,
-    title: string,
-    choose?: () => HTMLElement,
-    retained?: RetainedCovers,
-  ) {
-    const urls = pixivPreviewUrls(artwork, post.pixiv?.previewUrl);
-    const source = post.pixiv?.coverSource ?? post.pageImage;
-    const key = JSON.stringify([post.id, post.url, artwork, post.pixiv?.previewUrl, source]);
-    const action = choose && { choose };
-    const select = action && (() => action.choose());
-    const extra = artworkCovers?.preview(artwork, post.url, post.pixiv?.previewUrl, source, select);
-    // 許可の変更・オフ・手動再試行では失敗記録も交換される。その場合は古い表紙を引き継がない。
-    const previous = retained?.frames.get(key);
-    if (choose && previous && previous.session === extra?.failedImages) {
-      retained?.frames.delete(key);
-      previous.action.choose = choose;
-      const img = previous.frame.querySelector('img');
-      if (img) img.alt = title;
-      if (!previous.help) return previous.frame;
-      previous.help.querySelector('.pixiv-choose-cover')?.replaceWith(choose());
-      if (!previous.frame.parentNode) return previous.help;
-      const pair = document.createDocumentFragment();
-      pair.append(previous.frame, previous.help);
-      return pair;
-    }
-    const frame = previewLink(post, title, 'pixiv-preview', urls, select, extra);
-    if (action && extra?.failedImages) {
-      slots.set(frame, { key, frame, action, session: extra.failedImages });
-    }
-    return frame;
-  }
-
-  function pageImagePreview(post: Bookmark, title: string, videoSource?: string) {
-    // 動画の画像は保存済みのURLだけを再検査する。取得失敗時も別の画像を推測しない。
-    const src = videoSource
-      ? normalizeVideoThumbnail(post.url, post.pageImage)
-      : normalizePageImage(post.url, post.pageImage);
-    if (!src) return;
-    const label = videoSource ? videoSource + ' · ' + title : title;
-    const frame = previewLink(post, label, 'page-image-preview', [src]);
-    if (videoSource) frame.classList.add('video-thumbnail');
-    return frame;
-  }
-
-  function previewLink(
-    post: Bookmark,
-    title: string,
-    className: string,
-    urls: string[],
-    choose?: () => HTMLElement,
-    extra?: ArtworkPreview,
-  ) {
-    const frame = el('a', className);
-    frame.href = safeUrl(post.url);
-    frame.target = '_blank';
-    frame.rel = 'noopener noreferrer';
-
-    const img = el('img');
-    img.alt = title;
-    img.loading = 'lazy';
-    img.decoding = 'async';
-    img.referrerPolicy = 'no-referrer';
-
-    let hasHelp = false;
-    let fullCover: string | undefined;
-    const failuresFor = (src: string) =>
-      src === fullCover && extra?.failedImages ? extra.failedImages : failedPreviews;
-    let recovered = false;
-    function showCover(image?: string) {
-      fullCover = image;
-      if (image) urls.unshift(image);
-      showNext();
-    }
-    function tryRecovery(src: string) {
-      if (!frame.isConnected) return true;
-      if (src !== fullCover || recovered || !extra?.recover) return false;
-      recovered = true;
-      extra.recover(frame, showCover);
-      return true;
-    }
-    function showNext() {
-      if (!frame.isConnected) return;
-      // 各候補はこのカードで一度だけ試す。通信に時間がかかっても前の候補には戻らない。
-      let src = urls.shift();
-      while (src && failuresFor(src).has(src)) {
-        if (tryRecovery(src)) return;
-        src = urls.shift();
-      }
-      if (extra && !hasHelp) {
-        const help = extra.fallback(src);
-        if (help) {
-          const slot = slots.get(frame);
-          if (slot) slot.help = help;
-          frame.after(help);
-          hasHelp = true;
-        }
-      }
-      if (!src) {
-        if (choose && !hasHelp) frame.replaceWith(choose());
-        else {
-          // 通常の候補も失敗した場合は、再試行用の案内だけを引き継ぐ。
-          const slot = slots.get(frame);
-          if (slot?.help) slots.set(slot.help, slot);
-          frame.remove();
-        }
-        return;
-      }
-
-      img.onerror = () => {
-        if (!frame.isConnected) return;
-        const failed = failuresFor(src);
-        failed.add(src);
-        setTimeout(() => failed.delete(src), 15_000);
-        if (!tryRecovery(src)) showNext();
-      };
-      img.classList.toggle('artwork-full', src === fullCover);
-      img.src = src;
-    }
-    frame.append(img);
-    requestAnimationFrame(() => {
-      if (!extra || !frame.isConnected) return showNext();
-      extra.resolve(frame, showCover);
-    });
-    return frame;
-  }
-
-  function pixivSample(post: Bookmark, title: string) {
-    const frame = el('button', 'pixiv-preview');
-    frame.type = 'button';
-    frame.addEventListener('click', () => showSample(post));
-
-    const img = el('img');
-    img.alt = title;
-    img.loading = 'lazy';
-    img.decoding = 'async';
-    img.src = demoPixivArt();
-    frame.append(img);
-    return frame;
+  function pageImagePreview(post: Bookmark, title: string) {
+    const src = normalizePageImage(post.url, post.pageImage);
+    if (src) return previewLink(post, title, 'page-image-preview', [src]);
   }
 
   function workTags({ site, tags }: { site: WorkTagSite; tags: string[] }, expanded = false) {
@@ -648,10 +396,8 @@ export function createCardMedia(
     postHeader,
     attachedPreview,
     pageImagePreview,
-    pixivPreview,
-    pixivSample,
+    previewLink,
     showSample,
-    instagramPreview,
     workTags,
     sampleInlineLink,
     postLink,

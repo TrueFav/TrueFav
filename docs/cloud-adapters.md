@@ -4,7 +4,7 @@
 
 ## 修正するファイルを探す
 
-[登録表](../src/integrations/cloud/index.ts)の順番で、設定画面に接続先が並びます。登録する実装は、ビルド時にソースから読み込みます。
+メインの「保存先と同期」には、[登録表](../src/integrations/cloud/index.ts)の順番で接続先が並びます。ビルド時に読み込むプラグインをこの表で選びます。サービスごとの権限や認証方法を変えるときは、まず該当するアダプターを確認します。
 
 | 目的 | 最初に読むファイル |
 | --- | --- |
@@ -19,7 +19,18 @@
 | 利用者が選んだ原本をDriveに保存・取得する | [cloud-original-upload.ts](../src/lib/cloud-original-upload.ts)、[cloud-original.ts](../src/lib/cloud-original.ts) |
 | Dropboxの保存処理を補正する | [dropbox-compat.ts](../src/lib/dropbox-compat.ts) |
 
-[同期本体](../src/lib/sync.ts)は、どのタブが同期するかを決め、カードを照合して、送信した内容を保存先から読み直します。記事本文の転送は[article-sync.ts](../src/lib/article-sync.ts)が受け持ちます。接続先を修正するときも、これらの照合処理は共通で使います。
+## メインの同期を追う
+
+画面から同期を始める入口は [sync.ts](../src/lib/sync.ts) の `startSync` です。Web Locksで選ばれたタブの `SyncOwner` が、初回接続、定期同期、手動同期をまとめて扱います。同期中にもう一度同期を求められた場合は、進行中の処理の結果を返します。
+
+1. **接続先を確かめる**　[sync-account.ts](../src/lib/sync-account.ts) の `SyncAccount` が端末から認証情報を読み、アダプターに更新を依頼します。保存先とアカウントが一致することを確認してから認証情報を保存します。
+2. **転送を準備する**　[sync-transport.ts](../src/lib/sync-transport.ts) の `SyncTransport` が `remotestoragejs` の接続とキャッシュを管理します。ライブラリへの送信予約と転送完了を区別し、通信エラーや時間切れを呼び出し元に伝えます。
+3. **カードを照合する**　[sync-cards.ts](../src/lib/sync-cards.ts) の `SyncCards.reconcilePosts` が端末と保存先の差分を調べ、メモの競合を保留します。起動時や接続時の全件照合では、[card-versions.ts](../src/lib/card-versions.ts) が保存先で確認できた版を再利用します。送信したカードは保存先から直接読み直してから同期待ちを解除します。
+4. **本文と完了日時を確定する**　`SyncOwner.runSync` がカードの照合結果を [article-sync.ts](../src/lib/article-sync.ts) に渡します。転送中に変更があれば再照合し、カードと本文が揃い、未解決の競合がないときに最終同期日時を進めます。
+
+件数の表示を調べるときは [sync-progress.ts](../src/lib/sync-progress.ts) の `SyncReporter` を確認します。工程が変わるとすぐ通知し、同じ工程の件数は250ミリ秒ごとにまとめます。[sync-watch.ts](../src/lib/sync-watch.ts) は進捗が止まったときの案内を制御します。待機中のタブには [sync-tabs.ts](../src/lib/sync-tabs.ts) が状態だけを伝えます。アカウント、カード、競合中のメモ、エラー本文はタブ間で送りません。
+
+追加プロファイルでは [profile-accounts.ts](../src/lib/profile-accounts.ts) が同じ登録表を参照します。同期と読み書きは [profile-sync.ts](../src/lib/profile-sync.ts) と [profile-cloud-store.ts](../src/lib/profile-cloud-store.ts) が担当し、ロックを設定した場合はデータを暗号化します。保存先を追加するときは、追加プロファイルへの対応も個別に検討してください。
 
 ## Google Driveの原本を扱うとき
 
@@ -45,7 +56,7 @@
 管理画面では、変更が届いたタイミングによって確認する場所が変わります。
 
 1. **端末に保存する前**　一覧、ブックマーク、ファイル情報の編集画面では、編集を始めたときのメモと、端末にある最新のメモを保存時に照合します。内容が変わっていれば下書きと最新のメモを表示し、選び直すまで保存を止めます。再度保存するときにも照合します。
-2. **端末に保存した後**　[保存処理](../src/lib/repository.ts)は、最初の編集前のメモと更新日時を端末の同期待ち領域に記録します。[同期処理](../src/lib/sync.ts)は、編集前のメモ、手元のメモ、クラウドのメモを比較します。例えば手元でタイトルだけ、別端末でメモだけを変えたときは両方を残します。両方の端末でメモを異なる内容に変えたときは、そのカードと記事本文の同期を保留します。ほかのカードの同期は続け、すべてが揃うまで最終同期日時を進めません。
+2. **端末に保存した後**　[同期待ちの記録](../src/lib/sync-queue.ts)では、最初の編集前のメモと更新日時を端末の同期待ち領域に記録します。[カードの照合](../src/lib/sync-cards.ts)では、編集前のメモ、手元のメモ、クラウドのメモを[比較](../src/lib/sync-merge.ts)します。例えば手元でタイトルだけ、別端末でメモだけを変えたときは両方を残します。両方の端末でメモを異なる内容に変えたときは、そのカードと記事本文の同期を保留します。ほかのカードの同期は続け、すべてが揃うまで最終同期日時を進めません。
 3. **比較して選んだ後**　「保存先と同期」で「メモを比較」を開き、残すメモを選んで「選択を確定」を押すと、まず端末に保存します。次の同期でクラウドを読み直し、さらに別の編集があれば再び照合します。送信した版を確認できたら、次回の比較元をその版に更新します。
 
 端末の IndexedDB の `pending` には、比較元のメモと、送信したもののまだ保存先で確認できていないメモを区別して記録します。キャッシュが送信内容と一致しても、直接読み直すまでは比較元を進めません。同期完了やカードの完全削除で比較用の記録を取り除きます。カードの送信内容、JSONL バックアップ、MCP の共有用データには加えません。
@@ -62,7 +73,7 @@
 
 ## 再認証で保存先を照合する
 
-保存先が有効期限より早く認証を拒否した場合（HTTP 401）も、いったん転送を止めます。次回の同期で認証情報を更新します。
+保存先が有効期限より早く認証を拒否した場合（HTTP 401）も、いったん転送を止めます。`attach` に渡された `invalidate` をアダプターが呼ぶと、次の `refresh` に `invalid: true` が渡ります。利用者の操作が必要な場合は、再接続するまで自動同期を待ちます。
 
 - **Google Drive**　Chrome の本人確認で 401 を受け取ったら、そのとき使用したトークンだけをキャッシュから外します。明示的な再取得では、以前と同じ値が返っても本人確認を行います。原本の送受信中に 401 が届いた場合は、現在の接続で起きたときだけ後続の転送を止めます。個別のファイルへのアクセス拒否（403）では接続を維持します。
 - **Dropbox**　更新用トークンは TrueFav が管理します。同期ライブラリに自動で再送させず、次回の同期でアカウントを照合してから転送を再開します。
@@ -88,7 +99,7 @@ Google Drive の原本をアップロードしている途中に認証が切れ�
 Chrome拡張の登録手順はビルド後の `dist/setup.html`（本体ZIPでは `truefav/setup.html`）にあります。英語版は同じ場所の `setup-en.html` です。利用者向けの画面には登録手順や認証の戻り先を表示しません。
 
 - Google DriveにはChrome拡張用のクライアントIDを作成し、権限は `drive.file` だけにします。テスト中は対象アカウントも登録します。
-- DropboxはApp Folderで登録します。標準のChrome拡張の戻り先は `https://chjbmbmflcfhjdnaanlibjfdmbakmbbj.chromiumapp.org/dropbox` です。拡張IDが異なる場合は対象の拡張で `identity.getRedirectURL('dropbox')` の値を確認します。
+- DropboxはApp Folderで登録します。戻り先は対象の拡張で `chrome.identity.getRedirectURL('dropbox')` を使って確認します。開発版は `https://chjbmbmflcfhjdnaanlibjfdmbakmbbj.chromiumapp.org/dropbox`、公式ストア版は `https://fccbmenenimjnpoimmbdpjmdbelmikeo.chromiumapp.org/dropbox` です。
 - `npm run setup:config` で用意した `truefav.config.json` の `googleClientId` と `dropboxAppKey` に公開IDだけを設定してビルドします。パスワードやクライアントシークレット、アクセストークンは記入しません。
 - Web版は[配信者向けの認証設定](phase-2.md#配信者向けの認証設定)を参照してください。公式Web版は拡張版と同じDropboxアプリを使い、戻り先は `https://truefav.github.io/index.html` です。
 
@@ -106,6 +117,13 @@ Chrome拡張の登録手順はビルド後の `dist/setup.html`（本体ZIPで�
 4. `refresh` では保存先のIDとクライアントIDを照合し、認証情報を更新します。変更がなければ同じオブジェクトを返します。初回の接続は `attach`、接続中のトークン差し替えは `renew`、ライブラリが更新したトークンの回収は `afterSync` が担当します。後者の二つは必要なサービスで実装します。
 5. 下の試験を実行します。登録を変えたソースはビルドし直して配布します。
 
+### 利用者の再接続が必要なサービス
+
+[CloudAdapter](../src/integrations/cloud/adapter.ts) には、Web版と拡張版で異なる再認証の判断を返す任意のメソッドがあります。実装例は [Google Drive](../src/integrations/cloud/googledrive.ts) です。Dropboxのように更新用トークンで認証を更新できる場合は、どちらも省略できます。
+
+- `webSession(account, invalid)` はWeb版での有効期限、再認証の要否、期限前の拒否やアカウント不一致の案内を返します。画面表示のたびにも呼ばれるため、通信や認証画面への移動は行いません。Google Driveでは、期限が切れた後は利用者が再接続を選ぶまで待ちます。再認証に失敗した後は、アカウントを選び直せます。
+- `retrySilentLogin(error)` は、拡張版の起動時に画面を開かずに認証をやり直せるエラーだけに `true` を返します。担当タブが30秒後に再試行します。Google Driveでは、本人確認が一時的にできない場合と認証が拒否された場合に使います。
+
 ## 配布版から接続先を外す
 
 登録表から対象の項目とその読み込みを外します。過去の設定を判別するため、保存先のIDと表示名は残します。未登録の保存先が記録されていた場合、接続と再同期を止めます。利用者は端末のカードを残したまま「接続を解除」を選べます。別の保存先へ自動で切り替えると、利用者が選んでいないサービスに記事やメモを送ってしまいます。
@@ -116,8 +134,8 @@ Chrome拡張の登録手順はビルド後の `dist/setup.html`（本体ZIPで�
 
 - 現在は3サービスとも `remotestoragejs` を通して読み書きします。このライブラリが扱えない保存先には、一覧取得、読み書き、版の照合、競合時の応答を実装する必要があります。
 - `cloud-auth.ts` の `CloudProvider` と認証情報、`web-auth.ts` の戻り先の扱いを更新します。必要に応じて、設定例、ブラウザの権限、Web版の通信先の制限も見直します。
-- `src/ui/library-state.ts` の表示名、`src/ui/storage-panel.ts` の入力項目と説明、翻訳を用意します。配布者の登録手順は開発資料にまとめます。接続先を増やしたら、キーボード操作と狭い画面での表示も確認します。
-- `sync.ts` の `requireSameStorage` と `syncArticleBodies` では、アカウントを区別する情報を使います。別の保存先の同期済み記録を流用しないようにします。すでに配布した版と識別方法が変わる場合は、旧版の設定とデータで移行を試します。
+- `src/ui/library-state.ts` の表示名、[storage-provider.ts](../src/ui/storage-provider.ts) の入力項目と説明、翻訳を用意します。配布者の登録手順は開発資料にまとめます。接続先を増やしたら、キーボード操作と狭い画面での表示も確認します。
+- [sync-account.ts](../src/lib/sync-account.ts) の `requireSameStorage` が再接続先を検査します。同じファイルの `articleAccount` は、[sync.ts](../src/lib/sync.ts) の `syncArticleBodies` で記事本文の同期済み記録を区別するために使います。別の保存先の記録を流用しないようにします。識別方法が変わる場合は、旧版の設定とデータで移行を試します。
 
 ## 試験
 
@@ -125,11 +143,14 @@ Chrome拡張の登録手順はビルド後の `dist/setup.html`（本体ZIPで�
 
 ```sh
 npm run check
+node --import tsx --test --experimental-test-isolation=none tests/sync-account.test.ts tests/sync-progress.test.ts tests/sync-watch.test.ts
 node --import tsx --test --experimental-test-isolation=none tests/cloud-adapters.test.ts tests/cloud-auth.test.ts tests/cloud-backends.test.ts tests/storage-panel.test.ts tests/sync.test.ts tests/web.test.ts tests/drive-pagination.test.ts tests/drive-folders.test.ts tests/drive-upload.test.ts tests/article-sync.test.ts
 ```
 
 [保存先の試験](../tests/cloud-backends.test.ts)では、Google DriveとDropboxの応答だけを模擬します。拡張版で投稿と記事を保存し、空のデータベースからWeb版で接続して、記事本文、画像、表紙、メモ、タグを照合します。復元後の本文検索と、変更がない場合の再同期で書き込みが増えないことも確認します。
 
 [設定画面の試験](../tests/storage-panel.test.ts)では、未設定の保存先が「利用できません」と表示され、開発者向けのリンクや戻り先が出ないことを確かめます。ビルド時には[ブラウザー別の設定](../scripts/browser-targets.mjs)と[同梱ファイルの検査](../scripts/check-browsers.mjs)も確認します。
+
+`npm run build:example` は[試験用コピー](../scripts/build-module-example.mjs)の登録表からDropboxを外します。出力された `node scripts/browser-modules-check.mjs …` のコマンドをそのまま実行すると、「保存先と同期」にGoogle Driveが残り、Dropboxが表示されないことを確認できます。同期中の表示は `npm run check:sync-status`、タブの引き継ぎは `npm run check:sync-tabs` で確認します。
 
 特定の接続先を外す版では、既定の3件を想定した試験も対象に合わせます。未登録の保存先で通信しないこと、認証中に保存先が外れても認証コードを交換しないこと、切断後もカードが残ることを確認します。配布前に `npm run verify` と[ブラウザ試験](development.md)を実行します。実際の認証画面での動作確認は別途必要です。

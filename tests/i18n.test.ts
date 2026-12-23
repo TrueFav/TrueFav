@@ -3,7 +3,17 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import ts from 'typescript';
 import { browserLanguage, languages } from '../src/lib/i18n';
-import { translations } from '../src/lib/translations';
+import { translations, translationTables } from '../src/lib/translations';
+
+test('each UI message belongs to just one feature or plugin', () => {
+  const owners = new Map<string, string>();
+  for (const [name, messages] of Object.entries(translationTables)) {
+    for (const key of Object.keys(messages)) {
+      assert.ok(!owners.has(key), key + ' appears in ' + owners.get(key) + ' and ' + name);
+      owners.set(key, name);
+    }
+  }
+});
 
 test('browser locales and extension messages cover all supported languages', () => {
   for (const [input, expected] of Object.entries({

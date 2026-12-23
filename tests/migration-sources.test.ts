@@ -2,7 +2,13 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import 'fake-indexeddb/auto';
 import { indexedDB as memory } from 'fake-indexeddb';
-import { isMigrationId, migrationCatalog, migrationSource } from '../src/integrations/migrations';
+import {
+  detectMigrationFile,
+  isMigrationId,
+  migrationCatalog,
+  migrationSource,
+  resolveMigrationSource,
+} from '../src/integrations/migrations';
 import { example } from '../src/integrations/migrations/example';
 import { currentLanguage, languages, setLanguage } from '../src/lib/i18n';
 import { migrateSource } from '../src/lib/migration';
@@ -46,8 +52,58 @@ test('移行元カタログは一意で登録済みのIDだけを含み、全言
     for (const locale of Object.keys(languages)) {
       setLanguage(locale);
       assert.ok(source.label() && source.hint());
+      assert.ok(source.notices?.().every(Boolean) ?? true);
+      if (source.noteFiles) assert.ok(source.multiple && source.noteFiles.folderLabel());
     }
   }
+});
+
+test('共用の選択欄では登録した移行形式だけを判定し、復元用データを横取りしない', async () => {
+  for (const [name, text, expected] of [
+    ['notes.ENEX', '<en-export/>', 'enex'],
+    ['links.HTM', '<!DOCTYPE NETSCAPE-Bookmark-file-1>', 'bookmarks'],
+    ['cards.html', '<!doctype html><title>TrueFav</title>', undefined],
+    ['articles.csv', 'title,url,time_added,tags,status\n', 'pocket'],
+    ['collection.csv', 'url,title,tags,folder,created\n', 'raindrop'],
+    ['posts.csv', 'tweet_id,page_url,page_title\n', undefined],
+    ['unrelated.csv', 'title,url,password\n', undefined],
+    ['export.json', '{"textContent":"Keep"}', undefined],
+    ['manual.md', '# My note', undefined],
+    ['plugin.example', '{}', undefined],
+  ] as const) {
+    assert.equal(await detectMigrationFile(new Blob([text]), name), expected, name);
+  }
+});
+
+test('HTMLの形式を明示しても、はてなの非公開項目を除外する専用の読み方を選ぶ', async () => {
+  const file = (title: string) =>
+    new File(['<!DOCTYPE NETSCAPE-Bookmark-file-1>\n<title>' + title + '</title>'], 'export.html');
+  for (const title of ['はてなブックマーク', 'Hatena::Bookmark', 'Hatena Bookmark']) {
+    assert.equal(await resolveMigrationSource('bookmarks', [file(title)]), 'hatena');
+  }
+  assert.equal(await resolveMigrationSource('bookmarks', [file('Bookmarks')]), 'bookmarks');
+  await assert.rejects(resolveMigrationSource('bookmarks', [file('A'), file('B')]), SyntaxError);
+});
+
+test('ENEXは元URLを1行だけ補い、旧版と同じGUIDまたは作成日時・タイトル・本文でメモを識別する', async () => {
+  const url = 'https://example.org/books';
+  const source = `<note-attributes><source-url>${url}</source-url></note-attributes>`;
+  const xml = `<en-export>
+    <note guid="book-1"><content><![CDATA[<en-note>予定<br/>${url}</en-note>]]></content>${source}</note>
+    <note><created>20250401T080000Z</created><title>図書館</title>
+      <content><![CDATA[<en-note>返却</en-note>]]></content>${source}</note>
+    <note>${source}</note>
+  </en-export>`;
+  const result = await migrationSource('enex').read([new File([xml], 'books.enex')]);
+  assert.ok(result && 'notes' in result);
+  assert.deepEqual(
+    result.notes.map(({ body, identity }) => [body, identity]),
+    [
+      ['予定\n' + url, ['guid', 'book-1']],
+      ['返却\n\n' + url, ['content', '2025-04-01T08:00:00.000Z', '図書館', '返却\n\n' + url]],
+      [url, ['content', undefined, '', url]],
+    ],
+  );
 });
 
 test('Google Keepの複数JSONは確認後、選んだラベルだけ取り込み、同一内容の再試行・削除済みは追加しない', async () => {

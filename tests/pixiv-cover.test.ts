@@ -6,7 +6,8 @@ import { indexedDB as memory } from 'fake-indexeddb';
 import { normalizePixivWork, pixivPreviewUrls, pixivWorkFromPage } from '../src/lib/pixiv';
 import { normalizePost } from '../src/lib/validation';
 import { backupBlob, restoreBackup } from '../src/lib/backup';
-import { fillSavedPixiv, listPosts, markSynced, mergeRemote, saveBookmark } from '../src/lib/repository';
+import { fillSavedPixiv } from '../src/integrations/pixiv/revisit';
+import { listPosts, markSynced, mergeRemote, saveBookmark } from '../src/lib/repository';
 import { sharedCard } from '../src/lib/mcp-scope';
 
 const path = 'img-master/img/2025/04/01/23/11/30/456_p0_master1200.jpg';

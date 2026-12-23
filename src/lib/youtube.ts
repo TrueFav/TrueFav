@@ -1,6 +1,12 @@
 import { socialLink, socialOrigins } from './social';
 import type { BookmarkDraft } from './types';
 
+// 過去に別の形式で保存した同じ動画を、投稿者の登録時と再訪時に探す。
+export function youtubeUrls(id: string) {
+  const origin = socialOrigins.youtube;
+  return [origin + '/watch?v=' + id, origin + '/shorts/' + id, origin + '/live/' + id];
+}
+
 // 入力されたリンクだけを使い、転送先やチャンネルの情報は問い合わせない。
 // URL の解釈で ../ やバックスラッシュが消える前に、ホストとパスを限定する。
 export function youtubeChannelUrl(input: unknown): string | undefined {

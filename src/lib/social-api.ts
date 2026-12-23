@@ -17,7 +17,9 @@ const readers = {
   misskey: readMisskey,
 } satisfies Partial<Record<SocialNetwork, Reader>>;
 
-export function hasPublicReader(network: SocialNetwork): network is keyof typeof readers {
+export type PublicNetwork = keyof typeof readers;
+
+export function hasPublicReader(network: SocialNetwork): network is PublicNetwork {
   return hasCaptureAdapter(network) && Object.hasOwn(readers, network);
 }
 

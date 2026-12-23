@@ -39,7 +39,18 @@ export type ChooseColumns = (names: string[]) => Promise<NotionColumns | undefin
 export interface MigrationSource {
   accept: string;
   multiple?: boolean;
+  // 復元と共用のファイル欄では明示した形式だけを自動判定する。
+  detect?: { extensions: string[]; matches?(header: string): boolean };
+  // 同じ形式で専用の読み方が必要な場合。未登録の移行元には戻さない。
+  refine?(file: File): Promise<string | undefined>;
   groupBy: 'folders' | 'collections' | 'files' | 'notes' | 'links' | 'articles';
+  // ファイルの相対パス・別名・選択した画像をメモに引き継ぐ場合だけ指定する。
+  noteFiles?: { folderLabel(): string };
+  // 本文から推定したタグは、共有条件に含めてよいか別途確認する。
+  confirmTags?: boolean;
+  displayName?(): string;
+  previewTitle?(): string;
+  notices?(): string[];
   label(): string;
   hint(): string;
   read(files: readonly File[], choose?: ChooseColumns): Promise<ParsedMigration | undefined>;

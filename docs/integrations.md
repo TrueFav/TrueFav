@@ -9,7 +9,12 @@ MCP、自動バックアップ、記事、カード表示、入出力形式を�
 | 変更したいこと | 登録する場所 | 実装の例 |
 | --- | --- | --- |
 | SNSで押したボタンと投稿を判別する | [capture.ts](../src/integrations/capture.ts) | [TikTok](../src/integrations/tiktok/capture.ts)、[新しいサイト用のひな形](../src/integrations/example/capture.ts) |
+| SNSのボタンを押したときに作品情報を取得する | [capture-details.ts](../src/integrations/capture-details.ts) | 動画と静画で投稿者・作品タグを共用し、動画だけサムネイルも取得する例と[初回保存の試験](../tests/social-capture.test.ts) |
+| SNSから保存する項目やサーバー別の注意事項を案内する | [capture-descriptions.ts](../src/integrations/capture-descriptions.ts) | [初回選択と設定画面の共通処理](../src/ui/social-options.ts)、[サービスを外したときの試験](../tests/social-options.test.ts) |
 | 公開投稿から本文・投稿者・日時を取得する | [social-api.ts](../src/lib/social-api.ts) | [Bluesky](../src/integrations/bluesky/public-post.ts)、[Misskey](../src/integrations/misskey/public-post.ts)、[Mastodon](../src/integrations/mastodon/public-post.ts) |
+| 保存済みの投稿を開き直したときに不足を補う | [revisit/index.ts](../src/integrations/revisit/index.ts) | [動画の画像](../src/integrations/revisit/video.ts)、[ニコニコの投稿者と日付](../src/integrations/niconico/revisit.ts)、[pixivの作者と表紙](../src/integrations/pixiv/revisit.ts) |
+| サイト別にカードや編集画面の案内を変える | [presentation/index.ts](../src/integrations/presentation/index.ts) | [Instagramの再生ボタン](../src/integrations/instagram/presentation.ts)、[動画のサムネイル](../src/integrations/presentation/video.ts)、[pixivの表紙](../src/integrations/pixiv/presentation.ts) |
+| 移行元の形式を増やす | [migrations/index.ts](../src/integrations/migrations/index.ts) | [移行元別の実装と最小の例](migrations.md) |
 | 一覧に操作やカードの印を増やす | [features/index.ts](../src/integrations/features/index.ts) | [リンク確認と保存元の集計](features.md) |
 | クラウドの接続処理を修正する | [cloud/index.ts](../src/integrations/cloud/index.ts) | [3種類の保存先と接続手順](cloud-adapters.md) |
 
@@ -33,7 +38,7 @@ MCP、自動バックアップ、記事、カード表示、入出力形式を�
 1. [ひな形](../src/integrations/example/capture.ts) と [ひな形の試験](../tests/capture-adapters.test.ts) を読み、対象のドメイン、投稿URL、操作ボタン、選択状態を確認します。既存のサイト名と重ならない英小文字のIDを決めます。第三者のアカウントや本番の「いいね」を使わず、架空のページで試します。
 2. [保存形式のひな形](../src/lib/example-site.ts) を複製し、サイト名、操作名、対象ドメインと投稿URLの規則を決めます。[social.ts](../src/lib/social.ts) では `import { exampleFormat } from './example-site';` と `formats` の `example: exampleFormat,` を追加します。対応サイトの型、保存元、表示名、復元時の操作判定に反映されます。MCPもここを読むため、この定義にはDOMやブラウザ拡張APIへの依存を持ち込みません。
 3. [操作検出のひな形](../src/integrations/example/capture.ts) を新しいサービス用のフォルダーに複製します。保存形式で定めた `canonical()` で、投稿のURLを手動保存と同じ形にそろえます。ボタンに `data-favorite` があれば「いいね」、`data-save` なら「保存」と判断する例です。コメント欄の操作や、選択状態の分からないボタンは対象から外します。
-4. [capture.ts](../src/integrations/capture.ts) で `import { example } from './example/capture';` と `captureAdapters` の `example,` を追加します。[設定画面](../src/ui/social-panel.ts) の `socialDescriptions` に取得項目の説明を追加します。画面の言葉は[翻訳表](../src/lib/translations.ts)にも用意します。
+4. [capture.ts](../src/integrations/capture.ts) で `import { example } from './example/capture';` と `captureAdapters` の `example,` を追加します。[連携ごとの案内](../src/integrations/capture-descriptions.ts)の `socialDescriptions` に同じIDで取得項目の説明を登録します。画面を開いたときの言語が使われるよう、`() => uiText(…)` の形にして[連携ごとの翻訳表](../src/integrations/translations.ts)に辞書を登録します。設定画面のコードを変える必要はありません。
 5. [保存操作の試験](../tests/capture-settings.test.ts) と [サンプル投稿日時の試験](../tests/publication.test.ts) で対象サービスを確認します。標準版に追加する場合はデモ、利用案内、プライバシー方針、対象ブラウザの設定も見直します。手動保存専用のサービスは [domain-tags.ts](../src/lib/domain-tags.ts) の制限を維持します。
 
 ### 操作を取り違えないために
@@ -60,6 +65,32 @@ MCP、自動バックアップ、記事、カード表示、入出力形式を�
 - `npm test` には[連続操作・再描画](../tests/control-resilience.test.ts)、[X](../tests/x-resilience.test.ts)、[YouTube・TikTok](../tests/video-resilience.test.ts)、[Bluesky・Mastodon・Misskey](../tests/fediverse-resilience.test.ts)、[pixiv・ニコニコ動画・静画](../tests/art-resilience.test.ts)の試験が含まれます。
 - `npm run build` の後、`npm run check:x-capture` と `node scripts/browser-social-check.mjs` で、拡張を読み込んだ一時ブラウザでも確認します。`npm run check:capture-warning` では、架空のXで日時のリンクを外し、警告の表示、設定での再確認、正常な操作後の回復を確認します。
 
+## 初回保存で取得する情報を変える
+
+たとえばニコニコ動画のマイリスト追加を追うときは、[ボタンの判定](../src/integrations/niconico/capture.ts)、[初回保存の登録表](../src/integrations/capture-details.ts)の `nicoVideo`、[保存処理](../src/lib/social-capture.ts)の `captureSocialPost` の順に読みます。静画と共通の処理は `nicoWork` です。Xは操作時に投稿そのものを渡すため、`captureXPost` で受け取ります。
+
+1. **URLと日時だけを使う**　新しいサイトで追加の取得が不要なら、初回保存の登録を省けます。クリックした投稿の日時が分からないときだけ、同じ投稿の詳細ページから日付を読みます。
+2. **作品の情報を加える**　登録表の `readers` に取得関数を加えます。`readInfo()` は操作元の投稿、`readThumbnail()` は現在の動画とURLを照合します。作品一覧から読む場合は、`readWork()` に渡した関数でも必ず作品IDを照合してください。取得結果には必要な項目だけを含めます。保存や確認画面の表示は本体が担当します。
+3. **公開APIを使う**　[公開投稿の登録表](../src/lib/social-api.ts)に登録したサービスでは、公開日時をAPI、操作した投稿、詳細ページの順で探します。APIが使えなくてもリンクは保存できます。初回保存の取得関数と公開APIに同じサイトを二重登録すると型検査で分かります。
+4. **試験する**　[初回保存の試験](../tests/social-capture.test.ts)で、別の投稿に移った場合、取得中に連携をオフにした場合、確認中にカードが書き込まれないことも確かめます。再訪補完と共通の読み取りは [tab-metadata.ts](../src/lib/tab-metadata.ts) にあります。
+
+## 保存済みの投稿を開き直したときの処理を変える
+
+たとえばニコニコ動画では、先にサムネイルを補い、次に投稿者と日付をまとめて読みます。静画は後者だけを使います。[登録表](../src/integrations/revisit/index.ts)の配列が実行順です。共通の日付取得を重ねる必要はありません。投稿URLを使う連携先では未指定なら日付だけを補い、`[]` と書くと再訪時の補完を停止します。Xは別の投稿形式を使うため対象外です。
+
+1. **対象を決める**　[再訪処理の型](../src/integrations/revisit/contract.ts)の `RevisitStep` を実装します。`url` は開いたページ、`canonical` は保存用の投稿URLです。両方の形式で保存されていることがあります。操作の監視を外したサイトや、許可されていないサイトでは[本体](../src/lib/social-revisit.ts)が処理を始めません。
+2. **必要なときだけ読む**　[fillSavedDetails()](../src/lib/repository.ts) に対象の `urls`、不足の判定 `needs`、取得処理 `read`、差分を返す `apply`、中止用の `signal` を渡します。該当カードがあれば `read` が一度呼ばれます。ページの情報は `readTab`、公開投稿は `readPublicPost` から取得すると、読み取りの前後で許可を再確認できます。
+3. **変える項目だけを返す**　[RevisitCard](../src/lib/revisit-card.ts) は判定用のコピーです。メモ・マイタグ・添付画像は含みません。たとえば日付だけなら `{ postedAt }`、変更がなければ `undefined` を返します。日付を手動で消した場合は `postedAtCleared` が立つため、値が空でも補いません。取得中に変更されたカードやゴミ箱に移されたカードは本体が除外します。
+4. **架空の投稿で試す**　[再訪の試験](../tests/social-revisit.test.ts)に、補完できる場合と見送る場合を加えます。`node --import tsx --test tests/social-revisit.test.ts` で単独実行できます。ビルド後の動画ページは `npm run check:video-thumbnail` で確認できます。
+
+## サイトごとにカードと編集画面を変える
+
+[表示の登録表](../src/integrations/presentation/index.ts)の `sites` に、保存形式と同じIDで [SitePresentation](../src/integrations/presentation/contract.ts) を登録します。投稿者欄の入力例なら `authorHint`、編集時の説明なら `editorHelp` だけで使えます。カードに追加するボタンや表紙は `card` で返します。自動保存や再訪処理とは個別に選べます。
+
+たとえばInstagramの埋め込みを省くには、表示の登録表から `instagram` とその `import` を外してビルドします。保存済みのタイトル、本文、元ページへのリンクは[共通のカード](../src/ui/cards.ts)で引き続き表示します。表紙を追加するときは利用者が選んだ画像や解除の記録を優先します。phixivへの接続には従来どおり[表紙の追加設定](../src/integrations/artwork.ts)が必要です。
+
+編集画面では、[項目の判定](../src/ui/bookmark-options.ts)が保存形式を見て、[入力欄](../src/ui/bookmark-fields.ts)と[記事本文の設定](../src/ui/bookmark-article.ts)を組み立てます。登録を外した投稿を一般記事として再取得しないためです。変更した項目の保存と競合時の処理は[編集画面の本体](../src/ui/bookmark-editor.ts)に残します。[表示と編集の試験](../tests/bookmark-presentation.test.ts)では、部品を外した場合や、保存済みの画像が別の動画を指す場合も確認できます。
+
 ## 標準版を変更せずに交換を試す
 
 [開発手順](development.md)で依存関係を用意してから、次のコマンドを実行します。
@@ -68,7 +99,7 @@ MCP、自動バックアップ、記事、カード表示、入出力形式を�
 npm run build:example
 ```
 
-[試験版の作成スクリプト](../scripts/build-module-example.mjs) が一時フォルダーにソースと空の設定を用意します。X・TikTok・Dropboxの登録を外し、架空のSNS「Example」を追加して、リンク確認を保存元の集計に交換します。記事本文の取得と検索、MCPの更新、自動バックアップ、コンパクト表示、CSVも外します。型とブラウザ設定を検査し、`test-results/modules-…` に試験用のChrome拡張を出力します。標準版の `dist` や普段使っている拡張は変更しません。
+[試験版の作成スクリプト](../scripts/build-module-example.mjs) が一時フォルダーにソースと空の設定を用意します。XとTikTokの自動保存、Instagramの埋め込み表示、Dropboxの登録を外し、架空のSNS「Example」を追加して、リンク確認を保存元の集計に交換します。記事本文の取得と検索、MCPの更新、自動バックアップ、コンパクト表示、TrueFavのCSV入出力も外します。PocketなどのCSV移行は別のプラグインなので、引き続き使えます。型とブラウザ設定を検査し、`test-results/modules-…` に試験用のChrome拡張を出力します。標準版の `dist` や普段使っている拡張は変更しません。
 
 最後に表示される `node scripts/browser-modules-check.mjs` から始まるコマンドをChromeがある環境で実行します。[ブラウザ試験](../scripts/browser-modules-check.mjs) は一時プロファイルで外部通信を遮断し、X、TikTok、未登録SNSの架空の旧データを読み込みます。設定、手動追加、検索、集計、再出力を確認し、架空のサイトで連携を有効にしてから押したボタンだけが保存されることも試します。WindowsでChromeの場所を指定する方法は[ブラウザ試験の手順](development.md)を参照してください。
 

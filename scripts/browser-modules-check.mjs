@@ -49,6 +49,16 @@ const retired = {
   social: { network: 'retired', actions: ['like'], author: { name: '山の記者', handle: 'ridge' } },
 };
 
+const photoUrl = 'https://www.instagram.com/p/Abc123XYZ/';
+const photo = {
+  ...dates,
+  kind: 'bookmark',
+  id: 'web-' + sha256(photoUrl),
+  url: photoUrl,
+  title: '夜の灯台',
+  text: '',
+};
+
 const guideUrl = 'https://guide.example.org/page';
 const guide = {
   ...dates,
@@ -68,7 +78,7 @@ const article = {
 
 function backup() {
   const lines = [JSON.stringify({ app: 'TrueFav', format: 'library', version: 1, exportedAt: savedAt })];
-  const posts = [x, tiktok, retired, guide].sort((a, b) => a.id.localeCompare(b.id));
+  const posts = [x, tiktok, retired, guide, photo].sort((a, b) => a.id.localeCompare(b.id));
   for (const post of posts)
     lines.push(JSON.stringify({ post, article: post === guide ? article : undefined }));
 
@@ -141,21 +151,55 @@ try {
   await modal.locator('#settings-tab-data').click();
   assert.equal(await modal.locator('#automatic-backups').count(), 0);
   assert.equal(await modal.getByText('記事の全文検索').count(), 0);
-  assert.equal(await modal.getByText(/CSV/).count(), 0);
-  const accepts = (await modal.locator('.upload-area input').getAttribute('accept')).split(',');
-  assert.ok(accepts.includes('.jsonl') && accepts.includes('.json') && !accepts.includes('.csv'));
+  // TrueFavのCSV交換を外しても、Pocketなどの移行元は独立してCSVを受け付ける。
+  assert.deepEqual(await modal.locator('.export-actions button').allTextContents(), ['JSONで書き出す']);
+  const input = modal.locator('.upload-area input');
+  const accepts = (await input.getAttribute('accept')).split(',');
+  assert.ok(accepts.includes('.jsonl') && accepts.includes('.json') && accepts.includes('.csv'));
+  assert.equal(await modal.locator('#migration-source option[value=keep]').count(), 0);
+  assert.ok(accepts.includes('.example'));
+  await input.setInputFiles({
+    name: 'new.example',
+    mimeType: 'application/octet-stream',
+    buffer: Buffer.from(JSON.stringify({ format: 'example-note-v1', title: '旅先', text: '港で集合' })),
+  });
+  const example = page.locator('dialog.migration-preview[open]');
+  await example.getByText('旅先', { exact: true }).waitFor();
+  await example.getByRole('button', { name: 'キャンセル', exact: true }).click();
+  await modal.locator('#transfer-import-status[data-state=done]').waitFor();
+  const csv = (text) =>
+    input.setInputFiles({ name: 'cards.csv', mimeType: 'text/csv', buffer: Buffer.from(text) });
+  await csv('tweet_id,page_url,page_title\n,https://guide.example.org/csv,試験');
+  await modal
+    .locator('#transfer-import-status[data-state=error]')
+    .filter({ hasText: 'このファイル形式には対応していません' })
+    .waitFor();
+  await csv('title,url,time_added,tags,status\n駅弁,https://guide.example.org/train,1704153600,旅,unread');
+  const preview = page.getByRole('dialog', { name: 'Pocketから記事を取り込む' });
+  await preview.getByRole('button', { name: 'キャンセル', exact: true }).click();
+  await modal
+    .locator('#transfer-import-status[data-state=done]')
+    .filter({ hasText: '追加されませんでした' })
+    .waitFor();
+  assert.equal(await cards.count(), 1);
+
   page.once('dialog', (dialog) => dialog.accept());
-  await modal.locator('.upload-area input').setInputFiles({
+  await input.setInputFiles({
     name: 'old-library.jsonl',
     mimeType: 'application/x-ndjson',
     buffer: backup(),
   });
-  await modal.locator('.import-result').filter({ hasText: '追加 3件、本文復元 1件、スキップ 0件' }).waitFor();
-  await cards.nth(3).waitFor();
+  await modal.locator('.import-result').filter({ hasText: '追加 4件、本文復元 1件、スキップ 0件' }).waitFor();
+  await cards.nth(4).waitFor();
   await close();
   await page.reload();
-  await cards.nth(3).waitFor();
-  assert.equal(await cards.count(), 4);
+  await cards.nth(4).waitFor();
+  assert.equal(await cards.count(), 5);
+
+  const fallback = cards.filter({ hasText: photo.title });
+  await fallback.locator('a.original-link[href="' + photo.url + '"]').waitFor();
+  assert.equal(await fallback.locator('.instagram-open, iframe').count(), 0);
+  console.log('PASS: replaced migration reader, restored card without its presentation plugin.');
 
   // 自動取得できないサービスでも、保存してあった表示名・操作・メモで検索できる。
   const search = page.getByRole('searchbox');
@@ -172,7 +216,7 @@ try {
     assert.equal(await cards.count(), 1, query);
   }
   await search.fill('');
-  await cards.nth(3).waitFor();
+  await cards.nth(4).waitFor();
 
   // 同じひな形がサイドバーでは全件、選択欄では選択中のカードだけを集計する。
   assert.equal(await page.locator('.link-nav').count(), 0);
@@ -180,6 +224,7 @@ try {
   const summary = modal.locator('.dialog-body p');
   assert.deepEqual((await summary.allTextContents()).sort(), [
     'guide.example.org · 1',
+    'instagram.com · 1',
     'old.example.org · 1',
     'tiktok.com · 1',
     'x.com · 1',
@@ -218,9 +263,9 @@ try {
     modal.getByRole('button', { name: 'JSONで書き出す', exact: true }).click(),
   ]);
   const { posts } = JSON.parse(await readFile(await download.path(), 'utf8'));
-  assert.equal(posts.length, 4);
+  assert.equal(posts.length, 5);
   assert.equal(posts.find((post) => post.id === guide.id)?.title, '手動で追加した記事');
-  for (const original of [x, tiktok, retired]) {
+  for (const original of [x, tiktok, retired, photo]) {
     const saved = posts.find((item) => item.id === original.id);
     assert.ok(saved);
     for (const field of ['url', 'source', 'author', 'authorOverride', 'social', 'memo', 'text', 'tags'])
@@ -240,7 +285,7 @@ try {
   await site.goto(url);
   await site.getByRole('button').click();
   await site.waitForTimeout(900);
-  assert.equal(await cards.count(), 4);
+  assert.equal(await cards.count(), 5);
   await page.locator('.settings-button').click();
   await modal.locator('#settings-tab-social').click();
   await modal.getByLabel(/保存前に内容を確認/).uncheck();
@@ -256,7 +301,7 @@ try {
     .filter({ hasText: 'Example · いいね' })
     .locator('a.original-link[href="' + url + '"]')
     .waitFor();
-  assert.equal(await cards.count(), 5);
+  assert.equal(await cards.count(), 6);
   console.log('PASS: newly registered example site captures an opted-in action.');
   assert.deepEqual(errors, []);
   console.log(

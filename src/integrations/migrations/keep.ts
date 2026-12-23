@@ -56,6 +56,12 @@ function keepNote(raw: unknown): ImportedNote | undefined {
 }
 
 export const keep: MigrationSource = {
+  notices: () => [
+    uiText(
+      '本文とチェックリストを文字で保存します。ラベルはタグになります。ゴミ箱、添付ファイル、リマインダーは取り込みません。',
+      'Text and checklists are saved as plain text. Labels become tags. Trash, attachments and reminders are excluded.',
+    ),
+  ],
   accept: '.json,application/json',
   multiple: true,
   groupBy: 'notes',

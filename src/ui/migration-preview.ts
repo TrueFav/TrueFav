@@ -9,8 +9,7 @@ const count = (value: number) => value.toLocaleString(currentLanguage());
 
 function sourceLabels(kind: MigrationSummary['kind']) {
   const source = migrationSource(kind);
-  const heading =
-    kind === 'notion' ? uiText('Notionのリンクを取り込む', 'Import links from Notion') : source.label();
+  const heading = source.previewTitle?.() ?? source.label();
   switch (source.groupBy) {
     case 'files':
     case 'notes':
@@ -68,67 +67,25 @@ export function previewMigration(info: MigrationSummary, input?: 'chrome' | 'url
   const imageCounts = el('p', 'migration-images');
   imageCounts.setAttribute('role', 'status');
   const explain = (message: string) => body.append(el('p', '', message));
-  if (info.kind === 'keep') {
+  const source = migrationSource(info.kind);
+  for (const message of source.notices?.() ?? []) explain(message);
+  if (source.noteFiles && info.added) body.append(imageCounts);
+  if (info.resources || info.encrypted)
     explain(
       uiText(
-        '本文とチェックリストを文字で保存します。ラベルはタグになります。ゴミ箱、添付ファイル、リマインダーは取り込みません。',
-        'Text and checklists are saved as plain text. Labels become tags. Trash, attachments and reminders are excluded.',
+        '除外する添付ファイルは{0}件、暗号化部分は{1}か所です。元のファイルを保管してください。',
+        '{0} attachments and {1} encrypted sections excluded. Keep your original file.',
+        count(info.resources),
+        count(info.encrypted),
       ),
     );
-  } else if (info.kind === 'markdown') {
-    explain(
-      uiText(
-        'ファイル名をタイトルにし、Markdownの本文、プロパティ、別名、相対パスを保存します。選んだファイルから参照される画像をメモごとに4枚まで添付します。外部の画像は取得しません。',
-        'File names become titles. Markdown, properties, aliases and relative paths are kept. Only images linked from the selected files are attached, up to four per note. External images are never downloaded.',
-      ),
-    );
-    if (info.added) body.append(imageCounts);
-  } else if (info.kind === 'enex') {
-    explain(
-      uiText(
-        '本文をプレーンテキストで保存し、元のURLがあれば末尾に残します。添付ファイルと暗号化部分は除きます。',
-        'Notes are saved as plain text with the source URL when available. Attachments and encrypted sections are excluded.',
-      ),
-    );
-    if (info.resources || info.encrypted)
-      explain(
-        uiText(
-          '除外する添付ファイルは{0}件、暗号化部分は{1}か所です。元のファイルを保管してください。',
-          '{0} attachments and {1} encrypted sections excluded. Keep your original file.',
-          count(info.resources),
-          count(info.encrypted),
-        ),
-      );
-  } else if (!['notes', 'files'].includes(migrationSource(info.kind).groupBy)) {
-    if (info.kind === 'hatena')
-      explain(
-        uiText(
-          'コメントはメモに残します。非公開の印がある項目は除きます。',
-          'Comments are kept as notes. Items marked private are skipped.',
-        ),
-      );
-    if (info.kind === 'raindrop' || info.kind === 'pocket') {
-      explain(
-        uiText(
-          'タイトルと保存日を引き継ぎます。画像やハイライトは取り込みません。',
-          'Titles and saved dates are kept. Images and highlights are excluded.',
-        ),
-      );
-      if (info.kind === 'raindrop')
-        explain(
-          uiText(
-            'メモ（note）と概要（excerpt）はカードのメモにまとめます。',
-            'The note and excerpt fields are combined in the card’s note.',
-          ),
-        );
-    }
+  if (source.groupBy !== 'notes' && source.groupBy !== 'files')
     explain(
       uiText(
         'HTTP・HTTPSのリンクだけを保存します。同じページへのリンクは最初の1件にまとめます。',
         'Only HTTP and HTTPS links are imported. For links to the same page, the first entry is kept.',
       ),
     );
-  }
   if (info.oversized)
     explain(
       uiText(
@@ -139,9 +96,9 @@ export function previewMigration(info: MigrationSummary, input?: 'chrome' | 'url
     );
   const include = el('input');
   include.type = 'checkbox';
-  const markdown = info.kind === 'markdown';
-  const offerTags = markdown ? info.hasMarkdownTags : !pasted && !!labels.tags;
-  include.checked = !markdown && offerTags;
+  const confirmTags = source.confirmTags;
+  const offerTags = confirmTags ? info.hasMarkdownTags : !pasted && !!labels.tags;
+  include.checked = !confirmTags && offerTags;
   const selected = new Set(info.groups.map(({ id }) => id));
   const submit = button('', 'button primary', () => {
     if (selected.size && !submit.disabled) overlay.close('import');
@@ -222,7 +179,11 @@ export function previewMigration(info: MigrationSummary, input?: 'chrome' | 'url
         overlay.remove();
         resolve(
           overlay.returnValue === 'import' && selected.size
-            ? { tags: include.checked, groups: selected, ...(markdown && { markdownTags: include.checked }) }
+            ? {
+                tags: include.checked,
+                groups: selected,
+                ...(confirmTags && { markdownTags: include.checked }),
+              }
             : undefined,
         );
       },

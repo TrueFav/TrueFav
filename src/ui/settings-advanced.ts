@@ -10,7 +10,7 @@ import { isDemo, library, web, type LibraryView } from './library-state';
 import { artworkCovers } from '../integrations/artwork';
 import { quickSearchSettings } from './search-settings';
 import { sidePanelPreferences } from './side-panel-settings';
-import { switchRow } from './social-panel';
+import { switchRow } from './setting-switch';
 import { webIconSetting } from './web-icon-settings';
 
 export function showAdvancedSettings(panel: HTMLElement, view: LibraryView) {

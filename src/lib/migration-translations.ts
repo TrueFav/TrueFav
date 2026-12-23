@@ -213,8 +213,6 @@ export const migrationTranslations: Readonly<Record<string, readonly [string, st
   'No collection': ['컬렉션 없음', '无收藏集', '無收藏集'],
   'Select all': ['모두 선택', '全选', '全選'],
   'Search by name': ['이름으로 검색', '按名称搜索', '依名稱搜尋'],
-  'Previous page': ['이전 페이지', '上一页', '上一頁'],
-  'Next page': ['다음 페이지', '下一页', '下一頁'],
   '{0} of {1} selected': ['{1}개 중 {0}개 선택', '已选 {0} 项，共 {1} 项', '已選 {0} 項，共 {1} 項'],
   'Select all {0} matches': ['검색 결과 {0}개 모두 선택', '全选 {0} 项搜索结果', '全選 {0} 項搜尋結果'],
   'No matching items.': ['일치하는 항목이 없습니다.', '没有匹配的项目。', '沒有符合的項目。'],

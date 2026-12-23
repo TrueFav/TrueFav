@@ -1,111 +1,22 @@
-import { parseBookmarksHtml, parseHatenaBookmarks } from '../../lib/bookmarks-import';
-import { parseEnex } from '../../lib/enex-import';
-import { uiText } from '../../lib/i18n';
-import {
-  notionColumnNames,
-  parseMigrationCsv,
-  parseNotionCsv,
-  type MigrationCsvKind,
-} from '../../lib/migration-csv';
-import { readMigrationText } from '../../lib/migration-file';
+import { pocket, raindrop } from './bookmark-csv';
+import { bookmarks, hatena } from './bookmark-html';
 import catalog from './catalog.json';
+import { enex } from './enex';
 import { keep } from './keep';
 import { markdown } from './markdown';
+import { notion } from './notion';
 import type { MigrationSource } from './source';
 
-const html = '.html,.htm,text/html';
-const csv = '.csv,text/csv';
-const csvReader =
-  (kind: MigrationCsvKind): MigrationSource['read'] =>
-  async ([file]) => {
-    const parsed = parseMigrationCsv(await readMigrationText(file, false));
-    if (parsed.kind !== kind) throw new SyntaxError();
-    return parsed;
-  };
-const csvHint = () =>
-  uiText(
-    'Raindrop.ioはコレクション別、Pocketはタグ別に選べます。書き出し済みのCSV（UTF-8）を選んでください。',
-    'Select collections from Raindrop.io or tags from Pocket using a previously exported UTF-8 CSV.',
-  );
-
-// 外部からコードを読み込まない。新しい移行元はこの表と catalog.json に同じIDで登録する。
+// 読み取り処理はここに登録し、表示名・形式・表示順はガイドと共通の catalog.json で指定する。
 const readers = {
-  bookmarks: {
-    accept: html,
-    groupBy: 'folders',
-    label: () => uiText('ブラウザからブックマークを取り込む', 'Import browser bookmarks'),
-    hint: () =>
-      uiText(
-        'ブラウザから書き出したHTMLを選びます。フォルダーごとに選べます。',
-        'Choose an HTML bookmark export from your browser. You can select folders.',
-      ),
-    read: async ([file]) =>
-      parseBookmarksHtml(await readMigrationText(file, false), { includeFolderIds: true }),
-  },
-  enex: {
-    accept: '.enex',
-    groupBy: 'notes',
-    label: () => uiText('Evernoteからメモを取り込む', 'Import notes from Evernote'),
-    hint: () =>
-      uiText(
-        'Evernoteから書き出したENEXを選びます。タグごとに選べます。',
-        'Choose an ENEX export from Evernote. You can select tags.',
-      ),
-    async read([file]) {
-      const parsed = parseEnex(await readMigrationText(file, true));
-      const notes = parsed.notes.map((note) => {
-        const { sourceUrl, guid, body } = note;
-        const memo = [body, sourceUrl && !body.split('\n').includes(sourceUrl) ? sourceUrl : '']
-          .filter(Boolean)
-          .join('\n\n');
-        const identity = guid ? ['guid', guid] : ['content', note.created, note.title, memo];
-        return { ...note, body: memo, identity };
-      });
-      return { ...parsed, notes };
-    },
-  },
+  bookmarks,
+  enex,
   markdown,
   keep,
-  notion: {
-    accept: csv,
-    groupBy: 'links',
-    label: () => uiText('NotionのCSVを取り込む', 'Import Notion CSV'),
-    hint: () =>
-      uiText(
-        '「マークダウンとCSV」で書き出し、ZIPを展開します。リンクはデータベースのCSVを選び、ページは移行元でObsidian（Markdown）を選んでください。添付ファイルは除きます。',
-        'Unzip the Markdown & CSV export. Choose the database CSV for links or switch to Obsidian (Markdown) for pages. Attachments are excluded.',
-      ),
-    async read([file], choose) {
-      const text = await readMigrationText(file, false);
-      const columns = await choose?.(notionColumnNames(text));
-      if (columns) return parseNotionCsv(text, columns);
-    },
-  },
-  raindrop: {
-    accept: csv,
-    groupBy: 'collections',
-    label: () => uiText('Raindrop.ioからブックマークを取り込む', 'Import bookmarks from Raindrop.io'),
-    hint: csvHint,
-    read: csvReader('raindrop'),
-  },
-  pocket: {
-    accept: csv,
-    groupBy: 'articles',
-    label: () => uiText('Pocketから記事を取り込む', 'Import articles from Pocket'),
-    hint: csvHint,
-    read: csvReader('pocket'),
-  },
-  hatena: {
-    accept: html,
-    groupBy: 'links',
-    label: () => uiText('はてなブックマークから取り込む', 'Import from Hatena Bookmark'),
-    hint: () =>
-      uiText(
-        'ブックマークHTMLを選ぶと、タグで絞り込めます。コメントはメモに残します。',
-        'Choose a bookmark HTML file to filter by tag and keep comments as notes.',
-      ),
-    read: async ([file]) => parseHatenaBookmarks(await readMigrationText(file, false)),
-  },
+  notion,
+  raindrop,
+  pocket,
+  hatena,
 } satisfies Record<string, MigrationSource>;
 
 export type MigrationId = keyof typeof readers;
@@ -122,3 +33,42 @@ export const migrationCatalog = catalog.map(({ id, name, format }) => {
   if (!/^[a-z][a-z0-9-]*$/.test(id) || !isMigrationId(id)) throw new Error('Unknown migration source');
   return { id, name, format };
 });
+
+const detectors = migrationCatalog.flatMap(({ id, format }) => {
+  const rule = migrationSource(id).detect;
+  return rule ? [{ id, format, ...rule }] : [];
+});
+
+// 専用の形式を先に、ほかのデータと拡張子を共有する形式を後に並べる。
+// 表示名とファイル選択欄を同じ順序で作る。HTML等の重複は先頭の値だけを残す。
+function fileTypes(sources: typeof detectors) {
+  return {
+    extensions: sources.flatMap(({ extensions }) => extensions),
+    labels: sources.map(({ format }) => format),
+  };
+}
+
+export const migrationFileTypes = {
+  exclusive: fileTypes(detectors.filter((rule) => !rule.matches)),
+  shared: fileTypes(detectors.filter((rule) => rule.matches)),
+};
+
+// 閲覧用HTMLやTrueFavのCSVは移行データと拡張子が同じ。先頭だけを一度読み、
+// 複数の移行元に一致した場合は、登録順に依存せず取り込みを止める。
+export async function detectMigrationFile(file: Blob, name: string): Promise<MigrationId | undefined> {
+  const lower = name.toLowerCase();
+  const candidates = detectors.filter(({ extensions }) => extensions.some((ext) => lower.endsWith(ext)));
+  const header = candidates.some((rule) => rule.matches) ? await file.slice(0, 8192).text() : '';
+  const found = candidates.filter((rule) => !rule.matches || rule.matches(header));
+  if (found.length > 1) throw new SyntaxError();
+  return found[0]?.id;
+}
+
+export async function resolveMigrationSource(id: MigrationId, files: readonly File[]): Promise<MigrationId> {
+  const source = migrationSource(id);
+  if (!files.length || (!source.multiple && files.length !== 1)) throw new SyntaxError();
+  const refined = await source.refine?.(files[0]);
+  if (refined === undefined) return id;
+  if (!isMigrationId(refined) || files.length !== 1) throw new SyntaxError();
+  return refined;
+}

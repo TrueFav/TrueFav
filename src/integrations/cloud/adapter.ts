@@ -4,6 +4,14 @@ import type { Credentials, StorageInfo } from '../../lib/web-auth';
 import { uiText } from '../../lib/i18n';
 import { UserError } from '../../lib/user-error';
 
+// Webで再び認証画面を開く必要がある保存先だけが返す。トークンは状態通知に載せない。
+export interface WebSession {
+  expiresAt?: number;
+  needsLogin: boolean;
+  rejection?: string;
+  accountMismatch: string;
+}
+
 // 接続先に固有の動作だけをここで定める。カードの照合、送信確認、同期担当の決定は本体で行う。
 export interface CloudAdapter<Id extends CloudProvider = CloudProvider> {
   readonly id: Id;
@@ -13,6 +21,9 @@ export interface CloudAdapter<Id extends CloudProvider = CloudProvider> {
   // 拡張はその場で認証し、Web版は画面遷移に使う接続先を返す。
   authorize(address: string): Promise<Credentials>;
   webTarget(address: string): Promise<Id extends 'remotestorage' ? StorageInfo : Id>;
+  webSession?(account: Credentials, invalid: boolean): WebSession;
+  // 拡張の起動時、利用者に操作を求めずに認証を再試行できる場合のみ。
+  retrySilentLogin?(error: unknown): boolean;
 
   // 認証情報が変わらない場合は同じオブジェクトを返す。
   refresh(account: Credentials, context: { inExtension: boolean; invalid: boolean }): Promise<Credentials>;

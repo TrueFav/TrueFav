@@ -8,7 +8,6 @@ import { firstPublication } from '../src/lib/publication';
 import { filterPosts, tagSuggestions } from '../src/lib/query';
 import {
   commitReview,
-  fillSavedNico,
   listPending,
   listPosts,
   markSynced,
@@ -17,6 +16,7 @@ import {
   saveBookmark,
   updateAnnotations,
 } from '../src/lib/repository';
+import { fillSavedNico } from '../src/integrations/niconico/revisit';
 import { authorProfile, postAuthor } from '../src/lib/post-details';
 import { exportCSV, exportJSON, parseImport } from '../src/lib/transfer';
 import { normalizeBookmark } from '../src/lib/validation';

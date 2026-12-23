@@ -15,6 +15,11 @@ export interface PixivWork {
   coverCleared?: true;
 }
 
+// 手動で選んだ画像や、表紙を消した記録は、再保存・再訪のどちらでも優先する。
+export function canRefreshPixivPreview(page: Pick<Bookmark, 'url' | 'pixiv'>, hasAttachments: boolean) {
+  return !hasAttachments && !page.pixiv?.coverCleared && !!pixivArtworkId(page.url);
+}
+
 // ページのタイトルに作品名、タグ、作者名、サイト名がまとめて入っている場合がある。
 // ハイフンやスラッシュ、# も作品名に使われるため、形式を判別できる部分だけを切り離す。
 function pageLabel(value: string, author?: string, tags?: string[]) {
