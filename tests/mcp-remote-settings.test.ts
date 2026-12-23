@@ -47,6 +47,12 @@ test('クラウドMCP設定の表示と共有範囲の変更', async (t) => {
     document.body.replaceChildren(...form.fields);
     const input = (id: string) => document.querySelector<HTMLInputElement>('#remote-' + id)!;
     const initial = form.read();
+    const regular = [...document.querySelectorAll<HTMLElement>('.field-hint')].find((el) =>
+      el.textContent?.includes('記事本文は対象外'),
+    )!;
+    const split = document.querySelector<HTMLElement>('.mcp-split-options')!;
+    assert.equal(regular.hidden, false);
+    assert.equal(split.hidden, true);
     assert.equal(initial.days, 7);
     assert.deepEqual(initial.scope, { tag: 'AI用', files: false, memos: false, allowed: [] });
     assert.equal(input('allow-replace').disabled, true);
@@ -58,6 +64,9 @@ test('クラウドMCP設定の表示と共有範囲の変更', async (t) => {
     input('articles').click();
     input('allow-replace').click();
     const expanded = form.read();
+    assert.equal(regular.hidden, true);
+    assert.equal(split.hidden, false);
+    assert.match(split.textContent!, /通常検索.*240文字.*対応サーバー.*共有した範囲の最後まで/);
     assert.deepEqual(expanded.scope, { all: true, tag: '', files: false, memos: true, allowed: ['replace'] });
     assert.deepEqual(expanded.details, { fullMemos: true, articles: true });
     const prompts: string[] = [];
@@ -72,6 +81,8 @@ test('クラウドMCP設定の表示と共有範囲の変更', async (t) => {
     assert.deepEqual(narrowed.details, { fullMemos: false, articles: true });
     input('split').click();
     assert.equal(form.read().details, undefined);
+    assert.equal(regular.hidden, false);
+    assert.equal(split.hidden, true);
     for (const id of ['articles', 'full-memos', 'allow-replace']) {
       assert.equal(input(id).checked, false);
       assert.equal(input(id).disabled, true);

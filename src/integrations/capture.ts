@@ -15,8 +15,12 @@ import { mastodon } from './mastodon/capture';
 export interface CaptureHooks {
   health?: CaptureHealth;
   settings(): Pick<CaptureSettings, 'captureEnabled' | 'tagPromptEnabled' | 'actions'>;
-  save(post: CapturedPost): Promise<Reviewable<Post>>;
-  saved(post: Reviewable<Post>, anchor: Element, prompt: boolean): void;
+  save(post: CapturedPost): Promise<Reviewable<Post> | import('../lib/profile-capture').CaptureReceipt>;
+  saved(
+    post: Reviewable<Post> | import('../lib/profile-capture').CaptureReceipt,
+    anchor: Element,
+    prompt: boolean,
+  ): void;
   failed(error: unknown, retry: () => Promise<void>, anchor?: Element): void;
 }
 

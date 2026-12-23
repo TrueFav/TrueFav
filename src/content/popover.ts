@@ -19,6 +19,7 @@ interface PopoverAPI {
   save(id: string, changes: Annotations): Promise<void>;
   confirm?(draft: Reviewable, changes: Annotations): Promise<void>;
   standalone?: boolean;
+  profileName?: string;
 }
 
 function element<K extends keyof HTMLElementTagNameMap>(
@@ -121,12 +122,14 @@ function appendEditor(panel: HTMLElement, post: Reviewable, close: () => void, a
   const status = element(
     'p',
     'status',
-    review
-      ? uiText(
-          '保存先はメインです。保存するまで記録・同期されません。',
-          'Destination: Main. Nothing is stored or synced until you save.',
-        )
-      : uiText('入力内容は自動保存されます', 'Changes save automatically'),
+    review && api.profileName
+      ? uiText('保存先　{0}', 'Save to {0}', api.profileName)
+      : review
+        ? uiText(
+            '保存先はメインです。保存するまで記録・同期されません。',
+            'Destination: Main. Nothing is stored or synced until you save.',
+          )
+        : uiText('入力内容は自動保存されます', 'Changes save automatically'),
   );
   status.setAttribute('role', 'status');
   status.setAttribute('aria-live', 'polite');
@@ -139,7 +142,7 @@ function appendEditor(panel: HTMLElement, post: Reviewable, close: () => void, a
   done.type = 'button';
 
   const image =
-    api.standalone && post.kind === 'bookmark' && post.review?.pageImageCandidate
+    (api.standalone || api.profileName) && post.kind === 'bookmark' && post.review?.pageImageCandidate
       ? pageImageChoice(post.url, post.review.pageImageCandidate)
       : undefined;
   if (image) panel.append(image.element);
@@ -293,7 +296,7 @@ export class CapturePopover {
     panel.lang = currentLanguage();
     panel.setAttribute('aria-label', uiText('TrueFavに保存', 'Save to TrueFav'));
     shadow.append(style, panel);
-    document.documentElement.append(host);
+    (this.api.profileName ? document.body : document.documentElement).append(host);
 
     let open = true;
     const place = () => {
@@ -347,6 +350,15 @@ export class CapturePopover {
     this.closeCurrent = close;
     place();
     return { panel, close, isOpen: () => open };
+  }
+
+  showReceipt(receipt: import('../lib/profile-capture').CaptureReceipt, anchor?: Element) {
+    this.notice(
+      receipt.routed === 'review'
+        ? uiText('TrueFavで保存先と内容を確認してください。', 'Review the destination and item in TrueFav.')
+        : uiText('追加プロファイルに保存しました。', 'Saved to an additional profile.'),
+      anchor,
+    );
   }
 
   private notice(text: string, anchor?: Element) {

@@ -12,7 +12,9 @@ import {
   hint,
   interval,
   remoteWarning,
+  singleSearchHint,
   splitLabel,
+  splitSearchHint,
   type PanelActions,
   type Remote,
   type ReviewActions,
@@ -66,7 +68,7 @@ export function showConnection(body: HTMLElement, state: Remote, enabled: boolea
     ]
       .filter(Boolean)
       .join(' · ');
-    body.append(hint(scope));
+    body.append(hint(scope), hint(state.split ? splitSearchHint() : singleSearchHint()));
     if (phixivPlugin && state.phixiv !== true)
       body.append(hint(uiText('pixivの画像閲覧用リンクはオフです。', 'Viewing links for pixiv are off.')));
     body.append(

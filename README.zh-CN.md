@@ -23,7 +23,7 @@
 - **[网页版](https://truefav.github.io/guide/zh-CN/#save)**　在“添加网址”里粘贴链接。没有链接的想法可以用“添加笔记”记下来。还可以[从手机分享](https://truefav.github.io/guide/zh-CN/#mobile)或[保存文件链接](https://truefav.github.io/guide/zh-CN/#files)。
 - **[Chrome 扩展](https://truefav.github.io/guide/zh-CN/#chrome)**　右键点击网页即可保存。在[社交网站关联](https://truefav.github.io/guide/zh-CN/#social)中，可选择在 X 上点赞或添加书签时保存帖子。
 - **[Chrome 页内侧边栏](https://truefav.github.io/guide/zh-CN/#side-panel)**　从 0.20.1 起，点击工具栏图标即可查找已保存的链接，同时保留网页原有宽度。拖动左边缘可调整侧边栏宽度。在“高级设置 → 侧边栏”中还可以设置多久后自动隐藏。获得你的许可后，还能显示 Chrome 中的网站图标。手动关闭会影响同一 Chrome 个人资料下的所有标签页。自动隐藏只影响当前页面。
-- **[快速搜索](https://truefav.github.io/guide/zh-CN/#quick-search)**　在 Chrome 中，可通过侧边栏、中央搜索框或地址栏的 <code>tf</code> + Tab 打开已保存的链接。全新安装主扩展程序 0.21.2 时，默认启用网页搜索和 [TrueFav New Tab 1.1.2](https://truefav.github.io/guide/zh-CN/#new-tab) 中的已保存链接建议。已打开的标签页建议默认关闭。更新时保留原有设置。
+- **[快速搜索](https://truefav.github.io/guide/zh-CN/#quick-search)**　在 Chrome 中，可通过侧边栏、中央搜索框或地址栏的 <code>tf</code> + Tab 打开已保存的链接。全新安装主扩展程序 0.21.3 时，默认启用网页搜索和 [TrueFav New Tab 1.1.2](https://truefav.github.io/guide/zh-CN/#new-tab) 中的已保存链接建议。已打开的标签页建议默认关闭。更新时保留原有设置。
 - **视频缩略图**　通过扩展保存 YouTube 或 Niconico 视频播放页时，只有在确认图片与视频匹配后，才会记录图片网址。手动添加的图片优先显示，也可以编辑卡片来移除缩略图。
 - **[用 Markdown 写笔记](https://truefav.github.io/guide/zh-CN/#search)**　独立笔记和卡片备注都支持标题、表格和清单。可以在输入框下方的预览区编辑表格、粘贴从 Excel 复制的单元格，也可以把笔记和附图一起导出为 ZIP 文件。
 - **[从其他应用导入](https://truefav.github.io/migrate/zh-CN/)**　可从浏览器书签（HTML）、Evernote 笔记（ENEX）以及 Google Keep 笔记和清单中选择要导入的内容。也支持 Raindrop.io 和 Pocket 的 CSV、Obsidian 和 Notion 的 Markdown 文件。还可以直接从 TrueFav 的离线阅读 HTML 文件还原。
@@ -67,7 +67,7 @@
 
 ## 从源码运行
 
-此源代码对应 TrueFav **0.21.2**。Chrome 主扩展程序和 TrueFav New Tab 分别接受审核，发布时间可能不同。迁移后要释放网页版占用的空间，双方版本均须为 0.19.4 或更高。详见[如何查看当前版本](https://truefav.github.io/guide/zh-CN/#version) · [更新日志](CHANGELOG.md)。
+此源代码对应 TrueFav **0.21.3**。Chrome 主扩展程序和 TrueFav New Tab 分别接受审核，发布时间可能不同。迁移后要释放网页版占用的空间，双方版本均须为 0.19.4 或更高。详见[如何查看当前版本](https://truefav.github.io/guide/zh-CN/#version) · [更新日志](CHANGELOG.md)。
 
 请使用 Node.js 22.18 或更高版本，在项目根目录运行以下命令。在本地保存和搜索时，连接设置可以留空。
 

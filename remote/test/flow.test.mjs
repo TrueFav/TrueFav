@@ -419,9 +419,21 @@ test('分割送信では全ファイルの照合後に共有を再開し、詳�
   const detail = () => query('get_bookmark', { id, detail: 'article' });
   assert.equal((await (await detail()).json()).result.structuredContent.content, '記事本文1');
   assert.deepEqual(reads.slice(3), ['snapshot.json', 'detail-1.json']);
+  const search = (offset) =>
+    query('search_bookmarks', { query: '長いメモ', detail: 'memo', limit: 1, offset });
+  const page = (await (await search(0)).json()).result.structuredContent;
+  assert.equal(page.total, 2);
+  assert.equal(page.nextOffset, 1);
+  assert.match(page.items[0].excerpt, /長いメモ0/);
+  assert.doesNotMatch(JSON.stringify(page), /記事本文|長いメモ1/);
+  assert.deepEqual(reads.slice(5), ['snapshot.json', 'detail-0.json', 'detail-1.json']);
+  const last = (await (await search(page.nextOffset)).json()).result.structuredContent;
+  assert.equal(last.nextOffset, null);
+  assert.equal(last.items[0].id, id);
   const file = [...cloud.files.values()].find((f) => f.metadata.name === 'detail-1.json');
   file.data = JSON.stringify(parts[0]);
   assert.equal((await detail()).status, 503);
+  assert.equal((await search(0)).status, 503);
   assert.equal((await publish(token, 'publish', v1)).status, 200);
   assert.equal((await (await query()).json()).result.structuredContent.cards, 0);
   assert.ok(![...cloud.files.values()].some((f) => f.metadata.name.startsWith('detail-')));

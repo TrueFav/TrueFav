@@ -82,6 +82,42 @@
           <path fill="#dca34f" d="M298 22Q298 39 314 41Q298 43 298 60Q295 44 282 41Q296 38 298 22Z" />
         </svg>
       </div>
+      <nav class="guide-views" aria-label="Choose a guide">
+        <a href="#start">Getting started</a>
+        <a href="#contents">Detailed reference</a>
+      </nav>
+      <article id="start" aria-label="Getting started">
+        <ol class="guide-steps">
+          <li>
+            <h2>Save a page</h2>
+            <p>
+              Choose <strong>Paste a URL</strong> or <strong>Add URL</strong>. Paste a café link, enter its
+              name and add “a window seat for reading” under My note. Save the card.
+            </p>
+            <a href="#save">Before pasting a link <span aria-hidden="true">→</span></a>
+          </li>
+          <li>
+            <h2>Find it with a clue</h2>
+            <p>
+              Type “window seat” in the search box. Your note brings up the card even if you forget the name.
+              Open the link to visit the café’s site.
+            </p>
+            <a href="#search">Filter by tag or date <span aria-hidden="true">→</span></a>
+          </li>
+          <li>
+            <h2>Sync devices (optional)</h2>
+            <p>
+              Your cards live in this browser. To see them on your phone, update all devices, make a backup,
+              then connect the same Google Drive or Dropbox account under Storage &amp; sync.
+            </p>
+            <a href="#sync">Before you start syncing <span aria-hidden="true">→</span></a>
+          </li>
+        </ol>
+        <p>
+          TrueFav may contact the site for a preview when you paste. Deletions sync too. Keep a separate
+          <a href="#backup">backup</a> of important cards.
+        </p>
+      </article>
       <div class="layout">
         <nav id="contents" aria-label="On this page">
           <p>On this page</p>
@@ -979,8 +1015,14 @@
               <summary>Split large libraries into files</summary>
               <p>
                 Choose split storage when setting up a new connection. The search index is limited to 4 MiB in
-                total. Up to eight detail files can hold 4 MiB each. Search uses the first 240 characters of
-                each description and permitted note. Ask for details on a specific card to read more.
+                total. Up to eight detail files can hold 4 MiB each. Standard search checks up to the first
+                240 characters of each post or summary and permitted note. It skips article text.
+              </p>
+              <p>
+                On supported servers, try
+                <strong>“Find ‘window seat’ in the article text I shared.”</strong> Choose one field at a time
+                — posts and summaries, notes or article text. You can search all the text shared in that field
+                without knowing the card title.
               </p>
               <p>
                 Full notes and captured articles are separate options. Selected content goes to your cloud
@@ -1064,7 +1106,7 @@
               <p>
                 Migration needs extra cloud space temporarily. TrueFav reads the grouped cards back from the
                 cloud and checks their contents before removing old individual card files. It only removes
-                files that have not changed. “Removing old card files…” shows the file count.
+                files that have not changed. “Optimizing synced data…” shows the file count.
               </p>
               <p>
                 If interrupted, select “Sync now” to resume. Do not delete files manually. After migration,
@@ -1127,9 +1169,18 @@
               after you unlock them. Turning off Sync on this device keeps existing copies on the device and
               in the cloud.
             </p>
+            <h3>Choose where to save</h3>
             <p>
-              Social captures, right-click saves, Quick Search, the sidebar, TrueFav New Tab, AI sharing and
-              automatic backups use Main only.
+              In the Chrome extension, open an additional profile and use Profiles to make it the default
+              destination for social captures and right-click saves. Use the same setting to switch back to
+              Main. On the review screen, you can also change the destination for just one item. To save to
+              another profile, open it, unlock it if necessary and confirm the save there. Saving pauses if
+              you close or lock that profile.
+            </p>
+            <p>
+              Set up automatic backups separately in each library under
+              <a href="#backup">Backups &amp; data</a>. Locked profiles require encrypted automatic backups.
+              Quick Search, the sidebar, TrueFav New Tab and AI integration only use cards from Main.
             </p>
             <aside>
               <strong>What the lock protects</strong>
@@ -1414,6 +1465,27 @@
           </section>
         </div>
       </div>
+      <aside class="guide-feedback">
+        <strong>Bugs and suggestions</strong>
+        <p>
+          GitHub posts are public. Use examples with made-up data and leave out personal details and access
+          codes.
+        </p>
+        <div>
+          <a
+            href="https://github.com/TrueFav/TrueFav/issues/new?template=bug_report.yml"
+            target="_blank"
+            rel="noopener noreferrer"
+            >Report an issue <span aria-hidden="true">↗</span></a
+          >
+          <a
+            href="https://github.com/TrueFav/TrueFav/issues/new?template=feature_request.yml"
+            target="_blank"
+            rel="noopener noreferrer"
+            >Suggest an improvement <span aria-hidden="true">↗</span></a
+          >
+        </div>
+      </aside>
     </main>
     <footer>
       <strong>TrueFav.</strong><a href="../../about/en/">About</a><a href="../../about/en/#faq">FAQ</a

@@ -68,7 +68,7 @@ test('目次と必要なページだけで、従来の検索順、件数、続�
   const tags = [scope.tag];
   const target = await saveNote({
     title: '彗星の観測記録',
-    memo: '共通 ' + '月'.repeat(4400),
+    memo: '共通 ' + '月'.repeat(4400) + '天文台の暗号',
     tags: [...tags, '天体'],
   });
   const small = await preparePagedIndex(scope, details);
@@ -124,6 +124,23 @@ test('目次と必要なページだけで、従来の検索順、件数、続�
   await search({ query: '"共通 abc"', tag: '奇数', site: 'example.org' });
   await search({ query: '回', kind: 'note', offset: 80 });
   await search({ kind: 'post' }, []);
+  // 詳細の末尾にだけある語が、目次の抜粋用フィルターに除外されないこと。
+  await search({ query: '天文台の暗号' });
+  assert.deepEqual(current.loaded, []);
+  const detailed = { detail: 'memo', query: '天文台の暗号' };
+  await search(detailed, [2, 1, 0]);
+  assert.deepEqual(current.loaded, [0]);
+  const found = await current.call('search_bookmarks', { ...detailed, tag: '天体' });
+  assert.deepEqual(current.seen, [0]);
+  assert.equal(found.items[0].id, target.id);
+  assert.match(found.items[0].excerpt, /天文台の暗号/);
+  await search({ ...detailed, kind: 'post' }, []);
+  assert.deepEqual(current.loaded, []);
+  await search({ detail: 'memo', query: '共通', limit: 9, offset: 73 });
+  await search({ detail: 'text', query: '共通', limit: 9, offset: 13 });
+  assert.deepEqual(current.loaded, []);
+  await search({ detail: 'article', query: '共有していない語' }, [0]);
+  assert.equal((await unverified.send('search_bookmarks', detailed)).status, 503);
   await compare('get_bookmark', { id: target.id }, [0]);
   assert.deepEqual(current.loaded, []);
   await compare('get_bookmark', { id: target.id, detail: 'memo', offset: 4000 }, [0]);
@@ -145,6 +162,7 @@ test('目次と必要なページだけで、従来の検索順、件数、続�
   const original = data.pages[0];
   data.pages[0] += ' ';
   await search({}, [2]);
+  assert.equal((await current.send('search_bookmarks', detailed)).status, 503);
   assert.equal((await current.send('search_bookmarks', { query: '共通' })).status, 503);
   assert.equal((await current.send('append_memo', { id: target.id, memo: '追加' })).status, 503);
   assert.equal(current.queued.length, 2);

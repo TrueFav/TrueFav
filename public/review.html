@@ -16,6 +16,38 @@
       p {
         margin: 24px;
       }
+      #capture-destination {
+        display: grid;
+        gap: 14px;
+        margin: 24px;
+        overflow-wrap: anywhere;
+      }
+      #capture-destination label {
+        font-size: 1.2em;
+        font-weight: bold;
+      }
+      #capture-destination select,
+      #capture-destination button {
+        min-width: 0;
+        width: 100%;
+        padding: 10px;
+        border: 1px solid #ccbeb1;
+        border-radius: 9px;
+        background: white;
+        color: inherit;
+        font: inherit;
+      }
+      #capture-destination button:not([type]) {
+        background: #9b4125;
+        color: white;
+      }
+      #capture-destination [role='alert'] {
+        color: #96391f;
+      }
+      #capture-destination [dir='auto'] {
+        max-height: 6em;
+        overflow: auto;
+      }
     </style>
     <script src="review.js" defer></script>
   </head>

@@ -10,7 +10,15 @@ import {
   writeEncryptedBackup,
 } from '../src/lib/encrypted-backup';
 import { profileSalt, deriveProfileKey } from '../src/lib/profile-crypto';
-import { listPosts, readArticleBodies, saveBookmark, setMeta } from '../src/lib/repository';
+import {
+  listPosts,
+  readArticleBodies,
+  saveBookmark,
+  saveNote,
+  setMeta,
+  updateTags,
+  getSettings,
+} from '../src/lib/repository';
 import { unpack } from '../src/lib/article-search';
 import { attached, red } from './image-fixture';
 
@@ -24,6 +32,48 @@ async function fresh() {
     req.onerror = () => reject(req.error);
   });
 }
+
+test('暗号化バックアップで全カード、内部リンク、タグ、本文、画像を復元し、再取込で複製しない', async (t) => {
+  await fresh();
+  t.after(fresh);
+  const destination = await saveNote({ title: '歩くコース', memo: '川沿いで昼食' });
+  const start = await saveNote({ title: '旅程', memo: '参照 [[歩くコース]]\n- [ ] 地図' });
+  assert.equal(start.noteLinks?.[0].id, destination.id);
+  const articles = new Map<string, string>();
+  for (let n = 0; n < 125; n++) {
+    const article = { text: '試験用の記事本文 ' + n + '。'.repeat(1000), truncated: false };
+    const card = await saveBookmark(
+      {
+        title: '散歩道 ' + n,
+        url: 'https://walk.example/' + n,
+        text: '案内 ' + n,
+        memo: 'メモ ' + n,
+        ...(!n ? { attachments: attached() } : {}),
+      },
+      'capture',
+      article,
+    );
+    articles.set(card.id, article.text);
+  }
+  await updateTags([...articles.keys(), start.id], ['旅', '検査']);
+  const snapshot = async () => (await listPosts()).sort((a, b) => a.id.localeCompare(b.id));
+  const expected = await snapshot();
+  await setMeta('settings', { confirmBeforeSave: false });
+  const parts: Blob[] = [];
+  await writeEncryptedBackup(password, async (chunk) => {
+    parts.push(chunk);
+  });
+  await fresh();
+  const settings = await getSettings();
+  const clear = await decryptBackup(new Blob(parts), password);
+  assert.deepEqual(await restoreBackup(clear), { imported: 127, restored: 125, skipped: 0 });
+  assert.deepEqual(await snapshot(), expected);
+  assert.deepEqual(await getSettings(), settings);
+  const bodies = await readArticleBodies([...articles.keys()]);
+  for (const [i, text] of [...articles.values()].entries()) assert.equal(await unpack(bodies[i]!), text);
+  assert.equal((await restoreBackup(clear))?.imported, 0);
+  assert.deepEqual(await snapshot(), expected);
+});
 
 test('暗号化バックアップは別端末で記事本文と添付画像を復元し、接続情報を取り込まない', async (t) => {
   await fresh();

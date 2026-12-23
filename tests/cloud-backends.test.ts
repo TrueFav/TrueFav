@@ -8,6 +8,7 @@ import { installDrivePagination } from '../src/lib/drive-pagination';
 import { installDriveFolderFix } from '../src/lib/drive-folders';
 import { installDrivePutFix } from '../src/lib/drive-upload';
 import { installDropboxPutFix, prepareDropboxCursor } from '../src/lib/dropbox-compat';
+import { syncAdvice } from '../src/ui/sync-status';
 import {
   choosePendingMemo,
   cloudFileAccess,
@@ -1561,6 +1562,74 @@ async function runSyncLifecycle(
           await reopen();
           assert.equal(state.status, 'connected');
           assert.equal(remoteVersion(), settled);
+          assert.deepEqual(await listPending(), []);
+        },
+      );
+      await context.test(
+        `${provider} で旧版の再送内容を照合し、整理中の通信制限を案内して再起動後に再開する`,
+        async (t) => {
+          const remote = scope.mock.calls.at(-1)?.result?.storage.remote;
+          assert.ok(remote);
+          const note = await saveNote({ memo: '新しい端末のメモ' });
+          await syncNow();
+          const path = '/truefav/posts/' + note.id + '.json';
+          const newer = readUploaded(note.id);
+          const previous = state.lastSynced;
+          const legacy = await remote.put(
+            path,
+            JSON.stringify({ ...newer, memo: '古い端末のメモ' }),
+            'application/json',
+            {
+              ifNoneMatch: '*',
+            },
+          );
+          assert.ok(legacy.revision);
+          const before = remoteVersion();
+          await assert.rejects(syncNow(), /旧形式と新形式/);
+          assert.equal(remoteVersion(), before);
+          assert.equal(state.lastSynced, previous);
+          assert.match(syncAdvice(state), /各端末でバックアップ/);
+          assert.equal((await remote.get(path)).revision, legacy.revision);
+          assert.deepEqual(readUploaded(note.id), newer);
+
+          // 旧端末も同じ内容を保存。次の整理は模擬APIで拒否し、最終成功日時を進めない。
+          const same = await remote.put(path, JSON.stringify(newer), 'application/json', {
+            ifMatch: legacy.revision,
+          });
+          assert.ok(same.revision);
+          const serve = globalThis.fetch;
+          const requests = t.mock.method(
+            globalThis,
+            'fetch',
+            async (input: RequestInfo | URL, options: RequestInit = {}) => {
+              const { pathname } = new URL(String(input));
+              if (options.method === 'PATCH' && pathname.startsWith('/drive/v2/files/'))
+                return new Response('private', { status: 429 });
+              if (pathname === '/2/files/delete_v2')
+                return Response.json(
+                  {
+                    error: { '.tag': 'path_write', path_write: { '.tag': 'too_many_write_operations' } },
+                    error_summary: 'private',
+                  },
+                  { status: 409 },
+                );
+              return serve(input, options);
+            },
+          );
+          await assert.rejects(syncNow(), /通信回数を制限/);
+          assert.equal(state.lastSynced, previous);
+          assert.match(syncAdvice(state), /しばらく待って/);
+          assert.doesNotMatch(state.message + syncAdvice(state), /private/);
+          assert.equal((await remote.get(path)).revision, same.revision);
+          requests.mock.restore();
+          await reopen();
+          assert.equal(state.status, 'connected');
+          assert.equal(state.recovery, undefined);
+          assert.deepEqual(readUploaded(note.id), newer);
+          const next = scope.mock.calls.at(-1)?.result?.storage.remote;
+          assert.ok(next);
+          const listing = (await next.get('/truefav/posts/')).body as Record<string, unknown>;
+          assert.equal(listing[note.id + '.json'], undefined);
           assert.deepEqual(await listPending(), []);
         },
       );

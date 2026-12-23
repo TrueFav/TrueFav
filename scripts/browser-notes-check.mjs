@@ -187,9 +187,16 @@ async function check(page, url) {
   await settings.fill('ロック');
   await settings.press('Enter');
   await page.locator('.settings-panel .profile-menu.settings-found').waitFor();
+  await settings.fill('まとめて同期');
+  assert.equal(await page.locator('.settings-match').count(), 0);
+  await settings.fill('Google Drive');
+  await settings.press('Enter');
+  await page.locator('#provider-tab-googledrive[aria-selected=true]').waitFor();
+  assert.doesNotMatch(await page.locator('#settings-panel').innerText(), /まとめて同期|旧形式の個別ファイル/);
   await settings.fill('Dropbox');
   await settings.press('Enter');
   await page.locator('#provider-tab-dropbox[aria-selected=true]').waitFor();
+  assert.doesNotMatch(await page.locator('#settings-panel').innerText(), /まとめて同期|旧形式の個別ファイル/);
   await settings.fill('バックアップ');
   assert.equal(await page.locator('.settings-match').filter({ hasText: '保存容量の内訳' }).count(), 0);
   await settings.fill('サイズ');

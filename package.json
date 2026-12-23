@@ -1,6 +1,6 @@
 {
   "name": "truefav",
-  "version": "0.21.2",
+  "version": "0.21.3",
   "license": "MIT",
   "private": true,
   "type": "module",
@@ -54,6 +54,8 @@
     "check:notes": "node scripts/browser-notes-check.mjs",
     "check:card-pins": "node scripts/browser-card-pins-check.mjs",
     "check:phixiv-redraw": "node scripts/browser-phixiv-redraw-check.mjs",
+    "check:profile-capture": "node scripts/browser-profile-capture-check.mjs",
+    "check:encrypted-backup": "node scripts/browser-encrypted-backup-check.mjs web-dist dist",
     "check:profiles": "node scripts/browser-profiles-check.mjs",
     "check:profiles-cloud": "node scripts/browser-profiles-cloud-check.mjs",
     "check:profiles-drive": "node scripts/browser-profiles-drive-check.mjs",

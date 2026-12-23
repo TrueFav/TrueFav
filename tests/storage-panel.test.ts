@@ -142,7 +142,7 @@ test('利用者の接続画面には、開発者用の設定や登録先を表�
   assert.equal(submit.disabled, false);
 });
 
-test('DriveとDropboxの接続前後にまとめて同期の注意を表示し、切り替え操作は求めない', async (t) => {
+test('DriveとDropboxの設定を簡潔にし、接続前のバックアップ案内だけに更新の注意を添える', async (t) => {
   const browser = new Window({ url: 'https://fixture.example/index.html' });
   browser.document.head.innerHTML =
     '<meta name="truefav-google-client" content="fixture.apps.googleusercontent.com">';
@@ -158,22 +158,18 @@ test('DriveとDropboxの接続前後にまとめて同期の注意を表示し�
     library.sync = { status: 'local' };
     const box = show(provider);
     document.body.append(box);
-    const checkNotice = () => {
-      assert.equal(box.querySelectorAll('.packed-sync').length, 1);
-      const notice = box.querySelector('.packed-sync')!;
-      assert.equal(notice.querySelector('input, button, select, [role=switch]'), null);
-      assert.match(notice.textContent!, /まとめて同期.*旧版.*バックアップ.*すべての端末.*0\.21\.2以降/);
-      assert.match(notice.textContent!, /メイン.*自動.*読み直して.*照合.*変更のない.*個別ファイルだけを削除/);
-      assert.match(
-        notice.textContent!,
-        /空き容量.*中断.*手動で削除せずに再同期.*JSONL.*先に同期.*新しい端末/,
-      );
+    const checkPanel = () => {
+      assert.equal(box.querySelector('.packed-sync'), null);
+      assert.doesNotMatch(box.textContent!, /まとめて同期|旧形式の個別ファイル|移行中はクラウド/);
+      assert.match(box.querySelector('.storage-info')!.textContent!, /削除も同期.*バックアップ/);
     };
-    checkNotice();
+    checkPanel();
+    assert.match(box.textContent!, /接続前にバックアップ.*すべての端末.*最新版/);
     assert.equal(library.sync.status, 'local');
     library.sync = { status: 'connected', provider };
     panelUpdates.sync!();
-    checkNotice();
+    checkPanel();
+    assert.doesNotMatch(box.textContent!, /接続前にバックアップ/);
     box.querySelector<HTMLButtonElement>('#provider-tab-remotestorage')!.click();
     assert.equal(box.querySelector('.packed-sync'), null);
     box.remove();
@@ -270,17 +266,17 @@ test('Driveの認証期限の目安は最終同期と別の行に表示し、担
   assert.equal(step({ phase: 'receiving', received: 7 }), 'カードを受信中… 受信済み 7件');
   assert.equal(step({ phase: 'sending', total: 3 }), 'カードを送信中… 送信対象 3件');
   assert.equal(step({ phase: 'verifying', done: 2, total: 12 }), '保存先を確認中… 確認済み 2 / 12件');
-  assert.equal(step({ phase: 'retiring', done: 2, total: 3 }), '旧ファイルを整理中… 2 / 3ファイル');
+  assert.equal(step({ phase: 'retiring', done: 2, total: 3 }), '同期データを最適化しています… 2 / 3件');
   assert.equal(
     step({ phase: 'articles', done: 6, total: 15, sending: 1, receiving: 2 }),
     '記事本文を送受信中… 確認済み 6 / 15件',
   );
   assert.equal(summary.querySelector('strong')?.textContent, '接続時の全件照合中…');
   for (const [language, text, retiring] of [
-    ['en', 'Checking cards… Checked: 1 of 7', 'Removing old card files… 1 of 7 files'],
-    ['ko', '카드 대조 중… 확인한 항목 1 / 7건', '기존 카드 파일 정리 중… 파일 1 / 7개'],
-    ['zh-CN', '正在核对卡片… 已核对 1 / 7 项', '正在清理旧版卡片文件… 1 / 7 个文件'],
-    ['zh-TW', '正在核對卡片… 已核對 1 / 7 項', '正在清理舊版卡片檔案… 1 / 7 個檔案'],
+    ['en', 'Checking cards… Checked: 1 of 7', 'Optimizing synced data… 1 of 7 items'],
+    ['ko', '카드 대조 중… 확인한 항목 1 / 7건', '동기화 데이터 최적화 중… 1 / 7건'],
+    ['zh-CN', '正在核对卡片… 已核对 1 / 7 项', '正在优化同步数据… 1 / 7 项'],
+    ['zh-TW', '正在核對卡片… 已核對 1 / 7 項', '正在最佳化同步資料… 1 / 7 項'],
   ]) {
     setLanguage(language);
     assert.equal(step({ phase: 'checking', done: 1, total: 7 }), text);

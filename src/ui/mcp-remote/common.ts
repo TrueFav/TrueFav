@@ -41,6 +41,16 @@ export function field(title: string, id: string) {
 }
 
 export const splitLabel = () => uiText('検索用データを分割保存', 'Split search data into files');
+export const splitSearchHint = () =>
+  uiText(
+    '通常検索では投稿・概要と許可したメモの各先頭240文字を探します。対応サーバーでは、投稿・概要、メモ、記事本文のどれを探すかAIに伝えると、その項目を共有した範囲の最後まで検索できます。',
+    'Regular search covers the first 240 characters of each post, summary and permitted note. On supported servers, ask AI to search one field at a time (post or summary, note, or article text). It can search the entire shared portion of that field.',
+  );
+export const singleSearchHint = () =>
+  uiText(
+    '投稿・概要と許可したメモは各先頭2,000文字まで検索できます。記事本文は対象外です。',
+    'Search covers the first 2,000 characters of each post, summary and permitted note. Article text is excluded.',
+  );
 export const fullMemoLabel = () => uiText('メモ全文を詳細に含める', 'Include full notes in details');
 export const articleLabel = () =>
   uiText('取得済みの記事本文を詳細に含める', 'Include captured article text in details');

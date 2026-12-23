@@ -1,5 +1,6 @@
 import { uiText } from './i18n';
 import { validatedRecord } from './library-record';
+import { invalidSyncFile } from './sync-recovery';
 import type { Favorite } from './types';
 import { UserError } from './user-error';
 import { normalizePost } from './validation';
@@ -18,8 +19,8 @@ export function checkPack(valid: unknown): asserts valid {
   if (!valid)
     throw new UserError(
       uiText(
-        'まとめて同期のデータを確認できませんでした。同期をやり直してください。',
-        'Couldn’t verify grouped cards. Try syncing again.',
+        '同期データを確認できませんでした。同期をやり直してください。',
+        'Couldn’t verify synced data. Try syncing again.',
       ),
     );
 }
@@ -73,16 +74,13 @@ export async function encodePack(
 }
 
 export async function decodePack(name: string, raw: unknown) {
-  if (typeof raw === 'string') {
-    checkPack(raw.length <= maxPackBytes);
-    raw = JSON.parse(raw);
-  }
-  const data = raw as Pack & { digest: string };
+  const data = parseSyncFile(raw) as Pack & { digest: string };
   checkPack(data && data.name === name && (data.format === 1 || data.format === 2) && packName.test(name));
   const { format, cards, sources, digest } = data;
   checkPack(Array.isArray(cards) && Array.isArray(sources) && sources.length <= cards.length);
   checkPack(format === 1 || sources.length > 0);
-  checkPack((await fingerprint(JSON.stringify({ format, name, cards, sources }))) === digest);
+  if ((await fingerprint(JSON.stringify({ format, name, cards, sources }))) !== digest)
+    throw invalidSyncFile();
   const originals = new Map<string, FileStamp>();
   for (const source of sources) {
     checkPack(Array.isArray(source) && source.length === 3);
@@ -102,4 +100,14 @@ export async function decodePack(name: string, raw: unknown) {
   }
   for (const id of originals.keys()) checkPack(records.has(id));
   return { records, originals, digest, retiring: format === 2 };
+}
+
+export function parseSyncFile(raw: unknown) {
+  if (typeof raw !== 'string') return raw;
+  checkPack(raw.length <= maxPackBytes);
+  try {
+    return JSON.parse(raw);
+  } catch {
+    throw invalidSyncFile();
+  }
 }

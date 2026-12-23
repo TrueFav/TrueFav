@@ -107,7 +107,7 @@ test('全共有形式で許可したpixiv作品だけにphixivのリンクを添
   }
 });
 
-test('分割共有は検索・統計に索引だけを使い、要求されたカードの1項目だけを分割して返す', async () => {
+test('分割共有は通常検索・統計に索引だけを使い、指定された共有項目だけを詳細検索する', async () => {
   const memo = '海'.repeat(3999) + '🌊' + '末尾だけの語';
   const article = '記事にだけ含む語';
   const otherId = 'web-' + 'b'.repeat(64);
@@ -137,6 +137,10 @@ test('分割共有は検索・統計に索引だけを使い、要求された�
   });
   const names = (await rpc('tools/list')).result.tools;
   assert.ok(names.find((entry: any) => entry.name === 'get_bookmark').inputSchema.properties.detail);
+  assert.deepEqual(
+    names.find((entry: any) => entry.name === 'search_bookmarks').inputSchema.properties.detail.enum,
+    ['text', 'memo', 'article'],
+  );
   assert.equal((await call('get_statistics')).result.structuredContent.cards, 2);
   for (const query of ['末尾だけの語', article, '投稿末尾']) {
     assert.equal((await call('search_bookmarks', { query })).result.structuredContent.total, 0);
@@ -150,6 +154,16 @@ test('分割共有は検索・統計に索引だけを使い、要求された�
   assert.equal((await get('article', 0, 'web-' + 'c'.repeat(64))).result.isError, true);
   assert.equal((await get('private')).result.isError, true);
   assert.equal((await get('memo', -1)).result.isError, true);
+  const search = (args: object) => call('search_bookmarks', args);
+  for (const query of [undefined, '-空', '旅 '.repeat(13)]) {
+    assert.equal((await search({ detail: 'memo', query })).result.isError, true);
+  }
+  for (const args of [
+    { detail: 'article', query: '記事', tag: '対象外' },
+    { detail: 'memo', query: '末尾', site: 'other.example' },
+    { detail: 'text', query: '空', author: '別の投稿者' },
+  ])
+    assert.equal((await search(args)).result.structuredContent.total, 0);
   assert.equal(reads, 0);
   const first = (await get('memo')).result.structuredContent;
   assert.equal(reads, 1);
@@ -163,10 +177,31 @@ test('分割共有は検索・統計に索引だけを使い、要求された�
   assert.equal(result.result.structuredContent.content, article);
   assert.doesNotMatch(JSON.stringify(result), /末尾だけの語|投稿末尾/);
   assert.equal((await get('text', 0, otherId)).result.structuredContent.content, text);
+  for (const [detail, query, id] of [
+    ['text', '投稿末尾', otherId],
+    ['article', article, item.id],
+    ['memo', '末尾だけの語', item.id],
+  ]) {
+    const before: number = reads;
+    const result = (await search({ detail, query, tag: '春', site: 'sample.example' })).result
+      .structuredContent;
+    assert.equal(reads, before + 1);
+    assert.equal(result.detail, detail);
+    assert.equal(result.total, 1);
+    assert.equal(result.items[0].id, id);
+    assert.ok(result.items[0].excerpt.includes(query));
+    assert.ok(result.items[0].excerpt.length <= 180);
+    for (const key of ['part', 'text', 'memo', 'article']) assert.ok(!Object.hasOwn(result.items[0], key));
+  }
+  assert.equal((await search({ detail: 'text', query: '"abc 春" -雨' })).result.structuredContent.total, 1);
+  assert.equal((await search({ detail: 'memo', query: '海 -末尾' })).result.structuredContent.total, 0);
+  assert.equal((await search({ detail: 'text', query: article })).result.structuredContent.total, 0);
+  assert.equal((await search({ detail: 'memo', query: article })).result.structuredContent.total, 0);
   Object.assign(store, { readPart: async () => file.replace(article, 'tampered') });
   const rejected = await get('article');
   assert.equal(rejected.error.code, -32603);
   assert.doesNotMatch(JSON.stringify(rejected), /tampered/);
+  assert.equal((await search({ detail: 'memo', query: '海' })).error.code, -32603);
 });
 
 test('分割共有で未許可の詳細は読み出さず、従来の共有は詳細取得の指定を受け付けない', async () => {
@@ -190,7 +225,16 @@ test('分割共有で未許可の詳細は読み出さず、従来の共有は�
     const result = await call('get_bookmark', { id: item.id, detail });
     assert.equal(result.result.isError, true);
     assert.equal((await fixture().call('get_bookmark', { id: item.id, detail })).result.isError, true);
+    assert.equal((await call('search_bookmarks', { query: '海', detail })).result.isError, true);
   }
+  assert.equal(
+    (await fixture().call('search_bookmarks', { query: '春', detail: 'text' })).result.isError,
+    true,
+  );
+  assert.equal(
+    (await call('search_bookmarks', { query: '春', detail: 'text' })).result.structuredContent.total,
+    1,
+  );
   assert.equal(reads, 0);
 });
 

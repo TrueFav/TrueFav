@@ -56,7 +56,7 @@ export async function migrateSingleFiles({
   // 同期を確定しない。端末に記録するのは版と照合用の値だけ。
   const verifiedGroups = new Map<string, FileStamp & { digest: string }>();
   for (const [name, digest] of digests) verifiedGroups.set(name, { ...files.get(name)!, digest });
-  await versions.saveGroups(verifiedGroups);
+  await versions.saveGroups(verifiedGroups, { beforeRetire: true });
 
   // 長い移行中に他端末が組を更新していないか、片付ける直前にも版と内容を確認する。
   // 応答を失っても、形式2の組に記録した元の版と次回の一覧から進捗を判断できる。

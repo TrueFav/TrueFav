@@ -1,15 +1,15 @@
 import type { TranslationTable } from './table';
 
 export const aiSharingMessages: TranslationTable = {
-  'This addition falls outside the first 240 characters that AI can search.': [
-    '이번에 추가하는 내용은 AI가 검색할 수 있는 첫 240자에 포함되지 않습니다.',
-    '本次追加的内容不在 AI 可搜索的前 240 个字符内。',
-    '這次附加的內容不在 AI 可搜尋的前 240 個字元內。',
+  'This addition falls outside the first 240 characters covered by regular search.': [
+    '이번에 추가하는 내용은 기본 검색 범위인 첫 240자에 포함되지 않습니다.',
+    '本次追加的内容不在普通搜索覆盖的前 240 个字符内。',
+    '這次附加的內容不在一般搜尋涵蓋的前 240 個字元內。',
   ],
-  'AI can search the first 240 characters of the note.': [
-    'AI는 메모의 첫 240자를 검색할 수 있습니다.',
-    'AI 可搜索笔记的前 240 个字符。',
-    'AI 可搜尋筆記的前 240 個字元。',
+  'Regular search covers the first 240 characters of the note.': [
+    '기본 검색은 메모의 첫 240자를 대상으로 합니다.',
+    '普通搜索涵盖笔记的前 240 个字符。',
+    '一般搜尋涵蓋筆記的前 240 個字元。',
   ],
   'After the update, AI can read the full note in the card details.': [
     '업데이트 후 AI는 카드 상세 정보에서 메모 전체를 읽을 수 있습니다.',
@@ -21,10 +21,10 @@ export const aiSharingMessages: TranslationTable = {
     '更新后，AI 可在卡片详情中读取笔记的前 2,000 个字符。',
     '更新後，AI 可在卡片詳細資料中讀取筆記的前 2,000 個字元。',
   ],
-  'AI cannot replace this note because the original exceeds the 240 searchable characters.': [
-    '원래 메모가 검색 가능한 240자를 초과해 AI의 교체 요청을 반영할 수 없습니다.',
-    '原笔记超过可搜索的 240 个字符，无法应用 AI 的替换请求。',
-    '原筆記超過可搜尋的 240 個字元，無法套用 AI 的取代請求。',
+  'AI cannot replace this note because the original exceeds the 240 characters covered by regular search.': [
+    '원래 메모가 기본 검색 범위인 240자를 초과해 AI의 교체 요청을 반영할 수 없습니다.',
+    '原笔记超过普通搜索涵盖的 240 个字符，无法应用 AI 的替换请求。',
+    '原筆記超過一般搜尋涵蓋的 240 個字元，無法套用 AI 的取代請求。',
   ],
   'Local AI inbox and change history': [
     'PC의 AI 받은 요청 및 변경 기록',
@@ -372,12 +372,6 @@ export const aiSharingMessages: TranslationTable = {
     '不共享附加图片。',
     '不分享附加圖片。',
   ],
-  'Search covers up to 240 characters each of text and notes. The rest and any article text are available through card details.':
-    [
-      '본문·요약과 메모는 각각 처음 240자까지 검색할 수 있습니다. 나머지 내용과 글 본문은 카드 상세 정보에서 읽을 수 있습니다.',
-      '帖子或摘要和笔记各自的前 240 个字符可供搜索。其余内容及文章正文可通过卡片详情获取。',
-      '貼文或摘要與筆記各自的前 240 個字元可供搜尋。其餘內容及文章正文可透過卡片詳細資料取得。',
-    ],
   'Only the shared excerpts are shown.': [
     '공유할 부분만 표시합니다.',
     '仅显示将共享的摘录。',

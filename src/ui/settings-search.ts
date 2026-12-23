@@ -10,8 +10,7 @@ import { socialInfo } from '../lib/social';
 import { el, button } from './elements';
 import { isDemo, web, providerNames } from './library-state';
 import { availableCaptureServices } from './social-options';
-import { packedSyncTitle } from './storage-packed';
-import { syncGuidance } from './sync-guidance';
+import { feedbackLabel } from './diagnostics';
 import type { SettingsTab } from './settings';
 
 type Section = readonly [SettingsTab, string, string];
@@ -25,11 +24,8 @@ function catalog() {
     items.push({ tab, label, selector, terms });
   add('general', uiText('表示言語 / Language', 'Language / 表示言語'), '.language-selector');
   if (!isDemo) {
-    const { configured } = syncGuidance(web);
     for (const provider of providerOptions) {
-      const grouped = configured(provider) && packedSyncTitle(provider);
-      const terms = grouped ? provider + ' ' + grouped : provider;
-      add('storage', providerNames[provider], '#provider-tab-' + provider, terms);
+      add('storage', providerNames[provider], '#provider-tab-' + provider, provider);
     }
     add(
       'general',
@@ -41,6 +37,13 @@ function catalog() {
         ' PIN Windows Hello パスワード 指紋 password',
     );
     add('general', uiText('更新履歴', 'Update history'), '.release-open', 'バージョン version');
+    add(
+      'general',
+      uiText('はじめての使い方', 'Getting started'),
+      '.settings-start',
+      uiText('ヘルプ・使い方', 'User guide'),
+    );
+    add('general', uiText('詳しい使い方', 'Detailed reference'), '.settings-reference', 'ガイド help');
     if (web || hasPagePanel(webext()))
       add(
         'advanced',
@@ -158,6 +161,7 @@ export function settingsSearch(
   options: readonly Section[],
   panel: HTMLElement,
   select: (index: number) => void,
+  showFeedback?: () => void,
 ) {
   const container = el('div', 'settings-find');
   const field = el('input', 'text-input');
@@ -175,6 +179,28 @@ export function settingsSearch(
     const query = normalize(field.value);
     if (!query) return;
     const words = query.split(/\s+/);
+    // 報告・提案はどのタブからでも開ける。入力途中の設定や接続画面は維持する。
+    if (showFeedback) {
+      const label = feedbackLabel();
+      const terms = normalize(
+        [
+          label,
+          uiText('不具合の報告', 'Report a bug'),
+          uiText('GitHubで改善を提案', 'Suggest an improvement on GitHub'),
+          uiText('不具合報告用の診断情報', 'Diagnostics for bug reports'),
+          'feedback フィードバック リクエスト',
+        ].join(' '),
+      );
+      if (words.every((word) => terms.includes(word))) {
+        list.append(
+          button(label, 'settings-match', () => {
+            field.value = '';
+            render();
+            showFeedback();
+          }),
+        );
+      }
+    }
     entries ??= [
       ...options.map(([tab, label]) => ({ tab, label, terms: tab === 'storage' ? 'クラウド sync' : '' })),
       ...catalog(),

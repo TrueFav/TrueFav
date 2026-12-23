@@ -1,3 +1,5 @@
+import { checkCloudStatus } from './sync-recovery';
+
 // Drive は同じフォルダーに同名のファイルを複数作れる。端末内の Web Locks に加え、
 // 新規作成の間だけ、親フォルダーの非公開アプリ属性を使って端末間で順番を決める。
 const files = '/drive/v3/files';
@@ -38,7 +40,10 @@ export function driveMetadata(backend: {
       headers: options.headers ?? {},
       ...(options.body && { body: options.body }),
     });
-    if (response?.status !== 200) throw new Error('Drive metadata ' + (response?.status ?? 0));
+    if (response?.status !== 200) {
+      if (response) checkCloudStatus(response.status, response.responseText);
+      throw new Error('Drive metadata ' + (response?.status ?? 0));
+    }
     return {
       json: async () => JSON.parse(response.responseText),
       headers: { get: (key) => response.getResponseHeader?.(key) ?? null },

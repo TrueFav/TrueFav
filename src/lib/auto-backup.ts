@@ -1,3 +1,4 @@
+import { openedProfile } from './profile-context';
 import { UserError } from './user-error';
 import { verifyBackup, writeBackup } from './backup';
 import { uiText } from './i18n';
@@ -133,7 +134,7 @@ export function unlockRecovery(password: string) {
 export function enableBackups(enabled: boolean) {
   return exclusiveRecovery(async () => {
     const state = await backupState();
-    if (enabled && recoveryLocked(state)) throw locked();
+    if (enabled && (recoveryLocked(state) || (openedProfile()?.locked && !state.protection))) throw locked();
     state.enabled = enabled;
     state.checked = undefined;
     state.problem = undefined;
@@ -273,7 +274,7 @@ export function runAutoBackup(force = false, now = Date.now()) {
     )
       return state;
 
-    if (recoveryLocked(state)) {
+    if (recoveryLocked(state) || (openedProfile()?.locked && !state.protection)) {
       if (force) throw locked();
       return state;
     }

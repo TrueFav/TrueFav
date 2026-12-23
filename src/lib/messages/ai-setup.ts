@@ -37,11 +37,23 @@ export const aiSetupMessages: TranslationTable = {
     '无法确认分文件存储支持情况。请关闭该选项或检查服务器。',
     '無法確認分檔儲存支援狀態。請關閉該選項或檢查伺服器。',
   ],
-  'Search covers the first 240 characters of each excerpt and note. AI can fetch details per card, normally up to 2,000 characters per field. The index and each of up to 8 detail files are limited to 4 MiB each.':
+  'Regular search covers the first 240 characters of each post, summary and permitted note. On supported servers, ask AI to search one field at a time (post or summary, note, or article text). It can search the entire shared portion of that field.':
     [
-      '발췌문과 메모의 처음 240자까지 검색합니다. AI는 카드별 상세 정보를 각 항목당 기본 2,000자까지 조회할 수 있습니다. 색인 1개와 상세 파일 최대 8개는 각각 4 MiB까지입니다.',
-      '只能搜索摘录和笔记各自的前 240 个字符。AI 可按卡片获取详情，每项默认最多 2,000 个字符。索引和最多 8 个详情文件各限 4 MiB。',
-      '僅可搜尋摘錄和筆記各自的前 240 個字元。AI 可逐張卡片取得詳細資料，每個欄位預設最多 2,000 個字元。索引及最多 8 個詳細資料檔各限 4 MiB。',
+      '기본 검색은 게시물·요약과 공유를 허용한 메모의 처음 240자까지 검색합니다. 지원하는 서버에서는 게시물·요약, 메모, 글 본문 중 하나를 지정해 AI에 검색을 요청하면 그 항목의 공유된 부분 전체를 검색합니다.',
+      '普通搜索仅检索帖子、摘要和已获准共享的笔记各自的前 240 个字符。在支持此功能的服务器上，您可以让 AI 指定搜索帖子或摘要、笔记、文章正文中的一项，检索该项已共享的全部内容。',
+      '一般搜尋只會搜尋貼文、摘要和允許分享的筆記各自的前 240 個字元。在支援此功能的伺服器上，您可以請 AI 搜尋貼文或摘要、筆記、文章正文其中一項，搜尋該欄位已分享的全部內容。',
+    ],
+  'Search covers the first 2,000 characters of each post, summary and permitted note. Article text is excluded.':
+    [
+      '게시물·요약과 공유를 허용한 메모의 처음 2,000자까지 검색합니다. 글 본문은 검색에서 제외됩니다.',
+      '可搜索帖子、摘要和已获准共享的笔记各自的前 2,000 个字符。文章正文不在搜索范围内。',
+      '可搜尋貼文、摘要和允許分享的筆記各自的前 2,000 個字元。搜尋範圍不包括文章正文。',
+    ],
+  'By default, up to 2,000 characters of each post, summary and permitted note are shared. The index is limited to 4 MiB in total, plus up to 8 detail files of 4 MiB each.':
+    [
+      '기본적으로 게시물·요약과 허용한 메모는 처음 2,000자까지 공유합니다. 색인은 총 4 MiB, 상세 파일은 파일당 4 MiB로 최대 8개까지 가능합니다.',
+      '默认共享帖子、摘要和获准共享的笔记各自的前 2,000 个字符。索引总大小上限为 4 MiB，另有最多 8 个详情文件，每个上限为 4 MiB。',
+      '預設分享貼文、摘要和允許分享的筆記各自的前 2,000 個字元。索引總大小上限為 4 MiB，另有最多 8 個詳細資料檔，每個上限為 4 MiB。',
     ],
   'Selected details are uploaded when sharing starts. Connected AI apps can retrieve them for every shared card. Notes can contain up to 100,000 characters and articles up to 50,000, potentially including private content.':
     [

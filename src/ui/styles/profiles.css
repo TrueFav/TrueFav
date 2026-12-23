@@ -1,3 +1,4 @@
+.profile-obscured #truefav-capture-panel,
 .profile-obscured body {
   visibility: hidden !important;
 }

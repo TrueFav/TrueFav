@@ -19,12 +19,15 @@ type Preview = { message: string; withTag?: string; blocked?: true };
 function splitHint(card: string, outsideSearch: boolean, fullMemos: boolean) {
   const search = outsideSearch
     ? uiText(
-        '今回の追記は検索対象の先頭240文字に含まれません。',
-        'This addition falls outside the first 240 characters that AI can search.',
+        '今回の追記は通常検索の対象になる先頭240文字に含まれません。',
+        'This addition falls outside the first 240 characters covered by regular search.',
       )
     : card +
       ' ' +
-      uiText('メモの検索対象は先頭240文字です。', 'AI can search the first 240 characters of the note.');
+      uiText(
+        '通常検索の対象はメモの先頭240文字です。',
+        'Regular search covers the first 240 characters of the note.',
+      );
   const detail = fullMemos
     ? uiText(
         '更新後、AIはカードの詳細からメモの全文を読めます。',
@@ -101,8 +104,8 @@ export function reviewSharing(
         return {
           blocked: true,
           message: uiText(
-            '元のメモが検索対象の240文字を超えているため、AIからの置き換え依頼は反映できません。',
-            'AI cannot replace this note because the original exceeds the 240 searchable characters.',
+            '元のメモが通常検索の240文字を超えているため、AIからの置き換え依頼は反映できません。',
+            'AI cannot replace this note because the original exceeds the 240 characters covered by regular search.',
           ),
         };
       }

@@ -108,7 +108,9 @@ const features = createLibraryFeatures(isDemo || inProfile() ? {} : libraryFeatu
   error: (text) => toast(text, true),
 });
 
-const jobs = createJobs(isDemo || inProfile() ? [] : Object.values(automations), () =>
+// 追加プロファイルでは個別に設定したバックアップだけを実行する。メインのAI共有は起動しない。
+const profileJobs = automations.backups ? [automations.backups] : [];
+const jobs = createJobs(isDemo ? [] : inProfile() ? profileJobs : Object.values(automations), () =>
   toast(uiText('自動処理を開始できませんでした。', 'An automatic task could not start.'), true),
 );
 

@@ -64,6 +64,44 @@ async function capture(page, name, width) {
   await page.screenshot({ path: resolve(output, name + '-' + width + '.png'), animations: 'disabled' });
 }
 
+async function checkStart(page, url, lang) {
+  // 最初の画面では、必要な操作だけが見える。詳細は従来のブックマークからも直接開ける。
+  await page.goto(url);
+  await page.locator('#start').waitFor();
+  assert.equal(await page.locator('.chapters').isVisible(), false);
+  assert.deepEqual(
+    await page.locator('.guide-steps li > a').evaluateAll((links) => links.map((a) => a.hash)),
+    ['#save', '#search', '#sync'],
+  );
+  const feedback = page.locator('.guide-feedback');
+  for (const template of ['bug_report', 'feature_request']) {
+    const href = 'https://github.com/TrueFav/TrueFav/issues/new?template=' + template + '.yml';
+    const link = feedback.locator(`a[href="${href}"]`);
+    assert.ok(await link.isVisible());
+    assert.equal(await link.getAttribute('rel'), 'noopener noreferrer');
+  }
+  for (const width of [1280, 320]) {
+    await page.setViewportSize(viewport(width));
+    await checkWidth(page, width);
+    if (lang === 'ja') await capture(page, 'getting-started', width);
+  }
+  await page.locator('.guide-steps a[href="#sync"]').click();
+  await page.locator('#sync').waitFor();
+  assert.equal(await page.locator('#start').isVisible(), false);
+  await page.goBack();
+  await page.locator('#start').waitFor();
+  await page.goto(url + '#profiles');
+  await page.reload();
+  await page.locator('#profiles').waitFor();
+  assert.ok(await page.locator('#profiles').evaluate((el) => el.getBoundingClientRect().top < innerHeight));
+  await page.locator('.guide-views a[href="#start"]').click();
+  await page.locator('#start').waitFor();
+  await page.locator('.guide-views a[href="#contents"]').click();
+  await page.locator('#contents').waitFor();
+  assert.equal(await page.locator('#contents li a').count(), sections.length);
+  assert.match(await page.locator('#split').innerText(), /240/);
+}
+
 // 取り込み前の共有案内と、通知を閉じた後の対処法を各言語の目次から探せること。
 async function checkImportGuides(browser) {
   const context = await browser.newContext({
@@ -133,7 +171,7 @@ async function checkImportGuides(browser) {
   ]) {
     const url = guide + (lang === 'ja' ? '' : lang + '/');
     await page.setViewportSize(viewport(320));
-    await page.goto(url);
+    await checkStart(page, url, lang);
     assert.equal(await page.locator('html').getAttribute('lang'), lang);
     await page.locator('#contents a[href="#migration"]').click();
     await page.waitForURL(url + '#migration');
@@ -184,6 +222,8 @@ async function checkImportGuides(browser) {
 // 遅延読み込みの画像もスクロールして検査する。リンク切れや代替テキストだけの表示を見逃さない。
 async function checkGuide(page, width) {
   await page.locator('h1').waitFor();
+  await page.locator('.guide-views a[href="#contents"]').click();
+  await page.locator('#contents').waitFor();
   assert.equal(await page.locator('html').getAttribute('lang'), 'ja');
   const saving = await page.locator('#save').innerText();
   assert.match(saving, /保存.*検索.*カードやメモ.*検索語.*開発者に送りません/);

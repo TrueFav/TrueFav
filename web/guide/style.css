@@ -191,6 +191,91 @@ h1 {
 .demo span {
   font-size: 19px;
 }
+/* 旧来の章リンクを開いた場合は、該当する詳細と目次を最初から表示する。
+   :has に未対応の環境と印刷時には両方の本文を残す。 */
+.guide-views {
+  display: flex;
+  justify-content: center;
+  gap: 8px 26px;
+  flex-wrap: wrap;
+  margin-top: 22px;
+}
+.guide-views a {
+  color: var(--muted);
+  font-weight: bold;
+  padding-block: 8px;
+  border-bottom: 3px solid transparent;
+  text-decoration: none;
+}
+.guide-views a:hover {
+  color: var(--accent);
+}
+@media screen {
+  main:not(:has(.layout :target)) .layout,
+  main:has(.layout :target) #start {
+    display: none;
+  }
+  main:not(:has(.layout :target)) .guide-views a[href='#start'],
+  main:has(.layout :target) .guide-views a[href='#contents'] {
+    color: var(--accent);
+    border-color: currentColor;
+  }
+}
+#start {
+  scroll-margin-top: 104px;
+  margin-top: 26px;
+}
+#start > p {
+  margin-top: 16px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.guide-steps {
+  counter-reset: lesson;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+  padding: 0;
+  list-style: none;
+}
+.guide-steps li {
+  counter-increment: lesson;
+  display: flex;
+  flex-direction: column;
+  padding: 20px;
+  border: 1px solid var(--line);
+  background: #fffdf8;
+  border-radius: 12px;
+}
+.guide-steps h2 {
+  margin-bottom: 12px;
+  font-size: 20px;
+  gap: 9px;
+}
+.guide-steps li > a {
+  margin-top: auto;
+  padding-top: 16px;
+  font-size: 14px;
+}
+.guide-steps li > h2::before {
+  content: counter(lesson, decimal-leading-zero);
+}
+.guide-feedback {
+  margin: 32px 0;
+}
+.guide-feedback div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 22px;
+  margin-top: 8px;
+}
+.intro .more {
+  display: flex;
+  gap: 4px 22px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+  font-size: 14px;
+}
 .layout {
   display: grid;
   grid-template-columns: 208px minmax(0, 1fr);
@@ -201,7 +286,9 @@ h1 {
 #contents {
   position: sticky;
   top: 30px;
-  scroll-margin-top: 30px;
+  scroll-margin-top: 104px;
+  max-height: calc(100dvh - 45px);
+  overflow-y: auto;
 }
 #contents p {
   font-weight: 700;
@@ -416,6 +503,7 @@ footer strong {
 @media (max-height: 510px) {
   #contents {
     position: static;
+    max-height: none;
   }
 }
 @media (max-width: 1000px) {
@@ -438,6 +526,10 @@ footer strong {
   }
 }
 @media (max-width: 800px) {
+  .guide-steps {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
   .layout {
     display: block;
     padding-top: 24px;
@@ -445,6 +537,7 @@ footer strong {
   #contents {
     position: static;
     margin-bottom: 36px;
+    max-height: none;
   }
   #contents ol {
     display: grid;

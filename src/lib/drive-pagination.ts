@@ -1,4 +1,5 @@
 import { UserError } from './user-error';
+import { checkCloudStatus } from './sync-recovery';
 import { uiText } from './i18n';
 
 /**
@@ -99,6 +100,7 @@ function isSyncEntry(path: string, name: string): boolean {
 
 function parsePage(response: DriveResponse): { items: DriveItem[]; nextPageToken?: string } {
   if (!response || response.status !== 200) {
+    if (response) checkCloudStatus(response.status, response.responseText);
     throw new Error(
       uiText(
         'Google Driveの一覧を取得できませんでした（{0}）。',

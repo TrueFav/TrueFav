@@ -126,6 +126,9 @@ try {
       assert.match(await outside.innerText(), /1.*1/);
       await page.locator('#settings-tab-general').click();
       await page.locator('.backup-health').filter({ hasText: date }).waitFor();
+      const guide = './guide/' + (lang === 'ja' ? '' : lang + '/');
+      assert.equal(await page.locator('.settings-start').getAttribute('href'), guide);
+      assert.equal(await page.locator('.settings-reference').getAttribute('href'), guide + '#contents');
       await page.locator('.issue-trigger').click();
       // 利用者の操作前にはコピーしない。コピーを拒否した場合はテキストを選択できる。
       const preview = page.locator('#issue-preview');
@@ -140,9 +143,13 @@ try {
       assert.ok(report.includes('Sync queue: n/a'));
       assert.doesNotMatch(report, /private|XYZ|secret|https|92%|@/);
       assert.deepEqual(await page.evaluate(() => window.copies), []);
-      assert.equal(
-        await preview.locator('a').getAttribute('href'),
-        'https://github.com/TrueFav/TrueFav/issues/new?template=bug_report.yml',
+      assert.deepEqual(
+        await preview.locator('a').evaluateAll((links) => links.map((a) => [a.href, a.target, a.rel])),
+        ['bug_report', 'feature_request'].map((name) => [
+          'https://github.com/TrueFav/TrueFav/issues/new?template=' + name + '.yml',
+          '_blank',
+          'noopener noreferrer',
+        ]),
       );
       await copy.click();
       assert.deepEqual(await page.evaluate(() => window.copies), [report]);
@@ -157,6 +164,15 @@ try {
       );
       await page.locator('#settings-tab-data').click();
       assert.equal(await preview.isVisible(), false);
+      // 設定を検索して要望欄を開いても、入力中の設定は維持される。
+      const query = { ja: '要望', en: 'suggest', ko: '제안', 'zh-CN': '建议', 'zh-TW': '建議' }[lang];
+      const field = page.locator('.settings-find input');
+      await field.fill(query);
+      await field.press('Enter');
+      await preview.waitFor();
+      assert.equal(await page.locator('#settings-tab-data').getAttribute('aria-selected'), 'true');
+      assert.equal(await page.locator('#automatic-shortcuts').isChecked(), true);
+      assert.deepEqual(await page.evaluate(() => window.copies), [report]);
       await page.keyboard.press('Escape');
       await page.evaluate(() => {
         window.usage = 74;

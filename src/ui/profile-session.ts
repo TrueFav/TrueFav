@@ -1,3 +1,4 @@
+import { capturePreference, receiveProfileCaptures } from './profile-capture';
 import { bindProfile, inProfile, libraryDatabase, openLibrary, reserveProfile } from '../lib/profile-context';
 import { awaitVault, openVault } from '../lib/profile-vault';
 import { profiles, type Profile, unlockProfile, sameDescriptor } from '../lib/profiles';
@@ -72,6 +73,7 @@ export async function exitProfile() {
   clearTimeout(timer);
   activeRequest?.abort();
   // 復号済みのダイアログ、入力欄やプレビューを先に隠す。保存中のトランザクションは待つ。
+  document.getElementById('truefav-capture-panel')?.remove();
   document.body.replaceChildren();
   try {
     const db = await libraryDatabase();
@@ -303,6 +305,14 @@ function schedule() {
 export function watchProfile(onStatus: () => void) {
   const p = currentProfile;
   if (!p || !inProfile()) return;
+  receiveProfileCaptures(
+    p.descriptor,
+    () =>
+      !leaving &&
+      !library.loadFailed &&
+      !library.transferring &&
+      (!p.descriptor.lock || Date.now() < deadline),
+  );
   void recoverBackupSummary(p.descriptor.id).catch(() => {});
   updateStatus = onStatus;
   subscribe((_, received) => {
@@ -342,8 +352,8 @@ export function profileStatusPanel(openData?: () => void) {
     'p',
     'profile-caption',
     uiText(
-      'この一覧だけが保存と検索の対象です。SNSの自動保存、右クリック、クイック検索、新しいタブ、AI連携はメイン専用です。',
-      'Only this library is shown here. Social captures, right-click saves, Quick Search, New Tab and AI sharing use the main library only.',
+      'クイック検索・サイドバー・新しいタブ・AI連携はメイン専用です。この一覧を閉じるかロックすると、ここへの保存は止まります。',
+      'Quick Search, sidebar, New Tab and AI use Main only. Closing or locking this library stops saves here.',
     ),
   );
   const detail = el('div', 'profile-column');
@@ -422,6 +432,7 @@ export function profileStatusPanel(openData?: () => void) {
       ),
     );
   modal.body.append(description);
+  capturePreference(modal.body, p.descriptor);
   if (p.enabled)
     modal.body.append(
       el(

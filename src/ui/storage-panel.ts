@@ -8,7 +8,6 @@ import { button, el, icon } from './elements';
 import { isDemo, library, memoEditors, providerNames, web } from './library-state';
 import { policyLinks } from './preferences';
 import { pendingMemoPanel } from './storage-conflicts';
-import { packedSyncNotice } from './storage-packed';
 import { appendProviderFields, providerMark } from './storage-provider';
 import { storageStatus } from './storage-status';
 import { syncGuidance } from './sync-guidance';
@@ -37,6 +36,7 @@ function storageInfo(
 ) {
   const info = el('div', 'storage-info');
   const recommend = !isDemo && !suggested && !library.sync.provider && recommendation;
+  const backup = el('p');
   info.append(
     icon('cloud'),
     el('h3', '', recommend || uiText('あなたの保存先につなぐ', 'Connect your storage')),
@@ -51,17 +51,22 @@ function storageInfo(
         'Sync includes existing cards, tags, articles, notes, attachments, trash and deletion records, even notes and images hidden from AI. Stay disconnected to keep these on this device.',
       ),
     ),
-    el(
-      'p',
-      '',
-      uiText(
-        '削除も同期されるため、大切なカードは別にバックアップを残してください。',
-        'Deletions sync across devices, so keep a separate backup of important cards.',
-      ),
-    ),
+    backup,
   );
 
-  return info;
+  function updateBackupAdvice(beforeConnection: boolean) {
+    backup.textContent = beforeConnection
+      ? uiText(
+          '削除も同期されます。接続前にバックアップを取り、すべての端末でTrueFavを最新版に更新してください。',
+          'Deletions sync across devices. Before connecting, back up your cards and update TrueFav on all devices.',
+        )
+      : uiText(
+          '削除も同期されるため、大切なカードは別にバックアップを残してください。',
+          'Deletions sync across devices, so keep a separate backup of important cards.',
+        );
+  }
+  updateBackupAdvice(false);
+  return { info, updateBackupAdvice };
 }
 
 // 同じダイアログでタブを切り替えても入力中の接続先を保持する。
@@ -79,7 +84,7 @@ export function createStoragePanel(
   return function showStorage(panel: HTMLElement) {
     const guidance = syncGuidance(web);
     const { configured } = guidance;
-    const info = storageInfo(guidance, suggested);
+    const { info, updateBackupAdvice } = storageInfo(guidance, suggested);
     panel.append(info, policyLinks(true));
     if (suggested)
       panel.append(
@@ -241,6 +246,9 @@ export function createStoragePanel(
         return;
       }
       status.update(current);
+      updateBackupAdvice(
+        canConnect && (selectedProvider === 'googledrive' || selectedProvider === 'dropbox'),
+      );
       pending.update();
       updateProviderTabs(current);
 
@@ -284,8 +292,6 @@ export function createStoragePanel(
       });
 
       switchingNote = el('p', 'provider-switch-note');
-      const notice = configured(selectedProvider) ? packedSyncNotice(selectedProvider) : undefined;
-      if (notice) form.append(notice);
       connect = button('', 'button primary', undefined, 'cloud');
       connect.type = 'submit';
       form.append(switchingNote, connect);

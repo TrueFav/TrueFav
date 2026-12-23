@@ -20,6 +20,7 @@ import {
   updateMemo,
 } from '../src/lib/repository';
 import { SyncCards } from '../src/lib/sync-cards';
+import { SyncRecovery } from '../src/lib/sync-recovery';
 import type { SyncReporter } from '../src/lib/sync-progress';
 import type { SyncTransport } from '../src/lib/sync-transport';
 
@@ -276,6 +277,113 @@ describe('メインのまとめて同期', () => {
     await assert.rejects(f.sync());
     assert.equal(f.retired.length, 0);
     assert.equal(f.files.get(key)!.body, copy.text);
+  });
+
+  test('移行後に旧版が同じカードを再送したら、個別の実体も読み直して重複だけを整理する', async () => {
+    const f = fixture();
+    const note = await saveNote({ memo: '初版' });
+    await f.sync();
+    const name = note.id + '.json';
+    f.save(name, JSON.stringify(note));
+    await updateMemo(note.id, '未送信の変更');
+    const result = await f.sync();
+    assert(result.reads.includes(name));
+    assert.deepEqual(f.retired, [name]);
+    assert.equal(f.files.size, 1);
+    assert.equal((await pendingIds()).size, 0);
+    await empty();
+    assert.equal((await f.sync()).records[0].memo, '未送信の変更');
+  });
+
+  test('旧版と新版に異なる内容があれば、ほかの個別ファイルも含めて変更せず、案内に内容を出さない', async () => {
+    const f = fixture();
+    const note = await saveNote({ memo: '新形式の秘密' });
+    await f.sync();
+    f.save(note.id + '.json', JSON.stringify({ ...note, memo: '旧形式の秘密' }));
+    const other = await createNote({ memo: '別のカード' });
+    f.save(other.id + '.json', JSON.stringify(other));
+    await updateMemo(note.id, 'この端末の編集');
+    const before = structuredClone(f.files);
+    await assert.rejects(f.sync(), (error) => {
+      assert(error instanceof SyncRecovery);
+      assert.match(error.message, /旧形式と新形式/);
+      assert.match(error.advice, /各端末でバックアップ/);
+      assert.doesNotMatch(error.message + error.advice, /秘密|この端末の編集/);
+      return true;
+    });
+    assert.deepEqual(f.files, before);
+    assert.deepEqual(f.retired, []);
+    assert.deepEqual(await pendingIds(), new Set([note.id]));
+    assert.deepEqual(
+      (await listRecords()).map((post) => post.memo),
+      ['この端末の編集'],
+    );
+  });
+
+  test('整理の応答を失った後、旧端末が古い個別ファイルを再作成しても移行中の新しいメモを失わない', async () => {
+    const f = fixture();
+    const note = await createNote({ memo: '新しいメモ' });
+    const name = note.id + '.json';
+    const key = groupOf(note.id);
+    f.save(name, JSON.stringify(note));
+    f.events.afterRetire = async () => {
+      f.events.afterRetire = undefined;
+      throw new Error('offline');
+    };
+    await assert.rejects(f.sync(), /offline/);
+    const saved = f.files.get(key)!;
+    assert((await decodePack(key, saved.body)).retiring);
+    await empty();
+    const updatedAt = new Date(Date.parse(note.updatedAt) - 1000).toISOString();
+    f.save(name, JSON.stringify({ ...note, updatedAt, memo: '古いメモ' }));
+    await assert.rejects(f.sync(), /旧形式と新形式/);
+    assert.deepEqual(f.files.get(key), saved);
+    assert(f.files.has(name));
+    assert.deepEqual(await listRecords(), []);
+  });
+
+  test('照合記録を保存する空きがない端末では、旧ファイルに触れず、復旧後に整理する', async (t) => {
+    const f = fixture();
+    const note = await createNote({ memo: '移行中' });
+    const name = note.id + '.json';
+    f.save(name, JSON.stringify(note));
+    const put = IDBObjectStore.prototype.put;
+    const fail = t.mock.method(
+      IDBObjectStore.prototype,
+      'put',
+      function (this: IDBObjectStore, ...args: Parameters<typeof put>) {
+        if (this.name === 'meta' && args[1] === CARD_VERSIONS_KEY)
+          throw new DOMException('容量不足', 'QuotaExceededError');
+        return put.apply(this, args);
+      },
+    );
+    await assert.rejects(f.sync(), { name: 'QuotaExceededError' });
+    assert(f.files.has(name));
+    assert.deepEqual(f.retired, []);
+    fail.mock.restore();
+    await f.sync();
+    assert.deepEqual(f.retired, [name]);
+    assert.equal((await listRecords())[0].memo, note.memo);
+  });
+
+  test('整理中に他端末が先に移行を完了して編集した場合、再照合してその編集を引き継ぐ', async () => {
+    const f = fixture();
+    const note = await createNote({ memo: '元の版' });
+    const key = groupOf(note.id);
+    const name = note.id + '.json';
+    f.save(name, JSON.stringify(note));
+    f.events.beforeRetire = async () => {
+      f.events.beforeRetire = undefined;
+      f.files.delete(name);
+      const updatedAt = new Date(Date.parse(note.updatedAt) + 1000).toISOString();
+      const pack = await encodePack(key, [{ ...note, updatedAt, memo: '他端末で編集' }]);
+      f.save(key, pack.text);
+    };
+    const result = await f.sync();
+    assert.equal(result.records[0].memo, '他端末で編集');
+    assert.equal((await listRecords())[0].memo, '他端末で編集');
+    assert.deepEqual(f.retired, []);
+    assert.equal(f.files.size, 1);
   });
 
   test('0.21.1で同じ組に混在した個別の控えと新規カードを両方残す', async () => {

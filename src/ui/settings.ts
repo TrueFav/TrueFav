@@ -11,7 +11,8 @@ import { storageHealth } from './storage-health';
 import { storageSizePanel } from './storage-size';
 import { protectionPanel } from './protection';
 import { action, clearPanelUpdates, dialog, toast } from './dialogs';
-import { button, el, sampleLink } from './elements';
+import { button, el, guideLink, helpPath, sampleLink } from './elements';
+import { officialSite } from '../lib/launcher-protocol';
 import { isDemo, library, sampleBodies, web, type LibraryView } from './library-state';
 import { languageSelector, policyLinks } from './preferences';
 import { showAiSettings } from './settings-ai';
@@ -30,11 +31,26 @@ import { profileStatusPanel } from './profile-session';
 
 export type SettingsTab = 'general' | 'advanced' | 'social' | 'storage' | 'ai' | 'data';
 
+function guides() {
+  const links = el('div', 'settings-guides');
+  const start = guideLink(uiText('はじめての使い方', 'Getting started'));
+  const reference = guideLink(uiText('詳しい使い方', 'Detailed reference'));
+  // Web版は設置先、ガイドを同梱しない拡張版は公式サイトを開く。
+  const href = web ? helpPath('guide') : new URL(helpPath('guide'), officialSite).href;
+  start.href = href;
+  reference.href = href + '#contents';
+  start.classList.add('settings-start');
+  reference.classList.add('settings-reference');
+  links.append(start, reference, sampleLink());
+  return links;
+}
+
 export function showSettings(view: LibraryView, tab: SettingsTab, suggested?: CloudProvider) {
   if (inProfile()) {
     if (tab !== 'data') return profileStatusPanel();
     const transfer = dialog(uiText('バックアップとデータ管理', 'Backups & data'));
     backupControls(transfer.body, view);
+    recoveryControls(transfer.body, view, automations.backups);
     return;
   }
   const { refresh, renderGrid } = view;
@@ -171,22 +187,19 @@ export function showSettings(view: LibraryView, tab: SettingsTab, suggested?: Cl
           () => select(options.findIndex(([id]) => id === 'storage')),
         ),
       );
-    if (!isDemo)
-      panel.append(
-        sampleLink(),
-        releaseHistory((tab) => select(options.findIndex(([id]) => id === tab))),
+    const actions = el('div', 'settings-shortcuts');
+    if (!web)
+      actions.append(
+        button(
+          uiText('SNSの連携を設定する', 'Set up social sites'),
+          'button secondary small settings-social-link',
+          () => select(options.findIndex(([id]) => id === 'social')),
+          'link',
+        ),
       );
-
-    panel.append(
-      button(
-        web
-          ? uiText('スマホから保存', 'Save from phone')
-          : uiText('SNSの連携を設定する', 'Set up social sites'),
-        'button secondary small settings-social-link',
-        () => select(options.findIndex(([id]) => id === 'social')),
-        'link',
-      ),
-    );
+    if (!isDemo) actions.append(releaseHistory((tab) => select(options.findIndex(([id]) => id === tab))));
+    if (actions.childElementCount) panel.append(actions);
+    if (!isDemo) panel.append(guides());
     panel.append(
       el('h3', 'settings-data-title', uiText('データの保存先', 'Where your data is stored')),
       el(
@@ -297,7 +310,7 @@ export function showSettings(view: LibraryView, tab: SettingsTab, suggested?: Cl
   }
 
   renderTab(tab);
-  modal.body.append(settingsSearch(options, panel, select), tabs, panel);
+  modal.body.append(settingsSearch(options, panel, select, report?.show), tabs, panel);
   if (report) modal.body.append(report.section);
   modal.footer.append(
     ...(report ? [report.trigger] : []),

@@ -83,6 +83,41 @@
           <path fill="#dca34f" d="M298 22Q298 39 314 41Q298 43 298 60Q295 44 282 41Q296 38 298 22Z" />
         </svg>
       </div>
+      <nav class="guide-views" aria-label="選擇指南">
+        <a href="#start">快速入門</a>
+        <a href="#contents">詳細指南</a>
+      </nav>
+      <article id="start" aria-label="快速入門">
+        <ol class="guide-steps">
+          <li>
+            <h2>儲存喜歡的網頁</h2>
+            <p>
+              選擇「貼上網址」或「新增網址」，填入咖啡店的網址和店名。在「我的筆記」中寫下「靠窗的位子適合看書」，然後儲存。
+            </p>
+            <a href="#save">貼上連結前的注意事項 <span aria-hidden="true">→</span></a>
+          </li>
+          <li>
+            <h2>憑印象找回卡片</h2>
+            <p>
+              在清單的搜尋欄中輸入「靠窗」。即使忘記店名，也能透過剛才的筆記找到卡片。點選連結即可開啟咖啡店的網頁。
+            </p>
+            <a href="#search">依標籤或日期篩選 <span aria-hidden="true">→</span></a>
+          </li>
+          <li>
+            <h2>跨裝置同步（選用）</h2>
+            <p>
+              卡片會儲存在這個瀏覽器中。若想在手機上查看，請先更新所有裝置並備份，再到「儲存與同步」連線至相同的
+              Google Drive 或 Dropbox 帳號。
+            </p>
+            <a href="#sync">開始同步前的注意事項 <span aria-hidden="true">→</span></a>
+          </li>
+        </ol>
+        <p>
+          貼上連結時可能會連線到該網站尋找預覽圖。 刪除操作也會同步。請為重要卡片另外保留一份<a href="#backup"
+            >備份</a
+          >。
+        </p>
+      </article>
       <div class="layout">
         <nav id="contents" aria-label="本頁目錄">
           <p>本頁目錄</p>
@@ -869,8 +904,11 @@
               <summary>將大型收藏庫分檔儲存</summary>
               <p>
                 建立新連線時選擇「分檔儲存搜尋資料」。搜尋索引總大小上限為 4 MiB，詳細資料最多可分成 8
-                個檔案，每個檔案上限為 4 MiB。搜尋範圍涵蓋每則摘要和允許分享的筆記開頭 240
-                個字元。想讀更多內容，可以請 AI 取得特定卡片的詳細資料。
+                個檔案，每個檔案上限為 4 MiB。一般搜尋會檢查每則貼文或摘要和允許分享的筆記的前 240
+                個字元，不含文章內文。
+              </p>
+              <p>
+                在支援此功能的伺服器上，可以試著說<strong>「請在我分享的文章內文中尋找『靠窗』」</strong>。每次可指定貼文與摘要、筆記、文章內文中的一項。不知道卡片標題也能搜尋所選項目中已分享的全部文字。
               </p>
               <p>
                 完整筆記和已擷取的文章正文需分別勾選。一開始分享，所選的內容就會傳到你的雲端空間，不必等到有人提問。請仔細確認分享內容。若更新失敗，請縮小標籤範圍或關閉全文分享。
@@ -940,7 +978,7 @@
               </p>
               <p>
                 移轉期間需要額外的雲端可用空間。TrueFav
-                會從雲端重新讀取分組儲存的卡片並核對內容，然後只刪除未經變更的舊版單張卡片檔案。「正在清理舊版卡片檔案…」會顯示檔案數量。
+                會從雲端重新讀取分組儲存的卡片並核對內容，然後只刪除未經變更的舊版單張卡片檔案。「正在最佳化同步資料…」會顯示檔案數量。
               </p>
               <p>
                 若中斷，請點選「立即同步」繼續移轉，請勿手動刪除檔案。移轉後只更新有變動的群組。文章正文會另外同步。原有的
@@ -993,9 +1031,15 @@
             <p>
               先在原本的裝置上開啟設定檔，等待同步完成。在手機上開啟「設定檔」，找到同一個帳號，點選<strong>「在此裝置上選擇」</strong>，勾選需要的收藏庫並套用選項。只有在開啟設定檔時才會同步，已鎖定的設定檔會在解鎖後開始同步。關閉「在此裝置上同步」後，裝置和雲端的現有資料都會保留。
             </p>
+            <h3>選擇儲存位置</h3>
             <p>
-              社群平台自動儲存、按右鍵儲存、快速搜尋、側邊欄、TrueFav New Tab、AI
-              分享和自動備份只會使用主收藏庫。
+              在 Chrome
+              擴充功能中開啟其他設定檔，再到「設定檔」將它設為社群平台自動儲存和按右鍵儲存的預設位置。需要時可透過同一項設定切回主收藏庫。也能在儲存前的確認畫面只變更這一次的儲存位置。若要儲存至其他設定檔，請開啟該設定檔，視需要解鎖並確認儲存。關閉或鎖定後，儲存會暫停。
+            </p>
+            <p>
+              請分別開啟各個收藏庫，在<a href="#backup">「備份與資料管理」</a
+              >中設定自動備份。啟用鎖定的設定檔必須加密自動備份。快速搜尋、側邊欄、TrueFav New Tab 和 AI
+              連線只能使用主收藏庫中的卡片。
             </p>
             <aside>
               <strong>保護範圍</strong>
@@ -1249,6 +1293,24 @@
           </section>
         </div>
       </div>
+      <aside class="guide-feedback">
+        <strong>問題與建議</strong>
+        <p>GitHub 上的貼文會公開顯示。請使用虛構的範例說明，避免提供個人資料或驗證碼。</p>
+        <div>
+          <a
+            href="https://github.com/TrueFav/TrueFav/issues/new?template=bug_report.yml"
+            target="_blank"
+            rel="noopener noreferrer"
+            >回報問題 <span aria-hidden="true">↗</span></a
+          >
+          <a
+            href="https://github.com/TrueFav/TrueFav/issues/new?template=feature_request.yml"
+            target="_blank"
+            rel="noopener noreferrer"
+            >提出改善建議 <span aria-hidden="true">↗</span></a
+          >
+        </div>
+      </aside>
     </main>
     <footer>
       <strong>TrueFav.</strong><a href="../../about/zh-TW/">關於 TrueFav</a

@@ -1,6 +1,7 @@
 import type { Remote } from 'remotestoragejs/release/types/remote';
 import { isDriveId } from './drive-creation';
 import { checkPack, type FileStamp, singleName } from './packed-format';
+import { checkCloudStatus } from './sync-recovery';
 
 interface Backend extends Remote {
   _request(
@@ -50,6 +51,7 @@ async function trashDriveFile(
     body: JSON.stringify({ labels: { trashed: true } }),
   });
   if (response.status === 412 || response.status === 404) return 'changed';
+  checkCloudStatus(response.status, response.responseText);
   checkPack(response.status === 200);
   const item = JSON.parse(response.responseText);
   checkPack(item?.id === file && item.title === name && item.labels?.trashed === true);
@@ -68,6 +70,7 @@ async function deleteDropboxFile(
     headers: {},
     body: { path, parent_rev: revision },
   });
+  checkCloudStatus(response.status, response.responseText);
   checkPack(response.status === 200 || response.status === 409);
   const result = JSON.parse(response.responseText);
   if (response.status === 409) {

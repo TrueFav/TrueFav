@@ -1,6 +1,9 @@
 // 復元用の履歴は、普段使うライブラリとは別のデータベースに保存する。
 // 履歴、設定、保存先のフォルダー情報はこのブラウザにだけ残し、同期しない。
 // 自動バックアップの実行を外しても、保存先の照合と過去の履歴の読み取りは使える。
+import { rememberProfileBackup } from './profile-backup';
+import { inProfile, openedProfile } from './profile-context';
+
 export type BackupFolder = FileSystemDirectoryHandle & {
   queryPermission(options: { mode: 'readwrite' }): Promise<PermissionState>;
   requestPermission(options: { mode: 'readwrite' }): Promise<PermissionState>;
@@ -32,14 +35,20 @@ export type BackupState = {
 };
 
 export const initialBackupState = (): BackupState => ({ enabled: false, history: [], mirrors: [] });
-const dbName = 'truefav-recovery';
+// メインの既存履歴には触れず、保存先・暗号化設定・3世代を一覧ごとに管理する。
+export function recoveryDatabaseName() {
+  if (!inProfile()) return 'truefav-recovery';
+  const profile = openedProfile();
+  if (!profile) throw new Error('Profile locked');
+  return 'truefav-recovery-' + profile.id;
+}
 
 async function transaction<T>(
   mode: IDBTransactionMode,
   work: (store: IDBObjectStore, result: (value: T) => void, fail: (error: unknown) => void) => void,
 ) {
   const db = await new Promise<IDBDatabase>((resolve, reject) => {
-    const req = indexedDB.open(dbName, 1);
+    const req = indexedDB.open(recoveryDatabaseName(), 1);
     req.onupgradeneeded = () => req.result.createObjectStore('backups');
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
@@ -107,6 +116,14 @@ export async function saveBackupState(
     };
   });
   state.revision = revision;
+  // ロック中の表示には日時と暗号化の有無だけを残す。控えの失敗で履歴の確定を取り消さない。
+  const profile = openedProfile();
+  if (profile) {
+    const point = state.history[0];
+    await rememberProfileBackup(profile.id, {
+      automatic: point ? { at: point.at, encrypted: !!point.encrypted } : null,
+    }).catch(() => {});
+  }
   return state;
 }
 
@@ -123,7 +140,7 @@ let queue = Promise.resolve();
 
 export async function exclusiveRecovery<T>(fn: () => Promise<T>): Promise<T> {
   if (typeof navigator !== 'undefined' && navigator.locks)
-    return await navigator.locks.request(dbName, { mode: 'exclusive' }, fn);
+    return await navigator.locks.request(recoveryDatabaseName(), { mode: 'exclusive' }, fn);
 
   // Web Locks が使えない場合は、この画面内で順番に実行する。
   const result = queue.then(fn);

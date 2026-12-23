@@ -1,14 +1,6 @@
-import type { CloudProvider } from '../lib/cloud-auth';
 import { uiText } from '../lib/i18n';
 import { el } from './elements';
-import { isDemo } from './library-state';
 
-export function packedSyncTitle(provider: CloudProvider) {
-  if (isDemo || (provider !== 'googledrive' && provider !== 'dropbox')) return;
-  return uiText('まとめて同期', 'Grouped sync');
-}
-
-// 更新履歴と保存先の両方で、移行前の準備と中断時の操作を同じ順で案内する。
 export function packedSyncGuidance() {
   return [
     el(
@@ -36,23 +28,4 @@ export function packedSyncGuidance() {
       ),
     ),
   ];
-}
-
-export function packedSyncNotice(provider: CloudProvider) {
-  const title = packedSyncTitle(provider);
-  if (!title) return;
-  const box = el('aside', 'packed-sync');
-  box.append(
-    el('strong', '', title),
-    ...packedSyncGuidance(),
-    el(
-      'p',
-      '',
-      uiText(
-        'カードのある端末で先に同期すると、新しい端末で速く読み込めます。',
-        'Sync the device that already has your cards first so the new device can load them faster.',
-      ),
-    ),
-  );
-  return box;
 }

@@ -182,12 +182,39 @@ async function check(context, url) {
   await page.getByRole('button', { name: 'バックアップとデータ管理', exact: true }).click();
   await page.locator('#export-encrypted-backup').waitFor();
   assert.equal(await page.locator('#export-jsonl-backup').isVisible(), false);
+  // ロックした一覧では平文の履歴を作れない。履歴はメインのパスワードや設定とは独立。
+  const recovery = page.locator('.recovery-panel');
+  await recovery.getByText(/先にバックアップ用/).waitFor();
+  assert.equal(await recovery.locator('#automatic-backups').count(), 0);
+  await recovery.getByRole('button', { name: '自動バックアップを暗号化' }).click();
+  const encrypt = page.locator('dialog.backup-password[open]');
+  const recoveryPassword = 'RecoveryFixtureOnly-2113';
+  await encrypt.locator('input[type=password]').first().fill(recoveryPassword);
+  await encrypt.locator('input[type=password]').nth(1).fill(recoveryPassword);
+  await encrypt.locator('button[type=submit]').click();
+  await recovery.locator('#automatic-backups').check();
+  await recovery.locator('.recovery-point').first().waitFor();
+  assert.equal(await recovery.locator('#automatic-shortcuts').count(), 0);
+  assert.match(await recovery.innerText(), /\.tfbackup/);
+  await recovery.getByRole('button', { name: '復元せずに検査' }).click();
+  await recovery.locator('button:enabled').first().waitFor();
   await width();
   await page.keyboard.press('Escape');
   await home();
   await checkStorage(page);
+  await menu.click();
+  await page
+    .locator('.profile-entry[data-name="個人用"] .profile-backups')
+    .getByText(/最終自動バックアップ.*暗号化済み/)
+    .waitFor();
   await enter('習いごと');
   await only(ordinary);
+  await menu.click();
+  await page.getByRole('button', { name: 'バックアップとデータ管理', exact: true }).click();
+  await recovery.locator('#automatic-backups').waitFor();
+  assert.equal(await recovery.locator('#automatic-backups').isChecked(), false);
+  assert.equal(await recovery.locator('.recovery-point').count(), 0);
+  await page.keyboard.press('Escape');
   await home();
   await page.setViewportSize(desktop);
   await enter('個人用', true);

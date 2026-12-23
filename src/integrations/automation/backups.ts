@@ -1,3 +1,4 @@
+import { inProfile } from '../../lib/profile-context';
 import { UserError } from '../../lib/user-error';
 import {
   backupState,
@@ -120,15 +121,17 @@ export const automaticBackups: BackupJob = {
     }
 
     if (state.enabled) {
-      const extras = shortcutChoice('automatic-shortcuts');
-      extras.input.checked = !!state.includeShortcuts;
-      extras.input.addEventListener('change', () =>
-        run(async () => {
-          await setBackupShortcuts(extras.input.checked);
-          if (!library.loadFailed) await autoBackup(true);
-        }),
-      );
-      box.append(extras.label);
+      if (!inProfile()) {
+        const extras = shortcutChoice('automatic-shortcuts');
+        extras.input.checked = !!state.includeShortcuts;
+        extras.input.addEventListener('change', () =>
+          run(async () => {
+            await setBackupShortcuts(extras.input.checked);
+            if (!library.loadFailed) await autoBackup(true);
+          }),
+        );
+        box.append(extras.label);
+      }
       const options = el('div', 'recovery-actions');
       const check = button(uiText('今すぐ確認', 'Check now'), 'button secondary small', () =>
         run(async () => {

@@ -159,7 +159,13 @@ export function createPanelCapture(
         if (request !== number) return;
         responded = true;
         if (data?.status === 'saved') void complete('saved', data.id);
-        else if (data?.status === 'cancelled') {
+        else if (data?.status === 'profile-review') {
+          stop();
+          status.textContent = uiText(
+            'TrueFavで保存先と内容を確認してください。',
+            'Review the destination and item in TrueFav.',
+          );
+        } else if (data?.status === 'cancelled') {
           stop();
           status.textContent = uiText('保存をキャンセルしました。', 'Save cancelled.');
         } else status.textContent = failed();
@@ -181,6 +187,8 @@ export function createPanelCapture(
       }
       stop();
       if (['saved', 'link-only', 'social', 'duplicate'].includes(result)) await complete(result);
+      else if (result === 'profile-saved')
+        status.textContent = uiText('追加プロファイルに保存しました。', 'Saved to an additional profile.');
       else if (result === 'unavailable') status.textContent = unavailable();
       else if (result === 'trash')
         status.textContent = uiText(

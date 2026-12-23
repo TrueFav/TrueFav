@@ -25,6 +25,7 @@ import { watchSyncTab } from './sync-tabs';
 import { CYCLE_TIMEOUT, errorMessage, SyncTransport } from './sync-transport';
 import type { Favorite } from './types';
 import { UserError } from './user-error';
+import { SyncRecovery } from './sync-recovery';
 import { beginWebLogin, isWebApp, type WebLogin } from './web-auth';
 
 export { CREDENTIALS_KEY, articleAccount, activeSyncAccount, savedSyncProvider } from './sync-account';
@@ -126,7 +127,7 @@ class SyncOwner {
   private show(
     status: SyncState['status'],
     message?: string,
-    details: Pick<SyncState, 'driveRejected' | 'fullCheck'> = {},
+    details: Pick<SyncState, 'driveRejected' | 'fullCheck' | 'recovery'> = {},
   ) {
     if (!this.stopped && status === 'syncing') this.reporter.start();
     else this.reporter.stop();
@@ -151,7 +152,12 @@ class SyncOwner {
     // 再認証が必要な間は編集しても自動で画面遷移しない。認証に失敗した次は選択し直せる。
     const rejection = this.account.loginFailed(loginFailed);
     if (this.account.waitingForLogin) clearTimeout(this.timer);
-    this.show('error', rejection ?? errorMessage(error), rejection ? { driveRejected: true } : {});
+    const details = rejection
+      ? { driveRejected: true }
+      : error instanceof SyncRecovery
+        ? { recovery: error.advice }
+        : {};
+    this.show('error', rejection ?? errorMessage(error), details);
   }
 
   private alive() {

@@ -7,11 +7,13 @@ import {
   groupOf,
   matches,
   packName,
+  parseSyncFile,
   singleName,
   type FileStamp,
 } from './packed-format';
 import { inBatches, ListingChanged, PackTransfer } from './packed-transfer';
 import { migrateSingleFiles } from './packed-migration';
+import { missingSyncFile, mixedVersions } from './sync-recovery';
 import {
   insertMissingRemote,
   listRecords,
@@ -68,12 +70,13 @@ export async function syncPackedCards(options: SyncOptions) {
     else singles.set(singleName.exec(name)![1], stamp);
   }
   // 前回あったグループが見えない場合、手元の古いコピーで新規作成しない。
-  for (const name of versions.groups.keys()) checkPack(names.has(name));
+  for (const name of versions.groups.keys()) if (!names.has(name)) throw missingSyncFile();
   const before = await localRecords();
   const localGroups = byGroup(before.values());
   const received = new Map<string, Favorite>();
   const digests = new Map<string, string>();
   const copies = new Map<string, Favorite>();
+  const changedSources = new Map<string, Favorite>();
   let downloaded = 0;
   await inBatches([...names], async (name) => {
     const stamp = files.get(name)!;
@@ -96,18 +99,25 @@ export async function syncPackedCards(options: SyncOptions) {
         // 0.21.1の控えは元のファイルが必要。整理開始済みの組だけは
         // 個別ファイルがなくなった後も保存先のカードをそのまま使える。
         const single = singles.get(id);
-        if (!single) checkPack(pack.retiring);
-        else {
-          if (!matches(single, source)) continue;
+        if (!single) {
+          if (!pack.retiring) throw missingSyncFile();
+        } else {
+          if (!matches(single, source)) {
+            // 同名の別ファイルに置き換わっていたら、更新日時だけで優先しない。
+            if (single.file !== source.file) copies.set(id, card);
+            else changedSources.set(id, card);
+            continue;
+          }
           // 未照合の組だけを根拠に元ファイルを消さない。個別の実体とも突き合わせる。
           if (!receipt || !matches(receipt, stamp) || receipt.digest !== pack.digest) {
             copies.set(id, card);
             continue;
           }
         }
-      } else {
-        // 二つの形式で同じIDが同時に新規作成された場合は、勝手に片方を捨てない。
-        checkPack(!singles.has(id));
+      } else if (singles.has(id)) {
+        // 移行後に旧版が同じIDを再送した場合、両方を読み、完全に同じ場合だけ整理する。
+        copies.set(id, card);
+        continue;
       }
       received.set(id, card);
     }
@@ -122,7 +132,7 @@ export async function syncPackedCards(options: SyncOptions) {
     remaining,
     async ([id, stamp]) => {
       const post = before.get(id);
-      if (post && (await versions.verifiedSingle(post, stamp))) received.set(id, post);
+      if (post && !copies.has(id) && (await versions.verifiedSingle(post, stamp))) received.set(id, post);
       else missing.push([id, stamp]);
     },
     64,
@@ -130,7 +140,7 @@ export async function syncPackedCards(options: SyncOptions) {
   if (missing.length) report({ phase: 'receiving', received: downloaded });
   await inBatches(missing, async ([id, stamp]) => {
     const raw = await store.read(id + '.json', stamp);
-    const post = await validatedRecord(typeof raw === 'string' ? JSON.parse(raw) : raw);
+    const post = await validatedRecord(parseSyncFile(raw));
     checkPack(post.id === id);
     received.set(id, post);
     report({ phase: 'receiving', received: ++downloaded });
@@ -138,7 +148,18 @@ export async function syncPackedCards(options: SyncOptions) {
 
   check();
   if (singles.size) {
-    for (const [id, copy] of copies) checkPack(same(received.get(id), copy));
+    for (const [id, copy] of copies) if (!same(received.get(id), copy)) throw mixedVersions();
+    // 整理中に旧版が古い控えを再送しても、別端末の新しい編集や削除記録を戻さない。
+    for (const [id, copy] of changedSources) {
+      const single = received.get(id)!;
+      if (
+        single.updatedAt < copy.updatedAt ||
+        (single.updatedAt === copy.updatedAt &&
+          ((copy.deletedAt && !single.deletedAt) ||
+            (copy.trashedAt && !single.trashedAt && !single.deletedAt)))
+      )
+        throw mixedVersions();
+    }
     await migrateSingleFiles({ store, versions, files, singles, received, digests, report });
     for (const id of singles.keys()) names.add(groupOf(id));
     check();

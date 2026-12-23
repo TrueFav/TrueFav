@@ -32,8 +32,12 @@ export function socialTarget(
 interface SocialHooks {
   health?: CaptureHealth;
   enabled?(action: SocialAction): boolean;
-  save(url: string, action: SocialAction, postedAt?: string): Promise<Reviewable<Bookmark>>;
-  saved(page: Reviewable<Bookmark>, anchor: Element): void;
+  save(
+    url: string,
+    action: SocialAction,
+    postedAt?: string,
+  ): Promise<Reviewable<Bookmark> | import('../lib/profile-capture').CaptureReceipt>;
+  saved(page: Reviewable<Bookmark> | import('../lib/profile-capture').CaptureReceipt, anchor: Element): void;
   failed(error: unknown, retry: () => Promise<void>, anchor: Element): void;
 }
 

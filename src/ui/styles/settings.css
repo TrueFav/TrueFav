@@ -33,13 +33,26 @@
   font-weight: 600;
 }
 
-.settings-social-link {
+.settings-shortcuts,
+.settings-guides {
+  margin-block: 12px;
   display: flex;
-  width: fit-content;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}
+.settings-shortcuts :is(.settings-social-link, .release-open) {
   max-width: 100%;
-  margin-block: 16px;
+  margin: 0;
   white-space: normal;
   overflow-wrap: anywhere;
+}
+.settings-guides .demo-link {
+  min-height: 36px;
+  color: #8a4b30;
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .settings-data-title {
   border-top: 1px solid var(--line);
@@ -110,6 +123,13 @@
   width: 100%;
   resize: vertical;
   font-family: monospace;
+}
+.issue-preview .health-actions {
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+.issue-preview .button {
+  justify-self: start;
 }
 .issue-link {
   display: inline-flex;

@@ -1,4 +1,5 @@
 import { UserError } from './user-error';
+import { checkCloudStatus } from './sync-recovery';
 import { uiText } from './i18n';
 
 // remotestoragejs 2.0.0-beta.10 で Dropbox へ保存するときの補正。
@@ -200,6 +201,7 @@ export function installDropboxPutFix(value: unknown): void {
       },
     });
 
+    checkCloudStatus(response.status, response.responseText);
     if (response.status !== 200 && response.status !== 409) return { statusCode: response.status };
 
     let data: {

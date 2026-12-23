@@ -2,16 +2,25 @@ import type { Remote } from 'remotestoragejs/release/types/remote';
 import { deadline } from '../integrations/cloud/adapter';
 import { drivePostIds, useListedDriveId } from './drive-pagination';
 import { uiText } from './i18n';
-import { checkPack, type FileStamp, matches, maxPackBytes, packName, singleName } from './packed-format';
+import {
+  checkPack,
+  type FileStamp,
+  matches,
+  maxPackBytes,
+  packName,
+  parseSyncFile,
+  singleName,
+} from './packed-format';
 import { retireCardFile } from './retire-card-file';
 import { CYCLE_TIMEOUT } from './sync-transport';
+import { checkCloudStatus, invalidSyncFile } from './sync-recovery';
 
 const folder = '/truefav/posts/';
 export class ListingChanged extends Error {}
 const message = () =>
   uiText(
-    'まとめて同期のデータを確認できませんでした。同期をやり直してください。',
-    'Couldn’t verify grouped cards. Try syncing again.',
+    'クラウドからの応答を待つ間に時間切れになりました。通信状態を確認してください。',
+    'The cloud request timed out. Check your connection.',
   );
 
 // 通信断や競合の後に古い要求が動き続けたまま、次の転送を始めない。
@@ -36,6 +45,7 @@ export class PackTransfer {
     this.alive();
     const files = new Map<string, FileStamp>();
     if (result.statusCode === 404) return files;
+    checkCloudStatus(result.statusCode);
     const items = result.body;
     checkPack(result.statusCode === 200 && items && typeof items === 'object' && !Array.isArray(items));
     const ids = this.drive && drivePostIds(items);
@@ -59,6 +69,7 @@ export class PackTransfer {
     this.alive();
     if (result.statusCode === 404 || (result.statusCode === 200 && result.revision !== stamp.revision))
       throw new ListingChanged();
+    checkCloudStatus(result.statusCode);
     checkPack(result.statusCode === 200 && result.body);
     return result.body;
   }
@@ -97,6 +108,7 @@ export class PackTransfer {
     );
     this.alive();
     if (result.statusCode === 412) throw new ListingChanged();
+    checkCloudStatus(result.statusCode);
     checkPack((result.statusCode === 200 || result.statusCode === 201) && result.revision);
     const cache = (this.remote as { _fileIdCache?: { get(path: string): unknown } })._fileIdCache;
     const file = previous?.file ?? (this.drive ? cache?.get('/remotestorage' + folder + name) : undefined);
@@ -105,7 +117,7 @@ export class PackTransfer {
     verifying?.();
     const saved = await this.read(name, stamp);
     // 保存成功の応答だけで同期待ちを消さず、保存先から読み直した内容も照合する。
-    checkPack(JSON.stringify(typeof saved === 'string' ? JSON.parse(saved) : saved) === text);
+    if (JSON.stringify(parseSyncFile(saved)) !== text) throw invalidSyncFile();
     return stamp;
   }
 }

@@ -1,4 +1,5 @@
 import { UserError } from './user-error';
+import { checkCloudStatus } from './sync-recovery';
 import { createDriveItemOnce, driveMetadata, findDriveChild } from './drive-creation';
 import { uiText } from './i18n';
 import { cleanTitle } from './drive-pagination';
@@ -62,6 +63,7 @@ function invalidResponse() {
 
 function checkStatus(response: DriveResponse) {
   if (response?.status !== 200 && response?.status !== 201) {
+    if (response) checkCloudStatus(response.status, response.responseText);
     throw new Error(
       uiText(
         'Google Driveに保存できませんでした（{0}）。',

@@ -2,6 +2,7 @@ import { currentLanguage, uiText } from '../lib/i18n';
 import { cardSharing, type CardSharing } from '../lib/mcp-card-preview';
 import type { Favorite } from '../lib/types';
 import { el } from './elements';
+import { singleSearchHint, splitSearchHint } from './mcp-remote/common';
 import { phixivPlugin } from '../integrations/artwork';
 
 function status(row: CardSharing) {
@@ -116,13 +117,7 @@ function preview(row: CardSharing) {
   if (row.articleExcluded) hint(uiText('記事本文は共有しません。', 'Article text is excluded.'));
   if (row.imagesExcluded) hint(uiText('添付画像は共有しません。', 'Attached images are excluded.'));
   if (phixivPlugin && fields.phixivUrl) hint(phixivPlugin.mcp.notice());
-  if (row.split)
-    hint(
-      uiText(
-        '投稿・概要とメモの検索は各先頭240文字まで。続きや記事本文は詳細取得用です。',
-        'Search covers up to 240 characters each of text and notes. The rest and any article text are available through card details.',
-      ),
-    );
+  if (row.kind === 'cloud') hint(row.split ? splitSearchHint() : singleSearchHint());
   if (row.truncated)
     hint(uiText('共有する抜粋だけを表示しています。', 'Only the shared excerpts are shown.'));
 

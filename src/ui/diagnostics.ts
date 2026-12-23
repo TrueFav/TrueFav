@@ -7,18 +7,31 @@ import { library, web } from './library-state';
 import { browserUsage, checkStatus } from './storage-health';
 import { edition } from './edition';
 
+// 外部に渡すのはテンプレート名だけ。診断情報は本人が確認してから必要な部分を貼り付ける。
+function issueLink(template: 'bug_report' | 'feature_request', label: string) {
+  const link = el('a', 'issue-link', label);
+  link.href = 'https://github.com/TrueFav/TrueFav/issues/new?template=' + template + '.yml';
+  link.rel = 'noopener noreferrer';
+  link.target = '_blank';
+  link.append(icon('external'));
+  return link;
+}
+
+export const feedbackLabel = () => uiText('不具合・要望', 'Bugs & suggestions');
+
 // 入力中の設定を破棄せず、各タブの下に診断内容を表示する。再表示時だけ再取得する。
 export function issuePreview(version: string, supported: boolean) {
   const section = el('section', 'issue-preview');
   section.id = 'issue-preview';
   section.hidden = true;
-  const heading = el('h3', 'panel-title', uiText('不具合報告用の診断情報', 'Diagnostics for bug reports'));
+  const heading = el('h3', 'panel-title', feedbackLabel());
   heading.tabIndex = -1;
   const preview = el('textarea', 'text-input');
   preview.rows = 10;
   preview.readOnly = true;
   preview.spellcheck = false;
-  preview.setAttribute('aria-label', heading.textContent!);
+  const diagnosticLabel = uiText('不具合報告用の診断情報', 'Diagnostics for bug reports');
+  preview.setAttribute('aria-label', diagnosticLabel);
   const result = el('p', 'field-hint');
   result.setAttribute('role', 'status');
   const actions = el('div', 'health-actions');
@@ -35,14 +48,22 @@ export function issuePreview(version: string, supported: boolean) {
       result.textContent = uiText('選択した内容を手動でコピーしてください。', 'Copy the selection manually.');
     }
   });
-  const link = el('a', 'issue-link', uiText('GitHubで不具合を報告', 'Report an issue on GitHub'));
-  link.href = 'https://github.com/TrueFav/TrueFav/issues/new?template=bug_report.yml';
-  link.rel = 'noopener noreferrer';
-  link.target = '_blank';
-  link.append(icon('external'));
-  actions.append(copy, link);
+  actions.append(
+    issueLink('bug_report', uiText('GitHubで不具合を報告', 'Report an issue on GitHub')),
+    issueLink('feature_request', uiText('GitHubで改善を提案', 'Suggest an improvement on GitHub')),
+  );
   section.append(
     heading,
+    el(
+      'p',
+      'field-hint',
+      uiText(
+        'GitHubの投稿は公開されます。再現手順には架空の例を使い、認証コードや個人情報を貼らないでください。',
+        'GitHub reports are public. Use sample data for steps to reproduce. Omit personal details and access codes.',
+      ),
+    ),
+    actions,
+    el('h4', 'panel-title', diagnosticLabel),
     el(
       'p',
       'panel-description',
@@ -52,28 +73,16 @@ export function issuePreview(version: string, supported: boolean) {
       ),
     ),
     preview,
-    actions,
+    copy,
     result,
-    el(
-      'p',
-      'field-hint',
-      uiText(
-        'GitHubの投稿は公開されます。再現手順には架空の例を使い、認証コードや個人情報を貼らないでください。',
-        'GitHub reports are public. Use sample data for steps to reproduce. Omit personal details and access codes.',
-      ),
-    ),
   );
 
   let report = '';
   let revision = 0;
-  const trigger = button(
-    uiText('不具合の報告', 'Report a bug'),
-    'button secondary small issue-trigger',
-    () => {
-      if (!section.hidden) return close();
-      void show();
-    },
-  );
+  const trigger = button(feedbackLabel(), 'button secondary small issue-trigger', () => {
+    if (!section.hidden) return close();
+    void show();
+  });
   trigger.setAttribute('aria-controls', section.id);
   trigger.setAttribute('aria-expanded', 'false');
   function close() {
@@ -116,5 +125,5 @@ export function issuePreview(version: string, supported: boolean) {
     preview.style.height = preview.scrollHeight + 2 + 'px';
     copy.disabled = false;
   }
-  return { section, trigger, close };
+  return { section, trigger, show, close };
 }

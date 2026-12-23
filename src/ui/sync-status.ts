@@ -19,7 +19,7 @@ function phaseLabel(progress: SyncProgress) {
     case 'verifying':
       return uiText('保存先を確認中…', 'Verifying saved cards…');
     case 'retiring':
-      return uiText('旧ファイルを整理中…', 'Removing old card files…');
+      return uiText('同期データを最適化しています…', 'Optimizing synced data…');
     case 'articles':
       if (progress.sending && progress.receiving)
         return uiText('記事本文を送受信中…', 'Transferring articles…');
@@ -42,7 +42,7 @@ export function syncProgressText(sync: SyncState) {
   if (p.phase === 'sending') return label + ' ' + uiText('送信対象 {0}件', 'To upload: {0}', number(p.total));
   if (p.phase === 'finishing' || !p.total) return label;
   if (p.phase === 'retiring')
-    return label + ' ' + uiText('{0} / {1}ファイル', '{0} of {1} files', number(p.done), number(p.total));
+    return label + ' ' + uiText('{0} / {1}件', '{0} of {1} items', number(p.done), number(p.total));
   return label + ' ' + uiText('確認済み {0} / {1}件', 'Checked: {0} of {1}', number(p.done), number(p.total));
 }
 
@@ -64,6 +64,7 @@ export function syncAdvice(sync: SyncState) {
   const delayed = sync.status === 'syncing' && sync.delayed;
   const failed = sync.status === 'error' && sync.provider && !sync.needsReconnect;
   if (!delayed && !failed) return '';
+  if (failed && sync.recovery) return sync.recovery;
   if (typeof navigator !== 'undefined' && navigator.onLine === false)
     return delayed
       ? uiText(

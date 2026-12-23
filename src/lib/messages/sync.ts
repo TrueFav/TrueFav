@@ -1,7 +1,75 @@
 import type { TranslationTable } from './table';
 
 export const syncMessages: TranslationTable = {
-  'Grouped sync': ['묶음 동기화', '分组同步', '分組同步'],
+  'The cloud request timed out. Check your connection.': [
+    '클라우드 요청 시간이 초과되었습니다. 인터넷 연결을 확인하세요.',
+    '云服务请求超时。请检查网络连接。',
+    '雲端服務請求逾時。請檢查網路連線。',
+  ],
+  'Sync stopped because the old and new files contain different versions of the same card.': [
+    '이전 형식과 새 형식의 파일에서 같은 카드의 내용이 달라 동기화를 중지했습니다.',
+    '新旧格式文件中同一卡片的内容不同，已停止同步。',
+    '新舊格式檔案中同一卡片的內容不同，已停止同步。',
+  ],
+  'Back up each device and update TrueFav everywhere. Keep the cloud files and report the issue if it persists.':
+    [
+      '각 기기에서 백업한 뒤 모든 기기의 TrueFav를 업데이트하세요. 클라우드 파일은 그대로 두고 문제가 계속되면 신고해 주세요.',
+      '请在每台设备上备份并更新 TrueFav。请保留云端文件，若问题仍然存在，请报告问题。',
+      '請在每台裝置上備份並更新 TrueFav。請保留雲端檔案，若問題仍然存在，請回報問題。',
+    ],
+  'A previously verified sync file is missing.': [
+    '이전에 확인한 동기화 파일을 찾을 수 없습니다.',
+    '找不到之前验证过的同步文件。',
+    '找不到先前驗證過的同步檔案。',
+  ],
+  'Back up this device and check that you are using the same account. Leave the cloud files in place, wait a moment and sync again.':
+    [
+      '이 기기를 백업하고 같은 계정인지 확인하세요. 클라우드 파일은 옮기거나 삭제하지 말고 잠시 후 다시 동기화하세요.',
+      '请备份本设备并确认是否使用同一账号。请勿移动或删除云端文件，稍后再同步。',
+      '請備份此裝置並確認是否使用相同帳號。請勿移動或刪除雲端檔案，稍後再同步。',
+    ],
+  'Could not verify the contents of a sync file.': [
+    '동기화 파일의 내용을 확인할 수 없습니다.',
+    '无法验证同步文件的内容。',
+    '無法驗證同步檔案的內容。',
+  ],
+  'Leave the cloud files in place and retry with the latest TrueFav. If the issue persists, make a backup of this device.':
+    [
+      '클라우드 파일은 그대로 두고 최신 TrueFav에서 다시 동기화하세요. 문제가 계속되면 이 기기에서 백업하세요.',
+      '请保留云端文件，用最新版 TrueFav 重新同步。若问题仍然存在，请备份本设备的数据。',
+      '請保留雲端檔案，用最新版 TrueFav 重新同步。若問題仍然存在，請備份此裝置的資料。',
+    ],
+  'Cloud storage is full.': ['클라우드 저장 공간이 부족합니다.', '云端存储空间不足。', '雲端儲存空間不足。'],
+  'Migration needs temporary space. Free up cloud storage without deleting TrueFav files, then sync again.': [
+    '이전 중에는 임시 공간이 필요합니다. TrueFav 파일을 삭제하지 말고 클라우드 공간을 확보한 뒤 다시 동기화하세요.',
+    '迁移需要临时空间。请保留 TrueFav 文件，腾出云端空间后重新同步。',
+    '移轉需要暫用空間。請保留 TrueFav 檔案，騰出雲端空間後重新同步。',
+  ],
+  'Cloud requests are being rate limited ({0}).': [
+    '클라우드 요청 횟수가 제한되었습니다({0}).',
+    '云服务限制了请求频率（{0}）。',
+    '雲端服務限制了請求頻率（{0}）。',
+  ],
+  'Wait before retrying sync. Leave all migration files in place.': [
+    '잠시 후 다시 동기화하세요. 이전 중인 파일은 그대로 두세요.',
+    '请稍后再同步，保留迁移中的所有文件。',
+    '請稍後再同步，保留移轉中的所有檔案。',
+  ],
+  'The cloud service refused the request ({0}).': [
+    '클라우드 서비스가 요청을 거부했습니다({0}).',
+    '云服务拒绝了请求（{0}）。',
+    '雲端服務拒絕了請求（{0}）。',
+  ],
+  'Check the connected account and its read and write permissions for this storage location.': [
+    '연결한 계정과 저장 위치의 읽기 및 쓰기 권한을 확인하세요.',
+    '请确认已连接的账号及其对该存储位置的读写权限。',
+    '請確認已連線的帳號及其對該儲存位置的讀寫權限。',
+  ],
+  'The cloud service returned an error ({0}).': [
+    '클라우드 서비스 오류가 발생했습니다({0}).',
+    '云服务返回错误（{0}）。',
+    '雲端服務傳回錯誤（{0}）。',
+  ],
   'Avoid mixing versions. Before syncing, back up your library and update the web app and extension to 0.21.2 or later on all devices.':
     [
       '이전 버전과 함께 사용하지 마세요. 동기화하기 전에 백업하고 모든 기기의 웹 앱과 확장 프로그램을 0.21.2 이상으로 업데이트하세요.',
@@ -20,15 +88,10 @@ export const syncMessages: TranslationTable = {
       '迁移期间需要额外的云端可用空间。若中断，请重新同步以继续迁移，不要手动删除文件。原有的 JSONL 备份仍可使用。',
       '移轉期間需要額外的雲端可用空間。若中斷，請重新同步以繼續移轉，請勿手動刪除檔案。原有的 JSONL 備份仍可使用。',
     ],
-  'Sync the device that already has your cards first so the new device can load them faster.': [
-    '카드가 있는 기기에서 먼저 동기화하면 새 기기에서 더 빠르게 불러올 수 있습니다.',
-    '先在已有卡片的设备上同步，新设备就能更快地读取卡片。',
-    '先在已有卡片的裝置上同步，新裝置就能更快地讀取卡片。',
-  ],
-  'Couldn’t verify grouped cards. Try syncing again.': [
-    '묶음 동기화 데이터를 확인할 수 없습니다. 다시 동기화해 주세요.',
-    '无法验证分组同步的数据。请重新同步。',
-    '無法驗證分組同步的資料。請重新同步。',
+  'Couldn’t verify synced data. Try syncing again.': [
+    '동기화 데이터를 확인할 수 없습니다. 다시 동기화해 주세요.',
+    '无法验证同步数据。请重新同步。',
+    '無法驗證同步資料。請重新同步。',
   ],
   'This build has no cloud sync. Use JSONL to transfer your data.': [
     '이 버전에는 클라우드 동기화가 포함되지 않습니다. JSONL로 데이터를 옮길 수 있습니다.',
@@ -163,8 +226,8 @@ export const syncMessages: TranslationTable = {
   'Downloading cards…': ['카드 수신 중…', '正在接收卡片…', '正在接收卡片…'],
   'Uploading cards…': ['카드 전송 중…', '正在上传卡片…', '正在上傳卡片…'],
   'Verifying saved cards…': ['저장소의 카드 확인 중…', '正在验证已保存的卡片…', '正在驗證已儲存的卡片…'],
-  'Removing old card files…': ['기존 카드 파일 정리 중…', '正在清理旧版卡片文件…', '正在清理舊版卡片檔案…'],
-  '{0} of {1} files': ['파일 {0} / {1}개', '{0} / {1} 个文件', '{0} / {1} 個檔案'],
+  'Optimizing synced data…': ['동기화 데이터 최적화 중…', '正在优化同步数据…', '正在最佳化同步資料…'],
+  '{0} of {1} items': ['{0} / {1}건', '{0} / {1} 项', '{0} / {1} 項'],
   'Transferring articles…': ['본문 송수신 중…', '正在收发文章正文…', '正在收發文章內文…'],
   'Uploading articles…': ['본문 전송 중…', '正在上传文章正文…', '正在上傳文章內文…'],
   'Downloading articles…': ['본문 수신 중…', '正在接收文章正文…', '正在接收文章內文…'],
@@ -233,6 +296,11 @@ export const syncMessages: TranslationTable = {
       '在手机上连接同一账号，即可使用已同步的卡片。如果电脑发生故障，在新电脑上连接同一账号就能找回这些卡片。',
       '在手機上連接同一個帳號，即可使用已同步的卡片。如果電腦故障，在新電腦上連接同一個帳號就能找回這些卡片。',
     ],
+  'Deletions sync across devices. Before connecting, back up your cards and update TrueFav on all devices.': [
+    '삭제한 내용도 동기화됩니다. 연결하기 전에 카드를 백업하고 모든 기기에서 TrueFav를 최신 버전으로 업데이트하세요.',
+    '删除操作也会同步。连接前，请备份卡片并将所有设备上的 TrueFav 更新到最新版本。',
+    '刪除操作也會同步。連線前，請備份卡片並將所有裝置上的 TrueFav 更新至最新版本。',
+  ],
   'Deletions sync across devices, so keep a separate backup of important cards.': [
     '카드를 삭제하면 다른 기기에서도 삭제되므로 중요한 카드는 따로 백업해 두세요.',
     '删除操作也会同步到其他设备，请另行备份重要卡片。',

@@ -12,10 +12,10 @@ const context = await launchFixture('', resolve(process.env.TRUEFAV_BUILD || 'di
   height: 900,
 });
 const errors = [];
-const version = '0.21.2';
+const version = '0.21.3';
 const noticeKey = 'truefav:notice:' + version;
 const previousChromeKey = 'truefav:notice:0.20.1';
-const previousWebKey = 'truefav:notice:0.21.1';
+const previousWebKey = 'truefav:notice:0.21.2';
 const migrationTerms = {
   ja: ['バックアップ', '照合', '個別ファイルだけを削除', '再同期'],
   en: ['back up', 'reads them back', 'removes only', 'sync again'],
@@ -168,7 +168,7 @@ async function checkNotice(page, lang, extension) {
   assert.equal(await page.evaluate((k) => localStorage.getItem(k), noticeKey), '1');
   const latest = dialog.locator(current);
   const guidance = await latest.innerText();
-  for (const word of [version, 'Google Drive', 'Dropbox', 'JSONL', ...migrationTerms[lang]])
+  for (const word of ['0.21.2', 'Google Drive', 'Dropbox', 'JSONL', ...migrationTerms[lang]])
     assert.ok(guidance.includes(word), lang + ' ' + word);
   assert.equal(await latest.locator('.release-data').count(), 1);
   assert.equal(await latest.locator('.release-storage').count(), 1);
@@ -306,6 +306,7 @@ try {
     localStorage.setItem('truefav:notice:0.20.6', '1');
     localStorage.setItem('truefav:notice:0.21.0', '1');
     localStorage.setItem('truefav:notice:0.21.1', '1');
+    localStorage.setItem('truefav:notice:0.21.2', '1');
   }, noticeKey);
   await web.goto(fixture + '/index.html');
   for (const lang of Object.keys(phrases)) await checkNotice(web, lang, false);

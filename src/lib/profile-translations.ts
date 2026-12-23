@@ -1,4 +1,102 @@
 export const profileTranslations: Readonly<Record<string, readonly [string, string, string]>> = {
+  'Delete automatic backups and backup encryption settings for this profile? Other libraries, cards and external files will remain.':
+    [
+      '이 프로필의 자동 백업 기록과 백업 암호화 설정을 삭제할까요? 다른 라이브러리, 카드, 외부 파일은 남습니다.',
+      '删除此个人资料的自动备份记录和备份加密设置？其他收藏库、卡片和外部文件将保留。',
+      '刪除此設定檔的自動備份記錄及備份加密設定？其他收藏庫、卡片與外部檔案會保留。',
+    ],
+  'Open the destination library and add the URL there.': [
+    '대상 라이브러리를 열어 URL을 추가하세요.',
+    '请打开目标收藏库并添加网址。',
+    '請開啟目標收藏庫並新增網址。',
+  ],
+  'Save to {0}': ['저장 위치 {0}', '保存到 {0}', '儲存至 {0}'],
+  'Review the destination and item in TrueFav.': [
+    'TrueFav에서 저장 위치와 내용을 확인하세요.',
+    '请在 TrueFav 中确认保存位置和内容。',
+    '請在 TrueFav 確認儲存位置和內容。',
+  ],
+  'Saved to an additional profile.': [
+    '추가 프로필에 저장했습니다.',
+    '已保存到其他个人资料。',
+    '已儲存至其他設定檔。',
+  ],
+  'Open and unlock the destination or change it in Profiles.': [
+    '저장 위치를 열고 잠금을 해제하거나 프로필에서 변경하세요.',
+    '请打开并解锁目标，或在个人资料中更改保存位置。',
+    '請開啟並解鎖目的地，或在設定檔中變更儲存位置。',
+  ],
+  'Could not confirm the save. Check the destination before retrying.': [
+    '저장 결과를 알 수 없습니다. 다시 시도하기 전에 저장 위치를 확인하세요.',
+    '无法确认保存结果。请先检查目标位置再重试。',
+    '無法確認儲存結果。請先檢查目的地再重試。',
+  ],
+  'Already in the destination library or its trash.': [
+    '대상 라이브러리나 휴지통에 있습니다.',
+    '目标收藏库或回收站中已有此项。',
+    '目標收藏庫或垃圾桶中已有此項。',
+  ],
+  'Default destination for social and right-click saves.': [
+    'SNS 및 우클릭의 기본 저장 위치입니다.',
+    '当前为社交平台和右键保存的默认位置。',
+    '目前是社群平台和右鍵儲存的預設位置。',
+  ],
+  'You can also choose a destination for one save during review.': [
+    '저장 전에 이번에만 사용할 위치를 선택할 수 있습니다.',
+    '可在确认时单独选择本次保存位置。',
+    '可在確認時單獨選擇這次儲存位置。',
+  ],
+  'Make this library the default': ['이 라이브러리를 기본값으로 설정', '设为默认收藏库', '設為預設收藏庫'],
+  'Reset the default to Main': [
+    '기본 저장 위치를 메인으로 변경',
+    '恢复默认保存到主收藏库',
+    '恢復預設儲存到主收藏庫',
+  ],
+  'Could not check the destination.': [
+    '저장 위치를 확인할 수 없습니다.',
+    '无法检查保存位置。',
+    '無法檢查儲存位置。',
+  ],
+  'Set a backup password before enabling automatic backups for a locked profile.': [
+    '잠긴 프로필에서 자동 백업을 사용하려면 백업 비밀번호를 먼저 설정하세요.',
+    '为锁定的个人资料开启自动备份前，请先设置备份密码。',
+    '為鎖定的設定檔開啟自動備份前，請先設定備份密碼。',
+  ],
+  'Set up automatic backups separately in each library. They run only while that library is open.': [
+    '자동 백업은 라이브러리마다 설정하고 해당 라이브러리를 연 동안만 실행합니다.',
+    '自动备份按收藏库设置，仅在打开时运行。',
+    '自動備份依收藏庫設定，僅在開啟時執行。',
+  ],
+  'Quick Search, sidebar, New Tab and AI use Main only. Locked profiles require separate backup encryption.':
+    [
+      '빠른 검색, 사이드바, 새 탭과 AI는 메인 전용입니다. 잠긴 프로필은 백업 암호화가 별도로 필요합니다.',
+      '快速搜索、侧边栏、新标签页和 AI 仅限主收藏库。锁定的个人资料需要单独加密备份。',
+      '快速搜尋、側邊欄、新分頁和 AI 僅限主收藏庫。鎖定的設定檔需要另外加密備份。',
+    ],
+  'Open the new library to change the destination for social and right-click saves.': [
+    '새 라이브러리를 열어 SNS와 우클릭 저장 위치를 변경하세요.',
+    '打开新收藏库即可更改社交平台和右键的保存位置。',
+    '開啟新收藏庫即可變更社群平台和右鍵的儲存位置。',
+  ],
+  'Quick Search, sidebar, New Tab and AI use Main only. Closing or locking this library stops saves here.': [
+    '빠른 검색, 사이드바, 새 탭과 AI는 메인 전용입니다. 이 라이브러리를 닫거나 잠그면 이곳에 저장할 수 없습니다.',
+    '快速搜索、侧边栏、新标签页和 AI 仅限主收藏库。关闭或锁定此收藏库将停止保存到这里。',
+    '快速搜尋、側邊欄、新分頁和 AI 僅限主收藏庫。關閉或鎖定此收藏庫將停止儲存到這裡。',
+  ],
+  'Destination for this save': ['이번 저장 위치', '本次保存位置', '本次儲存位置'],
+  'Open and unlock an additional profile before choosing it. Your default stays the same.': [
+    '추가 프로필을 열고 잠금을 해제한 뒤 선택하세요. 기본값은 바뀌지 않습니다.',
+    '请先打开并解锁其他个人资料再选择。默认位置不会改变。',
+    '請先開啟並解鎖其他設定檔再選擇。預設位置不會改變。',
+  ],
+  'Review item': ['내용 확인', '确认内容', '確認內容'],
+  'Set up automatic backups per profile. In the extension, choose where to save social posts and right-click captures.':
+    [
+      '프로필마다 자동 백업을 설정할 수 있습니다. 확장 프로그램에서 SNS와 우클릭 저장 위치를 선택하세요.',
+      '可按个人资料设置自动备份。扩展程序支持选择社交平台和右键保存的位置。',
+      '可依設定檔設定自動備份。擴充功能支援選擇社群平台和右鍵儲存的位置。',
+    ],
+
   'Set up device unlock': ['기기 인증 설정', '设置设备验证', '設定裝置驗證'],
   'Enable in this browser': ['이 브라우저에서 사용', '在此浏览器中启用', '在此瀏覽器中啟用'],
   'Use device unlock': ['기기 인증으로 열기', '使用设备验证打开', '使用裝置驗證開啟'],

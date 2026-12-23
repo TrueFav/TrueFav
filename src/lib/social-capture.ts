@@ -25,6 +25,10 @@ type SocialRequest = Exclude<ExtensionRequest, { type: 'RECOVER_CAPTURE' }>;
 type SocialSave = Extract<SocialRequest, { type: 'SOCIAL_SAVE' }>;
 
 interface CaptureContext {
+  route?: (
+    input: import('./profile-capture').CaptureInput,
+    preview: boolean,
+  ) => Promise<import('./profile-capture').CaptureReceipt | undefined>;
   origin: string;
   service: CaptureService;
   pageUrl: string;
@@ -41,7 +45,7 @@ function attachmentsNotAllowed() {
 }
 
 // XはURLだけでなく投稿そのものを受け取る。許可された操作と投稿の形式を確かめてから保存する。
-async function captureXPost(post: CapturedPost, { origin, service }: CaptureContext) {
+async function captureXPost(post: CapturedPost, { origin, service, route }: CaptureContext) {
   if (service !== 'x') throw new UserError(uiText('保存元が正しくありません。', 'Invalid source.'));
 
   const [settings, actions] = await Promise.all([getSettings(), getCaptureActions('x', origin)]);
@@ -51,7 +55,11 @@ async function captureXPost(post: CapturedPost, { origin, service }: CaptureCont
   }
   if (!settings.captureEnabled || !actions.includes(source)) throw actionDisabled();
 
-  return savePost(normalizeCapture(post), settings.confirmBeforeSave);
+  const normalized = normalizeCapture(post);
+  return (
+    (await route?.({ kind: 'post', post: normalized }, settings.confirmBeforeSave)) ??
+    savePost(normalized, settings.confirmBeforeSave)
+  );
 }
 
 // 一覧で操作した投稿と、ブラウザで表示中のページは異なることがある。
@@ -106,7 +114,10 @@ async function captureSocialPost(message: SocialSave, context: CaptureContext) {
   const { title = '', text = '', postedAt, pageImage, pixiv, nicoTags, nicoAuthor, author } = details;
   const draft = { url, title, text, postedAt, pixiv, nicoTags, nicoAuthor, ...(pageImage && { pageImage }) };
   const source = { network, author, pageUrl };
-  return saveBookmark(draft, 'capture', undefined, action, source, confirmBeforeSave);
+  return (
+    (await context.route?.({ kind: 'bookmark', draft, action, source }, confirmBeforeSave)) ??
+    saveBookmark(draft, 'capture', undefined, action, source, confirmBeforeSave)
+  );
 }
 
 async function confirmCapture(draft: Reviewable, changes: Annotations, { origin, service }: CaptureContext) {

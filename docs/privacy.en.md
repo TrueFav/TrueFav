@@ -1,6 +1,6 @@
 # TrueFav Privacy Policy
 
-This policy covers the web app and browser extensions for TrueFav 0.21.2, 0.21.1, 0.21.0, 0.20.6, 0.20.5, 0.20.4, 0.20.3, 0.20.2, 0.20.1 and 0.20.0, as well as the optional TrueFav New Tab 1.1.2, 1.1.1, 1.1.0 and 1.0.0 extension. It also covers the web app and browser extensions for TrueFav 0.19.9, 0.19.8, 0.19.7, 0.19.6, 0.19.5, 0.19.4, 0.19.3, 0.19.2, 0.19.1 and 0.19.0, the Chrome extensions for TrueFav 0.18.5, 0.18.4 and 0.18.3, the browser extensions for TrueFav 0.18.2, the live web app and PWA, the standalone demo and TrueFav MCP. Created 2026-12-15. Updated 2026-12-23.
+This policy covers the web app and browser extensions for TrueFav 0.21.3, 0.21.2, 0.21.1, 0.21.0, 0.20.6, 0.20.5, 0.20.4, 0.20.3, 0.20.2, 0.20.1 and 0.20.0, as well as the optional TrueFav New Tab 1.1.2, 1.1.1, 1.1.0 and 1.0.0 extension. It also covers the web app and browser extensions for TrueFav 0.19.9, 0.19.8, 0.19.7, 0.19.6, 0.19.5, 0.19.4, 0.19.3, 0.19.2, 0.19.1 and 0.19.0, the Chrome extensions for TrueFav 0.18.5, 0.18.4 and 0.18.3, the browser extensions for TrueFav 0.18.2, the live web app and PWA, the standalone demo and TrueFav MCP. Created 2026-12-15. Updated 2026-12-23.
 
 **When you save items normally or search your library, TrueFav does not send the contents of your cards or notes, or your search terms, to the developer.** Your browser stores your cards and the article text used for search. Cloud sync, automatic backups, AI sharing, automatic MCP file updates and weekly link checks are off by default.
 
@@ -163,7 +163,7 @@ The web app records the time of removal in this browser. It uses that time to pr
 - **Manual backups**　When saving an encrypted backup (`.tfbackup`), you set its password separately. You cannot restore it if you forget that password. Standard JSONL, JSON, CSV, offline HTML and Markdown ZIP exports remain unencrypted even if you use a lock.
 - **Connection tokens**　Even without a lock, TrueFav encrypts the tokens it stores in the browser for sync, additional accounts and cloud MCP using a non-exportable key specific to this browser. Connection details such as account names may remain visible. Code running with the same privileges as TrueFav can still use the key, and this protection cannot prevent actions during an unlocked session.
 - **Sync on this device**　The profile picker reads names and lock settings before downloading any cards. A profile syncs when you select it for sync on this device and open it. The dedicated `TrueFav-Profiles` folder stores a separate copy of cards with attached images, deletion records and article text for each device that writes to it. Turning off sync leaves existing copies in place. Other devices and their cloud copies may retain older data until they sync again.
-- **External connections**　Once you unlock a profile, loading suggested images or previews may disclose your IP address, the time and the requested URL or image path to external sites or content providers. AI sharing, background saves by the extension and automatic backups use only the main library.
+- **External connections**　Once you unlock a profile, loading suggested images or previews may disclose your IP address, the time and the requested URL or image path to external sites or content providers. Only Main supports AI sharing. From 0.21.3, the extension stores a default destination ID. You can save social and right-click captures to an open profile. Changing the destination during review applies once. Automatic backup settings and history are separate for each library. Locked profiles require separate backup encryption.
 
 ## Cloud sync
 
@@ -227,7 +227,8 @@ In the official web app and Chrome Web Store versions 0.19.1, 0.19.2, 0.19.3, 0.
 
 **Once you click “Start sharing” and confirm, TrueFav saves the index and permitted details to your cloud in plain text before AI reads them.** It saves them again when sharing is updated. The server reads the index for searches. When AI asks for details of a specific card, the server also reads the relevant detail file as needed.
 
-- The index can total up to 4 MiB. Up to the first 240 characters each of post text or summaries and permitted notes are searchable. Article text is excluded from search.
+- The index can total up to 4 MiB. Regular search covers up to the first 240 characters of each post, summary and permitted note. It excludes article text.
+- On supported servers, AI can specify one field to search in detail (post or summary, note, or article text). Only shared content is searchable. The server may read all detail files to find matches. Results include excerpts from the selected field.
 - On supported connections, TrueFav splits large indexes into up to 8 files and saves a directory in plain text in the same cloud. It includes counts, ranges of save dates and times, card types, counts by tag and site, card IDs, file checksums and character occurrence data to narrow down search candidates. Some statistics can be returned from the directory alone. Some queries require reading the entire index. Treat the directory as part of your shared data.
 - Details can occupy up to 8 files of 4 MiB each. By default, up to the first 2,000 characters each of post text or summaries and permitted notes can be retrieved.
 - If you allow note sharing and select “Include full notes in details”, notes can contain up to 100,000 characters. “Include captured article text in details” includes up to 50,000 characters of article text already on your device. Both options are off by default.
@@ -253,7 +254,7 @@ The standalone demo uses sample cards. Reloading discards edits. Opening an exte
 
 ## Diagnostics and demo
 
-“Report a bug” compiles details on your device, including the TrueFav version, browser and OS types, sync state and pending uploads, backup and storage warnings, and error categories. Diagnostics exclude card and note contents, URLs, accounts, authorization codes and original error messages. “Copy diagnostics” copies this information to the device clipboard. Opening GitHub does not send diagnostics automatically. Review what you are about to make public before posting.
+“Bugs & suggestions” compiles details on your device, including the TrueFav version, browser and OS types, sync state and pending uploads, backup and storage warnings, and error categories. Diagnostics exclude card and note contents, URLs, accounts, authorization codes and original error messages. “Copy diagnostics” copies this information to the device clipboard. Opening GitHub does not send diagnostics automatically. Review what you are about to make public before posting.
 
 The AI sharing preview for a card uses this device’s data and settings. Previewing does not send cards or notes off the device. The demo uses prewritten AI responses and does not connect to an AI service.
 

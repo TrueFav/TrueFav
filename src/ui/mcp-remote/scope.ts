@@ -8,7 +8,16 @@ import type { SplitOptions } from '../../lib/mcp-split';
 import { el } from '../elements';
 import { library } from '../library-state';
 import { label } from '../mcp-review';
-import { articleLabel, field, fullMemoLabel, hint, interval, splitLabel } from './common';
+import {
+  articleLabel,
+  field,
+  fullMemoLabel,
+  hint,
+  interval,
+  singleSearchHint,
+  splitLabel,
+  splitSearchHint,
+} from './common';
 
 export interface ShareSelection {
   scope: RemoteScope;
@@ -76,15 +85,18 @@ export function sharingOptions(onChange: () => void) {
   );
   const viewing = phixivPlugin?.mcp.addViewingOption(options, options, 'remote');
   const split = option(splitLabel(), 'split');
+  const regularSearch = hint(singleSearchHint());
+  options.append(regularSearch);
   const extra = el('div', 'inbox-options mcp-split-options');
   extra.hidden = true;
   const explain = hint(
     uiText(
-      '検索は投稿・概要とメモの先頭各240文字が対象です。AIはカードごとに詳細を取得できます（通常は各2,000文字まで）。索引は4 MiB、詳細は1ファイル4 MiBまで、最大8ファイルです。',
-      'Search covers the first 240 characters of each excerpt and note. AI can fetch details per card, normally up to 2,000 characters per field. The index and each of up to 8 detail files are limited to 4 MiB each.',
+      '投稿・概要と許可したメモは通常各先頭2,000文字まで共有します。索引は合計4 MiB、詳細は1ファイル4 MiBまで、最大8ファイルです。',
+      'By default, up to 2,000 characters of each post, summary and permitted note are shared. The index is limited to 4 MiB in total, plus up to 8 detail files of 4 MiB each.',
     ),
   );
   extra.append(
+    hint(splitSearchHint()),
     explain,
     hint(
       uiText(
@@ -143,6 +155,7 @@ export function sharingOptions(onChange: () => void) {
     tag.input.disabled = tag.input.hidden = tag.label.hidden = all.checked;
     allHint.hidden = !all.checked;
     const replace = choices.get('replace')!;
+    regularSearch.hidden = split.checked;
     extra.hidden = !split.checked;
     full.disabled = !split.checked || !memos.checked;
     if (full.disabled) full.checked = false;

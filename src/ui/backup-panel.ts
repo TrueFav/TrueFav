@@ -1,3 +1,4 @@
+import { openedProfile } from '../lib/profile-context';
 import { inspectionResult } from './backup-inspection';
 import { backupPassword } from './backup-password';
 import { passwordField } from './password-field';
@@ -64,15 +65,20 @@ export function recoveryControls(panel: HTMLElement, { refresh }: LibraryView, j
         uiText('自動バックアップを停止して履歴を削除', 'Stop and clear local backup history'),
         'button danger-quiet small',
         () => {
-          const message = state.protection
+          const message = openedProfile()
             ? uiText(
-                'このブラウザの自動バックアップをすべて削除し、暗号化の設定も消しますか？ カードや外部ファイルは残ります。再開時には暗号化を設定し直してください。',
-                'Delete all automatic backups in this browser and reset encryption? Cards and external files will remain. Set up encryption again before restarting backups.',
+                'この一覧の自動バックアップ履歴と暗号化設定を削除しますか？ 他の一覧・カード・外部ファイルは残ります。',
+                'Delete automatic backups and backup encryption settings for this profile? Other libraries, cards and external files will remain.',
               )
-            : uiText(
-                'このブラウザの自動バックアップをすべて削除しますか？ 保存中のカードとフォルダーのファイルは残ります。',
-                'Clear all automatic backups in this browser? Your library and folder files will remain.',
-              );
+            : state.protection
+              ? uiText(
+                  'このブラウザの自動バックアップをすべて削除し、暗号化の設定も消しますか？ カードや外部ファイルは残ります。再開時には暗号化を設定し直してください。',
+                  'Delete all automatic backups in this browser and reset encryption? Cards and external files will remain. Set up encryption again before restarting backups.',
+                )
+              : uiText(
+                  'このブラウザの自動バックアップをすべて削除しますか？ 保存中のカードとフォルダーのファイルは残ります。',
+                  'Clear all automatic backups in this browser? Your library and folder files will remain.',
+                );
           if (confirm(message))
             run(async () => {
               await clearRecoveryHistory();
@@ -122,8 +128,9 @@ export function recoveryControls(panel: HTMLElement, { refresh }: LibraryView, j
       return;
     }
 
+    const requireEncryption = openedProfile()?.locked && !state.protection;
     // 作成機能を外した版でも、過去のバックアップを取り出し、保存先との連携を解除できる。
-    if (job) {
+    if (job && !requireEncryption) {
       try {
         job.showSettings(box, state, run);
       } catch {
@@ -149,7 +156,7 @@ export function recoveryControls(panel: HTMLElement, { refresh }: LibraryView, j
         ),
         stopButton(),
       );
-    } else if (!state.history.length && !state.protection) {
+    } else if (!requireEncryption && !state.history.length && !state.protection) {
       box.remove();
       return;
     }
@@ -159,15 +166,20 @@ export function recoveryControls(panel: HTMLElement, { refresh }: LibraryView, j
       el(
         'p',
         'field-hint',
-        state.protection
+        requireEncryption
           ? uiText(
-              '自動バックアップは暗号化済みです。一覧を開き直すたびにここでパスワードを入力すると、自動作成を再開できます。以前フォルダーに保存したJSONLは平文のままです。',
-              'Automatic backups are encrypted. Each time you reopen the library, enter your password here to resume. Older JSONL files in folders remain unencrypted.',
+              'ロックした一覧の自動バックアップには、先にバックアップ用のパスワードを設定してください。',
+              'Set a backup password before enabling automatic backups for a locked profile.',
             )
-          : uiText(
-              '自動バックアップは平文です。専用のパスワードを設定すると、このブラウザの履歴と今後の自動バックアップを暗号化します。以前フォルダーに保存したJSONLは変わりません。一覧を開き直すたびに再入力が必要です。',
-              'Automatic backups are unencrypted. Set a password to encrypt local history and future automatic backups. Earlier JSONL files in folders stay unchanged. Re-enter your password each time you reopen the library.',
-            ),
+          : state.protection
+            ? uiText(
+                '自動バックアップは暗号化済みです。一覧を開き直すたびにここでパスワードを入力すると、自動作成を再開できます。以前フォルダーに保存したJSONLは平文のままです。',
+                'Automatic backups are encrypted. Each time you reopen the library, enter your password here to resume. Older JSONL files in folders remain unencrypted.',
+              )
+            : uiText(
+                '自動バックアップは平文です。専用のパスワードを設定すると、このブラウザの履歴と今後の自動バックアップを暗号化します。以前フォルダーに保存したJSONLは変わりません。一覧を開き直すたびに再入力が必要です。',
+                'Automatic backups are unencrypted. Set a password to encrypt local history and future automatic backups. Earlier JSONL files in folders stay unchanged. Re-enter your password each time you reopen the library.',
+              ),
       ),
     );
 

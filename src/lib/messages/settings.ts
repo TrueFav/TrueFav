@@ -241,6 +241,14 @@ export const settingsMessages: TranslationTable = {
       'GitHub 上的回報會公開顯示。請用範例資料說明重現步驟，切勿包含個人資訊或驗證碼。',
     ],
   'Report a bug': ['문제 신고', '报告问题', '回報問題'],
+  'Bugs & suggestions': ['문제 신고 및 제안', '报错与建议', '問題與建議'],
+  'Suggest an improvement on GitHub': [
+    'GitHub에서 개선 제안하기',
+    '在 GitHub 上提出改进建议',
+    '在 GitHub 提出改善建議',
+  ],
+  'Getting started': ['시작하기', '快速入门', '快速入門'],
+  'Detailed reference': ['상세 사용법', '详细指南', '詳細指南'],
   'Could not change the display language.': [
     '표시 언어를 변경하지 못했습니다.',
     '无法更改显示语言。',

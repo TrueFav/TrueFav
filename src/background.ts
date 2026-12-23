@@ -1,6 +1,13 @@
 // 右クリックやショートカットからの保存は capturePage、サイト上の操作は handleRequest が入口。
 // 保存済みのページを開き直したときは、記事の再訪処理とSNSの情報補完を個別に実行する。
 
+import {
+  captureDefault,
+  deliverCapture,
+  type CaptureInput,
+  type ChooseDestination,
+} from './lib/profile-capture';
+import { profiles } from './lib/profiles';
 import { UserError, userErrorMessage } from './lib/user-error';
 import { articles } from './integrations/articles';
 import { hasCaptureAdapter } from './integrations/available';
@@ -93,14 +100,14 @@ function installMenus() {
   return Promise.resolve(webext().contextMenus.removeAll()).then(() => {
     webext().contextMenus.create({
       id: bookmarkCommand,
-      title: uiText('このページをTrueFavに保存（メイン）', 'Save this page to TrueFav (Main)'),
+      title: uiText('このページをTrueFavに保存', 'Save this page to TrueFav'),
       contexts: ['page', 'selection', 'link', 'image', 'video', 'audio'],
       documentUrlPatterns: ['https://*/*', 'http://*/*'],
     });
 
     webext().contextMenus.create({
       id: manualLinkCommand,
-      title: uiText('このリンクをTrueFavに保存（メイン）', 'Save this link to TrueFav (Main)'),
+      title: uiText('このリンクをTrueFavに保存', 'Save this link to TrueFav'),
       contexts: ['link'],
       targetUrlPatterns: manualOnlyDomains.map((host) => '*://*.' + host + '/*'),
     });
@@ -146,14 +153,14 @@ function installMenus() {
 
 // 手動保存では専用の確認画面に一度だけ下書きを渡す。
 // ブラウザの履歴に本文や保存先の URL が残らないよう、画面にはトークンだけを渡す。
-async function openReview(draft: Reviewable<Bookmark>, requestId?: string) {
+async function openReview(draft: Reviewable<Bookmark> | ChooseDestination, requestId?: string) {
   const page = webext().runtime.getURL('review.html');
   const token = '#' + (requestId ?? crypto.randomUUID());
 
   const receive = (
     message: { type?: string; token?: string },
     sender: chrome.runtime.MessageSender,
-    respond: (value: Reviewable<Bookmark>) => void,
+    respond: (value: Reviewable<Bookmark> | ChooseDestination) => void,
   ) => {
     if (
       message?.type !== 'GET_MANUAL_DRAFT' ||
@@ -184,16 +191,29 @@ async function openReview(draft: Reviewable<Bookmark>, requestId?: string) {
   }
 }
 
+// 既定の保存先は操作開始時に固定。確認にはサイトのスクリプトから独立した拡張画面を使う。
+async function routeCapture(defaultId: string, input: CaptureInput, preview: boolean, requestId?: string) {
+  if (preview && (defaultId || (await profiles()).length)) {
+    await openReview({ choose: input, defaultId }, requestId);
+    return { routed: 'review' as const };
+  }
+  if (defaultId) return deliverCapture(defaultId, input, false);
+}
+
 // ページに新しくUIを挿入せず、拡張アイコンの保存結果にも行き先を明示する。
 const feedback = new Map<number, ReturnType<typeof setTimeout>>();
-async function showBadge(tabId: number, text: string, saved = false) {
+async function showBadge(tabId: number, text: string, saved: boolean | 'profile' = false, hint = '') {
   clearTimeout(feedback.get(tabId));
   const action = webext().action;
-  const label = saved
-    ? text === 'URL'
-      ? uiText('メインに投稿のリンクのみ保存しました', 'Only the post link was saved to Main')
-      : uiText('メインに保存しました', 'Saved to Main')
-    : '';
+  const label =
+    hint ||
+    (saved === 'profile'
+      ? uiText('追加プロファイルに保存しました。', 'Saved to an additional profile.')
+      : saved
+        ? text === 'URL'
+          ? uiText('メインに投稿のリンクのみ保存しました', 'Only the post link was saved to Main')
+          : uiText('メインに保存しました', 'Saved to Main')
+        : '');
   if (action.setTitle) void action.setTitle({ tabId, title: label }).catch(() => {});
 
   await webext()
@@ -314,7 +334,18 @@ async function submitPage(
   article?: ArticleText,
   imageCandidate?: string,
   requestId?: string,
+  destination = '',
 ) {
+  const routed = await routeCapture(
+    destination,
+    { kind: 'bookmark', draft, article, image: imageCandidate },
+    confirmBeforeSave || !!imageCandidate,
+    requestId,
+  );
+  if (routed) {
+    if (routed.routed === 'saved') await showBadge(tabId, '✓', 'profile');
+    return routed.routed === 'saved' ? 'profile-saved' : 'review';
+  }
   if (confirmBeforeSave || imageCandidate) {
     const preview = await saveBookmark(draft, 'capture', undefined, undefined, undefined, true);
     if (!preview.review) {
@@ -366,12 +397,28 @@ async function capturePage(
     if (!pageUrl || !safeUrl(pageUrl))
       throw new UserError(uiText('このページは保存できません。', 'This page can’t be saved.'));
 
+    const destination = await captureDefault();
     // コメント欄など別の人のリンクも選べるため、候補は保存済みの投稿者と分けて必ず確認する。
     if (selection?.menuItemId === channelCommand) {
       const candidate = youtubeChannelDraft(selection, tab);
       if (!candidate) return showBadge(tabId, '!');
 
       const { youtubeChannel, ...video } = candidate;
+      if (
+        await routeCapture(
+          destination,
+          {
+            kind: 'bookmark',
+            draft: video,
+            mode: 'youtube-channel',
+            channel: youtubeChannel,
+            source: { network: 'youtube', pageUrl },
+          },
+          true,
+          requestId,
+        )
+      )
+        return 'review';
       const draft = await reviewYoutubeChannel(video, pageUrl);
       if (!draft.review) return showBadge(tabId, '!');
       await openReview({ ...draft, review: { ...draft.review, youtubeChannel } });
@@ -388,14 +435,18 @@ async function capturePage(
       const source =
         selection?.menuItemId === descriptionCommand ? { network: 'youtube' as const, pageUrl } : undefined;
       const pageImage = await videoThumbnailInTab(tabId, pageUrl, draft.url);
-      const result = await saveBookmark(
-        pageImage ? { ...draft, pageImage } : draft,
-        mode,
-        undefined,
-        undefined,
-        source,
+      const content = pageImage ? { ...draft, pageImage } : draft;
+      const routed = await routeCapture(
+        destination,
+        { kind: 'bookmark', draft: content, mode, source },
         preview,
+        requestId,
       );
+      if (routed) {
+        if (routed.routed === 'saved') await showBadge(tabId, '✓', 'profile');
+        return routed.routed === 'saved' ? 'profile-saved' : 'review';
+      }
+      const result = await saveBookmark(content, mode, undefined, undefined, source, preview);
       if (result.review) {
         await openReview(result, requestId);
         return 'review';
@@ -420,6 +471,7 @@ async function capturePage(
         undefined,
         undefined,
         requestId,
+        destination,
       );
     }
 
@@ -438,13 +490,18 @@ async function capturePage(
     const { draft, social, article, imageCandidate } = await readPage(tabId, tab, pageUrl, indexArticles);
     if (social) return await submitPost(draft);
 
-    return await submitPage(tabId, draft, confirmBeforeSave, article, imageCandidate, requestId);
+    return await submitPage(tabId, draft, confirmBeforeSave, article, imageCandidate, requestId, destination);
   } catch (error) {
     if (error instanceof SavedLinkError) {
       await showBadge(tabId, error.trashed ? '!' : '✓');
       return error.trashed ? 'trash' : 'duplicate';
     }
-    await showBadge(tabId, '!');
+    await showBadge(
+      tabId,
+      '!',
+      false,
+      userErrorMessage(error, uiText('保存できませんでした。', 'Couldn’t save.')),
+    );
     return 'failed';
   }
 }
@@ -579,6 +636,14 @@ async function handleRequest(
   // 復旧は一覧を開く操作。保存や確認と違い、元の投稿は書き換えない。
   if (message.type === 'RECOVER_CAPTURE') {
     const url = await validateCaptureRecovery(message, sender, { origin, service });
+    // 復旧用エディターはメインを使う。追加の一覧を選んでいる間はメインに誘導しない。
+    if (await captureDefault())
+      throw new UserError(
+        uiText(
+          '保存先の一覧を開き、URLを追加してください。',
+          'Open the destination library and add the URL there.',
+        ),
+      );
     const tabId = await launchLibrary(sender.tab);
     if (url && (await visitLibrary(tabId, { kind: 'recover', url })) !== 'opened')
       throw new UserError(
@@ -590,7 +655,10 @@ async function handleRequest(
     return;
   }
 
+  const destination =
+    message.type === 'CAPTURE' || message.type === 'SOCIAL_SAVE' ? await captureDefault() : '';
   return handleSocialRequest(message, {
+    route: (input, preview) => routeCapture(destination, input, preview),
     origin,
     service,
     pageUrl,

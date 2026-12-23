@@ -814,7 +814,18 @@ function releaseContents(open: Open) {
   const current = el('div', 'release-details');
   const syncActions = el('div', 'release-actions');
   syncActions.append(dataButton(open), storageButton(open));
-  current.append(...packedSyncGuidance(), syncActions);
+  current.append(
+    el(
+      'p',
+      '',
+      uiText(
+        '追加プロファイルに自動バックアップを設定できます。拡張版ではSNS・右クリックの保存先を選べます。',
+        'Set up automatic backups per profile. In the extension, choose where to save social posts and right-click captures.',
+      ),
+    ),
+    ...packedSyncGuidance(),
+    syncActions,
+  );
   history.append(
     el('h2', '', heading(noticeVersion)),
     current,

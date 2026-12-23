@@ -26,6 +26,7 @@ export interface SyncState {
   address?: string;
   provider?: CloudProvider;
   message?: string;
+  recovery?: string;
   lastSynced?: string;
   pendingMemoCount?: number;
 }

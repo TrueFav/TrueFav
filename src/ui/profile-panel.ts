@@ -1,3 +1,4 @@
+import { capturePreference } from './profile-capture';
 import { uiText } from '../lib/i18n';
 import { supportsDeviceUnlock } from '../lib/profile-device';
 import { deviceOptions } from './profile-device';
@@ -123,6 +124,7 @@ export async function showProfiles(focus?: string) {
     profileBackups(),
   );
   list.append(base);
+  if (rows.length) capturePreference(body);
   const draw = async () => {
     if (modal.box.open) await showProfiles();
   };
@@ -204,8 +206,8 @@ export async function showProfiles(focus?: string) {
     list,
     help(
       uiText(
-        '自動バックアップはメインだけが対象です。追加の一覧は開いて個別にバックアップしてください。旧版の記録は一覧を開いた後に反映されます。',
-        'Automatic backups cover Main only. Open each additional profile to back it up separately or see records from earlier versions.',
+        '自動バックアップは一覧ごとに設定します。対象の一覧を開いている間だけ動作します。',
+        'Set up automatic backups separately in each library. They run only while that library is open.',
       ),
     ),
   );
@@ -260,6 +262,22 @@ export async function showProfiles(focus?: string) {
   message.setAttribute('role', 'alert');
   newForm.append(
     el('h3', '', uiText('プロファイルを追加', 'Add a profile')),
+    help(
+      uiText(
+        'クイック検索・サイドバー・新しいタブ・AI連携はメイン専用です。ロックした一覧の自動バックアップには別途暗号化の設定が必要です。',
+        'Quick Search, sidebar, New Tab and AI use Main only. Locked profiles require separate backup encryption.',
+      ),
+    ),
+    ...(webext()?.runtime?.id
+      ? [
+          help(
+            uiText(
+              'SNSや右クリックの保存先は、追加した一覧を開いて変更できます。',
+              'Open the new library to change the destination for social and right-click saves.',
+            ),
+          ),
+        ]
+      : []),
     field(nameLabel(), name),
     field(storageLabel(), account),
     label,

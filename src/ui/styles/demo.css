@@ -78,11 +78,7 @@ button.link-preview:hover {
   border-color: #ddcfbf;
 }
 
-.settings-panel > .demo-link {
-  margin: 16px 0 6px;
-}
-.breadcrumbs .demo-link:hover,
-.settings-panel > .demo-link:hover {
+.breadcrumbs .demo-link:hover {
   text-decoration: underline;
   text-underline-offset: 3px;
 }

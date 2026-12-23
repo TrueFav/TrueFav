@@ -227,7 +227,6 @@ try {
   const before = await snapshot(page, true);
   assert.equal(before.count, 0);
   before.cards.forEach((card) => store(card));
-  await page.clock.install();
   await page.reload();
   await page.locator('.sync-pill').filter({ hasText: '起動時の全件照合中' }).waitFor({ state: 'attached' });
   if (!(await page.locator('.settings-button').isVisible()))
@@ -277,8 +276,8 @@ try {
   await progress.filter({ hasText: 'カードを受信中… 受信済み 0件' }).waitFor();
   assert.match(await page.locator('.sync-pill').textContent(), /カードを受信中/);
   receiving.resolve();
-  await progress.filter({ hasText: '旧ファイルを整理中… 1 / 3ファイル' }).waitFor();
-  assert.match(await page.locator('.sync-pill').textContent(), /旧ファイルを整理中/);
+  await progress.filter({ hasText: '同期データを最適化しています… 1 / 3件' }).waitFor();
+  assert.match(await page.locator('.sync-pill').textContent(), /同期データを最適化しています/);
   await waiting(1);
   retiring.resolve();
   await progress.filter({ hasText: 'カードを送信中… 送信対象 1件' }).waitFor();
@@ -290,9 +289,10 @@ try {
   // 同じ処理で複数回件数が進んだあとに通信が遅れても、監視が続いていること。
   // 通信は遮断してあるが、ブラウザのオフライン判定は環境によって異なる。
   const advice = status.locator('.sync-advice');
-  await page.clock.runFor(18_000);
+  // 応答を保留したまま実時間で測る。仮想時計を進めると別タブの通知や残りの
+  // 通信完了が割り込み、最後に進捗があった時刻が実際とずれる。
   const online = await page.evaluate(() => navigator.onLine);
-  await advice.filter({ hasText: online ? '15秒以上' : 'オフライン' }).waitFor();
+  await advice.filter({ hasText: online ? '15秒以上' : 'オフライン' }).waitFor({ timeout: 19_500 });
   assert.match(await page.locator('.sync-pill').textContent(), /同期に時間がかかっています/);
   await waiting(1);
   verification.resolve();

@@ -104,8 +104,13 @@ async function main() {
     ? postAdapters.x?.(document, {
         health,
         settings: () => (webext()?.runtime?.id ? settings : { ...settings, captureEnabled: false }),
-        save: (post) => request<Reviewable<Post>>({ type: 'CAPTURE', post }),
-        saved: (post, anchor, prompt) => popover.showCapture(post, anchor, prompt),
+        save: (post) =>
+          request<Reviewable<Post> | import('../lib/profile-capture').CaptureReceipt>({
+            type: 'CAPTURE',
+            post,
+          }),
+        saved: (post, anchor, prompt) =>
+          'routed' in post ? popover.showReceipt(post, anchor) : popover.showCapture(post, anchor, prompt),
         failed: (error, retry, anchor) => popover.showError(error, retry, anchor),
       })
     : startSocialCapture(
@@ -115,8 +120,16 @@ async function main() {
           // 更新前から開いているタブで、新旧の監視が同じクリックに反応するのを防ぐ。
           enabled: (action) => !!webext()?.runtime?.id && settings.actions.includes(action),
           save: (url, action, postedAt) =>
-            request<Reviewable<Bookmark>>({ type: 'SOCIAL_SAVE', url, action, postedAt }),
-          saved: (page, anchor) => popover.showCapture(page, anchor, settings.tagPromptEnabled),
+            request<Reviewable<Bookmark> | import('../lib/profile-capture').CaptureReceipt>({
+              type: 'SOCIAL_SAVE',
+              url,
+              action,
+              postedAt,
+            }),
+          saved: (page, anchor) =>
+            'routed' in page
+              ? popover.showReceipt(page, anchor)
+              : popover.showCapture(page, anchor, settings.tagPromptEnabled),
           failed: (error, retry, anchor) =>
             popover.showError(
               error,

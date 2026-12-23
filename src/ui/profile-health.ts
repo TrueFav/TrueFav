@@ -1,3 +1,4 @@
+import { openedProfile } from '../lib/profile-context';
 import { fileRecords } from '../lib/backup-record';
 import { currentLanguage, uiText } from '../lib/i18n';
 import { measureProfileSync } from '../lib/profile-measure';
@@ -70,9 +71,9 @@ export function profileBackups(profile?: Profile) {
     const id = profile?.descriptor.id;
     const [files, auto] = await Promise.all([
       id ? savedProfileBackup(id) : currentFiles(),
-      id ? undefined : backupState(),
+      id === openedProfile()?.id ? backupState() : undefined,
     ]);
-    const latest = auto?.history[0];
+    const latest = auto ? auto.history[0] : files.automatic;
     if (!files.file && !latest && !files.download)
       box.append(
         el(

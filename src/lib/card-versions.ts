@@ -89,8 +89,9 @@ export class CardVersions {
     return matches(receipt, stamp) && receipt?.digest === (await digest(post));
   }
 
-  async saveGroups(groups: ReadonlyMap<string, Receipt>) {
+  async saveGroups(groups: ReadonlyMap<string, Receipt>, { beforeRetire = false } = {}) {
     if (
+      !beforeRetire &&
       this.grouped &&
       groups.size === this.groups.size &&
       [...groups].every(([name, stamp]) => {
@@ -99,14 +100,16 @@ export class CardVersions {
       })
     )
       return;
+    try {
+      await setMeta(CARD_VERSIONS_KEY, { account: this.account, rows: [], groups: Array.from(groups) });
+    } catch (error) {
+      // 整理中に通信が切れても、再起動時に欠落を検知できる状態にしてから旧ファイルを外す。
+      if (beforeRetire) throw error;
+      // 記録は再取得を省くためだけに使う。書き込めなければ次回は実体を確認する。
+    }
     this.groups.clear();
     for (const [name, receipt] of groups) this.groups.set(name, receipt);
     this.grouped = true;
-    try {
-      await setMeta(CARD_VERSIONS_KEY, { account: this.account, rows: [], groups: Array.from(groups) });
-    } catch {
-      // 記録は再取得を省くためだけに使う。書き込めなければ次回は実体を確認する。
-    }
   }
 
   // Driveでは同じパスが別のファイルに置き換わることがある。Dropboxのrevはファイル版の識別子。
