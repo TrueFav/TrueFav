@@ -2,6 +2,7 @@
 // 保存先のAPI応答だけを模擬する。各呼び出しに固定の応答待ち時間を付けられる。
 // node --import tsx scripts/browser-packed-sync-check.mjs googledrive 30000 80
 // 末尾に migrate を付けると、個別形式で同期済みの端末からの自動移行を測る。
+// resume は 0.21.1 の併存状態から移行中に削除の応答だけを失い、再起動で復帰する。
 // Dropboxは、試験用の複製で dropboxAppKey を packed-fixture にしてビルドする。
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -9,16 +10,18 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
 import { chromium } from 'playwright';
+import { groupOf, packName, singleName } from '../src/lib/packed-format.ts';
 import { normalizePost } from '../src/lib/validation.ts';
 
 const [provider = 'googledrive', sizeText = '1024', delayText = '0', mode = 'fresh'] = process.argv.slice(2);
 const size = Number(sizeText);
 const delay = Number(delayText);
 assert(['googledrive', 'dropbox'].includes(provider));
-assert(['fresh', 'migrate'].includes(mode));
+assert(['fresh', 'migrate', 'resume'].includes(mode));
 assert(Number.isInteger(size) && size >= 3 && size <= 100_000);
 assert(Number.isInteger(delay) && delay >= 0 && delay <= 2000);
-const migrate = mode === 'migrate';
+const resume = mode === 'resume';
+const migrate = mode !== 'fresh';
 const google = provider === 'googledrive';
 const site = 'https://packed.invalid';
 const directory = process.env.TRUEFAV_WEB_BUILD || 'web-dist';
@@ -45,16 +48,21 @@ const cards = Array.from({ length: size }, (_, i) => {
   });
 });
 const ordered = cards.map((card) => card.id).sort();
+// 通常の回帰試験は全件の内容を比較する。大規模な計測では全IDと変更対象3件を検査する。
+const inspected = size <= 1024 ? cards.map((_, i) => i) : changed;
 const sample = changed.map((index) => cards[index].id);
 const errors = [];
 const files = new Map();
 const byId = new Map();
+const retired = new Set();
+const readVersions = new Set();
 const headers = {
   'Access-Control-Allow-Origin': site,
   'Access-Control-Expose-Headers': 'Location, Dropbox-API-Result',
 };
 let stats;
 let revision = 0;
+let fileNumber = 0;
 
 function send(route, data, extra = {}, status = 200) {
   stats.responseBytes += Buffer.byteLength(JSON.stringify(data));
@@ -67,16 +75,58 @@ function store(name, request) {
   const bytes = request.postDataBuffer().length;
   stats.writes++;
   stats.sentBytes += bytes;
-  assert.equal(stats.step === 'seed' || stats.step === 'edit', true, '受信側で書き込みが発生しました');
+  assert(['seed', 'interrupt', 'edit'].includes(stats.step), '受信側で書き込みが発生しました');
   return remember(name, body, bytes);
 }
 
 function remember(name, body, bytes) {
-  const id = files.get(name)?.id ?? 'file-' + files.size;
-  const file = { id, name, body, bytes, rev: 'r' + ++revision };
+  const id = files.get(name)?.id ?? 'file-' + ++fileNumber;
+  const rev = (++revision).toString(16).padStart(12, '0');
+  const file = { id, name, body, bytes, rev };
   files.set(name, file);
   byId.set(id, file);
   return file;
+}
+
+function download(route, current, extra) {
+  stats.reads++;
+  readVersions.add(current.rev);
+  return send(route, current.body, extra);
+}
+
+function currentPacks() {
+  return [...files.values()].filter((file) => packName.test(file.name));
+}
+
+// 最初の削除要求の時点で、全件を新形式から読めることを確認する。
+function checkReadback() {
+  const copies = new Map();
+  for (const file of currentPacks()) {
+    assert(readVersions.has(file.rev), '読み戻し前に個別ファイルを削除しました');
+    for (const card of file.body.cards) {
+      assert.equal(file.name, groupOf(card.id));
+      assert(!copies.has(card.id));
+      copies.set(card.id, card);
+    }
+  }
+  assert.equal(copies.size, size);
+  for (const card of cards) assert.deepEqual(copies.get(card.id), card);
+}
+
+function retire(route, file, response) {
+  assert(migrate && ['seed', 'interrupt'].includes(stats.step));
+  assert.match(file.name, singleName);
+  assert.equal(file.name, file.body.id + '.json');
+  assert(!retired.has(file.name));
+  if (!retired.size) checkReadback();
+  // 同時に送られた残りの削除要求も通信断の影響を受ける。
+  if (stats.step === 'interrupt' && retired.size) return route.abort('internetdisconnected');
+  assert(files.delete(file.name));
+  assert(byId.delete(file.id));
+  retired.add(file.name);
+  stats.retired++;
+  if (stats.step === 'interrupt') return route.abort('internetdisconnected');
+  return send(route, response);
 }
 
 const drive = 'https://www.googleapis.com';
@@ -155,12 +205,16 @@ function googleResponse(route, url, request) {
     });
   }
   const current = byId.get(path.split('/').at(-1));
+  if (method === 'PATCH') {
+    assert(current);
+    assert.equal(path, '/drive/v2/files/' + current.id);
+    assert.deepEqual(request.postDataJSON(), { labels: { trashed: true } });
+    assert.equal(request.headers()['if-match'], driveFile(current).etag);
+    return retire(route, current, { id: current.id, title: current.name, labels: { trashed: true } });
+  }
   if (method === 'GET') {
     assert(current);
-    if (path === '/media/' + current.id) {
-      stats.reads++;
-      return send(route, current.body);
-    }
+    if (path === '/media/' + current.id) return download(route, current);
     assert.equal(path, '/drive/v2/files/' + current.id);
     return send(route, driveFile(current));
   }
@@ -227,6 +281,12 @@ function dropboxResponse(route, url, request) {
   const name = args.path.slice(parent.length + 1);
   assert.equal(args.path, parent + '/' + name);
   const current = files.get(name);
+  if (path === '/2/files/delete_v2') {
+    assert(!content && current);
+    assert.equal(request.method(), 'POST');
+    assert.deepEqual(args, { path: parent + '/' + name, parent_rev: current.rev });
+    return retire(route, current, { metadata: dropboxFile(current) });
+  }
   if (path === '/2/files/get_metadata') {
     if (current) return send(route, dropboxFile(current));
     return send(
@@ -239,8 +299,7 @@ function dropboxResponse(route, url, request) {
   assert(content);
   if (path === '/2/files/download') {
     assert(current);
-    stats.reads++;
-    return send(route, current.body, { 'Dropbox-API-Result': JSON.stringify(dropboxFile(current)) });
+    return download(route, current, { 'Dropbox-API-Result': JSON.stringify(dropboxFile(current)) });
   }
   assert.equal(path, '/2/files/upload');
   assert.equal(args.autorename, false);
@@ -392,19 +451,41 @@ async function seedReceipts(page) {
   }, JSON.stringify({ account, rows }));
 }
 
+// 旧版が生成したグループと個別ファイルの組み合わせを現行のエンコーダーに依存せず用意する。
+function seedMixedFiles() {
+  for (const [name, group] of Map.groupBy(cards, (card) => groupOf(card.id))) {
+    const sorted = group.sort((a, b) => (a.id < b.id ? -1 : 1));
+    const sources = sorted.map(({ id }) => {
+      const file = files.get(id + '.json');
+      return [id, file.rev, google ? file.id : null];
+    });
+    const body = { format: 1, name, cards: sorted, sources };
+    body.digest = createHash('sha256').update(JSON.stringify(body)).digest('hex');
+    remember(name, body, Buffer.byteLength(JSON.stringify(body)));
+  }
+}
+
 async function measure(page, step) {
-  stats = { step, requests: 0, writes: 0, reads: 0, lists: 0, sentBytes: 0, responseBytes: 0 };
+  stats = { step, requests: 0, writes: 0, retired: 0, reads: 0, lists: 0, sentBytes: 0, responseBytes: 0 };
   await page.goto(site + '/index.html');
   await page.waitForFunction(
     () => window.stages.some(([state]) => /接続済み|同期を確認|再接続/.test(state)),
     null,
-    { polling: 100, timeout: 240000 },
+    // 旧版の個別ファイルの片付けは件数分の応答待ち時間が掛かる。
+    { polling: 100, timeout: 240000 + (migrate && step === 'seed' ? size * delay : 0) },
   );
   const stages = await page.evaluate(() => window.stages);
   const [label, finishedMs] = stages.at(-1);
   assert.deepEqual(errors, []);
   const full = stages.find(([state]) => state.includes('全件照合'));
   assert(full);
+  if (step === 'interrupt') {
+    assert(!label.includes('接続済み'), '削除結果を確認する前に同期を完了しました');
+    assert.equal(retired.size, 1);
+    assert.equal([...files.keys()].filter((name) => singleName.test(name)).length, size - 1);
+    await page.goto(site + '/park');
+    return;
+  }
   if (!label.includes('接続済み')) {
     await page.locator('.sync-pill').evaluate((button) => button.click());
     const timeout = await page
@@ -416,34 +497,37 @@ async function measure(page, step) {
   }
   await page.goto(site + '/park');
 
-  const result = await page.evaluate(async (ids) => {
-    const read = (req) =>
-      new Promise((ok, fail) => {
-        req.onsuccess = () => ok(req.result);
-        req.onerror = () => fail(req.error);
-      });
-    const db = await read(indexedDB.open('truefav'));
-    try {
-      const tx = db.transaction(['posts', 'pending', 'meta']);
-      const posts = tx.objectStore('posts');
-      const [keys, pending, last, samples] = await Promise.all([
-        read(posts.getAllKeys()),
-        read(tx.objectStore('pending').count()),
-        read(tx.objectStore('meta').get('truefav:last-sync')),
-        Promise.all(ids.map((id) => read(posts.get(id)))),
-      ]);
-      return { keys, pending, last, samples };
-    } finally {
-      db.close();
-    }
-  }, sample);
+  const result = await page.evaluate(
+    async (ids) => {
+      const read = (req) =>
+        new Promise((ok, fail) => {
+          req.onsuccess = () => ok(req.result);
+          req.onerror = () => fail(req.error);
+        });
+      const db = await read(indexedDB.open('truefav'));
+      try {
+        const tx = db.transaction(['posts', 'pending', 'meta']);
+        const posts = tx.objectStore('posts');
+        const [keys, pending, last, samples] = await Promise.all([
+          read(posts.getAllKeys()),
+          read(tx.objectStore('pending').count()),
+          read(tx.objectStore('meta').get('truefav:last-sync')),
+          Promise.all(ids.map((id) => read(posts.get(id)))),
+        ]);
+        return { keys, pending, last, samples };
+      } finally {
+        db.close();
+      }
+    },
+    inspected.map((i) => cards[i].id),
+  );
   assert.equal(result.keys.length, size);
   assert(result.keys.every((id, i) => id === ordered[i]));
   assert.equal(result.pending, 0);
   assert(result.last);
   assert.deepEqual(
     result.samples,
-    changed.map((i) => cards[i]),
+    inspected.map((i) => cards[i]),
   );
   const report = { ...stats, files: files.size, finishedMs, checkMs: finishedMs - full[1] };
   console.log(JSON.stringify(report));
@@ -463,16 +547,25 @@ try {
   if (migrate) {
     for (const card of cards) remember(card.id + '.json', card, Buffer.byteLength(JSON.stringify(card)));
   }
+  if (resume) seedMixedFiles();
   const sender = await prepare();
   const receiver = await prepare();
   for (let i = 0; i < cards.length; i += 1000) await populate(sender, cards.slice(i, i + 1000));
   if (migrate) await seedReceipts(sender);
+  if (resume) await measure(sender, 'interrupt');
   const initial = await measure(sender, 'seed');
-  const packs = [...files.values()].filter((file) => /^pack-v1-[0-3][0-9a-f]\.json$/.test(file.name));
+  const packs = currentPacks();
   assert(packs.length > 0 && packs.length <= 64);
-  assert.equal(initial.files, packs.length + (migrate ? size : 0));
-  assert.equal(initial.writes, packs.length);
-  assert.equal(initial.reads, packs.length);
+  assert.equal(initial.files, packs.length);
+  assert.equal(retired.size, migrate ? size : 0);
+  assert.equal(initial.retired, resume ? size - 1 : retired.size);
+  if (!resume) assert.equal(initial.writes, packs.length * (migrate ? 2 : 1));
+  if (!migrate) assert.equal(initial.reads, packs.length);
+  for (const { body, rev } of packs) {
+    assert.equal(body.format, 1);
+    assert.deepEqual(body.sources, []);
+    assert(readVersions.has(rev));
+  }
   assert.deepEqual(packs.flatMap((file) => file.body.cards.map((card) => card.id)).sort(), ordered);
   const restore = await measure(receiver, 'restore');
   assert.equal(restore.reads, packs.length);
@@ -487,7 +580,8 @@ try {
   const affected = packs.filter((file) => file.body.cards.some((card) => sample.includes(card.id)));
   const rewritten = packs.filter((file) => files.get(file.name)?.rev !== file.rev);
   assert.deepEqual(rewritten, affected);
-  assert.equal(edit.writes, affected.length + (migrate ? changed.length : 0));
+  assert.equal(edit.writes, affected.length);
+  assert.equal(edit.files, packs.length);
   const receive = await measure(receiver, 'receive');
   assert.equal(receive.reads, affected.length);
   assert.equal(receive.writes, 0);

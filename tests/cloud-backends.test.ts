@@ -1486,8 +1486,8 @@ async function runSyncLifecycle(
         checkTwoDevices(t, remoteVersion, reopen),
       );
       await context.test(
-        `${provider} の旧版が作った個別ファイルを移行し、両形式の更新を照合する`,
-        async () => {
+        `${provider} で移行中に旧版の編集が届いたら再照合し、移行後はグループだけを更新する`,
+        async (t) => {
           const previousSession = scope.mock.calls.at(-1)?.result?.storage.remote;
           assert.ok(previousSession);
           const old = await createNote({ memo: '旧版で保存したメモ', tags: ['引き継ぎ'] });
@@ -1498,14 +1498,49 @@ async function runSyncLifecycle(
           assert.equal(first.statusCode, 200);
           assert.ok(first.revision);
           const previous = await listRecords();
-          const version = remoteVersion();
+
+          // 保存した組の確認直後、個別ファイルを片付ける直前に旧版の編集が届く。
+          const changed = {
+            ...old,
+            memo: '旧版から追記',
+            updatedAt: new Date(Date.parse(old.updatedAt) + 1).toISOString(),
+          };
+          const serve = globalThis.fetch;
+          const attempts: number[] = [];
+          t.mock.method(globalThis, 'fetch', async (input: RequestInfo | URL, options: RequestInit = {}) => {
+            const { pathname } = new URL(String(input));
+            const retiring =
+              (options.method === 'PATCH' && pathname.startsWith('/drive/v2/files/')) ||
+              pathname === '/2/files/delete_v2';
+            if (!retiring) return serve(input, options);
+            if (!attempts.length) {
+              const active = scope.mock.calls.at(-1)?.result?.storage.remote;
+              assert.ok(active);
+              const next = await active.put(path, JSON.stringify(changed), 'application/json', {
+                ifMatch: first.revision,
+              });
+              assert.equal(next.statusCode, 200);
+              assert.notEqual(next.revision, first.revision);
+            }
+            const result = await serve(input, options);
+            attempts.push(result.status);
+            return result;
+          });
           await reopen();
-          assert.equal(state.status, 'connected');
+          assert.equal(state.status, 'connected', JSON.stringify(state));
+          assert.deepEqual(attempts, [provider === 'googledrive' ? 412 : 409, 200]);
           const remote = scope.mock.calls.at(-1)?.result?.storage.remote;
           assert.ok(remote);
-          assert.equal(remoteVersion(), version + 1, '移行元を変更せず、グループだけを書き込む');
-          assert.deepEqual(readUploaded(old.id), normalizePost(old));
-          assert.equal((await remote.get(path)).revision, first.revision);
+          const checkMigrated = async () => {
+            const listing = (await remote.get('/truefav/posts/')).body as Record<string, unknown>;
+            assert.equal(listing[old.id + '.json'], undefined);
+            const name = groupOf(old.id);
+            const group = await decodePack(name, (await remote.get('/truefav/posts/' + name)).body);
+            assert.equal(group.retiring, false);
+            assert.equal(group.originals.size, 0);
+          };
+          await checkMigrated();
+          assert.deepEqual(readUploaded(old.id), normalizePost(changed));
           const migrated = await listRecords();
           assert.deepEqual(
             migrated.filter((post) => post.id !== old.id),
@@ -1513,32 +1548,15 @@ async function runSyncLifecycle(
           );
           assert.deepEqual(
             migrated.filter((post) => post.id === old.id),
-            [normalizePost(old)],
+            [normalizePost(changed)],
           );
 
-          // 移行後に旧版から変更が届いたら、グループの古い控えよりも個別ファイルを優先する。
-          const changed = {
-            ...old,
-            memo: '旧版から追記',
-            updatedAt: new Date(Date.parse(old.updatedAt) + 1).toISOString(),
-          };
-          const next = await remote.put(path, JSON.stringify(changed), 'application/json', {
-            ifMatch: first.revision,
-          });
-          assert.equal(next.statusCode, 200);
-          assert.notEqual(next.revision, first.revision);
-          await syncNow();
-          assert.equal((await listRecords()).find((post) => post.id === old.id)?.memo, changed.memo);
-          assert.deepEqual(readUploaded(old.id), normalizePost(changed));
-          assert.equal((await remote.get(path)).revision, next.revision);
-
+          const version = remoteVersion();
           await updateMemo(old.id, '新版から追記');
           await syncNow();
-          const source = await remote.get(path);
-          assert.notEqual(source.revision, next.revision);
-          const card = readUploaded(old.id);
-          assert.equal(card.memo, '新版から追記');
-          assert.deepEqual(typeof source.body === 'string' ? JSON.parse(source.body) : source.body, card);
+          assert.equal(remoteVersion(), version + 1);
+          assert.equal(readUploaded(old.id).memo, '新版から追記');
+          await checkMigrated();
           const settled = remoteVersion();
           await reopen();
           assert.equal(state.status, 'connected');
@@ -1727,6 +1745,17 @@ test(
       }
       if (url.pathname.startsWith('/drive/v2/files/')) {
         const file = files.get(url.pathname.split('/').pop()!);
+        if (method === 'PATCH') {
+          if (!file || file.labels.trashed) return new Response(null, { status: 404 });
+          assert.equal(files.get(file.parents[0].id)?.title, 'posts');
+          assert.ok(!packName.test(file.title) && headers.has('If-Match'));
+          assert.deepEqual(JSON.parse(String(options.body)), { labels: { trashed: true } });
+          if (headers.get('If-Match') !== file.etag) return new Response(null, { status: 412 });
+          file.labels.trashed = true;
+          file.etag = `"${++version}"`;
+          return Response.json(driveMetadata(file));
+        }
+        assert.equal(method, 'GET');
         return file ? Response.json(driveMetadata(file)) : new Response(null, { status: 404 });
       }
       if (url.pathname.startsWith('/fixture-download/')) {
@@ -1976,6 +2005,26 @@ test(
         const { path } = JSON.parse(String(options.body)),
           file = files.get(path);
         return file ? Response.json(metadata(path, file)) : missing();
+      }
+      if (url.pathname === '/2/files/delete_v2') {
+        assert.equal(url.origin, 'https://api.dropboxapi.com');
+        assert.equal(options.method, 'POST');
+        const { path, parent_rev } = JSON.parse(String(options.body));
+        assert.match(path, /^\/remotestorage\/truefav\/posts\/(?:\d+|web-[a-f0-9]{64})\.json$/);
+        assert.ok(parent_rev);
+        const file = files.get(path);
+        if (!file)
+          return Response.json(
+            { error: { '.tag': 'path_lookup', path_lookup: { '.tag': 'not_found' } } },
+            { status: 409 },
+          );
+        if (file.rev !== parent_rev)
+          return Response.json(
+            { error: { '.tag': 'path_write', path_write: { '.tag': 'conflict' } } },
+            { status: 409 },
+          );
+        files.delete(path);
+        return Response.json({ metadata: metadata(path, file) });
       }
       if (url.pathname === '/2/files/upload') {
         assert.equal(

@@ -2,7 +2,8 @@ import type { Remote } from 'remotestoragejs/release/types/remote';
 import { deadline } from '../integrations/cloud/adapter';
 import { drivePostIds, useListedDriveId } from './drive-pagination';
 import { uiText } from './i18n';
-import { checkPack, type FileStamp, maxPackBytes, packName, singleName } from './packed-format';
+import { checkPack, type FileStamp, matches, maxPackBytes, packName, singleName } from './packed-format';
+import { retireCardFile } from './retire-card-file';
 import { CYCLE_TIMEOUT } from './sync-transport';
 
 const folder = '/truefav/posts/';
@@ -60,6 +61,27 @@ export class PackTransfer {
       throw new ListingChanged();
     checkPack(result.statusCode === 200 && result.body);
     return result.body;
+  }
+
+  async verifyListing(expected: ReadonlyMap<string, FileStamp>) {
+    const actual = await this.list();
+    if (actual.size !== expected.size) throw new ListingChanged();
+    for (const [name, stamp] of expected) {
+      if (!matches(actual.get(name), stamp)) throw new ListingChanged();
+    }
+  }
+
+  // 一覧で確認した個別カードの版だけを対象にする。版指定なしでの再試行はしない。
+  async retire(id: string, stamp: FileStamp) {
+    this.alive();
+    const result = await deadline(
+      retireCardFile(this.remote, this.drive, id, stamp, this.alive),
+      CYCLE_TIMEOUT,
+      message(),
+    );
+    this.alive();
+    if (result === 'changed') throw new ListingChanged();
+    checkPack(result === 'done');
   }
 
   // 一覧で見た版に限って上書きする。新規作成は Drive の作成予約と

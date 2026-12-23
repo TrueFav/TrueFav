@@ -46,7 +46,9 @@ function fixture() {
     files.set(name, { revision, body });
     return revision;
   };
-  const events: { before?: (name: string) => Promise<void>; after?: (name: string) => Promise<void> } = {};
+  type Hook = (name: string) => Promise<void>;
+  const events: { before?: Hook; after?: Hook; beforeRetire?: Hook; afterRetire?: Hook } = {};
+  const retired: string[] = [];
   const get: Remote['get'] = async (path) => {
     assert(path.startsWith(prefix));
     if (path === prefix)
@@ -74,7 +76,30 @@ function fixture() {
     await events.after?.(name);
     return { statusCode: 200, revision };
   };
-  const remote = { get, put } as Remote;
+  async function retire(
+    method: string,
+    url: string,
+    options: { body: { path: string; parent_rev: string } },
+  ) {
+    assert.equal(method, 'POST');
+    assert.equal(url, 'https://api.dropboxapi.com/2/files/delete_v2');
+    const { path, parent_rev: revision } = options.body;
+    const root = '/remotestorage' + prefix;
+    assert(path.startsWith(root));
+    const name = path.slice(root.length);
+    assert(!packName.test(name));
+    await events.beforeRetire?.(name);
+    if (files.get(name)?.revision !== revision) {
+      const error = { '.tag': 'path_write', path_write: { '.tag': 'conflict' } };
+      return { status: 409, responseText: JSON.stringify({ error }) };
+    }
+    const metadata = { '.tag': 'file', path_lower: path, rev: revision };
+    files.delete(name);
+    retired.push(name);
+    await events.afterRetire?.(name);
+    return { status: 200, responseText: JSON.stringify({ metadata }) };
+  }
+  const remote = { get, put, _request: retire } as unknown as Remote;
   const transport = {
     remote,
     checkTransfer() {},
@@ -101,7 +126,7 @@ function fixture() {
     });
     save(name, (await encodePack(name, [...pack.records.values()], pack.originals)).text);
   }
-  return { files, events, save, remote, sync, edit };
+  return { files, events, save, remote, sync, edit, retired };
 }
 
 async function fill() {
@@ -140,7 +165,7 @@ describe('メインのまとめて同期', () => {
     assert.equal((await pendingIds()).size, 0);
   });
 
-  test('従来のファイルは保存先の版と端末の内容を確認後に再利用し、古い控えで上書きしない', async () => {
+  test('照合済みの個別カードを移行し、以後の編集では個別ファイルを作らない', async () => {
     const f = fixture();
     const note = await saveNote({ memo: '従来' });
     const name = note.id + '.json';
@@ -150,21 +175,137 @@ describe('メインのまとめて同期', () => {
     await versions!.save([note]);
     const first = await f.sync();
     assert(!first.reads.includes(name));
-    assert.deepEqual(first.writes, [groupOf(note.id)]);
-    assert.equal(f.files.get(name)!.revision, revision);
+    assert.deepEqual(first.writes, [groupOf(note.id), groupOf(note.id)]);
+    assert.deepEqual(f.retired, [name]);
+    assert(!f.files.has(name));
+    const pack = await decodePack(groupOf(note.id), f.files.get(groupOf(note.id))!.body);
+    assert(!pack.retiring && !pack.originals.size);
     await empty();
     const restore = await f.sync();
     assert(!restore.reads.includes(name));
-    const latest = { ...note, memo: '保存先で変更', updatedAt: new Date(Date.now() + 10000).toISOString() };
-    f.save(name, JSON.stringify(latest));
-    const changed = await f.sync();
-    assert(changed.reads.includes(name));
-    assert.equal((await listRecords())[0].memo, latest.memo);
-    assert.deepEqual(changed.writes, [groupOf(note.id)]);
+    assert.equal((await listRecords())[0].memo, note.memo);
     await updateMemo(note.id, '端末で編集');
     const edits = await f.sync();
-    assert(edits.writes.includes(name));
-    assert.equal(JSON.parse(f.files.get(name)!.body).memo, '端末で編集');
+    assert.deepEqual(edits.writes, [groupOf(note.id)]);
+    assert(!f.files.has(name));
+  });
+
+  test('移行途中で1組でも読み直せなければ、個別ファイルを1件も片付けない', async () => {
+    const f = fixture();
+    const notes = await fill();
+    for (const note of notes) f.save(note.id + '.json', JSON.stringify(note));
+    let writes = 0;
+    f.events.after = async (name) => {
+      if (++writes === 6) f.files.get(name)!.body = '{}';
+    };
+    await assert.rejects(f.sync());
+    assert.equal(f.retired.length, 0);
+    assert(notes.every((note) => f.files.has(note.id + '.json')));
+    assert.equal((await pendingIds()).size, notes.length);
+  });
+
+  test('0.21.1の控えと違う版は元ファイルを読み、整理直前の再編集も取り込む', async () => {
+    const f = fixture();
+    const note = await createNote({ memo: '控え' });
+    const name = note.id + '.json';
+    const key = groupOf(note.id);
+    const revision = f.save(name, JSON.stringify(note));
+    f.save(key, (await encodePack(key, [note], new Map([[note.id, { revision }]]))).text);
+    f.save(name, JSON.stringify({ ...note, memo: '変更済み' }));
+    f.events.beforeRetire = async () => {
+      f.events.beforeRetire = undefined;
+      f.save(name, JSON.stringify({ ...note, memo: '別端末で再編集' }));
+    };
+    await f.sync();
+    assert.deepEqual(f.retired, [name]);
+    assert.equal((await listRecords())[0].memo, '別端末で再編集');
+    assert.equal(
+      (await decodePack(key, f.files.get(key)!.body)).records.get(note.id)?.memo,
+      '別端末で再編集',
+    );
+  });
+
+  test('整理の途中で応答が消えても別の端末で残りから再開できる', async () => {
+    const f = fixture();
+    const notes = await fill();
+    for (const note of notes) f.save(note.id + '.json', JSON.stringify(note));
+    f.events.afterRetire = async () => {
+      f.events.afterRetire = undefined;
+      throw new Error('offline');
+    };
+    await assert.rejects(f.sync(), /offline/);
+    assert(f.retired.length > 0 && f.retired.length < notes.length);
+    assert.equal((await pendingIds()).size, notes.length);
+    await empty();
+    await f.sync();
+    assert.equal(f.retired.length, notes.length);
+    assert.equal(new Set(f.retired).size, notes.length);
+    for (const [name, value] of f.files) {
+      const pack = await decodePack(name, value.body);
+      assert(!pack.retiring && !pack.originals.size);
+    }
+    assert.deepEqual(new Set((await listRecords()).map((p) => p.id)), new Set(notes.map((p) => p.id)));
+  });
+
+  test('全件整理後に最終形式の書き込みが中断しても未送信の編集は消えない', async () => {
+    const f = fixture();
+    const note = await saveNote({ memo: '保存先' });
+    f.save(note.id + '.json', JSON.stringify(note));
+    await updateMemo(note.id, '未送信の編集');
+    f.events.before = async () => {
+      if (f.retired.length) throw new Error('stop');
+    };
+    await assert.rejects(f.sync(), /stop/);
+    assert.equal(f.retired.length, 1);
+    assert.equal((await listRecords())[0].memo, '未送信の編集');
+    assert.deepEqual(await pendingIds(), new Set([note.id]));
+    f.events.before = undefined;
+    await f.sync();
+    await empty();
+    await f.sync();
+    assert.equal((await listRecords())[0].memo, '未送信の編集');
+  });
+
+  test('同じ版を名乗る控えと個別ファイルの内容が違えば、どちらも上書きしない', async () => {
+    const f = fixture();
+    const note = await createNote({ memo: '元の内容' });
+    const key = groupOf(note.id);
+    const revision = f.save(note.id + '.json', JSON.stringify(note));
+    const copy = await encodePack(key, [{ ...note, memo: '別の内容' }], new Map([[note.id, { revision }]]));
+    f.save(key, copy.text);
+    await assert.rejects(f.sync());
+    assert.equal(f.retired.length, 0);
+    assert.equal(f.files.get(key)!.body, copy.text);
+  });
+
+  test('0.21.1で同じ組に混在した個別の控えと新規カードを両方残す', async () => {
+    const f = fixture();
+    const cards = await fill();
+    const note = cards.find((p) => cards.some((q) => q !== p && groupOf(p.id) === groupOf(q.id)))!;
+    const key = groupOf(note.id);
+    const mixed = cards.filter((p) => groupOf(p.id) === key);
+    await empty();
+    const revision = f.save(note.id + '.json', JSON.stringify(note));
+    f.save(key, (await encodePack(key, mixed, new Map([[note.id, { revision }]]))).text);
+    await f.sync();
+    assert.deepEqual(f.retired, [note.id + '.json']);
+    const pack = await decodePack(key, f.files.get(key)!.body);
+    assert(!pack.retiring && !pack.originals.size);
+    assert.deepEqual(new Set(pack.records.keys()), new Set(mixed.map((p) => p.id)));
+    assert.equal((await listRecords()).length, mixed.length);
+  });
+
+  test('整理直後に応答を失い、組も消えた場合は不完全な一覧で同期を完了しない', async () => {
+    const f = fixture();
+    const note = await createNote({ memo: '移行中' });
+    f.save(note.id + '.json', JSON.stringify(note));
+    f.events.afterRetire = async () => {
+      f.files.delete(groupOf(note.id));
+      throw new Error('offline');
+    };
+    await assert.rejects(f.sync(), /offline/);
+    await assert.rejects(f.sync());
+    assert.equal(f.files.size, 0);
   });
 
   test('同じグループの別のカードが書き込み直前に変われば、再照合で両方を残す', async () => {
@@ -256,8 +397,9 @@ describe('メインのまとめて同期', () => {
     const f = fixture();
     const note = await saveNote({ memo: '以前のカード' });
     const name = note.id + '.json';
-    f.save(name, JSON.stringify(note));
-    await f.sync();
+    const revision = f.save(name, JSON.stringify(note));
+    const key = groupOf(note.id);
+    f.save(key, (await encodePack(key, [note], new Map([[note.id, { revision }]]))).text);
     f.files.delete(name);
     const pack = f.files.get(groupOf(note.id));
     await assert.rejects(f.sync());

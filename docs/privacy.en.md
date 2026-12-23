@@ -1,6 +1,6 @@
 # TrueFav Privacy Policy
 
-This policy covers the web app and browser extensions for TrueFav 0.21.1, 0.21.0, 0.20.6, 0.20.5, 0.20.4, 0.20.3, 0.20.2, 0.20.1 and 0.20.0, as well as the optional TrueFav New Tab 1.1.2, 1.1.1, 1.1.0 and 1.0.0 extension. It also covers the web app and browser extensions for TrueFav 0.19.9, 0.19.8, 0.19.7, 0.19.6, 0.19.5, 0.19.4, 0.19.3, 0.19.2, 0.19.1 and 0.19.0, the Chrome extensions for TrueFav 0.18.5, 0.18.4 and 0.18.3, the browser extensions for TrueFav 0.18.2, the live web app and PWA, the standalone demo and TrueFav MCP. Created 2026-12-15. Updated 2026-12-23.
+This policy covers the web app and browser extensions for TrueFav 0.21.2, 0.21.1, 0.21.0, 0.20.6, 0.20.5, 0.20.4, 0.20.3, 0.20.2, 0.20.1 and 0.20.0, as well as the optional TrueFav New Tab 1.1.2, 1.1.1, 1.1.0 and 1.0.0 extension. It also covers the web app and browser extensions for TrueFav 0.19.9, 0.19.8, 0.19.7, 0.19.6, 0.19.5, 0.19.4, 0.19.3, 0.19.2, 0.19.1 and 0.19.0, the Chrome extensions for TrueFav 0.18.5, 0.18.4 and 0.18.3, the browser extensions for TrueFav 0.18.2, the live web app and PWA, the standalone demo and TrueFav MCP. Created 2026-12-15. Updated 2026-12-23.
 
 **When you save items normally or search your library, TrueFav does not send the contents of your cards or notes, or your search terms, to the developer.** Your browser stores your cards and the article text used for search. Cloud sync, automatic backups, AI sharing, automatic MCP file updates and weekly link checks are off by default.
 

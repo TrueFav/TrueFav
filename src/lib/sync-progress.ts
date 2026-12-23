@@ -5,7 +5,7 @@ import type { ArticleProgress } from './article-sync';
 
 // 件数は現在の工程だけを示す。送信対象と、保存先で実際に確認した件数は区別する。
 export type SyncProgress =
-  | { phase: 'preparing' | 'checking' | 'verifying'; done: number; total: number }
+  | { phase: 'preparing' | 'checking' | 'verifying' | 'retiring'; done: number; total: number }
   | { phase: 'receiving'; received: number }
   | { phase: 'sending'; total: number }
   | ({ phase: 'articles' } & ArticleProgress)

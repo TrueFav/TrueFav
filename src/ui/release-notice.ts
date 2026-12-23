@@ -6,6 +6,7 @@ import { dismissedKey, noticeVersion, releaseNoticeState, updatedKey } from '../
 import { socialStartKey } from '../lib/social-sites';
 import { button, el, icon, iconButton } from './elements';
 import { isDemo, library, web } from './library-state';
+import { packedSyncGuidance } from './storage-packed';
 import './styles/release-notice.css';
 
 type Open = (tab: 'general' | 'advanced' | 'data' | 'storage' | 'social') => void;
@@ -767,14 +768,15 @@ function releaseContents(open: Open) {
   sync.append(el('summary', '', heading('0.20.2')), syncDetails(open));
   const profiles = el('details', 'release-profiles');
   profiles.append(el('summary', '', heading('0.21.0')), profileDetails(open));
-  const current = el('div', 'release-details');
-  current.append(
+  const noteLinks = el('details', 'release-note-links');
+  const noteDetails = el('div', 'release-details');
+  noteDetails.append(
     el(
       'p',
       '',
       uiText(
-        'メインのGoogle Drive・Dropboxでは、接続済みの保存先にも「まとめて同期」を適用します。旧版では読めないため、全端末を0.21.1以降に更新してください。従来の個別ファイルも残るため、クラウドの空き容量をご確認ください。',
-        'Grouped sync now applies to all Google Drive and Dropbox connections in Main. Older versions cannot read grouped cards. Update every device to 0.21.1 or later and check your available cloud storage. TrueFav also keeps the original individual files.',
+        'メインのGoogle DriveとDropboxで「まとめて同期」を導入しました。0.21.1では、旧形式の個別ファイルも保存先に残していました。',
+        'TrueFav 0.21.1 introduced grouped sync for Google Drive and Dropbox in Main and kept the original individual files.',
       ),
     ),
     el(
@@ -808,10 +810,16 @@ function releaseContents(open: Open) {
       'settings',
     ),
   );
+  noteLinks.append(el('summary', '', heading('0.21.1')), noteDetails);
+  const current = el('div', 'release-details');
+  const syncActions = el('div', 'release-actions');
+  syncActions.append(dataButton(open), storageButton(open));
+  current.append(...packedSyncGuidance(), syncActions);
   history.append(
     el('h2', '', heading(noticeVersion)),
     current,
     previousLabel(),
+    noteLinks,
     profiles,
     markdown,
     search,

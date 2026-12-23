@@ -115,8 +115,15 @@ function syncPhase(sync: SyncState) {
         return 'checking articles' + check;
       }
       return (
-        known(progress.phase, ['preparing', 'checking', 'receiving', 'sending', 'verifying', 'finishing']) +
-        check
+        known(progress.phase, [
+          'preparing',
+          'checking',
+          'receiving',
+          'sending',
+          'verifying',
+          'retiring',
+          'finishing',
+        ]) + check
       );
     }
     default:

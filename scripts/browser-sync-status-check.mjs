@@ -25,24 +25,28 @@ const bodies = new Map();
 const tickets = {};
 const listing = Promise.withResolvers();
 const receiving = Promise.withResolvers();
+const retiring = Promise.withResolvers();
 const sending = Promise.withResolvers();
 const verification = Promise.withResolvers();
 const articles = Promise.withResolvers();
 let rereads = 0;
 const uploads = new Set();
+const retired = new Set();
+let revision = 0;
 
-function store(card) {
-  const id = 'file-' + bodies.size;
+function store(card, existing) {
+  const id = existing?.id ?? 'file-' + revision;
   const file = {
     id,
     parent: 'cards',
     title: card.name ?? card.id + '.json',
-    etag: '"' + id + '"',
+    etag: '"rev-' + ++revision + '"',
     mimeType: 'application/json',
     downloadUrl: api + '/media/' + id,
     fileSize: String(Buffer.byteLength(JSON.stringify(card))),
   };
-  files.push(file);
+  if (existing) files[files.indexOf(existing)] = file;
+  else files.push(file);
   bodies.set(id, card);
   return file;
 }
@@ -84,20 +88,37 @@ async function respond(route) {
     assert.ok(target);
     return json({ files: files.filter((item) => item.title === target).map(({ id }) => ({ id })) });
   }
-  if (path === '/upload/drive/v2/files') {
+  const target = files.find((item) => item.id === path.split('/').at(-1));
+  if (path === '/upload/drive/v2/files' || path === '/upload/drive/v2/files/' + target?.id) {
     const body = request.postDataJSON();
-    if (request.method() === 'POST') {
-      assert(!uploads.has(body.title));
-      uploads.add(body.title);
-      return json({}, { Location: api + path + '?uploadType=resumable&upload_id=' + body.title });
+    if (!url.searchParams.has('upload_id')) {
+      assert.equal(request.method(), target ? 'PUT' : 'POST');
+      if (target) assert.equal(request.headers()['if-match'], target.etag);
+      const title = target?.title ?? body.title;
+      assert(!uploads.has(title));
+      uploads.add(title);
+      return json({}, { Location: api + path + '?uploadType=resumable&upload_id=' + title });
     }
     assert.equal(request.method(), 'PUT');
     assert.equal(body.name, url.searchParams.get('upload_id'));
     assert.ok(uploads.delete(body.name));
-    assert.equal(body.format, 1);
+    assert([1, 2].includes(body.format));
     assert.ok(body.cards.length);
-    await sending.promise;
-    return json(store(body));
+    // 移行中のグループはすぐ返し、通常の同期に戻ってから送信と確認を待たせる。
+    if (body.format === 1) await sending.promise;
+    return json(store(body, target));
+  }
+  if (request.method() === 'PATCH') {
+    assert(target && bodies.has(target.id));
+    assert.equal(path, '/drive/v2/files/' + target.id);
+    assert.equal(request.headers()['if-match'], target.etag);
+    assert.deepEqual(request.postDataJSON(), { labels: { trashed: true } });
+    assert.equal(target.title, bodies.get(target.id).id + '.json');
+    if (retired.size) await retiring.promise;
+    retired.add(target.title);
+    files.splice(files.indexOf(target), 1);
+    bodies.delete(target.id);
+    return json({ id: target.id, title: target.title, labels: { trashed: true } });
   }
   assert.equal(request.method(), 'GET');
   if (path === '/drive/v2/files') {
@@ -107,12 +128,11 @@ async function respond(route) {
     if (parent === 'articles') await articles.promise;
     return json({ items: files.filter((item) => item.parent === parent) });
   }
-  const file = files.find((item) => item.id === path.split('/').at(-1));
+  const file = target;
   assert.ok(file && bodies.has(file.id));
   if (url.href === file.downloadUrl) {
     await receiving.promise;
-    // 個別ファイルは受信し、送信後のグループの読み戻しは待たせる。
-    if (file.title.startsWith('pack-v1-')) {
+    if (bodies.get(file.id).format === 1) {
       rereads++;
       await verification.promise;
     }
@@ -206,7 +226,7 @@ try {
   for (const memo of ['灯台', '喫茶店']) await addNote(page, memo);
   const before = await snapshot(page, true);
   assert.equal(before.count, 0);
-  before.cards.forEach(store);
+  before.cards.forEach((card) => store(card));
   await page.clock.install();
   await page.reload();
   await page.locator('.sync-pill').filter({ hasText: '起動時の全件照合中' }).waitFor({ state: 'attached' });
@@ -257,6 +277,10 @@ try {
   await progress.filter({ hasText: 'カードを受信中… 受信済み 0件' }).waitFor();
   assert.match(await page.locator('.sync-pill').textContent(), /カードを受信中/);
   receiving.resolve();
+  await progress.filter({ hasText: '旧ファイルを整理中… 1 / 3ファイル' }).waitFor();
+  assert.match(await page.locator('.sync-pill').textContent(), /旧ファイルを整理中/);
+  await waiting(1);
+  retiring.resolve();
   await progress.filter({ hasText: 'カードを送信中… 送信対象 1件' }).waitFor();
   assert.equal((await snapshot(page)).last, previous);
   sending.resolve();
@@ -289,7 +313,9 @@ try {
   assert.equal(after.cards.length, 4);
   const groups = [...bodies.values()].filter((file) => file.format === 1);
   assert.equal(uploads.size, 0);
-  assert.equal(bodies.size, 3 + groups.length);
+  assert.equal(bodies.size, groups.length);
+  assert.deepEqual(retired, new Set(before.cards.map((card) => card.id + '.json')));
+  for (const group of groups) assert.deepEqual(group.sources, []);
   assert.deepEqual(
     groups.flatMap((g) => g.cards).sort((a, b) => (a.id < b.id ? -1 : 1)),
     after.cards,
@@ -305,7 +331,7 @@ try {
   assert.match(await report.inputValue(), /Sync phase: idle\nQueue contents: none/);
   assert.deepEqual(errors, []);
   console.log(
-    'PASS モバイルWeb版、Driveの確認待ち0→1→0件、照合・受信・送信・本文の進捗、遅延案内と復帰、同期の完了時だけ時刻を更新',
+    'PASS モバイルWeb版、Driveの確認待ち0→1→0件、照合・受信・旧ファイルの整理・送信・本文の進捗、遅延案内と復帰、同期の完了時だけ時刻を更新',
   );
 } catch (error) {
   console.error(errors);
@@ -313,6 +339,7 @@ try {
 } finally {
   listing.resolve();
   receiving.resolve();
+  retiring.resolve();
   sending.resolve();
   verification.resolve();
   articles.resolve();

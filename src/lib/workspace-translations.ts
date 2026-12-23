@@ -46,11 +46,11 @@ export const workspaceTranslations: TranslationTable = {
     '将此链接保存到 TrueFav（主收藏库）',
     '將此連結儲存到 TrueFav（主收藏庫）',
   ],
-  'Grouped sync now applies to all Google Drive and Dropbox connections in Main. Older versions cannot read grouped cards. Update every device to 0.21.1 or later and check your available cloud storage. TrueFav also keeps the original individual files.':
+  'TrueFav 0.21.1 introduced grouped sync for Google Drive and Dropbox in Main and kept the original individual files.':
     [
-      '메인 라이브러리에서는 이미 연결한 Google Drive와 Dropbox에도 묶음 동기화가 적용됩니다. 이전 버전은 묶음으로 저장한 카드를 읽을 수 없으므로 모든 기기에서 0.21.1 이상으로 업데이트하세요. 기존 개별 파일도 유지되므로 클라우드의 남은 공간을 확인하세요.',
-      '主收藏库的 Google Drive 和 Dropbox 连接均自动使用分组同步，包括之前已建立的连接。旧版无法读取分组保存的卡片，请将所有设备上的 TrueFav 更新至 0.21.1 或更高版本。原有的单独文件仍会保留，请检查云端可用空间。',
-      '主收藏庫的 Google Drive 和 Dropbox 連線都會自動使用分組同步，包括先前已建立的連線。舊版無法讀取分組儲存的卡片，請將所有裝置上的 TrueFav 更新至 0.21.1 或更新版本。原本的個別檔案仍會保留，請確認雲端可用空間。',
+      'TrueFav 0.21.1은 메인 라이브러리에서 Google Drive와 Dropbox의 묶음 동기화를 도입하고 기존 개별 파일도 보관했습니다.',
+      'TrueFav 0.21.1 为主收藏库的 Google Drive 和 Dropbox 引入了分组同步，并保留了原有的单独文件。',
+      'TrueFav 0.21.1 為主收藏庫的 Google Drive 和 Dropbox 引進了分組同步，並保留了原有的個別檔案。',
     ],
   'Copy or move selected cards between profiles. Check backup dates and sync space under Profiles.': [
     '선택한 카드를 다른 프로필로 복사하거나 이동하고 프로필에서 백업 날짜와 동기화 용량을 확인하세요.',

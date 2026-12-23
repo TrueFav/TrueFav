@@ -43,7 +43,9 @@ export async function fingerprint(value: string) {
 
 type Source = [string, string, string | null];
 interface Pack {
-  format: 1;
+  // 2 は旧ファイルの整理中だけ使う。すべて片付いたら通常の 1 に戻す。
+  // 0.21.1 が途中の状態を通常の控えとして上書きすることも防ぐ。
+  format: 1 | 2;
   name: string;
   cards: Favorite[];
   sources: Source[];
@@ -52,7 +54,8 @@ interface Pack {
 export async function encodePack(
   name: string,
   posts: readonly Favorite[],
-  singles: ReadonlyMap<string, FileStamp>,
+  singles: ReadonlyMap<string, FileStamp> = new Map(),
+  format: Pack['format'] = 1,
 ) {
   const cards = posts.map(normalizePost).sort((a, b) => (a.id < b.id ? -1 : a.id === b.id ? 0 : 1));
   const sources: Source[] = [];
@@ -61,7 +64,8 @@ export async function encodePack(
     const source = singles.get(id);
     if (source) sources.push([id, source.revision, source.file ?? null]);
   }
-  const data: Pack = { format: 1, name, cards, sources };
+  checkPack(format === 1 || sources.length > 0);
+  const data: Pack = { format, name, cards, sources };
   const digest = await fingerprint(JSON.stringify(data));
   const text = JSON.stringify({ ...data, digest });
   checkPack(new TextEncoder().encode(text).length <= maxPackBytes);
@@ -74,9 +78,10 @@ export async function decodePack(name: string, raw: unknown) {
     raw = JSON.parse(raw);
   }
   const data = raw as Pack & { digest: string };
-  checkPack(data && data.name === name && data.format === 1 && packName.test(name));
+  checkPack(data && data.name === name && (data.format === 1 || data.format === 2) && packName.test(name));
   const { format, cards, sources, digest } = data;
   checkPack(Array.isArray(cards) && Array.isArray(sources) && sources.length <= cards.length);
+  checkPack(format === 1 || sources.length > 0);
   checkPack((await fingerprint(JSON.stringify({ format, name, cards, sources }))) === digest);
   const originals = new Map<string, FileStamp>();
   for (const source of sources) {
@@ -96,5 +101,5 @@ export async function decodePack(name: string, raw: unknown) {
     }
   }
   for (const id of originals.keys()) checkPack(records.has(id));
-  return { records, originals, digest };
+  return { records, originals, digest, retiring: format === 2 };
 }

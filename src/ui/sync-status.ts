@@ -18,6 +18,8 @@ function phaseLabel(progress: SyncProgress) {
       return uiText('カードを送信中…', 'Uploading cards…');
     case 'verifying':
       return uiText('保存先を確認中…', 'Verifying saved cards…');
+    case 'retiring':
+      return uiText('旧ファイルを整理中…', 'Removing old card files…');
     case 'articles':
       if (progress.sending && progress.receiving)
         return uiText('記事本文を送受信中…', 'Transferring articles…');
@@ -39,6 +41,8 @@ export function syncProgressText(sync: SyncState) {
     return label + ' ' + uiText('受信済み {0}件', 'Downloaded: {0}', number(p.received));
   if (p.phase === 'sending') return label + ' ' + uiText('送信対象 {0}件', 'To upload: {0}', number(p.total));
   if (p.phase === 'finishing' || !p.total) return label;
+  if (p.phase === 'retiring')
+    return label + ' ' + uiText('{0} / {1}ファイル', '{0} of {1} files', number(p.done), number(p.total));
   return label + ' ' + uiText('確認済み {0} / {1}件', 'Checked: {0} of {1}', number(p.done), number(p.total));
 }
 

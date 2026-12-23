@@ -12,10 +12,17 @@ const context = await launchFixture('', resolve(process.env.TRUEFAV_BUILD || 'di
   height: 900,
 });
 const errors = [];
-const version = '0.21.1';
+const version = '0.21.2';
 const noticeKey = 'truefav:notice:' + version;
 const previousChromeKey = 'truefav:notice:0.20.1';
-const previousWebKey = 'truefav:notice:0.21.0';
+const previousWebKey = 'truefav:notice:0.21.1';
+const migrationTerms = {
+  ja: ['バックアップ', '照合', '個別ファイルだけを削除', '再同期'],
+  en: ['back up', 'reads them back', 'removes only', 'sync again'],
+  ko: ['백업', '다시 읽어', '파일만 삭제', '다시 동기화'],
+  'zh-CN': ['备份', '核对', '只会删除', '重新同步'],
+  'zh-TW': ['備份', '核對', '只會刪除', '重新同步'],
+};
 const profiles = {
   ja: ['プロファイル', '暗号化', 'パスワード'],
   en: ['Profiles', 'encrypt', 'password'],
@@ -160,11 +167,17 @@ async function checkNotice(page, lang, extension) {
   assert.ok((await page.title()).includes(titles[lang]));
   assert.equal(await page.evaluate((k) => localStorage.getItem(k), noticeKey), '1');
   const latest = dialog.locator(current);
-  assert.match(await latest.innerText(), /Markdown/);
+  const guidance = await latest.innerText();
+  for (const word of [version, 'Google Drive', 'Dropbox', 'JSONL', ...migrationTerms[lang]])
+    assert.ok(guidance.includes(word), lang + ' ' + word);
+  assert.equal(await latest.locator('.release-data').count(), 1);
+  assert.equal(await latest.locator('.release-storage').count(), 1);
+  const noteLinks = dialog.locator('.release-note-links');
+  assert.match(await noteLinks.textContent(), /0\.21\.1.*Markdown/s);
   const description = await dialog.locator('.release-profiles').textContent();
   for (const word of ['Google Drive', 'Dropbox', '12', ...profiles[lang]])
     assert.ok(description.includes(word), lang + ' ' + word);
-  assert.equal(await latest.locator('.release-general').count(), 1);
+  assert.equal(await noteLinks.locator('.release-general').count(), 1);
   assert.match(await dialog.locator('.release-markdown').textContent(), /0\.20\.6.*Markdown.*Obsidian/s);
   const webSearch = dialog.locator('.release-web-search');
   const text = await webSearch.textContent();
@@ -292,16 +305,15 @@ try {
     localStorage.setItem('truefav:notice:0.20.4', '1');
     localStorage.setItem('truefav:notice:0.20.6', '1');
     localStorage.setItem('truefav:notice:0.21.0', '1');
+    localStorage.setItem('truefav:notice:0.21.1', '1');
   }, noticeKey);
   await web.goto(fixture + '/index.html');
   for (const lang of Object.keys(phrases)) await checkNotice(web, lang, false);
-  await web.locator('.release-migration summary').click();
-  await web.locator('.release-migration .release-storage').click();
+  await web.locator(current + ' .release-storage').click();
   await leaveUpdates(web);
   await web.locator('#settings-tab-storage[aria-selected=true]').waitFor();
   await returnToHistory(web);
-  await web.locator('.release-shared summary').click();
-  await web.locator('.release-shared .release-data').click();
+  await web.locator(current + ' .release-data').click();
   await leaveUpdates(web);
   await web.locator('#settings-tab-data[aria-selected=true]').waitFor();
   await web.locator('#protection-count').waitFor();

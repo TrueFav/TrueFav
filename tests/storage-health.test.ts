@@ -163,7 +163,15 @@ test('同期の段階と確認待ちの種類を区別し、件数や任意の�
       pending,
     });
   const syncing = { status: 'syncing', provider: 'dropbox', fullCheck: 'startup' } as const;
-  for (const phase of ['checking', 'preparing', 'receiving', 'sending', 'verifying', 'finishing'] as const) {
+  for (const phase of [
+    'checking',
+    'preparing',
+    'receiving',
+    'sending',
+    'verifying',
+    'retiring',
+    'finishing',
+  ] as const) {
     const text = report(
       { ...syncing, progress: { phase, received: 5843, total: 5843, done: 5843 } },
       'recheck',

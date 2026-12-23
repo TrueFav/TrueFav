@@ -2,27 +2,28 @@ import type { TranslationTable } from './table';
 
 export const syncMessages: TranslationTable = {
   'Grouped sync': ['묶음 동기화', '分组同步', '分組同步'],
-  'Older versions cannot read grouped cards. Before syncing, back up your library and update TrueFav to 0.21.1 or later on all devices.':
+  'Avoid mixing versions. Before syncing, back up your library and update the web app and extension to 0.21.2 or later on all devices.':
     [
-      '이전 버전은 묶음으로 저장한 카드를 읽을 수 없습니다. 동기화하기 전에 백업하고 모든 기기에서 TrueFav를 0.21.1 이상으로 업데이트하세요.',
-      '旧版无法读取分组保存的卡片。同步前，请先备份收藏库，并将所有设备上的 TrueFav 更新至 0.21.1 或更高版本。',
-      '舊版無法讀取分組儲存的卡片。同步前，請先備份收藏庫，並將所有裝置上的 TrueFav 更新至 0.21.1 或更新版本。',
+      '이전 버전과 함께 사용하지 마세요. 동기화하기 전에 백업하고 모든 기기의 웹 앱과 확장 프로그램을 0.21.2 이상으로 업데이트하세요.',
+      '请避免与旧版混用。同步前，请先备份收藏库，并将所有设备上的网页版和扩展程序更新至 0.21.2 或更高版本。',
+      '請避免與舊版混用。同步前，請先備份收藏庫，並將所有裝置上的網頁版和擴充功能更新至 0.21.2 或更新版本。',
     ],
-  'TrueFav groups cards automatically, even for existing connections. Sync the device that already has your cards first so your new device can load them faster.':
+  'When Main syncs with Google Drive or Dropbox, TrueFav groups your cards, reads them back and checks their contents. It removes only the old individual card files that have not changed.':
     [
-      '이미 연결된 저장소에서도 카드를 자동으로 묶습니다. 카드가 있는 기기에서 먼저 동기화하면 새 기기에서 더 빠르게 불러올 수 있습니다.',
-      'TrueFav 会自动将卡片分组，已连接的存储服务也适用。先在已有卡片的设备上同步，新设备就能更快地读取卡片。',
-      'TrueFav 會自動將卡片分組，已連接的儲存服務也適用。先在已有卡片的裝置上同步，新裝置就能更快地讀取卡片。',
+      '메인 라이브러리를 Google Drive 또는 Dropbox와 동기화하면 TrueFav가 자동으로 카드를 묶어 저장합니다. 저장한 카드를 다시 읽어 내용을 확인한 뒤 변경되지 않은 기존 개별 카드 파일만 삭제합니다.',
+      '将主收藏库同步到 Google Drive 或 Dropbox 时，TrueFav 会自动分组保存卡片。重新读取并核对内容后，TrueFav 只会删除未经更改的旧版单张卡片文件。',
+      '將主收藏庫同步至 Google Drive 或 Dropbox 時，TrueFav 會自動分組儲存卡片。重新讀取並核對內容後，TrueFav 只會刪除未經變更的舊版單張卡片檔案。',
     ],
-  'If the cloud has only individual files, an empty device downloads them one by one on its first sync.': [
-    '클라우드에 개별 파일만 있으면 카드가 없는 기기에서는 처음 동기화할 때 파일을 하나씩 다운로드합니다.',
-    '如果云端只有单独保存的文件，没有卡片的设备首次同步时需要逐个下载。',
-    '若雲端只有單獨儲存的檔案，沒有卡片的裝置首次同步時需要逐一下載。',
-  ],
-  'Existing individual files are kept up to date alongside the groups, which uses more cloud storage.': [
-    '기존 개별 파일도 유지하고 업데이트하므로 클라우드 저장 공간을 더 사용합니다.',
-    '已单独保存的文件也会保留并继续更新，因此需要更多云存储空间。',
-    '已單獨儲存的檔案也會保留並持續更新，因此需要更多雲端儲存空間。',
+  'Migration needs extra cloud space temporarily. If interrupted, sync again to resume. Do not delete files manually. Your JSONL backups still work.':
+    [
+      '이전 중에는 클라우드에 여유 공간이 더 필요합니다. 중단되면 파일을 직접 삭제하지 말고 다시 동기화하세요. 기존 JSONL 백업은 그대로 사용할 수 있습니다.',
+      '迁移期间需要额外的云端可用空间。若中断，请重新同步以继续迁移，不要手动删除文件。原有的 JSONL 备份仍可使用。',
+      '移轉期間需要額外的雲端可用空間。若中斷，請重新同步以繼續移轉，請勿手動刪除檔案。原有的 JSONL 備份仍可使用。',
+    ],
+  'Sync the device that already has your cards first so the new device can load them faster.': [
+    '카드가 있는 기기에서 먼저 동기화하면 새 기기에서 더 빠르게 불러올 수 있습니다.',
+    '先在已有卡片的设备上同步，新设备就能更快地读取卡片。',
+    '先在已有卡片的裝置上同步，新裝置就能更快地讀取卡片。',
   ],
   'Couldn’t verify grouped cards. Try syncing again.': [
     '묶음 동기화 데이터를 확인할 수 없습니다. 다시 동기화해 주세요.',
@@ -162,6 +163,8 @@ export const syncMessages: TranslationTable = {
   'Downloading cards…': ['카드 수신 중…', '正在接收卡片…', '正在接收卡片…'],
   'Uploading cards…': ['카드 전송 중…', '正在上传卡片…', '正在上傳卡片…'],
   'Verifying saved cards…': ['저장소의 카드 확인 중…', '正在验证已保存的卡片…', '正在驗證已儲存的卡片…'],
+  'Removing old card files…': ['기존 카드 파일 정리 중…', '正在清理旧版卡片文件…', '正在清理舊版卡片檔案…'],
+  '{0} of {1} files': ['파일 {0} / {1}개', '{0} / {1} 个文件', '{0} / {1} 個檔案'],
   'Transferring articles…': ['본문 송수신 중…', '正在收发文章正文…', '正在收發文章內文…'],
   'Uploading articles…': ['본문 전송 중…', '正在上传文章正文…', '正在上傳文章內文…'],
   'Downloading articles…': ['본문 수신 중…', '正在接收文章正文…', '正在接收文章內文…'],

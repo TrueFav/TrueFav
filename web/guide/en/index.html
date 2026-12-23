@@ -1046,13 +1046,13 @@
               even when excluded from AI sharing. Connecting an AI assistant requires separate permission.
             </p>
             <details open>
-              <summary>Grouped sync and compatibility with older versions</summary>
+              <summary>Before switching to grouped sync</summary>
               <p>
                 In Main, TrueFav automatically groups cards for Google Drive and Dropbox, including existing
-                connections. Older versions cannot read grouped cards.
+                connections. Avoid mixing versions.
                 <strong
                   >Before syncing, <a href="#backup">back up your library</a> and update the web app and
-                  extension to 0.21.1 or later on all your devices.</strong
+                  extension to 0.21.2 or later on all your devices.</strong
                 >
               </p>
               <p>
@@ -1062,8 +1062,14 @@
                 downloads them one by one on its first sync.
               </p>
               <p>
-                After that, TrueFav updates only the groups that change. Article text syncs separately.
-                Keeping existing individual files up to date alongside the groups uses more cloud storage.
+                Migration needs extra cloud space temporarily. TrueFav reads the grouped cards back from the
+                cloud and checks their contents before removing old individual card files. It only removes
+                files that have not changed. “Removing old card files…” shows the file count.
+              </p>
+              <p>
+                If interrupted, select “Sync now” to resume. Do not delete files manually. After migration,
+                TrueFav updates only the groups that change. Article text syncs separately. Your existing
+                JSONL backups still work.
               </p>
             </details>
           </section>

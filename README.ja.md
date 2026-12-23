@@ -23,7 +23,7 @@ TrueFavは、SNSの投稿やWeb記事、クラウドのファイルへのリン�
 - **[Web版](https://truefav.github.io/guide/#save)**　「URLを追加」にリンクを貼り付けます。リンクのないアイデアは「メモを追加」から。[スマホの共有メニュー](https://truefav.github.io/guide/#mobile)や[ファイルのリンクの登録](https://truefav.github.io/guide/#files)も使えます。
 - **[Chrome拡張](https://truefav.github.io/guide/#chrome)**　ページを右クリックして保存できます。[SNS連携](docs/sites.md)で、Xの「いいね」やブックマークを保存のきっかけに選べます。
 - **[Chromeのページ内サイドバー](https://truefav.github.io/guide/#side-panel)**　0.20.1以降では、ツールバーのアイコンから保存したリンクを検索できます。ページの幅はそのままです。左端をドラッグして幅を調整し、「詳細設定」→「サイドバー」で自動で隠すまでの秒数を指定できます。許可するとChrome内のサイトアイコンも表示できます。×を押すと同じChromeプロファイルの全タブで閉じます。自動で隠れるのはそのページだけです。
-- **[クイック検索](https://truefav.github.io/guide/#quick-search)**　Chrome版では、サイドバー、中央の検索窓、アドレスバーの <code>tf</code> + Tab から保存したリンクを開けます。本体0.21.1を新しく入れると、Web検索と[TrueFav New Tab 1.1.2](https://truefav.github.io/guide/#new-tab)での保存済みリンクの候補表示がオンになります。開いているタブの候補は初期オフです。更新時は以前の設定を引き継ぎます。
+- **[クイック検索](https://truefav.github.io/guide/#quick-search)**　Chrome版では、サイドバー、中央の検索窓、アドレスバーの <code>tf</code> + Tab から保存したリンクを開けます。本体0.21.2を新しく入れると、Web検索と[TrueFav New Tab 1.1.2](https://truefav.github.io/guide/#new-tab)での保存済みリンクの候補表示がオンになります。開いているタブの候補は初期オフです。更新時は以前の設定を引き継ぎます。
 - **動画のサムネイル**　拡張版でYouTubeやニコニコ動画の視聴ページを保存すると、同じ動画の画像と確認できたときだけ画像URLを記録します。手動の添付画像を優先し、サムネイルは編集で外せます。
 - **[Markdownでメモを書く](https://truefav.github.io/guide/#search)**　単独メモにもカードのメモにも、見出しや表、チェックリストをそのまま書けます。入力欄の下のプレビューで表を編集したり、Excelから貼り付けたりできます。メモと添付画像はまとめてZIPで書き出せます。
 - **[ほかのアプリから移行](https://truefav.github.io/migrate/)**　ブラウザのブックマーク（HTML）、Evernoteのノート（ENEX）、Google Keepのメモとチェックリストを選んで取り込めます。Raindrop.ioやPocketのCSV、ObsidianやNotionのMarkdownも使えます。TrueFavの閲覧用HTMLからは直接復元できます。
@@ -67,7 +67,7 @@ TrueFav MCP（Model Context Protocol）を使うと、新しい会話でもAIが
 
 ## ソースから試す
 
-このソースのバージョンは **0.21.1** です。Chrome拡張の本体とTrueFav New Tabは別々に審査されるため、配信時期が異なる場合があります。引き継ぎ後にWeb版の容量を解放するには、両方で0.19.4以降が必要です。[今開いている版の確認方法](https://truefav.github.io/guide/#version) · [変更履歴](CHANGELOG.md)
+このソースのバージョンは **0.21.2** です。Chrome拡張の本体とTrueFav New Tabは別々に審査されるため、配信時期が異なる場合があります。引き継ぎ後にWeb版の容量を解放するには、両方で0.19.4以降が必要です。[今開いている版の確認方法](https://truefav.github.io/guide/#version) · [変更履歴](CHANGELOG.md)
 
 Node.js 22.18以上で、プロジェクトの直下から実行します。端末内での保存と検索は、接続設定を空欄のまま試せます。
 

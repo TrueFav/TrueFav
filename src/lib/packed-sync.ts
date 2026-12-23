@@ -11,6 +11,7 @@ import {
   type FileStamp,
 } from './packed-format';
 import { inBatches, ListingChanged, PackTransfer } from './packed-transfer';
+import { migrateSingleFiles } from './packed-migration';
 import {
   insertMissingRemote,
   listRecords,
@@ -72,14 +73,15 @@ export async function syncPackedCards(options: SyncOptions) {
   const localGroups = byGroup(before.values());
   const received = new Map<string, Favorite>();
   const digests = new Map<string, string>();
+  const copies = new Map<string, Favorite>();
   let downloaded = 0;
   await inBatches([...names], async (name) => {
     const stamp = files.get(name)!;
     const receipt = versions.groups.get(name);
     // 変更のないファイルは端末のカードから同じ内容を再構成できた場合だけ省略する。
-    if (receipt && matches(receipt, stamp)) {
+    if (!singles.size && receipt && matches(receipt, stamp)) {
       const cards = localGroups.get(name) ?? [];
-      const { digest } = await encodePack(name, cards, singles);
+      const { digest } = await encodePack(name, cards);
       if (digest === receipt.digest) {
         for (const card of cards) received.set(card.id, card);
         digests.set(name, digest);
@@ -91,9 +93,18 @@ export async function syncPackedCards(options: SyncOptions) {
     for (const [id, card] of pack.records) {
       const source = pack.originals.get(id);
       if (source) {
-        // 個別ファイルが更新済みなら古い控えは使わない。消えていたら端末の版で作り直さず停止する。
-        checkPack(singles.has(id));
-        if (!matches(singles.get(id), source)) continue;
+        // 0.21.1の控えは元のファイルが必要。整理開始済みの組だけは
+        // 個別ファイルがなくなった後も保存先のカードをそのまま使える。
+        const single = singles.get(id);
+        if (!single) checkPack(pack.retiring);
+        else {
+          if (!matches(single, source)) continue;
+          // 未照合の組だけを根拠に元ファイルを消さない。個別の実体とも突き合わせる。
+          if (!receipt || !matches(receipt, stamp) || receipt.digest !== pack.digest) {
+            copies.set(id, card);
+            continue;
+          }
+        }
       } else {
         // 二つの形式で同じIDが同時に新規作成された場合は、勝手に片方を捨てない。
         checkPack(!singles.has(id));
@@ -126,6 +137,12 @@ export async function syncPackedCards(options: SyncOptions) {
   });
 
   check();
+  if (singles.size) {
+    for (const [id, copy] of copies) checkPack(same(received.get(id), copy));
+    await migrateSingleFiles({ store, versions, files, singles, received, digests, report });
+    for (const id of singles.keys()) names.add(groupOf(id));
+    check();
+  }
   const review = new Map<string, PendingMemoConflict>();
   const different = [...received.values()].filter((post) => !same(before.get(post.id), post));
   const added = await insertMissingRemote(different.filter((post) => !before.has(post.id)));
@@ -158,31 +175,19 @@ export async function syncPackedCards(options: SyncOptions) {
     await rememberOutgoingMemos(changed);
   }
 
-  const individual: Favorite[] = [];
   for (const post of changed) {
-    const name = groupOf(post.id);
-    // 移行前の個別ファイルは残す。新規カードはグループにだけ保存する。
-    if (singles.has(post.id)) individual.push(post);
-    else names.add(name);
+    names.add(groupOf(post.id));
     received.set(post.id, post);
   }
-  for (const id of singles.keys()) names.add(groupOf(id));
 
   const expected = new Map(files);
-  await inBatches(individual, async (post) => {
-    const name = post.id + '.json';
-    const stamp = await store.write(name, JSON.stringify(post), singles.get(post.id));
-    singles.set(post.id, stamp);
-    expected.set(name, stamp);
-  });
-
   const groups = byGroup(received.values());
   const receipts = new Map<string, FileStamp & { digest: string }>();
   let done = 0;
   const verifying = () => report({ phase: 'verifying', done, total: received.size });
   await inBatches([...names], async (name) => {
     const records = groups.get(name) ?? [];
-    const pack = await encodePack(name, records, singles);
+    const pack = await encodePack(name, records);
     let stamp = files.get(name);
     if (!stamp || digests.get(name) !== pack.digest) {
       stamp = await store.write(name, pack.text, stamp, verifying);
@@ -196,15 +201,7 @@ export async function syncPackedCards(options: SyncOptions) {
   // 一部だけ送れた場合も、次回は保存済みの版を使って残りから続ける。
   // 他の端末の書き込みや、確定前に消えたファイルを見落とさない。
   if (changed.length || [...expected].some(([name, stamp]) => !matches(stamp, files.get(name)))) {
-    const final = await store.list();
-    if (final.size !== expected.size) throw new ListingChanged();
-    for (const [name, stamp] of expected) {
-      const actual = final.get(name);
-      if (!actual || actual.revision !== stamp.revision || (stamp.file && stamp.file !== actual.file))
-        throw new ListingChanged();
-      const receipt = receipts.get(name);
-      if (receipt) receipt.file = actual.file;
-    }
+    await store.verifyListing(expected);
   }
   check();
   const confirmed = [...received.values()].filter((post) => !review.has(post.id));

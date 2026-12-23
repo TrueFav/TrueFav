@@ -34,6 +34,7 @@ const versions = [
   '0.20.6',
   '0.21.0',
   '0.21.1',
+  '0.21.2',
 ];
 const atLeast = (manifest, version) => versions.indexOf(manifest.version) >= versions.indexOf(version);
 const hasPanel = atLeast(after, '0.19.9');
@@ -359,7 +360,13 @@ try {
               if (searchRequired) {
                 if (atLeast(after, '0.21.0')) {
                   if (atLeast(after, '0.21.1')) {
-                    assert.match(await details.innerText(), /プロファイル.*Markdown.*検索/s);
+                    if (atLeast(after, '0.21.2')) {
+                      assert.match(await details.innerText(), /Google Drive.*Dropbox.*削除/s);
+                      assert.match(
+                        await updates.locator('.release-note-links').textContent(),
+                        /Markdown.*検索/s,
+                      );
+                    } else assert.match(await details.innerText(), /プロファイル.*Markdown.*検索/s);
                     assert.match(
                       await updates.locator('.release-profiles').textContent(),
                       /0\.21\.0.*Google Drive.*Dropbox.*暗号化/s,
