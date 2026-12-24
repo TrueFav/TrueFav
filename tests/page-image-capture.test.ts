@@ -33,6 +33,7 @@ test('拡張は記事の画像候補だけを確認に回し、選択済みの�
   const listeners = new Set<Function>();
   const empty = { addListener() {} };
   let save!: (command: string, tab: { id: number; url: string }) => void;
+  let menu!: (info: { menuItemId: string; pageUrl: string }, tab: { id: number; url: string }) => void;
   let finish!: (value: string) => void;
   const browser = {
     runtime: {
@@ -46,6 +47,7 @@ test('拡張は記事の画像候補だけを確認に回し、選択済みの�
     },
     tabs: { onUpdated: empty, onRemoved: empty },
     commands: { onCommand: { addListener: (fn: typeof save) => (save = fn) } },
+    contextMenus: { onClicked: { addListener: (fn: typeof menu) => (menu = fn) } },
     action: { onClicked: empty, setBadgeText: async ({ text }: { text: string }) => finish(text) },
     windows: {
       async create({ url }: { url: string }) {
@@ -168,5 +170,23 @@ test('拡張は記事の画像候補だけを確認に回し、選択済みの�
     assert.ok(!(await listPosts()).some((p) => p.url === metadata.url));
     assert.ok(!(await listPending()).some((p) => p.url === metadata.url));
   }
+  assert.equal(popups, 5);
+
+  // 確認を省いた「あとで見る」も、既存のページ保存と同じ本文・画像処理を通す。
+  await updateSettings({ confirmBeforeSave: false });
+  candidate = undefined;
+  blocked = false;
+  async function later(path: string) {
+    metadata.url = base + path;
+    const badge = await new Promise<string>((resolve) => {
+      finish = resolve;
+      menu({ menuItemId: 'save-for-later', pageUrl: metadata.url }, { id: 42, url: metadata.url });
+    });
+    assert.equal(badge, '✓');
+    assert.equal((await saved()).daily?.later, true);
+  }
+  await later('new-later');
+  await later('chosen');
+  assert.equal((await saved()).pageImage, image);
   assert.equal(popups, 5);
 });

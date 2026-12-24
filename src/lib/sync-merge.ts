@@ -1,6 +1,7 @@
 import { localFileUrl, mergedDate, preferRemote } from './library-record';
+import { readDaily, sameDaily } from './daily-fields';
 import { youtubeVideoId } from './social';
-import type { Bookmark, Favorite, NoteLink } from './types';
+import type { Bookmark, DailyFields, Favorite, NoteLink } from './types';
 import { canKeepPageImage } from './validation';
 import { isVideoPage } from './video-thumbnail';
 
@@ -12,6 +13,7 @@ type BookmarkChoice = (typeof bookmarkChoices)[number];
 export interface MemoBase extends Pick<Bookmark, BookmarkChoice> {
   memo: string;
   noteLinks?: NoteLink[];
+  daily?: DailyFields;
   updatedAt: string;
   // 旧版の同期待ちデータには比較用のタグがない。
   tags?: string[];
@@ -20,6 +22,7 @@ export interface MemoBase extends Pick<Bookmark, BookmarkChoice> {
 export function memoBase(item: Favorite): MemoBase {
   const base: MemoBase = { memo: item.memo ?? '', updatedAt: item.updatedAt, tags: [...item.tags] };
   if (item.noteLinks) base.noteLinks = item.noteLinks.map((link) => ({ ...link }));
+  if (item.daily) base.daily = { ...item.daily };
   if (item.kind === 'bookmark') {
     for (const field of bookmarkChoices) if (item[field] !== undefined) base[field] = item[field];
   }
@@ -31,6 +34,7 @@ export interface PendingMemoConflict {
   localMemo: string;
   remoteMemo: string;
   remoteNoteLinks?: NoteLink[];
+  remoteDaily?: DailyFields;
   localUpdatedAt: string;
   remoteUpdatedAt: string;
   remoteYoutubeChannel?: string;
@@ -47,6 +51,9 @@ type MemoDecision =
 
 export function canMergeMemos(local: Favorite, remote: Favorite) {
   if (local.deletedAt || local.trashedAt || remote.deletedAt || remote.trashedAt) return false;
+  // オフラインの2台で同じ日のメモを初めて作ると保存日時は異なる。片方を黙って上書きしない。
+  if (local.daily?.journal && local.daily.journal === remote.daily?.journal && local.id === remote.id)
+    return true;
   // 完全削除後に保存し直した同じURLへ、以前の参照先や投稿者、画像の指定を移さない。
   if (local.savedAt !== remote.savedAt && (local.noteLinks || remote.noteLinks)) return false;
   if (
@@ -75,6 +82,7 @@ export function comparePendingMemo(
     unverified?.updatedAt === remote.updatedAt &&
     unverified.memo === received.memo &&
     sameLinks(unverified.noteLinks, received.noteLinks) &&
+    sameDaily(unverified.daily, received.daily) &&
     (!unverified.tags || JSON.stringify(unverified.tags) === JSON.stringify(received.tags)) &&
     bookmarkChoices.every((field) => unverified[field] === received[field])
   ) {
@@ -101,6 +109,7 @@ export function comparePendingMemo(
       localMemo,
       remoteMemo,
       ...(received.noteLinks && { remoteNoteLinks: received.noteLinks }),
+      ...(received.daily && { remoteDaily: received.daily }),
       localUpdatedAt: tagUpdate?.updatedAt ?? local.updatedAt,
       remoteUpdatedAt: remote.updatedAt,
       ...(received.youtubeChannel !== undefined && { remoteYoutubeChannel: received.youtubeChannel }),
@@ -139,6 +148,9 @@ export function retainBookmarkChoices(item: Favorite, other: Favorite): Favorite
     return item;
   // 投稿にもメモがある。本文を編集した旧版には、以前のリンク先を推測で補わない。
   let repaired = item;
+  // 日誌の識別日は不変。あとで読む等の解除可能な指定は古い版から復活させない。
+  if (!item.daily?.journal && other.daily?.journal)
+    repaired = { ...item, daily: { ...item.daily, journal: other.daily.journal } };
   if (
     item.kind === other.kind &&
     item.id === other.id &&
@@ -149,7 +161,7 @@ export function retainBookmarkChoices(item: Favorite, other: Favorite): Favorite
     !item.noteLinks &&
     other.noteLinks
   )
-    repaired = { ...item, noteLinks: other.noteLinks };
+    repaired = { ...repaired, noteLinks: other.noteLinks };
   if (item.kind !== 'bookmark' || other.kind !== 'bookmark') return repaired;
   // 旧版でYouTubeのチャンネルとサムネイルがともに抜けている場合は一度に補う。
   for (const field of bookmarkChoices) {
@@ -173,6 +185,28 @@ function sameLinks(a?: NoteLink[], b?: NoteLink[]) {
   );
 }
 
+// 同じカードを一方で「あとで見る」に入れ、別端末で日付だけ指定した場合は両方を残す。
+// 片方だけが解除した指定は復活させず、同じ欄を両端で変更した場合だけ更新日時で決める。
+function mergedDaily(local: Favorite, remote: MemoBase, base: MemoBase) {
+  const choice = (key: 'later' | 'remind' | 'resume') => {
+    const here = local.daily?.[key];
+    const there = remote.daily?.[key];
+    if (here === there || there === base.daily?.[key]) return here;
+    if (here === base.daily?.[key]) return there;
+    if (local.updatedAt === remote.updatedAt) return (here ?? '') < (there ?? '') ? here : there;
+    return local.updatedAt > remote.updatedAt ? here : there;
+  };
+  return readDaily(
+    {
+      journal: local.daily?.journal ?? remote.daily?.journal,
+      later: choice('later'),
+      remind: choice('remind'),
+      resume: choice('resume'),
+    },
+    true,
+  );
+}
+
 // 本文は同じまま、一方の端末だけでリンク先が変わった場合はその指定を残す。
 function changedLinks(local: Favorite, remote: Pick<Favorite, 'noteLinks'>, base: MemoBase) {
   const changedHere = !!local.noteLinks && !sameLinks(local.noteLinks, base.noteLinks);
@@ -191,6 +225,11 @@ export function mergedMemo(
   const merged = { ...item, updatedAt: mergedDate(local, remote, mode) };
   if (memo) merged.memo = memo;
   else delete merged.memo;
+  if (base && (local.daily || remote.daily || base.daily)) {
+    const daily = mergedDaily(local, remote, base);
+    if (daily) merged.daily = daily;
+    else delete merged.daily;
+  }
 
   // タイトルなどを採った側のメモとは限らない。手動選択でも本文と参照先は一組で扱う。
   if (base || memo !== item.memo) {
@@ -258,6 +297,11 @@ function retainTagRemovals(item: Favorite, removed: string[]): Favorite {
 function oppositeChoices(local: Favorite, remote: Favorite, base: MemoBase) {
   const changed = changedLinks(local, remote, base);
   if (changed) return changed === local ? remote : local;
+  if (!sameDaily(local.daily, remote.daily)) {
+    if (sameDaily(local.daily, base.daily)) return local;
+    if (sameDaily(remote.daily, base.daily)) return remote;
+    return preferRemote(remote, local) ? remote : local;
+  }
   if (local.kind !== 'bookmark' || remote.kind !== 'bookmark') return;
   for (const field of bookmarkChoices) {
     if (local[field] === remote[field]) continue;

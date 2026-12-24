@@ -242,6 +242,11 @@ export const cardsMessages: TranslationTable = {
     '此帖子在回收站中。请先恢复。',
     '此貼文在資源回收筒中。請先還原。',
   ],
+  'This daily note is in the trash. Restore it before appending.': [
+    '이 날짜의 메모가 휴지통에 있습니다. 복원한 후 내용을 추가하세요.',
+    '这一天的笔记在回收站中。请先恢复，再追加内容。',
+    '這一天的筆記在垃圾桶中。請先還原，再新增內容。',
+  ],
   'Video descriptions can contain up to 100,000 characters.': [
     '동영상 설명은 10만 자까지 입력 가능합니다.',
     '视频说明最多可填写 10 万个字符。',

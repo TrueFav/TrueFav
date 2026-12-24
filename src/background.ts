@@ -9,6 +9,8 @@ import {
   type CaptureReceipt,
   type ChooseDestination,
 } from './lib/profile-capture';
+import { prepareCapture } from './lib/profile-capture-draft';
+import { dailyText } from './lib/daily-text';
 import { isLibrarySession, type OpenLibrary } from './lib/profile-search';
 import { profiles } from './lib/profiles';
 import { UserError, userErrorMessage } from './lib/user-error';
@@ -26,7 +28,7 @@ import { detailVisit, isDetailVisit, visitLibrary } from './lib/library-visit';
 import { SavedLinkError } from './lib/saved-link';
 import { registerLibraryLauncher } from './lib/extension-launcher';
 import { languageKey, setLanguage, uiText } from './lib/i18n';
-import { getSettings, reviewYoutubeChannel, saveBookmark } from './lib/repository';
+import { getSettings, reviewYoutubeChannel } from './lib/repository';
 import { handleSocialRequest } from './lib/social-capture';
 import { readPageMetadata } from './lib/bookmark';
 import { normalizePageImage, pageImageTarget, readPageImage } from './lib/page-image';
@@ -35,7 +37,7 @@ import { refreshSocialItem } from './lib/social-revisit';
 import type { ArticleText } from './lib/article';
 import { safeUrl } from './lib/validation';
 import { firstPublication } from './lib/publication';
-import type { Bookmark, BookmarkDraft, ExtensionRequest, ExtensionResponse, Reviewable } from './lib/types';
+import type { BookmarkDraft, ExtensionRequest, ExtensionResponse, Reviewable } from './lib/types';
 import { isManualOnlyUrl, manualOnlyDomains } from './lib/domain-tags';
 import { cloudFileTitle } from './lib/cloud-file';
 import { isFileService } from './lib/file-links';
@@ -63,6 +65,7 @@ webext().runtime.onStartup?.addListener(() => {
 });
 
 const bookmarkCommand = 'save-bookmark';
+const laterCommand = 'save-for-later';
 const manualLinkCommand = 'save-manual-link';
 const descriptionCommand = 'save-youtube-description';
 const channelCommand = 'save-youtube-channel';
@@ -104,6 +107,13 @@ function installMenus() {
     webext().contextMenus.create({
       id: bookmarkCommand,
       title: uiText('このページをTrueFavに保存', 'Save this page to TrueFav'),
+      contexts: ['page', 'selection', 'link', 'image', 'video', 'audio'],
+      documentUrlPatterns: ['https://*/*', 'http://*/*'],
+    });
+
+    webext().contextMenus.create({
+      id: laterCommand,
+      title: dailyText('savePageForLater'),
       contexts: ['page', 'selection', 'link', 'image', 'video', 'audio'],
       documentUrlPatterns: ['https://*/*', 'http://*/*'],
     });
@@ -156,14 +166,14 @@ function installMenus() {
 
 // 手動保存では専用の確認画面に一度だけ下書きを渡す。
 // ブラウザの履歴に本文や保存先の URL が残らないよう、画面にはトークンだけを渡す。
-async function openReview(draft: Reviewable<Bookmark> | ChooseDestination, requestId?: string) {
+async function openReview(draft: Reviewable | ChooseDestination, requestId?: string) {
   const page = webext().runtime.getURL('review.html');
   const token = '#' + (requestId ?? crypto.randomUUID());
 
   const receive = (
     message: { type?: string; token?: string },
     sender: chrome.runtime.MessageSender,
-    respond: (value: Reviewable<Bookmark> | ChooseDestination) => void,
+    respond: (value: Reviewable | ChooseDestination) => void,
   ) => {
     if (
       message?.type !== 'GET_MANUAL_DRAFT' ||
@@ -324,15 +334,15 @@ async function readPage(tabId: number, tab: chrome.tabs.Tab, pageUrl: string, in
   return { draft, social, article, imageCandidate };
 }
 
-async function savePageWithArticle(draft: BookmarkDraft, article?: ArticleText) {
+async function savePageWithArticle(input: Extract<CaptureInput, { kind: 'bookmark' }>) {
   try {
-    await saveBookmark(draft, 'capture', article);
+    await prepareCapture(input, false);
     return '✓';
   } catch (error) {
-    if (!article || error instanceof SavedLinkError) throw error;
+    if (!input.article || error instanceof SavedLinkError) throw error;
 
     // 容量不足などで記事本文を書き込めない場合は、ブックマークだけを保存する。
-    await saveBookmark(draft);
+    await prepareCapture({ ...input, article: undefined }, false);
     return 'URL';
   }
 }
@@ -346,40 +356,25 @@ async function submitPage(
   imageCandidate?: string,
   requestId?: string,
   destination: CaptureTarget = '',
+  mode: 'capture' | 'later' = 'capture',
 ) {
-  const routed = await routeCapture(
-    destination,
-    { kind: 'bookmark', draft, article, image: imageCandidate },
-    confirmBeforeSave || !!imageCandidate,
-    requestId,
-  );
+  const input: CaptureInput = { kind: 'bookmark', draft, article, image: imageCandidate, mode };
+  const routed = await routeCapture(destination, input, confirmBeforeSave || !!imageCandidate, requestId);
   if (routed) {
     if (routed.routed === 'saved') await showBadge(tabId, '✓', 'profile', profileSaved(routed.name));
     return routed.routed === 'saved' ? 'profile-saved' : 'review';
   }
   if (confirmBeforeSave || imageCandidate) {
-    const preview = await saveBookmark(draft, 'capture', undefined, undefined, undefined, true);
+    const preview = await prepareCapture(input, true);
     if (!preview.review) {
       await showBadge(tabId, '!');
       return 'failed';
     }
 
     // 既存のサムネイル・画像なしの指定・手動添付は再保存でも優先する。
-    const offerImage =
-      imageCandidate && preview.pageImage === undefined && !preview.attachments?.images.length;
-    if (confirmBeforeSave || offerImage) {
+    if (confirmBeforeSave || preview.review.pageImageCandidate) {
       try {
-        await openReview(
-          {
-            ...preview,
-            review: {
-              ...preview.review,
-              ...(offerImage && { pageImageCandidate: imageCandidate }),
-              ...(article && { article: { text: article.text, truncated: article.truncated } }),
-            },
-          },
-          requestId,
-        );
+        await openReview(preview, requestId);
         return 'review';
       } catch (error) {
         // 確認が必須なら、画面を開けないときも未保存のままにする。
@@ -389,7 +384,7 @@ async function submitPage(
     }
   }
 
-  const badge = await savePageWithArticle(draft, article);
+  const badge = await savePageWithArticle(input);
   await showBadge(tabId, badge, true);
   return badge === 'URL' ? 'link-only' : 'saved';
 }
@@ -410,6 +405,9 @@ async function capturePage(
       throw new UserError(uiText('このページは保存できません。', 'This page can’t be saved.'));
 
     const destination = panelDestination ?? (await captureDefault());
+    // 「あとで見る」はページ保存。選択中の文章や右クリックした画像を説明へ追記しない。
+    const pageMode = selection?.menuItemId === laterCommand ? 'later' : 'capture';
+    if (pageMode === 'later') selection = undefined;
     // コメント欄など別の人のリンクも選べるため、候補は保存済みの投稿者と分けて必ず確認する。
     if (selection?.menuItemId === channelCommand) {
       const candidate = youtubeChannelDraft(selection, tab);
@@ -442,23 +440,19 @@ async function capturePage(
 
     // 選択範囲は説明への追記として扱う。手動保存専用のサイトでは必ず確認を挟む。
     const submitPost = async (draft: BookmarkDraft) => {
-      const mode = selection ? 'append-description' : 'capture';
+      const mode = selection ? 'append-description' : pageMode;
       const preview = manualOnly || confirmBeforeSave;
       const source =
         selection?.menuItemId === descriptionCommand ? { network: 'youtube' as const, pageUrl } : undefined;
       const pageImage = await videoThumbnailInTab(tabId, pageUrl, draft.url);
       const content = pageImage ? { ...draft, pageImage } : draft;
-      const routed = await routeCapture(
-        destination,
-        { kind: 'bookmark', draft: content, mode, source },
-        preview,
-        requestId,
-      );
+      const input: CaptureInput = { kind: 'bookmark', draft: content, mode, source };
+      const routed = await routeCapture(destination, input, preview, requestId);
       if (routed) {
         if (routed.routed === 'saved') await showBadge(tabId, '✓', 'profile', profileSaved(routed.name));
         return routed.routed === 'saved' ? 'profile-saved' : 'review';
       }
-      const result = await saveBookmark(content, mode, undefined, undefined, source, preview);
+      const result = await prepareCapture(input, preview);
       if (result.review) {
         await openReview(result, requestId);
         return 'review';
@@ -484,6 +478,7 @@ async function capturePage(
         undefined,
         requestId,
         destination,
+        pageMode,
       );
     }
 
@@ -502,7 +497,16 @@ async function capturePage(
     const { draft, social, article, imageCandidate } = await readPage(tabId, tab, pageUrl, indexArticles);
     if (social) return await submitPost(draft);
 
-    return await submitPage(tabId, draft, confirmBeforeSave, article, imageCandidate, requestId, destination);
+    return await submitPage(
+      tabId,
+      draft,
+      confirmBeforeSave,
+      article,
+      imageCandidate,
+      requestId,
+      destination,
+      pageMode,
+    );
   } catch (error) {
     if (error instanceof SavedLinkError) {
       await showBadge(tabId, error.trashed ? '!' : '✓');
@@ -573,6 +577,7 @@ if (hasPagePanel(webext())) {
 webext().contextMenus?.onClicked.addListener((info, tab) => {
   if (!tab) return;
   if (info.menuItemId === bookmarkCommand) void capturePage(tab, info.pageUrl);
+  if (info.menuItemId === laterCommand) void capturePage(tab, info.pageUrl, info);
   if (info.menuItemId === manualLinkCommand && info.linkUrl && isManualOnlyUrl(info.linkUrl))
     void capturePage(tab, info.linkUrl);
   if (
@@ -711,8 +716,9 @@ webext().runtime.onMessage.addListener(
 
     handleRequest(message, sender, pageUrl, origin, onX).then(
       (data) => {
-        // 保存済みの添付画像と内部リンクの識別子は、サイト内の編集画面には送らない。
+        // 保存済みの添付画像、日誌などの指定、内部リンクの識別子はサイト内の編集画面に送らない。
         if (data && 'attachments' in data) delete data.attachments;
+        if (data && 'daily' in data) delete data.daily;
         if (data && 'noteLinks' in data) delete data.noteLinks;
         respond({ ok: true, data });
       },

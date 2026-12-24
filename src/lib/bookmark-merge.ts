@@ -9,7 +9,7 @@ import type { Bookmark, BookmarkDraft, Favorite } from './types';
 import { canKeepPageImage, normalizeFileCloudUrl } from './validation';
 import { isVideoPage } from './video-thumbnail';
 
-export type BookmarkMode = 'capture' | 'new' | 'edit' | 'append-description' | 'youtube-channel';
+export type BookmarkMode = 'capture' | 'new' | 'edit' | 'append-description' | 'youtube-channel' | 'later';
 
 // 作品情報を再取得できなかった場合は、前回の作者や作品タグを残す。
 function mergeWorkDetails(page: Bookmark, old: Bookmark, input: BookmarkDraft, editing: boolean) {
@@ -78,6 +78,7 @@ export function mergeBookmark(page: Bookmark, old: Bookmark, input: BookmarkDraf
 
   page.savedAt = old.savedAt;
   page.tags = old.tags;
+  if (old.daily) page.daily = old.daily;
   if (old.file) page.file = old.file;
   if (old.file && old.memo && input.memo === undefined) page.memo = old.memo;
   if (editing && input.fileCloudUrl !== undefined) {

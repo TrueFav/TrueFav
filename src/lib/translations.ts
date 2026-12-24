@@ -31,6 +31,7 @@ import { profileTranslations } from './profile-translations';
 import { protectionTranslations } from './protection-translations';
 import { quickSearchTranslations } from './quick-search-translations';
 import { releaseTranslations } from './release-translations';
+import { newTabTranslations } from './new-tab-translations';
 import { sidePanelTranslations } from './side-panel-translations';
 import { sidebarSearchTranslations } from './sidebar-search-translations';
 import { storageSizeTranslations } from './storage-size-translations';
@@ -70,6 +71,7 @@ export const translationTables = {
   protectionTranslations,
   quickSearchTranslations,
   releaseTranslations,
+  newTabTranslations,
   sidePanelTranslations,
   sidebarSearchTranslations,
   storageSizeTranslations,

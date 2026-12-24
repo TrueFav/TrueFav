@@ -13,6 +13,7 @@ import { normalizePageImage } from './page-image';
 import { isVideoPage } from './video-thumbnail';
 import { isNoteUrl, noteHost } from './note-url';
 import { readNoteLinks } from './note-bindings';
+import { readDaily } from './daily-fields';
 
 const record = (v: unknown): Record<string, unknown> => {
   if (!v || typeof v !== 'object' || Array.isArray(v))
@@ -373,8 +374,11 @@ export function normalizePost(input: unknown): Favorite {
     typeof v.memo === 'string' && v.memo.length <= 100000 && !v.deletedAt
       ? readNoteLinks(v.noteLinks, v.memo)
       : undefined;
+  const note = v.kind === 'bookmark' && typeof v.url === 'string' && isNoteUrl(v.url);
+  const daily = !v.deletedAt && readDaily(v.daily, note);
   const common = {
     ...(noteLinks && { noteLinks }),
+    ...(daily && { daily }),
     ...(!v.deletedAt && v.trashedAt ? { trashedAt: date(v.trashedAt) } : {}),
     savedAt: date(v.savedAt),
     updatedAt: date(v.updatedAt),

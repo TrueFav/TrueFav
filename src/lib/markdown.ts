@@ -90,7 +90,7 @@ function markdownTools() {
   }
 
   // options がなければ DOM を一切使わず、取り込み・書き出しに必要な参照とタグだけを集める。
-  function read(source: string, options?: MarkdownOptions) {
+  function read(source: string, options?: MarkdownOptions, unchecked?: { label: string; offset: number }[]) {
     const doc = options && (options.document ?? document);
     const root = doc?.createElement('div');
     if (root) root.className = 'markdown-body';
@@ -359,9 +359,10 @@ function markdownTools() {
         let body = value.slice(item[0].length);
         const task = /^\[([ xX])\](?:[ \t]+|$)/.exec(body);
         if (task) {
+          const index = base + item[0].length + 1;
+          if (task[1] === ' ') unchecked?.push({ label: body.slice(task[0].length), offset: index });
           const check = add(li, 'input');
           if (check) {
-            const index = base + item[0].length + 1;
             li!.className = 'markdown-task';
             check.type = 'checkbox';
             check.checked = task[1] !== ' ';
@@ -475,6 +476,11 @@ export const markdownTableMarkers = tools.tableMarkers;
 export function markdownDetails(source: string) {
   const { references, tags } = tools.read(source);
   return { references, tags };
+}
+export function uncheckedTasks(source: string) {
+  const tasks: { label: string; offset: number }[] = [];
+  if (source.includes('[ ]')) tools.read(source, undefined, tasks);
+  return tasks;
 }
 export function markdownReferences(source: string) {
   return tools.read(source).references;

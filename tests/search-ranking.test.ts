@@ -17,6 +17,7 @@ import { linkUsage, openedLink, rankedLinks, rankingKey, type LinkUsage } from '
 import { panelLinkFilter, sidePanelCandidates } from '../src/lib/side-panel';
 import { newTabSuggestionsKey, openTabsKey, searchFilterKey } from '../src/lib/quick-search';
 import { companionId, registerNewTab } from '../src/lib/new-tab';
+import { searchOnlyKey } from '../src/lib/new-tab-layout';
 import { registerSearch } from '../src/lib/search-command';
 import { quickLinks } from '../src/lib/quick-search-results';
 import type { Bookmark } from '../src/lib/types';
@@ -215,6 +216,11 @@ test('入力前の候補はメインで最後に選んだリンク5件。新し�
     assert.deepEqual(await suggest(newTab, true, ' '), []);
     assert.deepEqual(await suggest(newTab, true), expected(1, 0, 6, 5, 4));
   }
+  local[searchOnlyKey] = true;
+  assert.deepEqual(await suggest(true, true), [], 'New Tabの検索欄だけを表示中は最近の候補も渡さない');
+  assert.deepEqual(await suggest(false, true), expected(1, 0, 6, 5, 4), '本体のクイック検索は維持する');
+  assert.deepEqual(await suggest(true, false, '記事 6'), expected(6), '明示的に入力した語の候補は維持する');
+  local[searchOnlyKey] = false;
   local[searchFilterKey] = { tag: '偶数' };
   assert.deepEqual(await suggest(true, true), expected(0, 6, 4, 2));
   local[openTabsKey] = true;

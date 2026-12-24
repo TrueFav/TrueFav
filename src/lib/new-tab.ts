@@ -11,6 +11,8 @@ import { recordSearchChoice, subscribe } from './repository';
 import { rankingKey } from './search-ranking';
 import { newTabPins, pinnedNoteId, showNewTabPins } from './new-tab-pins';
 import { visitLibrary } from './library-visit';
+import { allowedHomeSection, newTabHome } from './new-tab-home';
+import { homeKeys, searchOnlyKey, selectedHomeSections } from './new-tab-layout';
 
 // 別拡張が新しいタブを置き換える。本体のWeb版連携とは異なる送信元・メッセージを使う。
 export { companionId };
@@ -25,8 +27,9 @@ export function fromNewTab(sender: chrome.runtime.MessageSender) {
   );
 }
 
-async function suggestionsEnabled(api: typeof chrome) {
-  return (await api.storage.local.get(newTabSuggestionsKey))[newTabSuggestionsKey] === true;
+async function suggestionsEnabled(api: typeof chrome, recent = false) {
+  const saved = await api.storage.local.get([newTabSuggestionsKey, searchOnlyKey]);
+  return saved[newTabSuggestionsKey] === true && !(recent && saved[searchOnlyKey] === true);
 }
 
 export function registerNewTab(
@@ -36,9 +39,13 @@ export function registerNewTab(
   if (!hasPagePanel(api) || !api.runtime.onMessageExternal) return;
   const refresh = () =>
     void api.storage.local
-      .get([newTabKey, newTabUnifiedKey, newTabSuggestionsKey])
+      .get([newTabKey, newTabUnifiedKey, newTabSuggestionsKey, ...homeKeys])
       .then((local) => {
-        if (showNewTabPins(local) || local[newTabSuggestionsKey] === true)
+        if (
+          showNewTabPins(local) ||
+          local[newTabSuggestionsKey] === true ||
+          selectedHomeSections(local).length
+        )
           return api.runtime.sendMessage(companionId, 'truefav.new-tab.refresh');
       })
       .catch(() => undefined);
@@ -55,6 +62,7 @@ export function registerNewTab(
       changes[openTabsKey] ||
       changes[webSearchKey] ||
       changes[newTabSuggestionsKey] ||
+      homeKeys.some((key) => changes[key]) ||
       changes[searchFilterKey]
     ) {
       void api.runtime.sendMessage(companionId, 'truefav.new-tab.refresh').catch(() => {});
@@ -94,6 +102,25 @@ export function registerNewTab(
       return true;
     }
     const source = sender.tab;
+    if (message === 'truefav.new-tab.home') {
+      newTabHome(api).then(reply, () => reply(null));
+      return true;
+    }
+    if (message === 'truefav.new-tab.settings') {
+      launch(source)
+        .then(async (id) => (await visitLibrary(id, { kind: 'new-tab-settings' })) === 'opened')
+        .then(reply, () => reply(false));
+      return true;
+    }
+    if (message?.type === 'truefav.new-tab.today') {
+      allowedHomeSection(api, message.section)
+        .then(
+          async (section) =>
+            !!section && (await visitLibrary(await launch(source), { kind: 'today', section })) === 'opened',
+        )
+        .then(reply, () => reply(false));
+      return true;
+    }
     if (message?.type === 'truefav.new-tab.note') {
       pinnedNoteId(api, message.note)
         .then(
@@ -121,17 +148,17 @@ export function registerNewTab(
     if (typeof message?.text !== 'string' || message.text.length > 512) return false;
     const text = message.text.trim();
     if (message.type === 'truefav.new-tab.suggest') {
-      suggestionsEnabled(api)
+      const recent = message.text === '' && message.recent === true;
+      suggestionsEnabled(api, recent)
         .then(async (enabled) => {
           if (!enabled) return [];
-          const recent = message.text === '' && message.recent === true;
           if (!text && !recent) return [];
           const rows = recent
             ? await recentLinks(api, message.includeTabs === true ? source : undefined)
             : message.includeTabs === true
               ? await searchSuggestions(api, text, source)
               : await quickLinks(api, text);
-          return (await suggestionsEnabled(api)) ? rows : [];
+          return (await suggestionsEnabled(api, recent)) ? rows : [];
         })
         .then(reply, () => reply([]));
       return true;

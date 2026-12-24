@@ -21,7 +21,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ----
 
-TrueFav 0.23.3 — Scope / 適用範囲
+TrueFav 0.24.0 — Scope / 適用範囲
 
 The MIT License above applies to the original TrueFav code, documentation
 and original demo content identified in ASSETS.md. It grants no trademark

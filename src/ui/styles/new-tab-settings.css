@@ -1,0 +1,41 @@
+#new-tab-home-settings {
+  scroll-margin-block: 32px;
+}
+.side-panel-preferences .new-tab-layout {
+  margin-top: 16px;
+}
+.new-tab-layout legend {
+  font-weight: 600;
+}
+.new-tab-layout-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 6px;
+  align-items: center;
+  border-bottom: 1px solid var(--line);
+}
+.new-tab-layout-row .setting-row {
+  min-width: 0;
+  padding: 12px 0;
+  border-bottom: 0;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+.side-panel-preferences .new-tab-layout-row small {
+  grid-column: 1/-1;
+  margin: -6px 0 10px;
+}
+.new-tab-layout-row .icon-button {
+  width: 36px;
+  height: 36px;
+}
+.new-tab-layout-row .icon-button:first-of-type svg {
+  transform: rotate(-90deg);
+}
+.new-tab-layout-row .icon-button:last-of-type svg {
+  transform: rotate(90deg);
+}
+.new-tab-layout-row :disabled {
+  cursor: default;
+  opacity: 0.42;
+}

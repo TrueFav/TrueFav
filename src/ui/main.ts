@@ -52,6 +52,7 @@ import { librarySorts } from './library-options';
 import { createLibraryGrid } from './library-grid';
 import { createLibraryRefresh } from './library-refresh';
 import { createLibrarySearch } from './library-search';
+import { openDaily } from './daily-dialog';
 import { createLibrarySidebar } from './library-sidebar';
 import { showSocialStart } from './social-start';
 import { offerWebIcons } from './web-icon-settings';
@@ -662,6 +663,7 @@ function watchLibrary() {
 
   // 画面を開いたままでも、1分ごととタブの表示が変わったときにゴミ箱の期限を確認する。
   const checkExpiry = () => {
+    navigation.today.refresh();
     if (library.trash.some((item) => expiredInTrash(item))) void refresh();
   };
   setInterval(checkExpiry, 60_000);
@@ -687,6 +689,16 @@ function watchExtensionVisits() {
       isReleasePageOpen() ||
       document.querySelector('dialog[open],#truefav-capture-panel');
     if (busy()) return 'busy';
+    if (target.kind === 'new-tab-settings') {
+      openSettings('advanced');
+      const panel = document.querySelector<HTMLDetailsElement>('.side-panel-preferences');
+      if (panel) {
+        panel.open = true;
+        panel.querySelector<HTMLElement>('#new-tab-home-settings')?.focus();
+      }
+      return 'opened';
+    }
+    if (target.kind === 'today') return openDaily(view, target.section) ? 'opened' : 'failed';
     if (target.kind === 'lookup') {
       openQuery({ text: target.text, sort: 'saved-desc' });
     } else if (target.kind === 'search') {

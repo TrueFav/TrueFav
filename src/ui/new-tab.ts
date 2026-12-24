@@ -3,6 +3,8 @@ import { storeId } from '../lib/launcher-protocol';
 import { developmentId } from '../lib/edition';
 import { currentLanguage, uiText } from '../lib/i18n';
 import { button, el, icon } from './elements';
+import type { NewTabHome } from '../lib/new-tab-layout';
+import { homeTile } from './new-tab-home';
 import './styles/new-tab.css';
 
 document.documentElement.lang = currentLanguage();
@@ -27,16 +29,31 @@ form.append(icon('search'), input, search);
 const status = el('p');
 status.setAttribute('role', 'status');
 const open = button(uiText('一覧を開く', 'Open library'), 'open', () => void launch(''), 'grid');
+const settingsLabel = uiText('ホームの設定', 'Home settings');
+const settings = button(
+  settingsLabel,
+  'home-settings',
+  () => void openHome('truefav.new-tab.settings'),
+  'settings',
+);
+settings.hidden = true;
+settings.title = settingsLabel;
+settings.setAttribute('aria-label', settingsLabel);
 const header = el('header');
 // アドレスバーから Tab で入ったとき、版の選択や一覧ボタンより先に検索できるようにする。
-header.append(brand, form, editions, open);
+header.append(brand, form, editions, open, settings);
 const grid = el('section');
 const more = button(uiText('もっと見る', 'Show more'), 'more');
 more.hidden = true;
 const menu = el('div', 'quick-menu');
 const help = el('div', 'search-keys');
 help.id = 'search-keys';
-root.append(header, help, menu, status, grid, more);
+const pinsBlock = el('div', 'home-pins');
+pinsBlock.append(status, grid, more);
+const dashboard = el('div', 'home-layout');
+const notice = el('div');
+notice.setAttribute('role', 'alert');
+root.append(header, help, menu, notice, dashboard);
 
 function showMode(web: boolean, suggestions: boolean) {
   box.setMode(web, suggestions);
@@ -59,11 +76,13 @@ function send(id: string, message: unknown) {
 }
 // すぐに新しいタブへ戻ると、表示が切り替わっても本体にはまだ非アクティブに見える。
 // 応答がない場合だけ、設定と未入力の候補を再照会する。入力文字や操作は再送しない。
-async function readVisible(id: string, kind: 'mode' | 'recent') {
+async function readVisible(id: string, kind: 'mode' | 'recent' | 'home') {
   const message =
     kind === 'mode'
       ? 'truefav.new-tab.mode'
-      : { type: 'truefav.new-tab.suggest', text: '', recent: true, includeTabs: true };
+      : kind === 'home'
+        ? 'truefav.new-tab.home'
+        : { type: 'truefav.new-tab.suggest', text: '', recent: true, includeTabs: true };
   const n = sequence;
   let result = await send(id, message);
   for (const delay of [60, 180]) {
@@ -114,7 +133,47 @@ const box = bindSearch(input, menu, {
 async function launch(text: string) {
   if (!targets.includes(editions.value)) return;
   const ok = await send(editions.value, { type: 'truefav.new-tab.open', text });
-  if (!ok) status.textContent = uiText('一覧を開けませんでした。', 'Couldn’t open the library.');
+  if (!ok) notice.textContent = uiText('一覧を開けませんでした。', 'Couldn’t open the library.');
+}
+
+async function openHome(message: unknown) {
+  const n = sequence;
+  const id = editions.value;
+  if (!targets.includes(id) || document.hidden) return;
+  const ok = await send(id, message);
+  if (!ok && sequence === n)
+    notice.textContent = uiText('一覧を開けませんでした。', 'Couldn’t open the library.');
+}
+
+function displayHome(data: NewTabHome | null, n: number) {
+  if (n !== sequence) return;
+  settings.hidden = !Array.isArray(data?.blocks);
+  if (!data || settings.hidden) return;
+  if (data.searchOnly) {
+    dashboard.replaceChildren();
+    return;
+  }
+  const tiles: HTMLElement[] = [];
+  for (const row of data.blocks) {
+    if (row?.section === 'pins') {
+      tiles.push(pinsBlock);
+    } else if (row) {
+      const tile = homeTile(row, (section) => {
+        if (n === sequence) void openHome({ type: 'truefav.new-tab.today', section });
+      });
+      if (tile) tiles.push(tile);
+    }
+  }
+  dashboard.replaceChildren(...tiles);
+}
+
+function clearHome() {
+  notice.textContent = '';
+  status.textContent = '';
+  grid.replaceChildren();
+  more.hidden = true;
+  pinsBlock.classList.remove('inactive');
+  dashboard.replaceChildren(pinsBlock);
 }
 form.onsubmit = (event) => {
   event.preventDefault();
@@ -135,8 +194,7 @@ async function readPins(id: string, start = 0) {
 }
 async function load() {
   const n = ++sequence;
-  grid.replaceChildren();
-  more.hidden = true;
+  clearHome();
   const previous = editions.value;
   const available = await Promise.all(targets.map((id) => send(id, 'truefav.new-tab.ready')));
   if (n !== sequence) return;
@@ -159,6 +217,7 @@ async function load() {
     showMode(false, false);
   }
   if (!connected.length) {
+    settings.hidden = true;
     help.replaceChildren();
     open.disabled = search.disabled = input.disabled = true;
     initialFocus = false;
@@ -170,6 +229,7 @@ async function load() {
   }
   // 固定リンクの読み込みを待たず、検索先の設定が確定した時点で入力を受け付ける。
   const pins = readPins(editions.value);
+  void readVisible(editions.value, 'home').then((data) => displayHome(data, n));
   const mode = await readVisible(editions.value, 'mode');
   if (n !== sequence) return;
   showMode(mode?.web === true, mode?.suggestions === true);
@@ -188,6 +248,7 @@ function renderPins(data: Awaited<ReturnType<typeof readPins>>, n: number, start
     status.textContent = uiText('リンクを読み込めませんでした。', 'Couldn’t load links.');
     return;
   }
+  pinsBlock.classList.toggle('inactive', !data.enabled);
   status.textContent = !data.enabled
     ? uiText(
         'ピン留めを表示するには、TrueFavの詳細設定の「サイドバー」で新しいタブへの表示をオンにします。',
@@ -261,8 +322,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     sequence++;
     box.clear();
-    grid.replaceChildren();
-    more.hidden = true;
+    clearHome();
   } else void load();
 });
 void load();

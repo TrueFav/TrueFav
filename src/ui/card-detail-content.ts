@@ -5,6 +5,7 @@ import { imageSrc } from '../lib/attachments';
 import { detailLabel } from '../lib/card-detail-labels';
 import { cardHeading, cardSource } from '../lib/card-heading';
 import { loadAttachments, readArticleBodies } from '../lib/client';
+import { dailyActions } from './daily-actions';
 import { domainTag, isSiteTag } from '../lib/domain-tags';
 import { dropboxReferenceId } from '../lib/file-links';
 import { dropboxDownloadButton } from './file-original';
@@ -118,6 +119,7 @@ export function readCard(post: Favorite, view: LibraryView, visit: Visit, readon
     });
     content.append(block);
   }
+  if (!readonly && !isDemo) content.append(dailyActions(post));
   if (!isDemo) appendOfflineReading(content, post, library.indexes.has(post.id));
   if (post.memo) {
     if (!note) content.append(el('h3', 'detail-annotation', uiText('自分のメモ', 'My note')));

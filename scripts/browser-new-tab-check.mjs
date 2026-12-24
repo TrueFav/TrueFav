@@ -162,7 +162,8 @@ try {
   const noteForm = library.locator('#note-form');
   const body = noteForm.locator('textarea[name=memo]');
   await noteForm.locator('input[name=title]').fill('観測会の支度');
-  await body.fill('この本文は渡さない');
+  const privateNote = 'この本文は渡さない\n- [ ] 望遠鏡を予約する\n- [x] 天気を調べる';
+  await body.fill(privateNote);
   await library.locator('button[form=note-form]').click();
   await noteForm.waitFor({ state: 'detached' });
   const pin = library.locator('.note-card .card-pin');
@@ -175,11 +176,88 @@ try {
   const cards = await send({ type: 'truefav.new-tab.cards' });
   const token = cards.links[0].note;
   assert.match(token, /^[a-f0-9]{64}$/);
-  assert.doesNotMatch(JSON.stringify(cards), /この本文|notes\.truefav|web-/);
+  assert.doesNotMatch(JSON.stringify(cards), /この本文|望遠鏡|天気|notes\.truefav|web-/);
   assert.deepEqual((await send('truefav.new-tab.pins')).links, []);
+  // 本体0.24.0以降と組み合わせたときだけホームの項目を個別に許可する。
+  if (!local.version.startsWith('0.') || Number(local.version.split('.')[1]) >= 24) {
+    const home = () => send('truefav.new-tab.home');
+    await input.clear();
+    const settings = tab.locator('.home-settings');
+    assert.deepEqual(await home(), { searchOnly: false, blocks: [{ section: 'pins' }] });
+    assert.equal(await send({ type: 'truefav.new-tab.today', section: 'tasks' }), false);
+    await settings.click();
+    await library.locator('#new-tab-home-settings:focus').waitFor();
+    const option = (key) => library.locator('input[name="truefav:new-tab:home:' + key + '"]');
+    const row = library.locator('.new-tab-layout-row[data-block=journal]');
+    await row.locator('button').first().click();
+    await library.locator('.new-tab-layout-row[data-block=journal]:first-of-type').waitFor();
+    const sections = ['journal', 'later', 'resume', 'tasks', 'reminders', 'discover', 'week'];
+    for (const name of sections) await option(name).check();
+    if (process.env.TRUEFAV_SCREENSHOTS) {
+      await row.scrollIntoViewIfNeeded();
+      await library.screenshot({ path: process.env.TRUEFAV_SCREENSHOTS + '/new-tab-settings.png' });
+    }
+    await library.keyboard.press('Escape');
+    await tab.bringToFront();
+    // 表示順と許可は本体に保存され、新しいタブを開き直しても同じになる。
+    await tab.reload();
+    const daily = tab.locator('.home-tile[data-section=journal]');
+    await daily.waitFor();
+    assert.equal(await tab.locator('.home-tile').count(), sections.length);
+    const report = await home();
+    assert.equal(await tab.locator('button.more').isVisible(), false);
+    assert.deepEqual(report.blocks.slice(0, 2), [
+      { section: 'journal', count: 0, labels: [] },
+      { section: 'pins' },
+    ]);
+    assert.doesNotMatch(JSON.stringify(report), /この本文|観測会|天気|notes\.truefav|web-|https?:/);
+    const task = tab.locator('.home-tile[data-section=tasks] .home-label');
+    assert.equal(await task.innerText(), '望遠鏡を予約する');
+    await tab.setViewportSize({ width: 320, height: 650 });
+    assert.ok(await tab.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await tab.setViewportSize({ width: 1160, height: 760 });
+    if (process.env.TRUEFAV_SCREENSHOTS)
+      await tab.screenshot({ path: process.env.TRUEFAV_SCREENSHOTS + '/new-tab-home.png', fullPage: true });
+    // 表示中の設定解除も即座に反映する。タブ切り替え直後のように初回は応答がない場合も試す。
+    await tab.evaluate(() => {
+      const send = chrome.runtime.sendMessage.bind(chrome.runtime);
+      chrome.runtime.sendMessage = (id, message, ...args) => {
+        if (message === 'truefav.new-tab.home') {
+          chrome.runtime.sendMessage = send;
+          return Promise.resolve(undefined);
+        }
+        return send(id, message, ...args);
+      };
+    });
+    await library.evaluate(() => chrome.storage.local.set({ 'truefav:new-tab:home:tasks': false }));
+    await tab.locator('.home-tile[data-section=tasks]').waitFor({ state: 'detached' });
+    await daily.waitFor();
+    assert.doesNotMatch(JSON.stringify(await home()), /望遠鏡/);
+    await daily.click();
+    await library.locator('dialog[open] textarea').first().waitFor();
+    await library.keyboard.press('Escape');
+    await tab.bringToFront();
+    await settings.click();
+    await option('search-only').check();
+    await option('journal').and(library.locator(':disabled')).waitFor();
+    await library.keyboard.press('Escape');
+    await tab.bringToFront();
+    await tab.reload();
+    await tab.locator('.home-layout:empty').waitFor({ state: 'attached' });
+    assert.deepEqual(await home(), { searchOnly: true, blocks: [] });
+    assert.deepEqual((await send({ type: 'truefav.new-tab.cards' })).links, []);
+    assert.equal(await send({ type: 'truefav.new-tab.note', note: token }), false);
+    await settings.click();
+    await option('search-only').uncheck();
+    for (const name of sections) await option(name).uncheck();
+    await library.keyboard.press('Escape');
+    await tab.bringToFront();
+    await tile.waitFor();
+    assert.equal(await tab.locator('.home-tile').count(), 0);
+  }
   await tile.click();
   await noteForm.waitFor();
-  assert.equal(await body.inputValue(), 'この本文は渡さない');
+  assert.equal(await body.inputValue(), privateNote);
   await library.keyboard.press('Escape');
   await noteForm.waitFor({ state: 'detached' });
   await library.evaluate(() => chrome.storage.local.remove('truefav:new-tab:unified-pins'));
@@ -209,7 +287,7 @@ try {
   await sidebarNote.waitFor();
   await sidebarNote.click();
   await noteForm.waitFor();
-  assert.equal(await body.inputValue(), 'この本文は渡さない');
+  assert.equal(await body.inputValue(), privateNote);
   await noteForm.locator('input[name=title]').fill('');
   await library.locator('button[form=note-form]').click();
   await noteForm.waitFor({ state: 'detached' });
@@ -222,7 +300,7 @@ try {
   await tile.click();
   await noteForm.waitFor();
   assert.equal(await noteForm.locator('input[name=title]').inputValue(), '');
-  assert.equal(await body.inputValue(), 'この本文は渡さない');
+  assert.equal(await body.inputValue(), privateNote);
   await library.keyboard.press('Escape');
   await noteForm.waitFor({ state: 'detached' });
   await pin.click();

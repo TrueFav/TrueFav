@@ -817,6 +817,28 @@ function releaseContents(open: Open) {
       'p',
       '',
       uiText(
+        '「今日」で同じ日のメモに追記したり、複数のメモの未完了項目をチェックしたりできます。カードの詳細で「あとで見る」「続きから」や再表示する日を設定できます。同期する端末はすべて更新してください。',
+        'Open Today to add to your daily note and check off tasks across notes. In card details, choose For later, Continue or a date for reminders. Update all devices you sync.',
+      ),
+    ),
+  );
+  if (!web)
+    current.append(
+      el(
+        'p',
+        '',
+        uiText(
+          'TrueFav New Tab 1.2.0では、詳細設定でホームに表示する項目と並び順を選べます。新しい項目は初期設定でオフです。',
+          'With TrueFav New Tab 1.2.0, select and arrange home sections in Advanced settings. New sections are off by default.',
+        ),
+      ),
+    );
+  current.append(
+    el('h3', '', heading('0.23.3')),
+    el(
+      'p',
+      '',
+      uiText(
         'タイトルなしでメモを保存できます。一覧と詳細では、本文やチェックリストから表示します。既存のタイトルは、編集画面で消して保存すると外せます。',
         'Save a note without a title. The library and card details start with the text or checklist. To remove an existing title, clear it in the editor and save.',
       ),

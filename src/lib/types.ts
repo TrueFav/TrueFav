@@ -24,6 +24,14 @@ export interface NoteLink {
   followTitle?: true;
 }
 
+/** 本人がカードに設定した項目だけを同期する。閲覧履歴は含めない。 */
+export interface DailyFields {
+  journal?: string;
+  later?: true;
+  remind?: string;
+  resume?: string;
+}
+
 // 投稿とブックマークで共通の保存項目。種類ごとに異なる部分は下の Post と Bookmark にある。
 interface SavedItem {
   id: string;
@@ -39,6 +47,7 @@ interface SavedItem {
   /** 利用者が書き込んだメモ。サイトから取得した文章とは分けておく。 */
   memo?: string;
   noteLinks?: NoteLink[];
+  daily?: DailyFields;
   /** Markdown取り込み元の相対パスと別名。端末の絶対パスは保管しない。 */
   notePath?: string;
   noteAliases?: string[];
@@ -147,6 +156,7 @@ export type CapturedPost = Omit<
   | 'updatedAt'
   | 'tags'
   | 'memo'
+  | 'daily'
   | 'noteLinks'
   | 'notePath'
   | 'noteAliases'

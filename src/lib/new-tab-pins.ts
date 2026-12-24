@@ -4,6 +4,7 @@ import { listCardPins } from './pins';
 import { readPinnedLinks } from './repository';
 import { newTabKey, newTabUnifiedKey } from './side-panel';
 import { safeUrl } from './validation';
+import { searchOnlyKey } from './new-tab-layout';
 
 export type PinPreview = { title: string; url: string } | { title: string; note: string };
 const pageSize = 50;
@@ -13,7 +14,8 @@ export function showNewTabPins(value: Record<string, unknown>) {
   return value[newTabKey] === true && value[newTabUnifiedKey] === true;
 }
 async function canShow(api: typeof chrome) {
-  return showNewTabPins(await api.storage.local.get([newTabKey, newTabUnifiedKey]));
+  const saved = await api.storage.local.get([newTabKey, newTabUnifiedKey, searchOnlyKey]);
+  return saved[searchOnlyKey] !== true && showNewTabPins(saved);
 }
 
 // 一覧のIDや内部URLを渡さずに、表示したメモをクリック時にも特定する。

@@ -5,6 +5,7 @@ import { onlyUntagged } from '../lib/query';
 import { currentDialog } from './dialogs';
 import { browseLabel } from '../lib/card-browse-labels';
 import { openCardDetail } from './card-detail';
+import { todayButton } from './daily-dialog';
 import { showRecentCards } from './recent-cards';
 import { editionLabel } from './edition';
 import { button, el, guideLink, icon, iconButton } from './elements';
@@ -43,6 +44,7 @@ export function createLibrarySidebar(
   view: LibraryView,
 ) {
   const { applyQuery, openQuery, refine, setView } = filters;
+  const today = todayButton(view, sidebar);
   const shortcuts = createLibraryShortcuts({ apply: openQuery, redraw: renderTags });
   let tagLimit = 60;
   const sideNav = el('nav', 'main-nav');
@@ -190,7 +192,12 @@ export function createLibrarySidebar(
     untaggedBtn.classList.toggle('active', onlyUntagged(query));
     untaggedBtn.setAttribute('aria-pressed', String(onlyUntagged(query)));
     untaggedBtn.append(el('span', 'nav-count', untagged.toLocaleString()));
-    sideNav.append(all, untaggedBtn);
+    sideNav.append(all);
+    if (!isDemo) {
+      today.refresh();
+      sideNav.append(today.item);
+    }
+    sideNav.append(untaggedBtn);
     if (!isDemo) {
       sideNav.append(
         button(
@@ -306,5 +313,5 @@ export function createLibrarySidebar(
       );
   }
 
-  return { buildSidebar, sidebarToggle, renderSidebar, shortcuts };
+  return { buildSidebar, sidebarToggle, renderSidebar, shortcuts, today };
 }

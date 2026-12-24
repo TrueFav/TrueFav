@@ -1,5 +1,6 @@
 import { webext } from './extension';
 import type { CardReference } from './card-detail-target';
+import type { DailySection } from './daily';
 
 // 詳細は選択時と同じカードに限る。同じURLを削除後に保存し直すとIDが再利用される。
 export type DetailVisit = { kind: 'detail' } & CardReference;
@@ -25,7 +26,12 @@ export function isDetailVisit(value: unknown): value is DetailVisit {
 // 初回起動時は一覧が読み込まれるまで再送し、タブ番号と依頼番号の両方で応答を照合する。
 const channelName = 'truefav:library-visit';
 export type PanelVisit = { kind: 'tags' | 'edit' | 'search'; id: string } | DetailVisit;
-export type LibraryVisit = PanelVisit | { kind: 'lookup'; text: string } | { kind: 'recover'; url: string };
+export type LibraryVisit =
+  | PanelVisit
+  | { kind: 'lookup'; text: string }
+  | { kind: 'recover'; url: string }
+  | { kind: 'today'; section: DailySection }
+  | { kind: 'new-tab-settings' };
 type State = 'opened' | 'busy' | 'missing' | 'failed';
 
 export async function visitLibrary(tabId: number | undefined, target: LibraryVisit): Promise<State> {

@@ -20,6 +20,7 @@ import { indexSavedLink, otherSavedLink, prepareSavedLink } from './saved-link-i
 import { inProfile, libraryDatabase as db } from './profile-context';
 import { createNote, isNoteUrl, type NoteInput } from './note';
 import { readNoteLinks } from './note-bindings';
+import { readDaily } from './daily-fields';
 import { bindBeforeRename, bindMemoLinks } from './note-link-store';
 import { memoRevisionPrefix, rememberMemo, useRevisionLinks, type MemoRevision } from './memo-revisions';
 import { readingCopyKey } from './reading-copy';
@@ -429,6 +430,7 @@ function mergePostCapture(captured: CapturedPost, prior?: Post): Post {
   // 再取得した投稿には、端末で付けたメモや画像が含まれない。
   if (old?.memo) result.memo = old.memo;
   if (old?.noteLinks) result.noteLinks = old.noteLinks;
+  if (old?.daily) result.daily = old.daily;
   if (old?.attachments) result.attachments = old.attachments;
   if (old?.authorOverride !== undefined) result.authorOverride = old.authorOverride;
   if (old?.avatarOverride) result.avatarOverride = old.avatarOverride;
@@ -616,7 +618,8 @@ export async function saveBookmark(
       page.id = old.id;
       page.url = old.url;
     }
-    if (mode === 'new') throw new SavedLinkError(old);
+    // 「あとで見る」は別表記のURLや投稿の重複と同じく、元のカードの指定だけを変える。
+    if (mode === 'new' || mode === 'later') throw new SavedLinkError(old);
 
     mergeBookmark(page, old, input, mode);
     if (old.noteLinks) page.noteLinks = old.noteLinks;
@@ -647,6 +650,7 @@ export async function saveBookmark(
     });
   }
 
+  if (mode === 'later') page.daily = { later: true };
   if (page.pageImage !== undefined && !canKeepPageImage(page)) delete page.pageImage;
   // 確認が済むまでは記事本文もカードも書き込まない。
   if (preview) return { ...page, review: { base: prior?.updatedAt ?? null, action } };
@@ -871,6 +875,11 @@ export async function commitReview(
   }
   item.updatedAt = nextDate(old?.updatedAt);
   item.savedAt = old && !old.deletedAt ? old.savedAt : item.updatedAt;
+  // サイト上の確認では日付や「あとで見る」の指定は変更できない。
+  if (draft.review.action) {
+    if (old?.daily && !old.deletedAt) item.daily = old.daily;
+    else delete item.daily;
+  }
 
   // サイト上の確認画面には添付画像を渡さないため、ここで保存済みの画像を引き継ぐ。
   if (changes.attachments === undefined && old?.attachments) item.attachments = old.attachments;
@@ -1133,6 +1142,8 @@ export async function resolveMemoConflict(
   };
   const links = readNoteLinks(conflict.remoteNoteLinks, remote.memo);
   if (links) remote.noteLinks = links;
+  const daily = readDaily(conflict.remoteDaily, isNoteUrl(local.url));
+  if (daily) remote.daily = daily;
   if (local.kind === 'bookmark' && conflict.remoteYoutubeChannel !== undefined)
     remote.youtubeChannel = normalizeYoutubeChannel(local.url, conflict.remoteYoutubeChannel);
   if (local.kind === 'bookmark' && conflict.remotePageImage !== undefined)

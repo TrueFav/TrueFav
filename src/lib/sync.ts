@@ -1,6 +1,7 @@
 import { cloudAdapter } from '../integrations/cloud';
 import { deadline } from '../integrations/cloud/adapter';
 import { syncArticles } from './article-sync';
+import { sameDaily } from './daily-fields';
 import {
   assertCloudConfigured,
   CloudUnauthorized,
@@ -424,6 +425,7 @@ class SyncOwner {
       current.remotePageImage !== conflict.remotePageImage ||
       current.localMemo !== conflict.localMemo ||
       JSON.stringify(current.remoteNoteLinks) !== JSON.stringify(conflict.remoteNoteLinks) ||
+      !sameDaily(current.remoteDaily, conflict.remoteDaily) ||
       current.remoteMemo !== conflict.remoteMemo
     ) {
       throw new UserError(

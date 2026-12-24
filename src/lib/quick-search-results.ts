@@ -10,6 +10,7 @@ import { searchFilterKey, type SearchLink } from './quick-search';
 let cached: ReturnType<typeof listLibraryPosts> | undefined;
 let expiry: ReturnType<typeof setTimeout> | undefined;
 subscribe(() => {
+  clearTimeout(expiry);
   cached = undefined;
 });
 
@@ -42,7 +43,18 @@ export async function searchSuggestions(
   return combineSuggestions(tabs, saved);
 }
 
-// 入力ごとに全件を読み直さず、更新時または最後の操作から30秒で破棄する。
+// 検索と新しいタブのホームで同じ一覧を使い、更新時または最後の操作から30秒で破棄する。
+export function quickLibrary() {
+  clearTimeout(expiry);
+  expiry = setTimeout(() => {
+    cached = undefined;
+  }, 30000);
+  return (cached ??= listLibraryPosts().catch((error) => {
+    cached = undefined;
+    throw error;
+  }));
+}
+
 export async function quickLinks(
   api: typeof chrome,
   text: string,
@@ -50,15 +62,8 @@ export async function quickLinks(
   withDetails = false,
 ): Promise<SearchLink[]> {
   if (!text.trim() || text.length > 512) return [];
-  clearTimeout(expiry);
-  expiry = setTimeout(() => {
-    cached = undefined;
-  }, 30000);
   const [posts, local, ranking, links] = await Promise.all([
-    (cached ??= listLibraryPosts().catch((error) => {
-      cached = undefined;
-      throw error;
-    })),
+    quickLibrary(),
     api.storage.local.get(searchFilterKey),
     searchRanking().catch(() => undefined),
     listCardPins().catch(() => []),

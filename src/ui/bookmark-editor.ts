@@ -13,7 +13,7 @@ import { withDomainTag } from '../lib/domain-tags';
 import { socialTextEdited } from './source-fields';
 import { findSavedLink, SavedLinkError } from '../lib/saved-link';
 import { editPostText } from '../lib/text-links';
-import { savedWithUndo } from './save-undo';
+import { savedWithUndo, laterAction } from './save-undo';
 import type { Bookmark, Favorite } from '../lib/types';
 import { normalizeMemo } from '../lib/validation';
 import type { SharedDraft } from '../lib/web-share';
@@ -204,6 +204,8 @@ function showEditor(
             : uiText('ブックマークを保存しました', 'Bookmark saved'),
           created,
           refresh,
+          undefined,
+          laterAction(refresh),
         );
       } catch (error) {
         form.inert = false;

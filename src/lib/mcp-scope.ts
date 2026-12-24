@@ -70,6 +70,8 @@ export function sharedCard(
   }
   // メモを共有してもリンク先まで共有したことにはならない。内部IDや参照の一覧は渡さない。
   delete selected.noteLinks;
+  // あとで読む、リマインダー、続きから、日誌の日付は AI の検索用に書き出さない。
+  delete selected.daily;
 
   // ファイルの共有を許可しても、クラウドへの副リンクと照合用ハッシュは渡さない。
   if (selected.kind === 'bookmark') {

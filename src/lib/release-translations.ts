@@ -1,4 +1,16 @@
 export const releaseTranslations: Readonly<Record<string, readonly [string, string, string]>> = {
+  'Open Today to add to your daily note and check off tasks across notes. In card details, choose For later, Continue or a date for reminders. Update all devices you sync.':
+    [
+      '오늘에서 같은 날의 메모에 내용을 추가하거나 여러 메모의 미완료 항목을 체크하세요. 카드 상세 화면에서 나중에 보기, 이어 보기, 다시 보기 날짜를 설정할 수 있습니다. 동기화하는 기기를 모두 업데이트하세요.',
+      '打开今天，可向今日笔记追加内容，或勾选多篇笔记中的待办事项。在卡片详情中可设置稍后查看、继续查看或提醒日期。请更新所有同步设备。',
+      '開啟今天，可在今日筆記中新增內容，或勾選多篇筆記中的待辦事項。在卡片詳細資料中可設定稍後查看、繼續查看或提醒日期。請更新所有同步裝置。',
+    ],
+  'With TrueFav New Tab 1.2.0, select and arrange home sections in Advanced settings. New sections are off by default.':
+    [
+      'TrueFav New Tab 1.2.0에서는 고급 설정에서 홈에 표시할 항목과 순서를 선택할 수 있습니다. 새 항목은 기본적으로 꺼져 있습니다.',
+      'TrueFav New Tab 1.2.0 支持在高级设置中选择首页版块并排序。新增版块默认关闭。',
+      'TrueFav New Tab 1.2.0 支援在進階設定中選擇首頁區塊並排序。新增區塊預設關閉。',
+    ],
   'Save a note without a title. The library and card details start with the text or checklist. To remove an existing title, clear it in the editor and save.':
     [
       '제목 없이 메모를 저장할 수 있습니다. 목록과 카드 상세 화면에는 본문이나 체크리스트가 먼저 표시됩니다. 기존 제목을 없애려면 편집 화면에서 제목을 지우고 저장하세요.',

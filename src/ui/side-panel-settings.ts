@@ -1,4 +1,6 @@
 import { showNewTabPins } from '../lib/new-tab-pins';
+import { homeKeys, homeOrderKey } from '../lib/new-tab-layout';
+import { newTabSettings } from './new-tab-settings';
 import { uiText } from '../lib/i18n';
 import { normalizePagePanelHide, pagePanelHideKey, pagePanelKey, pageRailOptions } from '../lib/page-panel';
 import { pagePanelAutoEnabled, pagePanelAutoKey, setPagePanelAuto } from '../lib/page-panel-auto';
@@ -255,7 +257,7 @@ export function sidePanelPreferences(container: HTMLElement, posts: Favorite[], 
   function render(settings: SidePanelSettings) {
     controls.update(settings, sidePanelCandidates(posts, settings, { limit: 0 }));
   }
-  const save = async (key: string, value: SidePanelSettings | boolean | number) => {
+  const save = async (key: string, value: unknown) => {
     status.textContent = '';
     try {
       await api.storage.local.set({ [key]: value });
@@ -269,6 +271,7 @@ export function sidePanelPreferences(container: HTMLElement, posts: Favorite[], 
     void save(filterKey, settings);
   });
   const access = createSidebarAccess(api);
+  const home = newTabSettings(showPins, option, (order) => save(homeOrderKey, order));
   async function load() {
     try {
       await refreshAuto();
@@ -276,6 +279,7 @@ export function sidePanelPreferences(container: HTMLElement, posts: Favorite[], 
         filterKey,
         newTabKey,
         newTabUnifiedKey,
+        ...homeKeys,
         showSidebarPinsKey,
         pagePanelKey,
         pagePanelHideKey,
@@ -288,6 +292,7 @@ export function sidePanelPreferences(container: HTMLElement, posts: Favorite[], 
       sidebarPins.input.checked = saved[showSidebarPinsKey] !== false;
       permissions[newTabUnifiedKey] = saved[newTabUnifiedKey];
       updateConsent();
+      home.update(saved);
       render(normalizeSidePanelSettings(saved[filterKey]));
       group.disabled = false;
     } catch {
@@ -309,7 +314,7 @@ export function sidePanelPreferences(container: HTMLElement, posts: Favorite[], 
   );
   group.append(el('span', '', uiText('ツールバーのアイコン', 'Toolbar icon')), choices, pageOptions);
   group.append(
-    el('strong', '', uiText('新しいタブでTrueFavを使う', 'Use TrueFav on new tabs')),
+    home.heading,
     el(
       'small',
       '',
@@ -318,15 +323,7 @@ export function sidePanelPreferences(container: HTMLElement, posts: Favorite[], 
         'Install the separate TrueFav New Tab extension to open or search your library from new tabs. Disable it in Chrome’s extension manager to restore your previous page.',
       ),
     ),
-    showPins.row,
-    el(
-      'small',
-      '',
-      uiText(
-        'メインのピン留めだけが対象です。専用拡張にはタイトルと、リンクのURLまたはメモを開くための識別情報を渡します。メモの本文やファイルは渡しません。メモの表示にはTrueFav New Tab 1.1.3以降が必要です。',
-        'Only pins from Main are shown. The companion receives titles and link URLs or a reference for opening a note. Note contents and files stay private. Notes require TrueFav New Tab 1.1.3 or later.',
-      ),
-    ),
+    ...home.fields,
   );
   box.append(heading, status, group);
   container.append(box);
@@ -338,6 +335,11 @@ export function sidePanelPreferences(container: HTMLElement, posts: Favorite[], 
     if (changes[newTabKey]) permissions[newTabKey] = changes[newTabKey].newValue;
     if (changes[newTabUnifiedKey]) permissions[newTabUnifiedKey] = changes[newTabUnifiedKey].newValue;
     if (changes[newTabKey] || changes[newTabUnifiedKey]) updateConsent();
+    if (homeKeys.some((key) => changes[key]))
+      home.update(
+        Object.fromEntries(homeKeys.filter((key) => changes[key]).map((key) => [key, changes[key].newValue])),
+        true,
+      );
     if (changes[showSidebarPinsKey])
       sidebarPins.input.checked = changes[showSidebarPinsKey].newValue !== false;
     if (changes[filterKey]) render(normalizeSidePanelSettings(changes[filterKey].newValue));

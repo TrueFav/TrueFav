@@ -34,6 +34,15 @@ export function libraryRow(post: Favorite): Favorite {
   return row;
 }
 
+// 詳細画面が表示時点の版を保持するときも、遅延読み込み中の画像の有無を失わないようにする。
+// 添付そのものを複製せず、変更しない概要だけを同じ寿命で参照する。
+export function copyLibraryRow(post: Favorite): Favorite {
+  const copy = { ...post };
+  const summary = summaries.get(post);
+  if (summary) summaries.set(copy, summary);
+  return copy;
+}
+
 export function hasDeferredImages(post: Favorite) {
   return summaries.has(post);
 }

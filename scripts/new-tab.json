@@ -1,11 +1,11 @@
 {
-  "version": "1.1.5",
+  "version": "1.2.0",
   "name": "TrueFav New Tab",
   "descriptions": {
-    "ja": "新しいタブから、保存したリンクとWebを検索できます。よく使うリンクの固定にも対応。TrueFav本体のChrome拡張0.20.0以降が必要です。Web検索は本体0.20.1以降で使えます。",
-    "en": "Search saved links and the web from a new tab. Pin favorite links. Requires TrueFav for Chrome 0.20.0+ (0.20.1+ for web search).",
-    "ko": "새 탭에서 저장한 링크와 웹을 검색하고 즐겨찾는 링크를 고정하세요. Chrome용 TrueFav 0.20.0 이상이 필요합니다. 웹 검색은 0.20.1 이상에서 지원됩니다.",
-    "zh_CN": "从新标签页搜索已保存的链接或网页，还可置顶常用链接。需要 TrueFav Chrome 扩展 0.20.0 或更高版本，网页搜索需要 0.20.1 或更高版本。",
-    "zh_TW": "在新分頁搜尋已儲存的連結或網頁，還可釘選常用連結。需要 TrueFav Chrome 擴充功能 0.20.0 或更新版本，網頁搜尋需要 0.20.1 或更新版本。"
+    "ja": "新しいタブで保存したリンクやWebを検索。今日のメモや未完了のタスクも選んで表示できます。Chrome拡張のTrueFav本体が必要です。ホームの設定は本体0.24.0以降で使えます。",
+    "en": "Search saved links and the web. Add today’s note and tasks to your new tab. Requires TrueFav for Chrome (0.24.0+ for Home).",
+    "ko": "새 탭에서 저장한 링크와 웹을 검색하세요. 오늘의 메모와 미완료 작업도 선택해 표시할 수 있습니다. Chrome용 TrueFav가 필요합니다. 홈 설정은 본체 0.24.0부터 지원합니다.",
+    "zh_CN": "在新标签页搜索已保存的链接和网页，也可选择显示今日笔记和未完成的任务。需要 TrueFav Chrome 扩展。主页设置需要主扩展 0.24.0 或更高版本。",
+    "zh_TW": "在新分頁搜尋已儲存的連結和網頁，也可選擇顯示今日筆記和未完成的工作。需要 TrueFav Chrome 擴充功能。首頁設定需使用主擴充功能 0.24.0 或更新版本。"
   }
 }

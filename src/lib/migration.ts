@@ -12,7 +12,7 @@ import type {
   ChooseColumns,
 } from '../integrations/migrations/source';
 import type { ImportedBookmarks } from './bookmarks-direct';
-import { noteUrl } from './note-url';
+import { stableNoteUrl } from './note';
 import { addMigrationCards, existingMigrationKeys, notifyArticleChanges } from './repository';
 import { savedLinkKey } from './saved-link';
 import { normalizePost } from './validation';
@@ -59,16 +59,7 @@ type Imported = (cards: Bookmark[]) => void;
 
 async function noteCard(entry: ImportedNote, kind: MigrationId): Promise<Bookmark> {
   // ENEX / Markdown の旧版と同じキーを維持し、移行元ごとに名前空間を分ける。
-  const hex = (await bookmarkId('truefav:' + kind + ':1:' + JSON.stringify(entry.identity))).slice(4);
-  const url = noteUrl(
-    [
-      hex.slice(0, 8),
-      hex.slice(8, 12),
-      '4' + hex.slice(13, 16),
-      '8' + hex.slice(17, 20),
-      hex.slice(20, 32),
-    ].join('-'),
-  );
+  const url = await stableNoteUrl('truefav:' + kind + ':1:' + JSON.stringify(entry.identity));
   const savedAt = ('created' in entry && entry.created) || entry.updated || new Date().toISOString();
   const card = normalizePost({
     kind: 'bookmark',

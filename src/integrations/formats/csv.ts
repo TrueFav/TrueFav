@@ -42,6 +42,7 @@ export const csvFormat: TransferFormat = {
 
         memo_json: p.memo ? JSON.stringify(p.memo) : '',
         attachments_json: p.attachments ? JSON.stringify(p.attachments) : '',
+        daily_json: p.daily ? JSON.stringify(p.daily) : '',
         author_override_json: p.authorOverride === undefined ? '' : JSON.stringify(p.authorOverride),
         avatar_override_json: p.avatarOverride ? JSON.stringify(p.avatarOverride) : '',
         text_edited: p.textEdited ? '1' : '',
@@ -97,6 +98,7 @@ export const csvFormat: TransferFormat = {
           avatarOverride: row.avatar_override_json ? JSON.parse(row.avatar_override_json) : undefined,
           textEdited: row.text_edited === '1',
           attachments: row.attachments_json ? JSON.parse(row.attachments_json) : undefined,
+          daily: row.daily_json ? JSON.parse(row.daily_json) : undefined,
         };
 
         if (row.note_key && row.page_url) return;

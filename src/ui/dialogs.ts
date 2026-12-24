@@ -14,7 +14,7 @@ toastNode.setAttribute('role', 'status');
 toastNode.hidden = true;
 
 type ToastAction = { label: string; run: () => Promise<void> };
-export function toast(message: string, error = false, option?: ToastAction, alternate?: ToastAction) {
+export function toast(message: string, error = false, ...options: (ToastAction | undefined)[]) {
   // ダイアログが開いている間は、その内側に通知を置いて背景に隠れないようにする。
   (currentDialog?.open ? currentDialog : document.body).append(toastNode);
   toastNode.classList.toggle('modal-toast', !!currentDialog?.open);
@@ -24,7 +24,7 @@ export function toast(message: string, error = false, option?: ToastAction, alte
   toastNode.classList.toggle('error', error);
   toastNode.hidden = false;
 
-  for (const item of [option, alternate]) {
+  for (const item of options) {
     if (!item) continue;
     const control = el('button', 'toast-action', item.label);
     control.type = 'button';
@@ -42,7 +42,7 @@ export function toast(message: string, error = false, option?: ToastAction, alte
     toastNode.replaceChildren();
     clearTimeout(toastTimer);
   }
-  toastTimer = setTimeout(hide, option ? 12000 : 4200);
+  toastTimer = setTimeout(hide, options.some(Boolean) ? 12000 : 4200);
 }
 
 // ダイアログを先に閉じても、進行中の保存をWeb版の更新で中断しない。
