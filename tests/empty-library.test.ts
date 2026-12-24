@@ -22,6 +22,8 @@ function fixture(t: TestContext) {
     loadFailed: false,
     trashCount: 0,
     addBookmark: t.mock.fn(() => {}),
+    transfer: t.mock.fn(() => {}),
+    addNote: t.mock.fn(() => {}),
     openTrash: t.mock.fn(() => {}),
     openSettings: t.mock.fn((tab: 'social' | 'data' | 'storage' | 'advanced') => {
       if (tab !== 'data') return;
@@ -46,6 +48,10 @@ test('初回はブラウザへの保存とデモの扱いを案内し、Web版�
   const primary = extension.querySelector<HTMLButtonElement>('button.primary')!;
   assert.equal(primary.textContent, 'URLを貼り付ける');
   primary.click();
+  extension.querySelector<HTMLButtonElement>('.first-note')!.click();
+  extension.querySelector<HTMLButtonElement>('.guide-transfer')!.click();
+  assert.equal(options.addNote.mock.callCount(), 1);
+  assert.equal(options.transfer.mock.callCount(), 1);
   assert.equal(options.addBookmark.mock.callCount(), 1);
   const buttons = [...extension.querySelectorAll('button')];
   buttons.find((button) => button.textContent === 'SNS連携を設定')!.click();

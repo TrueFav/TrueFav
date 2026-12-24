@@ -14,9 +14,10 @@ import {
   validatedRecord,
   type PendingMemoConflict,
 } from './repository';
-import { inProfile, libraryDatabase } from './profile-context';
+import { openedProfile, libraryDatabase } from './profile-context';
 import { commitWrites, request } from './indexed-db';
 import { profileSnapshot } from './profile-usage';
+import { mergePins, mergePinState, parsePinState, readPinState, type PinState } from './pins';
 
 type Snapshot = ReturnType<typeof profileSnapshot>;
 
@@ -31,9 +32,10 @@ export async function encodeProfileData(
   key: CryptoKey | undefined,
   posts: Favorite[],
   articles: unknown[],
+  pins?: PinState,
 ) {
   requireValid(!!p.descriptor.lock === !!key);
-  const data = profileSnapshot(p, posts, articles);
+  const data = profileSnapshot(p, posts, articles, pins);
   const text = JSON.stringify(data);
   return key ? sealProfile(key, context(file(p)), text) : text;
 }
@@ -48,6 +50,7 @@ export async function decodeProfileData(p: Profile, key: CryptoKey | undefined, 
       Array.isArray(item.posts) &&
       Array.isArray(item.articles),
   );
+  if (item.pins !== undefined) item.pins = parsePinState(item.pins);
   return item;
 }
 
@@ -71,6 +74,7 @@ export async function profileCopies(
   }
   const remote = new Map<string, Favorite>();
   const articles: unknown[] = [];
+  let pins: PinState = { version: 1, cards: [], tags: [] };
   let own: Snapshot | undefined;
   for (const name of names) {
     check();
@@ -78,13 +82,14 @@ export async function profileCopies(
     requireValid(raw);
     const copy = await decodeProfileData(p, key, name, raw);
     if (name === file(p)) own = copy;
+    if (copy.pins) pins = mergePins(pins, copy.pins);
     for (const input of copy.posts) {
       const post = await validatedRecord(input);
       if (preferRemote(post, remote.get(post.id))) remote.set(post.id, post);
     }
     for (const article of copy.articles) articles.push(article);
   }
-  return { remote, own, articles };
+  return { remote, own, articles, pins };
 }
 
 // 同じ端末の最新の控えだけを置き換える。別の端末が直前に書いたファイルには触らない。
@@ -94,8 +99,9 @@ export async function syncProfile(
   store: ProfileStore,
   check: () => void,
 ) {
-  requireValid(inProfile());
-  const { remote, own, articles } = await profileCopies(p, key, store, check);
+  const selected = openedProfile();
+  requireValid(selected && selected.id === p.descriptor.id && selected.locked === !!p.descriptor.lock);
+  const { remote, own, articles, pins } = await profileCopies(p, key, store, check);
   check();
   const local = new Map((await listRecords()).map((post) => [post.id, post]));
   const conflicts = new Map<string, PendingMemoConflict>();
@@ -114,6 +120,16 @@ export async function syncProfile(
   const articleStamp = await articleChangeStamp();
   const bodies = await profileArticles(posts);
   check();
+  // プロファイルの鍵と同じ範囲で端末ごとのピンを照合。読むだけの端末に
+  // 別の端末のピンが届いたことでは、新たな全件コピーを作らない。
+  let currentPins = await readPinState();
+  if ((pins.cards.length || pins.tags.length) && JSON.stringify(pins) !== JSON.stringify(currentPins)) {
+    check();
+    await mergePinState(pins);
+    currentPins = await readPinState();
+  }
+  const pinsChanged = JSON.stringify(currentPins) !== JSON.stringify(pins);
+  check();
   // 初回の読み取りだけで別端末の全データを複製しない。
   const dirty = (await pendingIds()).size > 0;
   const changed = own
@@ -122,8 +138,8 @@ export async function syncProfile(
     : dirty ||
       posts.some((post) => preferRemote(post, remote.get(post.id))) ||
       hasUnsentArticles(bodies, articles, posts);
-  if (changed) {
-    const encoded = await encodeProfileData(p, key, posts, bodies);
+  if (changed || pinsChanged) {
+    const encoded = await encodeProfileData(p, key, posts, bodies, currentPins);
     check();
     await store.write(file(p), encoded);
     check();

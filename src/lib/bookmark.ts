@@ -505,7 +505,7 @@ function relationKey(value: string): string {
   return url.href;
 }
 
-export function relatedItems(items: Favorite[]): Map<string, Favorite[]> {
+export function relatedItems(items: readonly Favorite[]): Map<string, Favorite[]> {
   const pages = new Map<string, Bookmark[]>();
   const links = new Map<string, Favorite[]>();
 

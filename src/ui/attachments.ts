@@ -177,6 +177,7 @@ export function attachmentEditor(
   host: HTMLElement,
   initial: Attachments | undefined,
   save: HTMLButtonElement,
+  { allowSharing = true, canAdd = () => !save.disabled } = {},
 ) {
   const panel = node('section', 'tf-images');
   const heading = node('div', 'tf-heading', uiText('添付画像', 'Attachments'));
@@ -216,11 +217,12 @@ export function attachmentEditor(
     ),
   );
 
-  panel.append(node('style', '', styles), heading, list, drop, picker, message, note, sharing);
+  panel.append(node('style', '', styles), heading, list, drop, picker, message, note);
+  if (allowSharing) panel.append(sharing);
 
   // キャンセルで元に戻せるよう、共有のチェックも含めて画像ごとにコピーして編集する。
   const images = initial?.images.map((img) => ({ ...img })) ?? [];
-  let onChange: (() => void) | undefined;
+  const listeners = new Set<() => void>();
   let cover = initial?.cover;
   let busy = false,
     changed = false;
@@ -283,27 +285,30 @@ export function attachmentEditor(
         ).focus();
       };
 
-      // カードに表示する画像の指定と、MCPでの共有許可は別々に扱う。
-      const share = node('label', 'tf-share');
-      const consent = node('input', '');
-      consent.type = 'checkbox';
-      consent.checked = !!image.share;
-      consent.onchange = () => {
-        if (consent.checked) image.share = true;
-        else delete image.share;
-        changed = true;
-      };
-      share.append(consent, uiText('この画像をMCPで共有', 'Share this image via MCP'));
-
-      controls.append(choose, remove, share);
+      controls.append(choose, remove);
+      // 共有設定のない画面では既存の許可を維持し、新しい画像には許可を付けない。
+      if (allowSharing) {
+        const share = node('label', 'tf-share');
+        const consent = node('input', '');
+        consent.type = 'checkbox';
+        consent.checked = !!image.share;
+        consent.onchange = () => {
+          if (consent.checked) image.share = true;
+          else delete image.share;
+          changed = true;
+          for (const listener of listeners) listener();
+        };
+        share.append(consent, uiText('この画像をMCPで共有', 'Share this image via MCP'));
+        controls.append(share);
+      }
       row.append(thumb, controls);
       list.append(row);
     }
-    onChange?.();
+    for (const listener of listeners) listener();
   }
 
   async function add(files: File[]) {
-    if (busy || save.disabled || !files.length) return;
+    if (busy || !canAdd() || !files.length) return;
     message.classList.remove('error');
 
     if (images.length + files.length > MAX_IMAGES) {
@@ -370,9 +375,26 @@ export function attachmentEditor(
 
   return {
     panel,
+    get busy() {
+      return busy;
+    },
     hasImages: () => images.length > 0,
     onImagesChange(listener: () => void) {
-      onChange = listener;
+      listeners.add(listener);
+    },
+    // 下書きで付けた共有許可を、復元だけで有効にしない。保存済みで今も許可した画像だけ残す。
+    restoreDraft(draft: Attachments) {
+      if (busy) return false;
+      const restored = draft.images.map(({ share, ...image }) =>
+        share && initial?.images.some((saved) => saved.share && saved.data === image.data)
+          ? { ...image, share }
+          : image,
+      );
+      images.splice(0, images.length, ...restored);
+      cover = draft.cover;
+      changed = true;
+      render();
+      return true;
     },
     add,
     focusCover() {
@@ -380,6 +402,14 @@ export function attachmentEditor(
       panel.scrollIntoView({ block: 'center' });
     },
     // 変更なしなら項目を省き、全画像を削除したときは空の配列を渡す。
-    changes: () => (changed ? { attachments: { images, ...(cover !== undefined && { cover }) } } : {}),
+    changes: () =>
+      changed
+        ? {
+            attachments: {
+              images: images.map((image) => ({ ...image })),
+              ...(cover !== undefined && { cover }),
+            },
+          }
+        : {},
   };
 }

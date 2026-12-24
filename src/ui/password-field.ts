@@ -69,3 +69,13 @@ export function resetPassword(input: HTMLInputElement) {
   input.value = '';
   if (input.type === 'text') reveal(input, input.nextElementSibling as HTMLButtonElement, false);
 }
+
+export function passwordInput(name: string, create = false) {
+  const input = el('input', 'text-input');
+  input.type = 'password';
+  input.autocomplete = create ? 'new-password' : 'current-password';
+  input.maxLength = 1024;
+  input.required = true;
+  input.name = name;
+  return input;
+}

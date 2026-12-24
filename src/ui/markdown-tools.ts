@@ -6,21 +6,21 @@ import {
   type MarkdownFormat,
 } from '../lib/markdown-edit';
 import { button, el, icon } from './elements';
-import { toast } from './dialogs';
-import './styles/markdown-tools.css';
 
 type Tool = MarkdownFormat | 'table';
-const labels: Record<Tool, string> = {
-  heading: uiText('見出し', 'Heading'),
-  bold: uiText('太字', 'Bold'),
-  italic: uiText('斜体', 'Italic'),
-  link: uiText('リンクを挿入', 'Insert link'),
-  bullet: uiText('箇条書き', 'Bulleted list'),
-  number: uiText('番号付きリスト', 'Numbered list'),
-  check: uiText('チェックリスト', 'Checklist'),
-  table: uiText('表を追加', 'Add table'),
-  code: uiText('コード', 'Code formatting'),
-};
+function toolLabels(): Record<Tool, string> {
+  return {
+    heading: uiText('見出し', 'Heading'),
+    bold: uiText('太字', 'Bold'),
+    italic: uiText('斜体', 'Italic'),
+    link: uiText('リンクを挿入', 'Insert link'),
+    bullet: uiText('箇条書き', 'Bulleted list'),
+    number: uiText('番号付きリスト', 'Numbered list'),
+    check: uiText('チェックリスト', 'Checklist'),
+    table: uiText('表を追加', 'Add table'),
+    code: uiText('コード', 'Code formatting'),
+  };
+}
 
 const shortcuts: Partial<Record<Tool, string>> = { bold: 'B', italic: 'I', link: 'K' };
 const paths: Partial<Record<Tool, string>> = {
@@ -44,7 +44,12 @@ function symbol(name: Tool) {
   return svg;
 }
 
-export function markdownTools(input: HTMLTextAreaElement, addTable: () => void): HTMLElement {
+export function markdownTools(
+  input: HTMLTextAreaElement,
+  addTable: () => void,
+  feedback: (message: string) => void,
+): HTMLElement {
+  const labels = toolLabels();
   const tools = el('div', 'markdown-tools');
   tools.setAttribute('role', 'group');
   tools.setAttribute('aria-label', uiText('メモの書式', 'Note formatting'));
@@ -54,7 +59,7 @@ export function markdownTools(input: HTMLTextAreaElement, addTable: () => void):
   function apply(edit: MarkdownEdit) {
     const { start, end, text, from, to } = edit;
     if (input.value.length - (end - start) + text.length > input.maxLength && input.maxLength >= 0) {
-      toast(uiText('メモは10万文字までです。', 'Notes can contain up to 100,000 characters.'), true);
+      feedback(uiText('メモは10万文字までです。', 'Notes can contain up to 100,000 characters.'));
       return;
     }
     const options = { bubbles: true, inputType: 'insertReplacementText' };
@@ -76,12 +81,11 @@ export function markdownTools(input: HTMLTextAreaElement, addTable: () => void):
     );
     if (edit) apply(edit);
     else
-      toast(
+      feedback(
         uiText(
           'リンク名は角括弧を含まない1行を選んでください。',
           'Select one line without square brackets for the link text.',
         ),
-        true,
       );
   }
 

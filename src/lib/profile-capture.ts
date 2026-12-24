@@ -19,7 +19,11 @@ export type CaptureInput =
       channel?: string;
     };
 export type ChooseDestination = { choose: CaptureInput; defaultId: string };
-export type CaptureReceipt = { routed: 'review' | 'saved' };
+export type CaptureReceipt = { routed: 'review' | 'saved'; name?: string };
+export const profileSaved = (name?: string) =>
+  name
+    ? uiText('「{0}」に保存しました。', 'Saved to “{0}”.', name)
+    : uiText('追加プロファイルに保存しました。', 'Saved to an additional profile.');
 export const captureKey = 'truefav:profile:capture-default';
 export const unavailableProfile = () =>
   new UserError(
@@ -51,15 +55,17 @@ interface Answer {
   token: string;
   result: Result;
   session: string;
+  name?: string;
 }
 const channel = (id: string) => new BroadcastChannel('truefav:capture:' + id);
 export function listenForCaptures(
   id: string,
   ready: () => boolean,
   save: (input: CaptureInput, preview: boolean) => Promise<Result>,
+  owner?: { session: string; name: string },
 ) {
   const pipe = channel(id);
-  const session = crypto.randomUUID();
+  const session = owner?.session ?? crypto.randomUUID();
   pipe.onmessage = async ({ data }: MessageEvent<Request>) => {
     if (!data?.token || (data.input && data.session !== session) || 'result' in data) return;
     let result: Result = 'unavailable';
@@ -68,7 +74,13 @@ export function listenForCaptures(
     } catch {
       result = 'failed';
     }
-    if (pipe.onmessage) pipe.postMessage({ token: data.token, session, result });
+    if (pipe.onmessage)
+      pipe.postMessage({
+        token: data.token,
+        session,
+        result,
+        ...(result === 'saved' && owner && ready() && { name: owner.name }),
+      });
   };
   return () => {
     pipe.onmessage = null;
@@ -110,11 +122,13 @@ export async function deliverCapture(
   id: string,
   input: CaptureInput,
   preview: boolean,
+  expectedSession?: string,
 ): Promise<CaptureReceipt> {
   const ready = await ask(id, {});
-  if (ready.result !== 'ready') throw unavailableProfile();
-  const { result } = await ask(id, { input, preview, session: ready.session });
-  if (result === 'review' || result === 'saved') return { routed: result };
+  if (ready.result !== 'ready' || (expectedSession && ready.session !== expectedSession))
+    throw unavailableProfile();
+  const { result, name } = await ask(id, { input, preview, session: ready.session });
+  if (result === 'review' || result === 'saved') return { routed: result, ...(name && { name }) };
   if (result === 'duplicate' || result === 'trash')
     throw new UserError(
       uiText('保存先の一覧またはゴミ箱にあります。', 'Already in the destination library or its trash.'),

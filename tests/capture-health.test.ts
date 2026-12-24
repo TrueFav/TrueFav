@@ -56,6 +56,28 @@ function fixture(t: TestContext, site: CaptureService = 'x', path = '/') {
   return { win, doc, health, enabled, notices, recoveries, tick, add, select };
 }
 
+test('SNSの再描画は同じ投稿の同じ位置にある1ボタンだけを追い、通常保存後の警告は出さない', async (t) => {
+  for (const action of ['known', 'handled', 'other', 'ambiguous', 'off', 'cancelled']) {
+    const { add, health, tick, recoveries } = fixture(t);
+    const button = add();
+    button.insertAdjacentHTML('beforebegin', '<header><a href="/sample/status/123">投稿</a></header>');
+    const parent = button.parentElement!;
+    health.watch(button);
+    const live = button.cloneNode(true) as HTMLButtonElement;
+    button.replaceWith(live);
+    if (action === 'other') parent.querySelector('a')!.href = '/sample/status/124';
+    if (action === 'ambiguous') parent.append(live.cloneNode(true));
+    await tick(1);
+    if (action !== 'off') live.setAttribute('aria-pressed', 'true');
+    await tick(1);
+    if (action === 'handled') health.handled(live, 'like');
+    if (action === 'cancelled') live.setAttribute('aria-pressed', 'false');
+    await tick();
+    assert.equal(recoveries.length, action === 'known' ? 1 : 0, action);
+    if (action === 'known') assert.equal(recoveries[0].candidate(), 'https://x.com/sample/status/123');
+  }
+});
+
 test('通知からの復旧は選択時と確認時のリンクが一致し、有効な操作が継続している場合だけ候補を返す', async (t) => {
   const { add, select, tick, recoveries, enabled } = fixture(t);
   const button = add();

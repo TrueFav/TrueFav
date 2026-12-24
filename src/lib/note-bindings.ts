@@ -5,11 +5,13 @@ type Reference = Pick<NoteLink, 'kind' | 'target'>;
 const key = ({ kind, target }: Reference) => kind + ':' + target;
 
 // 同じ参照先にいくつの表示名を付けても記録は一つ。コード、外部URL、画像は扱わない。
-export function noteReferences(memo?: string) {
+export function noteReferences(memo?: string, options: { includeCards?: boolean } = {}) {
   const refs = new Map<string, Reference>();
   if (!memo?.includes('[')) return refs;
   for (const { kind, target, image } of markdownReferences(memo)) {
     if (image) continue;
+    // 明示したカード参照は本文だけで解決できる。保存時の全件走査や別のIDへの再束縛を避ける。
+    if (!options.includeCards && target.startsWith('truefav-card:')) continue;
     const ref = { kind, target };
     refs.set(key(ref), ref);
   }

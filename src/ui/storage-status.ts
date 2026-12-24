@@ -12,6 +12,7 @@ import {
   syncCompletion,
   syncingLabel,
   syncProgressText,
+  syncSummary,
   tabGuidance,
 } from './sync-status';
 
@@ -59,6 +60,7 @@ export function storageStatus() {
 
   function update(current?: CloudProvider) {
     const other = otherTabInfo(library.sync);
+    const wasOpen = status.querySelector<HTMLDetailsElement>('.sync-summary')?.open;
     status.classList.toggle('has-error', library.sync.status === 'error' || !!other?.attention);
     const label =
       library.sync.status === 'syncing'
@@ -99,6 +101,11 @@ export function storageStatus() {
 
     const completed = syncCompletion(library.sync);
     if (completed) status.append(el('small', '', completed));
+    const details = syncSummary(library.sync);
+    if (details) {
+      details.open = !!wasOpen;
+      status.append(details);
+    }
 
     // Web版の同期担当だけがGoogleから通知された期限を持つ。期限前に失効することもある。
     const { driveExpiresAt } = library.sync;

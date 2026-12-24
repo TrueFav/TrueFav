@@ -10,11 +10,12 @@ import { createBookmark } from '../lib/bookmark';
 import { hasDeferredImages } from '../lib/attachment-summary';
 import { loadAttachments, saveBookmarkForm, updateAnnotations } from '../lib/client';
 import { withDomainTag } from '../lib/domain-tags';
-import { isSocialBookmark, postAuthor, postText } from '../lib/post-details';
+import { socialTextEdited } from './source-fields';
 import { findSavedLink, SavedLinkError } from '../lib/saved-link';
 import { editPostText } from '../lib/text-links';
-import type { Favorite } from '../lib/types';
-import { normalizeMemo, safeUrl } from '../lib/validation';
+import { savedWithUndo } from './save-undo';
+import type { Bookmark, Favorite } from '../lib/types';
+import { normalizeMemo } from '../lib/validation';
 import type { SharedDraft } from '../lib/web-share';
 import { attachmentEditor } from './attachments';
 import { action, currentDialog, dialog, toast } from './dialogs';
@@ -57,7 +58,7 @@ function showEditor(
   if (item && !isDemo) form.append(sharingPanel(item));
   if (!item && web) modal.box.classList.add('web-add-link');
 
-  const { url, title, desc, memo, creator, profile, myTags, cloud, postedAt, placeImages } =
+  const { url, title, sourceChanges, memo, creator, profile, myTags, cloud, postedAt, placeImages } =
     appendBookmarkFields(form, modal.box, options, shared);
   const existing = !item ? savedLinkHint(view, url, modal.box) : undefined;
 
@@ -68,11 +69,11 @@ function showEditor(
   const memoDraft = trackMemo(memo, save, item?.memo);
   const attachments = attachmentEditor(modal.box, item?.attachments, save);
   const format = markdownEditor(memo, save, item);
-  const clearDraft = memoRecovery(memo, format.root, { id: item?.id, url });
+  const clearDraft = memoRecovery(memo, format, { post: item, url, images: attachments });
   memo.parentElement!.after(format.root, attachments.panel);
 
   const image = options.allowPageImage
-    ? pageImageEditor(url, current, modal.box, attachments, web, !!shared)
+    ? pageImageEditor(url, current, modal.box, attachments, { allowLookup: web, shared: !!shared })
     : undefined;
   placeImages(attachments.panel, image?.element);
 
@@ -88,16 +89,12 @@ function showEditor(
     void action(async () => {
       try {
         // 手を加えた項目だけを渡し、元の投稿者名や本文を意図せず上書きしない。
-        const author = creator.value.trim();
         const changes = {
           ...attachments.changes(),
           ...(!creator.disabled && profile.change() !== undefined
             ? { avatarOverride: profile.change() }
             : {}),
-          ...(!creator.disabled && author !== (item ? postAuthor(item) : '')
-            ? { authorOverride: author }
-            : {}),
-          ...(desc.value !== (item ? postText(item) : '') ? { text: desc.value } : {}),
+          ...sourceChanges(),
           ...(memoDraft.value !== memoDraft.base ? { memo: memoDraft.value } : {}),
         };
 
@@ -121,7 +118,7 @@ function showEditor(
             library.posts = library.posts.map((p) => (p.id === tweet.id ? edited : p));
             library.searched = '';
           } else {
-            await updateAnnotations(tweet.id, changes, undefined, memoDraft.base);
+            await updateAnnotations(tweet.id, changes, undefined, memoDraft.base, format.revision());
             await clearDraft?.();
             await refresh();
           }
@@ -148,13 +145,10 @@ function showEditor(
           postedAt: postedAt(),
           authorOverride: changes.authorOverride ?? current?.authorOverride,
           youtubeChannel: profile.channel?.change(),
-          textEdited:
-            current?.textEdited ||
-            (isSocialBookmark(current ?? { url: safeUrl(url.value.trim()) }) && changes.text !== undefined
-              ? (true as const)
-              : undefined),
+          textEdited: socialTextEdited(current, url.value.trim(), changes.text),
         };
 
+        let created: Bookmark | undefined;
         // デモはデータベースを使わないため、重複やゴミ箱の確認もここで行う。
         if (isDemo) {
           const page = await createBookmark(draft, !!current);
@@ -190,7 +184,13 @@ function showEditor(
           }
           library.searched = '';
         } else {
-          await saveBookmarkForm(draft, article.removeBody.checked, current ? memoDraft.base : undefined);
+          const saved = await saveBookmarkForm(
+            draft,
+            article.removeBody.checked,
+            current ? memoDraft.base : undefined,
+            format.revision(),
+          );
+          if (!current) created = saved;
           await clearDraft?.();
           await article.savePreference();
           await refresh();
@@ -198,10 +198,12 @@ function showEditor(
 
         modal.close();
         render();
-        toast(
+        savedWithUndo(
           current
             ? uiText('ブックマークを更新しました', 'Bookmark updated')
             : uiText('ブックマークを保存しました', 'Bookmark saved'),
+          created,
+          refresh,
         );
       } catch (error) {
         form.inert = false;

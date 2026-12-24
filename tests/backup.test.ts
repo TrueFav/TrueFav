@@ -7,6 +7,7 @@ import { writeOfflineHtml } from '../src/lib/offline-viewer';
 import { backupBlob } from '../src/lib/backup';
 import { countUnconfirmed, fileRecords, trackFile, noteDownload } from '../src/lib/backup-record';
 import { createShortcutStore, portableShortcuts } from '../src/lib/library-shortcuts';
+import { listCardPins, listTagPins, reorderPins, setCardPin } from '../src/lib/pins';
 import { createHash } from 'node:crypto';
 import { currentLanguage, languages, setLanguage } from '../src/lib/i18n';
 import { syncArticles } from '../src/lib/article-sync';
@@ -21,6 +22,7 @@ import {
   removePosts,
   mergeRemote,
   saveBookmark,
+  saveNote,
   savePost,
   setMeta,
   subscribe,
@@ -62,13 +64,18 @@ const draft = {
 };
 const article = { text: '検索の手がかりは珈琲豆\n' + 'あ'.repeat(4000), truncated: true };
 
-test('検索条件とピンは任意でコピーし、取消や破損では反映せず、既存の条件を残す', async () => {
+test('保存した検索は選択時だけコピーし、取消や破損では反映せず、既存の条件を残す', async () => {
   await fresh();
   const store = createShortcutStore(false);
   await saveBookmark(draft);
   await store.change({ type: 'save', name: '散歩', query: { text: 'private search', tags: ['散歩'] } });
   await store.change({ type: 'pin', tag: '散歩', pinned: true });
-  assert.doesNotMatch(await (await backupBlob()).file.text(), /private search|shortcuts/);
+  const ordinary = await (await backupBlob()).file.text();
+  assert.doesNotMatch(ordinary, /private search/);
+  assert.deepEqual(JSON.parse(ordinary.split('\n')[0]).shortcuts, {
+    pinned: ['散歩'],
+    searches: [],
+  });
   const options = { includeShortcuts: true };
   const { file } = await backupBlob(undefined, undefined, options);
   const content = await file.text();
@@ -113,6 +120,83 @@ test('検索条件とピンは任意でコピーし、取消や破損では反�
       ['散歩 (2)', 'private search'],
     ],
   );
+});
+
+test('メモと記事のピンを指定順で追加し、既存のピンやゴミ箱を変更しない', async () => {
+  await fresh();
+  const a = await saveNote({ memo: '旅程' });
+  const b = await saveBookmark(draft);
+  const c = await saveBookmark({
+    ...draft,
+    url: 'https://backup.example/not-on-target',
+  });
+  const d = await saveNote({ memo: 'ゴミ箱' });
+  for (const post of [a, b, c, d]) await setCardPin(post.id, true);
+  await reorderPins('card', [d.id, c.id, a.id, b.id]);
+  await updateTrash([d], 'move');
+  const { file } = await backupBlob();
+  const content = await file.text();
+  assert(!content.includes(d.id));
+  const legacy = await backupBlob(undefined, undefined, {
+    legacyHandoff: true,
+  });
+  assert.doesNotMatch(await legacy.file.text(), /"pin":/);
+  const parts: Blob[] = [];
+  await writeBackup(
+    async (block) => {
+      parts.push(block);
+    },
+    undefined,
+    undefined,
+    {
+      project: (post) => post,
+      articles: false,
+    },
+  );
+  assert.doesNotMatch(await new Blob(parts).text(), /"pin":|shortcuts/);
+  await fresh();
+  const local = await saveNote({ memo: '元からあるピン' });
+  await setCardPin(local.id, true);
+  const trashed = await saveBookmark({ ...draft, url: c.url });
+  await updateTrash([trashed], 'move');
+  await restoreBackup(file, (stats) => {
+    assert.equal(stats.shortcuts?.cards, 3);
+    return false;
+  });
+  assert.deepEqual(await listCardPins(), [local.id]);
+  assert.equal((await restoreBackup(file))?.shortcuts?.cards, 2);
+  assert.deepEqual(await listCardPins(), [local.id, a.id, b.id]);
+  assert.equal((await restoreBackup(file))?.shortcuts?.cards, 0);
+  assert.deepEqual(await listCardPins(), [local.id, a.id, b.id]);
+  assert.deepEqual(await listTagPins(), []);
+  assert.equal((await listPosts()).find((r) => r.id === a.id)?.updatedAt, a.updatedAt);
+  await fresh();
+});
+
+test('検査値が正しくても、不正なピン順位や重複順位なら1件も取り込まない', async () => {
+  await fresh();
+  await saveNote({ memo: '一つ目' });
+  await saveNote({ memo: '二つ目' });
+  const [header, a, b, footer] = (await (await backupBlob()).file.text()).trimEnd().split('\n');
+  await fresh();
+  for (const pin of [0, -1, 1.5, '1', 1, Number.MAX_SAFE_INTEGER + 1]) {
+    const rows = [
+      header,
+      JSON.stringify({ ...JSON.parse(a), pin }),
+      JSON.stringify({ ...JSON.parse(b), pin: 1 }),
+    ];
+    const hash = rows.reduce(
+      (previous, row) =>
+        createHash('sha256')
+          .update(previous + row + '\n')
+          .digest('hex'),
+      '',
+    );
+    const file = new Blob([[...rows, JSON.stringify({ ...JSON.parse(footer), hash })].join('\n') + '\n']);
+    await assert.rejects(verifyBackup(file));
+    await assert.rejects(restoreBackup(file));
+    assert.deepEqual(await listPosts(), []);
+  }
 });
 
 test('ファイルを閉じた時点のカードと記事だけを数え、ダウンロード開始と未送信の本文は区別する', async () => {

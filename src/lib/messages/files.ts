@@ -94,10 +94,10 @@ export const filesMessages: TranslationTable = {
     '私密保存位置 · {0} / TrueFav Originals',
     '私人儲存位置 · {0} / TrueFav Originals',
   ],
-  'For files on your computer, put them in cloud storage first. Connect Google Drive to upload here.': [
-    '컴퓨터에만 있는 파일은 먼저 클라우드에 저장하세요. Google Drive를 연결하면 여기서 바로 업로드할 수 있습니다.',
-    '如果文件只在电脑上，请先将其存到云端。连接 Google 云端硬盘后，也可以在这里直接上传。',
-    '如果檔案只在電腦上，請先將檔案存到雲端。連接 Google 雲端硬碟後，也可以在這裡直接上傳。',
+  'For files on your device, put them in cloud storage first. Connect Google Drive to upload here.': [
+    '기기에만 있는 파일은 먼저 클라우드에 저장하세요. Google Drive를 연결하면 여기서 바로 업로드할 수 있습니다.',
+    '如果文件只在设备上，请先将其存到云端。连接 Google 云端硬盘后，也可以在这里直接上传。',
+    '如果檔案只在裝置上，請先將檔案存到雲端。連接 Google 雲端硬碟後，也可以在這裡直接上傳。',
   ],
   'Saving to Drive…': ['Drive에 저장 중…', '正在保存到云端硬盘…', '正在儲存至雲端硬碟…'],
   'Link saved. Rebuild the cover and search data from the card.': [

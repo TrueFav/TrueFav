@@ -1,3 +1,7 @@
+import { connectionsTitle, connectionsGuide, transferTitle, transferGuide } from './library-guides';
+import { webCare, webCareButtons } from './local-care-web';
+import { browserPlatform } from './app-platform';
+import { settingsSections, type SettingsTab } from './settings-sections';
 import { settingsSearch } from './settings-search';
 import { version } from '../../package.json';
 import { editionLabel } from './edition';
@@ -6,6 +10,7 @@ import { automations } from '../integrations/automation';
 import { uiText } from '../lib/i18n';
 import { clearArticleIndex } from '../lib/client';
 import { recoveryControls } from './backup-panel';
+import { pinDisplaySetting } from './card-pins';
 import { issuePreview } from './diagnostics';
 import { storageHealth } from './storage-health';
 import { storageSizePanel } from './storage-size';
@@ -29,7 +34,7 @@ import { inProfile } from '../lib/profile-context';
 import { profileButton } from './profile-panel';
 import { profileStatusPanel } from './profile-session';
 
-export type SettingsTab = 'general' | 'advanced' | 'social' | 'storage' | 'ai' | 'data';
+export type { SettingsTab } from './settings-sections';
 
 function guides() {
   const links = el('div', 'settings-guides');
@@ -45,10 +50,42 @@ function guides() {
   return links;
 }
 
+export function showLibraryGuide(view: LibraryView, kind: 'transfer' | 'connections') {
+  if (isDemo || (inProfile() && kind !== 'transfer')) return;
+  const modal = dialog(kind === 'transfer' ? transferTitle() : connectionsTitle());
+  const sync = () => showSettings(view, 'storage');
+  const advanced = () => showSettings(view, 'advanced');
+  const backup = () => {
+    showSettings(view, 'data');
+    const target = document.querySelector<HTMLElement>('#settings-panel .backup-heading');
+    if (target) {
+      target.tabIndex = -1;
+      target.focus({ preventScroll: true });
+      target.scrollIntoView({ block: 'start' });
+    }
+  };
+  const content =
+    kind === 'transfer'
+      ? transferGuide(library.posts.length, { sync: inProfile() ? undefined : sync, backup }, webCare(view))
+      : connectionsGuide({
+          sync,
+          images: advanced,
+          search: web ? undefined : advanced,
+          ai: () => showSettings(view, 'ai'),
+        });
+  modal.body.append(content);
+}
+
 export function showSettings(view: LibraryView, tab: SettingsTab, suggested?: CloudProvider) {
   if (inProfile()) {
     if (tab !== 'data') return profileStatusPanel();
     const transfer = dialog(uiText('バックアップとデータ管理', 'Backups & data'));
+    const jumps = el('nav', 'settings-jumps');
+    jumps.append(
+      button(transferTitle(), 'guide-transfer', () => showLibraryGuide(view, 'transfer'), 'arrow'),
+      ...webCareButtons(view),
+    );
+    transfer.body.append(jumps);
     backupControls(transfer.body, view);
     recoveryControls(transfer.body, view, automations.backups);
     return;
@@ -68,14 +105,8 @@ export function showSettings(view: LibraryView, tab: SettingsTab, suggested?: Cl
   panel.setAttribute('role', 'tabpanel');
   panel.tabIndex = 0;
 
-  const options = [
-    ['general', uiText('基本設定', 'General'), 'heart'],
-    ['advanced', uiText('詳細設定', 'Advanced'), 'settings'],
-    ['social', web ? uiText('スマホから保存', 'Save from phone') : uiText('SNS連携', 'Social sites'), 'link'],
-    ['storage', uiText('保存先と同期', 'Storage & sync'), 'cloud'],
-    ['ai', uiText('AI連携', 'AI integration'), 'sparkle'],
-    ['data', uiText('バックアップとデータ管理', 'Backups & data'), 'download'],
-  ] as const;
+  const platform = browserPlatform();
+  const options = settingsSections(platform);
 
   // 選択中のタブを押し直しても、入力や確認中の内容を消さない。
   function select(index: number) {
@@ -153,7 +184,7 @@ export function showSettings(view: LibraryView, tab: SettingsTab, suggested?: Cl
         showAdvancedSettings(panel, view);
         break;
       case 'social':
-        web ? webSharing(panel) : socialSettings(panel);
+        platform.supports('browserSharing') ? webSharing(panel) : socialSettings(panel);
         break;
       case 'storage': {
         const transfer = handoffButton(view, (provider) => showSettings(view, 'storage', provider));
@@ -179,6 +210,7 @@ export function showSettings(view: LibraryView, tab: SettingsTab, suggested?: Cl
     panel.append(languageSelector());
     if (!isDemo) panel.append(profileButton());
     launcherSettings(panel);
+    if (!isDemo) panel.append(pinDisplaySetting(renderGrid));
     if (!isDemo)
       panel.append(
         storageHealth(
@@ -212,6 +244,15 @@ export function showSettings(view: LibraryView, tab: SettingsTab, suggested?: Cl
       ),
       policyLinks(),
     );
+    if (!isDemo)
+      panel.append(
+        button(
+          connectionsTitle(),
+          'button secondary small guide-connections',
+          () => showLibraryGuide(view, 'connections'),
+          'lock',
+        ),
+      );
   }
 
   function showSavedArticles() {
@@ -303,10 +344,33 @@ export function showSettings(view: LibraryView, tab: SettingsTab, suggested?: Cl
         protectionPanel(() => select(options.findIndex(([id]) => id === 'storage'))),
         storageSizePanel(),
       );
+    // 項目の多いデータ管理では、迷いやすい操作に直接移動できるようにする。
+    const jumps = el('nav', 'settings-jumps');
+    jumps.setAttribute('aria-label', uiText('バックアップとデータ管理', 'Backups & data'));
+    function jump(label: string, selector: string) {
+      const target = panel.querySelector<HTMLElement>(selector);
+      if (!target) return;
+      jumps.append(
+        button(label, 'text-button', () => {
+          if (target.tabIndex < 0 && !target.hasAttribute('tabindex')) target.tabIndex = -1;
+          target.focus({ preventScroll: true });
+          target.scrollIntoView({ block: 'start' });
+        }),
+      );
+    }
     // 取得や検索を外しても、保存済みの本文は確認・削除できる。
     if (articles.search || articles.capture || library.indexes.size) showSavedArticles();
     if (!isDemo) recoveryControls(panel, view, automations.backups);
     backupControls(panel, view);
+    jump(uiText('自動バックアップ', 'Automatic backups'), '.recovery-panel');
+    jump(uiText('コレクションのバックアップ', 'Library backup'), '.backup-heading');
+    jump(uiText('データを取り込む', 'Import data'), '.import-heading');
+    if (!isDemo)
+      jumps.prepend(
+        button(transferTitle(), 'guide-transfer', () => showLibraryGuide(view, 'transfer'), 'arrow'),
+        ...webCareButtons(view),
+      );
+    if (jumps.childElementCount) panel.prepend(jumps);
   }
 
   renderTab(tab);

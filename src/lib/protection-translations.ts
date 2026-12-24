@@ -44,15 +44,35 @@ export const protectionTranslations = {
     '同时包含已保存的搜索条件（含搜索词）和置顶标签',
     '也包含已儲存的搜尋條件（含搜尋字詞）和置頂標籤',
   ],
-  'Also import saved searches ({0}) and pinned tags ({1}). Existing searches are kept and duplicates skipped.':
+  'Includes pinned cards and tags in order, even the names of pinned tags with no cards.': [
+    '고정한 카드와 태그 순서를 포함합니다. 카드가 없는 고정 태그의 이름도 저장됩니다.',
+    '包括置顶卡片和标签的顺序。即使置顶标签没有关联卡片，也会保留标签名称。',
+    '包含釘選卡片和標籤的順序。即使釘選標籤沒有關聯卡片，也會保留標籤名稱。',
+  ],
+  'Include saved searches (including search terms)': [
+    '저장한 검색 조건(검색어 포함)도 포함',
+    '同时包含已保存的搜索条件（含搜索词）',
+    '也包含已儲存的搜尋條件（含搜尋字詞）',
+  ],
+  'To keep images attached to standalone notes, import them into TrueFav 0.20.6 or later.': [
+    '독립 메모의 첨부 이미지를 유지하려면 받는 쪽의 TrueFav를 0.20.6 이상으로 업데이트한 후 가져오세요.',
+    '要保留独立笔记中的附图，请先将接收端的 TrueFav 更新至 0.20.6 或更高版本，再导入。',
+    '如要保留獨立筆記中的附圖，請先將接收端的 TrueFav 更新至 0.20.6 或以上版本，再匯入。',
+  ],
+  'This extension cannot copy card pins. Update it to 0.21.5 or later to transfer them.': [
+    '현재 확장 프로그램에서는 카드 고정을 복사할 수 없습니다. 고정 정보도 옮기려면 0.21.5 이상으로 업데이트하세요.',
+    '当前扩展程序无法复制卡片的置顶状态。请更新至 0.21.5 或更高版本后再迁移。',
+    '目前的擴充功能無法複製卡片的釘選狀態。請更新至 0.21.5 以上版本再移轉。',
+  ],
+  'Includes saved searches ({0}), pinned cards ({1}) and pinned tags ({2}). New items are appended in order, skipping duplicates.':
     [
-      '저장한 검색 조건 {0}개와 고정 태그 {1}개도 가져옵니다. 기존 조건을 유지하고 중복은 건너뜁니다.',
-      '同时导入 {0} 个搜索条件和 {1} 个置顶标签。保留已有条件并跳过重复项。',
-      '一併匯入 {0} 個搜尋條件和 {1} 個置頂標籤。保留原有條件並略過重複項目。',
+      '저장한 검색 조건 {0}개, 고정 카드 {1}개, 고정 태그 {2}개를 포함합니다. 중복을 제외하고 기존 항목 뒤에 순서대로 추가합니다.',
+      '包括 {0} 个已保存的搜索条件、{1} 张置顶卡片和 {2} 个置顶标签。跳过重复项，按顺序追加到末尾。',
+      '包含 {0} 個已儲存的搜尋條件、{1} 張釘選卡片和 {2} 個釘選標籤。略過重複項目，依序加到最後面。',
     ],
-  'Added saved searches ({0}) and pins ({1}).': [
-    '검색 조건 {0}개와 고정 태그 {1}개를 추가했습니다.',
-    '已添加 {0} 个搜索条件和 {1} 个置顶标签。',
-    '已新增 {0} 個搜尋條件和 {1} 個置頂標籤。',
+  'Added saved searches ({0}), pinned cards ({1}) and pinned tags ({2}).': [
+    '저장한 검색 조건 {0}개, 고정 카드 {1}개, 고정 태그 {2}개를 추가했습니다.',
+    '已添加 {0} 个搜索条件、{1} 张置顶卡片和 {2} 个置顶标签。',
+    '已新增 {0} 個搜尋條件、{1} 張釘選卡片和 {2} 個釘選標籤。',
   ],
 } as const;

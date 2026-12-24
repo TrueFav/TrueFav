@@ -3,15 +3,19 @@ import { isRegisteredProvider } from '../integrations/cloud';
 import { checkHandoffCache, clearHandoffCache } from './handoff-cache';
 import { commitWrites, request } from './indexed-db';
 import { savedLinkPrefix } from './saved-link-index';
+import { memoRevisionPrefix } from './memo-revisions';
+import { readingCopyPrefix } from './reading-copy';
+import { draftSummaries } from './memo-drafts';
+import { recentCardsKey } from './recent-cards';
 import {
   CARD_VERSIONS_KEY,
-  cardPinPrefix,
   handoffTransaction,
   LAST_SYNC_KEY,
   supportsArticle,
   type ArticleVersion,
 } from './repository';
 import { CREDENTIALS_KEY, LOCK_NAME, articleAccount } from './sync';
+import { SYNC_SUMMARY_KEY } from './sync-changes';
 import { fileReceiptKey, downloadAttemptKey } from './backup-record';
 import { LAST_HANDOFF_CLEANUP_KEY, type Credentials } from './web-auth';
 import { preferredLibraryKey } from './launcher-protocol';
@@ -59,6 +63,7 @@ type Issue =
   | 'original'
   | 'pending'
   | 'draft'
+  | 'offline'
   | 'sharing'
   | 'empty'
   | 'changed'
@@ -132,7 +137,10 @@ async function inspect(tx: IDBTransaction, source: boolean, salt: string, signal
   const connected = credentials != null;
   if (source) {
     if (await request(meta.count(range('local-file:')))) throw new CleanupBlocked('original');
-    if (await request(meta.count(range('memo-draft:')))) throw new CleanupBlocked('draft');
+    // この照合では書き込まず、有効な下書きがあるときだけ引き継ぎ後の削除を止める。
+    if ((await draftSummaries(meta)).length) throw new CleanupBlocked('draft');
+    // 控えは転送やバックアップの対象外。引き継ぎ後の削除に巻き込まない。
+    if (await request(meta.count(range(readingCopyPrefix)))) throw new CleanupBlocked('offline');
     for (const key of ['truefav-mcp-remote', 'truefav-mcp-export']) {
       if ((await request(meta.get(key))) != null) throw new CleanupBlocked('sharing');
     }
@@ -397,14 +405,20 @@ export async function reviewWebCopy(
         // 接続情報とカードを同じトランザクションで取り除く。通常の削除・同期通知は発行しない。
         meta.delete(CREDENTIALS_KEY);
         meta.delete(LAST_SYNC_KEY);
+        meta.delete(SYNC_SUMMARY_KEY);
         meta.delete(CARD_VERSIONS_KEY);
         meta.delete(fileReceiptKey);
         meta.delete(downloadAttemptKey);
         meta.put(Date.now(), LAST_HANDOFF_CLEANUP_KEY);
         meta.delete('truefav-mcp-history');
+        meta.delete(recentCardsKey);
+        // ピンは照合対象外。コピー後の並べ替えや未転送の解除を失わないよう、
+        // カードID・順序などの記録はタグのピンと同じく残す。本文は残さない。
         for (const prefix of [
           savedLinkPrefix,
-          cardPinPrefix,
+          memoRevisionPrefix,
+          'memo-draft:',
+          'memo-draft-images:',
           'article-body:',
           'article-index:',
           'file-cache:',

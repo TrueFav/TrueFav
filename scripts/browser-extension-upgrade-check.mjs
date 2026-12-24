@@ -36,6 +36,16 @@ const versions = [
   '0.21.1',
   '0.21.2',
   '0.21.3',
+  '0.21.4',
+  '0.21.5',
+  '0.22.0',
+  '0.22.1',
+  '0.22.2',
+  '0.22.3',
+  '0.22.4',
+  '0.23.0',
+  '0.23.1',
+  '0.23.2',
 ];
 const atLeast = (manifest, version) => versions.indexOf(manifest.version) >= versions.indexOf(version);
 const hasPanel = atLeast(after, '0.19.9');

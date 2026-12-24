@@ -14,6 +14,7 @@ import { backupState } from '../lib/recovery-store';
 import { toast } from './dialogs';
 import { el } from './elements';
 
+import { backupStamp } from './backup-age';
 const stamp = (time: number) =>
   new Date(time).toLocaleString(currentLanguage(), { dateStyle: 'medium', timeStyle: 'short' });
 
@@ -33,7 +34,7 @@ function lines(summary: ProfileBackup) {
         uiText(
           '最終バックアップ（ファイル） {0} · {1}',
           'Last backup file · {0} · {1}',
-          stamp(file.at),
+          backupStamp(file.at),
           encryption(file.encrypted),
         ),
       ),
@@ -79,9 +80,27 @@ export function profileBackups(profile?: Profile) {
         el(
           'small',
           'profile-backup-warning',
-          uiText('この端末でバックアップの記録がありません', 'No backup recorded on this device'),
+          uiText(
+            'バックアップ（同期とは別）　この端末には記録がありません',
+            'Backup (separate from sync) · No record on this device',
+          ),
         ),
       );
+    // ダウンロード開始には完了記録がない。ブラウザ内の自動保存だけなら消去時の注意を添える。
+    if (!files.file) {
+      box.classList.add('profile-needs-copy');
+      if (latest)
+        box.append(
+          el(
+            'small',
+            'profile-backup-warning',
+            uiText(
+              '確認できたのはブラウザ内の控えだけです。別の場所にも書き出してください。',
+              'Only a browser backup is confirmed. Export a copy elsewhere.',
+            ),
+          ),
+        );
+    }
     box.append(...lines(files));
     if (latest)
       box.append(
@@ -91,7 +110,7 @@ export function profileBackups(profile?: Profile) {
           uiText(
             '最終自動バックアップ（ブラウザ内） {0} · {1}',
             'Last automatic backup in this browser · {0} · {1}',
-            stamp(latest.at),
+            backupStamp(latest.at),
             encryption(!!latest.encrypted),
           ),
         ),

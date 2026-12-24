@@ -1,13 +1,15 @@
 import { newTabSuggestionsKey, webSearchEnabled, webSearchKey, searchFilterKey } from './quick-search';
-import { quickLinks, searchSuggestions } from './quick-search-results';
+import { quickLinks, recentLinks, searchSuggestions } from './quick-search-results';
 import { activateTab } from './open-tabs';
 import { openTabsKey } from './quick-search';
 import { runSearch } from './search-command';
 import { companionId } from './launcher-protocol';
 import { hasPagePanel } from './page-panel';
-import { linkPins, linkPinsKey, newTabKey } from './side-panel';
-import { readPinnedLinks } from './repository';
-import { safeUrl } from './validation';
+import { newTabKey, newTabUnifiedKey } from './side-panel';
+import { onPinsChanged } from './pins';
+import { recordSearchChoice, subscribe } from './repository';
+import { rankingKey } from './search-ranking';
+import { newTabPins, pinnedNoteId, showNewTabPins } from './new-tab-pins';
 import { visitLibrary } from './library-visit';
 
 // 別拡張が新しいタブを置き換える。本体のWeb版連携とは異なる送信元・メッセージを使う。
@@ -23,17 +25,6 @@ export function fromNewTab(sender: chrome.runtime.MessageSender) {
   );
 }
 
-async function pins(api: typeof chrome) {
-  const local = await api.storage.local.get([linkPinsKey, newTabKey]);
-  if (local[newTabKey] !== true) return { enabled: false, links: [] };
-  const ids = linkPins(local[linkPinsKey]);
-  const links = (await readPinnedLinks(ids)).filter(({ url }) => {
-    const href = safeUrl(url);
-    return href && !/(^|\.)(truefav|deleted)\.invalid\.?$/i.test(new URL(href).hostname);
-  });
-  return { enabled: true, links };
-}
-
 async function suggestionsEnabled(api: typeof chrome) {
   return (await api.storage.local.get(newTabSuggestionsKey))[newTabSuggestionsKey] === true;
 }
@@ -43,6 +34,21 @@ export function registerNewTab(
   launch: (source?: chrome.tabs.Tab) => Promise<number | undefined>,
 ) {
   if (!hasPagePanel(api) || !api.runtime.onMessageExternal) return;
+  const refresh = () =>
+    void api.storage.local
+      .get([newTabKey, newTabUnifiedKey, newTabSuggestionsKey])
+      .then((local) => {
+        if (showNewTabPins(local) || local[newTabSuggestionsKey] === true)
+          return api.runtime.sendMessage(companionId, 'truefav.new-tab.refresh');
+      })
+      .catch(() => undefined);
+  onPinsChanged(refresh);
+  subscribe(refresh);
+  if (typeof BroadcastChannel !== 'undefined') {
+    const ranking = new BroadcastChannel(rankingKey);
+    (ranking as BroadcastChannel & { unref?: () => void }).unref?.();
+    ranking.onmessage = refresh;
+  }
   api.storage.onChanged.addListener((changes, area) => {
     if (area !== 'local') return;
     if (
@@ -54,12 +60,16 @@ export function registerNewTab(
       void api.runtime.sendMessage(companionId, 'truefav.new-tab.refresh').catch(() => {});
       return;
     }
-    if (!changes[newTabKey] && !changes[linkPinsKey]) return;
+    if (!changes[newTabKey] && !changes[newTabUnifiedKey]) return;
     // 表示を解除したときは既に開いているタブからも消す。リンク自体は再照合を経てから渡す。
     void api.storage.local
-      .get(newTabKey)
+      .get([newTabKey, newTabUnifiedKey])
       .then((local) => {
-        if (changes[newTabKey]?.oldValue === true || local[newTabKey] === true)
+        if (
+          changes[newTabKey]?.oldValue === true ||
+          changes[newTabUnifiedKey]?.oldValue === true ||
+          showNewTabPins(local)
+        )
           return api.runtime.sendMessage(companionId, 'truefav.new-tab.refresh');
       })
       .catch(() => undefined);
@@ -70,8 +80,9 @@ export function registerNewTab(
       reply(true);
       return false;
     }
-    if (message === 'truefav.new-tab.pins') {
-      pins(api).then(reply, () => reply(null));
+    if (message === 'truefav.new-tab.pins' || message?.type === 'truefav.new-tab.cards') {
+      const modern = message?.type === 'truefav.new-tab.cards';
+      newTabPins(api, modern, modern ? message.start : 0).then(reply, () => reply(null));
       return true;
     }
     if (!sender.tab?.active) return false;
@@ -83,9 +94,27 @@ export function registerNewTab(
       return true;
     }
     const source = sender.tab;
+    if (message?.type === 'truefav.new-tab.note') {
+      pinnedNoteId(api, message.note)
+        .then(
+          async (id) => !!id && (await visitLibrary(await launch(source), { kind: 'edit', id })) === 'opened',
+        )
+        .then(reply, () => reply(false));
+      return true;
+    }
     if (message?.type === 'truefav.new-tab.switch') {
       suggestionsEnabled(api)
         .then((ok) => (ok ? activateTab(api, source, message.tabId, message.url) : false))
+        .then(reply, () => reply(false));
+      return true;
+    }
+    if (message?.type === 'truefav.new-tab.chosen' && typeof message.url === 'string') {
+      suggestionsEnabled(api)
+        .then(async (enabled) => {
+          if (!enabled) return false;
+          await recordSearchChoice(message.url);
+          return true;
+        })
         .then(reply, () => reply(false));
       return true;
     }
@@ -94,9 +123,12 @@ export function registerNewTab(
     if (message.type === 'truefav.new-tab.suggest') {
       suggestionsEnabled(api)
         .then(async (enabled) => {
-          if (!enabled || !text) return [];
-          const rows =
-            message.includeTabs === true
+          if (!enabled) return [];
+          const recent = message.text === '' && message.recent === true;
+          if (!text && !recent) return [];
+          const rows = recent
+            ? await recentLinks(api, message.includeTabs === true ? source : undefined)
+            : message.includeTabs === true
               ? await searchSuggestions(api, text, source)
               : await quickLinks(api, text);
           return (await suggestionsEnabled(api)) ? rows : [];

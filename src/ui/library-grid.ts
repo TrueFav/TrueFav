@@ -5,7 +5,9 @@ import type { createCardPins } from './card-pins';
 import { releaseCardText } from './card-text';
 import type { createCards } from './cards';
 import { button, el } from './elements';
+import { orderButton } from './pin-order';
 import { isDemo } from './library-state';
+import { setBrowseResults } from './card-browse';
 
 // 検索結果の入れ替えとページの追加を分け、編集中のフォームや画像を再利用する。
 export function createLibraryGrid(
@@ -22,6 +24,7 @@ export function createLibraryGrid(
 
   function showWaiting(label: string, clearPrevious: boolean) {
     if (clearPrevious) {
+      setBrowseResults([]);
       releaseCardImages(grid);
       releaseCardText(grid, true);
       grid.replaceChildren();
@@ -41,10 +44,23 @@ export function createLibraryGrid(
       previousQuery = queryKey;
     }
     const visible = cardPins.order(matches);
+    setBrowseResults(visible);
     resultLabel.replaceChildren(
       el('strong', '', visible.length.toLocaleString()),
       document.createTextNode(uiText(' 件', visible.length === 1 ? ' result' : ' results')),
     );
+    if (!isDemo && visible.length > 1 && cardPins.has(visible[1].id)) {
+      resultLabel.append(
+        orderButton('card', () =>
+          visible
+            .filter((post) => cardPins.has(post.id))
+            .map((post) => ({
+              id: post.id,
+              label: (post.kind === 'bookmark' ? post.title : post.author.name) || post.text || post.url,
+            })),
+        ),
+      );
+    }
     grid.classList.toggle('demo-pair', isDemo && visible.length === 2);
     replaceCards(visible);
     renderPagination(visible);

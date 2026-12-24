@@ -7,10 +7,11 @@ import { writeEncryptedBackup } from '../lib/encrypted-backup';
 import { currentLanguage, uiText } from '../lib/i18n';
 import { exportMarkdown } from '../lib/markdown-export';
 import { writeOutsideMcpFile } from '../lib/mcp-export';
+import { isNoteUrl } from '../lib/note-url';
 import { writeOfflineHtml } from '../lib/offline-viewer';
 import { openedProfile } from '../lib/profile-context';
-import { type cardTransfer, IMPORT_CHAR_LIMIT, IMPORT_ROW_LIMIT } from '../lib/transfer';
-import { shortcutChoice } from './backup-flow';
+import { cardTransfer, IMPORT_CHAR_LIMIT, IMPORT_ROW_LIMIT } from '../lib/transfer';
+import { imageNoteCompatibilityNotice, pinBackupNotice, shortcutChoice } from './backup-flow';
 import { backupPassword } from './backup-password';
 import { button, download, el } from './elements';
 import { isDemo, library } from './library-state';
@@ -22,14 +23,23 @@ const date = () => new Date().toISOString().slice(0, 10);
 // 拡張子・書き込み方法・保存実績を同じ形式から選ぶ。暗号化形式はパスワードが必須。
 type BackupFile = { extension: 'html' | 'jsonl' } | { extension: 'tfbackup'; password: string };
 
-async function saveBackup(file: BackupFile, includeShortcuts: boolean, progress: (count: number) => void) {
+export type SaveReadingFile = (file: Blob, format: 'html' | 'markdown' | 'csv') => Promise<boolean>;
+
+async function saveBackup(
+  file: BackupFile,
+  includeShortcuts: boolean,
+  progress: (count: number) => void,
+  save?: SaveReadingFile,
+) {
   const name = 'truefav-' + date() + '.' + file.extension;
-  const picker = (
-    window as Window & {
-      showSaveFilePicker?: (options: { suggestedName: string }) => Promise<FileSystemFileHandle>;
-    }
-  ).showSaveFilePicker;
-  const receipt = picker ? trackFile(file.extension) : undefined;
+  const picker = save
+    ? undefined
+    : (
+        window as Window & {
+          showSaveFilePicker?: (options: { suggestedName: string }) => Promise<FileSystemFileHandle>;
+        }
+      ).showSaveFilePicker;
+  const receipt = picker || save ? trackFile(file.extension) : undefined;
   const options = { includeShortcuts, record: receipt?.record };
   function write(sink: (part: Blob) => Promise<void>) {
     if (file.extension === 'tfbackup')
@@ -58,6 +68,11 @@ async function saveBackup(file: BackupFile, includeShortcuts: boolean, progress:
   const stats = await write(async (chunk) => {
     parts.push(chunk);
   });
+  if (save && file.extension === 'html') {
+    if (!(await save(new Blob(parts, { type: 'text/html;charset=utf-8' }), 'html'))) return;
+    await receipt?.completed();
+    return stats;
+  }
   download(
     new Blob(parts),
     name,
@@ -67,16 +82,8 @@ async function saveBackup(file: BackupFile, includeShortcuts: boolean, progress:
   return { ...stats, download: true };
 }
 
-// バックアップは常に利用できる。JSONやCSVの登録を外しても復元用の保存手段を残す。
-function appendBackups(
-  panel: HTMLElement,
-  result: HTMLParagraphElement,
-  run: RunTransfer,
-  plain?: HTMLDetailsElement,
-) {
-  const extras = shortcutChoice('backup-shortcuts');
-
-  function exportLibrary(format: 'backup' | 'html' | 'encrypted') {
+function backupWriter(run: RunTransfer, extras: HTMLInputElement, save?: SaveReadingFile) {
+  return function exportLibrary(format: 'backup' | 'html' | 'encrypted') {
     void run(format, uiText('バックアップを準備しています…', 'Preparing backup…'), async (progress) => {
       let file: BackupFile;
       if (format === 'encrypted') {
@@ -87,9 +94,14 @@ function appendBackups(
         file = { extension: format === 'html' ? 'html' : 'jsonl' };
       }
 
-      const stats = await saveBackup(file, extras.input.checked, (n) => {
-        progress(uiText('書き出し中… {0}件を処理しました。', 'Exporting… {0} processed.', count(n)));
-      });
+      const stats = await saveBackup(
+        file,
+        extras.checked,
+        (n) => {
+          progress(uiText('書き出し中… {0}件を処理しました。', 'Exporting… {0} processed.', count(n)));
+        },
+        save,
+      );
       if (!stats) return uiText('キャンセルしました。', 'Canceled.');
       if ('download' in stats)
         return uiText(
@@ -110,7 +122,40 @@ function appendBackups(
         count(stats.articles),
       );
     });
-  }
+  };
+}
+
+function offlineControl(result: HTMLParagraphElement, onClick: () => void) {
+  const offline = button(
+    uiText('オフライン閲覧用HTMLを保存', 'Save offline HTML'),
+    'button secondary',
+    onClick,
+    'download',
+  );
+  offline.id = 'export-html';
+  const offlineHint = el(
+    'p',
+    'field-hint',
+    uiText(
+      'HTMLをブラウザで開くと、オフラインでカードを検索し、保存済みの本文や添付画像を読めます。復元用JSONLを含むため、非公開の場所に保管してください。大容量の場合はJSONLでの保存をおすすめします。',
+      'Open this HTML file in a browser to search your cards and read saved articles and attachments offline. It includes a restore JSONL. Keep it private. For large libraries, use JSONL directly.',
+    ),
+  );
+  offlineHint.id = 'offline-viewer-hint';
+  offline.setAttribute('aria-describedby', offlineHint.id + ' ' + result.id);
+  return { offline, offlineHint };
+}
+
+// バックアップは常に利用できる。JSONやCSVの登録を外しても復元用の保存手段を残す。
+function appendBackups(
+  panel: HTMLElement,
+  result: HTMLParagraphElement,
+  run: RunTransfer,
+  plain?: HTMLDetailsElement,
+) {
+  const extras = shortcutChoice('backup-shortcuts');
+
+  const exportLibrary = backupWriter(run, extras.input);
 
   const encrypted = button(
     uiText('暗号化してバックアップ', 'Create encrypted backup'),
@@ -126,25 +171,10 @@ function appendBackups(
     'download',
   );
   backup.id = 'export-jsonl-backup';
-  const offline = button(
-    uiText('オフライン閲覧用HTMLを保存', 'Save offline HTML'),
-    'button secondary',
-    () => exportLibrary('html'),
-    'download',
-  );
+  const { offline, offlineHint } = offlineControl(result, () => exportLibrary('html'));
   backup.disabled = encrypted.disabled = offline.disabled = extras.input.disabled = isDemo;
   encrypted.setAttribute('aria-describedby', 'backup-security ' + result.id);
   backup.setAttribute('aria-describedby', result.id);
-  const offlineHint = el(
-    'p',
-    'field-hint',
-    uiText(
-      'HTMLをブラウザで開くと、オフラインでカードを検索し、保存済みの本文や添付画像を読めます。復元用JSONLを含むため、非公開の場所に保管してください。大容量の場合はJSONLでの保存をおすすめします。',
-      'Open this HTML file in a browser to search your cards and read saved articles and attachments offline. It includes a restore JSONL. Keep it private. For large libraries, use JSONL directly.',
-    ),
-  );
-  offlineHint.id = 'offline-viewer-hint';
-  offline.setAttribute('aria-describedby', offlineHint.id + ' ' + result.id);
   const backupActions = el('div', 'backup-actions');
   backupActions.append(encrypted);
   const plainActions = plain ? el('div', 'backup-actions') : backupActions;
@@ -159,7 +189,9 @@ function appendBackups(
   );
   security.id = 'backup-security';
 
-  panel.append(el('h3', 'panel-title', uiText('コレクションのバックアップ', 'Library backup')));
+  panel.append(
+    el('h3', 'panel-title backup-heading', uiText('コレクションのバックアップ', 'Library backup')),
+  );
   if (openedProfile())
     panel.append(
       el(
@@ -180,6 +212,7 @@ function appendBackups(
   if (plain) plain.append(plainActions, offlineHint);
   panel.append(
     security,
+    el('p', 'field-hint', pinBackupNotice()),
     extras.label,
     backupActions,
     plain ?? offlineHint,
@@ -199,15 +232,18 @@ function appendBackups(
 
 // 添付画像はJSON内で文字列になる。元の画像ファイルとは容量が異なるので、文字列の長さで見積もる。
 function appendAttachmentSize(panel: HTMLElement) {
+  let hasImageNotes = false;
   let imageBytes = 0,
     imageCount = 0;
   for (const post of library.posts) {
     const summary = attachmentSummary(post);
     if (!summary) continue;
+    if (isNoteUrl(post.url)) hasImageNotes = true;
     imageBytes += summary.bytes;
     imageCount += summary.count;
   }
   if (!imageCount) return;
+  if (hasImageNotes) panel.append(imageNoteCompatibilityNotice());
   const imageSize =
     imageBytes < 1024 ** 2
       ? Math.ceil(imageBytes / 1024) + ' KiB'
@@ -227,7 +263,11 @@ function appendAttachmentSize(panel: HTMLElement) {
   );
 }
 
-async function exportCards(transfer: typeof cardTransfer, { label, extension, mimeType }: TransferFormat) {
+async function exportCards(
+  transfer: typeof cardTransfer,
+  { label, extension, mimeType }: TransferFormat,
+  save?: SaveReadingFile,
+) {
   // JSON・CSVにも実際の添付を含める。デモから端末のカードを読み出さない。
   const rows = !isDemo && library.posts.some(hasDeferredImages) ? await listPosts() : library.posts;
   const text = transfer.exportData(rows, extension);
@@ -247,7 +287,10 @@ async function exportCards(transfer: typeof cardTransfer, { label, extension, mi
     if (!approved) return uiText('キャンセルしました。', 'Canceled.');
   }
 
-  download(text, 'truefav-' + date() + '.' + extension, mimeType);
+  if (save && extension === 'csv') {
+    if (!(await save(new Blob([text], { type: mimeType }), extension)))
+      return uiText('キャンセルしました。', 'Canceled.');
+  } else download(text, 'truefav-' + date() + '.' + extension, mimeType);
   return label + uiText('を書き出しました', ' exported');
 }
 
@@ -258,10 +301,14 @@ function appendFormatButtons(
   names: string,
   result: HTMLParagraphElement,
   run: RunTransfer,
+  single?: { format: 'csv'; save?: SaveReadingFile },
 ) {
-  if (!transfer.formats.length) return;
+  const available = single
+    ? transfer.formats.filter((format) => format.extension === single.format)
+    : transfer.formats;
+  if (!available.length) return;
   const formats = el('div', 'export-actions');
-  for (const format of transfer.formats) {
+  for (const format of available) {
     const exportButton = button(
       format.label + uiText('で書き出す', ' export'),
       'button secondary',
@@ -269,16 +316,17 @@ function appendFormatButtons(
         void run(
           'export',
           uiText('{0}の書き出しを準備しています…', 'Preparing {0} export…', format.label),
-          () => exportCards(transfer, format),
+          () => exportCards(transfer, format, single?.save),
         ),
       'download',
     );
     exportButton.setAttribute('aria-describedby', result.id);
+    if (single) exportButton.id = 'export-' + format.extension;
     formats.append(exportButton);
   }
 
   const hint =
-    transfer.formats.length === 1
+    available.length === 1
       ? uiText(
           '{0}は添付画像を含み、記事の検索用本文は含みません。画像が多い場合はJSONLをお使いください。',
           '{0} includes attachments but omits searchable article bodies. Use JSONL for large image collections.',
@@ -292,7 +340,12 @@ function appendFormatButtons(
   exports.append(formats, el('p', 'field-hint', hint));
 }
 
-function appendMarkdown(exports: HTMLElement, result: HTMLParagraphElement, run: RunTransfer) {
+function appendMarkdown(
+  exports: HTMLElement,
+  result: HTMLParagraphElement,
+  run: RunTransfer,
+  save?: SaveReadingFile,
+) {
   const markdown = button(
     uiText('Markdownで書き出す（ZIP）', 'Export Markdown (ZIP)'),
     'button secondary',
@@ -305,6 +358,10 @@ function appendMarkdown(exports: HTMLElement, result: HTMLParagraphElement, run:
             progress(uiText('書き出し中… {0}件を処理しました。', 'Exporting… {0} processed.', count(n)));
           });
           if (!archive) return uiText('書き出すメモがありません。', 'No notes to export.');
+          if (save)
+            return (await save(archive.file, 'markdown'))
+              ? uiText('書き出しが完了しました。', 'Export complete.')
+              : uiText('キャンセルしました。', 'Canceled.');
           download(archive.file, 'truefav-notes-' + date() + '.zip', archive.file.type);
           return uiText(
             'メモ{0}件のダウンロードを開始しました。ZIPを展開して開いてください。',
@@ -331,15 +388,7 @@ function appendMarkdown(exports: HTMLElement, result: HTMLParagraphElement, run:
   exports.append(markdownActions, markdownHint);
 }
 
-export function appendExports(
-  panel: HTMLElement,
-  transfer: typeof cardTransfer,
-  names: string,
-  run: RunTransfer,
-) {
-  const result = el('p', 'import-result backup-result');
-  result.id = 'transfer-export-status';
-
+function exportGuard(run: RunTransfer) {
   const plain = openedProfile()?.locked ? el('details', 'profile-plain-exports') : undefined;
   if (plain)
     plain.append(el('summary', '', uiText('暗号化しない形式で書き出す', 'Export without encryption')));
@@ -361,6 +410,37 @@ export function appendExports(
       return work(progress);
     });
 
+  return { plain, checked };
+}
+
+// バックアップ用の画面とファイル選択を端末が受け持つときも、確認・出力対象・形式は同じ。
+export function appendReadingFiles(
+  panel: HTMLElement,
+  result: HTMLParagraphElement,
+  run: RunTransfer,
+  save?: SaveReadingFile,
+) {
+  const { plain, checked } = exportGuard(run);
+  const extras = shortcutChoice('backup-shortcuts');
+  const write = backupWriter(checked, extras.input, save);
+  const { offline, offlineHint } = offlineControl(result, () => write('html'));
+  const container = plain ?? panel;
+  container.append(extras.label, offline, offlineHint);
+  appendMarkdown(container, result, checked, save);
+  appendFormatButtons(container, cardTransfer, 'CSV', result, checked, { format: 'csv', save });
+  if (plain) panel.append(plain);
+}
+
+export function appendExports(
+  panel: HTMLElement,
+  transfer: typeof cardTransfer,
+  names: string,
+  run: RunTransfer,
+) {
+  const result = el('p', 'import-result backup-result');
+  result.id = 'transfer-export-status';
+
+  const { plain, checked } = exportGuard(run);
   const { backup, encrypted, html, shortcuts } = appendBackups(panel, result, checked, plain);
   const exports = el('div');
   appendFormatButtons(exports, transfer, names, result, checked);

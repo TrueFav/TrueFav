@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import 'fake-indexeddb/auto';
 import { handleMcp } from '../remote/protocol';
 import { describePage } from '../src/lib/mcp-catalog';
-import { encodeSplitIndex, splitDigest, type SplitIndex } from '../src/lib/mcp-split';
+import { encodeSplitIndex, parseSplitIndex, splitDigest, type SplitIndex } from '../src/lib/mcp-split';
 import {
   buildRemoteIndex,
   parseRemoteIndex,
@@ -71,8 +71,19 @@ test('全共有形式で許可したpixiv作品だけにphixivのリンクを添
     { ...artwork, id: 'web-' + 'b'.repeat(64), url: 'https://www.pixiv.net/users/123' },
   ];
   const details = { articles: false, fullMemos: false };
-  for (const enabled of [false, true]) {
-    const permission: RemoteScope = enabled ? { ...scope, phixiv: true } : scope;
+  const path = 'img-master/img/2025/10/15/01/02/03/123_p0_master1200.jpg';
+  for (const mode of ['off', 'legacy', 'page', 'image']) {
+    const enabled = mode !== 'off';
+    const permitted = mode === 'page' || mode === 'image';
+    const images = mode === 'image' || mode === 'legacy';
+    const permission: RemoteScope = {
+      ...scope,
+      ...(enabled && { phixiv: true }),
+      ...(images && { phixivImages: true }),
+    };
+    if (permitted) artwork.phixivAllowed = true;
+    if (images) artwork.phixivImagePath = path;
+    else delete artwork.phixivImagePath;
     const split: SplitIndex = { version: 2, scope: permission, items, details, parts: [] };
     const compact = encodeSplitIndex(split, true);
     const pages = [await describePage(split, compact)];
@@ -82,11 +93,16 @@ test('全共有形式で許可したpixiv作品だけにphixivのリンクを添
       const { rpc, call, store } = fixture(snapshot);
       Object.assign(store, { readPages: async () => new Map([[0, compact]]) });
       const tools = (await rpc('tools/list')).result.tools;
-      for (const tool of tools)
+      for (const tool of tools) {
         assert.equal(
           tool.description.includes('phixivUrl'),
           enabled && ['get_bookmark', 'search_bookmarks'].includes(tool.name),
         );
+        assert.equal(
+          tool.description.includes('phixivImageUrl'),
+          images && ['get_bookmark', 'search_bookmarks'].includes(tool.name),
+        );
+      }
       const data = async (name: string, args: object = {}) => {
         const { result } = await call(name, args);
         assert.deepEqual(JSON.parse(result.content[0].text), result.structuredContent);
@@ -95,16 +111,70 @@ test('全共有形式で許可したpixiv作品だけにphixivのリンクを添
       const hits = (await data('search_bookmarks')).items;
       assert.equal(hits.length, 3);
       const cards = [hits[0], await data('get_bookmark', { id: item.id })];
-      if (snapshot !== original) cards.push(await data('get_bookmark', { id: item.id, detail: 'text' }));
+      if (!permitted) {
+        assert.equal(hits[0].excerpt, '');
+        assert.equal(cards[1].text, '');
+        assert.equal(cards[1].memo, undefined);
+      }
+      if (snapshot !== original && permitted) {
+        cards.push(await data('get_bookmark', { id: item.id, detail: 'text' }));
+        cards.push((await data('search_bookmarks', { query: '春', detail: 'text' })).items[0]);
+      }
       for (const card of cards) {
-        assert.equal(card.phixivUrl, enabled ? phixivUrl : undefined);
+        assert.equal(card.phixivUrl, permitted ? phixivUrl : undefined);
+        assert.equal(
+          card.phixivImageUrl,
+          permitted && images ? 'https://www.phixiv.net/i/' + path : undefined,
+        );
+        assert.ok(!Object.hasOwn(card, 'phixivAllowed'));
+        assert.ok(!Object.hasOwn(card, 'phixivImagePath'));
         if (enabled || !card.detail) assert.equal(card.url, url);
       }
       for (const other of hits.slice(1)) assert.ok(!Object.hasOwn(other, 'phixivUrl'));
       assert.equal((await data('search_bookmarks', { query: 'phixiv.net' })).total, 0);
+      assert.equal((await data('search_bookmarks', { query: 'master1200' })).total, 0);
       assert.deepEqual((await data('list_sources')).items, [{ name: 'pixiv.net', count: 3 }]);
     }
   }
+});
+
+test('索引内の作品パスの不一致と同意の欠落をすべての形式で拒否する', () => {
+  const permission: RemoteScope = { ...scope, phixiv: true, phixivImages: true };
+  const path = 'img-master/img/2025/10/15/01/02/03/123_p0_master1200.jpg';
+  const valid = {
+    ...item,
+    url: 'https://www.pixiv.net/artworks/123',
+    site: 'pixiv.net',
+    phixivImagePath: path,
+  };
+  function reject(share: RemoteScope, row: RemoteItem) {
+    assert.throws(() => parseRemoteIndex(body(share, [row])));
+    const split: SplitIndex = {
+      version: 2,
+      scope: share,
+      details: { fullMemos: false, articles: false },
+      items: [row],
+      parts: [],
+    };
+    for (const compact of [true, false])
+      assert.throws(() => parseSplitIndex(encodeSplitIndex(split, compact)));
+  }
+  reject(scope, valid);
+  reject({ ...scope, phixiv: true }, valid);
+  reject({ ...scope, phixivImages: true }, valid);
+  reject({ ...permission, phixivImages: 'true' as unknown as true }, valid);
+  reject(permission, { ...valid, kind: 'post', id: '123' });
+  reject(permission, { ...valid, phixivAllowed: 'true' as unknown as true });
+  reject(scope, { ...item, phixivAllowed: true });
+  reject(permission, { ...item, phixivAllowed: true });
+  reject(permission, { ...valid, phixivImagePath: path + '?stolen' });
+  reject(permission, { ...valid, phixivImagePath: path.replace('123_p0', '999_p0') });
+  reject(permission, { ...valid, url: 'https://www.pixiv.net/users/123' });
+  assert.throws(() =>
+    parseRemoteIndex(
+      body(permission, [{ ...valid, phixivImageUrl: 'https://example.invalid/' } as RemoteItem]),
+    ),
+  );
 });
 
 test('分割共有は通常検索・統計に索引だけを使い、指定された共有項目だけを詳細検索する', async () => {

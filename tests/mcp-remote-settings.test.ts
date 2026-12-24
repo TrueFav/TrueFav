@@ -25,7 +25,8 @@ test('クラウドMCP設定の表示と共有範囲の変更', async (t) => {
     setLanguage(language);
     return window.happyDOM.close();
   });
-  const { confirmSharing, sharingOptions } = await import('../src/ui/mcp-remote/scope');
+  const { confirmSharing, confirmSettings, sharingOptions, sharingChanged } =
+    await import('../src/ui/mcp-remote/scope');
   const { showSetup } = await import('../src/ui/mcp-remote/setup');
   const { showConnection } = await import('../src/ui/mcp-remote/connection');
   const controls: ReviewActions = {
@@ -87,6 +88,127 @@ test('クラウドMCP設定の表示と共有範囲の変更', async (t) => {
       assert.equal(input(id).checked, false);
       assert.equal(input(id).disabled, true);
     }
+  });
+
+  const connected: Remote = {
+    key: 'edit-test',
+    origin: 'https://example.org',
+    tag: '画集',
+    memos: true,
+    files: true,
+    phixiv: true,
+    allowed: ['replace', 'note'],
+    shareDays: 30,
+    updatedAt: Date.now(),
+    digest: '',
+    problem: false,
+    unverified: false,
+    paused: false,
+  };
+
+  await t.test('接続済みの共有条件を復元し、閲覧用リンクのみの許可で画像URLを追加しない', () => {
+    const current = { ...connected, split: { fullMemos: true, articles: true } };
+    const form = sharingOptions(() => {}, current);
+    document.body.replaceChildren(...form.fields);
+    const page = document.querySelector<HTMLInputElement>('#remote-phixiv')!;
+    const image = document.querySelector<HTMLInputElement>('#remote-phixiv-images')!;
+    assert.equal(page.checked, true);
+    assert.equal(image.checked, false);
+    assert.equal(sharingChanged(current, form.read()), false);
+    page.click();
+    image.click();
+    assert.equal(page.checked, true);
+    const direct = form.read();
+    assert.equal(sharingChanged(current, direct), true);
+    assert.equal(direct.scope.phixiv, true);
+    assert.equal(direct.scope.phixivImages, true);
+    const prompts: string[] = [];
+    Object.assign(window, {
+      confirm: (message: string) => {
+        prompts.push(message);
+        return false;
+      },
+    });
+    assert.equal(confirmSettings(direct), false);
+    assert.match(prompts[0], /#画集.*0件/);
+    assert.match(prompts[0], /メモ全文.*記事本文/);
+    assert.match(prompts[0], /30日間/);
+    assert.match(prompts[0], /作品ID.*日時.*画像パス/);
+    assert.match(prompts[0], /未使用のAI接続コード.*読み取り専用/);
+    assert.match(prompts[0], /接続済みのすべてのAI/);
+    assert.equal(confirmSharing(direct, false), false);
+    assert.match(prompts[1], /作品ID.*日時.*画像パス/);
+    assert.doesNotMatch(prompts[1], /未使用のAI接続コード/);
+    page.click();
+    assert.equal(image.checked, false);
+    assert.equal(form.read().scope.phixivImages, undefined);
+    page.click();
+    assert.equal(sharingChanged(current, form.read()), false);
+  });
+
+  await t.test('既存の全件共有を編集でき、確認の取り消しとキャンセルでは送信しない', async () => {
+    const { showSharingEditor } = await import('../src/ui/mcp-remote/settings');
+    const current = { ...connected, all: true as const, tag: '', phixivImages: true as const };
+    const body = document.createElement('div');
+    document.body.replaceChildren(body);
+    let edited = 0;
+    for (const state of [
+      current,
+      { ...current, paused: true },
+      { ...current, updatedAt: Date.now() - 91 * 86400000 },
+    ]) {
+      body.replaceChildren();
+      showConnection(body, state, true, {
+        ...controls,
+        editSettings() {
+          edited++;
+        },
+      });
+      body.querySelector<HTMLButtonElement>('#remote-edit-settings')?.click();
+      assert.equal(edited, 1);
+    }
+    body.replaceChildren();
+    const work = new Map<HTMLButtonElement, () => Promise<void>>();
+    let draws = 0;
+    const editor = showSharingEditor(body, current, {
+      ...controls,
+      task(title, run) {
+        const button = document.createElement('button');
+        button.textContent = title;
+        work.set(button, run);
+        return button;
+      },
+      async draw() {
+        draws++;
+      },
+    });
+    const input = (id: string) => body.querySelector<HTMLInputElement>('#remote-' + id)!;
+    assert.equal(input('all').checked, true);
+    assert.equal(input('tag').hidden, true);
+    assert.equal(input('phixiv-images').checked, true);
+    assert.equal(body.querySelector('#remote-code'), null);
+    const save = body.querySelector<HTMLButtonElement>('#remote-save-settings')!;
+    const cancel = body.querySelector<HTMLButtonElement>('#remote-cancel-settings')!;
+    assert.equal(save.disabled, true);
+    input('phixiv-images').click();
+    assert.equal(save.disabled, false);
+    let confirmations = 0;
+    Object.assign(window, {
+      confirm: (message: string) => {
+        assert.match(message, /今後の保存分を含む/);
+        confirmations++;
+        return false;
+      },
+    });
+    await work.get(save)!();
+    assert.equal(confirmations, 1);
+    assert.equal(draws, 0);
+    input('phixiv-images').click();
+    assert.equal(save.disabled, true);
+    await work.get(cancel)!();
+    assert.equal(draws, 1);
+    assert.equal(current.phixivImages, true);
+    editor.dispose();
   });
 
   await t.test('セットアップを閉じる際に入力済みのワンタイムコードを消す', () => {

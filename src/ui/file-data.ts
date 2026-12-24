@@ -66,10 +66,14 @@ export function fileInput(onPick: (file: File) => void) {
 
 export const dataTitle = () => uiText('表紙と検索情報', 'Cover and search data');
 
-export function manageFileData(post: Bookmark, view: LibraryView) {
+export function manageFileData(
+  post: Bookmark,
+  view: Pick<LibraryView, 'refresh' | 'render'>,
+  openDialog = dialog,
+) {
   const url = cacheTarget(post);
   if (!url) return;
-  const modal = dialog(
+  const modal = openDialog(
     dataTitle(),
     uiText(
       'この端末だけで使います。原本や本文は保存しません。ファイルの更新後は作り直してください。',

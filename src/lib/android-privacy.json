@@ -1,0 +1,217 @@
+{
+  "version": "0.12.0",
+  "date": "2026-12-24",
+  "contact": "truefav-support@googlegroups.com",
+  "locales": {
+    "ja": {
+      "name": "日本語",
+      "title": "プライバシーポリシー",
+      "sections": [
+        [
+          "端末に保存する情報",
+          "TrueFavはAndroid版の保存・整理・検索のため、共有や入力で受け取ったURL、記事、メモ、画像、ファイル情報、タグ、下書きや設定を端末に保存します。TrueFavのアカウントは不要です。端末内の検索語やライブラリを検索のために運営へ送りません。広告配信やデータ販売は行いません。 「最近開いたカード」は初期オフです。有効にした場合は、この端末のプロファイルにカードの識別情報を最大30件記録します。履歴はいつでも消去でき、同期・バックアップ・AI共有には含めません。"
+        ],
+        [
+          "ウィジェットと本人確認",
+          "ウィジェットを使うと、表示用のメモの抜粋などを端末内にも保存します。ホーム画面を見られる人にも内容が見えます。チェック操作はバックグラウンドで保存し、同期を設定した場合は同期します。端末認証にはAndroidの機能を使い、指紋や顔のデータをTrueFavは受け取りません。許可すると、固定タグや保存した検索の名前も表示します。保存した検索の検索語や条件をウィジェットには渡しません。"
+        ],
+        [
+          "画像やサイトへの通信",
+          "新規導入時のメインではWebページ・動画・Xのサムネイルが初期オンです。表示時に画像の配信元に接続します。設定の「画像とサイトアイコン」で変更できます。アイコン、pixivのプレビュー、画像直リンクやphixivは個別の設定によります。リンク確認や画像の取得では、接続先にIPアドレス、時刻、要求したパスや作品IDなどが伝わります。更新確認を有効にするとGitHub Pagesに接続します。Androidでは、phixivによる表紙表示に加えて画像情報の照会もオンにした場合だけ、画像情報がないか読み込めなかった表示中の作品のIDをphixivに送ります。接続元のIPアドレスも伝わります。照会結果は一時的に使い、カードへの保存、同期、AI共有には使いません。"
+        ],
+        [
+          "下書きとオフライン用のコピー",
+          "下書きには本文、タイトル、リンク、画像、タグ、投稿者名、概要などが含まれます。プロファイルごとに最大20件を保存し、保存の確定や破棄、カードの完全削除で消去します。最後の編集から30日が過ぎた下書きは開くときや新規作成時に削除します。「オフラインで読む」で保存を選ぶと、表示したサイトからCookieや参照元を送らず本文または画像を取得します。画像の再読み込み時は通常と同じ配信元に接続します。本文（先頭5万文字まで）や縮小した静止画1枚と対応するURLを端末に保存します。詳細でコピーを削除するか、カードを完全に削除すると消えます。下書きもコピーも同期、AI共有、バックアップの対象外です。"
+        ],
+        [
+          "画像の文字認識",
+          "同意して実行すると、Google ML Kitが端末内で画像を読み取ります。認識のために画像や認識内容をGoogleに送ることはありません。診断と利用分析のため、機種・OS、アプリの版、インストールごとの識別子、機能の利用状況やエラーなどがGoogleに送信されます。メモに追加した文字には、その後の同期・共有設定が適用されます。"
+        ],
+        [
+          "クラウド同期とファイル",
+          "接続を選ぶと、Google DriveまたはDropboxの認証情報とメールアドレス・アカウントIDを接続の維持とアカウントの確認に使い、選んだプロファイルのカード、メモ、添付画像の圧縮したコピーなどを同期します。原本のアップロードを選ぶと、そのファイルもGoogle Driveに送ります。通信にはHTTPSを使用し、メインの保存済み認証情報はAndroid Keystoreを利用して保護します。同期を止めても保存したデータは残ります。"
+        ],
+        [
+          "AI連携は任意です",
+          "AIと共有する場合は、選んだ内容を自分のクラウドに保存し、接続したAIに検索結果などを渡します。公式MCPサーバーは検索や変更依頼のために内容を一時処理し、カード・メモ本文を保管せず、接続に必要な認証情報や期限などを保管します。個別に許可した画像リンクをAIが開くとphixivなどにも通信します。AI側での履歴保存や学習への利用は提供元と設定によります。独自サーバーを選ぶ場合はその管理者の方針をご確認ください。"
+        ],
+        [
+          "保存期間と削除方法",
+          "端末の内容は削除するまで残ります。ゴミ箱のカードは30日間復元でき、期限後の一覧更新時に削除を処理します。同期中は他端末にも反映されます。アプリのデータ消去前に、必要なデータを退避し、同期とAI連携を解除してください。公式MCPは解除を受けると接続情報を削除し、検索用ファイルの削除を試みます。解除に失敗したら再試行し、必要に応じてクラウド側の許可を取り消してください。クラウドの残存ファイル、変更依頼、バックアップ、書き出したファイルやAIの履歴はそれぞれの保存先で削除してください。"
+        ],
+        [
+          "運営・お問い合わせ",
+          "運営はTrueFavです。データの取り扱いや削除のご相談は下記へお願いします。パスワード、認証コード、保存した情報の原文は送らないでください。"
+        ]
+      ]
+    },
+    "en": {
+      "name": "English",
+      "title": "Privacy policy",
+      "sections": [
+        [
+          "What stays on your device",
+          "TrueFav for Android stores links, articles, notes, images, file information, tags, drafts and preferences on your device to help you save, organize and find them. No TrueFav account is required. Local search does not send your query or library to the developer. TrueFav serves no ads and does not sell data. Recent cards is off by default. When enabled, your profile on this device keeps references to up to 30 cards. You can clear this history at any time. It is excluded from sync, backups and AI sharing."
+        ],
+        [
+          "Widgets and device authentication",
+          "Widgets keep a local display copy of information such as note excerpts. Anyone who sees your home screen may see it. Checking a task saves it in the background and syncs it if enabled. Android handles device authentication. TrueFav does not receive your fingerprints or facial data. With your permission, widgets can also show pinned tags and saved search names. Widgets do not receive the search terms or filters for saved searches."
+        ],
+        [
+          "Images and websites",
+          "On a new installation, the main profile loads web, video and X thumbnails from their hosts by default. Change this under Images and site icons. Separate options cover site icons, pixiv previews, direct images and phixiv. Loading images and checking links can reveal your IP address, request time, path or artwork ID to the destination. Optional update checks contact GitHub Pages. On Android, if you enable both phixiv covers and the separate lookup option, the app sends phixiv the ID of a visible work when image details are missing or loading fails. phixiv also sees your IP address. Lookup results are temporary and are never added to cards, synced or shared with AI."
+        ],
+        [
+          "Drafts and offline copies",
+          "Drafts may include text, titles, links, images, tags, authors and summaries. TrueFav keeps up to 20 per profile and removes them when you save, discard or permanently delete the card. Drafts last edited over 30 days ago are removed when you open them or create a draft. Saving under “Read offline” fetches text or an image directly from the site shown without cookies or a referrer. Retrying an image contacts the usual image sources. TrueFav stores up to the first 50,000 characters or one reduced still image and the corresponding URLs on this device. Remove the copy in card details or permanently delete the card to erase it. Drafts and copies are excluded from sync, AI sharing and backups."
+        ],
+        [
+          "Text recognition",
+          "With your consent, Google ML Kit reads text on your device. It does not send your image or recognized text to Google for recognition. Google receives device and OS information, app version, installation identifiers, feature usage and errors for diagnostics and usage analytics. Text you save to notes follows your sync and sharing settings."
+        ],
+        [
+          "Cloud sync and files",
+          "If you connect Google Drive or Dropbox, TrueFav uses your email address, account ID and credentials to verify the account and maintain access. Cards, notes and compressed copies of attached images in selected profiles sync with your storage. Choosing to upload an original file sends it to Google Drive. Connections use HTTPS. Stored main profile credentials are protected with Android Keystore. Stopping sync keeps existing copies."
+        ],
+        [
+          "Optional AI connections",
+          "Selected content is stored in your cloud and search results can reach your connected AI. The official MCP service temporarily processes searches and change requests. It stores credentials and expiration information for connections without retaining card or note content. If an AI opens an individually authorized image link, it may contact phixiv or other image hosts. AI history and training practices depend on your provider and settings. Check the operator’s policy if you select a custom server."
+        ],
+        [
+          "Retention and deletion",
+          "Local data stays until you delete it. Cards in Trash can be restored for 30 days. A library refresh after that period processes their deletion. These changes can sync across devices. Back up what you need and disconnect sync and AI before clearing app data. On receiving a disconnect request, the official MCP service deletes connection information and attempts to delete search files. If this fails, retry and revoke cloud access as needed. Remove remaining cloud files, requests, backups, exports and AI history separately at their respective locations."
+        ],
+        [
+          "Operator and contact",
+          "TrueFav operates this app. Contact us below about data use or deletion. Please omit passwords, access codes and private content."
+        ]
+      ]
+    },
+    "ko": {
+      "name": "한국어",
+      "title": "개인정보 처리방침",
+      "sections": [
+        [
+          "기기에 저장되는 정보",
+          "Android용 TrueFav는 사용자가 공유하거나 입력한 URL, 글, 메모, 이미지, 파일 정보, 태그, 임시 저장 내용과 설정을 기기에 저장해 정리와 검색에 사용합니다. TrueFav 계정이 필요 없습니다. 기기 내 검색 시 검색어와 보관함을 운영자에게 전송하지 않습니다. 광고를 표시하거나 데이터를 판매하지 않습니다. 최근에 열어 본 카드는 기본적으로 꺼져 있습니다. 켜면 이 기기의 프로필에 최대 30개의 카드 식별 정보가 기록됩니다. 언제든지 기록을 지울 수 있으며 동기화, 백업 및 AI 공유에는 포함되지 않습니다."
+        ],
+        [
+          "위젯과 기기 인증",
+          "위젯은 메모 일부 등 표시할 내용을 기기에 별도로 보관합니다. 홈 화면을 보는 사람도 읽을 수 있습니다. 항목을 체크하면 백그라운드에서 저장하며 동기화를 설정한 경우 동기화합니다. 인증은 Android에서 처리하며 TrueFav는 지문이나 얼굴 정보를 받지 않습니다. 허용하면 고정 태그와 저장한 검색의 이름도 표시합니다. 저장한 검색어와 조건은 위젯에 전달하지 않습니다."
+        ],
+        [
+          "이미지와 웹사이트",
+          "새로 설치한 기본 프로필에서는 웹페이지, 동영상, X 썸네일을 기본으로 해당 서버에서 불러옵니다. 이미지 및 사이트 아이콘 설정에서 변경할 수 있습니다. 사이트 아이콘, pixiv 미리보기, 직접 연결 이미지와 phixiv는 별도로 설정합니다. 이미지 로드와 링크 확인 시 IP 주소, 요청 시각, 경로나 작품 ID 등이 해당 사이트에 전달될 수 있습니다. 업데이트 확인을 켜면 GitHub Pages에 접속합니다. Android에서는 phixiv 표지 표시와 별도의 이미지 정보 조회를 모두 켠 경우에만 이미지 정보가 없거나 불러오지 못한 화면 속 작품의 ID를 phixiv에 보냅니다. IP 주소도 전달됩니다. 조회 결과는 일시적으로만 사용하며 카드에 저장하거나 동기화하거나 AI에 공유하지 않습니다."
+        ],
+        [
+          "임시 저장본 및 오프라인 사본",
+          "임시 저장본에는 본문, 제목, 링크, 이미지, 태그, 작성자, 요약 등이 포함될 수 있습니다. 프로필당 최대 20건을 보관하며 저장을 확정하거나 초안을 버리거나 카드를 완전히 삭제하면 지웁니다. 마지막 편집 후 30일이 지난 초안은 해당 초안을 열거나 새 초안을 만들 때 삭제합니다. ‘오프라인에서 읽기’에서 저장을 선택하면 표시된 사이트에서 쿠키나 참조 페이지 정보 없이 본문이나 이미지를 가져옵니다. 이미지 다시 시도는 일반 표시 때와 같은 출처에 연결합니다. 본문(앞부분 최대 5만 자)이나 축소한 정지 이미지 한 장과 해당 URL은 이 기기에 저장됩니다. 카드 상세 정보에서 사본을 삭제하거나 카드를 완전히 삭제하면 지워집니다. 임시 저장본과 사본은 동기화, AI 공유, 백업에서 제외됩니다."
+        ],
+        [
+          "문자 인식",
+          "동의하면 Google ML Kit가 기기에서 문자를 읽습니다. 인식을 위해 이미지나 결과를 Google에 보내지 않습니다. 진단과 사용 분석을 위해 기종, OS, 앱 버전, 설치별 식별자, 기능 사용 정보와 오류 등이 Google에 전송됩니다. 메모에 저장한 글에는 동기화와 공유 설정이 적용됩니다."
+        ],
+        [
+          "클라우드 동기화와 파일",
+          "Google Drive 또는 Dropbox에 연결하면 이메일 주소, 계정 ID와 인증 정보로 계정을 확인하고 연결을 유지합니다. 선택한 프로필의 카드, 메모, 첨부 이미지의 압축 사본 등을 동기화합니다. 원본을 업로드하면 해당 파일이 Google Drive로 전송됩니다. HTTPS로 통신하며 기본 프로필에 저장된 인증 정보는 Android Keystore로 보호합니다. 동기화를 중지해도 기존 사본은 유지됩니다."
+        ],
+        [
+          "선택 사항인 AI 연결",
+          "공유할 내용을 내 클라우드에 저장하며 검색 결과 등이 연결한 AI에 전달됩니다. 공식 MCP 서버는 검색과 변경 요청을 위해 일시적으로 내용을 처리합니다. 카드나 메모 본문은 보관하지 않으며 연결에 필요한 인증 정보와 만료일 등을 보관합니다. AI가 개별 허용된 이미지 링크를 열면 phixiv 등에 접속할 수 있습니다. 기록 보관과 학습에 이용되는지는 AI 제공업체와 설정에 따라 다릅니다. 별도 서버를 이용하면 운영자의 정책을 확인하세요."
+        ],
+        [
+          "보관 및 삭제",
+          "기기 데이터는 삭제할 때까지 남습니다. 휴지통의 카드는 30일간 복원할 수 있으며 이후 목록을 새로 고칠 때 삭제 처리됩니다. 변경 내용은 다른 기기에도 동기화될 수 있습니다. 앱 데이터를 지우기 전에 필요한 내용을 백업하고 동기화와 AI 연결을 해제하세요. 공식 MCP는 해제 요청을 받으면 연결 정보를 삭제하고 검색 파일 삭제를 시도합니다. 실패하면 다시 시도하고 필요시 클라우드 접근 권한을 취소하세요. 남은 클라우드 파일, 변경 요청, 백업, 내보낸 파일과 AI 기록은 각 저장 위치에서 삭제하세요."
+        ],
+        [
+          "운영자 및 문의",
+          "운영자는 TrueFav입니다. 정보 처리나 삭제 문의는 아래 주소를 이용하세요. 비밀번호, 인증 코드와 개인 자료는 보내지 마세요."
+        ]
+      ]
+    },
+    "zh-CN": {
+      "name": "简体中文",
+      "title": "隐私政策",
+      "sections": [
+        [
+          "设备上的数据",
+          "TrueFav 安卓版将您分享或输入的网址、文章、笔记、图片、文件信息、标签、草稿和设置保存在设备上，供整理与搜索。无需注册 TrueFav 账号。本地搜索不会将搜索词或收藏库发送给开发者。我们不投放广告，也不出售数据。 “最近打开的卡片”默认关闭。开启后，此设备的配置文件会记录最多 30 张卡片的标识信息。历史记录可随时清除，不会同步、备份或与 AI 共享。"
+        ],
+        [
+          "小组件和身份验证",
+          "小组件会在设备上另存笔记摘录等显示内容。能看到主屏幕的人也能读到这些内容。勾选任务后会在后台保存，如已启用同步还会进行同步。Android 负责验证身份，TrueFav 不会获取指纹或面部数据。经您允许，还会显示置顶标签和已保存搜索的名称。小组件不会收到已保存搜索的搜索词或筛选条件。"
+        ],
+        [
+          "图片和网站",
+          "首次安装时，主配置默认从相应服务器加载网页、视频和 X 的缩略图。您可以在图片与网站图标设置中更改。网站图标、pixiv 预览、图片直链和 phixiv 可分别设置。加载图片或检查链接会向目标网站提供 IP 地址、请求时间、路径或作品 ID 等信息。启用更新检查后会连接 GitHub Pages。在 Android 上，同时开启 phixiv 封面和单独的图片信息查询后，仅当屏幕上显示的作品缺少图片信息或加载失败时，才会将作品 ID 发送给 phixiv。phixiv 也会收到您的 IP 地址。查询结果仅供临时显示，不会存入卡片、同步或分享给 AI。"
+        ],
+        [
+          "草稿与离线副本",
+          "草稿可能包含正文、标题、链接、图片、标签、作者和摘要等。每个配置文件最多保存 20 份。保存、放弃或永久删除卡片时会清除相应草稿。最后编辑已超过 30 天的草稿会在打开该草稿或新建草稿时删除。在“离线阅读”中选择保存后，应用会直接从所示网站获取正文或图片，不发送 Cookie 或来源页面信息。重新加载图片时会连接正常显示图片时使用的来源网站。正文（最多前 5 万字）或一张缩小的静态图片及相应网址保存在此设备上。在卡片详情中删除副本或永久删除卡片即可清除副本。草稿和副本不参与同步、AI 共享或备份。"
+        ],
+        [
+          "文字识别",
+          "经您同意后，Google ML Kit 在设备上识别文字。识别过程不会把图片和识别结果发送给 Google。为诊断和分析使用情况，Google 会收到设备及系统信息、应用版本、安装标识符、功能使用情况和错误信息等。保存到笔记中的文字遵循您的同步和分享设置。"
+        ],
+        [
+          "云同步和文件",
+          "连接 Google Drive 或 Dropbox 后，我们使用邮箱地址、账号 ID 和身份验证信息核对账号并维持连接，将选定配置中的卡片、笔记及所附图片的压缩副本等同步到您的云端。选择上传原文件时会将该文件发送到 Google Drive。通信使用 HTTPS，主配置保存的凭据通过 Android Keystore 保护。停止同步后仍会保留已有副本。"
+        ],
+        [
+          "可选的 AI 连接",
+          "选择分享的内容保存在您的云端，搜索结果等会传给您连接的 AI。官方 MCP 服务临时处理搜索和更改请求，不保留卡片和笔记正文，仅保存连接所需的凭据和有效期等。AI 打开单独授权的图片链接时可能会访问 phixiv 等网站。是否保留历史记录或用于训练取决于 AI 服务商及设置。使用自定义服务器时请查看其运营方政策。"
+        ],
+        [
+          "保留与删除",
+          "设备数据保留至您主动删除。回收站中的卡片可在30天内恢复，到期后刷新列表时会处理删除操作。所做更改可能会同步到其他设备。清除应用数据前，请备份所需内容，并断开同步和 AI 连接。官方 MCP 收到断开请求后会删除连接信息，并尝试删除搜索文件。若失败请重试，必要时撤销云端授权。其余云端文件、更改请求、备份、导出文件和 AI 历史记录需分别到对应位置删除。"
+        ],
+        [
+          "运营方和联系方式",
+          "本应用由 TrueFav 运营。如有数据处理或删除方面的问题，请通过下方地址联系我们。请勿发送密码、验证码或私人内容。"
+        ]
+      ]
+    },
+    "zh-TW": {
+      "name": "繁體中文",
+      "title": "隱私權政策",
+      "sections": [
+        [
+          "裝置上的資料",
+          "TrueFav Android 版將您分享或輸入的網址、文章、筆記、圖片、檔案資訊、標籤、草稿及設定儲存在裝置中，方便整理和搜尋。無須註冊 TrueFav 帳戶。在裝置內搜尋時，不會將搜尋字詞或收藏庫傳給開發者。我們不刊登廣告，也不販售資料。 「最近開啟的卡片」預設關閉。啟用後，此裝置的設定檔會記錄最多 30 張卡片的識別資訊。可隨時清除記錄，記錄不會同步、備份或與 AI 共用。"
+        ],
+        [
+          "小工具和身分驗證",
+          "小工具會在裝置上另存筆記摘錄等顯示內容。看得到主畫面的人也能讀到這些內容。勾選工作後會在背景儲存，若已啟用同步也會進行同步。Android 負責身分驗證，TrueFav 不會取得指紋或臉部資料。經您允許，還會顯示置頂標籤與已儲存搜尋的名稱。小工具不會收到已儲存搜尋的搜尋字詞或篩選條件。"
+        ],
+        [
+          "圖片和網站",
+          "首次安裝時，主要設定檔預設會從來源網站載入網頁、影片和 X 的縮圖。您可在圖片與網站圖示設定中變更。網站圖示、pixiv 預覽、圖片直連和 phixiv 可個別設定。載入圖片或檢查連結會向目的地提供 IP 位址、請求時間、路徑或作品 ID 等資訊。啟用更新檢查後會連線至 GitHub Pages。在 Android 上，同時開啟 phixiv 封面和獨立的圖片資訊查詢後，只有在畫面上的作品缺少圖片資訊或載入失敗時，才會將作品 ID 傳送給 phixiv。phixiv 也會收到您的 IP 位址。查詢結果僅供暫時顯示，不會存入卡片、同步或分享給 AI。"
+        ],
+        [
+          "草稿與離線副本",
+          "草稿可能包含內文、標題、連結、圖片、標籤、作者與摘要等。每個設定檔最多保留 20 份。儲存、捨棄或永久刪除卡片時會清除相應草稿。上次編輯已超過 30 天的草稿會在開啟該草稿或新增草稿時刪除。在「離線閱讀」中選擇儲存後，應用程式會直接從畫面上顯示的網站取得內文或圖片，不傳送 Cookie 或來源網頁資訊。重新載入圖片時會連線至一般顯示圖片時使用的來源網站。內文（最多前 5 萬字）或一張縮小的靜態圖片與相應網址會儲存在此裝置上。在卡片詳細資料中刪除副本或永久刪除卡片即可清除副本。草稿與副本不會同步、與 AI 分享或備份。"
+        ],
+        [
+          "文字辨識",
+          "經您同意後，Google ML Kit 在裝置上辨識文字。辨識過程不會將圖片和結果傳給 Google。為了診斷和分析使用情形，Google 會收到裝置及系統資訊、應用程式版本、安裝識別碼、功能使用情形和錯誤資訊等。儲存到筆記中的文字會套用您的同步和分享設定。"
+        ],
+        [
+          "雲端同步和檔案",
+          "連線至 Google Drive 或 Dropbox 後，我們會使用電子郵件地址、帳戶 ID 和驗證資訊核對帳戶並維持連線，將所選設定檔的卡片、筆記及附加圖片的壓縮副本等同步至您的雲端。選擇上傳原始檔時會將該檔案傳送至 Google Drive。通訊使用 HTTPS，主要設定檔儲存的憑證由 Android Keystore 保護。停止同步後仍會保留現有副本。"
+        ],
+        [
+          "選用的 AI 連線",
+          "選擇分享的內容會儲存在您的雲端，搜尋結果等會傳給您連線的 AI。官方 MCP 服務會暫時處理搜尋和變更要求，不保留卡片及筆記內文，會儲存連線所需的憑證及有效期限等。AI 開啟個別授權的圖片連結時可能會連線至 phixiv 等網站。是否保留紀錄或用於訓練，取決於 AI 服務供應商及設定。使用自訂伺服器時請查閱營運者的政策。"
+        ],
+        [
+          "保留和刪除",
+          "裝置資料會保留至您刪除為止。垃圾桶內的卡片可在30天內還原，期限過後重新整理清單時會處理刪除作業。變更可能會同步到其他裝置。清除應用程式資料前，請備份所需內容並中斷同步和 AI 連線。官方 MCP 收到中斷要求後會刪除連線資訊，並嘗試刪除搜尋檔案。若失敗請重試，必要時撤銷雲端授權。其餘雲端檔案、變更要求、備份、匯出檔案及 AI 紀錄需至各自的儲存位置刪除。"
+        ],
+        [
+          "營運者和聯絡方式",
+          "本應用程式由 TrueFav 營運。如有資料處理或刪除方面的問題，請透過下方地址聯絡我們。請勿傳送密碼、驗證碼或私人內容。"
+        ]
+      ]
+    }
+  }
+}

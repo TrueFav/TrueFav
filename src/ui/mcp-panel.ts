@@ -84,6 +84,7 @@ export function mcpControls(panel: HTMLElement, job?: McpJob) {
     active = !!state;
     box.toggleAttribute('data-configured', active);
     controls.replaceChildren();
+    delete controls.dataset.mcpEditing;
     tell('');
 
     // 以前書き出したファイルはプラグインを外しても残る。共有を停止するまで設定を示す。
@@ -95,14 +96,23 @@ export function mcpControls(panel: HTMLElement, job?: McpJob) {
           uiText('pixivの画像閲覧用リンクはオンです。', 'Viewing links for pixiv are on.'),
         ),
       );
+      if (state.phixivImages)
+        controls.append(
+          el(
+            'p',
+            'field-hint',
+            uiText('許可した作品の1枚目の画像URLも共有', 'Include the first image URL for approved works'),
+          ),
+        );
+      if (phixivPlugin) controls.append(el('p', 'field-hint', phixivPlugin.mcp.trainingNotice()));
     }
 
     // 確認できなかったファイルには触れず、設定の記録だけを解除する。
     if (state?.unverified) {
       tell(
         uiText(
-          '「{0}」への初回の書き出しを確認できませんでした。自動更新は停止中です。共有内容が残っている可能性があります。AIとの接続を切り、ファイルを確認して、不要な場合は手動で削除してください。',
-          'Could not confirm the first export to “{0}”. Updates are off, but shared data may remain. Disconnect your AI client, check the file and delete it manually if no longer needed.',
+          '「{0}」への書き出しを確認できませんでした。自動更新は停止中です。共有内容が残っている可能性があります。AIとの接続を切り、ファイルを確認して、不要な場合は手動で削除してください。',
+          'Could not confirm the export to “{0}”. Updates are off, but shared data may remain. Disconnect your AI client, check the file and delete it manually if no longer needed.',
           state.name,
         ),
         true,
@@ -195,6 +205,7 @@ export function mcpControls(panel: HTMLElement, job?: McpJob) {
 
   // 共有開始前の入力を、自動更新の通知で消さないようにする。
   panelUpdates.mcp = (state) => {
+    if (controls.dataset.mcpEditing && state && !state.paused && !state.unverified) return;
     if (box.isConnected && !busy && (active || state)) show(state);
   };
 

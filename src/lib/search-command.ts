@@ -1,8 +1,8 @@
 import { hasPagePanel, panelSender } from './page-panel';
 import { uiText } from './i18n';
-import { visitLibrary } from './library-visit';
+import { detailVisit, isDetailVisit, visitLibrary } from './library-visit';
 import { searchIntent, webSearchEnabled, webSearchKey, type SearchAction } from './quick-search';
-import { searchSuggestions } from './quick-search-results';
+import { recentLinks, searchSuggestions } from './quick-search-results';
 import { activateTab, matchingTabs } from './open-tabs';
 import { newTabSuggestionsKey, openTabLabel, openTabsKey, type SearchLink } from './quick-search';
 import { registerSearchWindow } from './search-window';
@@ -177,7 +177,11 @@ export function registerSearch(api: typeof chrome, launch: Launch) {
       );
       return true;
     }
-    if (message?.type === 'truefav:quick-search:run' || message?.type === 'truefav:quick-search:open') {
+    if (
+      message?.type === 'truefav:quick-search:run' ||
+      message?.type === 'truefav:quick-search:open' ||
+      message?.type === 'truefav:quick-search:detail'
+    ) {
       // 小窓の中に結果タブを作ると閉じたときに失われる。通常のウィンドウへ戻す。
       const popup = sender.frameId === 0;
       const target = popup
@@ -190,12 +194,17 @@ export function registerSearch(api: typeof chrome, launch: Launch) {
       target
         .then(async (source) => {
           if (!source?.active || source.incognito) return false;
+          if (message.type === 'truefav:quick-search:detail') {
+            if (!isDetailVisit(message.detail)) return false;
+            return (await visitLibrary(await launch(source), detailVisit(message.detail))) === 'opened';
+          }
           if (message.type === 'truefav:quick-search:open') {
             // 新しいタブが開くと検索窓は消えるので、本体側で選択の記録まで完了する。
             const url = safeUrl(message.url);
             if (!url) return false;
             await navigate(api, source, url, 'newForegroundTab');
-            await recordSearchChoice(url).catch(() => {});
+            // 追加プロファイルから開いたURLをメインの候補順位に記録しない。
+            if (!message.privateSearch) await recordSearchChoice(url).catch(() => {});
             return true;
           }
           return runSearch(
@@ -211,7 +220,11 @@ export function registerSearch(api: typeof chrome, launch: Launch) {
       return true;
     }
     if (message?.type === 'truefav:quick-search:suggest' && typeof message.text === 'string') {
-      searchSuggestions(api, message.text, tab).then(reply, () => reply([]));
+      const rows =
+        message.text === '' && message.recent === true
+          ? recentLinks(api, tab)
+          : searchSuggestions(api, message.text, tab, true);
+      rows.then(reply, () => reply([]));
       return true;
     }
     return false;

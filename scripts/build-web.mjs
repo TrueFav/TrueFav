@@ -1,3 +1,4 @@
+import { androidPrivacyPage } from './android-privacy.mjs';
 import { writeLibraryPages } from './library-pages.mjs';
 // Web 版の公開先には画面に必要なものだけを出す。拡張専用のファイルや設定は含めない。
 
@@ -150,6 +151,7 @@ for (const [dir, images] of Object.entries({
   }
 }
 await writeLibraryPages(out, site);
+await writeFile(new URL('android-privacy.html', out), await androidPrivacyPage());
 for (const [name, data] of shell) await writeFile(new URL(name, out), data);
 // 旧版のサービスワーカーは / と /index.html をキャッシュから返す。
 // 引き継ぎ専用の入口は別のパスで配信し、今後も shell には含めない。
@@ -162,6 +164,18 @@ for (const name of ['LICENSE.txt', 'ASSETS.md', 'THIRD_PARTY_LICENSES.txt', 'ins
 }
 
 await writeFile(new URL('sw.js', out), sw);
+
+// 配布開始後に公開済みの版だけを指定する。開発中の package.json の版は通知しない。
+const releases = JSON.parse(await readFile('web/mobile-release.json', 'utf8'));
+for (const os of ['android', 'ios']) {
+  const value = releases[os];
+  if (value !== null && (typeof value !== 'string' || !/^\d{1,5}\.\d{1,5}\.\d{1,5}$/.test(value)))
+    throw new Error('Invalid mobile release: ' + os);
+}
+await writeFile(
+  new URL('mobile-release.json', out),
+  JSON.stringify({ android: releases.android, ios: releases.ios }),
+);
 
 // 前のビルドで生成された JavaScript と CSS のうち、使わなくなったものだけを片付ける。
 for (const name of await readdir(new URL('assets/', out))) {

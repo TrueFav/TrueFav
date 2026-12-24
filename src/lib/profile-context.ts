@@ -3,17 +3,17 @@ import type { Descriptor } from './profiles';
 
 let main: Promise<IDBDatabase> | undefined;
 let selected: IDBDatabase | undefined;
-let profile: { id: string; locked: boolean } | undefined;
+let profile: { id: string; name: string; locked: boolean } | undefined;
 let reserved = false;
 
 // タブの生涯を通して保存先は1つ。開く途中やロック後はメインに書き戻さない。
 export function reserveProfile() {
   reserved = true;
 }
-export function bindProfile(database: IDBDatabase, { id, lock }: Descriptor) {
+export function bindProfile(database: IDBDatabase, { id, name, lock }: Descriptor) {
   if (!reserved || selected) throw new Error('Unexpected profile binding');
   selected = database;
-  profile = { id, locked: !!lock };
+  profile = { id, name, locked: !!lock };
 }
 export function openedProfile(): Readonly<typeof profile> {
   return profile;

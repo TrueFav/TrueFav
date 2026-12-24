@@ -6,7 +6,7 @@ import { capacityPreview } from './capacity';
 import { field, hint, type PanelActions } from './common';
 import { confirmSharing, sharingOptions } from './scope';
 
-const officialServer = 'https://truefav-mcp.truefav.workers.dev';
+import { officialServer } from '../../lib/mcp-publisher';
 
 export function showSetup(
   body: HTMLElement,

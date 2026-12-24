@@ -24,7 +24,14 @@ function mockBackend(
       _path: string,
     ): Promise<{
       statusCode: number;
-      body?: Record<string, { ETag: string; 'Content-Type'?: string; 'Content-Length'?: string | number }>;
+      body?: Record<
+        string,
+        {
+          ETag: string;
+          'Content-Type'?: string;
+          'Content-Length'?: string | number;
+        }
+      >;
     }> => {
       throw new Error('Unpatched listing should not execute');
     },
@@ -47,16 +54,24 @@ function mockBackend(
   return { backend, requests, cache };
 }
 
-const response = (value: unknown) => ({ status: 200, responseText: JSON.stringify(value) });
+const response = (value: unknown) => ({
+  status: 200,
+  responseText: JSON.stringify(value),
+});
 
 test('Drive folder discovery only requests the visible remotestorage/truefav path', async () => {
   for (const [path, name] of [
     ['/', 'remotestorage'],
     ['/remotestorage/', 'truefav'],
   ]) {
-    const folder = { ...item(1, name), mimeType: 'application/vnd.google-apps.folder' };
+    const folder = {
+      ...item(1, name),
+      mimeType: 'application/vnd.google-apps.folder',
+    };
     const { backend, requests, cache } = mockBackend([
-      response({ items: [folder, item(2, name), { ...folder, title: 'other' }] }),
+      response({
+        items: [folder, item(2, name), { ...folder, title: 'other' }],
+      }),
     ]);
     const listing = await backend._getFolder(path);
     assert.equal(
@@ -72,7 +87,10 @@ test('Drive folder discovery only requests the visible remotestorage/truefav pat
 
 test('Google Drive listing follows nextPageToken beyond 1,000 files and populates the complete cache', async () => {
   const first = Array.from({ length: 1000 }, (_, index) => item(index));
-  const folder = { ...item(1002, '日本語 folder'), mimeType: 'application/vnd.google-apps.folder' };
+  const folder = {
+    ...item(1002, '日本語 folder'),
+    mimeType: 'application/vnd.google-apps.folder',
+  };
   const { backend, requests, cache } = mockBackend([
     response({ items: first, nextPageToken: 'page +/2=' }),
     response({ items: [item(1000), item(1001), folder] }),
@@ -104,7 +122,10 @@ test('同期用のフォルダーが同名で複数ある場合は、どちら�
     ['/remotestorage/truefav/', 'posts'],
     ['/remotestorage/trial/', 'articles'],
   ]) {
-    const first = { ...item(1, name), mimeType: 'application/vnd.google-apps.folder' };
+    const first = {
+      ...item(1, name),
+      mimeType: 'application/vnd.google-apps.folder',
+    };
     const { backend, cache } = mockBackend([response({ items: [first, { ...first, id: 'other' }] })]);
     await assert.rejects(backend._getFolder(path), (error) => {
       assert.match(userErrorMessage(error, '同期できませんでした。'), /同名/);
@@ -119,6 +140,7 @@ test('別ページで同じ同期ファイル名に異なるIDが見つかると
   for (const [path, name] of [
     ['/remotestorage/truefav/posts/', '123.json'],
     ['/remotestorage/truefav/posts/', 'pack-v1-2f.json'],
+    ['/remotestorage/truefav/posts/pins-v1/', 'state.json'],
     ['/remotestorage/trial/posts/', bookmark],
     ['/remotestorage/truefav/articles/', bookmark],
   ]) {
@@ -133,7 +155,10 @@ test('別ページで同じ同期ファイル名に異なるIDが見つかると
 
 test('同じIDの再掲、ゴミ箱の同名ファイル、同期対象外の名前の重複は無視する', async () => {
   const { backend, cache } = mockBackend([
-    response({ items: [item(1), item(2, 'memo.json')], nextPageToken: 'second' }),
+    response({
+      items: [item(1), item(2, 'memo.json')],
+      nextPageToken: 'second',
+    }),
     response({
       items: [item(1), { ...item(3, '1.json'), labels: { trashed: true } }, item(4, 'memo.json')],
     }),
@@ -166,7 +191,9 @@ test('empty intermediate pages are followed and missing folders retain 404 behav
   assert.equal(Object.keys((await backend._getFolder('/posts/')).body!).length, 1);
   assert.equal(requests.length, 2);
   const missing = mockBackend([], null);
-  assert.deepEqual(await missing.backend._getFolder('/missing/'), { statusCode: 404 });
+  assert.deepEqual(await missing.backend._getFolder('/missing/'), {
+    statusCode: 404,
+  });
   assert.equal(missing.requests.length, 0);
 });
 

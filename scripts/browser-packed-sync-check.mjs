@@ -3,6 +3,7 @@
 // node --import tsx scripts/browser-packed-sync-check.mjs googledrive 30000 80
 // 末尾に migrate を付けると、個別形式で同期済みの端末からの自動移行を測る。
 // resume は 0.21.1 の併存状態から移行中に削除の応答だけを失い、再起動で復帰する。
+// resilience は同じ組への並行更新と、通信断・容量不足からの再起動を検証する。
 // Dropboxは、試験用の複製で dropboxAppKey を packed-fixture にしてビルドする。
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -17,11 +18,12 @@ const [provider = 'googledrive', sizeText = '1024', delayText = '0', mode = 'fre
 const size = Number(sizeText);
 const delay = Number(delayText);
 assert(['googledrive', 'dropbox'].includes(provider));
-assert(['fresh', 'migrate', 'resume'].includes(mode));
+assert(['fresh', 'migrate', 'resume', 'resilience'].includes(mode));
 assert(Number.isInteger(size) && size >= 3 && size <= 100_000);
 assert(Number.isInteger(delay) && delay >= 0 && delay <= 2000);
 const resume = mode === 'resume';
-const migrate = mode !== 'fresh';
+const resilience = mode === 'resilience';
+const migrate = mode === 'migrate' || resume;
 const google = provider === 'googledrive';
 const site = 'https://packed.invalid';
 const directory = process.env.TRUEFAV_WEB_BUILD || 'web-dist';
@@ -75,7 +77,10 @@ function store(name, request) {
   const bytes = request.postDataBuffer().length;
   stats.writes++;
   stats.sentBytes += bytes;
-  assert(['seed', 'interrupt', 'edit'].includes(stats.step), '受信側で書き込みが発生しました');
+  assert(
+    ['seed', 'interrupt', 'edit', 'parallel', 'retry'].includes(stats.step),
+    '受信側で書き込みが発生しました',
+  );
   return remember(name, body, bytes);
 }
 
@@ -144,6 +149,52 @@ const folders = [
 }));
 const tickets = {};
 const sessions = new Map();
+let fault,
+  collisions = 0,
+  rejections = 0;
+// 同じ版を取得済みの2端末を送信直前で待ち合わせ、先に確定した版を後から上書きさせない。
+let gate;
+async function raceOrFail(route, name, expected) {
+  if (!resilience || !expected) return false;
+  if (fault) {
+    rejections++;
+    if (fault === 'offline') await route.abort('internetdisconnected');
+    else if (google)
+      await send(route, { error: { errors: [{ reason: 'storageQuotaExceeded' }], code: 403 } }, {}, 403);
+    else
+      await send(
+        route,
+        { error: { '.tag': 'insufficient_space' }, error_summary: 'insufficient_space/' },
+        {},
+        507,
+      );
+    return true;
+  }
+  if (gate?.name === name) {
+    const wait = gate;
+    if (++wait.count === 2) {
+      gate = undefined;
+      wait.release();
+    } else {
+      await Promise.race([wait.ready, pause(25000, undefined, { ref: false })]);
+      assert.equal(wait.count, 2, '両端末が送信するまで待ちました');
+    }
+  }
+  if (files.get(name)?.rev === expected) return false;
+  collisions++;
+  if (google) await send(route, { error: { code: 412 } }, {}, 412);
+  else
+    await send(
+      route,
+      {
+        error: { '.tag': 'path', path: { '.tag': 'conflict', conflict: { '.tag': 'file' } } },
+        error_summary: 'path/conflict/file/',
+      },
+      {},
+      409,
+    );
+  return true;
+}
 let session = 0;
 
 function driveFile(file) {
@@ -159,7 +210,7 @@ function driveFile(file) {
 }
 
 // Drive の新規作成は親フォルダーでの予約、同名検索、送信開始、本文送信を区別する。
-function googleResponse(route, url, request) {
+async function googleResponse(route, url, request) {
   assert.equal(url.origin, drive);
   const path = url.pathname;
   const method = request.method();
@@ -222,9 +273,10 @@ function googleResponse(route, url, request) {
   const id = url.searchParams.get('upload_id');
   if (id) {
     assert.equal(method, 'PUT');
-    const name = sessions.get(id);
+    const { name, rev } = sessions.get(id);
     assert(name);
     sessions.delete(id);
+    if (await raceOrFail(route, name, rev)) return;
     return send(route, driveFile(store(name, request)));
   }
   const body = request.postDataJSON();
@@ -236,7 +288,7 @@ function googleResponse(route, url, request) {
     assert.equal(body.parents[0].id, 'cards');
     assert(!files.has(body.title));
   }
-  sessions.set(String(++session), current?.name ?? body.title);
+  sessions.set(String(++session), { name: current?.name ?? body.title, rev: current?.rev });
   return send(route, {}, { Location: drive + path + '?uploadType=resumable&upload_id=' + session });
 }
 
@@ -256,7 +308,7 @@ function dropboxFile(file) {
   };
 }
 
-function dropboxResponse(route, url, request) {
+async function dropboxResponse(route, url, request) {
   const path = url.pathname;
   const content = url.origin === 'https://content.dropboxapi.com';
   if (!content) assert.equal(url.origin, 'https://api.dropboxapi.com');
@@ -304,6 +356,7 @@ function dropboxResponse(route, url, request) {
   assert.equal(path, '/2/files/upload');
   assert.equal(args.autorename, false);
   assert.equal(args.strict_conflict, true);
+  if (await raceOrFail(route, name, args.mode?.update)) return;
   assert.deepEqual(args.mode, current ? { '.tag': 'update', update: current.rev } : { '.tag': 'add' });
   return send(route, dropboxFile(store(name, request)));
 }
@@ -465,7 +518,106 @@ function seedMixedFiles() {
   }
 }
 
-async function measure(page, step) {
+// 通信エラー時は、次の起動で送信し直せることまで調べる。
+async function failedWrite(page, item, cause) {
+  await populate(page, [item], true);
+  fault = cause;
+  const prior = rejections;
+  await runSync(page, cause);
+  assert(rejections > prior);
+  fault = undefined;
+  await page.goto(site + '/park');
+  const change = await page.evaluate(async (id) => {
+    const read = (request) =>
+      new Promise((ok, fail) => {
+        request.onsuccess = () => ok(request.result);
+        request.onerror = () => fail(request.error);
+      });
+    const db = await read(indexedDB.open('truefav'));
+    try {
+      const t = db.transaction(['posts', 'pending']);
+      return await Promise.all([
+        read(t.objectStore('posts').get(id)),
+        read(t.objectStore('pending').get(id)),
+      ]);
+    } finally {
+      db.close();
+    }
+  }, item.id);
+  assert.deepEqual(change[0], item);
+  assert.equal(change[1]?.id, item.id);
+  console.log('PASS', cause, 'preserved pending edit');
+}
+
+async function checkResilience(sender, receiver, packs) {
+  const target = packs.find((p) => p.body.cards.length >= 2);
+  assert(target);
+  const [a, b] = target.body.cards.map((c) => cards.findIndex((x) => x.id === c.id));
+  for (const i of [a, b])
+    cards[i] = { ...cards[i], updatedAt: '2026-01-05T01:00:00.000Z', memo: '同時編集 ' + i };
+  await populate(sender, [cards[a]], true);
+  await populate(receiver, [cards[b]], true);
+  const barrier = { name: target.name, count: 0 };
+  barrier.ready = new Promise((ok) => (barrier.release = ok));
+  gate = barrier;
+  await Promise.all(
+    [sender, receiver].map(async (page) => {
+      await runSync(page, 'parallel');
+      await page.goto(site + '/park');
+    }),
+  );
+  assert.equal(barrier.count, 2);
+  assert.equal(collisions, 1);
+  // APIによって競合を同じセッションで再試行する場合と再起動で回復する場合を両方確認。
+  for (const device of [sender, receiver]) {
+    await runSync(device, 'retry');
+    await device.goto(site + '/park');
+  }
+  const checkAll = () => {
+    const actual = new Map(currentPacks().flatMap((p) => p.body.cards.map((c) => [c.id, c])));
+    assert.equal(actual.size, cards.length);
+    for (const card of cards) assert.deepEqual(actual.get(card.id), card);
+  };
+  checkAll();
+  for (const [i, cause] of [
+    [a, 'offline'],
+    [b, 'quota'],
+  ]) {
+    const item = { ...cards[i], updatedAt: '2026-01-06T01:00:00.000Z', memo: '再送 ' + cause };
+    await failedWrite(sender, item, cause);
+    checkAll();
+    cards[i] = item;
+    await measure(sender, 'retry');
+    checkAll();
+    await measure(receiver, 'receive');
+  }
+  // 両端末で全レコードの内容を照合。全件を一度にブラウザから取り出さない。
+  const map = new Map(cards.map((c) => [c.id, c]));
+  for (const page of [sender, receiver]) {
+    for (let i = 0; i < size; i += 1000) {
+      const rows = await page.evaluate(async (offset) => {
+        const read = (request) =>
+          new Promise((ok, fail) => {
+            request.onsuccess = () => ok(request.result);
+            request.onerror = () => fail(request.error);
+          });
+        const db = await read(indexedDB.open('truefav'));
+        try {
+          return await read(
+            db.transaction('posts').objectStore('posts').getAll(IDBKeyRange.lowerBound(offset), 1000),
+          );
+        } finally {
+          db.close();
+        }
+      }, ordered[i]);
+      const expected = ordered.slice(i, i + 1000).map((id) => map.get(id));
+      assert.deepEqual(rows, expected);
+    }
+  }
+  console.log('PASS parallel, offline, quota and full verification on two devices', size);
+}
+
+async function runSync(page, step) {
   stats = { step, requests: 0, writes: 0, retired: 0, reads: 0, lists: 0, sentBytes: 0, responseBytes: 0 };
   await page.goto(site + '/index.html');
   await page.waitForFunction(
@@ -479,6 +631,12 @@ async function measure(page, step) {
   assert.deepEqual(errors, []);
   const full = stages.find(([state]) => state.includes('全件照合'));
   assert(full);
+  if (fault) assert(!label.includes('接続済み'));
+  return { label, finishedMs, full };
+}
+
+async function measure(page, step) {
+  const { label, finishedMs, full } = await runSync(page, step);
   if (step === 'interrupt') {
     assert(!label.includes('接続済み'), '削除結果を確認する前に同期を完了しました');
     assert.equal(retired.size, 1);
@@ -585,6 +743,7 @@ try {
   const receive = await measure(receiver, 'receive');
   assert.equal(receive.reads, affected.length);
   assert.equal(receive.writes, 0);
+  if (resilience) await checkResilience(sender, receiver, currentPacks());
   assert.equal(Object.keys(tickets).length, 0);
   assert.equal(sessions.size, 0);
   console.log('PASS');

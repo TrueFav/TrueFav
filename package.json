@@ -1,6 +1,6 @@
 {
   "name": "truefav",
-  "version": "0.21.3",
+  "version": "0.23.2",
   "license": "MIT",
   "private": true,
   "type": "module",
@@ -51,6 +51,7 @@
     "check:library-filters": "node scripts/browser-library-filters-check.mjs",
     "check:batch-tags": "node scripts/browser-batch-tags-check.mjs",
     "check:split": "node scripts/browser-split-check.mjs",
+    "check:card-detail": "node scripts/browser-card-detail-check.mjs",
     "check:notes": "node scripts/browser-notes-check.mjs",
     "check:card-pins": "node scripts/browser-card-pins-check.mjs",
     "check:phixiv-redraw": "node scripts/browser-phixiv-redraw-check.mjs",

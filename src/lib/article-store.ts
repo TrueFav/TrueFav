@@ -78,6 +78,22 @@ export async function articleSnapshot() {
   return new Map(rows.map((row) => [row.id, row]));
 }
 
+// 本文の有無はURLや版記録から推測しない。表示に必要な本文と索引をキーだけで照合する。
+export async function readableArticleIds() {
+  const store = (await db()).transaction('meta').objectStore('meta');
+  const [bodies, indexes] = await Promise.all([
+    request(store.getAllKeys(prefixRange(bodyPrefix))),
+    request(store.getAllKeys(prefixRange(indexPrefix))),
+  ]);
+  const indexed = new Set(indexes);
+  const result = new Set<string>();
+  for (const key of bodies) {
+    const id = String(key).slice(bodyPrefix.length);
+    if (indexed.has(indexPrefix + id)) result.add(id);
+  }
+  return result;
+}
+
 export async function readArticleForSync(id: string) {
   const store = (await db()).transaction('meta').objectStore('meta');
   const [index, body]: [ArticleIndex | undefined, ArticleBody | undefined] = await Promise.all([

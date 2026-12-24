@@ -1,36 +1,23 @@
 import type { Favorite } from '../lib/types';
 import { uiText } from '../lib/i18n';
-import { renderMarkdown, type MarkdownOptions, type MarkdownTable } from '../lib/markdown';
-import { serializeMarkdownTable } from '../lib/markdown-table';
-import { gridEditor, type Cell } from './markdown-grid';
+import type { MarkdownOptions } from '../lib/markdown';
+import { createMarkdownEditor } from './markdown-editor';
+import { renderNote } from './markdown-view';
 import { expandMarkdown } from './markdown-workspace';
-import { markdownHistory } from './markdown-history';
-import { markdownTools } from './markdown-tools';
-import { markdownNavigation } from './markdown-navigation';
-import { markdownLinks } from '../lib/markdown-links';
-import { noteBacklinks } from '../lib/note-backlinks';
-import { isNoteUrl } from '../lib/note-url';
+import './styles/markdown-tools.css';
+import './styles/markdown-navigation.css';
+import './styles/memo-revisions.css';
+import { attachRevisions } from './memo-revisions';
+import { incomingCards } from './card-detail-relations';
 import { hasDeferredImages } from '../lib/attachment-summary';
 import { imageSrc } from '../lib/attachments';
 import { loadAttachments, MemoConflictError, updateMemo } from '../lib/client';
 import { isDemo, library, type LibraryView } from './library-state';
-import { button, el, iconButton } from './elements';
-import { action, dialog } from './dialogs';
+import { button, el } from './elements';
+import { action } from './dialogs';
+import { revisionPreview } from '../lib/memo-revisions';
 
-// 一覧が入れ替わったら古いメモと索引を解放できるようにする。
-const indexes = new WeakMap<Favorite[], ReturnType<typeof markdownLinks<Favorite>>>();
-const incoming = new WeakMap<Favorite[], ReturnType<typeof noteBacklinks>>();
-function noteIndex() {
-  const { posts } = library;
-  let findNote = indexes.get(posts);
-  if (!findNote) {
-    findNote = markdownLinks(posts);
-    indexes.set(posts, findNote);
-  }
-  return findNote;
-}
-
-function sourceTitle(post: Favorite) {
+export function sourceTitle(post: Favorite) {
   return (
     (post.kind === 'bookmark' && post.title) ||
     post.memo?.trim().split('\n', 1)[0].slice(0, 90) ||
@@ -42,16 +29,9 @@ export function appendBacklinks(
   parent: HTMLElement,
   post: Favorite,
   view: LibraryView | undefined,
-  open = (source: Favorite) => readLinked(source, view),
+  open = (source: Favorite) => readLinked(source),
 ) {
-  if (!isNoteUrl(post.url)) return;
-  const { posts } = library;
-  let links = incoming.get(posts);
-  if (!links) {
-    links = noteBacklinks(posts, noteIndex());
-    incoming.set(posts, links);
-  }
-  const sources = links.get(post.id);
+  const sources = incomingCards(post, library.posts);
   if (!sources?.length) return;
   const details = el('details', 'note-backlinks');
   details.append(
@@ -112,49 +92,16 @@ function deferred(body: HTMLElement, post: Favorite) {
   observer.observe(body);
 }
 
-// 通常の dialog() は前の画面を閉じる。編集中のプレビューから読むときはその上に重ねる。
-function linkedReader() {
-  const title = uiText('メモ', 'My note');
-  if (!document.querySelector('dialog[open]')) return dialog(title);
-  const box = el('dialog', 'dialog markdown-reader');
-  box.setAttribute('aria-label', title);
-  const close = () => box.close();
-  const head = el('div', 'dialog-heading');
-  head.append(el('h2', '', title), iconButton(uiText('閉じる', 'Close'), 'close', close));
-  const body = el('div', 'dialog-body');
-  const footer = el('div', 'dialog-footer');
-  box.append(head, body, footer);
-  document.body.append(box);
-  box.addEventListener('close', () => box.remove(), { once: true });
-  box.showModal();
-  return { box, body, footer, close };
+// エディタも同じ入口を使う。表示・保存の依存先は一覧の起動時に渡す。
+export type LinkOrigin = { input: HTMLTextAreaElement; id?: string };
+let openLinked: (target: Favorite, origin?: LinkOrigin) => void;
+
+export function installLinkReader(open: typeof openLinked) {
+  openLinked = open;
 }
 
-function readLinked(first: Favorite, view?: LibraryView) {
-  const modal = linkedReader();
-  const history: Favorite[] = [];
-  const back = button(uiText('戻る', 'Back'), 'button secondary', () => show(history.pop()!));
-  modal.footer.append(back, button(uiText('閉じる', 'Close'), 'button primary', modal.close));
-  function show(post: Favorite) {
-    releaseMarkdown(modal.body);
-    back.disabled = !history.length;
-    post = library.posts.find((item) => item.id === post.id) ?? post;
-    const title = el('h3', '', sourceTitle(post));
-    title.tabIndex = -1;
-    const open = (next: Favorite) => {
-      history.push(post);
-      show(next);
-    };
-    const content = view
-      ? savedMarkdown(post, view, open)
-      : markdownView(post.memo ?? '', post, undefined, open);
-    modal.body.replaceChildren(title, content);
-    appendBacklinks(modal.body, post, view, open);
-    modal.body.scrollTop = 0;
-    title.focus();
-  }
-  modal.box.addEventListener('close', () => releaseMarkdown(modal.body), { once: true });
-  show(first);
+export function readLinked(first: Favorite) {
+  openLinked(first);
 }
 
 export function markdownView(
@@ -165,15 +112,9 @@ export function markdownView(
   onTable?: MarkdownOptions['onTable'],
   onHeading?: MarkdownOptions['onHeading'],
 ) {
-  const body = renderMarkdown(source, {
-    resolveLink(target, kind) {
-      const { note, label } = noteIndex().details(post ?? {}, target, kind);
-      if (note) return { label, open: () => open(note) };
-    },
-    resolveImage(target) {
-      const image = post?.attachments?.images.find((i) => i.source === target);
-      if (image) return imageSrc(image);
-    },
+  const body = renderNote(source, library.posts, post, {
+    open,
+    images: post?.attachments?.images,
     onCheck,
     onTable,
     onHeading,
@@ -186,7 +127,7 @@ export function markdownView(
 export function savedMarkdown(
   post: Favorite,
   view: LibraryView,
-  open = (next: Favorite) => readLinked(next, view),
+  open = (next: Favorite) => readLinked(next),
 ) {
   let saved = post.memo ?? '';
   let pending = saved;
@@ -227,152 +168,57 @@ export function savedMarkdown(
   return body;
 }
 
-export function markdownEditor(input: HTMLTextAreaElement, save: HTMLButtonElement, post?: Favorite) {
+export function markdownEditor(
+  input: HTMLTextAreaElement,
+  save: HTMLButtonElement,
+  post?: Favorite,
+  open?: (next: Favorite) => void,
+) {
   const root = el('div', 'markdown-controls');
   const bar = el('div', 'markdown-bar');
   const preview = el('div', 'markdown-preview');
-  preview.dataset.empty = uiText(
-    '本文を入力すると、ここに表示されます。',
-    'Start typing to see your preview.',
-  );
   const message = el('div', 'markdown-feedback');
   message.setAttribute('role', 'status');
-  let writing = false;
-  let source = input.value;
   const toolbar = el('div', 'markdown-tool-row');
-  toolbar.append(markdownTools(input, addTable));
-  const history = markdownHistory(input, preview, toolbar, (text) => {
-    write(text);
-    paint();
-  });
-  const navigation = markdownNavigation(
-    input,
-    preview,
+  let previewPost = post;
+  const editor = createMarkdownEditor(input, {
     toolbar,
-    post?.id,
-    (name) => noteIndex()(post ?? {}, name, 'wiki'),
-    (start, end, text) => {
-      if (!replace(start, end, text)) return false;
-      paint();
-      return true;
+    preview,
+    links: { cards: () => library.posts, from: () => previewPost },
+    feedback: (text) => {
+      message.textContent = text;
     },
-  );
-  function tooLarge() {
-    message.textContent = uiText(
-      '表の編集は1,000セルまで、メモ全体は10万文字までです。',
-      'Edit up to 1,000 cells per table and 100,000 characters per note.',
-    );
-  }
-  function write(text: string) {
-    source = text;
-    writing = true;
-    try {
-      if (input.value !== text) input.value = text;
-      input.dispatchEvent(new Event('input', { bubbles: true }));
-    } finally {
-      writing = false;
-    }
-    message.textContent = '';
-  }
-  // セルに入力中はフォーカスと日本語変換を保つため、本文だけを書き換える。
-  function replace(start: number, end: number, text: string, field?: HTMLInputElement) {
-    if (input.disabled || input.readOnly || input.value !== source) return false;
-    if (source.length - end + start + text.length > 100000) {
-      tooLarge();
-      return false;
-    }
-    history.capture();
-    input.setRangeText(text, start, end, 'preserve');
-    history.record(source, field);
-    write(input.value);
-    return true;
-  }
-
-  function paint(focus?: Cell & { start: number }) {
-    const scroll = preview.scrollTop;
-    source = input.value;
-    releaseMarkdown(preview);
-    if (!source.trim()) {
-      preview.replaceChildren();
-      navigation.setHeadings([]);
-      return;
-    }
-    // 表のサイズを変更すると後続の表やチェックボックスの位置も変わる。
-    const tables: { element: HTMLTableElement; info: MarkdownTable; delta: number }[] = [];
-    function position(offset: number) {
-      let result = offset;
-      for (const t of tables) if (t.info.end <= offset) result += t.delta;
-      return result;
-    }
-    function check(offset: number, checked: boolean) {
-      const pos = position(offset);
-      if (/[ xX]/.test(source.charAt(pos)) && replace(pos, pos + 1, checked ? 'x' : ' '))
-        navigation.refresh();
-    }
-    const headings: { node: HTMLHeadingElement; offset: number }[] = [];
-    const body = markdownView(
-      source,
-      post,
-      check,
-      readLinked,
-      (element, info) => tables.push({ element, info, delta: 0 }),
-      (node, offset) => headings.push({ node, offset }),
-    );
-    preview.replaceChildren(body);
-    navigation.setHeadings(headings, position);
-    let select: ((cell: Cell) => void) | undefined;
-    for (const table of tables) {
-      const { element, info } = table;
-      const controller = gridEditor(
-        element,
-        info,
-        (next, target, field) => {
-          const start = position(info.start);
-          const end = position(info.end);
-          const text = serializeMarkdownTable(next, source.slice(start, end));
-          if (!replace(start, end, text, field)) return false;
-          if (target) paint({ start, ...target });
-          else {
-            table.delta = text.length - (info.end - info.start);
-            navigation.refresh();
-          }
-          return true;
-        },
-        tooLarge,
+    render(source, events, revision) {
+      releaseMarkdown(preview);
+      previewPost = revisionPreview(post, source, revision);
+      return markdownView(
+        source,
+        previewPost,
+        events.onCheck,
+        open ?? ((next) => openLinked(next, { input, id: post?.id })),
+        events.onTable,
+        events.onHeading,
       );
-      if (focus?.start === info.start) select = controller;
-    }
-    preview.scrollTop = scroll;
-    if (focus) select?.(focus);
-  }
-  function addTable() {
-    // 本文や既存の表を途中で分断しない。選択中の文章も残す。
-    const end = source.length;
-    const gap = !end || source.endsWith('\n\n') ? '' : source.endsWith('\n') ? '\n' : '\n\n';
-    const table = serializeMarkdownTable({
-      rows: [
-        ['', ''],
-        ['', ''],
-      ],
-      align: ['left', 'left'],
-    });
-    if (replace(end, end, gap + table)) paint({ start: end + gap.length, row: 0, column: 0 });
-  }
-  input.addEventListener('input', (event) => {
-    if (writing) return;
-    history.record(source, event instanceof InputEvent ? event.inputType : undefined);
-    message.textContent = '';
-    paint();
+    },
   });
+  toolbar.prepend(editor.tools);
+  if (post && !isDemo) attachRevisions(input, editor, post);
   const expand = button(
     uiText('広く編集', 'Expand editor'),
     'markdown-action markdown-expand',
-    () => expandMarkdown(input, root, toolbar, save, navigation.dismiss),
+    () => expandMarkdown(input, root, toolbar, save, editor.dismiss),
     'external',
   );
   expand.setAttribute('aria-haspopup', 'dialog');
-  bar.append(el('span', 'markdown-caption', uiText('プレビュー', 'Preview')), expand);
+  bar.append(el('span', 'markdown-caption', uiText('プレビュー', 'Preview')));
+  if (!open) bar.append(expand);
   root.append(toolbar, bar, message, preview);
-  paint();
-  return { root, edit: () => input.focus() };
+  return {
+    root,
+    edit: () => input.focus(),
+    revision: editor.revision,
+    resumeLinks: editor.resumeLinks,
+    repaint: editor.paint,
+    dismiss: editor.dismiss,
+  };
 }

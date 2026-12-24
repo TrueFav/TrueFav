@@ -1,23 +1,16 @@
 import { capturePreference, receiveProfileCaptures } from './profile-capture';
+import type { DetailVisit } from '../lib/library-visit';
 import { bindProfile, inProfile, libraryDatabase, openLibrary, reserveProfile } from '../lib/profile-context';
 import { awaitVault, openVault } from '../lib/profile-vault';
-import { profiles, type Profile, unlockProfile, sameDescriptor } from '../lib/profiles';
+import { profiles, type Profile, unlockProfile } from '../lib/profiles';
 import { deviceRegistered, supportsDeviceUnlock, unlockWithDevice } from '../lib/profile-device';
-import { passwordField, resetPassword } from './password-field';
-import { profileCredentials } from '../lib/profile-accounts';
-import { profileStore } from '../lib/profile-cloud-store';
-import { syncProfile } from '../lib/profile-sync';
-import {
-  getMeta,
-  LAST_SYNC_KEY,
-  resolveMemoConflict,
-  subscribe,
-  type PendingMemoConflict,
-} from '../lib/repository';
+import { passwordField, passwordInput, resetPassword } from './password-field';
+export { passwordInput } from './password-field';
+import { profileSessionSync, type ProfileSessionSync } from '../lib/profile-session-sync';
+import { profileSyncControls } from './profile-sync-controls';
 import { uiText } from '../lib/i18n';
-import { userErrorMessage } from '../lib/user-error';
 import { library, isDemo } from './library-state';
-import { action, dialog } from './dialogs';
+import { dialog } from './dialogs';
 import { profileBackups, profileCapacity, recoverBackupSummary, warnOnProfileSize } from './profile-health';
 import { button, el, icon } from './elements';
 import './styles/profiles.css';
@@ -35,32 +28,15 @@ export function switchToProfile(id: string) {
 }
 export let currentProfile: Profile | undefined;
 let key: CryptoKey | undefined;
-let running = false;
-let repeat = false;
+let syncSession: ProfileSessionSync | undefined;
 let leaving = false;
+let stopSharing: (() => void) | undefined;
 let deadline = 0;
-let activeRequest: AbortController | undefined;
 let updateStatus = () => {};
-let conflicts: PendingMemoConflict[] = [];
 
 const backLabel = () => uiText('メインに戻る', 'Back to main');
 const unlockLabel = () => uiText('ロックを解除', 'Unlock');
-const syncError = () =>
-  uiText(
-    'メインの「プロファイル」で接続先を確認してください。',
-    'Check the account under Profiles in the main library.',
-  );
 const passwordLabel = () => uiText('パスワード', 'Password');
-
-export function passwordInput(name: string, create = false) {
-  const input = el('input', 'text-input');
-  input.type = 'password';
-  input.autocomplete = create ? 'new-password' : 'current-password';
-  input.maxLength = 1024;
-  input.required = true;
-  input.name = name;
-  return input;
-}
 
 function back() {
   history.replaceState(null, '', location.pathname);
@@ -70,8 +46,9 @@ function back() {
 export async function exitProfile() {
   if (leaving) return;
   leaving = true;
-  clearTimeout(timer);
-  activeRequest?.abort();
+  stopSharing?.();
+  syncSession?.stop();
+  syncSession = undefined;
   // 復号済みのダイアログ、入力欄やプレビューを先に隠す。保存中のトランザクションは待つ。
   document.getElementById('truefav-capture-panel')?.remove();
   document.body.replaceChildren();
@@ -122,7 +99,6 @@ export function installTimer() {
     window.addEventListener('focus', check);
   }
   window.addEventListener('pagehide', () => {
-    activeRequest?.abort();
     document.documentElement.classList.add('profile-obscured');
   });
   window.addEventListener('pageshow', (event) => {
@@ -179,8 +155,12 @@ export async function enterProfile(app: HTMLElement) {
         'lock',
       );
       const controller = new AbortController();
-      window.addEventListener('pagehide', () => controller.abort(), { once: true });
-      cancel.addEventListener('click', () => controller.abort(), { once: true });
+      window.addEventListener('pagehide', () => controller.abort(), {
+        once: true,
+      });
+      cancel.addEventListener('click', () => controller.abort(), {
+        once: true,
+      });
       message.before(el('p', 'profile-title', name), prompt);
       cancel.before(submit);
       // 登録済みならソフトウェアキーボードでボタンを隠さない。本人確認は選んだときだけ。
@@ -243,104 +223,44 @@ export async function enterProfile(app: HTMLElement) {
 }
 
 export async function syncCurrent() {
-  const p = currentProfile;
-  if (!p || leaving || conflicts.length) return;
-  clearTimeout(timer);
-  if (running) {
-    repeat = true;
-    return;
-  }
-  running = true;
-  const controller = new AbortController();
-  activeRequest = controller;
-  const alive = () => {
-    if (leaving || controller.signal.aborted || !p.enabled) throw new Error('Inactive profile');
-  };
-  try {
-    const row = (await profiles()).find((r) => r.descriptor.id === p.descriptor.id);
-    if (!row || row.account !== p.account || !sameDescriptor(p.descriptor, row.descriptor))
-      throw new Error('Profile changed');
-    p.enabled = row.enabled;
-    if (!p.account || !row.enabled) {
-      library.sync = { status: 'local' };
-      return;
-    }
-    alive();
-    library.sync = { ...library.sync, status: 'syncing', message: undefined };
-    updateStatus();
-    const account = await profileCredentials(p.account);
-    alive();
-    conflicts = await syncProfile(p, key, profileStore(account, controller.signal, warnOnProfileSize), alive);
-    alive();
-    library.sync = {
-      status: 'connected',
-      provider: account.provider,
-      address: account.address,
-      lastSynced: await getMeta<string>(LAST_SYNC_KEY),
-      pendingMemoCount: conflicts.length,
-    };
-  } catch (error) {
-    if (!controller.signal.aborted)
-      library.sync = { ...library.sync, status: 'error', message: userErrorMessage(error, syncError()) };
-  } finally {
-    running = false;
-    activeRequest = undefined;
-    if (!leaving) updateStatus();
-    if (repeat && !leaving && !controller.signal.aborted) {
-      repeat = false;
-      schedule();
-    }
-  }
-}
-let timer: ReturnType<typeof setTimeout>;
-function schedule() {
-  clearTimeout(timer);
-  if (!running && !conflicts.length && currentProfile?.enabled) {
-    library.sync = { ...library.sync, status: 'syncing', message: undefined };
-    updateStatus();
-  }
-  timer = setTimeout(() => void syncCurrent(), 1600);
+  await syncSession?.sync();
 }
 
-export function watchProfile(onStatus: () => void) {
+export function watchProfile(
+  onStatus: () => void,
+  lookup: (text: string) => void,
+  openNote: (id: string) => boolean,
+  openDetail: (target: DetailVisit) => boolean,
+) {
   const p = currentProfile;
   if (!p || !inProfile()) return;
-  receiveProfileCaptures(
+  const sessions = receiveProfileCaptures(
     p.descriptor,
     () =>
       !leaving &&
       !library.loadFailed &&
       !library.transferring &&
       (!p.descriptor.lock || Date.now() < deadline),
+    lookup,
+    openNote,
+    openDetail,
   );
+  stopSharing = sessions?.release;
   void recoverBackupSummary(p.descriptor.id).catch(() => {});
   updateStatus = onStatus;
-  subscribe((_, received) => {
-    // 受信内容による一覧の再描画から、もう一度全件取得を始めない。
-    if (!received && p.enabled && !leaving) schedule();
+  syncSession = profileSessionSync(p, key, {
+    onBytes: warnOnProfileSize,
+    onInvalid: () => void exitProfile(),
+    onIdleChanged: (idle) => {
+      if (idle < p.idle) deadline = Math.min(deadline, Date.now() + idle * 60000);
+    },
+    onStatus(state) {
+      library.sync = state;
+      updateStatus();
+    },
   });
-  window.addEventListener('online', () => void syncCurrent());
-  if (typeof BroadcastChannel !== 'undefined') {
-    const channel = new BroadcastChannel('truefav-profile-options');
-    channel.onmessage = () => {
-      activeRequest?.abort();
-      void profiles()
-        .then((rows) => {
-          const row = rows.find((r) => r.descriptor.id === p.descriptor.id);
-          if (!row || !sameDescriptor(row.descriptor, p.descriptor)) return void exitProfile();
-          p.enabled = row.enabled;
-          p.account = row.account;
-          if (row.idle < p.idle) deadline = Math.min(deadline, Date.now() + row.idle * 60000);
-          p.idle = row.idle;
-          if (!p.enabled) {
-            library.sync = { status: 'local' };
-            onStatus();
-          } else schedule();
-        })
-        .catch(() => void exitProfile());
-    };
-  }
   void syncCurrent();
+  return sessions?.changed;
 }
 
 export function profileStatusPanel(openData?: () => void) {
@@ -352,65 +272,22 @@ export function profileStatusPanel(openData?: () => void) {
     'p',
     'profile-caption',
     uiText(
-      'クイック検索・サイドバー・新しいタブ・AI連携はメイン専用です。この一覧を閉じるかロックすると、ここへの保存は止まります。',
-      'Quick Search, sidebar, New Tab and AI use Main only. Closing or locking this library stops saves here.',
+      '新しいタブ・AI連携はメイン専用です。この一覧を閉じるかロックすると、ここへの保存と検索は止まります。',
+      'New Tab and AI use Main only. Closing or locking this library stops saves and searches here.',
     ),
   );
   const detail = el('div', 'profile-column');
   const refresh = () => {
     if (!modal.box.isConnected) return;
-    const state = library.sync;
-    status.textContent = !p.enabled
-      ? uiText('この端末のみ', 'This device only')
-      : state.status === 'syncing'
-        ? uiText('同期しています…', 'Syncing…')
-        : (state.message || state.address || '') +
-          (state.lastSynced
-            ? ' · ' + uiText('最終同期 {0}', 'Last sync {0}', new Date(state.lastSynced).toLocaleString())
-            : '');
-    detail.replaceChildren();
-    const c = conflicts[0];
-    if (c) {
-      detail.append(el('h3', '', uiText('残すメモを選んでください', 'Choose which note to keep')));
-      for (const choice of ['local', 'remote'] as const) {
-        detail.append(
-          el('pre', 'profile-choice', choice === 'local' ? c.localMemo : c.remoteMemo),
-          button(
-            choice === 'local'
-              ? uiText('端末のメモを残す', 'Keep device note')
-              : uiText('クラウドのメモを残す', 'Keep cloud note'),
-            'button secondary',
-            () =>
-              void action(async () => {
-                await resolveMemoConflict(c, choice);
-                conflicts = conflicts.filter((row) => row !== c);
-                if (!conflicts.length) await syncCurrent();
-                refresh();
-              }),
-          ),
-        );
-      }
-    } else if (p.enabled) {
-      const sync = button(
-        uiText('今すぐ同期', 'Sync now'),
-        'button secondary',
-        async () => {
-          sync.disabled = true;
-          await syncCurrent();
-          refresh();
-        },
-        'refresh',
-      );
-      sync.disabled = running;
-      detail.append(sync);
-    }
+    if (syncSession) profileSyncControls(syncSession, status, detail);
   };
   const health = el('div', 'profile-health');
   const prior = updateStatus;
   const notify = () => {
     prior();
     refresh();
-    if (!running && modal.box.isConnected) health.replaceChildren(profileBackups(p), profileCapacity(p));
+    if (!syncSession?.running && modal.box.isConnected)
+      health.replaceChildren(profileBackups(p), profileCapacity(p));
   };
   updateStatus = notify;
   modal.box.addEventListener(

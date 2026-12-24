@@ -131,7 +131,9 @@ function markdownTools() {
       image: boolean,
     ) {
       if (!target || target.length > 8192 || /[\\\p{Cc}\p{Bidi_Control}]/u.test(target)) return raw;
-      const local = !/^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(target);
+      // カード参照は Wiki リンク専用。URLとして開いたり、画像の参照元にしたりしない。
+      const card = kind === 'wiki' && !image && /^truefav-card:[a-f0-9]{16}$/.test(target);
+      const local = card || !/^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(target);
       const end = start + target.length;
       if (local && !doc) references.push({ target, kind, image, start, end });
       if (!doc) return raw;

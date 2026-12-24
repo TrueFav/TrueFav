@@ -270,11 +270,11 @@ export const aiSharingMessages: TranslationTable = {
     '请选择新的空白 .jsonl 文件并允许写入。',
     '請選擇新的空白 .jsonl 檔案並允許寫入。',
   ],
-  'Could not confirm the first export to “{0}”. Updates are off, but shared data may remain. Disconnect your AI client, check the file and delete it manually if no longer needed.':
+  'Could not confirm the export to “{0}”. Updates are off, but shared data may remain. Disconnect your AI client, check the file and delete it manually if no longer needed.':
     [
-      '“{0}” 파일의 첫 내보내기를 확인하지 못했습니다. 자동 업데이트는 중지되었지만 공유 데이터가 남아 있을 수 있습니다. AI 클라이언트 연결을 끊고 파일을 확인한 다음 필요 없으면 직접 삭제하세요.',
-      '无法确认首次导出到“{0}”是否成功。自动更新已停止，但文件中可能仍有共享数据。请断开 AI 客户端连接，检查文件，如果不再需要，请手动删除。',
-      '無法確認首次匯出至「{0}」是否成功。自動更新已停止，但檔案中可能仍有分享的資料。請中斷 AI 用戶端連線，檢查檔案，若不再需要，請手動刪除。',
+      '“{0}” 파일의 내보내기를 확인하지 못했습니다. 자동 업데이트는 중지되었지만 공유 데이터가 남아 있을 수 있습니다. AI 클라이언트 연결을 끊고 파일을 확인한 다음 필요 없으면 직접 삭제하세요.',
+      '无法确认导出到“{0}”是否成功。自动更新已停止，但文件中可能仍有共享数据。请断开 AI 客户端连接，检查文件，如果不再需要，请手动删除。',
+      '無法確認匯出至「{0}」是否成功。自動更新已停止，但檔案中可能仍有分享的資料。請中斷 AI 用戶端連線，檢查檔案，若不再需要，請手動刪除。',
     ],
   'I checked the file. Clear settings': [
     '파일 확인 완료, 설정 해제',

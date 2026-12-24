@@ -6,18 +6,24 @@
 
 機能の組み合わせは配布する人が決めます。ソースを変更してビルドすると、拡張とWeb版の両方に反映されます。デモでは登録表を空にして、端末の保存データを使う追加機能を起動しません。
 
+## どの版に追加するか
+
+- Web版・Chrome拡張・モバイル版で使う一覧機能は [共通の登録表](../src/integrations/features/shared.ts) に一度だけ登録します。ブラウザでは一覧の左メニュー、モバイルでは「データ」にボタンが出ます。複数選択に対応する機能はモバイルの選択バーにも出ます。画面を更新する処理は各版が渡します。
+- ブラウザ専用の機能は [ブラウザの登録表](../src/integrations/features/index.ts) にだけ書きます。モバイル用ビルドにはブラウザ専用のモジュールを読み込ませません。
+- 全カードからの集計など、前提条件のない機能は `sources: createSourceSummary` の形で登録できます。複数選択が必須なら `sources: { requires: ['multiSelect'], create: createSourceSummary }` と書きます。[実行環境で対応する機能](../src/lib/app-platform.ts) がすべてそろう場合だけ作成関数が呼ばれます。権限の許可や接続の同意は操作時に別途確認します。
+
 ## ひな形を試す
 
 1. [開発環境の準備](development.md)を済ませます。
 2. `src/integrations/features/index.ts` を次のようにします。上から順に「リンク確認」「保存元サイト」のボタンが「ゴミ箱」の前に並びます。
 
    ```ts
-   import { createLinkChecks } from '../../ui/link-checks';
    import { createSourceSummary } from './example';
+   import { sharedFeatures } from './shared';
    import type { FeatureList } from './library';
 
    export const libraryFeatures: FeatureList = {
-     link: createLinkChecks,
+     ...sharedFeatures,
      sources: createSourceSummary,
    };
    ```
@@ -29,7 +35,7 @@
 
 登録表の該当行とその `import` を消します。すべて外す場合は `export const libraryFeatures: FeatureList = {};` と型の読み込みだけを残します。差し替えは登録名を維持して関数とその読み込み先を変更します。
 
-例えば `link` を外すと、新しいビルドを開き直した後は、リンク確認のボタン、カードの警告、定期確認がすべて停止します。既存カード、確認履歴や定期確認の設定を自動削除する処理はありません。定期確認を有効にしていた場合、同じ機能を戻すと以前の設定で再開し得ます。以前のタブは更新前のコードで動き続けるので閉じるか再読み込みしてください。
+例えば `src/integrations/features/shared.ts` から `link` を外すと、新しいビルドを開き直した後は、リンク確認のボタン、カードの警告、定期確認がすべて停止します。既存カード、確認履歴や定期確認の設定を自動削除する処理はありません。定期確認を有効にしていた場合、同じ機能を戻すと以前の設定で再開し得ます。以前のタブは更新前のコードで動き続けるので閉じるか再読み込みしてください。
 
 登録を外してもソースや共通CSSは残せます。登録変更だけなら [リンク確認の実装](../src/ui/link-checks.ts) やその試験を削除する必要はありません。
 

@@ -1,3 +1,4 @@
+import { backupStamp } from './backup-age';
 import { backupState, type BackupState } from '../lib/auto-backup';
 import { countPending } from '../lib/client';
 import { currentLanguage, uiText } from '../lib/i18n';
@@ -169,11 +170,7 @@ function backupText(backup: BackupState | undefined, supported: boolean) {
   if (latest && Number.isFinite(latest)) {
     line.append(
       ' ',
-      uiText(
-        '最新の自動保存：{0}',
-        'Latest automatic backup: {0}',
-        new Date(latest).toLocaleString(currentLanguage()),
-      ),
+      uiText('最新の自動保存：{0}', 'Latest automatic backup: {0}', backupStamp(latest, false)),
     );
   }
   return line;

@@ -161,6 +161,8 @@ try {
   await local.input.fill('古書');
   await local.result.filter({ hasText: '森の古書店' }).waitFor();
   assert.equal(await local.primary.getAttribute('data-intent'), 'web');
+  await local.input.press('Alt+Enter');
+  assert.deepEqual(await searches(), [], '未選択のAlt+EnterをWeb検索にしない');
   if (process.env.TRUEFAV_SCREENSHOTS)
     await site.screenshot({
       path: join(process.env.TRUEFAV_SCREENSHOTS, 'quick-search.png'),
@@ -170,6 +172,30 @@ try {
   await lookup('古書');
   await closed();
   assert.deepEqual(await searches(), []);
+
+  // クリックとAlt+Enterの両方で外部サイトを開かずに、同じ保存カードを読む。
+  const detail = library.locator('dialog.card-detail[open]');
+  for (const byKey of [true, false]) {
+    const result = await open();
+    await result.input.fill('古書');
+    await result.result.waitFor();
+    if (byKey) {
+      await result.input.press('ArrowDown');
+      await site.keyboard.down('Alt');
+      await closeWithKey('Enter');
+      await site.keyboard.up('Alt');
+    } else {
+      await result.result.locator('..').locator('.quick-detail').click();
+    }
+    await detail.locator('.detail-title').filter({ hasText: '森の古書店' }).waitFor();
+    assert.equal(library.url(), new URL('/index.html', worker.url()).href);
+    assert.ok(!context.pages().some((p) => p.url() === saved));
+    await library.keyboard.press('Escape');
+    await detail.waitFor({ state: 'hidden' });
+    await lookup('古書');
+    assert.deepEqual(await searches(), []);
+  }
+  console.log('PASS クイック検索の詳細ボタンとAlt+Enter、元の検索条件と外部への非送信');
 
   // Chromeのタブ権限の確認画面だけを模擬する。最初は拒否、その後に許可する。
   await library.bringToFront();
@@ -232,6 +258,16 @@ try {
   await choice.result.filter({ hasText: '森の古書店' }).waitFor();
   assert.equal(await choice.primary.getAttribute('data-intent'), 'web');
   await site.keyboard.press('ArrowDown');
+  await openTab(saved, () => closeWithKey('Enter'));
+  // 未入力の Enter だけでは移動しない。Tab で選んだ履歴だけを開く。
+  const recent = await open();
+  await recent.result.filter({ hasText: '森の古書店' }).waitFor();
+  assert.equal(await recent.primary.count(), 0);
+  assert.equal(await recent.input.getAttribute('aria-activedescendant'), null);
+  await recent.input.press('Enter');
+  assert.equal(await recent.input.inputValue(), '');
+  await recent.input.press('Tab');
+  assert.equal(await recent.result.getAttribute('aria-selected'), 'true');
   await openTab(saved, () => closeWithKey('Enter'));
   const url = await open();
   await url.input.fill('walk.example/map');
@@ -349,6 +385,18 @@ try {
   await field.fill('古書');
   await newtab.locator('.quick-primary[data-intent=web]').waitFor();
   assert.equal(await newtab.locator('.quick-result').count(), 0);
+  assert.deepEqual(
+    await newtab.evaluate(
+      (id) =>
+        chrome.runtime.sendMessage(id, {
+          type: 'truefav.new-tab.suggest',
+          text: '',
+          recent: true,
+        }),
+      new URL(worker.url()).hostname,
+    ),
+    [],
+  );
   assert.deepEqual(await searches(), [first, second]);
   const current = await newtab.evaluate(async () => (await chrome.tabs.getCurrent()).id);
   await field.press('Enter');
@@ -387,10 +435,20 @@ try {
     assert.equal(await target.evaluate(() => window.preserved), 4321);
     assert.deepEqual(await searches(), [first, second, third]);
   };
+  // 保存リンクと同じURLを開いていれば、履歴でも新しいタブを増やさずそのまま戻る。
+  const switchedRecent = await open();
+  await switchedRecent.result.filter({ hasText: 'タブに切り替え' }).waitFor();
+  assert.equal(await switchedRecent.result.count(), 1);
+  assert.equal(await switchedRecent.input.inputValue(), '');
+  assert.equal(await switchedRecent.result.locator('strong').innerText(), '森の古書店 & カフェ');
+  await switchedRecent.input.press('Tab');
+  await closeWithKey('Enter');
+  await switched();
   const existing = await open();
   await existing.input.fill('古書');
   await existing.result.filter({ hasText: 'タブに切り替え' }).waitFor();
   assert.equal(await existing.result.count(), 1);
+  assert.equal(await existing.result.locator('..').locator('.quick-detail').count(), 1);
   if (process.env.TRUEFAV_SCREENSHOTS)
     await site.screenshot({ path: join(process.env.TRUEFAV_SCREENSHOTS, 'quick-tabs.png') });
   await site.keyboard.press('Tab');
@@ -420,12 +478,38 @@ try {
       mainId,
     );
   assert.deepEqual(await askTabs(), []);
+  // Chromeがタブの切り替え中で本体が応答しない場合も、操作や検索語を再送せず回復する。
+  await newtab.evaluate(() => {
+    const send = chrome.runtime.sendMessage.bind(chrome.runtime);
+    const missing = new Set(['truefav.new-tab.mode', 'truefav.new-tab.suggest']);
+    chrome.runtime.sendMessage = (id, message, ...rest) => {
+      const key = message?.recent ? message.type : message;
+      if (missing.delete(key)) {
+        if (!missing.size) chrome.runtime.sendMessage = send;
+        return Promise.resolve(undefined);
+      }
+      return send(id, message, ...rest);
+    };
+  });
   await worker.evaluate((key) => chrome.storage.local.set({ [key]: true }), suggestionsKey);
   await newtab.waitForFunction(() => document.querySelector('input[type=search]').value === '');
-  await field.fill('森の古書店');
+  await newtab.locator('.quick-recent').waitFor();
   const candidate = newtab.locator('.quick-tab');
   await candidate.waitFor();
-  assert.equal((await askTabs()).length, 1);
+  assert.equal(await newtab.locator('.quick-result').count(), 1);
+  assert.equal(await candidate.locator('strong').innerText(), '森の古書店 & カフェ');
+  await field.press('Tab');
+  await field.press('Enter');
+  await switched();
+  await newtab.bringToFront();
+  await newtab.locator('.quick-recent').waitFor();
+  console.log('PASS 入力前の候補で同じURLの既存タブを優先、両検索窓ともタブを増やさない');
+  await field.fill('森の古書店');
+  await candidate.waitFor();
+  const tabSuggestions = await askTabs();
+  assert.equal(tabSuggestions.length, 1);
+  assert.equal('detail' in tabSuggestions[0], false, '専用拡張に詳細用の識別情報は渡さない');
+  assert.equal(await newtab.locator('.quick-detail').count(), 0);
   await candidate.click();
   await switched();
   console.log('PASS New Tabから既存タブへ移動');
@@ -478,6 +562,24 @@ try {
     { url: saved, title: '森の古書店 & カフェ' },
     { url: newer, title: '森の図書館' },
   ]);
+  await newtab.goto('chrome://newtab/');
+  await newtab.locator('.quick-recent').waitFor();
+  const recentLink = newtab.locator('.quick-result').first();
+  assert.equal(await recentLink.getAttribute('title'), saved);
+  assert.equal(await newtab.locator('.quick-primary, .quick-tab').count(), 0);
+  await field.press('Tab');
+  assert.equal(await recentLink.getAttribute('aria-selected'), 'true');
+  await field.press('Enter');
+  await newtab.waitForURL(saved);
+  await newtab.goto('chrome://newtab/');
+  await newtab.locator('.quick-recent').waitFor();
+  await field.fill('古書');
+  await newtab.locator('.quick-primary').waitFor();
+  assert.equal(await newtab.locator('.quick-recent').isVisible(), false);
+  await field.fill('');
+  await newtab.locator('.quick-recent').waitFor();
+  assert.deepEqual(await searches(), [first, second, third]);
+  console.log('PASS 未入力の候補とTab・Enter、通常検索への切り替え、New Tabの許可');
   await library.bringToFront();
   await library.locator('.settings-button').click();
   await library.locator('#settings-tab-advanced').click();
@@ -496,6 +598,19 @@ try {
     (await ranked()).map((row) => row.url),
     [newer, saved],
   );
+  assert.deepEqual(
+    await newtab.evaluate(
+      (id) =>
+        chrome.runtime.sendMessage(id, {
+          type: 'truefav.new-tab.suggest',
+          text: '',
+          recent: true,
+        }),
+      mainId,
+    ),
+    [],
+  );
+  assert.equal(await newtab.locator('.quick-result').count(), 0);
   console.log('PASS 開いた保存リンクの優先、tfとNew Tabの順序、オフで集計を消去');
   assert.deepEqual(errors, []);
   console.log('PASS クイック検索、設定の拒否と許可、候補、URL、Shift+Enter、Esc、IME、tf、検索語の送信範囲');

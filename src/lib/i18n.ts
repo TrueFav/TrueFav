@@ -65,8 +65,16 @@ export function setLanguage(value: unknown) {
   if (knownLanguage(value)) language = value;
 }
 
-export function uiText(ja: string, en: string, ...args: unknown[]): string {
-  const phrase =
-    language === 'ja' ? ja : language === 'en' ? en : (translations[en]?.[column[language]] ?? en);
-  return args.length ? phrase.replace(/\{(\d+)\}/g, (_, i) => String(args[Number(i)])) : phrase;
+// OS専用の語句はそのビルドだけに同梱する。共通の画面と同じ言語・置換規則を使う。
+export function translator(extra?: typeof translations) {
+  return (ja: string, en: string, ...args: unknown[]): string => {
+    const phrase =
+      language === 'ja'
+        ? ja
+        : language === 'en'
+          ? en
+          : ((extra?.[en] ?? translations[en])?.[column[language]] ?? en);
+    return args.length ? phrase.replace(/\{(\d+)\}/g, (_, i) => String(args[Number(i)])) : phrase;
+  };
 }
+export const uiText = translator();

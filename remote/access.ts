@@ -578,10 +578,11 @@ export async function publisher(env: Env, request: Request, action: string, body
       compact: true,
       reuse: true,
       paged: true,
-      ...(phixivAvailable && { phixiv: true }),
+      settings: true,
+      ...(phixivAvailable && { phixiv: true, phixivImages: true, phixivPerWork: true }),
     });
   // 旧版はpairの未知のフィールドを無視するため、延長には別の経路を使う。
-  // 期間は接続時にのみ決め、再送やAIへの認可では変更しない。
+  // 再送やAIへの認可では共有期間を変更しない。
   if (action === 'pair' || action === 'pair-extended') {
     const input = JSON.parse(body);
     requireValid(input && typeof input === 'object' && !Array.isArray(input));
@@ -636,13 +637,27 @@ export async function publisher(env: Env, request: Request, action: string, body
     .bind(fingerprint, Date.now())
     .first<Connection>();
   requireValid(row, 401);
-  if (action === 'suspend') {
-    await env.DB.prepare(
-      "UPDATE connections SET digest=NULL,upload=NULL,pending_digest=NULL,part_mask=0,reuse_mask=0,part_checks='{}',invite=NULL,invite_until=NULL WHERE id=?",
+  if (action === 'suspend' || action === 'settings') {
+    // 新しい期間を単独で適用すると、期限切れの索引まで再公開しかねない。
+    // 同じ更新で索引・転送・未使用の招待を無効にし、新しい索引の確定を待つ。
+    let days = row.share_days;
+    if (action === 'settings') {
+      const input = JSON.parse(body);
+      requireValid(
+        input &&
+          typeof input === 'object' &&
+          Object.keys(input).length === 1 &&
+          shareDaysOptions.includes(input.shareDays),
+      );
+      days = input.shareDays;
+    }
+    const changed = await env.DB.prepare(
+      "UPDATE connections SET digest=NULL,upload=NULL,pending_digest=NULL,part_mask=0,reuse_mask=0,part_checks='{}',invite=NULL,invite_until=NULL,share_days=COALESCE(?,share_days) WHERE id=? AND active_until>? RETURNING id",
     )
-      .bind(row.id)
-      .run();
-    return Response.json({ ok: true });
+      .bind(action === 'settings' ? days : null, row.id, Date.now())
+      .first();
+    requireValid(changed, 409);
+    return Response.json({ ok: true, ...(action === 'settings' && { shareDays: days }) });
   }
   if (action === 'publish' || action === 'split-start')
     return beginPublish(

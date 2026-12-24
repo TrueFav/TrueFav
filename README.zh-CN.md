@@ -23,7 +23,7 @@
 - **[网页版](https://truefav.github.io/guide/zh-CN/#save)**　在“添加网址”里粘贴链接。没有链接的想法可以用“添加笔记”记下来。还可以[从手机分享](https://truefav.github.io/guide/zh-CN/#mobile)或[保存文件链接](https://truefav.github.io/guide/zh-CN/#files)。
 - **[Chrome 扩展](https://truefav.github.io/guide/zh-CN/#chrome)**　右键点击网页即可保存。在[社交网站关联](https://truefav.github.io/guide/zh-CN/#social)中，可选择在 X 上点赞或添加书签时保存帖子。
 - **[Chrome 页内侧边栏](https://truefav.github.io/guide/zh-CN/#side-panel)**　从 0.20.1 起，点击工具栏图标即可查找已保存的链接，同时保留网页原有宽度。拖动左边缘可调整侧边栏宽度。在“高级设置 → 侧边栏”中还可以设置多久后自动隐藏。获得你的许可后，还能显示 Chrome 中的网站图标。手动关闭会影响同一 Chrome 个人资料下的所有标签页。自动隐藏只影响当前页面。
-- **[快速搜索](https://truefav.github.io/guide/zh-CN/#quick-search)**　在 Chrome 中，可通过侧边栏、中央搜索框或地址栏的 <code>tf</code> + Tab 打开已保存的链接。全新安装主扩展程序 0.21.3 时，默认启用网页搜索和 [TrueFav New Tab 1.1.2](https://truefav.github.io/guide/zh-CN/#new-tab) 中的已保存链接建议。已打开的标签页建议默认关闭。更新时保留原有设置。
+- **[快速搜索](https://truefav.github.io/guide/zh-CN/#quick-search)**　在 Chrome 中，可通过侧边栏、中央搜索框或地址栏的 <code>tf</code> + Tab 打开已保存的链接。全新安装主扩展程序 0.21.5 时，默认启用网页搜索和 [TrueFav New Tab 1.1.3](https://truefav.github.io/guide/zh-CN/#new-tab) 中的已保存链接建议。已打开的标签页建议默认关闭。更新时保留原有设置。
 - **视频缩略图**　通过扩展保存 YouTube 或 Niconico 视频播放页时，只有在确认图片与视频匹配后，才会记录图片网址。手动添加的图片优先显示，也可以编辑卡片来移除缩略图。
 - **[用 Markdown 写笔记](https://truefav.github.io/guide/zh-CN/#search)**　独立笔记和卡片备注都支持标题、表格和清单。可以在输入框下方的预览区编辑表格、粘贴从 Excel 复制的单元格，也可以把笔记和附图一起导出为 ZIP 文件。
 - **[从其他应用导入](https://truefav.github.io/migrate/zh-CN/)**　可从浏览器书签（HTML）、Evernote 笔记（ENEX）以及 Google Keep 笔记和清单中选择要导入的内容。也支持 Raindrop.io 和 Pocket 的 CSV、Obsidian 和 Notion 的 Markdown 文件。还可以直接从 TrueFav 的离线阅读 HTML 文件还原。
@@ -32,7 +32,7 @@
 
 - **防止重复保存链接**　粘贴通过 X 关联功能保存过的帖子链接，或已保存的 YouTube 视频的短链接时，TrueFav 会提示你打开已有卡片。指向特定播放时间的链接仍可单独保存。
 - **[导入链接和撤销导入](https://truefav.github.io/guide/zh-CN/#migration)**　可以从 Notion 数据库 CSV 或 Hatena Bookmark 导出的 HTML 中选择链接。导入所选条目后，点击“撤销上次导入”，只会将本次新增且未经修改的卡片移入回收站。请在刷新当前标签页或开始下一次导入前操作。
-- **[TrueFav New Tab 1.1.2](https://truefav.github.io/guide/zh-CN/#new-tab)**　这是一款可选的独立扩展程序。与 TrueFav 的 Chrome 主扩展程序 0.20.0 或更高版本一起启用后，新标签页会变为 TrueFav 搜索页面。置顶链接默认隐藏。若要显示，请前往主扩展程序的“高级设置 → 侧边栏”（0.20.0 为“常规 → 侧边栏”）。
+- **[TrueFav New Tab 1.1.3](https://truefav.github.io/guide/zh-CN/#new-tab)**　这是一款可选的独立扩展程序。与 TrueFav 的 Chrome 主扩展程序 0.20.0 或更高版本一起启用后，新标签页会变为 TrueFav 搜索页面。置顶链接默认隐藏。若要显示，请前往主扩展程序的“高级设置 → 侧边栏”（0.20.0 为“常规 → 侧边栏”）。
 
 你可以在标题、作者、已保存的帖子内容、扩展已获取的文章正文和笔记中[搜索](https://truefav.github.io/guide/zh-CN/#search)。也可以事后加上标签，按标签筛选。
 
@@ -59,6 +59,8 @@
 
 **连接的 AI 可以读取共享范围内的所有卡片。** 如果选择“所有卡片”，没有标签的卡片和今后保存的卡片也在共享范围内。笔记和文件卡片可以分别选择是否共享。要在云端共享已获取的文章正文，需启用[分文件存储](https://truefav.github.io/guide/zh-CN/#split)并单独授权。云端 AI 连接不传送附件图片或原文件。即使断开连接，已读取的内容也可能留在聊天记录中。
 
+共享范围内的 pixiv 作品在逐件授权前，AI 只能收到原网址和基本信息。phixiv 查看链接和第一张图片网址需要在云端和电脑上分别授权。
+
 允许写入请求后，可以请 AI 把对话要点整理成笔记，经你批准后保存。新增笔记和追加内容的请求可以批量批准，替换现有笔记则需要逐条确认。
 
 [常见问题](https://truefav.github.io/about/zh-CN/#faq) · [离线指南（日语）](docs/start.md) · [支持的浏览器（日语）](docs/browsers.md)
@@ -67,7 +69,7 @@
 
 ## 从源码运行
 
-此源代码对应 TrueFav **0.21.3**。Chrome 主扩展程序和 TrueFav New Tab 分别接受审核，发布时间可能不同。迁移后要释放网页版占用的空间，双方版本均须为 0.19.4 或更高。详见[如何查看当前版本](https://truefav.github.io/guide/zh-CN/#version) · [更新日志](CHANGELOG.md)。
+此源代码对应 TrueFav **0.23.0**。Chrome 主扩展程序和 TrueFav New Tab 分别接受审核，发布时间可能不同。迁移后要释放网页版占用的空间，双方版本均须为 0.19.4 或更高。详见[如何查看当前版本](https://truefav.github.io/guide/zh-CN/#version) · [更新日志](CHANGELOG.md)。
 
 请使用 Node.js 22.18 或更高版本，在项目根目录运行以下命令。在本地保存和搜索时，连接设置可以留空。
 

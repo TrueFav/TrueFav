@@ -1,6 +1,7 @@
 import { uiText } from '../../lib/i18n';
 import { socialName } from '../../lib/social';
-import { isVideoPage, normalizeVideoThumbnail } from '../../lib/video-thumbnail';
+import { savedPageThumbnail } from '../../lib/page-thumbnail';
+import { isVideoPage } from '../../lib/video-thumbnail';
 import type { SitePresentation } from './contract';
 
 function video(network: 'youtube' | 'niconico'): SitePresentation {
@@ -13,7 +14,7 @@ function video(network: 'youtube' | 'niconico'): SitePresentation {
         cover({ demo, attached, title, previewLink }) {
           if (demo || attached || !post.pageImage) return;
           // 保存済みのURLだけを再検査する。取得失敗時も別の画像を推測しない。
-          const src = normalizeVideoThumbnail(post.url, post.pageImage);
+          const src = savedPageThumbnail(post);
           if (!src) return;
           const frame = previewLink(post, source + ' · ' + title, 'page-image-preview', [src]);
           frame.classList.add('video-thumbnail');

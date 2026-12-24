@@ -22,18 +22,45 @@ export interface ArtworkCovers {
   release(container: HTMLElement): void;
 }
 
+// 画像を表示する端末に固有なのは作品番号からメタデータを読む部分だけ。
+export type ArtworkStatusReader = (
+  id: string,
+  signal: AbortSignal,
+) => Promise<{ status: number; retryAfter?: string; data?: unknown }>;
+
 interface ArtworkPlugin {
+  deviceLookup?: {
+    start(
+      frame: HTMLElement,
+      id: string,
+      enabled: () => boolean,
+      show: (url?: string) => void,
+      read: ArtworkStatusReader,
+    ): () => void;
+    clear(): void;
+  };
   covers: ArtworkCovers;
   mcp: {
     fieldLabel(): string;
     notice(): string;
+    trainingNotice(): string;
+    resetNotice(): string;
+    permissionControl(
+      target: { name: string; kind: 'cloud' | 'local' },
+      artwork: { permitted: boolean; enabled: boolean; imageEnabled: boolean },
+      change: (permitted: boolean) => void,
+    ): HTMLElement;
+    imageLabel(): string;
+    imageNotice(): string;
+    imageUnavailable(): string;
     unsupported(): string;
     addViewingOption(
       options: HTMLElement,
       hints: HTMLElement,
       kind: 'mcp' | 'remote',
-      state?: { phixiv?: true },
-    ): () => { phixiv: true } | undefined;
+      state?: { phixiv?: true; phixivImages?: true },
+      editable?: boolean,
+    ): () => { phixiv: true; phixivImages?: true } | undefined;
   };
 }
 

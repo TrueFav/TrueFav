@@ -12,7 +12,7 @@ const style = `
 .tf-page-image .tf-image-note{margin:5px 0 0;color:#796858;font:inherit;font-size:12px;line-height:1.5;overflow-wrap:anywhere}
 `;
 
-export function pageImageChoice(pageUrl: string, candidate: string, saved = false) {
+export function pageImageChoice(pageUrl: string, candidate: string, saved = false, showPreview = true) {
   const url = normalizePageImage(pageUrl, candidate);
   if (!url) return;
 
@@ -44,7 +44,12 @@ export function pageImageChoice(pageUrl: string, candidate: string, saved = fals
       'Image unavailable. You can still save the link.',
     );
   };
-  preview.src = url;
+  // 通信を許可していない端末でも、他の端末から届いた画像の指定は解除できる。
+  if (showPreview) preview.src = url;
+  else {
+    preview.hidden = true;
+    note.textContent = uiText('画像のURLだけを保存します。', 'Only the image URL is saved.');
+  }
 
   // 既存カードの選択を変更していなければ、他の端末から届いた変更を上書きしない。
   return { element, value: () => (saved && use.checked ? undefined : use.checked ? url : '') };

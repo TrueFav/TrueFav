@@ -84,6 +84,27 @@ async function check(page) {
   await title.fill(firstTitle);
   await memo.fill(body);
   await saved(note);
+  const sample =
+    'UklGRjwAAABXRUJQVlA4IDAAAADQAQCdASoIAAgAAgA0JaACdLoB+AADsAD+8MQL/yC5YXXI1/8gP+QH/ID/+PIAAAA=';
+  await note.locator('.tf-picker').setInputFiles({
+    name: 'sample.webp',
+    mimeType: 'image/webp',
+    buffer: Buffer.from(sample, 'base64'),
+  });
+  const thumb = note.locator('.tf-thumb');
+  await thumb.waitFor();
+  const source = await thumb.getAttribute('src');
+  await page.waitForFunction(
+    () =>
+      new Promise((resolve) => {
+        const req = indexedDB.open('truefav');
+        req.onsuccess = () => {
+          const media = req.result.transaction('meta').objectStore('meta').get('memo-draft-images:new-note');
+          media.onsuccess = () => resolve(!!media.result);
+          req.result.close();
+        };
+      }),
+  );
   const pending = await records(page, 1, body);
   assert.equal(pending.drafts[0].title, firstTitle);
   assert.deepEqual(pending.posts, []);
@@ -114,6 +135,7 @@ async function check(page) {
   await restore.click();
   assert.equal(await title.inputValue(), firstTitle);
   assert.equal(await memo.inputValue(), body);
+  assert.equal(await thumb.getAttribute('src'), source);
   assert.equal(await note.locator('.markdown-preview .markdown-task').count(), 2);
   await finish('保存する');
   await card.waitFor();
@@ -121,9 +143,11 @@ async function check(page) {
   assert.equal(original.posts.length, 1);
   assert.equal(original.posts[0].title, firstTitle);
   assert.equal(original.posts[0].memo, body);
+  assert.equal('data:image/webp;base64,' + original.posts[0].attachments.images[0].data, source);
   console.log('PASS', page.viewportSize().width, 'new note, reload, demo isolation, restore and save');
 
   await edit.click();
+  assert.equal(await thumb.getAttribute('src'), source);
   await title.fill('未確定のタイトル');
   await memo.fill('まだ保存しない本文');
   await saved(note);

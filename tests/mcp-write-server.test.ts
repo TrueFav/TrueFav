@@ -107,6 +107,28 @@ async function fixture(t: TestContext) {
   return { file, inbox, page, hidden, note, start, read, write, snapshot };
 }
 
+test('メモの置き換えは画像リンクの個別許可でメモも見える作品に限る', async (t) => {
+  const { inbox, start, write, snapshot } = await fixture(t);
+  const { id } = await saveBookmark(
+    {
+      url: 'https://www.pixiv.net/artworks/246810',
+      title: '架空の作品',
+      text: '',
+      memo: '個人メモ',
+      tags: [tag],
+    },
+    'new',
+  );
+  t.after(() => removePosts([id]));
+  await snapshot();
+  const edit = call('replace_memo', { id, memo: '差し替え' });
+  const options = [...write, '--memos', '--allow-replace', '--phixiv'];
+  assert.equal(request(options, edit).replies[0].result.isError, true);
+  assert.equal(readFileSync(inbox, 'utf8'), start);
+  const result = request([...options, '--phixiv-work', '246810'], edit).replies[0].result;
+  assert.equal(result.structuredContent.status, 'queued');
+});
+
 test('MCPの書き込みは許可した操作だけ専用ファイルに依頼し、共有元を変更しない', async (t) => {
   const { file, inbox, page, hidden, note, start, read, write } = await fixture(t);
   const source = readFileSync(file, 'utf8');

@@ -1,7 +1,13 @@
+import { validPixivMasterPath } from '../../lib/pixiv';
 import { pixivArtworkId } from '../../lib/pixiv-url';
+import { imageBase } from './urls';
 
-// 公開作品の番号だけを使う。元URLのクエリやフラグメントは外部に渡さない。
-export function artworkLink(url: string) {
+// 作品の番号と、共有を許可し検証した1枚目のパスだけを使う。URLは応答時に組み立てる。
+export function artworkLink(url: string, path?: string) {
   const id = pixivArtworkId(url);
-  return id ? 'https://www.phixiv.net/artworks/' + id : undefined;
+  if (!id) return;
+  return {
+    phixivUrl: 'https://www.phixiv.net/artworks/' + id,
+    ...(validPixivMasterPath(id, path) && { phixivImageUrl: imageBase + path }),
+  };
 }

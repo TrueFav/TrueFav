@@ -54,10 +54,17 @@ function verifyClient(account: CloudCredentials) {
   );
 }
 
-export async function profileAccounts(): Promise<ProfileAccount[]> {
+// アプリ版のメイン接続はOS管理。別アカウント用の保護・照合・切断は各版で共有する。
+export interface ProfileAuth {
+  readMain(): Promise<CloudCredentials | undefined>;
+  verifyClient(account: CloudCredentials): void;
+  refresh(account: CloudCredentials): Promise<CloudCredentials>;
+}
+
+export async function profileAccounts(auth?: ProfileAuth): Promise<ProfileAccount[]> {
   const meta = (await mainDatabase()).transaction('meta').objectStore('meta');
   const [main, extra] = await Promise.all([
-    request<CloudCredentials | undefined>(meta.get(mainKey)),
+    auth ? auth.readMain() : request<CloudCredentials | undefined>(meta.get(mainKey)),
     request<CloudCredentials[]>(meta.getAll(IDBKeyRange.bound(prefix, prefix + '\uffff'))),
   ]);
   const accounts = new Map<string, ProfileAccount>();
@@ -74,8 +81,13 @@ export async function profileAccounts(): Promise<ProfileAccount[]> {
   return [...accounts.values()];
 }
 
-async function remember(account: CloudCredentials, created: number, expectedId?: string) {
-  verifyClient(account);
+export async function rememberProfileAccount(
+  account: CloudCredentials,
+  created: number,
+  expectedId?: string,
+  auth?: ProfileAuth,
+) {
+  (auth?.verifyClient ?? verifyClient)(account);
   const info = await describe(account);
   if (expectedId !== undefined && info.id !== expectedId) throw unavailable();
   const protectedAccount = await protectCredential(prefix + info.id, account);
@@ -110,7 +122,7 @@ export async function authorizeProfileAccount(
     throw new UserError(uiText('保存先へのアクセス許可が必要です。', 'Storage permission required.'));
   const account = await adapter.authorize('');
   if (account.provider !== provider) throw unavailable();
-  return remember(account, created, expectedId);
+  return rememberProfileAccount(account, created, expectedId);
 }
 
 export function profileLoginPending(login?: WebLogin): boolean {
@@ -129,28 +141,41 @@ export async function completeProfileLogin(login: WebLogin): Promise<ProfileAcco
     'profile',
   );
   if (account.provider !== intent.provider) throw unavailable();
-  return remember(account, intent.created, intent.expectedId);
+  return rememberProfileAccount(account, intent.created, intent.expectedId);
 }
 
 // 端末内の選択に一致する保存先だけを使う。メインに接続済みの情報は借りるだけで、
 // 追加したアカウントの更新・解除ではメイン用の認証情報を書き換えない。
-export async function profileCredentials(id: string): Promise<CloudCredentials> {
-  checkId(id);
-  const database = await mainDatabase();
-  const extra = await readCredential<CloudCredentials>(database, prefix + id);
-  const key = extra.value ? prefix + id : mainKey;
-  const { stored, value: current } = extra.value
-    ? extra
-    : await readCredential<CloudCredentials>(database, mainKey);
-  if (!current || (await describe(current)).id !== id) throw unavailable();
-  verifyClient(current);
+async function refreshInBrowser(current: CloudCredentials) {
   const adapter = cloudAdapter(current.provider);
   const inExtension = !!webext()?.runtime?.id;
   if (inExtension && !(await webext().permissions.contains({ origins: [...adapter.origins] })))
     throw new UserError(uiText('保存先へのアクセス許可が必要です。', 'Storage permission required.'));
-  const next = await adapter.refresh(current, { inExtension, invalid: false });
+  return adapter.refresh(current, { inExtension, invalid: false });
+}
+
+export async function profileCredentials(id: string, auth?: ProfileAuth): Promise<CloudCredentials> {
+  checkId(id);
+  const database = await mainDatabase();
+  const extra = await readCredential<CloudCredentials>(database, prefix + id);
+  const native = !extra.value && auth;
+  const key = extra.value ? prefix + id : mainKey;
+  const { stored, value: current } = extra.value
+    ? extra
+    : native
+      ? { stored: undefined, value: await native.readMain() }
+      : await readCredential<CloudCredentials>(database, mainKey);
+  if (!current || (await describe(current)).id !== id) throw unavailable();
+  const verify = auth?.verifyClient ?? verifyClient;
+  verify(current);
+  const next = await (auth ? auth.refresh(current) : refreshInBrowser(current));
   if (next.provider !== current.provider || next.accountId !== current.accountId) throw unavailable();
-  verifyClient(next);
+  verify(next);
+  if (native) {
+    const latest = await native.readMain();
+    if (!latest || (await describe(latest)).id !== id) throw unavailable();
+    return next;
+  }
 
   // 照会・更新中に保存先の変更があれば、その同期を始めず再操作を待つ。
   const update = !!extra.value && next !== current;

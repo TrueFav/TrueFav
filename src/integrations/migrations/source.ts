@@ -52,6 +52,6 @@ export interface MigrationSource {
   previewTitle?(): string;
   notices?(): string[];
   label(): string;
-  hint(): string;
+  hint(supportsFolders?: boolean): string;
   read(files: readonly File[], choose?: ChooseColumns): Promise<ParsedMigration | undefined>;
 }

@@ -45,7 +45,7 @@ async function removeContent(
   deletedAt: string,
   original?: Favorite,
 ) {
-  dropCardPreferences(tx, id);
+  await dropCardPreferences(tx, id);
   if (original) indexSavedLink(tx, original, true);
   if (kind !== 'bookmark') return;
   dropLocalFile(tx, id);

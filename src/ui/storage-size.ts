@@ -29,7 +29,7 @@ function browserEstimate(estimate?: StorageEstimate) {
   return line;
 }
 
-export function storageSizePanel() {
+export function storageSizePanel(quota?: { describe: (estimate?: StorageEstimate) => string; note: string }) {
   const section = el('section', 'storage-size');
   const heading = el('div', 'size-heading');
   const output = el('div', 'size-report');
@@ -85,15 +85,16 @@ export function storageSizePanel() {
         list.append(row);
       }
       output.replaceChildren(
-        browserEstimate(estimate),
+        quota ? el('p', 'size-quota', quota.describe(estimate)) : browserEstimate(estimate),
         list,
         el(
           'p',
           'size-note',
-          uiText(
-            'ゴミ箱を含みます。カードは添付を除くJSON換算、ほかは保存時のデータ量です。棒は集計できた項目の割合で、ブラウザの使用量にはキャッシュなども含まれます。',
-            'Includes Trash. Cards are estimated as JSON without attachments. Other sizes use recorded bytes. Bars show shares of the items measured. Browser usage also includes caches and other data.',
-          ),
+          quota?.note ??
+            uiText(
+              'ゴミ箱を含みます。カードは添付を除くJSON換算、ほかは保存時のデータ量です。棒は集計できた項目の割合で、ブラウザの使用量にはキャッシュなども含まれます。',
+              'Includes Trash. Cards are estimated as JSON without attachments. Other sizes use recorded bytes. Bars show shares of the items measured. Browser usage also includes caches and other data.',
+            ),
         ),
       );
     } catch {

@@ -97,6 +97,7 @@ try {
       // プラグインを外した構成でも残る保存元サイトの設定で、タブの切り替えを確認する。
       await page.locator('#settings-panel .setting-row .switch:not(#phixiv-covers)').first().waitFor();
       assert.equal(await page.locator('.side-panel-preferences, .storage-health').count(), 0);
+      assert.ok((await page.locator('#settings-panel .preference-group').count()) >= 2);
       await fit('advanced');
       await shot('advanced');
       await page.keyboard.press('ArrowDown');
@@ -112,6 +113,16 @@ try {
       await outside.filter({ hasText: /1.*1/ }).waitFor();
       await fit('protection');
       await shot('protection');
+      const jump = page.locator('.settings-jumps button');
+      assert((await jump.count()) >= 2);
+      await jump.last().click();
+      assert(await page.locator('.import-heading').evaluate((target) => document.activeElement === target));
+      assert.equal(
+        await page.locator('input[type=file]').evaluateAll((inputs) => inputs.some((input) => input.value)),
+        false,
+      );
+      await jump.nth(-2).click();
+      assert(await page.locator('.backup-heading').evaluate((target) => document.activeElement === target));
       await page.locator('.protection .health-actions button').last().click();
       assert.equal(await page.evaluate(() => document.activeElement?.id), 'backup-shortcuts');
       assert.equal(await page.locator('#backup-shortcuts').isChecked(), false);

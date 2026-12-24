@@ -6,15 +6,15 @@ Save as you browse. Forgot where you saw it? Search posts, saved article text an
 
 “Where did I see that café with the window seat?”
 
-Search for “window seat” in TrueFav to find saved social posts, captured article text and your own notes together. Save and search on your device without an account.
+Type “window seat” in TrueFav to search your saved posts, captured articles and notes together. Save and search on your device without an account.
 
-• Save a page with a right-click, or save posts by liking or bookmarking them on connected social sites. Add tags and notes as you go.
-• Press Alt+Shift+F and choose a saved link to open it. On fresh installs, press Enter without a selection to use Chrome’s default search engine, or Shift+Enter to search only TrueFav. You can turn web search off.
-• Combine tags in the sidebar and save your favorite filters.
-• Edit tables in Markdown notes and check off tasks right in your library.
+• Right-click a page to save it. On connected social sites, liking or bookmarking a post can save it too.
+• Press Alt+Shift+F and pick a suggestion to open a saved page. Type a query and press Shift+Enter to search TrueFav. On a fresh install, Enter without a selection searches the web using Chrome’s default search engine. You can turn this off.
+• Import Chrome bookmarks by folder, filter by tag in the sidebar and open pinned pages and notes.
+• Write Markdown notes, check off tasks in your library and revisit earlier versions of a note.
+• Resume a draft or undo a new save from the confirmation message.
+• Open card details to keep available article text or one preview image on this device for offline reading.
 
-Import bookmarks directly from Chrome by choosing folders. Keep work and hobbies in separate profiles. You can lock and encrypt a profile when you add it, then use device unlock where supported.
+Cards are saved on your device. You can sync them to your phone via your own cloud storage or ask AI what your favorite cafés have in common. You choose what to share. Sync and AI sharing are off by default. The official MCP server processes shared content temporarily and does not store the contents of your cards or notes.
 
-TrueFav saves cards and notes on your device. Sync and AI sharing are off by default. Sync to your own cloud to find the same cards on your phone. The official MCP server temporarily processes shared content without storing the contents of your cards or notes. Changes requested by AI need your approval.
-
-Image previews can contact the image provider before you save. Optional phixiv integration can send artwork IDs and related information to that service.
+Image previews can contact the image host before you save. If you use phixiv to display pixiv covers, this third-party service receives the artwork ID. Sharing phixiv viewing links or image URLs with AI requires separate approval for each artwork. If an AI service retrieves an image, its policies and settings determine how it handles the image and whether it uses it for model training.

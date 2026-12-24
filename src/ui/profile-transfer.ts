@@ -2,14 +2,13 @@ import { isNoteUrl } from '../lib/note-url';
 import { uiText } from '../lib/i18n';
 import { deviceRegistered, supportsDeviceUnlock, unlockWithDevice } from '../lib/profile-device';
 import { transferProfileCards, type TransferTarget } from '../lib/profile-transfer';
-import { profiles, unlockProfile } from '../lib/profiles';
+import { profiles, unlockProfile, type Profile, type Descriptor } from '../lib/profiles';
 import type { Favorite } from '../lib/types';
 import { UserError, userErrorMessage } from '../lib/user-error';
 import { action, dialog } from './dialogs';
 import { button, el } from './elements';
 import { library, memoEditors, selected, type LibraryView } from './library-state';
-import { passwordField, resetPassword } from './password-field';
-import { currentProfile, passwordInput } from './profile-session';
+import { passwordField, passwordInput, resetPassword } from './password-field';
 import './styles/profile-transfer.css';
 
 const hint = (text: string) => el('p', 'profile-caption', text);
@@ -17,11 +16,29 @@ const main = () => uiText('メイン', 'Main');
 const copy = () => uiText('コピーする', 'Copy cards');
 const move = () => uiText('移動する', 'Move cards');
 
-export function profileTransferButton(view: LibraryView, create: () => Promise<void>) {
+// カードと転送手順は共通。端末固有の下書きや、解除方法だけを呼び出し元から受け取る。
+interface TransferScreen {
+  current(): Profile | undefined;
+  dialog?: typeof dialog;
+  hasDraft?(id: string): boolean;
+  hasConflicts?(): boolean;
+  device?: {
+    available(descriptor: Descriptor): Promise<boolean>;
+    unlock(descriptor: Descriptor, signal: AbortSignal): Promise<CryptoKey>;
+  };
+  active?(): boolean;
+}
+const browserUnlock = {
+  available: async (descriptor: Descriptor) =>
+    (await deviceRegistered(descriptor)) && (await supportsDeviceUnlock()),
+  unlock: unlockWithDevice,
+};
+
+export function profileTransferButton(view: LibraryView, create: () => Promise<void>, env: TransferScreen) {
   return button(
     uiText('コピー・移動', 'Copy or move'),
     'button secondary small profile-transfer-open',
-    () => void action(() => openTransfer(view, create)),
+    () => void action(() => openTransfer(view, create, env)),
     'profile',
   );
 }
@@ -67,10 +84,11 @@ async function destinationKey(
   byDevice: boolean,
   input: HTMLInputElement,
   signal: AbortSignal,
+  auth: typeof browserUnlock,
 ) {
   if (target === 'main' || !target.descriptor.lock) return;
   const task = byDevice
-    ? unlockWithDevice(target.descriptor, signal)
+    ? auth.unlock(target.descriptor, signal)
     : unlockProfile(target.descriptor, input.value);
   resetPassword(input);
   try {
@@ -145,10 +163,15 @@ function report(result: Awaited<ReturnType<typeof transferProfileCards>>, moving
   return summary;
 }
 
-async function openTransfer(view: LibraryView, create: () => Promise<void>) {
+async function openTransfer(view: LibraryView, create: () => Promise<void>, env: TransferScreen) {
+  const auth = env.device ?? browserUnlock;
+  const currentProfile = env.current();
   const selection = library.posts.filter((card) => selected.has(card.id));
   if (!selection.length) return;
-  if ([...memoEditors.values()].some((form) => selected.has(form.dataset.itemId!)))
+  if (
+    selection.some((card) => env.hasDraft?.(card.id)) ||
+    [...memoEditors.values()].some((form) => selected.has(form.dataset.itemId!))
+  )
     throw new UserError(
       uiText('選択したカードの編集を先に終えてください。', 'Finish editing the selected cards first.'),
     );
@@ -159,7 +182,8 @@ async function openTransfer(view: LibraryView, create: () => Promise<void>) {
   if (source !== 'main') targets.set('main', 'main');
   for (const row of rows)
     if (row.descriptor.id !== currentProfile?.descriptor.id) targets.set(row.descriptor.id, row);
-  const modal = dialog(
+  if (env.active && !env.active()) return;
+  const modal = (env.dialog ?? dialog)(
     uiText('別のプロファイルへ', 'Transfer to another profile'),
     uiText(
       '転送元「{0}」 · {1}件',
@@ -272,9 +296,10 @@ async function openTransfer(view: LibraryView, create: () => Promise<void>) {
     device.input.checked = confirm.input.checked = false;
     const target = targets.get(list.value);
     if (target && target !== 'main' && target.descriptor.lock) {
-      void Promise.all([deviceRegistered(target.descriptor), supportsDeviceUnlock()])
-        .then(([registered, supported]) => {
-          if (targets.get(list.value) === target && registered && supported) device.label.hidden = false;
+      void auth
+        .available(target.descriptor)
+        .then((available) => {
+          if (targets.get(list.value) === target && available) device.label.hidden = false;
         })
         .catch(() => {});
     }
@@ -291,6 +316,12 @@ async function openTransfer(view: LibraryView, create: () => Promise<void>) {
     field,
     choices,
     explain,
+    hint(
+      uiText(
+        'メモの変更履歴は転送されません。元のカードを完全に削除するまで、この端末の転送元に残ります。',
+        'Note history stays in the source library on this device until you permanently delete the original card. It is not transferred.',
+      ),
+    ),
     warning,
     confirm.label,
     device.label,
@@ -309,9 +340,14 @@ async function openTransfer(view: LibraryView, create: () => Promise<void>) {
     const useDevice = device.input.checked;
     const moving = remove.input.checked;
     const check = () => {
-      if (!modal.box.open || !modal.box.isConnected || controller.signal.aborted)
+      if (
+        !modal.box.open ||
+        !modal.box.isConnected ||
+        controller.signal.aborted ||
+        (env.active && !env.active())
+      )
         throw new Error('Transfer interrupted');
-      if (moving && library.sync.pendingMemoCount)
+      if (moving && (env.hasConflicts?.() ?? library.sync.pendingMemoCount))
         throw new UserError(
           uiText('移動する前にメモの競合を解決してください。', 'Resolve note conflicts before moving cards.'),
         );
@@ -324,7 +360,7 @@ async function openTransfer(view: LibraryView, create: () => Promise<void>) {
       refresh();
       try {
         check();
-        const key = await destinationKey(destination, useDevice, pass, controller.signal);
+        const key = await destinationKey(destination, useDevice, pass, controller.signal, auth);
         check();
         const result = await transferProfileCards({
           source,

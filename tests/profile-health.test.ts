@@ -11,6 +11,7 @@ import { profileSyncLimit, profileUsageLevel } from '../src/lib/profile-usage';
 import { request } from '../src/lib/indexed-db';
 import { listRecords, saveBookmark, saveNote } from '../src/lib/repository';
 import { attached } from './image-fixture';
+import { importPins, readPinState } from '../src/lib/pins';
 
 test('ファイル実績とダウンロード開始を区別し、旧版フォルダーの暗号化は推測しない', async () => {
   const id = crypto.randomUUID();
@@ -22,9 +23,14 @@ test('ファイル実績とダウンロード開始を区別し、旧版フォ�
   assert.equal(backupSummary(undefined, 102).file, undefined);
   await rememberProfileBackup(id, backupSummary(undefined, 102));
   await rememberProfileBackup(id, backupSummary({ ...record, source: 'tfbackup' }, 99));
-  assert.deepEqual(await savedProfileBackup(id), { file: { at: 101, encrypted: true }, download: 102 });
+  assert.deepEqual(await savedProfileBackup(id), {
+    file: { at: 101, encrypted: true },
+    download: 102,
+  });
   await rememberProfileBackup(id, { file: { at: 103, encrypted: false } });
-  assert.deepEqual(await savedProfileBackup(id), { file: { at: 103, encrypted: false } });
+  assert.deepEqual(await savedProfileBackup(id), {
+    file: { at: 103, encrypted: false },
+  });
   assert.deepEqual(await savedProfileBackup(crypto.randomUUID()), {});
 });
 
@@ -53,19 +59,30 @@ test('記事・削除履歴・画像を含む計測値を保護あり・なし�
     const posts = await listRecords();
     const articles = await profileArticles(posts);
     for (const p of [local, profile]) {
-      const data = await encodeProfileData(p, p === profile ? key : undefined, posts, articles);
+      const data = await encodeProfileData(
+        p,
+        p === profile ? key : undefined,
+        posts,
+        articles,
+        await readPinState(),
+      );
       assert.equal(await measureProfileSync(p, () => true), Buffer.byteLength(data));
     }
   }
   await check();
-  await saveNote({ memo: '😀\n引用 " と多言語 📝' });
+  const note = await saveNote({ memo: '😀\n引用 " と多言語 📝' });
+  await importPins([note.id], ['架空のタグ']);
+  await check();
   const article = {
     url: 'https://example.invalid/text',
     title: '圧縮済み',
     text: '',
     attachments: attached(),
   };
-  await saveBookmark(article, 'capture', { text: '本文'.repeat(8000), truncated: true });
+  await saveBookmark(article, 'capture', {
+    text: '本文'.repeat(8000),
+    truncated: true,
+  });
   await saveBookmark({ ...article, url: 'https://example.invalid/2' }, 'capture', {
     text: '短い文',
     truncated: false,

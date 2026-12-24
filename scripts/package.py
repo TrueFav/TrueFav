@@ -57,6 +57,7 @@ WEB_MEDIA = {
     *(f'videos/{n}-{lang}.vtt' for n in range(1,5) for lang in ('ko','zh-CN','zh-TW')),
 }
 WEB_FILES = {
+    'android-privacy.html', 'mobile-release.json',
     *WEB_MEDIA,
     *(f'{section}/{lang}index.html' for section in ('migrate','videos') for lang in ('','en/','ko/','zh-CN/','zh-TW/')),
     'manifest.webmanifest', 'sw.js', 'handoff.html', 'icons/180.png', 'icons/192.png', 'icons/512.png',
@@ -70,11 +71,13 @@ REMOTE_SOURCE = {
     'remote/wrangler.jsonc', 'remote/migrations/0001_connections.sql',
     'remote/migrations/0002_share_days.sql',
     'remote/migrations/0003_split.sql',
+    'remote/test/mobile.test.mjs', 'remote/test/settings.test.mjs',
     'remote/test/flow.test.mjs', 'remote/test/clients.test.mjs', 'remote/test/runtime.mjs', 'remote/test/dropbox-fixture.ts',
     'remote/test/browser.mjs', 'remote/test/split-publisher.mjs',
 }
 # 手元の実サービス試験や過去の履歴を記した HANDOFF.md は配布しない。
 SOURCE_ROOT = {
+    'src/lib/android-privacy.json', 'web/mobile-release.json',
     'scripts/new-tab.json', 'public/page-panel.js',
     *REMOTE_SOURCE,
     *READMES, 'CHANGELOG.md', 'MAINTENANCE.md', 'LICENSE.txt', 'ASSETS.md', '.nvmrc', '.gitignore',

@@ -223,3 +223,12 @@
     width: max-content;
   }
 }
+
+.link-entry .link-reason {
+  margin-top: 4px;
+  color: inherit;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: 0.83rem;
+  line-height: 1.5;
+}

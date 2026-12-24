@@ -1,0 +1,366 @@
+/* 一覧と同じ色・文字サイズ設定を引き継ぎ、操作列と本文のスクロールを分ける。 */
+.card-actions .card-detail-open.icon-button {
+  opacity: 1;
+  color: var(--ink);
+}
+.card-footer:has(.card-detail-open) {
+  flex-wrap: wrap;
+}
+.card-footer:has(.card-detail-open) .card-actions {
+  flex-wrap: wrap;
+  margin-inline-start: auto;
+  justify-content: flex-end;
+}
+.dialog.card-detail[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  width: min(1050px, calc(100vw - 56px));
+  height: min(860px, calc(100dvh - 64px));
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  margin: auto;
+  overflow: hidden;
+  color: var(--ink);
+  background: var(--white);
+}
+.dialog.card-detail.detail-full[open] {
+  width: 100vw;
+  height: 100dvh;
+  border: 0;
+  border-radius: 0;
+}
+html:has(.card-detail[open]) {
+  overflow: hidden;
+}
+.card-detail > .dialog-heading {
+  position: relative;
+  padding: 11px 18px;
+  padding-top: max(11px, env(safe-area-inset-top));
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: inherit;
+  border-bottom: 1px solid var(--line);
+}
+.card-detail > .dialog-heading h2 {
+  font-weight: 600;
+  font-size: 1rem;
+  line-height: 1.4;
+  flex: 1;
+  color: var(--ink-strong);
+}
+.card-detail .detail-nav,
+.card-detail .detail-actions,
+.detail-edit-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.detail-edit-actions {
+  gap: 10px;
+}
+.card-detail .detail-actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.card-detail .icon-button {
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  color: var(--ink);
+  opacity: 1;
+}
+.card-detail .icon-button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.card-detail .icon-button:is(:hover, :focus-visible):not(:disabled),
+.card-detail .card-pin[aria-pressed='true'] {
+  color: var(--accent-strong);
+  background: var(--accent-surface);
+}
+.card-detail .detail-back svg {
+  transform: rotate(180deg);
+}
+.card-detail .detail-edit {
+  margin-right: 6px;
+  min-height: 36px;
+}
+.card-detail > .dialog-body {
+  min-width: 0;
+  min-height: 0;
+  max-height: none;
+  padding: 0;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+  font-size: 1rem;
+  color: var(--ink);
+}
+.detail-layout {
+  display: grid;
+  min-height: 100%;
+  grid-template-columns: minmax(0, 1fr);
+}
+.detail-layout:has(> aside) {
+  grid-template-columns: minmax(0, 1fr) minmax(225px, 26%);
+}
+.detail-main {
+  min-width: 0;
+  width: 100%;
+  max-width: 55rem;
+  margin-inline: auto;
+  padding: clamp(20px, 3vw, 44px);
+  padding-bottom: max(32px, env(safe-area-inset-bottom));
+}
+.detail-heading {
+  margin-bottom: 1.6rem;
+}
+.detail-meta,
+.detail-source,
+.detail-external,
+.detail-tags {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.detail-meta {
+  font-size: 0.81rem;
+  gap: 14px;
+}
+.detail-source {
+  font-weight: 600;
+  color: var(--accent-strong);
+}
+.detail-external {
+  display: inline-flex;
+  color: var(--accent-strong);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  font-size: 0.94rem;
+}
+.detail-title {
+  font-size: clamp(1.38rem, 2.8vw, 1.9rem);
+  line-height: 1.45;
+  letter-spacing: 0.015em;
+  margin: 14px 0;
+  color: var(--ink-strong);
+  outline: none;
+}
+.detail-tags span {
+  font-size: 0.83rem;
+  border-radius: 7px;
+  color: var(--ink);
+  background: var(--canvas);
+  border: 1px solid var(--line);
+  padding: 3px 10px;
+}
+.detail-read {
+  font-size: 1rem;
+  line-height: 1.88;
+  color: var(--ink-strong);
+}
+.detail-read .markdown-body {
+  font-size: inherit;
+  max-height: none;
+  overflow-wrap: anywhere;
+  color: inherit;
+}
+.detail-original {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 0 0 14px;
+}
+.detail-author {
+  font-weight: 600;
+  margin-bottom: 10px;
+}
+.detail-article,
+.detail-annotation {
+  border-top: 1px solid var(--line);
+  margin: 22px 0 14px;
+  padding-top: 18px;
+}
+.detail-article summary,
+.detail-annotation {
+  font-size: 0.93rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+.detail-article summary {
+  cursor: pointer;
+  margin-bottom: 10px;
+}
+.detail-gallery {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-block: 18px;
+}
+.detail-gallery img {
+  width: auto;
+  max-width: 100%;
+  object-fit: contain;
+  max-height: 65vh;
+  border-radius: 10px;
+}
+.detail-relations {
+  padding: 28px 18px;
+  border-left: 1px solid var(--line);
+  min-width: 0;
+  background: var(--canvas);
+}
+.detail-relations .detail-group {
+  color: var(--ink);
+  padding: 0.25rem 0 0.8rem;
+  margin: 0 0 10px;
+  font-size: 0.87rem;
+}
+.detail-group summary {
+  cursor: pointer;
+  font-weight: 600;
+  line-height: 2;
+  padding-block: 6px;
+}
+.detail-group summary span {
+  font-weight: 500;
+  margin-left: 9px;
+  color: var(--ink);
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 1px 7px;
+  font-size: 0.77rem;
+}
+.detail-relations .detail-related {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-direction: row-reverse;
+  gap: 10px;
+  width: 100%;
+  padding: 12px;
+  line-height: 1.55;
+  margin-top: 0.58rem;
+  color: var(--ink-strong);
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: 0.89rem;
+}
+.detail-related .icon {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  color: var(--ink);
+}
+.detail-relations .detail-related:is(:hover, :focus-visible) {
+  border-color: var(--accent);
+  color: var(--accent-strong);
+  text-decoration: none;
+}
+.card-detail .detail-form {
+  width: 100%;
+  min-width: 0;
+  gap: 18px;
+}
+.card-detail .detail-form textarea {
+  min-height: 190px;
+  max-height: 50dvh;
+  resize: vertical;
+  line-height: 1.65;
+}
+.detail-form .markdown-controls,
+.detail-form .tag-fields,
+.detail-form .bookmark-field {
+  min-width: 0;
+}
+.card-detail .detail-form .markdown-preview {
+  max-height: none;
+}
+.detail-editing .detail-main {
+  max-width: 68rem;
+}
+.card-detail > .dialog-footer[hidden] {
+  display: none;
+}
+.card-detail > .dialog-footer {
+  padding: 12px 20px max(12px, env(safe-area-inset-bottom));
+  background: inherit;
+}
+.detail-empty {
+  margin: 28px;
+}
+@media (max-width: 760px) {
+  .dialog.card-detail[open] {
+    width: 100vw;
+    height: 100dvh;
+    margin: 0;
+    border-radius: 0;
+    border: 0;
+  }
+  .detail-layout:has(> aside) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+  .detail-relations {
+    border-left: 0;
+    border-top: 1px solid var(--line);
+    padding: 18px 20px max(24px, env(safe-area-inset-bottom));
+  }
+  .card-detail .detail-expand {
+    display: none;
+  }
+  .card-detail > .dialog-heading {
+    padding-inline: 10px;
+    gap: 2px;
+  }
+  .card-detail .icon-button {
+    width: 40px;
+    height: 42px;
+  }
+  .card-detail .detail-edit {
+    padding: 8px 12px;
+    margin-right: 2px;
+    white-space: normal;
+  }
+  .card-detail .detail-form input,
+  .card-detail .detail-form textarea {
+    font-size: 16px;
+  }
+}
+@media (max-width: 560px) {
+  .card-detail > .dialog-heading h2 {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .card-detail .detail-actions {
+    margin-left: auto;
+    gap: 1px;
+  }
+  .card-detail .detail-nav {
+    gap: 0;
+  }
+  .card-detail .detail-main {
+    padding: 18px 16px 24px;
+  }
+  .card-detail .detail-edit .icon {
+    display: none;
+  }
+}
+
+.card-detail .modal-toast {
+  pointer-events: none;
+  bottom: 86px;
+}
+.card-detail .dialog-heading:has(.card-link-manual) {
+  flex-wrap: wrap;
+}
+.card-detail .detail-actions:has(.card-link-manual) {
+  max-width: 100%;
+}

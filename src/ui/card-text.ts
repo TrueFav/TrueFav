@@ -1,6 +1,6 @@
 import { releaseMarkdown } from './markdown-note';
 import { uiText } from '../lib/i18n';
-import { fold, searchTerms } from '../lib/query';
+import { highlightRanges, matchContext } from '../lib/search-context';
 import { inlineLinks } from '../lib/text-links';
 import type { Post } from '../lib/types';
 
@@ -16,42 +16,6 @@ export function releaseCardText(container: HTMLElement, clearExpanded = true) {
     observer.unobserve(text);
     if (clearExpanded) expanded.delete(text.id.slice('copy-'.length));
   }
-}
-
-// 検索には表記をそろえた文字列を使い、画面では元の表記のまま強調する。
-function highlightRanges(value: string, query: string) {
-  const terms = searchTerms(query).filter((word) => !word.negative);
-  if (!terms.length) return [];
-
-  const normalized = fold(value);
-  const hits = terms
-    .map(({ term }) => ({ start: normalized.indexOf(term), length: term.length }))
-    .filter((hit) => hit.start >= 0)
-    .sort((a, b) => a.start - b.start || b.length - a.length);
-  if (!hits.length) return [];
-
-  // 「㌔」を「キロ」に変換すると文字数が変わる。検索結果の位置を元の文字に戻すための対応表を作る。
-  const offsets: number[] = [];
-  if (normalized.length !== value.length) {
-    for (const { segment, index } of new Intl.Segmenter('ja').segment(value)) {
-      const length = fold(segment).length;
-      for (let i = 0; i < length; i++) offsets.push(index);
-    }
-    offsets.push(value.length);
-  }
-
-  let cursor = 0;
-  const ranges = [];
-  for (const { start, length } of hits) {
-    const from = offsets[start] ?? start;
-    let to = start + length;
-    while (to < offsets.length && offsets[to] === offsets[to - 1]) to++;
-    const end = offsets[to] ?? to;
-    if (from < cursor) continue;
-    ranges.push({ start: from, end });
-    cursor = end;
-  }
-  return ranges;
 }
 
 // リンクの途中から本文まで続く一致も、文字の順序とリンク先を保ったまま強調する。
@@ -276,18 +240,8 @@ export function cardText(
       if (sample) linked.addEventListener('click', sample);
     }
 
-    const before = Array.from(value.slice(Math.max(0, start - 24), start))
-      .slice(-8)
-      .join('');
-    const after = Array.from(value.slice(end, end + 32))
-      .slice(0, 12)
-      .join('');
-
-    hint.replaceChildren(
-      (start > before.length ? '…' : '') + before,
-      linked ?? mark,
-      after + (end + after.length < value.length ? '…' : ''),
-    );
+    const { before, after } = matchContext(value, start, end);
+    hint.replaceChildren(before, linked ?? mark, after);
     hint.hidden = false;
   }
 

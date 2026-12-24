@@ -4,8 +4,9 @@ import { getMeta, metaTransaction } from './repository';
 import { QUERY_KINDS, type Query } from './types';
 import { UserError } from './user-error';
 
-// 自動同期・AI共有には含めない。一覧ごとに保管し、選択したバックアップでのみ移す。
-export const libraryShortcutsKey = 'truefav-library-shortcuts-v1';
+import { libraryShortcutsKey, notifyPins, recordTagPins } from './pins';
+// マイタグのピンだけを同期し、検索条件は明示して選択したバックアップでのみ移す。
+export { libraryShortcutsKey };
 export const searchNameLimit = 80;
 export type SavedSearch = { id: string; name: string; query: Query };
 export type LibraryShortcuts = { searches: SavedSearch[]; pinned: string[] };
@@ -166,8 +167,10 @@ export async function mergeShortcuts(input: LibraryShortcuts) {
       local.searches.push({ id: crypto.randomUUID(), name: candidate, query });
       added.searches++;
     }
+    if (added.pinned) await recordTagPins(store, local.pinned, true);
     if (added.searches || added.pinned) store.put(local, libraryShortcutsKey);
   });
+  if (added.pinned) notifyPins();
   if (added.searches || added.pinned) {
     try {
       const channel = new BroadcastChannel(libraryShortcutsKey);
@@ -239,12 +242,15 @@ export function createShortcutStore(memoryOnly: boolean) {
     const tx = await metaTransaction();
     const store = tx.objectStore('meta');
     let state: LibraryShortcuts;
+    let pinsChanged = false;
     await commitWrites(tx, async () => {
       state = read(await request(store.get(libraryShortcutsKey)));
       applyEdit(state, edit);
+      if (edit.type === 'pin') pinsChanged = await recordTagPins(store, state.pinned);
       if (state.searches.length || state.pinned.length) store.put(state, libraryShortcutsKey);
       else store.delete(libraryShortcutsKey);
     });
+    if (pinsChanged) notifyPins();
     return state!;
   }
   return { load, change };

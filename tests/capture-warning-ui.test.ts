@@ -3,6 +3,7 @@ import test, { type TestContext } from 'node:test';
 import { Window } from 'happy-dom';
 import { showCaptureWarning } from '../src/content/capture-warning';
 import { currentLanguage, setLanguage } from '../src/lib/i18n';
+import { UserError } from '../src/lib/user-error';
 
 function fixture(t: TestContext) {
   const win = new Window({ url: 'https://example.com/' });
@@ -104,6 +105,44 @@ test('クリックの偽装や警告の表示だけでは、リンクも連携�
     }
   }
   assert.equal(requests, 0);
+});
+
+test('SNSの復旧では保存先や編集中の画面に応じた案内だけを表示し、再試行できる', async (t) => {
+  const { doc, win, host, root } = fixture(t);
+  setLanguage('ja');
+  const url = 'https://x.com/sample/status/123';
+  const destination = '保存先の一覧を開き、URLを追加してください。';
+  const editing = '一覧の編集中の画面を閉じて再試行してください。';
+  const calls: (string | undefined)[] = [];
+  showCaptureWarning(doc, {
+    candidate: () => url,
+    open: async (target) => {
+      calls.push(target);
+      if (calls.length === 1) throw new UserError(destination);
+      if (calls.length === 2) throw new UserError(editing);
+      if (calls.length === 3) throw new Error('Network error: ' + url);
+    },
+  });
+  const [review, library] = root().querySelectorAll<HTMLButtonElement>('.actions button');
+  const details = root().querySelector('[role="status"] p')!;
+  async function click(button: HTMLButtonElement) {
+    const event = new win.MouseEvent('click');
+    Object.defineProperty(event, 'isTrusted', { value: true });
+    button.dispatchEvent(event as unknown as Event);
+    assert.ok(review.disabled && library.disabled);
+    await Promise.resolve();
+  }
+  await click(library);
+  assert.equal(details.textContent, destination);
+  await click(review);
+  assert.equal(details.textContent, editing);
+  await click(review);
+  assert.match(details.textContent!, /URLを追加/);
+  assert.doesNotMatch(details.textContent!, /Network error|sample\/status/);
+  assert.ok(host()?.isConnected && !review.disabled && !library.disabled);
+  await click(review);
+  assert.equal(host(), null);
+  assert.deepEqual(calls, [undefined, url, url, url]);
 });
 
 test('SNSの警告は読む時間を確保し、ポインターが離れてから自動で閉じる', (t) => {

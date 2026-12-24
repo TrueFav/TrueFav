@@ -17,6 +17,7 @@ import {
 } from '../src/lib/profiles';
 import { decodeProfileData, encodeProfileData, profileCopies } from '../src/lib/profile-sync';
 import { deletionMarker } from '../src/lib/validation';
+import type { PinState } from '../src/lib/pins';
 
 const account = 'a'.repeat(64);
 const another = 'b'.repeat(64);
@@ -148,9 +149,19 @@ test('保護した本文・記事はクラウド上でも平文にせず、鍵�
     'encrypt',
     'decrypt',
   ]);
-  const posts = [await createNote({ title: 'テスト用の駅名', memo: 'テスト用の待ち合わせ時刻' })];
+  const posts = [
+    await createNote({
+      title: 'テスト用の駅名',
+      memo: 'テスト用の待ち合わせ時刻',
+    }),
+  ];
   const articles = [{ text: 'テスト用の記事内容' }];
-  const raw = await encodeProfileData(p, key, posts, articles);
+  const pins: PinState = {
+    version: 1,
+    cards: [{ id: posts[0].id, at: 2, order: 4 }],
+    tags: [{ id: '内緒のタグ', at: 1, order: 3 }],
+  };
+  const raw = await encodeProfileData(p, key, posts, articles, pins);
   const { files, calls, store } = cloud();
   await assert.rejects(encodeProfileData(p, undefined, posts, articles));
   await assert.rejects(profileCopies(p, undefined, store, active));
@@ -158,14 +169,18 @@ test('保護した本文・記事はクラウド上でも平文にせず、鍵�
   await profileCopies(p, key, store, active);
   files.set(data(p), raw);
   const stored = [...files.values()].join('\n');
-  for (const word of [pass, posts[0].title, posts[0].memo!, articles[0].text])
+  for (const word of [pass, posts[0].id, posts[0].title, posts[0].memo!, articles[0].text, pins.tags[0].id])
     assert.equal(stored.includes(word), false);
   const copy = await profileCopies(p, key, store, active);
   assert.equal(copy.remote.get(posts[0].id)?.memo, posts[0].memo);
   assert.deepEqual(copy.articles, articles);
+  assert.deepEqual(copy.pins, pins);
   await assert.rejects(decodeProfileData(p, wrong, data(p), raw));
   await assert.rejects(decodeProfileData(p, key, data({ ...p, writer: crypto.randomUUID() }), raw));
-  const moved = { ...p, descriptor: { ...p.descriptor, id: crypto.randomUUID() } };
+  const moved = {
+    ...p,
+    descriptor: { ...p.descriptor, id: crypto.randomUUID() },
+  };
   await assert.rejects(decodeProfileData(moved, key, data(p), raw));
   await assert.rejects(decodeProfileData(p, key, data(p), JSON.stringify(copy.own)));
 });
@@ -182,8 +197,16 @@ test('複数端末の最新内容を統合し、同時刻の削除記録を一�
     updatedAt: new Date(Date.parse(first.updatedAt) + 1000).toISOString(),
   };
   const removed = deletionMarker(second.kind, second.id, second.updatedAt);
-  const mine = await encodeProfileData(local, undefined, [first, second], []);
-  const theirs = await encodeProfileData(remote, undefined, [updated, removed], []);
+  const mine = await encodeProfileData(local, undefined, [first, second], [], {
+    version: 1,
+    cards: [{ id: first.id, at: 1, order: 1 }],
+    tags: [{ id: '以前のタグ', at: 1, order: 2 }],
+  });
+  const theirs = await encodeProfileData(remote, undefined, [updated, removed], [], {
+    version: 1,
+    cards: [{ id: first.id, at: 2, order: 0 }],
+    tags: [{ id: '別のタグ', at: 2, order: 1 }],
+  });
   for (const reverse of [false, true]) {
     const { files, store } = cloud();
     files.set(manifest(local), JSON.stringify(local.descriptor));
@@ -197,5 +220,10 @@ test('複数端末の最新内容を統合し、同時刻の削除記録を一�
     assert.equal(copy.remote.size, 2);
     assert.equal(copy.remote.get(first.id)?.memo, '再版');
     assert.deepEqual(copy.remote.get(second.id), removed);
+    assert.deepEqual(copy.pins.cards, [{ id: first.id, at: 2, order: 0 }]);
+    assert.deepEqual(
+      copy.pins.tags.map((m) => m.id),
+      ['以前のタグ', '別のタグ'],
+    );
   }
 });

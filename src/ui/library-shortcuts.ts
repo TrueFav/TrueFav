@@ -1,3 +1,5 @@
+import { onPinsChanged } from '../lib/pins';
+import { dragPin, orderButton } from './pin-order';
 import { uiText } from '../lib/i18n';
 import {
   createShortcutStore,
@@ -6,13 +8,13 @@ import {
   pinnedFirst,
   searchCriteria,
   searchKey,
-  searchNameLimit,
   type LibraryShortcuts,
   type SavedSearch,
 } from '../lib/library-shortcuts';
 import type { Query } from '../lib/types';
-import { action, dialog, toast } from './dialogs';
-import { button, el, icon, iconButton } from './elements';
+import { action, toast } from './dialogs';
+import { button, el, icon } from './elements';
+import { editSearch, savedSearchRow, saveLabel, savedLabel } from './saved-search';
 import { isDemo, library, query } from './library-state';
 import './styles/library-shortcuts.css';
 
@@ -21,39 +23,7 @@ interface Options {
   redraw(): void;
 }
 
-const saveLabel = () => uiText('検索条件を保存', 'Save search');
-const savedLabel = () => uiText('保存した検索条件', 'Saved searches');
 const demoHint = () => uiText('デモでの変更は保存されません。', 'Changes in the demo won’t be saved.');
-
-// 保存名の候補と確認欄には、検索に使う文字と絞り込みだけを表示する。
-function description(q: Query) {
-  const kind = {
-    all: '',
-    untagged: '',
-    articles: uiText('記事', 'Articles'),
-    files: uiText('ファイル', 'Files'),
-    image: uiText('画像', 'Images'),
-    video: uiText('動画', 'Videos'),
-    links: uiText('リンクあり', 'Links'),
-    text: uiText('テキスト', 'Text'),
-  };
-  const sort = {
-    'saved-desc': uiText('保存が新しい順', 'Recently saved'),
-    'saved-asc': uiText('保存が古い順', 'Oldest saved'),
-    'posted-desc': uiText('投稿・公開が新しい順', 'Newest published'),
-    'posted-asc': uiText('投稿・公開が古い順', 'Oldest published'),
-  };
-  return [
-    q.text?.trim(),
-    q.author?.label,
-    q.sourceSite,
-    ...(q.tags ?? []).map((tag) => '#' + tag),
-    q.workTag && q.workTag.site + ' #' + q.workTag.name,
-    q.untagged && uiText('未整理', 'Untagged'),
-    kind[q.kind ?? 'all'],
-    sort[q.sort ?? 'saved-desc'],
-  ].filter((s): s is string => !!s);
-}
 
 export function createLibraryShortcuts(options: Options) {
   const store = createShortcutStore(isDemo);
@@ -65,6 +35,8 @@ export function createLibraryShortcuts(options: Options) {
   const save = button(saveLabel(), 'save-search', () => edit(), 'bookmark');
   save.setAttribute('aria-haspopup', 'dialog');
   let state: LibraryShortcuts = { searches: [], pinned: [] };
+  const arrange = orderButton('tag', () => state.pinned.map((id) => ({ id, label: id })));
+  arrange.hidden = true;
   let started = false,
     revision = 0;
   let channel: BroadcastChannel | undefined;
@@ -76,20 +48,8 @@ export function createLibraryShortcuts(options: Options) {
     heading.append(el('span', 'section-label', savedLabel()), icon('bookmark'));
     section.replaceChildren(heading);
     for (const search of state.searches) {
-      const row = el('div', 'shortcut-row');
-      const open = button(search.name, 'saved-search', () => {
-        options.apply(searchCriteria(search.query));
-      });
-      open.title = search.name + '\n' + description(search.query).join(' · ');
+      const { row, open } = savedSearchRow(search, options.apply, edit);
       buttons.set(open, searchKey(search.query));
-      const manage = iconButton(
-        uiText('「{0}」の名前を変更・削除', 'Rename or delete “{0}”', search.name),
-        'edit',
-        () => edit(search),
-      );
-      manage.classList.add('edit-search');
-      manage.setAttribute('aria-haspopup', 'dialog');
-      row.append(open, manage);
       section.append(row);
     }
   }
@@ -101,6 +61,7 @@ export function createLibraryShortcuts(options: Options) {
     const changed = JSON.stringify(state.pinned) !== JSON.stringify(next.pinned);
     const searchesChanged = JSON.stringify(state.searches) !== JSON.stringify(next.searches);
     state = next;
+    arrange.hidden = isDemo || state.pinned.length < 2;
     if (changed) options.redraw();
     if (searchesChanged) drawSearches();
     update();
@@ -111,6 +72,7 @@ export function createLibraryShortcuts(options: Options) {
     started = true;
     const reload = () => void action(refresh);
     if (!isDemo) {
+      onPinsChanged(reload);
       try {
         channel = new BroadcastChannel(libraryShortcutsKey);
         channel.onmessage = reload;
@@ -145,83 +107,17 @@ export function createLibraryShortcuts(options: Options) {
   }
 
   function edit(existing?: SavedSearch) {
-    const criteria = existing?.query ?? searchCriteria(query);
-    const fields = description(criteria);
-    const modal = dialog(
-      existing ? uiText('保存した検索条件を編集', 'Edit saved search') : saveLabel(),
+    editSearch(
+      query,
+      change,
       isDemo
         ? demoHint()
         : uiText(
-            '検索条件とピン留めは、選んだ場合だけバックアップや引き継ぎに含めます。同期やAI共有には含めません。ファイルの検索情報を使う許可は保存しません。',
-            'Include searches and pins in backups or transfers by choice. They are excluded from sync and AI sharing. Permission to use file search data is not saved.',
+            '検索条件は選んだ場合だけバックアップや引き継ぎに含めます。検索条件は同期やAI共有に含めません。ファイルの検索情報を使う許可は保存しません。',
+            'Saved searches are included in backups and transfers only by choice. They are excluded from sync and AI sharing. Permission to use file search data is not saved.',
           ),
+      existing,
     );
-    modal.box.classList.add('saved-search-dialog');
-    const form = el('form');
-    form.id = 'saved-search-form';
-    const label = el('label', 'field-label', uiText('検索条件の名前', 'Search name'));
-    const input = el('input', 'text-input');
-    input.id = label.htmlFor = 'saved-search-name';
-    input.autocomplete = 'off';
-    input.maxLength = searchNameLimit;
-    input.value = existing?.name ?? (fields[0].length <= searchNameLimit ? fields[0] : '');
-    const details = el('p', 'field-hint', fields.join(' · '));
-    details.id = 'saved-search-criteria';
-    input.setAttribute('aria-describedby', details.id);
-    form.append(label, input, details);
-    modal.body.append(form);
-
-    const submit = button(uiText('保存する', 'Save'), 'button primary');
-    submit.type = 'submit';
-    submit.setAttribute('form', form.id);
-    const validate = () => {
-      submit.disabled = !input.value.trim();
-    };
-    input.oninput = validate;
-    validate();
-    const commit = (op: Parameters<typeof store.change>[0]) => {
-      if (form.inert) return;
-      form.inert = modal.footer.inert = true;
-      modal.setDismissible(false);
-      void action(async () => {
-        try {
-          await change(op);
-        } finally {
-          form.inert = modal.footer.inert = false;
-          modal.setDismissible(true);
-        }
-        modal.close();
-        toast(
-          op.type === 'delete'
-            ? uiText('検索条件を削除しました', 'Search deleted')
-            : uiText('検索条件を保存しました', 'Search saved'),
-        );
-      });
-    };
-    form.onsubmit = (event) => {
-      event.preventDefault();
-      if (submit.disabled) return;
-      const name = input.value;
-      commit(existing ? { type: 'rename', search: existing, name } : { type: 'save', name, query: criteria });
-    };
-    if (existing)
-      modal.footer.append(
-        button(uiText('検索条件を削除', 'Delete search'), 'button danger-quiet delete-search', () => {
-          if (
-            window.confirm(
-              uiText(
-                '保存した検索条件「{0}」を削除しますか？ カードは残ります。',
-                'Delete the saved search “{0}”? Your cards will stay in the library.',
-                existing.name,
-              ),
-            )
-          )
-            commit({ type: 'delete', search: existing });
-        }),
-      );
-    modal.footer.append(button(uiText('キャンセル', 'Cancel'), 'button secondary', modal.close), submit);
-    input.focus();
-    input.select();
   }
 
   function order(tags: { tag: string; count: number }[]) {
@@ -252,17 +148,19 @@ export function createLibraryShortcuts(options: Options) {
               ? uiText('ピン留めを解除しました', 'Tag unpinned')
               : isDemo
                 ? demoHint()
-                : uiText('この一覧だけにピン留めしました', 'Tag pinned in this library only'),
+                : uiText('タグをピン留めしました', 'Tag pinned'),
           );
         } finally {
           pin.disabled = false;
         }
       });
+    pin.value = tag;
+    if (pinned && !isDemo) dragPin(pin, 'tag');
     pins.set(tag, pin);
     btn.title = tag;
     row.append(btn, pin);
     return row;
   }
 
-  return { section, save, update, order, tagRow };
+  return { section, save, update, order, tagRow, arrange };
 }

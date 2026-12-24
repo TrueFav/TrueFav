@@ -12,10 +12,10 @@ const context = await launchFixture('', resolve(process.env.TRUEFAV_BUILD || 'di
   height: 900,
 });
 const errors = [];
-const version = '0.21.3';
+const version = '0.23.2';
 const noticeKey = 'truefav:notice:' + version;
 const previousChromeKey = 'truefav:notice:0.20.1';
-const previousWebKey = 'truefav:notice:0.21.2';
+const previousWebKey = 'truefav:notice:0.23.1';
 const migrationTerms = {
   ja: ['バックアップ', '照合', '個別ファイルだけを削除', '再同期'],
   en: ['back up', 'reads them back', 'removes only', 'sync again'],
@@ -307,6 +307,13 @@ try {
     localStorage.setItem('truefav:notice:0.21.0', '1');
     localStorage.setItem('truefav:notice:0.21.1', '1');
     localStorage.setItem('truefav:notice:0.21.2', '1');
+    localStorage.setItem('truefav:notice:0.21.3', '1');
+    localStorage.setItem('truefav:notice:0.21.4', '1');
+    localStorage.setItem('truefav:notice:0.21.5', '1');
+    localStorage.setItem('truefav:notice:0.22.0', '1');
+    localStorage.setItem('truefav:notice:0.22.1', '1');
+    localStorage.setItem('truefav:notice:0.22.2', '1');
+    localStorage.setItem('truefav:notice:0.23.1', '1');
   }, noticeKey);
   await web.goto(fixture + '/index.html');
   for (const lang of Object.keys(phrases)) await checkNotice(web, lang, false);

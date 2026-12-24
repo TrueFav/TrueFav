@@ -3,10 +3,16 @@ import { backupBlob, InterruptedRestore } from '../lib/backup';
 import type { CloudProvider } from '../lib/cloud-auth';
 import { currentLanguage, uiText } from '../lib/i18n';
 import { officialSite as website, storeId } from '../lib/launcher-protocol';
-import { countLibraryPosts, subscribe } from '../lib/repository';
+import { handoffSummary, subscribe } from '../lib/repository';
 import { savedSyncProvider } from '../lib/sync';
 import { userErrorMessage } from '../lib/user-error';
-import { restoreLibrary, shortcutChoice, shortcutSummary } from './backup-flow';
+import {
+  imageNoteCompatibilityNotice,
+  pinBackupNotice,
+  restoreLibrary,
+  shortcutChoice,
+  shortcutSummary,
+} from './backup-flow';
 import { dialog, toast } from './dialogs';
 import { button, el, icon } from './elements';
 import { cleanupTitle, offerCleanup, serveCleanup } from './handoff-cleanup';
@@ -22,6 +28,8 @@ const readyWithCleanup = 'truefav:handoff-ready:2';
 const acceptWithCleanup = 'truefav:handoff-accept:2';
 const readyWithShortcuts = 'truefav:handoff-ready:3';
 const acceptWithShortcuts = 'truefav:handoff-accept:3';
+const readyWithPins = 'truefav:handoff-ready:4';
+const acceptWithPins = 'truefav:handoff-accept:4';
 const cleanupAccept = 'truefav:handoff-cleanup:1';
 const received = 'truefav:handoff-received:1';
 const count = (n: number) => n.toLocaleString(currentLanguage());
@@ -89,6 +97,7 @@ export function handoffPage(app: HTMLElement) {
       (event.data !== accept &&
         event.data !== acceptWithCleanup &&
         event.data !== acceptWithShortcuts &&
+        event.data !== acceptWithPins &&
         event.data !== cleanupAccept) ||
       event.ports.length !== 1
     )
@@ -113,12 +122,13 @@ export function handoffPage(app: HTMLElement) {
       notice.id = 'handoff-update-extension';
       choices.before(notice);
     }
-    void offerTransfer(event.ports[0], choices, status, event.data === acceptWithShortcuts);
+    void offerTransfer(event.ports[0], choices, status, event.data);
   }
   window.addEventListener('message', connect);
   // 合図に件数・設定などを含めない。相手の確認が済むまでは保存領域も読まない。
   if (opener) {
     // 同じ相手には送信した順で届く。新版は最初の合図でポートを確定し、旧版は次の合図だけを扱う。
+    opener.postMessage(readyWithPins, extension);
     opener.postMessage(readyWithShortcuts, extension);
     opener.postMessage(readyWithCleanup, extension);
     opener.postMessage(ready, extension);
@@ -129,12 +139,9 @@ export function handoffPage(app: HTMLElement) {
   return true;
 }
 
-async function offerTransfer(
-  port: MessagePort,
-  choices: HTMLElement,
-  status: HTMLElement,
-  supportsShortcuts: boolean,
-) {
+async function offerTransfer(port: MessagePort, choices: HTMLElement, status: HTMLElement, protocol: string) {
+  const supportsPins = protocol === acceptWithPins;
+  const supportsShortcuts = supportsPins || protocol === acceptWithShortcuts;
   let ended = false;
   const transfer = new AbortController();
   const finish = (text: string, sent = false) => {
@@ -172,7 +179,10 @@ async function offerTransfer(
     { once: true },
   );
   try {
-    const [total, provider] = await Promise.all([countLibraryPosts(), savedSyncProvider()]);
+    const [{ count: total, hasImageNotes }, provider] = await Promise.all([
+      handoffSummary(),
+      savedSyncProvider(),
+    ]);
     if (ended) return;
     if (!total && !provider) {
       port.postMessage({ empty: true });
@@ -218,7 +228,7 @@ async function offerTransfer(
       'arrow',
     );
     copy.id = 'handoff-copy';
-    const extras = shortcutChoice('handoff-shortcuts');
+    const extras = shortcutChoice('handoff-shortcuts', !supportsPins);
     choices.append(
       el(
         'p',
@@ -228,6 +238,18 @@ async function offerTransfer(
           'Copy cards once on this device, including notes, tags, articles and attached images. The originals stay in the web app. Settings and sign-in details are excluded.',
         ),
       ),
+      el(
+        'p',
+        'field-hint',
+        supportsPins
+          ? pinBackupNotice()
+          : uiText(
+              'この拡張版ではカードのピン留めをコピーできません。ピン留めも引き継ぐには拡張版を0.21.5以降に更新してください。',
+              'This extension cannot copy card pins. Update it to 0.21.5 or later to transfer them.',
+            ),
+      ),
+      // 旧プロトコルでは0.20.6の前後を判別できないため、必要な版を案内する。
+      ...(hasImageNotes && !supportsPins ? [imageNoteCompatibilityNotice()] : []),
       ...(supportsShortcuts ? [extras.label] : []),
       copy,
       aiHandoffHelp(false),
@@ -250,7 +272,10 @@ async function offerTransfer(
             );
           },
           transfer.signal,
-          { includeShortcuts: supportsShortcuts && extras.input.checked },
+          {
+            includeShortcuts: supportsShortcuts && extras.input.checked,
+            legacyHandoff: !supportsPins,
+          },
         );
         if (ended || transfer.signal.aborted || stats.count !== total) throw new Error();
         port.postMessage({ file, returnOnReceipt: true });
@@ -367,7 +392,10 @@ function startTransfer(view: LibraryView, select?: SelectProvider) {
       !event.isTrusted ||
       event.source !== child ||
       event.origin !== website ||
-      (event.data !== ready && event.data !== readyWithCleanup && event.data !== readyWithShortcuts) ||
+      (event.data !== ready &&
+        event.data !== readyWithCleanup &&
+        event.data !== readyWithShortcuts &&
+        event.data !== readyWithPins) ||
       port
     )
       return;
@@ -427,7 +455,13 @@ function startTransfer(view: LibraryView, select?: SelectProvider) {
       } else status.textContent = failed();
     };
     child.postMessage(
-      event.data === readyWithShortcuts ? acceptWithShortcuts : compatible ? acceptWithCleanup : accept,
+      event.data === readyWithPins
+        ? acceptWithPins
+        : event.data === readyWithShortcuts
+          ? acceptWithShortcuts
+          : compatible
+            ? acceptWithCleanup
+            : accept,
       website,
       [channel.port2],
     );

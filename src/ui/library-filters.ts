@@ -3,7 +3,8 @@ import { uiText } from '../lib/i18n';
 import { onlyUntagged } from '../lib/query';
 import { socialInfo } from '../lib/social';
 import type { Query } from '../lib/types';
-import { button, el, type IconName } from './elements';
+import { button, el } from './elements';
+import { kindFilters } from './library-options';
 import { query, resetQuery, selected, web } from './library-state';
 
 export function pageHeading() {
@@ -12,64 +13,6 @@ export function pageHeading() {
   if (query.tags?.[0]) return uiText('{0}の保存一覧', 'Saved under {0}', query.tags[0]);
   if (onlyUntagged(query)) return uiText('未整理', 'Untagged');
   return uiText('お気に入り一覧', 'Favorites');
-}
-
-interface KindFilter {
-  kind: NonNullable<Query['kind']>;
-  label: string;
-  icon?: IconName;
-  hint?: string;
-}
-
-function kindFilters(): KindFilter[] {
-  return [
-    { kind: 'all', label: uiText('すべて', 'All') },
-    {
-      kind: 'articles',
-      label: uiText('記事', 'Articles'),
-      icon: 'memo',
-      hint: uiText(
-        'noteの記事や、検索用に記事本文を保存したWebページ',
-        'Articles on note.com and pages with saved article text',
-      ),
-    },
-    {
-      kind: 'files',
-      label: uiText('ファイル', 'Files'),
-      icon: 'file',
-      hint: uiText('クラウドのファイルリンクと端末のファイル', 'Cloud file links and local files'),
-    },
-    {
-      kind: 'image',
-      label: uiText('画像', 'Images'),
-      icon: 'image',
-      hint: uiText(
-        '画像を添付したカード、画像付きのX投稿、pixivのイラスト・マンガ、ニコニコ静画、TikTokの写真、Instagramの通常投稿',
-        'Cards with images, illustrated posts, pixiv art and manga, Niconico Seiga and photo posts',
-      ),
-    },
-    {
-      kind: 'video',
-      label: uiText('動画', 'Videos'),
-      icon: 'play',
-      hint: uiText(
-        '動画付きのX投稿、YouTube、ニコニコ動画、TikTokの動画、Instagramのリール・動画',
-        'Video posts, YouTube, Niconico Video, TikTok and Instagram Reels',
-      ),
-    },
-    {
-      kind: 'links',
-      label: uiText('リンクあり', 'Links'),
-      icon: 'link',
-      hint: uiText('本文や説明文に別のリンクがある投稿・動画', 'Posts or videos containing another link'),
-    },
-    {
-      kind: 'text',
-      label: uiText('テキスト', 'Text'),
-      icon: 'text',
-      hint: uiText('画像・動画・リンクのない投稿、pixivの小説', 'Text-only posts and pixiv novels'),
-    },
-  ];
 }
 
 // 入力中は結果だけを描き直す。条件の切り替え時は選択状態とサイドバーも更新する。

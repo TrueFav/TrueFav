@@ -37,7 +37,9 @@ const { translations } = await tsImport('../src/lib/translations.ts', import.met
 function compile(name) {
   if (visited.has(name)) return;
   if (
-    !/^(?:mcp\/library|src\/(?:integrations\/phixiv\/link|lib\/[\w-]+|ui\/demo(?:-cover)?))\.ts$/.test(name)
+    !/^(?:mcp\/library|src\/(?:integrations\/phixiv\/(?:link|urls)|lib\/[\w-]+|ui\/demo(?:-cover)?))\.ts$/.test(
+      name,
+    )
   )
     throw new Error('Unexpected dependency ' + name);
   visited.add(name);

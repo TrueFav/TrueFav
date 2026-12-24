@@ -1,4 +1,6 @@
 import { uiText } from '../lib/i18n';
+import { detailLabel } from '../lib/card-detail-labels';
+import { isDetailVisit, type DetailVisit } from '../lib/library-visit';
 import {
   missingTabLabel,
   openTabLabel,
@@ -12,9 +14,11 @@ import './styles/search-box.css';
 
 interface SearchOptions {
   suggest: (text: string) => Promise<SearchLink[]>;
+  recent: () => Promise<SearchLink[]>;
   run: (text: string, action: SearchAction) => Promise<boolean>;
   switchTab: (target: OpenTabLink) => Promise<boolean>;
   open: (url: string) => Promise<boolean>;
+  detail?: (target: DetailVisit) => Promise<boolean>;
   close?: () => void;
 }
 
@@ -35,7 +39,9 @@ export function bindSearch(input: HTMLInputElement, menu: HTMLElement, options: 
   const list = el('div', 'quick-options');
   list.id = 'quick-options';
   list.setAttribute('role', 'listbox');
-  menu.append(list, error);
+  const recentTitle = el('div', 'quick-recent', uiText('最近開いたリンク', 'Recently opened links'));
+  recentTitle.hidden = true;
+  menu.append(recentTitle, list, error);
   input.classList.add('quick-input');
   input.setAttribute('role', 'combobox');
   input.setAttribute('aria-controls', list.id);
@@ -51,6 +57,8 @@ export function bindSearch(input: HTMLInputElement, menu: HTMLElement, options: 
     selected = -1;
     rows = [];
     list.replaceChildren();
+    recentTitle.hidden = true;
+    list.removeAttribute('aria-label');
     error.textContent = '';
     input.removeAttribute('aria-activedescendant');
     input.setAttribute('aria-expanded', 'false');
@@ -67,8 +75,8 @@ export function bindSearch(input: HTMLInputElement, menu: HTMLElement, options: 
       active.scrollIntoView({ block: 'nearest' });
     } else input.removeAttribute('aria-activedescendant');
   }
-  async function execute(task: () => Promise<boolean>, switching = false) {
-    if (busy || composing || !value || value !== input.value.trim()) return;
+  async function execute(task: () => Promise<boolean>, failure?: string) {
+    if (busy || composing || value !== input.value.trim() || (!value && recentTitle.hidden)) return;
     busy = true;
     const current = revision;
     try {
@@ -82,9 +90,8 @@ export function bindSearch(input: HTMLInputElement, menu: HTMLElement, options: 
       busy = false;
     }
     if (current === revision)
-      error.textContent = switching
-        ? missingTabLabel()
-        : uiText('検索またはページを開けませんでした。', 'Couldn’t complete the search.');
+      error.textContent =
+        failure ?? uiText('検索またはページを開けませんでした。', 'Couldn’t complete the search.');
   }
   function add(link: SearchLink) {
     if (typeof link?.url !== 'string' || !URL.canParse(link.url)) return;
@@ -105,18 +112,60 @@ export function bindSearch(input: HTMLInputElement, menu: HTMLElement, options: 
       row.classList.add('quick-tab');
       row.append(icon('external'), title, el('small', '', url.hostname), el('span', '', openTabLabel()));
       row.onclick = () =>
-        void execute(() => options.switchTab({ tabId, url: link.url, title: link.title }), true);
+        void execute(() => options.switchTab({ tabId, url: link.url, title: link.title }), missingTabLabel());
     } else {
       row.append(icon('bookmark'), title, el('small', '', url.hostname));
-      row.onclick = () => void execute(() => options.open(url.href));
+      row.onclick = () => {
+        if (list.contains(row)) void execute(() => options.open(url.href));
+      };
     }
     rows.push(row);
-    list.append(row);
+    const detail = link.detail;
+    const openDetail = options.detail;
+    if (!openDetail || !isDetailVisit(detail)) return list.append(row);
+    const group = el('div', 'quick-choice');
+    const alternate = el('button', 'quick-detail');
+    alternate.type = 'button';
+    alternate.tabIndex = -1;
+    alternate.title = detailLabel.details() + ' (Alt+Enter)';
+    alternate.setAttribute('aria-label', alternate.title);
+    alternate.setAttribute('aria-keyshortcuts', 'Alt+Enter');
+    row.setAttribute('aria-description', alternate.title);
+    alternate.append(icon('file'), el('span', '', detailLabel.details()), el('kbd', '', 'Alt+Enter'));
+    alternate.onclick = () => {
+      // 選択後に対象プロファイルが閉じたり切り替わったりしたら元の候補を使わない。
+      if (list.contains(row))
+        void execute(
+          () => openDetail(detail),
+          uiText('一覧を開けませんでした。', 'Couldn’t open the library.'),
+        );
+    };
+    group.append(row, alternate);
+    list.append(group);
+  }
+  // 未入力時は保存済みリンクだけを並べる。同じURLのタブがあれば切り替える。
+  async function showRecent() {
+    if (!suggest || document.hidden) return;
+    const n = revision;
+    const links = await options.recent().catch(() => []);
+    if (n !== revision || document.hidden || input.value || !Array.isArray(links)) return;
+    for (const link of links.slice(0, 5)) {
+      if (link) add({ url: link.url, title: link.title, tabId: link.tabId });
+    }
+    if (!rows.length) return;
+    menu.hidden = recentTitle.hidden = false;
+    list.setAttribute('aria-label', recentTitle.textContent || '');
+    input.setAttribute('aria-expanded', 'true');
+  }
+  function refreshRecent() {
+    if (!input.value && !composing) update();
   }
   function update() {
     clear();
     value = input.value.trim();
-    if (!value || composing) return;
+    if (composing) return;
+    if (!input.value) return void showRecent();
+    if (!value) return;
     const n = revision;
     const text = value;
     const intent = web ? searchIntent(text).kind : 'lookup';
@@ -160,7 +209,11 @@ export function bindSearch(input: HTMLInputElement, menu: HTMLElement, options: 
     }, 75);
   }
   function submit(library = false) {
-    if (composing || !input.value.trim()) return;
+    if (composing) return;
+    if (!input.value.trim()) {
+      if (!library && !recentTitle.hidden) rows[selected]?.click();
+      return;
+    }
     if (!value || value !== input.value.trim()) update();
     if (library) void execute(() => options.run(value, 'lookup'));
     else if (rows[selected]) rows[selected].click();
@@ -187,7 +240,11 @@ export function bindSearch(input: HTMLInputElement, menu: HTMLElement, options: 
       }
     } else if (event.key === 'Enter') {
       event.preventDefault();
-      if (!event.repeat) submit(event.shiftKey);
+      if (event.repeat) return;
+      if (event.altKey && options.detail) {
+        // 詳細がない候補でも Web 検索やURL移動へ切り替えない。
+        rows[selected]?.closest('.quick-choice')?.querySelector<HTMLButtonElement>('.quick-detail')?.click();
+      } else submit(event.shiftKey);
     } else if (event.key === 'Tab' && !event.altKey && !event.ctrlKey && !event.metaKey) {
       // 候補が見えている間だけ使う。前後の端では通常の Tab 移動に戻す。
       if (!rows.length) return;
@@ -221,5 +278,5 @@ export function bindSearch(input: HTMLInputElement, menu: HTMLElement, options: 
     if (changed || !value) update();
   }
   setMode(false, false);
-  return { setMode, clear, submit };
+  return { setMode, clear, submit, refreshRecent };
 }

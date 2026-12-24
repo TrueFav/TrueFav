@@ -1,3 +1,4 @@
+import { profileSaved } from '../lib/profile-capture';
 import { hasPostAuthor } from '../lib/social';
 import { currentLanguage, uiText } from '../lib/i18n';
 import { UserError, userErrorMessage } from '../lib/user-error';
@@ -356,7 +357,7 @@ export class CapturePopover {
     this.notice(
       receipt.routed === 'review'
         ? uiText('TrueFavで保存先と内容を確認してください。', 'Review the destination and item in TrueFav.')
-        : uiText('追加プロファイルに保存しました。', 'Saved to an additional profile.'),
+        : profileSaved(receipt.name),
       anchor,
     );
   }

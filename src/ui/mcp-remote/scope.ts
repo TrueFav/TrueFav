@@ -17,6 +17,8 @@ import {
   singleSearchHint,
   splitLabel,
   splitSearchHint,
+  editSettingsLabel,
+  type Remote,
 } from './common';
 
 export interface ShareSelection {
@@ -25,13 +27,13 @@ export interface ShareSelection {
   days: ShareDays;
 }
 
-export function sharingOptions(onChange: () => void) {
+export function sharingOptions(onChange: () => void, current?: Remote) {
   const noteHint = hint('');
   const tag = field(uiText('共有するマイタグ', 'Personal tag to share'), 'tag');
   const choicesLabel = el(
     'strong',
     '',
-    uiText('2. AIと共有する範囲を選ぶ', '2. Choose what to share with AI'),
+    current ? editSettingsLabel() : uiText('2. AIと共有する範囲を選ぶ', '2. Choose what to share with AI'),
   );
   choicesLabel.id = 'remote-scope-label';
   choicesLabel.tabIndex = -1;
@@ -52,7 +54,8 @@ export function sharingOptions(onChange: () => void) {
   }
   const tagged = mode('tagged', uiText('指定したマイタグのカード', 'Cards with a specific personal tag'));
   const all = mode('all', uiText('すべてのカード', 'All cards'));
-  tagged.checked = true;
+  all.checked = !!current?.all;
+  tagged.checked = !all.checked;
   const allHint = hint(
     uiText(
       'タグのないカードも、今後保存するカードも対象です。ゴミ箱は除きます。メモとファイルカードは下で選んだ場合だけ共有します。',
@@ -61,7 +64,7 @@ export function sharingOptions(onChange: () => void) {
   );
   allHint.id = 'remote-all-hint';
   all.setAttribute('aria-describedby', allHint.id);
-  tag.input.value = currentLanguage() === 'ja' ? 'AI用' : 'AI';
+  tag.input.value = current?.tag || (currentLanguage() === 'ja' ? 'AI用' : 'AI');
   tag.input.maxLength = 80;
   const tags = el('datalist');
   tags.id = 'remote-tags';
@@ -83,7 +86,7 @@ export function sharingOptions(onChange: () => void) {
     uiText('共有リンクを含むファイルカード', 'File cards including shared links'),
     'files',
   );
-  const viewing = phixivPlugin?.mcp.addViewingOption(options, options, 'remote');
+  const viewing = phixivPlugin?.mcp.addViewingOption(options, options, 'remote', current, true);
   const split = option(splitLabel(), 'split');
   const regularSearch = hint(singleSearchHint());
   options.append(regularSearch);
@@ -141,11 +144,21 @@ export function sharingOptions(onChange: () => void) {
     option.value = String(days);
     period.append(option);
   }
-  period.value = '7';
+  if (current) {
+    memos.checked = current.memos;
+    files.checked = current.files;
+    split.checked = !!current.split;
+    full.checked = !!current.split?.fullMemos;
+    articles.checked = !!current.split?.articles;
+    for (const [op, input] of choices) input.checked = current.allowed.includes(op);
+    noteHint.hidden = true;
+  }
+  period.value = String(current?.shareDays ?? 7);
   const days = () => Number(period.value) as ShareDays;
-  const windowHint = hint(interval());
+  const windowHint = hint(interval(days()));
   period.onchange = () => {
     windowHint.textContent = interval(days());
+    onChange();
   };
   const allowedOps = () =>
     [...choices].filter(([, checkbox]) => checkbox.checked && !checkbox.disabled).map(([op]) => op);
@@ -181,6 +194,7 @@ export function sharingOptions(onChange: () => void) {
       days: days(),
     };
   }
+  syncOptions();
   selection.onchange = options.onchange = tag.input.oninput = onChange;
   const fields = [
     choicesLabel,
@@ -214,7 +228,87 @@ export function selectedCount(scope: RemoteScope) {
   return library.posts.filter((post) => matchesRemoteCard(post, scope)).length;
 }
 
-export function confirmSharing({ scope, details }: ShareSelection, noteGoal: boolean) {
+export function remoteSelection(state: Remote): ShareSelection {
+  const { tag, all, files, memos, phixiv, phixivImages, allowed } = state;
+  return {
+    scope: { tag, all, files, memos, phixiv, phixivImages, allowed },
+    details: state.split,
+    days: state.shareDays ?? 7,
+  };
+}
+
+// 依頼権限の順序や自動更新時刻だけで設定変更と判定しない。
+export function sharingChanged(current: Remote, { scope, details, days }: ShareSelection) {
+  return (
+    current.all !== scope.all ||
+    current.tag !== scope.tag ||
+    current.files !== scope.files ||
+    current.memos !== scope.memos ||
+    current.phixiv !== scope.phixiv ||
+    current.phixivImages !== scope.phixivImages ||
+    current.allowed.length !== scope.allowed.length ||
+    scope.allowed.some((op) => !current.allowed.includes(op)) ||
+    !!current.split !== !!details ||
+    current.split?.articles !== details?.articles ||
+    current.split?.fullMemos !== details?.fullMemos ||
+    (current.shareDays ?? 7) !== days
+  );
+}
+
+export function scopeSummary({ scope, details }: ShareSelection) {
+  return [
+    details && splitLabel(),
+    details?.fullMemos && fullMemoLabel(),
+    details?.articles && articleLabel(),
+    scope.memos && uiText('メモの抜粋と単独メモ', 'Note excerpts and standalone notes'),
+    scope.files && uiText('共有リンクを含むファイルカード', 'File cards including shared links'),
+    scope.allowed.length
+      ? uiText('許可する書き込み依頼', 'Allowed write requests') + ' ' + scope.allowed.map(label).join(' / ')
+      : uiText('読み取り専用', 'Read-only access'),
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+
+export function confirmSettings(selection: ShareSelection, existing = true) {
+  const { scope, days } = selection;
+  const target = scope.all
+    ? uiText('すべてのカード（今後の保存分を含む）', 'All cards, including future saves')
+    : '#' + scope.tag;
+  return window.confirm(
+    [
+      uiText('この内容で共有しますか？', 'Share with these settings?'),
+      target + ' · ' + uiText('共有対象は{0}件です。', '{0} cards to share.', selectedCount(scope)),
+      scopeSummary(selection),
+      uiText('検索できる期間', 'Search access period') + ' ' + uiText('{0}日間', '{0} days', days),
+      scope.phixiv
+        ? uiText('pixivの画像閲覧用リンクはオンです。', 'Viewing links for pixiv are on.')
+        : uiText('pixivの画像閲覧用リンクはオフです。', 'Viewing links for pixiv are off.'),
+      scope.phixiv &&
+        (scope.phixivImages
+          ? phixivPlugin?.mcp.imageNotice()
+          : uiText('1枚目の画像URLは共有していません。', 'First image URLs are not shared.')),
+      scope.phixiv && phixivPlugin?.mcp.notice(),
+      scope.phixiv && phixivPlugin?.mcp.trainingNotice(),
+      existing && scope.phixiv && phixivPlugin?.mcp.resetNotice(),
+      existing &&
+        uiText(
+          '未使用のAI接続コードは無効になります。読み取り専用で接続したAIには書き込みを許可しません。',
+          'Unused AI connection codes will expire. Read-only AI connections stay read-only.',
+        ),
+      existing &&
+        uiText(
+          '更新後は、接続済みのすべてのAIに反映されます。すでに取得された内容はAI側に残る場合があります。',
+          'Once updated, these settings apply to all connected AI apps. They may keep information already retrieved.',
+        ),
+    ]
+      .filter(Boolean)
+      .join('\n'),
+  );
+}
+
+export function confirmSharing(selection: ShareSelection, noteGoal: boolean) {
+  const { scope, details } = selection;
   if (
     noteGoal &&
     !scope.allowed.includes('note') &&
@@ -226,6 +320,7 @@ export function confirmSharing({ scope, details }: ShareSelection, noteGoal: boo
     )
   )
     return false;
+  if (scope.phixiv) return confirmSettings(selection, false);
   if (
     scope.all &&
     !window.confirm(

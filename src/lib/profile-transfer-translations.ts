@@ -1,4 +1,10 @@
 export const profileTransferTranslations: Readonly<Record<string, readonly [string, string, string]>> = {
+  'Note history stays in the source library on this device until you permanently delete the original card. It is not transferred.':
+    [
+      '메모 변경 기록은 전송되지 않습니다. 원본 카드를 영구 삭제할 때까지 이 기기의 원래 목록에 남습니다.',
+      '笔记历史不会转移。永久删除原卡片之前，历史记录会保留在此设备的原资料库中。',
+      '筆記歷程不會轉移。在永久刪除原卡片前，歷程會保留在此裝置的原資料庫中。',
+    ],
   'Settings changed. Choose the destination again.': [
     '설정이 변경되었습니다. 대상을 다시 선택하세요.',
     '设置已更改。请重新选择目标。',

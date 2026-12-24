@@ -18,8 +18,8 @@ export function mixedVersions() {
       'Sync stopped because the old and new files contain different versions of the same card.',
     ),
     uiText(
-      '各端末でバックアップを取り、全端末のTrueFavを更新してください。クラウドのファイルは消さず、解決しない場合は不具合をご報告ください。',
-      'Back up each device and update TrueFav everywhere. Keep the cloud files and report the issue if it persists.',
+      '各端末でバックアップを取り、全端末のTrueFavを更新してください。保存先の設定でクラウドの2つの版を比較できます。ファイルを手動で消さないでください。',
+      'Back up each device and update TrueFav everywhere. Compare the two cloud copies in storage settings. Do not delete files manually.',
     ),
   );
 }

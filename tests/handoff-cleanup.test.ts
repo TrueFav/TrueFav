@@ -13,6 +13,8 @@ import {
   type Difference,
 } from '../src/lib/handoff-cleanup';
 import { commitWrites, request } from '../src/lib/indexed-db';
+import { listCardPins, readPinState, setCardPin } from '../src/lib/pins';
+import { memoRevisionPrefix, memoRevisions } from '../src/lib/memo-revisions';
 import {
   articleSnapshot,
   CARD_VERSIONS_KEY,
@@ -32,6 +34,9 @@ import { CREDENTIALS_KEY } from '../src/lib/sync';
 import { preferredLibraryKey } from '../src/lib/launcher-protocol';
 import { LAST_HANDOFF_CLEANUP_KEY } from '../src/lib/web-auth';
 import { attached } from './image-fixture';
+import { recentCardsKey } from '../src/lib/recent-cards';
+import { draftKey } from '../src/lib/memo-drafts';
+import { changeReadingCopy } from '../src/lib/reading-copy';
 
 const salt = 'handoff-test';
 const article = { text: '湖畔の夕日を撮影する。'.repeat(320), truncated: true };
@@ -95,6 +100,25 @@ async function matches(cards: string[], key = salt) {
   return result;
 }
 
+test('容量解放は端末の控えと有効な下書きを守り、期限切れの下書き・画像・閲覧履歴だけは最終確認後に片付ける', async (t) => {
+  const card = await fixture(t);
+  const proof = await review();
+  const copy = await changeReadingCopy(card, undefined, { article });
+  await assert.rejects(review(proof), { issue: 'offline' });
+  await changeReadingCopy(card, copy!.revision);
+  const draft = { revision: 'test', memo: 'まだ編集中' };
+  await setMeta(draftKey('new-note'), draft);
+  await assert.rejects(review(proof), { issue: 'draft' });
+  await setMeta(draftKey('new-note'), { ...draft, expires: Date.now() - 1 });
+  await setMeta('memo-draft-images:new-note', attached());
+  await setMeta(recentCardsKey, { generation: 'one', entries: [] });
+  const ready = await review();
+  assert(await getMeta(draftKey('new-note')));
+  await review(ready);
+  for (const key of [draftKey('new-note'), 'memo-draft-images:new-note', recentCardsKey])
+    assert.equal(await getMeta(key), undefined);
+});
+
 test('圧縮本文と添付画像を含むJSONLの復元後、拡張版だけのカードがあっても元の全件を照合する', async (t) => {
   const post = await fixture(t);
   const { file } = await backupBlob();
@@ -112,6 +136,28 @@ test('圧縮本文と添付画像を含むJSONLの復元後、拡張版だけの
   assert.equal(await matches(proof.cards, 'other-session'), false);
   assert.equal(await matches([]), false);
   assert.equal(await matches([...proof.cards, ...proof.cards]), false);
+});
+
+test('容量解放は未転送のピンと解除記録を残し、カードを戻したときに反映する', async (t) => {
+  const article = await fixture(t);
+  const note = await saveNote({ memo: '後からピン留め' });
+  const { file } = await backupBlob();
+  const proof = await review();
+
+  // 旧版へのコピー後や照合後のピン変更はカード本文の照合では検知できない。
+  await setCardPin(article.id, true);
+  await setCardPin(article.id, false);
+  await setCardPin(note.id, true);
+  const pins = await readPinState();
+  assert.equal(pins.cards.length, 2);
+  await review(proof);
+  assert.deepEqual(await listRecords(), []);
+  assert.equal(await getMeta('article-body:' + article.id), undefined);
+  assert.deepEqual(await readPinState(), pins);
+
+  await restoreBackup(file);
+  assert.deepEqual(await listCardPins(), [note.id]);
+  assert.deepEqual(await readPinState(), pins);
 });
 
 test('旧版と照合するときは不一致の位置だけを返し、見出しを照合値に含めない', async (t) => {
@@ -342,6 +388,20 @@ test('確認後に増えた削除の送信待ちを、コピー済みのカー�
   await assert.rejects(review(proof), { issue: 'changed' });
   assert.equal(await countPending(), 2);
   assert.ok((await listRecords()).find((item) => item.id === note.id)?.deletedAt);
+});
+
+test('容量解放前の比較・中断ではメモの履歴を保持し、確定したらこの一覧からのみ消す', async (t) => {
+  await fixture(t);
+  const before = await saveNote({ memo: '最初のメモ' });
+  const note = await saveNote({ memo: '引き継ぐメモ' }, before);
+  const proof = await review();
+  await assert.rejects(
+    reviewWebCopy(salt, proof, async () => false, signal),
+    { issue: 'mismatch' },
+  );
+  assert.equal((await memoRevisions(note))[0].memo, before.memo);
+  await review(proof);
+  assert.equal(await getMeta(memoRevisionPrefix + note.id), undefined);
 });
 
 test('クラウド未接続で完全削除した記録は維持し、新しい削除を同期キューに追加しない', async (t) => {

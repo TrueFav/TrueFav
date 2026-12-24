@@ -189,13 +189,14 @@ export function parseDropboxCallback(callback: string, redirect: string, state: 
 
 export function dropboxAuthorizationURL(
   clientId: string,
-  redirect: string,
+  redirect: string | null,
   pkce: { challenge: string; state: string },
 ): string {
   const url = new URL('https://www.dropbox.com/oauth2/authorize');
   for (const [key, value] of Object.entries({
     client_id: clientId,
-    redirect_uri: redirect,
+    // 外部ブラウザでコードを表示するアプリでは戻り先自体を指定しない。
+    ...(redirect === null ? {} : { redirect_uri: redirect }),
     response_type: 'code',
     code_challenge: pkce.challenge,
     code_challenge_method: 'S256',
@@ -210,7 +211,7 @@ export function dropboxAuthorizationURL(
 
 export async function exchangeDropboxCode(
   clientId: string,
-  redirect: string,
+  redirect: string | null,
   code: string,
   verifier: string,
 ): Promise<{ token: string; refreshToken: string; expiresAt: number; accountId: string }> {
@@ -219,7 +220,7 @@ export async function exchangeDropboxCode(
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({
       client_id: clientId,
-      redirect_uri: redirect,
+      ...(redirect === null ? {} : { redirect_uri: redirect }),
       code,
       code_verifier: verifier,
       grant_type: 'authorization_code',
@@ -282,7 +283,14 @@ export async function finishDropbox(
     verifier,
   );
 
-  // 表示するメールアドレスが、認証した Dropbox アカウントのものかを ID で確かめる。
+  return dropboxAccount(clientId, tokens);
+}
+
+// コードの入手方法にかかわらず、表示するメールアドレスとアカウントIDを照合する。
+export async function dropboxAccount(
+  clientId: string,
+  tokens: Awaited<ReturnType<typeof exchangeDropboxCode>>,
+): Promise<CloudCredentials> {
   const account = await jsonRequest('https://api.dropboxapi.com/2/users/get_current_account', {
     method: 'POST',
     headers: { Authorization: `Bearer ${tokens.token}` },

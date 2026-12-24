@@ -133,6 +133,7 @@ function syncPhase(sync: SyncState) {
 
 export function diagnosticReport(info: {
   version: string;
+  mobile?: boolean;
   web: boolean;
   edition?: import('./edition').Edition;
   userAgent: string;
@@ -158,7 +159,7 @@ export function diagnosticReport(info: {
   const channel =
     info.edition === 'chrome-store' || info.edition === 'chrome-dev' ? ' / ' + info.edition : '';
   return [
-    'TrueFav ' + version + (info.web ? ' / web' : ' / extension' + channel),
+    'TrueFav ' + version + (info.mobile ? ' / mobile' : info.web ? ' / web' : ' / extension' + channel),
     'Platform: ' + environment(info.userAgent),
     'Library: ' + (info.loadFailed ? 'read-error' : 'no-read-error'),
     'Sync: ' +
@@ -170,7 +171,9 @@ export function diagnosticReport(info: {
     'Sync phase: ' + syncPhase(sync),
     'Queue contents: ' + kind,
     'Auto backup: ' + backupCondition(info.backup, info.supported),
-    'Browser storage: ' + (percent === undefined ? 'unknown' : lowSpace(percent) ? 'low' : 'under-90%'),
-    'Last operation error (tab): ' + (lastFailure ?? 'none recorded'),
+    (info.mobile ? 'App storage: ' : 'Browser storage: ') +
+      (percent === undefined ? 'unknown' : lowSpace(percent) ? 'low' : 'under-90%'),
+    (info.mobile ? 'Last operation error (app): ' : 'Last operation error (tab): ') +
+      (lastFailure ?? 'none recorded'),
   ].join('\n');
 }

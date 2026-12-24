@@ -1,7 +1,18 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { companionId, fromNewTab } from '../src/lib/new-tab';
-import { linkPins } from '../src/lib/side-panel';
+import { linkPins, linkPinsKey, newTabKey, newTabUnifiedKey } from '../src/lib/side-panel';
+import { showNewTabPins, pinnedNoteId, newTabPins } from '../src/lib/new-tab-pins';
+test('旧固定リンクの表示を廃止し、統合ピンを許可するまでカードを一件も渡さない', async () => {
+  const settings = { [linkPinsKey]: ['a', 'c', 'b'], [newTabKey]: true };
+  assert.deepEqual(showNewTabPins({}), false);
+  assert.deepEqual(showNewTabPins({ ...settings, [newTabKey]: false, [newTabUnifiedKey]: true }), false);
+  assert.deepEqual(showNewTabPins(settings), false);
+  assert.deepEqual(showNewTabPins({ ...settings, [newTabUnifiedKey]: true }), true);
+  const api = { storage: { local: { get: async () => settings } } } as unknown as typeof chrome;
+  assert.deepEqual(await newTabPins(api, true), { enabled: false, links: [] });
+  assert.equal(await pinnedNoteId(api, '0'.repeat(64)), undefined);
+});
 test('新しいタブの連携は専用拡張の有効なトップページだけ', () => {
   const sender = {
     id: companionId,

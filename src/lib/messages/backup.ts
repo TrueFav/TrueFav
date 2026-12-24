@@ -6,6 +6,7 @@ export const backupMessages: TranslationTable = {
     '网页版中有未保存的笔记。请先恢复并保存草稿或丢弃草稿。',
     '網頁版中有未儲存的筆記。請先復原並儲存草稿，或捨棄草稿。',
   ],
+  'Export complete.': ['내보냈습니다.', '导出完成。', '匯出完成。'],
   'Export Markdown (ZIP)': ['Markdown으로 내보내기(ZIP)', '导出 Markdown (ZIP)', '匯出 Markdown (ZIP)'],
   'Unzip to open each note in Obsidian or another editor. Includes standalone notes, card notes, my tags, source links and attached images. Use JSONL to restore your library.':
     [
@@ -86,11 +87,17 @@ export const backupMessages: TranslationTable = {
       '此浏览器中的网页版将停止同步，并从网页版删除核对一致的卡片。扩展程序、云端和手机上的数据以及原文件和自动备份均保持不变。',
       '這個瀏覽器中的網頁版會停止同步，並從網頁版移除比對相符的卡片。擴充功能、雲端和手機上的資料，以及原始檔案和自動備份都會保留。',
     ],
-  'This also clears the web app’s undo history for AI changes. Removal cannot be undone. TrueFav will open the extension by default.':
+  'Pins are not compared. Pin records stay in this web app. Check that the extension has the pins you need.':
     [
-      '웹 앱에서 AI 변경 사항을 되돌리기 위한 기록도 삭제됩니다. 이 작업은 되돌릴 수 없습니다. 다음부터는 TrueFav가 기본적으로 확장 프로그램을 엽니다.',
-      '网页版中用于撤销 AI 更改的历史记录也会清除。此操作无法撤销。今后 TrueFav 将默认打开扩展程序。',
-      '網頁版中用來復原 AI 變更的歷史記錄也會清除。這項操作無法復原。之後 TrueFav 會預設開啟擴充功能。',
+      '고정 항목은 비교하지 않습니다. 고정 기록은 이 웹 앱에 남습니다. 필요한 항목이 확장 프로그램에도 고정되어 있는지 확인하세요.',
+      '不会比对置顶项。置顶记录会保留在此网页版中。请确认所需的项目在扩展程序中也已置顶。',
+      '不會比對釘選項目。釘選紀錄會保留在這個網頁版中。請確認擴充功能也已釘選所需的項目。',
+    ],
+  'This also clears note history and the undo history for AI changes in the web app on this PC. Removal cannot be undone. TrueFav will open the extension by default.':
+    [
+      '이 PC의 웹 앱에서 메모 변경 기록과 AI 변경 사항을 되돌리기 위한 기록도 삭제됩니다. 이 작업은 되돌릴 수 없습니다. 다음부터는 TrueFav가 기본적으로 확장 프로그램을 엽니다.',
+      '此电脑网页版中的笔记历史和用于撤销 AI 更改的历史记录也会清除。此操作无法撤销。今后 TrueFav 将默认打开扩展程序。',
+      '這部電腦網頁版中的筆記歷程和用來復原 AI 變更的歷史記錄也會清除。這項操作無法復原。之後 TrueFav 會預設開啟擴充功能。',
     ],
   'Remove from the web app on this PC': [
     '이 PC의 웹 앱에서 삭제',

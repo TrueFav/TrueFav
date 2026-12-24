@@ -61,7 +61,7 @@ for (const name of zipFiles) {
   if (!originals.includes(path)) {
     assert.match(
       path,
-      /^(?:README\.md|docs\/continuity\.md|package\.json|mcp\/(?:server\.mjs|library\.js)|src\/integrations\/phixiv\/link\.js|src\/(?:lib|ui)\/[\w-]+\.js)$/,
+      /^(?:README\.md|docs\/continuity\.md|package\.json|mcp\/(?:server\.mjs|library\.js)|src\/integrations\/phixiv\/(?:link|urls)\.js|src\/(?:lib|ui)\/[\w-]+\.js)$/,
     );
   }
   assert.ok(readFileSync(join(cwd, name)).equals(readFileSync(join(packaged, name))), name);

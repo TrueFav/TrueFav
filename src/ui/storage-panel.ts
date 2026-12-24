@@ -8,6 +8,7 @@ import { button, el, icon } from './elements';
 import { isDemo, library, memoEditors, providerNames, web } from './library-state';
 import { policyLinks } from './preferences';
 import { pendingMemoPanel } from './storage-conflicts';
+import { migrationPanel } from './storage-migration';
 import { appendProviderFields, providerMark } from './storage-provider';
 import { storageStatus } from './storage-status';
 import { syncGuidance } from './sync-guidance';
@@ -101,7 +102,8 @@ export function createStoragePanel(
 
     const status = storageStatus();
     const pending = pendingMemoPanel();
-    panel.append(status.element, pending.element);
+    const migration = migrationPanel();
+    panel.append(status.element, migration.element, pending.element);
 
     const providerTabs = el('div', 'provider-tabs');
     providerTabs.setAttribute('role', 'tablist');
@@ -250,6 +252,7 @@ export function createStoragePanel(
         canConnect && (selectedProvider === 'googledrive' || selectedProvider === 'dropbox'),
       );
       pending.update();
+      migration.update();
       updateProviderTabs(current);
 
       // 同梱されていない保存先への再送は止め、利用者による接続解除は残す。

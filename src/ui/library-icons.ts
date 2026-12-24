@@ -31,10 +31,18 @@ function privateIconRequests() {
 
 const pending = new WeakMap<HTMLImageElement, AbortController>();
 let visible: IntersectionObserver | undefined;
-async function loadWebIcon(image: HTMLImageElement, url: string) {
+type DeviceIcon = (host: string, signal: AbortSignal) => Promise<string | false>;
+async function loadWebIcon(image: HTMLImageElement, url: string, device?: DeviceIcon) {
   const task = new AbortController();
   pending.set(image, task);
   try {
+    if (device) {
+      const icon = await device(new URL(url).hostname, task.signal);
+      if (task.signal.aborted || !image.isConnected) return;
+      if (icon) image.src = icon;
+      else image.remove();
+      return;
+    }
     const supported = await privateIconRequests();
     if (!image.isConnected || task.signal.aborted) return;
     if (supported && worker === navigator.serviceWorker.controller) {
@@ -79,29 +87,31 @@ export function releaseLibraryIcons(container: HTMLElement) {
   for (const avatar of container.querySelectorAll<HTMLElement>('.library-site')) removeIcon(avatar);
 }
 
-export function createLibraryIcons() {
+// モバイルはプロファイル別の設定を渡し、拡張用の権限には触れない。
+export function createLibraryIcons(mobile?: { watch: typeof watchWebIcons; device?: DeviceIcon }) {
+  const fromSites = !!mobile || web;
   if (isDemo) return;
   const api = webext();
-  if (!web && !hasPagePanel(api)) return;
+  if (!fromSites && !hasPagePanel(api)) return;
   const links = new WeakMap<HTMLElement, string>();
   let enabled = false;
   function show(avatar: HTMLElement) {
     const url = links.get(avatar);
     if (!enabled || !url || avatar.querySelector('img')) return;
-    const image = web ? el('img') : chromeSiteIcon(api, url, 32);
+    const image = fromSites ? el('img') : chromeSiteIcon(api, url, 32);
     image.className = 'library-favicon';
     image.alt = '';
     image.onload = () => image.classList.add('loaded');
     avatar.append(image);
-    if (web) {
+    if (fromSites) {
       image.referrerPolicy = 'no-referrer';
       image.onerror = () => image.remove();
-      void loadWebIcon(image, url);
+      void loadWebIcon(image, url, mobile?.device);
     }
   }
   function apply(avatar: HTMLElement) {
     if (!enabled) removeIcon(avatar);
-    else if (web) visible?.observe(avatar);
+    else if (fromSites) visible?.observe(avatar);
     else show(avatar);
   }
   // 設定の切り替えで一覧全体を描き直すと、編集中のメモや選択位置が失われる。
@@ -110,7 +120,7 @@ export function createLibraryIcons() {
     enabled = on;
     document.querySelectorAll<HTMLElement>('.library-site').forEach(apply);
   }
-  if (web) {
+  if (fromSites) {
     if (typeof IntersectionObserver === 'undefined') return;
     visible = new IntersectionObserver((entries) => {
       for (const { target, isIntersecting } of entries) {
@@ -119,11 +129,11 @@ export function createLibraryIcons() {
         show(target as HTMLElement);
       }
     });
-    watchWebIcons(changed);
+    (mobile?.watch ?? watchWebIcons)(changed);
   } else watchSiteIcons(api, changed);
   return (avatar: HTMLElement, href: string) => {
     let url = safeUrl(href);
-    if (web) {
+    if (fromSites) {
       const page = pageImageTarget(url);
       if (!page || page.origin === location.origin) return;
       url = page.origin + '/favicon.ico';

@@ -1,54 +1,19 @@
 import { webext } from '../lib/extension';
-import { currentLanguage, languageKey, languages, uiText } from '../lib/i18n';
-import { toast } from './dialogs';
+import { currentLanguage, languageKey, uiText } from '../lib/i18n';
+import { displayLanguage } from './display-language';
 import { el, helpPath, icon } from './elements';
 import { isDemo, standaloneDemo, web } from './library-state';
 
 export function languageSelector() {
-  const row = el('label', 'language-selector');
-  const select = el('select');
-  select.id = languageKey;
-
-  for (const [value, name] of Object.entries(languages)) {
-    const option = el('option', '', name);
-    option.value = value;
-    option.lang = value;
-    select.append(option);
-  }
-  select.value = currentLanguage();
-
-  select.addEventListener('change', async () => {
-    const value = select.value;
-    if (value === currentLanguage()) return;
-
-    // デモの言語はURLにだけ反映し、普段使う言語設定を変えない。
-    if (isDemo) {
-      const url = new URL(location.href);
-      url.searchParams.set('lang', value);
-      location.replace(url.href);
-      return;
-    }
-
-    select.disabled = true;
-    try {
-      localStorage.setItem(languageKey, value);
-      // 拡張版では、別サイトで開く保存画面でも同じ言語を使えるようにする。
-      if (!web) await webext().storage.local.set({ [languageKey]: value });
-      location.reload();
-    } catch {
-      select.disabled = false;
-      select.value = currentLanguage();
-      try {
-        localStorage.setItem(languageKey, currentLanguage());
-      } catch {
-        // 保存領域が使えない場合は画面の選択だけを元に戻す。
-      }
-      toast(uiText('表示言語を変更できませんでした。', 'Could not change the display language.'));
-    }
+  return displayLanguage({
+    demo: isDemo,
+    // 拡張では別サイトの保存画面にも反映する。
+    save: web
+      ? undefined
+      : async (value) => {
+          await webext().storage.local.set({ [languageKey]: value });
+        },
   });
-
-  row.append(el('span', '', uiText('表示言語 / Language', 'Language / 表示言語')), select);
-  return row;
 }
 
 let embeddedPolicyUrl: string | undefined;

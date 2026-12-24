@@ -1,8 +1,30 @@
 import { webext } from './extension';
+import type { CardReference } from './card-detail-target';
+
+// 詳細は選択時と同じカードに限る。同じURLを削除後に保存し直すとIDが再利用される。
+export type DetailVisit = { kind: 'detail' } & CardReference;
+export function detailVisit({ id, savedAt }: CardReference): DetailVisit {
+  return { kind: 'detail', id, savedAt };
+}
+
+export function isDetailVisit(value: unknown): value is DetailVisit {
+  if (!value || typeof value !== 'object') return false;
+  const { kind, id, savedAt } = value as Partial<DetailVisit>;
+  return (
+    kind === 'detail' &&
+    typeof id === 'string' &&
+    id.length > 0 &&
+    id.length <= 8500 &&
+    typeof savedAt === 'string' &&
+    savedAt.length > 0 &&
+    savedAt.length <= 64
+  );
+}
+
 // 一覧のURLやタブの履歴には検索条件、カードのID、復旧用のURLを残さない。
 // 初回起動時は一覧が読み込まれるまで再送し、タブ番号と依頼番号の両方で応答を照合する。
 const channelName = 'truefav:library-visit';
-export type PanelVisit = { kind: 'tags' | 'edit' | 'search'; id: string };
+export type PanelVisit = { kind: 'tags' | 'edit' | 'search'; id: string } | DetailVisit;
 export type LibraryVisit = PanelVisit | { kind: 'lookup'; text: string } | { kind: 'recover'; url: string };
 type State = 'opened' | 'busy' | 'missing' | 'failed';
 

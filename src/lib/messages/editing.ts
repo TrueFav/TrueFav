@@ -1,6 +1,27 @@
 import type { TranslationTable } from './table';
 
 export const editingMessages: TranslationTable = {
+  'Each library keeps up to 20 drafts, including attached images, on this device for 30 days after editing. Drafts are not synced or backed up.':
+    [
+      '목록별로 첨부 이미지를 포함한 초안을 편집 후 30일간 이 기기에 최대 20개까지 보관합니다. 동기화나 백업에는 포함되지 않습니다.',
+      '每个列表在本设备最多保留 20 份含附件图片的草稿，自上次编辑起保留 30 天。草稿不会同步或备份。',
+      '每個清單在此裝置最多保留 20 份含附件圖片的草稿，自上次編輯起保留 30 天。草稿不會同步或備份。',
+    ],
+  'All 20 draft slots are in use. Save before closing or clear another draft.': [
+    '초안이 20개 있습니다. 닫기 전에 저장하거나 다른 초안을 정리하세요.',
+    '已有 20 份草稿。请在关闭前保存或清理其他草稿。',
+    '已有 20 份草稿。請在關閉前儲存或清理其他草稿。',
+  ],
+  'The card changed after you started this draft. Load the draft into the editor to review before saving?': [
+    '초안을 작성한 뒤 카드가 변경되었습니다. 저장 전에 검토할 수 있도록 편집기에 초안을 불러올까요?',
+    '开始编辑草稿后，卡片已更改。要将草稿载入编辑器并在保存前检查吗？',
+    '開始編輯草稿後，卡片已變更。要將草稿載入編輯器並在儲存前檢查嗎？',
+  ],
+  'Open the full card editor to recover this draft with attachments.': [
+    '첨부 이미지가 있는 초안은 전체 카드 편집 화면에서 복원하세요.',
+    '请打开完整的卡片编辑器以恢复含有附件图片的草稿。',
+    '請開啟完整的卡片編輯器以復原含有附件圖片的草稿。',
+  ],
   'Add table': ['표 추가', '添加表格', '新增表格'],
   'Expand editor': ['넓게 편집', '展开编辑器', '展開編輯器'],
   'Draft unavailable. Save the note before closing.': [

@@ -8,9 +8,15 @@ import { uiText } from '../lib/i18n';
 import { bookmarkInputs, type BookmarkInput } from './bookmark-import';
 import { button, el } from './elements';
 
+export interface MigrationPickerOptions {
+  folders?: boolean;
+  filterExtensions?: boolean;
+}
+
 export function migrationPicker(
   onChoose: (id: MigrationId, files: File[]) => void,
   onBookmarks: (source: BookmarkInput) => void,
+  options: MigrationPickerOptions = {},
 ) {
   const panel = el('section', 'migration-import');
   const title = el('h3', 'panel-title', uiText('ほかのサービスから移行', 'Import from another service'));
@@ -27,7 +33,7 @@ export function migrationPicker(
   folder.type = 'file';
   folder.hidden = true;
   folder.multiple = true;
-  const supportsFolders = 'webkitdirectory' in folder;
+  const supportsFolders = options.folders !== false && 'webkitdirectory' in folder;
   if (supportsFolders) folder.webkitdirectory = true;
   const chooseFolder = button('', 'button secondary', () => folder.click(), 'upload');
   const choose = button('', 'button secondary', () => picker.click(), 'upload');
@@ -57,7 +63,7 @@ export function migrationPicker(
         ? uiText('ブックマークのHTMLを選ぶ', 'Choose a bookmarks HTML file')
         : source.label();
     picker.value = '';
-    picker.accept = source.accept;
+    picker.accept = options.filterExtensions === false ? '' : source.accept;
     picker.multiple = !!source.multiple;
     folder.value = '';
     if (supportsFolders && source.noteFiles) {
@@ -70,7 +76,7 @@ export function migrationPicker(
     }
     if (id === 'bookmarks') hint.after(bookmarks.panel);
     else bookmarks.panel.remove();
-    hint.textContent = id === 'bookmarks' ? bookmarks.hint : source.hint();
+    hint.textContent = id === 'bookmarks' ? bookmarks.hint : source.hint(supportsFolders);
   }
   panel.append(title, label, select, hint, choose, picker);
   select.addEventListener('change', update);

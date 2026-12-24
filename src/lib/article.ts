@@ -9,24 +9,28 @@ export interface ArticleText {
 // 保存するのは利用者が選んだ記事だけ。ページ全体や埋め込みデータを代わりに使わない。
 export function extractArticle(
   limit: number,
-  source: Document | string = document,
+  source: Document | DocumentFragment | string = document,
+  pageUrl?: string,
 ): (ArticleText & { url: string }) | null {
   const doc = typeof source === 'string' ? document : source;
-  const url = doc.location.href;
+  // 取得したHTMLはtemplateの中で解析する。端末側の画面URLを記事のURLとして扱わない。
+  const live = 'location' in doc ? doc : undefined;
+  const url = live?.location?.href ?? pageUrl;
+  if (!url) return null;
   if (
     /(^|\.)(?:(?:facebook|instagram|reddit)\.com|redd\.it|instagr\.am|threads\.(?:com|net)|fb\.(?:com|me|watch))\.?$/i.test(
-      doc.location.hostname,
+      new URL(url).hostname,
     )
   )
     return null;
 
-  if (typeof source === 'string') {
-    if (url !== source || doc.readyState !== 'complete') return null;
+  if (typeof source === 'string' || !live) {
+    if (typeof source === 'string' && (url !== source || live?.readyState !== 'complete')) return null;
 
     // 同じ URL でも、ログイン画面やエラーページを新しい記事本文として保存しない。
     if (
       /^(?:ログイン|サインイン|ページが見つかりません|アクセス拒否|sign in|log in|access denied|not found|40[134]|50[0234])(?:\s|$|[|｜:：-])/i.test(
-        doc.title.trim(),
+        (live?.title ?? doc.querySelector('title')?.textContent ?? '').trim(),
       )
     )
       return null;
@@ -34,7 +38,7 @@ export function extractArticle(
     if (
       Array.from(
         doc.querySelectorAll('input[type="password"], [data-paywall], .paywall, article[aria-busy="true"]'),
-      ).some((el) => el.getClientRects().length)
+      ).some((el) => !live || el.getClientRects().length)
     )
       return null;
   }
@@ -84,7 +88,7 @@ export function extractArticle(
     const names = (el.id + ' ' + (el.getAttribute('class') ?? '')).replace(/([a-z])([A-Z])/g, '$1-$2');
     if (el.matches(ignore) || noise.test(names)) return true;
 
-    const style = doc.defaultView?.getComputedStyle(el);
+    const style = live?.defaultView?.getComputedStyle(el) ?? (el as HTMLElement).style;
     return (
       style?.display === 'none' ||
       style?.visibility === 'hidden' ||

@@ -44,6 +44,17 @@ export function classify(code: number): LinkVerdict {
   return code >= 200 && code < 300 ? 'ok' : 'unknown';
 }
 
+// 不明の理由だけを細分化し、以前の確認記録やリンク切れの絞り込みは変えない。
+export function linkIssue(code: number) {
+  if (code === 410) return 'gone';
+  if (code === 404) return 'notFound';
+  if ([401, 403, 407, 451].includes(code)) return 'restricted';
+  if (code === 429) return 'limited';
+  if (code === 408 || (code >= 500 && code < 600)) return 'temporary';
+  if (code === 405) return 'unsupported';
+  if (code === 0) return 'unreadable';
+}
+
 export async function probe(
   value: string,
   signal: AbortSignal,

@@ -14,9 +14,11 @@ import {
   parseRemoteIndex,
   type RemoteIndex,
   type RemoteItem,
+  type RemoteScope,
 } from '../src/lib/mcp-remote-index';
 import { MAX_REQUEST_BYTES, parseMcpRequest, type McpRequest, type WriteOp } from '../src/lib/mcp-request';
 import { openVerifiedSplitIndex, parseSplitIndex, splitExcerpt, type SplitIndex } from '../src/lib/mcp-split';
+import { pixivArtworkId } from '../src/lib/pixiv-url';
 import { phixivAvailable, phixivLink } from '../src/lib/phixiv';
 import { fold, searchTerms } from '../src/lib/query';
 import { readDetails, scanDetails, type DetailField } from './detail-search';
@@ -224,11 +226,32 @@ function count(items: RemoteItem[], bySite: boolean) {
   return counts;
 }
 
-// 保存済みのURLから応答時だけ組み立てる。共有ファイルや検索対象には追加しない。
-function artworkLinks(card: Pick<RemoteItem, 'kind' | 'url'>, enabled?: true) {
-  if (!enabled || card.kind !== 'bookmark') return {};
-  const link = phixivLink(card.url, enabled);
+// 以前の索引には作品単位の許可がない。詳細検索を含め旧メモや概要からの漏れも防ぐ。
+function metadataOnly(card: IndexedCard, scope: RemoteScope) {
+  return (
+    card.kind === 'bookmark' &&
+    !!card.url &&
+    !!pixivArtworkId(card.url) &&
+    !(phixivAvailable && scope.phixiv && card.phixivAllowed === true)
+  );
+}
+
+function visibleCard(card: IndexedCard, scope: RemoteScope) {
+  if (!metadataOnly(card, scope)) return card;
+  const { memo: _memo, memoTruncated: _memoTruncated, textTruncated: _textTruncated, ...info } = card;
+  return { ...info, text: '' };
+}
+
+// 公開するのは許可したリンクのみ。索引内の画像パスは応答にも検索語にも含めない。
+function artworkLinks(card: IndexedCard, scope: RemoteScope) {
+  if (!scope.phixiv || card.phixivAllowed !== true || card.kind !== 'bookmark') return {};
+  const link = phixivLink(card.url, scope.phixiv, scope.phixivImages, card.phixivImagePath);
   return link.phixivUrl ? { url: card.url, ...link } : {};
+}
+
+function publicCard(card: IndexedCard, scope: RemoteScope) {
+  const { part: _part, phixivAllowed: _approved, phixivImagePath: _path, ...row } = visibleCard(card, scope);
+  return { ...row, ...artworkLinks(card, scope) };
 }
 
 function cardFilter(args: Args) {
@@ -243,29 +266,28 @@ function cardFilter(args: Args) {
   };
 }
 
-function searchHit(card: IndexedCard, phixiv?: true, excerpt?: string) {
-  const { text, memo, title, part: _part, ...row } = card;
+function searchHit(card: IndexedCard, scope: RemoteScope, excerpt?: string) {
+  const { text, memo, title, ...row } = publicCard(card, scope);
   return {
     ...row,
-    ...artworkLinks(row, phixiv),
     title: title.slice(0, 280).replace(/[\uD800-\uDBFF]$/, ''),
     excerpt: excerpt ?? (text || memo || '').slice(0, 180).replace(/[\uD800-\uDBFF]$/, ''),
   };
 }
 
-function search(items: IndexedCard[], args: Args, phixiv?: true) {
+function search(items: IndexedCard[], args: Args, scope: RemoteScope) {
   const terms = searchTerms(args.query);
   const accepts = cardFilter(args);
   const matches = items.filter((card) => {
     if (!accepts(card)) return false;
     if (!terms.length) return true;
-    const haystack = searchHaystack(card);
+    const haystack = searchHaystack(visibleCard(card, scope));
     return terms.every(({ negative, term }) => negative !== haystack.includes(term));
   });
   const result = paginate(matches, args);
   return {
     ...result,
-    items: result.items.map((card) => searchHit(card, phixiv)),
+    items: result.items.map((card) => searchHit(card, scope)),
   };
 }
 
@@ -290,16 +312,17 @@ async function detailSearch(snapshot: SplitIndex | Catalog, args: Args, store: S
     const indexes = await loadPages(snapshot, store, signal, selected);
     for (const pageSlot of selected) pages.push({ index: indexes.get(pageSlot)!, pageSlot });
   }
+  const accepts = cardFilter(args);
   const result = await scanDetails(
     pages,
     store,
     signal,
     { detail, terms, offset: args.offset, limit: args.limit },
-    cardFilter(args),
+    (card) => accepts(card) && !metadataOnly(card, snapshot.scope),
   );
   return {
     ...result,
-    items: result.items.map(({ card, excerpt }) => searchHit(card, snapshot.scope.phixiv, excerpt)),
+    items: result.items.map(({ card, excerpt }) => searchHit(card, snapshot.scope, excerpt)),
   };
 }
 
@@ -393,7 +416,7 @@ async function callPaged(
   const indexes = preloaded ?? (await loadPages(catalog, store, signal, selected));
   if (name === 'search_bookmarks') {
     const items = selected.flatMap((p) => indexes.get(p)!.items);
-    const result = search(items, { ...args, offset: offset - skipped }, scope.phixiv);
+    const result = search(items, { ...args, offset: offset - skipped }, scope);
     if (countFor) return { ...result, total, nextOffset: end < total ? end : null };
     return result;
   }
@@ -418,6 +441,7 @@ async function getDetail(
   pageSlot?: number,
 ) {
   const unavailable = new ToolError('指定された項目は共有されていません。');
+  if (metadataOnly(target, index.scope)) throw unavailable;
   if (field === 'memo' && !index.scope.memos) throw unavailable;
   if (field === 'article' && (!index.details.articles || target.kind !== 'bookmark')) throw unavailable;
   let value: string | undefined;
@@ -437,7 +461,7 @@ async function getDetail(
   const end = offset + content.length;
   return {
     id: target.id,
-    ...artworkLinks(target, index.scope.phixiv),
+    ...artworkLinks(target, index.scope),
     detail: field,
     offset,
     nextOffset: end < value.length ? end : null,
@@ -459,7 +483,7 @@ async function call(
   const target = args.id ? items.find((item) => item.id === args.id) : undefined;
   if (args.id && !target) throw new ToolError('指定されたカードは共有範囲にありません。');
   // 末尾の見えていないメモを抜粋だけで上書きする依頼は送らない。
-  if (op === 'replace' && target?.memoTruncated)
+  if (op === 'replace' && target && (target.memoTruncated || metadataOnly(target, index.scope)))
     throw new ToolError('メモの一部だけを共有しています。置き換えには全文が必要です。');
   if (op) {
     let row: McpRequest;
@@ -482,13 +506,12 @@ async function call(
   }
   switch (definition.name) {
     case 'search_bookmarks':
-      return search(items, args, index.scope.phixiv);
+      return search(items, args, index.scope);
     case 'get_bookmark': {
       if (index.version === 2 && args.detail)
         return getDetail(index, target!, store, args.detail, args.offset ?? 0, pageSlot);
       if (args.offset !== undefined) throw new ToolError('offsetにはdetailの指定が必要です。');
-      const { part: _part, ...card } = target! as IndexedCard;
-      return { ...card, ...artworkLinks(card, index.scope.phixiv) };
+      return publicCard(target!, index.scope);
     }
     case 'get_statistics':
       return {
@@ -644,7 +667,11 @@ export async function handleMcp(request: Request, store: Store, allowWrite: bool
           ...definition,
           description:
             definition.description +
-            ' pixiv作品のphixivUrlは外部サービスへのリンクです。画像の確認を依頼された時だけ開き、作品全体が見えない場合はその旨を伝えてください。見えない部分を推測しないでください。',
+            ' pixiv作品のphixivUrlは個別に許可された外部サービスへのリンクです。未提供の画像リンクを組み立てないでください。画像の確認を依頼された時だけ開いてください。' +
+            (index.scope.phixivImages
+              ? '1枚目の画像URL（phixivImageUrl）があれば優先し、なければ作品ページ（phixivUrl）を使ってください。'
+              : '') +
+            '作品全体が見えない場合はその旨を伝えてください。見えない部分を推測しないでください。',
         };
       });
       return success({ tools, ...(modern && cache) });

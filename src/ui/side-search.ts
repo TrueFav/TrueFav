@@ -46,7 +46,7 @@ export function createSideSearch(
   const tabs = new Map<string, OpenTabLink>();
   let tabRevision = 0;
   let tabTimer = 0;
-  const choice = 'a.panel-item, button.panel-tab';
+  const choice = '.panel-item, button.panel-tab';
 
   // 入力中は端末内の照合と表示だけを行う。検索先への送信は下の確定操作に限定する。
   function preview() {
@@ -229,7 +229,7 @@ export function createSideSearch(
         const firstSaved = refreshLinks();
         const tab = firstSaved && tabs.get(firstSaved);
         if (tab) void selectTab(tab);
-        else list.querySelector('a')?.click();
+        else list.querySelector<HTMLElement>('.panel-item')?.click();
       }
       return;
     }

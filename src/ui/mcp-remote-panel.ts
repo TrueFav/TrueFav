@@ -1,3 +1,4 @@
+import { hasMobilePublisher } from '../lib/mcp-publisher';
 import { phixivPlugin } from '../integrations/artwork';
 import { uiText } from '../lib/i18n';
 import { sharingExpiresAt } from '../lib/mcp-duration';
@@ -5,6 +6,10 @@ import {
   remoteState,
   DropboxStorageFull,
   UnsupportedPhixiv,
+  UnsupportedSettingsChange,
+  StaleRemoteSettings,
+  UnsupportedPhixivImages,
+  PendingRemoteRequests,
   UnsupportedSharingPeriod,
   UnsupportedSplit,
 } from '../lib/mcp-remote';
@@ -15,6 +20,8 @@ import { renderStats, splitLimit } from './mcp-remote/capacity';
 import { hint, remoteWarning, type Remote, type RequestCount } from './mcp-remote/common';
 import { showConnection } from './mcp-remote/connection';
 import { showSetup } from './mcp-remote/setup';
+import { remoteSelection, sharingChanged } from './mcp-remote/scope';
+import { showSharingEditor } from './mcp-remote/settings';
 
 export { remoteWarning };
 
@@ -22,6 +29,26 @@ const storeOrigin = 'chrome-extension://fccbmenenimjnpoimmbdpjmdbelmikeo';
 const siteOrigin = 'https://truefav.github.io';
 
 function failureMessage(error: unknown, split: boolean) {
+  if (error instanceof UnsupportedSettingsChange)
+    return uiText(
+      'このサーバーは接続中の設定変更に対応していません。現在の設定は維持されます。',
+      'This server cannot change settings while connected. Your existing settings are unchanged.',
+    );
+  if (error instanceof StaleRemoteSettings)
+    return uiText(
+      '別の操作で共有設定が変更されました。最新の設定を確認してからやり直してください。',
+      'Sharing settings changed elsewhere. Review the current settings and try again.',
+    );
+  if (error instanceof UnsupportedPhixivImages)
+    return uiText(
+      '画像URLの共有に対応しているか確認できません。サーバーを確認するか、画像URLの選択を外してください。',
+      'Could not verify support for image URLs. Check the server or clear the image URL option.',
+    );
+  if (error instanceof PendingRemoteRequests)
+    return uiText(
+      '未処理の依頼があるため、書き込みの許可を減らせません。「依頼を確認」から承認または却下してやり直してください。',
+      'Review or dismiss pending requests under Check requests before reducing write permissions.',
+    );
   if (error instanceof DropboxStorageFull)
     return uiText(
       'Dropboxの空き容量が不足しています。空き容量を確認し、必要な容量を確保してから「今すぐ更新」を押してください。',
@@ -41,8 +68,8 @@ function failureMessage(error: unknown, split: boolean) {
   if (error instanceof RangeError) {
     if (split) return splitLimit();
     return uiText(
-      '検索用データが4 MiBを超えたため、送信しませんでした。マイタグで対象を絞ってください。接続済みの場合は、接続を解除してから範囲を選び直せます。',
-      'Nothing was uploaded. The search index exceeds 4 MiB. Narrow the selection using a personal tag. If already connected, disconnect before choosing a new scope.',
+      '検索用データが4 MiBを超えたため、送信しませんでした。マイタグで対象を絞ってください。',
+      'Nothing was uploaded. The search index exceeds 4 MiB. Narrow the selection using a personal tag.',
     );
   }
   return uiText(
@@ -51,11 +78,18 @@ function failureMessage(error: unknown, split: boolean) {
   );
 }
 
-function needsRedraw(rendered?: Remote, entry?: Remote) {
+function settingsChanged(rendered?: Remote, entry?: Remote) {
   return (
     entry?.key !== rendered?.key ||
     entry?.paused !== rendered?.paused ||
-    entry?.phixiv !== rendered?.phixiv ||
+    entry?.settingsRevision !== rendered?.settingsRevision ||
+    (!!entry && !!rendered && sharingChanged(rendered, remoteSelection(entry)))
+  );
+}
+
+function needsRedraw(rendered?: Remote, entry?: Remote) {
+  return (
+    settingsChanged(rendered, entry) ||
     entry?.problem !== rendered?.problem ||
     entry?.unverified !== rendered?.unverified ||
     (!!entry &&
@@ -65,10 +99,10 @@ function needsRedraw(rendered?: Remote, entry?: Remote) {
   );
 }
 
-export function remoteControls(panel: HTMLElement, enabled: boolean) {
+export function remoteControls(panel: HTMLElement, enabled: boolean, mobile = false) {
   // 公式配布の2つの接続元だけに初期値を用意する。独自配布時は自分で接続先を選ぶ。
   const store = location.origin === storeOrigin;
-  const official = store || location.origin === siteOrigin;
+  const official = store || location.origin === siteOrigin || (mobile && hasMobilePublisher());
   const box = el('details', 'recovery-panel mcp-remote');
   const status = hint('');
   status.setAttribute('role', 'status');
@@ -81,11 +115,11 @@ export function remoteControls(panel: HTMLElement, enabled: boolean) {
     ),
     status,
   );
-  if (web || store) {
+  if (web || store || mobile) {
     const guide = guideLink(
       uiText('ChatGPT・Claude・Claude Code・Codexの接続手順', 'ChatGPT, Claude, Claude Code and Codex setup'),
     );
-    if (store) guide.href = new URL(helpPath('guide'), siteOrigin + '/').href;
+    if (store || mobile) guide.href = new URL(helpPath('guide'), siteOrigin + '/').href;
     guide.hash = 'cloud-mcp';
     box.append(guide);
   }
@@ -98,6 +132,7 @@ export function remoteControls(panel: HTMLElement, enabled: boolean) {
   let reviewNow: (() => Promise<void>) | undefined;
   let rendered: Remote | undefined;
   let setup: ReturnType<typeof showSetup> | undefined;
+  let editor: ReturnType<typeof showSharingEditor> | undefined;
   let noteGoal = false;
   for (const goal of ['search', 'note'])
     box.addEventListener('truefav-setup-' + goal, () => {
@@ -107,7 +142,8 @@ export function remoteControls(panel: HTMLElement, enabled: boolean) {
     });
   function updateStats(entry?: Remote) {
     box.toggleAttribute('data-configured', !!entry);
-    if (checked?.key !== entry?.key) checked = undefined;
+    if (checked?.key !== entry?.key || (rendered && rendered.settingsRevision !== entry?.settingsRevision))
+      checked = undefined;
     renderStats(summary, entry, checked);
     if (enabled && entry?.allowed.length && !summary.classList.contains('is-warning')) {
       const quick = task(uiText('依頼を確認', 'Check requests'), async () => {
@@ -128,7 +164,13 @@ export function remoteControls(panel: HTMLElement, enabled: boolean) {
         updateStats(entry);
         if (!box.open || busy) return;
         // 通常の更新中には入力・発行したコード・承認の選択を残す。
-        if (needsRedraw(rendered, entry)) run(draw);
+        if (editor ? settingsChanged(rendered, entry) : needsRedraw(rendered, entry)) {
+          const stale = !!editor;
+          run(async () => {
+            await draw();
+            if (stale) tell(failureMessage(new StaleRemoteSettings(), false), true);
+          });
+        }
       })
       .catch(() => tell(remoteWarning(), true));
   };
@@ -152,8 +194,38 @@ export function remoteControls(panel: HTMLElement, enabled: boolean) {
         // 初回書き出しの失敗でも接続解除を表示する。コード入力前の失敗ならフォームを残す。
         const entry = await remoteState().catch(() => undefined);
         updateStats(entry);
-        if (entry) render(entry);
-        tell(failureMessage(error, !!(entry?.split || body.querySelector('#remote-split:checked'))), true);
+        const split = editor
+          ? !!body.querySelector('#remote-split:checked')
+          : !!(entry?.split || body.querySelector('#remote-split:checked'));
+        const changed =
+          !!editor &&
+          !(error instanceof StaleRemoteSettings) &&
+          entry &&
+          rendered &&
+          entry.key === rendered.key &&
+          entry.settingsRevision !== rendered.settingsRevision;
+        // サーバーに送る前の入力エラーでは、変更しようとした選択を消さない。
+        if (editor) {
+          if (
+            !entry ||
+            settingsChanged(rendered, entry) ||
+            error instanceof StaleRemoteSettings ||
+            error instanceof PendingRemoteRequests
+          )
+            render(entry);
+        } else if (entry) render(entry);
+        const failure = failureMessage(error, split);
+        tell(
+          changed && entry?.problem
+            ? failure +
+                ' ' +
+                uiText(
+                  '新しい設定を端末に保存しました。「今すぐ更新」で反映をやり直してください。以前の共有内容が残っている可能性があります。',
+                  'The new settings were saved on this device. Select Update now to retry. Previous content may still be shared.',
+                )
+            : failure,
+          true,
+        );
       } finally {
         busy = body.inert = false;
         body.removeAttribute('aria-busy');
@@ -167,6 +239,8 @@ export function remoteControls(panel: HTMLElement, enabled: boolean) {
   }
 
   function clear() {
+    editor?.dispose();
+    editor = undefined;
     setup?.dispose();
     setup = undefined;
     reviewNow = undefined;
@@ -183,6 +257,12 @@ export function remoteControls(panel: HTMLElement, enabled: boolean) {
         tell,
         status,
         draw,
+        editSettings() {
+          clear();
+          rendered = entry;
+          tell('');
+          editor = showSharingEditor(body, entry, { task, tell, draw });
+        },
         recordCount(result) {
           checked = result;
         },

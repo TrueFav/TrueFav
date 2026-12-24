@@ -6,24 +6,32 @@ import type { attachmentEditor } from './attachments';
 import { button, el } from './elements';
 import { pageImageChoice } from './page-image-choice';
 
-const preference = 'truefav.pageImageOnPaste';
-
-function enabled() {
+function enabled(preference: string, defaultOn: boolean) {
   try {
-    return localStorage.getItem(preference) !== '0';
+    const value = localStorage.getItem(preference);
+    return defaultOn ? value !== '0' : value === '1';
   } catch {
     return false;
   }
 }
+
+type PageImageOptions = {
+  allowLookup: boolean;
+  shared?: boolean;
+  showPreview?: boolean;
+  pasteKey?: string;
+  pasteByDefault?: boolean;
+};
 
 export function pageImageEditor(
   input: HTMLInputElement,
   current: Bookmark | undefined,
   dialog: HTMLDialogElement,
   attachments: ReturnType<typeof attachmentEditor>,
-  web: boolean,
-  shared = false,
+  options: PageImageOptions,
 ) {
+  const { showPreview = true, pasteKey = 'truefav.pageImageOnPaste', pasteByDefault = true } = options;
+  const lookupAllowed = options.allowLookup && showPreview;
   const element = el('section', 'page-image-editor');
   const result = el('div');
   const find = button(
@@ -37,18 +45,18 @@ export function pageImageEditor(
   const option = el('label', 'page-image-auto');
   const auto = el('input');
   auto.type = 'checkbox';
-  auto.checked = enabled();
+  auto.checked = enabled(pasteKey, pasteByDefault);
   option.append(auto, uiText('URLを貼り付けたらページの画像を探す', 'Look for an image when pasting a URL'));
   auto.onchange = () => {
     try {
-      if (auto.checked) localStorage.removeItem(preference);
-      else localStorage.setItem(preference, '0');
+      if (auto.checked === pasteByDefault) localStorage.removeItem(pasteKey);
+      else localStorage.setItem(pasteKey, auto.checked ? '1' : '0');
       if (!auto.checked && request) {
         stop();
         hint.textContent = contact;
       }
     } catch {
-      auto.checked = enabled();
+      auto.checked = enabled(pasteKey, pasteByDefault);
       hint.textContent = uiText(
         'このブラウザでは設定を保存できません。',
         'This browser can’t save this preference.',
@@ -57,7 +65,7 @@ export function pageImageEditor(
   };
 
   // 共有画面では詳細を開いて「探す」を選んだ時だけ通信する。
-  const onPaste = web && !current && !shared;
+  const onPaste = lookupAllowed && !current && !options.shared;
   if (onPaste) element.append(option);
   element.append(result, find, hint);
 
@@ -75,17 +83,17 @@ export function pageImageEditor(
     stop();
     url = input.value.trim();
     const saved = !attachments.hasImages() && current?.url === url && current.pageImage;
-    choice = saved ? pageImageChoice(url, saved, true) : undefined;
+    choice = saved ? pageImageChoice(url, saved, true, showPreview) : undefined;
     result.replaceChildren(...(choice ? [choice.element] : []));
-    find.hidden = !!choice || !web || !url;
-    hint.hidden = !!choice || !web;
+    find.hidden = !!choice || !lookupAllowed || !url;
+    hint.hidden = !!choice || !lookupAllowed;
     hint.textContent = contact;
     updateVisibility();
   }
 
   function updateVisibility() {
     // 動画は保存済みの画像を解除できる。貼り付け時や再編集時に動画ページを取得しない。
-    const canFind = web && (!url || (!isVideoPage(url) && !!pageImageTarget(url)));
+    const canFind = lookupAllowed && (!url || (!isVideoPage(url) && !!pageImageTarget(url)));
     element.hidden = attachments.hasImages() || (!choice && !canFind);
     if (element.hidden && request) {
       stop();
@@ -94,7 +102,7 @@ export function pageImageEditor(
   }
 
   async function lookup() {
-    if (!web || !url || element.hidden || request || choice || url !== input.value.trim()) return;
+    if (!lookupAllowed || !url || element.hidden || request || choice || url !== input.value.trim()) return;
     const controller = new AbortController();
     request = controller;
     find.disabled = true;
@@ -117,7 +125,12 @@ export function pageImageEditor(
   input.addEventListener('input', (event) => {
     refresh();
     // 途中まで入力したURL、外部からの共有、編集画面を開いた時には通信しない。
-    if (onPaste && (event as InputEvent).inputType === 'insertFromPaste' && auto.checked && enabled())
+    if (
+      onPaste &&
+      (event as InputEvent).inputType === 'insertFromPaste' &&
+      auto.checked &&
+      enabled(pasteKey, pasteByDefault)
+    )
       void lookup();
   });
   attachments.onImagesChange(updateVisibility);

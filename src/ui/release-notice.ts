@@ -812,17 +812,173 @@ function releaseContents(open: Open) {
   );
   noteLinks.append(el('summary', '', heading('0.21.1')), noteDetails);
   const current = el('div', 'release-details');
-  const syncActions = el('div', 'release-actions');
-  syncActions.append(dataButton(open), storageButton(open));
   current.append(
     el(
       'p',
       '',
       uiText(
+        '端末内の下書きとオフライン用の控えを整理できます。検索結果を順番に開いたり、検索語がどこに一致したかを確認したりできます。',
+        'Manage drafts and offline copies on this device. Browse matching cards in order and see where your search terms matched.',
+      ),
+    ),
+    el('h3', '', heading('0.23.1')),
+  );
+  current.append(
+    el(
+      'p',
+      '',
+      uiText(
+        '選んだカードを一括でピン留めできます。メモから全種類のカードを参照でき、オフライン用の控えも残せます。新規保存は直後の通知から取り消せます。',
+        'Pin selected cards together, link to any saved card from a note, and keep a copy for offline reading. You can undo a new save from the confirmation message.',
+      ),
+    ),
+  );
+  current.append(el('h3', '', heading('0.23.0')));
+  current.append(
+    el(
+      'p',
+      '',
+      uiText(
+        '一覧や内部リンクからカードの詳細を開けます。リンク先のメモを編集・保存してから「戻る」を押すと、元の下書きの続きを書けます。',
+        'Open card details from your library or an internal link. Edit and save a linked note, then go back to resume your draft.',
+      ),
+    ),
+    el(
+      'p',
+      '',
+      uiText(
+        '「内部リンクをコピー」で記事や投稿、ファイルもメモから参照できます。リンク先は同じプロファイルのカードです。',
+        'Use Copy internal link to reference articles, posts and files in a note. Links open cards in the same profile.',
+      ),
+    ),
+  );
+  if (!web && supportsSidebar())
+    current.append(
+      el(
+        'p',
+        '',
+        uiText(
+          'サイドバーとクイック検索の候補からも詳細を開けます。新しいタブへのピン留め表示は設定を一つにまとめました。リンクだけを許可していた場合はオフになります。',
+          'Open details from sidebar or quick search results. New tab pins now use a single switch. Display is off if you previously allowed only links.',
+        ),
+      ),
+    );
+  current.append(el('h3', '', heading('0.22.4')));
+  const syncActions = el('div', 'release-actions');
+  syncActions.append(dataButton(open), storageButton(open));
+  const destinations = el('details', 'release-destinations');
+  destinations.append(
+    el('summary', '', heading('0.21.3')),
+    el(
+      'p',
+      'panel-description',
+      uiText(
         '追加プロファイルに自動バックアップを設定できます。拡張版ではSNS・右クリックの保存先を選べます。',
         'Set up automatic backups per profile. In the extension, choose where to save social posts and right-click captures.',
       ),
     ),
+  );
+  const revisions = el('details', 'release-revisions');
+  revisions.append(
+    el('summary', '', heading('0.21.4')),
+    el(
+      'p',
+      '',
+      uiText(
+        'メモの変更履歴から過去の本文を戻せます。「メモのリンク」では、リンク切れや参照関係を確認できます。',
+        'Restore earlier text from note history. Review broken links and references under Note links.',
+      ),
+    ),
+    el(
+      'p',
+      '',
+      uiText(
+        '同期の詳細とバックアップの経過日数を確認できます。旧形式と新形式の編集が食い違った場合は、保存する内容を比較して選べます。',
+        'Check sync details and backup age. Compare edits before resolving differences between older and newer sync formats.',
+      ),
+    ),
+    ...(!web && supportsSidebar()
+      ? [
+          el(
+            'p',
+            '',
+            uiText(
+              'クイック検索とサイドバーで、開いているプロファイルを選べます。',
+              'Choose an open profile in quick search and the sidebar.',
+            ),
+          ),
+        ]
+      : []),
+  );
+  if (phixivAvailable)
+    current.append(
+      el(
+        'p',
+        '',
+        uiText(
+          'AI連携でpixiv作品のリンクを共有するには、カードの共有内容を開き、作品ごとに許可してください。以前の設定だけではphixivリンクや画像URLを渡しません。AIが取得した画像の扱いは、学習への利用を含め、接続先の方針や設定によって異なります。',
+          'Allow each pixiv work in its card sharing preview. Previous settings alone no longer share phixiv links or image URLs. The AI service’s policies and settings determine how retrieved images are handled, including use for training.',
+        ),
+      ),
+    );
+  current.append(
+    el('h3', '', heading('0.22.3')),
+    el(
+      'p',
+      '',
+      uiText(
+        'ファイルカードやカードの編集、AI共有の確認、容量表示をモバイル版と共通化しました。これまでの同期先と共有設定を引き続き使えます。',
+        'File cards, editing, AI sharing previews and storage reports now share code with mobile. Your sync and sharing settings stay the same.',
+      ),
+    ),
+    el('h3', '', heading('0.22.2')),
+    el(
+      'p',
+      '',
+      uiText(
+        'モバイル版とリンク確認やプロファイル同期の処理を共通化しました。リンク先の応答を読み取れない場合の扱いも、確認画面で案内します。',
+        'Link checks and profile sync now share code with the mobile app. The link checker explains how it handles sites that restrict access.',
+      ),
+    ),
+    el('h3', '', heading('0.22.1')),
+    el(
+      'p',
+      '',
+      uiText(
+        '読み取りを許可している公開ページで、タイトル・概要・画像URL・記事本文を確認し、選んだ項目だけ更新できるようになりました。',
+        'For public pages that allow access, you can preview and update the title, summary, image URL and article text separately.',
+      ),
+    ),
+    el('h3', '', heading('0.22.0')),
+    el(
+      'p',
+      '',
+      uiText(
+        'メモの編集や検索、添付画像の操作をモバイル試作版と共通化しました。保存済みのカードや同期設定はそのまま使えます。',
+        'Note editing, search and attachment controls now share code with the mobile preview. Your saved cards and sync settings stay the same.',
+      ),
+    ),
+    el('h3', '', heading('0.21.5')),
+    el(
+      'p',
+      '',
+      uiText(
+        'カードとマイタグのピン留めが、順番も含めて同期されます。ピンをドラッグするか、↕を押して並べ替えられます。',
+        'Sync now includes pinned cards, pinned tags and their order. Drag a pin or use ↕ to rearrange it.',
+      ),
+    ),
+    ...(!web && supportsSidebar()
+      ? [
+          el(
+            'p',
+            '',
+            uiText(
+              'サイドバーと一覧のピン留めが共通になりました。TrueFav New Tab 1.1.3にも、リンクとメモを選択して表示できます。',
+              'The sidebar uses the same pins as your library. You can also choose to show links and notes in TrueFav New Tab 1.1.3.',
+            ),
+          ),
+        ]
+      : []),
     ...packedSyncGuidance(),
     syncActions,
   );
@@ -830,6 +986,8 @@ function releaseContents(open: Open) {
     el('h2', '', heading(noticeVersion)),
     current,
     previousLabel(),
+    revisions,
+    destinations,
     noteLinks,
     profiles,
     markdown,

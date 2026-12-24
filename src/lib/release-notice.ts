@@ -1,5 +1,5 @@
 // 表示する版に合わせて更新内容の既読状態を分ける。
-export const noticeVersion = '0.21.3';
+export const noticeVersion = '0.23.2';
 export const dismissedKey = 'truefav:notice:' + noticeVersion;
 export const updatedKey = 'truefav-updated-to';
 

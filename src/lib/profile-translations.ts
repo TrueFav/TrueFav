@@ -67,21 +67,36 @@ export const profileTranslations: Readonly<Record<string, readonly [string, stri
     '自动备份按收藏库设置，仅在打开时运行。',
     '自動備份依收藏庫設定，僅在開啟時執行。',
   ],
-  'Quick Search, sidebar, New Tab and AI use Main only. Locked profiles require separate backup encryption.':
-    [
-      '빠른 검색, 사이드바, 새 탭과 AI는 메인 전용입니다. 잠긴 프로필은 백업 암호화가 별도로 필요합니다.',
-      '快速搜索、侧边栏、新标签页和 AI 仅限主收藏库。锁定的个人资料需要单独加密备份。',
-      '快速搜尋、側邊欄、新分頁和 AI 僅限主收藏庫。鎖定的設定檔需要另外加密備份。',
-    ],
-  'Open the new library to change the destination for social and right-click saves.': [
-    '새 라이브러리를 열어 SNS와 우클릭 저장 위치를 변경하세요.',
-    '打开新收藏库即可更改社交平台和右键的保存位置。',
-    '開啟新收藏庫即可變更社群平台和右鍵的儲存位置。',
+  'Saved to “{0}”.': ['“{0}”에 저장했습니다.', '已保存到“{0}”。', '已儲存至「{0}」。'],
+  'Search “{0}”': ['“{0}” 검색', '搜索“{0}”', '搜尋「{0}」'],
+  'Choose a library': ['라이브러리 선택', '选择收藏库', '選擇收藏庫'],
+  'Library to search': ['검색할 라이브러리', '搜索的收藏库', '搜尋的收藏庫'],
+  'Library for searches and saves': ['검색 및 저장할 라이브러리', '搜索和保存的收藏库', '搜尋和儲存的收藏庫'],
+  'Only this library is searched. Web search is off.': [
+    '이 라이브러리만 검색합니다. 웹 검색은 꺼져 있습니다.',
+    '仅搜索此收藏库。网页搜索已关闭。',
+    '只搜尋此收藏庫。網頁搜尋已關閉。',
   ],
-  'Quick Search, sidebar, New Tab and AI use Main only. Closing or locking this library stops saves here.': [
-    '빠른 검색, 사이드바, 새 탭과 AI는 메인 전용입니다. 이 라이브러리를 닫거나 잠그면 이곳에 저장할 수 없습니다.',
-    '快速搜索、侧边栏、新标签页和 AI 仅限主收藏库。关闭或锁定此收藏库将停止保存到这里。',
-    '快速搜尋、側邊欄、新分頁和 AI 僅限主收藏庫。關閉或鎖定此收藏庫將停止儲存到這裡。',
+  'Library closed or locked. Select a library again.': [
+    '라이브러리가 닫혔거나 잠겼습니다. 다시 선택하세요.',
+    '收藏库已关闭或锁定。请重新选择。',
+    '收藏庫已關閉或鎖定。請重新選擇。',
+  ],
+  'New Tab and AI use Main only. Locked profiles require separate backup encryption.': [
+    '새 탭과 AI는 메인 전용입니다. 잠긴 프로필은 백업 암호화가 별도로 필요합니다.',
+    '新标签页和 AI 仅限主收藏库。锁定的个人资料需要单独加密备份。',
+    '新分頁和 AI 僅限主收藏庫。鎖定的設定檔需要另外加密備份。',
+  ],
+  'Open the new library to select it in Quick Search or the sidebar, or to change where social and right-click saves go.':
+    [
+      '새 라이브러리를 열면 빠른 검색이나 사이드바에서 선택하거나 SNS와 우클릭 저장 위치를 변경할 수 있습니다.',
+      '打开新收藏库后，可在快速搜索或侧边栏中选择它，也可更改社交平台和右键的保存位置。',
+      '開啟新收藏庫後，可在快速搜尋或側邊欄中選擇它，也可變更社群平台和右鍵的儲存位置。',
+    ],
+  'New Tab and AI use Main only. Closing or locking this library stops saves and searches here.': [
+    '새 탭과 AI는 메인 전용입니다. 이 라이브러리를 닫거나 잠그면 이곳에서 저장과 검색을 할 수 없습니다.',
+    '新标签页和 AI 仅限主收藏库。关闭或锁定此收藏库将停止在此处保存和搜索。',
+    '新分頁和 AI 僅限主收藏庫。關閉或鎖定此收藏庫將停止在此處儲存和搜尋。',
   ],
   'Destination for this save': ['이번 저장 위치', '本次保存位置', '本次儲存位置'],
   'Open and unlock an additional profile before choosing it. Your default stays the same.': [

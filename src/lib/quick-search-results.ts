@@ -1,6 +1,10 @@
-import { combineSuggestions, matchingTabs } from './open-tabs';
+import { combineSuggestions, matchingTabs, preferOpenTabs } from './open-tabs';
+import { detailVisit } from './library-visit';
 import { listLibraryPosts, searchRanking, subscribe } from './repository';
-import { linkPins, linkPinsKey, normalizeSidePanelSettings, sidePanelCandidates } from './side-panel';
+import { listCardPins } from './pins';
+import { normalizeSidePanelSettings, panelLinkFilter, sidePanelCandidates } from './side-panel';
+import { recentSearchChoices } from './card-local';
+import type { Favorite } from './types';
 import { searchFilterKey, type SearchLink } from './quick-search';
 
 let cached: ReturnType<typeof listLibraryPosts> | undefined;
@@ -9,36 +13,63 @@ subscribe(() => {
   cached = undefined;
 });
 
-export async function searchSuggestions(api: typeof chrome, text: string, source?: chrome.tabs.Tab) {
-  const [tabs, saved] = await Promise.all([matchingTabs(api, text, source), quickLinks(api, text)]);
+function suggestion(item: Favorite, withDetails: boolean): SearchLink {
+  return {
+    url: item.url,
+    title: (item.kind === 'post' ? item.author.name : item.title).slice(0, 180),
+    ...(withDetails && { detail: detailVisit(item) }),
+  };
+}
+
+export async function recentLinks(api: typeof chrome, source?: chrome.tabs.Tab) {
+  const local = await api.storage.local.get(searchFilterKey);
+  const settings = normalizeSidePanelSettings(local[searchFilterKey]);
+  const items = await recentSearchChoices(panelLinkFilter(settings));
+  const links = items.map((item) => suggestion(item, false));
+  return source ? preferOpenTabs(api, source, links) : links;
+}
+
+export async function searchSuggestions(
+  api: typeof chrome,
+  text: string,
+  source?: chrome.tabs.Tab,
+  withDetails = false,
+) {
+  const [tabs, saved] = await Promise.all([
+    matchingTabs(api, text, source),
+    quickLinks(api, text, 6, withDetails),
+  ]);
   return combineSuggestions(tabs, saved);
 }
 
 // 入力ごとに全件を読み直さず、更新時または最後の操作から30秒で破棄する。
-export async function quickLinks(api: typeof chrome, text: string, limit = 6): Promise<SearchLink[]> {
+export async function quickLinks(
+  api: typeof chrome,
+  text: string,
+  limit = 6,
+  withDetails = false,
+): Promise<SearchLink[]> {
   if (!text.trim() || text.length > 512) return [];
   clearTimeout(expiry);
   expiry = setTimeout(() => {
     cached = undefined;
   }, 30000);
-  const [posts, local, ranking] = await Promise.all([
+  const [posts, local, ranking, links] = await Promise.all([
     (cached ??= listLibraryPosts().catch((error) => {
       cached = undefined;
       throw error;
     })),
-    api.storage.local.get([searchFilterKey, linkPinsKey]),
+    api.storage.local.get(searchFilterKey),
     searchRanking().catch(() => undefined),
+    listCardPins().catch(() => []),
   ]);
   const result = sidePanelCandidates(posts, normalizeSidePanelSettings(local[searchFilterKey]), {
     query: text,
     suggestSimilar: true,
-    links: linkPins(local[linkPinsKey]),
+    links,
     ranking,
     limit,
   });
-  // 専用拡張とアドレスバーには記事本文・投稿本文・メモ・内部ID・タグを含めない。
-  return result.items.map((item) => ({
-    url: item.url,
-    title: (item.kind === 'post' ? item.author.name : item.title).slice(0, 180),
-  }));
+  // 本体の検索窓だけに識別情報を渡す。専用拡張やアドレスバーには従来の2項目だけを返す。
+  return result.items.map((item) => suggestion(item, withDetails));
 }

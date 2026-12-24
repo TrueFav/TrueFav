@@ -1,0 +1,16 @@
+.thumbnail-failure {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 12px;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  padding: 8px;
+  color: var(--text, inherit);
+}
+.thumbnail-failure button {
+  min-height: 44px;
+  white-space: normal;
+}

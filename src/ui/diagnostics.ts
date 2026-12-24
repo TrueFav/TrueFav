@@ -20,7 +20,11 @@ function issueLink(template: 'bug_report' | 'feature_request', label: string) {
 export const feedbackLabel = () => uiText('不具合・要望', 'Bugs & suggestions');
 
 // 入力中の設定を破棄せず、各タブの下に診断内容を表示する。再表示時だけ再取得する。
-export function issuePreview(version: string, supported: boolean) {
+export function issuePreview(
+  version: string,
+  supported: boolean,
+  mobileSync?: () => import('../lib/sync').SyncState,
+) {
   const section = el('section', 'issue-preview');
   section.id = 'issue-preview';
   section.hidden = true;
@@ -101,7 +105,7 @@ export function issuePreview(version: string, supported: boolean) {
     heading.scrollIntoView({ block: 'start' });
     copy.disabled = true;
     preview.placeholder = uiText('確認中…', 'Checking…');
-    const sync = library.sync;
+    const sync = mobileSync ? mobileSync() : library.sync;
     const [backup, percent, pending] = await Promise.all([
       checkStatus(backupState),
       browserUsage(),
@@ -110,6 +114,7 @@ export function issuePreview(version: string, supported: boolean) {
     if (current !== revision || !section.isConnected) return;
     report = diagnosticReport({
       version,
+      mobile: !!mobileSync,
       web,
       edition,
       userAgent: navigator.userAgent,

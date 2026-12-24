@@ -9,7 +9,7 @@ export interface PixivWork {
   tags?: string[];
   /** 作品の1枚目の縮小画像または共有用の画像。画像ファイルは取り込まない。 */
   previewUrl?: string;
-  /** 共有プレビューと別に確認できた同じ作品の1枚目。phixivを有効にした端末だけで使う。 */
+  /** 共有プレビューと別に確認できた同じ作品の1枚目。phixivの表紙またはMCPへの画像URL共有を有効にした場合に使う。 */
   coverSource?: string;
   /** 自分で表紙を外した作品には、再訪しても自動で付け直さない。 */
   coverCleared?: true;
@@ -105,6 +105,15 @@ export function pixivMasterPath(id: string, previewUrl?: string) {
       ),
     );
   if (meta?.id === id) return 'img-master/img/' + meta.datePath + '/' + id + '_p0_master1200.jpg';
+}
+
+// 共有用のパスは作品ID、日時、1枚目の形式が正規化した結果と完全に一致する場合だけ使う。
+export function validPixivMasterPath(id: string, path: unknown): path is string {
+  return (
+    typeof path === 'string' &&
+    path.length <= 96 &&
+    pixivMasterPath(id, 'https://i.pximg.net/' + path) === path
+  );
 }
 
 // 読み込み元は、ページ・同期・バックアップのどれでも同じ条件で確認する。

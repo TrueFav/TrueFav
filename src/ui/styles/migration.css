@@ -1,3 +1,5 @@
+@import url('./migration-comparison.css');
+
 .dialog.migration-preview[open] {
   display: flex;
   flex-direction: column;

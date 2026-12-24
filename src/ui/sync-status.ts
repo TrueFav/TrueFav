@@ -6,6 +6,55 @@ export function syncInProgress(sync: SyncState) {
   return sync.status === 'syncing' || (sync.status === 'standby' && sync.otherTab === 'syncing');
 }
 
+export function syncSummary(sync: SyncState) {
+  const { summary, lastFailure } = sync;
+  if (!summary && !lastFailure) return;
+  const locale = currentLanguage();
+  const details = el('details', 'sync-summary');
+  details.append(el('summary', '', uiText('前回の同期の詳細', 'Last sync details')));
+  if (summary) {
+    const { elapsedMs, sent, received, unchanged } = summary;
+    const seconds = (Math.max(elapsedMs, 1) / 1000).toLocaleString(locale, { maximumFractionDigits: 3 });
+    details.append(
+      el('p', '', uiText('前回の完了まで {0}秒', 'Last completed sync took {0} seconds', seconds)),
+      el(
+        'p',
+        '',
+        uiText(
+          'カードの変更を送信 {0}件・受信 {1}件・変更なしで省略 {2}件',
+          'Cards sent {0} · received {1} · skipped (unchanged) {2}',
+          sent.toLocaleString(locale),
+          received.toLocaleString(locale),
+          unchanged.toLocaleString(locale),
+        ),
+      ),
+      el(
+        'p',
+        'field-hint',
+        uiText(
+          '同じカードの再試行は1回と数えます。ファイルの転送回数や記事本文は件数に含みません。',
+          'Retries count once per card. Counts exclude file transfers and article bodies.',
+        ),
+      ),
+    );
+  }
+  if (lastFailure) {
+    details.append(
+      el(
+        'p',
+        '',
+        uiText(
+          'このタブで最後に失敗した日時と理由（{0}）{1}',
+          'Last failure in this tab ({0}) {1}',
+          new Date(lastFailure.at).toLocaleString(locale),
+          lastFailure.reason,
+        ),
+      ),
+    );
+  }
+  return details;
+}
+
 function phaseLabel(progress: SyncProgress) {
   switch (progress.phase) {
     case 'preparing':

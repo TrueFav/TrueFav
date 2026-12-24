@@ -21,6 +21,7 @@ export async function setup({
   toolLimit = 60,
   beforeUpgrade,
   clientRedirects = redirect,
+  publisherOrigins = app,
   googleToken,
 } = {}) {
   const cloud = dropboxFixture();
@@ -39,7 +40,7 @@ export async function setup({
       ratelimits: limits,
       bindings: {
         ORIGIN: origin,
-        PUBLISHER_ORIGINS: app,
+        PUBLISHER_ORIGINS: publisherOrigins,
         CLIENT_REDIRECTS: clientRedirects,
         DROPBOX_ID: 'mock-app',
         ...(googleToken && { GOOGLE_ID: 'mock-google-id', GOOGLE_SECRET: 'mock-google-secret' }),

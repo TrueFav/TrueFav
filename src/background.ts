@@ -3,10 +3,13 @@
 
 import {
   captureDefault,
+  profileSaved,
   deliverCapture,
   type CaptureInput,
+  type CaptureReceipt,
   type ChooseDestination,
 } from './lib/profile-capture';
+import { isLibrarySession, type OpenLibrary } from './lib/profile-search';
 import { profiles } from './lib/profiles';
 import { UserError, userErrorMessage } from './lib/user-error';
 import { articles } from './integrations/articles';
@@ -19,7 +22,7 @@ import { openSearchWindow } from './lib/search-window';
 import { initializeSearchSettings, registerSearch } from './lib/search-command';
 import { registerNewTab } from './lib/new-tab';
 import { validateCaptureRecovery } from './lib/capture-recovery';
-import { visitLibrary } from './lib/library-visit';
+import { detailVisit, isDetailVisit, visitLibrary } from './lib/library-visit';
 import { SavedLinkError } from './lib/saved-link';
 import { registerLibraryLauncher } from './lib/extension-launcher';
 import { languageKey, setLanguage, uiText } from './lib/i18n';
@@ -192,10 +195,18 @@ async function openReview(draft: Reviewable<Bookmark> | ChooseDestination, reque
 }
 
 // 既定の保存先は操作開始時に固定。確認にはサイトのスクリプトから独立した拡張画面を使う。
-async function routeCapture(defaultId: string, input: CaptureInput, preview: boolean, requestId?: string) {
+type CaptureTarget = string | Pick<OpenLibrary, 'id' | 'session'>;
+async function routeCapture(
+  defaultId: CaptureTarget,
+  input: CaptureInput,
+  preview: boolean,
+  requestId?: string,
+): Promise<CaptureReceipt | undefined> {
+  // サイドバーで指定した一覧に直接送る。閉じてから開き直した同じ一覧には渡さない。
+  if (typeof defaultId !== 'string') return deliverCapture(defaultId.id, input, preview, defaultId.session);
   if (preview && (defaultId || (await profiles()).length)) {
     await openReview({ choose: input, defaultId }, requestId);
-    return { routed: 'review' as const };
+    return { routed: 'review' };
   }
   if (defaultId) return deliverCapture(defaultId, input, false);
 }
@@ -334,7 +345,7 @@ async function submitPage(
   article?: ArticleText,
   imageCandidate?: string,
   requestId?: string,
-  destination = '',
+  destination: CaptureTarget = '',
 ) {
   const routed = await routeCapture(
     destination,
@@ -343,7 +354,7 @@ async function submitPage(
     requestId,
   );
   if (routed) {
-    if (routed.routed === 'saved') await showBadge(tabId, '✓', 'profile');
+    if (routed.routed === 'saved') await showBadge(tabId, '✓', 'profile', profileSaved(routed.name));
     return routed.routed === 'saved' ? 'profile-saved' : 'review';
   }
   if (confirmBeforeSave || imageCandidate) {
@@ -389,6 +400,7 @@ async function capturePage(
   pageUrl = tab.url,
   selection?: chrome.contextMenus.OnClickData,
   requestId?: string,
+  panelDestination?: CaptureTarget,
 ) {
   const tabId = tab.id;
   if (tabId == null) return;
@@ -397,7 +409,7 @@ async function capturePage(
     if (!pageUrl || !safeUrl(pageUrl))
       throw new UserError(uiText('このページは保存できません。', 'This page can’t be saved.'));
 
-    const destination = await captureDefault();
+    const destination = panelDestination ?? (await captureDefault());
     // コメント欄など別の人のリンクも選べるため、候補は保存済みの投稿者と分けて必ず確認する。
     if (selection?.menuItemId === channelCommand) {
       const candidate = youtubeChannelDraft(selection, tab);
@@ -443,7 +455,7 @@ async function capturePage(
         requestId,
       );
       if (routed) {
-        if (routed.routed === 'saved') await showBadge(tabId, '✓', 'profile');
+        if (routed.routed === 'saved') await showBadge(tabId, '✓', 'profile', profileSaved(routed.name));
         return routed.routed === 'saved' ? 'profile-saved' : 'review';
       }
       const result = await saveBookmark(content, mode, undefined, undefined, source, preview);
@@ -520,10 +532,14 @@ if (hasPagePanel(webext())) {
       return false;
     if (message.type === 'truefav:side-panel:visit') {
       const { kind, id } = message;
-      if (!['edit', 'tags', 'search'].includes(kind) || typeof id !== 'string' || !id || id.length > 8500)
+      if (
+        !isDetailVisit(message) &&
+        (!['edit', 'tags', 'search'].includes(kind) || typeof id !== 'string' || !id || id.length > 8500)
+      )
         return false;
+      const target = kind === 'detail' ? detailVisit(message) : { kind, id };
       launchLibrary(sender.tab)
-        .then((tabId) => visitLibrary(tabId, { kind, id }))
+        .then((tabId) => visitLibrary(tabId, target))
         .then(reply, () => reply('failed'));
       return true;
     }
@@ -545,7 +561,9 @@ if (hasPagePanel(webext())) {
           typeof message.requestId === 'string' && /^[a-f0-9-]{36}$/.test(message.requestId)
             ? message.requestId
             : undefined;
-        return (await capturePage(tab, tab.url, undefined, id)) || 'failed';
+        const destination: unknown = message.destination;
+        if (destination !== '' && !isLibrarySession(destination)) return 'unavailable';
+        return (await capturePage(tab, tab.url, undefined, id, destination)) || 'failed';
       })
       .then(reply, () => reply('unavailable'));
     return true;

@@ -1,4 +1,45 @@
 export const libraryShortcutTranslations: Readonly<Record<string, readonly [string, string, string]>> = {
+  'Card pinned': ['카드를 고정했습니다', '已置顶卡片', '已置頂卡片'],
+  'Tag pinned': ['태그를 고정했습니다', '已置顶标签', '已置頂標籤'],
+  'Show pinned cards first': [
+    '고정한 카드를 목록 위에 표시',
+    '在列表顶部显示置顶卡片',
+    '在清單頂端顯示置頂卡片',
+  ],
+  'This display choice stays in this browser. Sync shares pinned cards, pinned tags and their order across devices.':
+    [
+      '표시 설정은 이 브라우저에만 적용됩니다. 동기화하면 카드와 태그의 고정 상태 및 순서가 기기 간에 공유됩니다.',
+      '此显示设置仅对本浏览器有效。同步时会在各设备间共享卡片和标签的置顶状态及顺序。',
+      '此顯示設定僅適用於本瀏覽器。同步時會在裝置間共用卡片與標籤的置頂狀態及順序。',
+    ],
+  'Reorder pinned cards': ['고정한 카드 순서 변경', '调整置顶卡片顺序', '調整置頂卡片順序'],
+  'Reorder pinned tags': ['고정한 태그 순서 변경', '调整置顶标签顺序', '調整置頂標籤順序'],
+  'Drag to reorder': ['드래그하여 순서 변경', '拖动排序', '拖曳排序'],
+  'Drag or use the arrows to reorder. Pins outside these results keep their positions.': [
+    '드래그하거나 화살표로 순서를 변경하세요. 표시되지 않은 항목은 위치가 유지됩니다.',
+    '拖动或使用箭头调整顺序。未显示的置顶项目会保留原位。',
+    '拖曳或使用箭頭調整順序。未顯示的置頂項目會保留原位。',
+  ],
+  'Reorder “{0}”': ['‘{0}’ 순서 변경', '调整“{0}”的顺序', '調整「{0}」的順序'],
+  'Move “{0}” up': ['‘{0}’ 위로 이동', '上移“{0}”', '上移「{0}」'],
+  'Move “{0}” down': ['‘{0}’ 아래로 이동', '下移“{0}”', '下移「{0}」'],
+  'Saved searches are included in backups and transfers only by choice. They are excluded from sync and AI sharing. Permission to use file search data is not saved.':
+    [
+      '저장한 검색 조건은 선택할 때만 백업과 이전에 포함됩니다. 동기화 및 AI 공유에서는 제외됩니다. 파일 검색 정보 사용 권한은 저장되지 않습니다.',
+      '仅在选中时将保存的搜索条件纳入备份或迁移。不会用于同步或 AI 共享。不会保存使用文件搜索信息的权限。',
+      '只有勾選時才會將已儲存的搜尋條件納入備份或移轉。不會用於同步或 AI 分享。不會儲存使用檔案搜尋資訊的權限。',
+    ],
+  'Sync now includes pinned cards, pinned tags and their order. Drag a pin or use ↕ to rearrange it.': [
+    '고정한 카드와 태그 및 순서를 동기화합니다. 고정 아이콘을 드래그하거나 ↕를 눌러 순서를 바꾸세요.',
+    '同步现已包括置顶卡片、置顶标签及其顺序。拖动图钉或使用 ↕ 调整顺序。',
+    '現在會同步置頂卡片、標籤及其順序。拖曳圖釘或使用 ↕ 調整順序。',
+  ],
+  'The sidebar uses the same pins as your library. You can also choose to show links and notes in TrueFav New Tab 1.1.3.':
+    [
+      '사이드바와 목록의 고정 항목이 통합되었습니다. TrueFav New Tab 1.1.3에서도 링크와 메모를 표시하도록 선택할 수 있습니다.',
+      '侧边栏与列表使用相同的置顶项目。也可选择在 TrueFav New Tab 1.1.3 中显示链接和笔记。',
+      '側邊欄和清單共用置頂項目。也可以選擇在 TrueFav New Tab 1.1.3 中顯示連結與筆記。',
+    ],
   'Save search': ['검색 조건 저장', '保存搜索条件', '儲存搜尋條件'],
   'Saved searches': ['저장한 검색 조건', '已保存的搜索条件', '已儲存的搜尋條件'],
   'Rename or delete “{0}”': ['‘{0}’ 이름 변경 또는 삭제', '重命名或删除“{0}”', '重新命名或刪除「{0}」'],
@@ -8,12 +49,6 @@ export const libraryShortcutTranslations: Readonly<Record<string, readonly [stri
     '請輸入關鍵字或選取篩選條件。',
   ],
   'Edit saved search': ['저장한 검색 조건 편집', '编辑已保存的搜索条件', '編輯已儲存的搜尋條件'],
-  'Include searches and pins in backups or transfers by choice. They are excluded from sync and AI sharing. Permission to use file search data is not saved.':
-    [
-      '검색 조건과 고정 태그는 선택할 때만 백업과 이전에 포함됩니다. 동기화 및 AI 공유에서는 제외됩니다. 파일 검색 정보 사용 권한은 저장되지 않습니다.',
-      '仅在选中时将搜索条件和置顶标签纳入备份或迁移。不会用于同步或 AI 共享。不会保存使用文件搜索信息的权限。',
-      '只有勾選時才會將搜尋條件和置頂標籤納入備份或移轉。不會用於同步或 AI 分享。不會儲存使用檔案搜尋資訊的權限。',
-    ],
   'Search name': ['검색 조건 이름', '搜索条件名称', '搜尋條件名稱'],
   'Search deleted': ['검색 조건을 삭제했습니다', '已删除搜索条件', '已刪除搜尋條件'],
   'Search saved': ['검색 조건을 저장했습니다', '已保存搜索条件', '已儲存搜尋條件'],
@@ -27,16 +62,6 @@ export const libraryShortcutTranslations: Readonly<Record<string, readonly [stri
   'Pin “{0}”': ['‘{0}’ 고정', '置顶“{0}”', '置頂「{0}」'],
   'Tag unpinned': ['태그 고정을 해제했습니다', '已取消置顶标签', '已取消置頂標籤'],
   'Card unpinned': ['카드 고정을 해제했습니다', '已取消置顶卡片', '已取消置頂卡片'],
-  'Pinned to the top of this library on this device': [
-    '이 기기의 목록 맨 위에 고정했습니다',
-    '已置顶到此设备的列表顶部',
-    '已固定在這部裝置的清單頂端',
-  ],
-  'Tag pinned in this library only': [
-    '이 목록에만 태그를 고정했습니다',
-    '仅在当前列表中置顶了标签',
-    '只在目前的清單中置頂了標籤',
-  ],
   'Could not read saved searches and pinned tags.': [
     '저장한 검색 조건과 고정한 태그를 불러올 수 없습니다.',
     '无法读取已保存的搜索条件和置顶标签。',

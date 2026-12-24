@@ -15,9 +15,11 @@ export interface PanelActions {
 
 export interface ReviewActions extends PanelActions {
   status: HTMLElement;
+  editSettings?(): void;
   recordCount(result?: RequestCount): void;
 }
 
+export const editSettingsLabel = () => uiText('共有設定を変更', 'Edit sharing settings');
 export const hint = (message: string) => el('p', 'field-hint', message);
 export const interval = (days: ShareDays = 7) =>
   uiText(

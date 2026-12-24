@@ -251,6 +251,10 @@ test('検索の実行は自分のポップアップと正規のサイドバー�
     documentLifecycle: 'active',
   };
   const message = { type: 'truefav:quick-search:run', text: '古書店', action: 'web' };
+  const detail = {
+    type: 'truefav:quick-search:detail',
+    detail: { kind: 'detail', id: 'card', savedAt: '2026-12-23T12:00:00.000Z' },
+  };
   for (const sender of [
     { ...popup, id: 'other' },
     { ...popup, frameId: 1 },
@@ -258,8 +262,11 @@ test('検索の実行は自分のポップアップと正規のサイドバー�
     { ...panel, frameId: 0 },
     { ...panel, documentLifecycle: 'prerender' },
     { ...panel, tab: { ...tab, incognito: true } },
-  ])
+  ]) {
     assert.equal(await send(sender, message), undefined);
+    assert.equal(await send(sender, detail), undefined);
+  }
+  assert.equal(await send(panel, { ...detail, detail: { id: 'card' } }), false);
   assert.deepEqual(calls, []);
   assert.equal(await send(popup, message), true);
   assert.equal(await send(panel, message), true);
@@ -268,6 +275,10 @@ test('検索の実行は自分のポップアップと正規のサイドバー�
     ['search', { text: '古書店', tabId: 42 }],
     ['search', { text: '古書店', disposition: 'NEW_TAB' }],
   ]);
+  // 既存の一覧を開けない場合も、詳細の要求はURL移動やWeb検索に変換しない。
+  assert.equal(await send(panel, detail), false);
+  assert.equal(await send(popup, detail), false);
+  assert.deepEqual(calls.slice(3), ['library', 'library']);
 });
 
 test('tf は保存済み候補の選択時に検索せず、未確定の入力や権限の変化でWeb検索へ切り替えない', async (t) => {

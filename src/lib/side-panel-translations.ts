@@ -147,13 +147,44 @@ export const sidePanelTranslations: Readonly<Record<string, readonly [string, st
     '在收藏库中打开已保存的搜索',
     '在收藏庫中開啟已儲存的搜尋',
   ],
-  'Pin link': ['링크 고정', '置顶链接', '釘選連結'],
-  'Unpin link': ['링크 고정 해제', '取消置顶链接', '取消釘選連結'],
   'Browse by tag': ['태그로 찾기', '按标签查找', '依標籤尋找'],
-  'Show pinned links on new tabs': [
-    '새 탭에 고정 링크 표시',
-    '在新标签页显示置顶链接',
-    '在新分頁顯示釘選連結',
+  'Show pinned cards in the sidebar': [
+    '사이드바에 고정한 카드 표시',
+    '在侧边栏显示置顶卡片',
+    '在側邊欄顯示釘選的卡片',
+  ],
+  'Show pinned cards on new tabs': [
+    '새 탭에 고정한 카드 표시',
+    '在新标签页显示置顶卡片',
+    '在新分頁顯示釘選的卡片',
+  ],
+  'Show pinned links and notes first. Change their order in the library.': [
+    '고정한 링크와 메모를 맨 위에 표시합니다. 목록에서 순서를 변경할 수 있습니다.',
+    '优先显示置顶的链接和笔记。可在收藏库中调整顺序。',
+    '優先顯示釘選的連結與筆記。可在收藏庫中調整順序。',
+  ],
+  'Only pins from Main are shown. The companion receives titles and link URLs or a reference for opening a note. Note contents and files stay private. Notes require TrueFav New Tab 1.1.3 or later.':
+    [
+      '메인에 고정한 항목만 표시합니다. 보조 확장 프로그램에는 제목과 링크 URL 또는 메모를 열기 위한 식별 정보만 전달하며, 메모 본문과 파일은 전달하지 않습니다. 메모를 보려면 TrueFav New Tab 1.1.3 이상이 필요합니다.',
+      '仅显示主收藏库中的置顶项。配套扩展只会收到标题以及链接网址或用于打开笔记的标识，不会收到笔记正文和文件。显示笔记需要 TrueFav New Tab 1.1.3 或更高版本。',
+      '只顯示主收藏庫中的釘選項目。配套擴充功能只會收到標題，以及連結網址或用於開啟筆記的識別資訊，不會收到筆記內文與檔案。顯示筆記需要 TrueFav New Tab 1.1.3 或更新版本。',
+    ],
+  'To see pins, enable new tab display under Sidebar in TrueFav’s advanced settings.': [
+    'TrueFav 고급 설정의 사이드바에서 새 탭에 고정한 카드 표시를 켜세요.',
+    '请在 TrueFav 高级设置的侧边栏选项中启用在新标签页显示置顶卡片。',
+    '請在 TrueFav 進階設定的側邊欄選項中啟用在新分頁顯示釘選的卡片。',
+  ],
+  'Only previously pinned links are shown. To include notes, allow them under Sidebar in TrueFav’s advanced settings.':
+    [
+      '기존에 고정한 링크만 표시합니다. 메모도 포함하려면 TrueFav 고급 설정의 사이드바에서 허용하세요.',
+      '仅显示之前置顶的链接。要显示笔记，请在 TrueFav 高级设置的侧边栏选项中允许。',
+      '只顯示先前釘選的連結。若要顯示筆記，請在 TrueFav 進階設定的側邊欄選項中允許。',
+    ],
+  'Pinned cards': ['고정한 카드', '置顶卡片', '釘選的卡片'],
+  'Pin links or notes in your main library or sidebar to see them here.': [
+    '메인 목록이나 사이드바에서 링크나 메모를 고정하면 여기에 표시됩니다.',
+    '在主收藏库或侧边栏中置顶链接或笔记后，会显示在这里。',
+    '在主收藏庫或側邊欄釘選連結或筆記後，會顯示在這裡。',
   ],
   'Use TrueFav on new tabs': ['새 탭에서 TrueFav 사용', '在新标签页使用 TrueFav', '在新分頁使用 TrueFav'],
   'Install the separate TrueFav New Tab extension to open or search your library from new tabs. Disable it in Chrome’s extension manager to restore your previous page.':
@@ -162,28 +193,12 @@ export const sidePanelTranslations: Readonly<Record<string, readonly [string, st
       '安装独立扩展程序 TrueFav New Tab，即可从新标签页打开或搜索收藏库。在 Chrome 扩展程序管理中停用它即可恢复之前的页面。',
       '安裝獨立擴充功能 TrueFav New Tab，即可在新分頁開啟或搜尋收藏庫。在 Chrome 擴充功能管理中停用它即可恢復原本的頁面。',
     ],
-  'When enabled, the companion extension receives the names and URLs of links pinned in the panel.': [
-    '켜면 별도 확장 프로그램에 패널에서 고정한 링크의 이름과 URL을 전달합니다.',
-    '启用后，独立扩展程序将收到侧边栏中置顶链接的名称和网址。',
-    '啟用後，獨立擴充功能將收到側邊面板中釘選連結的名稱與網址。',
-  ],
   'Extension to use': ['사용할 확장 프로그램', '使用的扩展程序', '使用的擴充功能'],
   'Search saved cards': ['저장된 카드 검색', '搜索已保存的卡片', '搜尋已儲存的卡片'],
   'Enable a compatible TrueFav extension and reopen this tab.': [
     '호환되는 TrueFav 확장 프로그램을 켜고 탭을 다시 여세요.',
     '请启用兼容的 TrueFav 扩展程序，然后重新打开此标签页。',
     '請啟用相容的 TrueFav 擴充功能，然後重新開啟此分頁。',
-  ],
-  'To see pinned links, enable “Show pinned links on new tabs” in TrueFav settings.': [
-    '고정 링크를 보려면 TrueFav 설정에서 ‘새 탭에 고정 링크 표시’를 켜세요.',
-    '请在 TrueFav 设置中开启“在新标签页显示置顶链接”。',
-    '請在 TrueFav 設定中開啟「在新分頁顯示釘選連結」。',
-  ],
-  'Pinned links': ['고정한 링크', '置顶链接', '釘選的連結'],
-  'Pin links in the side panel to see them here.': [
-    '측면 패널에서 링크를 고정하면 여기에 표시됩니다.',
-    '在侧边栏中置顶链接后即可在这里看到。',
-    '在側邊面板中釘選連結後，即可在這裡看到。',
   ],
   'Side panel': ['측면 패널', '侧边栏', '側邊面板'],
   'Show site icons': ['사이트 아이콘 표시', '显示网站图标', '顯示網站圖示'],

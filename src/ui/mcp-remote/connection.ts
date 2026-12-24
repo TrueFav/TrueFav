@@ -2,18 +2,16 @@ import { phixivPlugin } from '../../integrations/artwork';
 import { uiText } from '../../lib/i18n';
 import { sharingExpiresAt } from '../../lib/mcp-duration';
 import { disconnectRemote, forgetRemote, refreshRemote } from '../../lib/mcp-remote';
-import { el } from '../elements';
+import { button, el } from '../elements';
 import { library } from '../library-state';
-import { label } from '../mcp-review';
+import { remoteSelection, scopeSummary } from './scope';
 import { remoteRequests } from './approvals';
 import {
-  articleLabel,
-  fullMemoLabel,
+  editSettingsLabel,
   hint,
   interval,
   remoteWarning,
   singleSearchHint,
-  splitLabel,
   splitSearchHint,
   type PanelActions,
   type Remote,
@@ -42,7 +40,12 @@ export function showConnection(body: HTMLElement, state: Remote, enabled: boolea
   // プラグインを外しても、以前アップロードした共有範囲は接続を解除するまで残り得る。
   if (state.phixiv === true) {
     body.append(hint(uiText('pixivの画像閲覧用リンクはオンです。', 'Viewing links for pixiv are on.')));
-    if (phixivPlugin) body.append(hint(phixivPlugin.mcp.notice()));
+    if (state.phixivImages)
+      body.append(
+        hint(uiText('許可した作品の1枚目の画像URLも共有', 'Include the first image URL for approved works')),
+      );
+    else body.append(hint(uiText('1枚目の画像URLは共有していません。', 'First image URLs are not shared.')));
+    if (phixivPlugin) body.append(hint(phixivPlugin.mcp.notice()), hint(phixivPlugin.mcp.trainingNotice()));
   }
   if (state.paused) {
     body.append(
@@ -56,30 +59,17 @@ export function showConnection(body: HTMLElement, state: Remote, enabled: boolea
       ),
     );
   } else if (enabled) {
-    const scope = [
-      state.split && splitLabel(),
-      state.split?.fullMemos && fullMemoLabel(),
-      state.split?.articles && articleLabel(),
-      state.memos && uiText('メモの抜粋と単独メモ', 'Note excerpts and standalone notes'),
-      state.files && uiText('共有リンクを含むファイルカード', 'File cards including shared links'),
-      state.allowed.length
-        ? state.allowed.map(label).join(' / ')
-        : uiText('読み取り専用', 'Read-only access'),
-    ]
-      .filter(Boolean)
-      .join(' · ');
+    const scope = scopeSummary(remoteSelection(state));
     body.append(hint(scope), hint(state.split ? splitSearchHint() : singleSearchHint()));
     if (phixivPlugin && state.phixiv !== true)
       body.append(hint(uiText('pixivの画像閲覧用リンクはオフです。', 'Viewing links for pixiv are off.')));
-    body.append(
-      hint(
-        uiText(
-          '共有する項目を変更するには、接続を解除し、再接続時に選び直してください。',
-          'To change what you share, disconnect and choose again when you reconnect.',
-        ),
-      ),
-      hint(interval(state.shareDays)),
-    );
+    body.append(hint(interval(state.shareDays)));
+    if (!connectionExpired && controls.editSettings) {
+      const edit = button(editSettingsLabel(), 'button secondary small', controls.editSettings);
+      edit.id = 'remote-edit-settings';
+      edit.disabled = library.loadFailed;
+      actions.append(edit);
+    }
     if (connectionExpired)
       body.append(
         el(

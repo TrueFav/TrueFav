@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
+import { appPlatform } from '../src/lib/app-platform';
 import { Window } from 'happy-dom';
 import 'fake-indexeddb/auto';
 import { clearChecks, loadChecks, writeChecks } from '../src/lib/link-check';
@@ -12,6 +13,30 @@ import {
 } from '../src/integrations/features/library';
 import { createLinkChecks } from '../src/ui/link-checks';
 
+test('共通の一覧プラグインは対応端末だけで初期化し、従来の登録形式でも使える', (t) => {
+  const { context } = fixture(t);
+  for (const [platform, expected] of [
+    [appPlatform('web'), ['shared', 'links']],
+    [appPlatform('extension'), ['shared', 'links']],
+    [appPlatform('web', { demo: true }), []],
+    [appPlatform('extension', { profile: true }), []],
+    [appPlatform('android', { mobileBridge: true }), ['shared', 'links', 'widget']],
+    [appPlatform('ios'), ['shared', 'links']],
+  ] as const) {
+    const created: string[] = [];
+    const factory = (name: string) => (context: FeatureContext) => {
+      created.push(name);
+      return createSourceSummary(context);
+    };
+    const registry = {
+      shared: factory('shared'),
+      links: { requires: ['linkChecks', 'multiSelect'], create: factory('links') },
+      widget: { requires: ['widgets'], create: factory('widget') },
+    } as const;
+    createLibraryFeatures(registry, context, platform).start();
+    assert.deepEqual(created, expected);
+  }
+});
 function fixture(t: TestContext) {
   const window = new Window();
   const doc = window.document as unknown as Document;

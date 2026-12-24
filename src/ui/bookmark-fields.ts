@@ -4,7 +4,7 @@ import { isManualOnlyUrl } from '../lib/domain-tags';
 import { fileFormat, fileSource } from '../lib/file-card';
 import { fileLink, isFileService } from '../lib/file-links';
 import { uiText } from '../lib/i18n';
-import { bodyLabel, isSocialBookmark, postAuthor, postText } from '../lib/post-details';
+import { descriptionLabel, sourceFields } from './source-fields';
 import { youtubeVideoId } from '../lib/social';
 import type { Bookmark } from '../lib/types';
 import { safeUrl } from '../lib/validation';
@@ -49,21 +49,7 @@ export function appendBookmarkFields(
       ? ''
       : (current?.title ?? shared?.title ?? '');
 
-  const desc = el('textarea', 'text-input');
-  desc.rows = 5;
-  desc.maxLength = 100000;
-  desc.placeholder = uiText('ページの説明を入力', 'Describe the page');
-  desc.name = 'text';
-  desc.value = item ? postText(item) : (shared?.text ?? '');
-
-  const creator = el('input', 'text-input');
-  creator.name = 'author';
-  creator.autocomplete = 'off';
-  creator.maxLength = 300;
-  creator.placeholder = uiText('表示名または @ユーザーネーム', 'Display name or @username');
-  creator.value = item ? postAuthor(item) : '';
-  const creatorLabel = el('label', 'bookmark-field', uiText('投稿者名', 'Author'));
-  creatorLabel.append(creator);
+  const { desc, creator, creatorLabel, changes: sourceChanges } = sourceFields(item, shared?.text);
   const authorFields = el('div', 'bookmark-author');
   const profile = authorEditor(creator, item, async (keyword, offset) =>
     authorHistory(library.posts, keyword, item?.id, offset, !!youtubeVideoId(url.value.trim())),
@@ -79,11 +65,7 @@ export function appendBookmarkFields(
     'For my next cover. Love the sunset colors.',
   );
 
-  const descLabel = media
-    ? uiText('投稿の説明', 'Description')
-    : socialPost
-      ? uiText('投稿本文', 'Post text')
-      : uiText('ページの概要', 'Summary');
+  const descLabel = descriptionLabel(item, item?.url ?? '').label;
 
   // 端末カードの識別URLは編集しない。ほかの端末から開けるリンクは別の欄で管理する。
   const cloud = current?.file && !isDemo ? el('input', 'text-input') : undefined;
@@ -166,7 +148,6 @@ export function appendBookmarkFields(
       title.placeholder = label;
     } else title.placeholder = defaultPlaceholder;
 
-    const social = !!tweet || isSocialBookmark(current ?? { url: href });
     // 判別できないサイトの投稿でも、URLが分かれば名前とアイコンを補える。
     creator.disabled = !href;
     profile.channel?.setVideo(href);
@@ -179,11 +160,9 @@ export function appendBookmarkFields(
         presentationFor(href)?.authorHint?.(href) ??
         uiText('表示名または @ユーザーネーム', 'Display name or @username');
 
-    const label = social ? bodyLabel(href) : descLabel;
+    const { label, placeholder } = descriptionLabel(item, href);
     desc.parentElement!.firstChild!.textContent = label;
-    desc.placeholder = social
-      ? label + uiText('を入力（任意）', ' (optional)')
-      : uiText('ページの説明を入力', 'Describe the page');
+    desc.placeholder = placeholder;
   }
 
   url.addEventListener('input', updateDescription);
@@ -220,7 +199,7 @@ export function appendBookmarkFields(
   }
 
   if (web && !item) acceptLinkPaste(url, title, desc, fileHint);
-  return { url, title, desc, memo, creator, profile, myTags, cloud, postedAt, placeImages };
+  return { url, title, sourceChanges, memo, creator, profile, myTags, cloud, postedAt, placeImages };
 }
 
 function publicationFields(current?: Bookmark) {

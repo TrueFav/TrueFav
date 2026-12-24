@@ -1,0 +1,114 @@
+@import url('./thumbnail-load.css');
+@import url('./local-care.css');
+
+.toast:has(.toast-action) {
+  width: max-content;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+  padding: 4px 12px;
+}
+.toast .toast-action {
+  white-space: normal;
+  min-height: 44px;
+  color: inherit;
+  font: inherit;
+  background: none;
+  border: 0;
+  margin-inline-start: 8px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  font-weight: 700;
+  padding: 4px 8px;
+  pointer-events: auto;
+  cursor: pointer;
+}
+#sheet > .toast:has(.toast-action) {
+  position: static;
+  transform: none;
+  margin: 8px auto 0;
+  box-shadow: none;
+}
+.post-card .page-title mark,
+.meta mark,
+strong mark,
+.excerpt mark {
+  color: #422a13;
+  background: #ffe19d;
+  border-radius: 3px;
+}
+.batch-bar:has(.selection-pins) {
+  flex-wrap: wrap;
+  width: max-content;
+  max-width: calc(100vw - 300px);
+}
+@media (max-width: 960px) {
+  .batch-bar:has(.selection-pins) {
+    max-width: calc(100vw - 24px);
+    left: 50%;
+    gap: 6px;
+    white-space: normal;
+  }
+}
+
+.library-guide {
+  display: grid;
+  gap: 16px;
+  line-height: 1.65;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  text-align: start;
+  grid-template-columns: minmax(0, 1fr);
+}
+.library-guide :is(p, ol, h3) {
+  margin: 0;
+}
+.library-guide .guide-count {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.library-guide .care-step {
+  padding: 16px;
+  border: 1px solid var(--edge, var(--line));
+  border-radius: 16px;
+  display: grid;
+  gap: 10px;
+}
+.library-guide .care-step h3 {
+  font-size: 1.05em;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: inherit;
+}
+.library-guide .care-step svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+.library-guide ol {
+  padding-inline-start: 1.5em;
+}
+.library-guide li + li {
+  margin-block-start: 8px;
+}
+.library-guide button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 6px 14px;
+  border: 1px solid var(--edge, var(--line));
+  border-radius: 12px;
+  justify-self: start;
+  white-space: normal;
+  line-height: 1.5;
+  color: inherit;
+}
+.library-guide .guide-local {
+  font-size: 0.92em;
+}
+.library-guide .care-step:has(ol) {
+  background: color-mix(in srgb, currentColor 3%, transparent);
+}

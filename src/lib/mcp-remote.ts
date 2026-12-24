@@ -1,4 +1,7 @@
-import { phixivAvailable } from './phixiv';
+import { publishRequest } from './mcp-publisher';
+import { matchesRemoteCard } from './mcp-scope';
+import type { Favorite } from './types';
+import { artworkSharingId, changeArtworkGrants, phixivAvailable, validArtworkId } from './phixiv';
 import { approveBatch, type BatchProgress } from './mcp-batch';
 import { prepareRemoteIndex, type RemoteScope } from './mcp-remote-index';
 import { prepareSplitIndex, splitDigest, type SplitOptions } from './mcp-split';
@@ -6,7 +9,7 @@ import { preparePagedIndex } from './mcp-paged';
 import { shareDaysOptions, sharingExpiresAt, type ShareDays } from './mcp-duration';
 import type { Language } from './i18n';
 import { parseMcpRequest, type McpRequest, type WriteOp } from './mcp-request';
-import { commitMcpRequest, getMeta, setMeta } from './repository';
+import { commitMcpRequest, getMeta, setMeta, readBackupBatch } from './repository';
 import { normalizeTags } from './validation';
 
 const key = 'truefav-mcp-remote';
@@ -22,9 +25,13 @@ export type RemotePublisher = {
   paged?: true;
   reusableParts?: string[];
   boundaries?: string[];
+  // 変更途中で終了しても、再送時には新しい期間を先に確定させる。
+  settingChange?: true;
   state: Omit<RemoteScope, 'allowed'> & {
     updatedAt: number;
     shareDays?: ShareDays;
+    settingsRevision?: string;
+    artworkGrants?: string[];
     sharedCount?: number;
     sharedBytes?: number;
     indexPages?: number;
@@ -96,6 +103,7 @@ function scope(input: RemoteScope): RemoteScope {
     typeof input.files !== 'boolean' ||
     typeof input.memos !== 'boolean' ||
     (input.phixiv !== undefined && input.phixiv !== true) ||
+    (input.phixivImages !== undefined && (input.phixivImages !== true || !input.phixiv)) ||
     !Array.isArray(input.allowed) ||
     input.allowed.some((op) => !operations.includes(op)) ||
     (!input.memos && input.allowed.includes('replace'))
@@ -107,6 +115,7 @@ function scope(input: RemoteScope): RemoteScope {
     files: input.files,
     memos: input.memos,
     ...(input.phixiv === true && { phixiv: true as const }),
+    ...(input.phixivImages === true && { phixivImages: true as const }),
     allowed: [...new Set(input.allowed)],
   };
 }
@@ -120,20 +129,12 @@ async function send(
   upload?: string,
   reuse = false,
 ) {
-  const response = await fetch(remoteOrigin(origin) + '/publisher/' + action, {
-    method: 'POST',
-    credentials: 'omit',
-    cache: 'no-store',
-    referrerPolicy: 'no-referrer',
-    redirect: 'error',
-    signal: AbortSignal.timeout(40_000),
-    headers: {
-      'Content-Type': 'application/json',
-      ...(token !== undefined && { Authorization: 'Bearer ' + secret(token) }),
-      ...(upload !== undefined && { 'X-TrueFav-Upload': secret(upload) }),
-      ...(reuse && action === 'split-start' && { 'X-TrueFav-Reuse': '1' }),
-    },
+  const response = await publishRequest(remoteOrigin(origin), {
+    action,
     body,
+    token: token === undefined ? undefined : secret(token),
+    upload: upload === undefined ? undefined : secret(upload),
+    reuse: reuse && action === 'split-start',
   });
   // 共有データの保存先が容量不足の場合だけ、接続の失敗と区別する。
   if (response.status === 507 && (action === 'publish' || action.startsWith('split-')))
@@ -181,11 +182,20 @@ function prepare(
   compact = false,
   boundaries?: string[],
   paged = false,
+  grants?: string[],
 ): Promise<Prepared> {
-  if (split && paged) return preparePagedIndex(scope, split, undefined, boundaries);
+  // 許可IDの一覧は端末から出さない。個別許可のない旧設定からの更新では、
+  // 旧サーバーが全作品のリンクを生成しないよう、従来のフラグも送らない。
+  const ids = scope.phixiv && phixivAvailable && Array.isArray(grants) ? grants.filter(validArtworkId) : [];
+  const wire = { ...scope };
+  if (!ids.length) {
+    delete wire.phixiv;
+    delete wire.phixivImages;
+  }
+  if (split && paged) return preparePagedIndex(wire, split, undefined, boundaries, ids);
   return split === undefined
-    ? prepareRemoteIndex(scope)
-    : prepareSplitIndex(scope, split, undefined, compact, boundaries);
+    ? prepareRemoteIndex(wire, ids)
+    : prepareSplitIndex(wire, split, undefined, compact, boundaries, ids);
 }
 
 async function publishParts(entry: RemotePublisher, result: PreparedSplit) {
@@ -241,6 +251,7 @@ async function publish(entry: RemotePublisher, force: boolean, prepared?: Prepar
         entry.compact,
         entry.boundaries,
         entry.paged,
+        state.artworkGrants,
       ));
     const { text: body, count, total } = result;
     const stats = {
@@ -272,17 +283,26 @@ async function publish(entry: RemotePublisher, force: boolean, prepared?: Prepar
       }
       return;
     }
+    if (entry.settingChange) {
+      // 期間の変更で古い索引が復活しないよう、先に旧共有と未使用の招待だけを停止する。
+      // 応答を失った場合も、同じ設定で再実行できる。発行済みのOAuth認可は維持する。
+      const shareDays = state.shareDays ?? 7;
+      const confirmed = await command(entry, 'settings', JSON.stringify({ shareDays }));
+      if (confirmed.shareDays !== shareDays) throw new UnsupportedSettingsChange();
+    }
     if ('parts' in result) {
       await publishParts(entry, result);
       if (entry.compact) entry.boundaries = result.boundaries;
     } else await command(entry, 'publish', body);
+    delete entry.settingChange;
     Object.assign(state, { ...stats, updatedAt: Date.now(), digest, problem: false, unverified: false });
     await setMeta(key, entry);
   } catch (error) {
     state.problem = true;
     // 容量超過などで新しい索引を送れないときも、以前の内容へのアクセスは止める。
     // 通信自体が失敗した場合は、古い共有が残り得ることを設定画面で案内する。
-    if (state.updatedAt || state.split) await command(entry, 'suspend').catch(() => undefined);
+    if (state.updatedAt || state.split || entry.settingChange)
+      await command(entry, 'suspend').catch(() => undefined);
     await setMeta(key, entry);
     throw error;
   }
@@ -292,6 +312,163 @@ export class UnsupportedSharingPeriod extends Error {}
 export class UnsupportedSplit extends Error {}
 export class UnsupportedPhixiv extends Error {}
 export class DropboxStorageFull extends Error {}
+export class UnsupportedPhixivImages extends Error {}
+export class UnsupportedSettingsChange extends Error {}
+export class StaleRemoteSettings extends Error {}
+export class PendingRemoteRequests extends Error {}
+
+// 初回と変更の両方で、新しい形式を送る前に接続先の対応を確認する。
+async function prepareSharing(
+  origin: string,
+  input: RemoteScope,
+  shareDays: ShareDays,
+  split: SplitOptions | undefined,
+  changing = false,
+  artworkGrants?: string[],
+) {
+  if (input.phixiv && !phixivAvailable) throw new UnsupportedPhixiv();
+  if (!shareDaysOptions.includes(shareDays)) throw new UnsupportedSharingPeriod();
+  const selected = scope(input);
+  let compact = false;
+  let paged = false;
+  let reuse = false;
+  if (changing || shareDays !== 7 || split || selected.phixiv) {
+    const supported = await send(origin, 'capabilities', '{}').catch(() => undefined);
+    if (changing && supported?.settings !== true) throw new UnsupportedSettingsChange();
+    if (selected.phixiv && (supported?.phixiv !== true || supported.phixivPerWork !== true))
+      throw new UnsupportedPhixiv();
+    if (selected.phixivImages && supported?.phixivImages !== true) throw new UnsupportedPhixivImages();
+    if (split && supported?.split !== 2) throw new UnsupportedSplit();
+    compact = !!split && supported?.compact === true;
+    paged = compact && supported?.paged === true;
+    reuse = !!split && supported?.reuse === true;
+    if (shareDays !== 7 && (!Array.isArray(supported?.shareDays) || !supported.shareDays.includes(shareDays)))
+      throw new UnsupportedSharingPeriod();
+  }
+  const body = await prepare(selected, split, compact, undefined, paged, artworkGrants);
+  const { allowed, ...options } = selected;
+  return {
+    body,
+    allowed,
+    options,
+    transport: {
+      ...(compact && { compact: true as const }),
+      ...(paged && { paged: true as const }),
+      ...(reuse && { reusableParts: [] as string[] }),
+    },
+  };
+}
+
+type RemoteView = NonNullable<Awaited<ReturnType<typeof remoteState>>>;
+
+// 確認時に見ていた接続・設定・作品に対してだけ許可を追加する。
+// 取り消しは更新エラー中も受け付け、再送時にも端末側の取り消しを優先する。
+export function setRemoteArtworkGrant(current: RemoteView, post: Favorite, permitted: boolean) {
+  return exclusive(async () => {
+    const entry = await requireEntry(current.key, permitted);
+    const { state } = entry;
+    const id = artworkSharingId(post);
+    if (
+      !id ||
+      state.paused ||
+      !state.phixiv ||
+      entry.origin !== current.origin ||
+      state.settingsRevision !== current.settingsRevision
+    )
+      throw new StaleRemoteSettings();
+    if (permitted) {
+      const supported = await send(entry.origin, 'capabilities', '{}');
+      if (!phixivAvailable || supported.phixivPerWork !== true || supported.phixiv !== true)
+        throw new UnsupportedPhixiv();
+      if (state.phixivImages && supported.phixivImages !== true) throw new UnsupportedPhixivImages();
+      const { entries } = await readBackupBatch(IDBKeyRange.only(post.id), {
+        articles: false,
+        project: (saved) => saved,
+      });
+      const saved = entries[0]?.post;
+      if (
+        !saved ||
+        saved.updatedAt !== post.updatedAt ||
+        artworkSharingId(saved) !== id ||
+        !matchesRemoteCard(saved, state)
+      )
+        throw new StaleRemoteSettings();
+    }
+    state.artworkGrants = changeArtworkGrants(state, id, permitted);
+    state.settingsRevision = crypto.randomUUID();
+    state.unverified = true;
+    await setMeta(key, entry);
+    await publish(entry, true);
+  });
+}
+
+// 新しい設定で索引全体を用意できた時だけ、端末に希望した設定を確定して再送する。
+// 旧設定との混在を避けるため分割ファイルの再利用情報や容量統計は持ち越さない。
+export function changeRemoteSettings(
+  current: RemoteView,
+  input: RemoteScope,
+  shareDays: ShareDays,
+  details?: SplitOptions,
+) {
+  const split = details === undefined ? undefined : { ...details };
+  return exclusive(async () => {
+    const old = await requireEntry(current.key, false);
+    if (
+      old.state.paused ||
+      old.origin !== current.origin ||
+      old.state.settingsRevision !== current.settingsRevision
+    )
+      throw new StaleRemoteSettings();
+    const previous = old.state;
+    const artworkGrants =
+      previous.phixiv &&
+      input.phixiv &&
+      previous.phixivImages === input.phixivImages &&
+      previous.all === input.all &&
+      previous.tag === input.tag
+        ? previous.artworkGrants
+        : undefined;
+    const { body, allowed, options, transport } = await prepareSharing(
+      old.origin,
+      input,
+      shareDays,
+      split,
+      true,
+      artworkGrants,
+    );
+    if (
+      old.inbox.allowed.some((op) => !allowed.includes(op)) &&
+      !old.state.problem &&
+      !old.state.unverified &&
+      sharingExpiresAt(old.state) > Date.now()
+    ) {
+      const waiting = await pending(old);
+      if (waiting.some((row) => !allowed.includes(row.op) && !old.inbox.done.includes(row.requestId)))
+        throw new PendingRemoteRequests();
+    }
+    const entry: RemotePublisher = {
+      origin: old.origin,
+      token: old.token,
+      ...transport,
+      settingChange: true,
+      state: {
+        ...options,
+        shareDays,
+        ...(split && { split }),
+        ...(artworkGrants && { artworkGrants }),
+        settingsRevision: crypto.randomUUID(),
+        updatedAt: old.state.updatedAt,
+        digest: '',
+        paused: false,
+        problem: false,
+        unverified: true,
+      },
+      inbox: { ...old.inbox, allowed },
+    };
+    await setMeta(key, entry);
+    await publish(entry, true, body);
+  });
+}
 
 export function pairRemote(
   server: string,
@@ -307,27 +484,8 @@ export function pairRemote(
     const origin = remoteOrigin(server);
     const storage = key + ':' + origin;
     const verifier = secret(sessionStorage.getItem(storage));
-    const { allowed, ...options } = scope(input);
-    let compact = false;
-    let paged = false;
-    let reuse = false;
     const credentials = { code: secret(code.trim()), verifier };
-    if (!shareDaysOptions.includes(shareDays)) throw new UnsupportedSharingPeriod();
-    if (shareDays !== 7 || split || options.phixiv) {
-      // 対応の確認が取れるまで、コードや共有データを送らない。
-      const supported = await send(origin, 'capabilities', '{}').catch(() => undefined);
-      if (options.phixiv && supported?.phixiv !== true) throw new UnsupportedPhixiv();
-      if (split && supported?.split !== 2) throw new UnsupportedSplit();
-      compact = !!split && supported?.compact === true;
-      paged = compact && supported?.paged === true;
-      reuse = !!split && supported?.reuse === true;
-      if (
-        shareDays !== 7 &&
-        (!Array.isArray(supported?.shareDays) || !supported.shareDays.includes(shareDays))
-      )
-        throw new UnsupportedSharingPeriod();
-    }
-    const body = await prepare({ ...options, allowed }, split, compact, undefined, paged);
+    const { allowed, options, body, transport } = await prepareSharing(origin, input, shareDays, split);
     const response =
       shareDays === 7
         ? await send(origin, 'pair', JSON.stringify(credentials))
@@ -336,9 +494,7 @@ export function pairRemote(
     const entry: RemotePublisher = {
       origin,
       token: secret(response.token),
-      ...(compact && { compact: true }),
-      ...(paged && { paged: true }),
-      ...(reuse && { reusableParts: [] }),
+      ...transport,
       state: {
         ...options,
         shareDays,

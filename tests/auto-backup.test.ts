@@ -22,27 +22,45 @@ import { readBackupSnapshot, restoreBackup } from '../src/lib/backup';
 import { decryptBackup, isEncryptedBackup } from '../src/lib/encrypted-backup';
 import { attached } from './image-fixture';
 import { createShortcutStore, libraryShortcutsKey } from '../src/lib/library-shortcuts';
+import { setCardPin } from '../src/lib/pins';
 
 const day = 86_400_000;
 const now = Date.UTC(2026, 11, 15);
 test('検索条件の自動バックアップは初期オフで、ピンだけの変更も新しい世代になる', async () => {
   await clearRecoveryHistory();
-  await saveBookmark({ url: 'https://auto.example/pins', title: 'pins', text: '' });
+  const post = await saveBookmark({
+    url: 'https://auto.example/pins',
+    title: 'pins',
+    text: '',
+  });
   const store = createShortcutStore(false);
   await store.change({ type: 'pin', tag: '読書', pinned: true });
+  await store.change({
+    type: 'save',
+    name: '資料',
+    query: { text: '保存した検索語' },
+  });
   await enableBackups(true);
   const latest = async () => {
     const state = await runAutoBackup(true, now);
     const file = await recoveryFile(state.history[0]);
     return JSON.parse((await file.text()).split('\n')[0]).shortcuts;
   };
-  assert.equal(await latest(), undefined);
+  assert.deepEqual(await latest(), { pinned: ['読書'], searches: [] });
+  const before = (await backupState()).history[0].key;
+  await setCardPin(post.id, true);
+  const pinned = await runAutoBackup(true, now);
+  assert.notEqual(pinned.history[0].key, before);
+  assert.equal((await runAutoBackup(true, now)).history[0].key, pinned.history[0].key);
+  assert.match(await (await recoveryFile(pinned.history[0])).text(), /"pin":1/);
+  await setCardPin(post.id, false);
+  assert.notEqual((await runAutoBackup(true, now)).history[0].key, pinned.history[0].key);
   await setBackupShortcuts(true);
-  assert.deepEqual((await latest()).pinned, ['読書']);
+  assert.equal((await latest()).searches[0].query.text, '保存した検索語');
   await store.change({ type: 'pin', tag: '散歩', pinned: true });
   assert.deepEqual((await latest()).pinned, ['散歩', '読書']);
   await setBackupShortcuts(false);
-  assert.equal(await latest(), undefined);
+  assert.deepEqual(await latest(), { pinned: ['散歩', '読書'], searches: [] });
   await clearRecoveryHistory();
   await setMeta(libraryShortcutsKey, { pinned: [], searches: [] });
 });

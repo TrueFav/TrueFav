@@ -1,12 +1,12 @@
 import { domainTag, isSiteTag } from './domain-tags';
 import { sharingExpiresAt } from './mcp-duration';
-import { mcpState, projectMcpCard, type McpState } from './mcp-export';
-import { remoteState } from './mcp-remote';
+import { mcpState, setLocalArtworkGrant, projectMcpCard, type McpState } from './mcp-export';
+import { remoteState, setRemoteArtworkGrant } from './mcp-remote';
 import { projectRemote, verifyRemoteScope, type RemoteItem } from './mcp-remote-index';
 import { matchesMcpTag, matchesRemoteCard, requiresFilePermission } from './mcp-scope';
 import { projectSplitEntry, savedArticle, verifyOptions } from './mcp-split';
 import { isNoteUrl } from './note-url';
-import { phixivLink } from './phixiv';
+import { artworkGranted, artworkSharingId, phixivAvailable, phixivImagePath, phixivLink } from './phixiv';
 import { postAuthor, postText } from './post-details';
 import { readBackupBatch, supportsArticle } from './repository';
 import type { Favorite } from './types';
@@ -17,6 +17,7 @@ type Fields = Pick<RemoteItem, 'title' | 'author' | 'tags' | 'url' | 'text' | 'm
   article?: string;
   images?: number;
   phixivUrl?: string;
+  phixivImageUrl?: string;
 };
 type Entry = Awaited<ReturnType<typeof readBackupBatch>>['entries'][number];
 
@@ -67,10 +68,17 @@ function summary(post: Favorite, target: Target, now: number, articleDate?: stri
 
 export type CardSharing = ReturnType<typeof summary> & {
   fields?: Fields;
+  artwork?: {
+    permitted: boolean;
+    enabled: boolean;
+    imageEnabled: boolean;
+    change: (permitted: boolean) => Promise<void>;
+  };
   split?: boolean;
   memoExcluded?: boolean;
   articleExcluded?: boolean;
   imagesExcluded?: boolean;
+  phixivImageUnavailable?: true;
   truncated?: boolean;
 };
 
@@ -88,7 +96,8 @@ async function preview(entry: Entry, target: Target): Promise<Fields> {
       author,
       tags,
       url,
-      ...(item.kind === 'bookmark' && phixivLink(url, state.phixiv)),
+      ...(item.kind === 'bookmark' &&
+        phixivLink(url, item.phixivAllowed, state.phixivImages, item.phixivImagePath)),
       fileName,
       text: detail?.text ?? item.text,
       memo: detail?.memo ?? item.memo,
@@ -105,11 +114,21 @@ async function preview(entry: Entry, target: Target): Promise<Fields> {
     author: postAuthor(card),
     tags: card.tags.filter((tag) => !isSiteTag(tag, domainTag(card.url))),
     url: !isNoteUrl(card.url) && !file ? card.url : undefined,
-    ...(card.kind === 'bookmark' && !file && phixivLink(card.url, target.state.phixiv)),
+    ...(card.kind === 'bookmark' &&
+      !file &&
+      phixivLink(
+        card.url,
+        artworkGranted(post, target.state),
+        target.state.phixivImages,
+        target.state.phixivImages && phixivImagePath(post),
+      )),
     fileName: file?.name,
     text: postText(card),
     memo: card.memo,
-    article: target.state.articles ? await savedArticle(entry) : undefined,
+    article:
+      target.state.articles && (!artworkSharingId(post) || artworkGranted(post, target.state))
+        ? await savedArticle(entry)
+        : undefined,
     images: card.attachments?.images.length,
   };
 }
@@ -119,12 +138,13 @@ export async function cardSharing(
   post: Favorite,
   expanded = false,
   now = Date.now(),
+  cloudOnly = false,
 ): Promise<CardSharing[]> {
-  const [cloud, local] = await Promise.all([remoteState(), mcpState()]);
+  const [cloud, local] = await Promise.all([remoteState(), cloudOnly ? undefined : mcpState()]);
   const targets: Target[] = [];
   if (cloud) {
-    const { tag, all, memos, files, phixiv, allowed, split } = cloud;
-    const scope = { tag, all, memos, files, phixiv, allowed };
+    const { tag, all, memos, files, phixiv, phixivImages, allowed, split } = cloud;
+    const scope = { tag, all, memos, files, phixiv, phixivImages, allowed };
     // 壊れた設定や不正な値をメモ・本文の共有許可として扱わない。
     if (split !== undefined) verifyOptions(scope, split);
     else verifyRemoteScope(scope);
@@ -149,13 +169,28 @@ export async function cardSharing(
       return {
         ...result,
         fields,
-        memoExcluded: !!entry.post.memo && !target.state.memos,
+        ...(artworkSharingId(entry.post) &&
+          phixivAvailable && {
+            artwork: {
+              permitted: artworkGranted(entry.post, target.state),
+              enabled: target.state.phixiv === true,
+              imageEnabled: target.state.phixivImages === true,
+              async change(permitted: boolean) {
+                if (target.kind === 'cloud') await setRemoteArtworkGrant(target.state, entry.post, permitted);
+                else await setLocalArtworkGrant(target.state.revision, entry.post, permitted);
+              },
+            },
+          }),
+        memoExcluded: !!entry.post.memo && !fields.memo,
         articleExcluded:
           supportsArticle(entry.post) && !requiresFilePermission(entry.post) && !articles(target),
         imagesExcluded: !!entry.post.attachments?.images.length && !fields.images,
+        ...(target.state.phixivImages &&
+          fields.phixivUrl &&
+          !fields.phixivImageUrl && { phixivImageUnavailable: true as const }),
         split: target.kind === 'cloud' && !!target.state.split,
         truncated:
-          fields.text.length < postText(entry.post).length ||
+          (!!fields.text && fields.text.length < postText(entry.post).length) ||
           (!!fields.memo && fields.memo.length < (entry.post.memo?.length ?? 0)),
       };
     }),

@@ -71,6 +71,7 @@ export function backupControls(panel: HTMLElement, { refresh }: LibraryView, tra
     ],
     uiText('・', ' or '),
   );
+  const run: RunTransfer = (...args) => perform(...args);
   const output = appendExports(panel, transfer, names, run);
   const input = appendImports(panel, transfer, accepted, run, refresh);
   const controls = { ...output.controls, ...input.controls };
@@ -98,6 +99,14 @@ export function backupControls(panel: HTMLElement, { refresh }: LibraryView, tra
     if (!busy && !target.isConnected) toast(message, state === 'error');
   };
 
+  const perform = transferRunner(report, focusTargets, input);
+}
+
+export function transferRunner(
+  report: Report,
+  focusTargets: HTMLElement[],
+  input: { clearFiles(): void; clearUndo(): void },
+): RunTransfer {
   // 画像を含む全件の読み込みが並行して走らないよう、各形式の書き出しにも同じ制御を使う。
   async function run(operation: Operation, initial: string, work: Work) {
     if (isDemo && operation !== 'export') return;
@@ -141,4 +150,5 @@ export function backupControls(panel: HTMLElement, { refresh }: LibraryView, tra
     active.report = report;
     report(active.operation, active.message, 'busy');
   }
+  return run;
 }

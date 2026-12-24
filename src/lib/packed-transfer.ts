@@ -14,6 +14,7 @@ import {
 import { retireCardFile } from './retire-card-file';
 import { CYCLE_TIMEOUT } from './sync-transport';
 import { checkCloudStatus, invalidSyncFile } from './sync-recovery';
+import { pinFolder } from './pin-path';
 
 const folder = '/truefav/posts/';
 export class ListingChanged extends Error {}
@@ -33,6 +34,7 @@ export async function inBatches<T>(items: T[], run: (item: T) => Promise<void>, 
 }
 
 export class PackTransfer {
+  hasPinFolder = false;
   constructor(
     private remote: Remote,
     private drive: boolean,
@@ -44,11 +46,13 @@ export class PackTransfer {
     const result = await deadline(this.remote.get(folder), CYCLE_TIMEOUT, message());
     this.alive();
     const files = new Map<string, FileStamp>();
+    this.hasPinFolder = false;
     if (result.statusCode === 404) return files;
     checkCloudStatus(result.statusCode);
     const items = result.body;
     checkPack(result.statusCode === 200 && items && typeof items === 'object' && !Array.isArray(items));
     const ids = this.drive && drivePostIds(items);
+    this.hasPinFolder = Object.hasOwn(items, pinFolder);
     for (const [name, info] of Object.entries(items)) {
       if (name.endsWith('/')) continue;
       checkPack(packName.test(name) || singleName.test(name));
@@ -113,7 +117,10 @@ export class PackTransfer {
     const cache = (this.remote as { _fileIdCache?: { get(path: string): unknown } })._fileIdCache;
     const file = previous?.file ?? (this.drive ? cache?.get('/remotestorage' + folder + name) : undefined);
     if (this.drive) checkPack(typeof file === 'string' && file);
-    const stamp = { revision: result.revision, file: typeof file === 'string' ? file : undefined };
+    const stamp = {
+      revision: result.revision,
+      file: typeof file === 'string' ? file : undefined,
+    };
     verifying?.();
     const saved = await this.read(name, stamp);
     // 保存成功の応答だけで同期待ちを消さず、保存先から読み直した内容も照合する。

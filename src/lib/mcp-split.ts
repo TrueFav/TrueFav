@@ -69,6 +69,7 @@ export async function splitDigest(text: string) {
 // rows は軽量形式を明示的に選択した場合だけ使う。各欄の名前と、保存日時と同じ更新日時を
 // 繰り返さない。検索語やIDを縮めたり、URLからサイト名を毎回再計算したりしない。
 function compactRow(item: Item) {
+  check(item.phixivAllowed === undefined || item.phixivAllowed === true);
   return [
     item.id,
     item.kind,
@@ -82,17 +83,19 @@ function compactRow(item: Item) {
     item.fileName ?? null,
     item.text,
     item.memo ?? null,
-    (item.textTruncated ? 1 : 0) | (item.memoTruncated ? 2 : 0),
+    (item.textTruncated ? 1 : 0) | (item.memoTruncated ? 2 : 0) | (item.phixivAllowed ? 4 : 0),
     item.part ?? null,
+    ...(item.phixivImagePath !== undefined ? [item.phixivImagePath] : []),
   ];
 }
 
-// 固定の14欄だけを復元し、共有許可、タグ、ID、URL、文字数は通常形式と同じ検査に通す。
+// 既存の14欄はそのまま。許可した作品の画像パスがある場合だけ15欄目を追加する。
+// 共有許可、タグ、ID、URL、文字数は通常形式と同じ検査に通す。
 // 空文字と、共有対象外で値が存在しない欄（null）は区別する。
 function expandRow(row: unknown): Item {
-  check(Array.isArray(row) && row.length === 14);
+  check(Array.isArray(row) && (row.length === 14 || (row.length === 15 && typeof row[14] === 'string')));
   const [id, kind, title, author, tags, savedAt, updated, url, site, fileName, text, memo, flags, part] = row;
-  check(Number.isInteger(flags) && flags >= 0 && flags <= 3);
+  check(Number.isInteger(flags) && flags >= 0 && flags <= 7);
   const item: Item = {
     id,
     kind,
@@ -109,7 +112,9 @@ function expandRow(row: unknown): Item {
   if (memo !== null) item.memo = memo;
   if (flags & 1) item.textTruncated = true;
   if (flags & 2) item.memoTruncated = true;
+  if (flags & 4) item.phixivAllowed = true;
   if (part !== null) item.part = part;
+  if (row.length === 15) item.phixivImagePath = row[14];
   return item;
 }
 
@@ -231,7 +236,11 @@ export async function savedArticle(entry: Entry) {
 }
 
 // プレビューと実際の分割保存で、検索できる範囲と詳細でのみ読める範囲を一致させる。
-export async function projectSplitEntry(entry: Entry, scope: RemoteScope, details: SplitOptions) {
+export async function projectSplitEntry(
+  entry: Entry,
+  scope: RemoteScope & { artworkGrants?: string[] },
+  details: SplitOptions,
+) {
   const item = projectRemote(entry.post, scope);
   check(item);
   const detail: SplitDetail = { id: item.id };
@@ -331,10 +340,12 @@ export async function collectSplitRows(
   details: SplitOptions,
   signal?: AbortSignal,
   compact = false,
+  artworkGrants?: string[],
 ) {
   verifyOptions(scope, details);
   // 読み取り中の設定変更で、最初に選んだ共有範囲が広がらないようにする。
   scope = { ...scope, allowed: [...scope.allowed] };
+  const selection = { ...scope, artworkGrants };
   details = { ...details };
   const rows: Pending[] = [];
   let total = 0;
@@ -354,7 +365,7 @@ export async function collectSplitRows(
     after = batch.after;
     for (const entry of batch.entries) {
       signal?.throwIfAborted();
-      const { item, detail } = await projectSplitEntry(entry, scope, details);
+      const { item, detail } = await projectSplitEntry(entry, selection, details);
       // 全件を読み切る前にも上限を確認。最終的なサイズは分割後の内容で改めて検証する。
       const hasDetail = Object.keys(detail).length > 1;
       let indexSize: number;
@@ -387,8 +398,9 @@ export async function prepareSplitIndex(
   signal?: AbortSignal,
   compact = false,
   previous?: string[],
+  artworkGrants?: string[],
 ) {
-  const input = await collectSplitRows(scope, details, signal, compact);
+  const input = await collectSplitRows(scope, details, signal, compact, artworkGrants);
   return encodeSplitRows(input, compact, signal, previous);
 }
 

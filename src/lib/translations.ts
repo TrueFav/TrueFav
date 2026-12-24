@@ -1,3 +1,5 @@
+import { libraryReviewMessages } from './messages/library-review';
+import { libraryCareMessages } from './messages/library-care';
 import { integrationTranslations } from '../integrations/translations';
 import type { TranslationTable } from './messages/table';
 import { assistanceTranslations } from './assistance-translations';
@@ -7,6 +9,7 @@ import { batchTagTranslations } from './batch-tag-translations';
 import { launcherTranslations } from './launcher-translations';
 import { libraryShortcutTranslations } from './library-shortcut-translations';
 import { aiSetupMessages } from './messages/ai-setup';
+import { localMcpMessages } from './messages/local-mcp';
 import { aiSharingMessages } from './messages/ai-sharing';
 import { backupMessages } from './messages/backup';
 import { cardsMessages } from './messages/cards';
@@ -16,6 +19,7 @@ import { filesMessages } from './messages/files';
 import { libraryMessages } from './messages/library';
 import { settingsMessages } from './messages/settings';
 import { syncMessages } from './messages/sync';
+import { migrationMessages } from './messages/migration-review';
 import { offlineViewerTranslations } from './offline-viewer-translations';
 import { passwordTranslations } from './password-translations';
 import { profileNoticeTranslations } from './profile-notice-translations';
@@ -35,6 +39,8 @@ import { welcomeTranslations } from './welcome-translations';
 
 // 利用者が保存したタイトル・メモ・タグは翻訳しない。辞書間の重複はテストで検出する。
 export const translationTables = {
+  libraryReviewMessages,
+  libraryCareMessages,
   assistanceTranslations,
   autoSecurityTranslations,
   backupTranslations,
@@ -43,6 +49,7 @@ export const translationTables = {
   libraryShortcutTranslations,
   aiSetupMessages,
   aiSharingMessages,
+  localMcpMessages,
   backupMessages,
   cardsMessages,
   commonMessages,
@@ -51,6 +58,7 @@ export const translationTables = {
   libraryMessages,
   settingsMessages,
   syncMessages,
+  migrationMessages,
   offlineViewerTranslations,
   passwordTranslations,
   profileNoticeTranslations,

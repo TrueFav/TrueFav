@@ -1,0 +1,89 @@
+.browse-cards {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  color: inherit;
+  font-size: 0.875rem;
+}
+.browse-count {
+  font-variant-numeric: tabular-nums;
+}
+.dialog .browse-cards button {
+  padding: 6px 12px;
+  min-width: 44px;
+  min-height: 44px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.3;
+  font-size: inherit;
+}
+.browse-cards button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.browse-previous {
+  justify-self: start;
+}
+.browse-previous svg {
+  transform: rotate(180deg);
+}
+.browse-next {
+  justify-self: end;
+  flex-direction: row-reverse;
+}
+.dialog .recent-cards {
+  display: grid;
+  align-content: start;
+  gap: 16px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.recent-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.recent-controls button {
+  min-height: 44px;
+}
+.recent-list {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.recent-list li {
+  border-top: 1px solid var(--line, var(--edge));
+}
+.dialog .recent-card {
+  width: 100%;
+  min-height: 44px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  text-align: start;
+  justify-content: stretch;
+  border: none;
+  border-radius: 6px;
+  padding: 12px 8px;
+  color: inherit;
+  background: transparent;
+  gap: 2px;
+  min-width: 0;
+  white-space: normal;
+}
+.recent-card small {
+  color: var(--muted, var(--dim));
+}
+.dialog .recent-card:is(:hover, :focus-visible) {
+  background: var(--accent-surface, var(--accent-light));
+}
+@media (max-width: 420px) {
+  .dialog .browse-cards button {
+    padding: 6px;
+    font-size: 0.8125rem;
+  }
+  .browse-cards svg {
+    display: none;
+  }
+}

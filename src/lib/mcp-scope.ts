@@ -1,6 +1,7 @@
 import { domainTag, isSiteTag } from './domain-tags';
 import { fileLink, isFileService } from './file-links';
 import type { Bookmark, Favorite } from './types';
+import { artworkGranted, artworkSharingId, type ArtworkScope } from './phixiv';
 import { isNoteUrl } from './note-url';
 
 // 承認前の新規カードも、保存済みカードと同じ項目で共有の可否を判定する。
@@ -53,10 +54,20 @@ export function canAddMcpTag(post: ScopeCard, scope: SharingScope, tag: string) 
 }
 
 // ファイルへの書き出しと MCP の検索で、同じ共有設定を使う。元のカードには変更を加えない。
-export function sharedCard(post: Favorite, scope: { memos: boolean; images: boolean; files?: boolean }) {
+export function sharedCard(
+  post: Favorite,
+  scope: ArtworkScope & { memos: boolean; images: boolean; files?: boolean },
+) {
   if (!canShareCard(post, scope.files, scope.memos)) return;
   const selected = { ...post };
-  if (!scope.memos) delete selected.memo;
+  // 未許可の作品は書誌情報と元のURLだけ。メモや概要内のリンクも外す。
+  const metadataOnly = !!artworkSharingId(post) && !artworkGranted(post, scope);
+  if (!scope.memos || metadataOnly) delete selected.memo;
+  if (metadataOnly) {
+    selected.text = '';
+    delete selected.notePath;
+    delete selected.noteAliases;
+  }
   // メモを共有してもリンク先まで共有したことにはならない。内部IDや参照の一覧は渡さない。
   delete selected.noteLinks;
 
@@ -87,7 +98,7 @@ export function sharedCard(post: Favorite, scope: { memos: boolean; images: bool
   }
 
   delete selected.attachments;
-  if (scope.images && post.attachments) {
+  if (!metadataOnly && scope.images && post.attachments) {
     const { images, cover } = post.attachments;
     const shared = images.filter((image) => image.share === true);
 

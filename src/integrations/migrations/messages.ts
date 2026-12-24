@@ -2,6 +2,11 @@ import type { TranslationTable } from '../../lib/messages/table';
 
 export const importMessages: TranslationTable = {
   'Choose a Markdown folder': ['Markdown 폴더 선택', '选择 Markdown 文件夹', '選擇 Markdown 資料夾'],
+  'Choose UTF-8 .md or .markdown files together with their images. Up to 1,000 files and 50 MB in total.': [
+    'UTF-8 .md 또는 .markdown 파일과 해당 이미지를 함께 선택하세요. 한 번에 최대 1,000개, 총 50MB입니다.',
+    '请选择 UTF-8 编码的 .md 或 .markdown 文件及其图片。每次最多 1,000 个文件，合计 50 MB。',
+    '請選擇 UTF-8 編碼的 .md 或 .markdown 檔案和圖片。每次最多 1,000 個檔案，合計 50 MB。',
+  ],
   'Choose UTF-8 .md or .markdown files and their images, or select an Obsidian folder. Up to 1,000 files and 50 MB in total.':
     [
       'UTF-8 .md 또는 .markdown 파일과 이미지를 선택하거나 Obsidian 폴더를 선택하세요. 한 번에 최대 1,000개, 총 50MB입니다.',

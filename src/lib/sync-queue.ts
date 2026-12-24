@@ -3,7 +3,9 @@ import { commitWrites, request } from './indexed-db';
 import { libraryDatabase as db } from './profile-context';
 import { scanRecords } from './record-scan';
 import { indexSavedLink } from './saved-link-index';
+import { rememberMemo } from './memo-revisions';
 import { memoBase, type MemoBase, type PendingMemoConflict } from './sync-merge';
+import { SYNC_SUMMARY_KEY, type SyncSummary } from './sync-changes';
 import type { Favorite } from './types';
 import { normalizePost } from './validation';
 
@@ -36,10 +38,15 @@ export async function queueEdit(tx: IDBTransaction, edit: PendingChange) {
 export function saveLocalChange(tx: IDBTransaction, item: Favorite, before?: MemoBase) {
   tx.objectStore('posts').put(item);
   const version = { id: item.id, updatedAt: item.updatedAt };
-  if (before) return queueEdit(tx, { ...version, memoBase: before });
+  if (before) return saveEdit(tx, item, before);
   indexSavedLink(tx, item);
   // 新規作成と完全削除には以前のメモを引き継がない。
   tx.objectStore('pending').put(version);
+}
+
+async function saveEdit(tx: IDBTransaction, item: Favorite, before: MemoBase) {
+  if (before.memo !== (item.memo ?? '')) await rememberMemo(tx, item, before);
+  await queueEdit(tx, { id: item.id, updatedAt: item.updatedAt, memoBase: before });
 }
 
 // 設定の同期待ち表示には、本文・画像・IDを開かず削除の送信待ちも含める。
@@ -48,24 +55,28 @@ export async function countPending(): Promise<number> {
   return request(tx.objectStore('pending').count());
 }
 
-export type PendingKind = 'none' | 'recheck' | 'changes' | 'mixed';
-
-// 診断画面を開いたときだけ、送信待ちと起動時の確認待ちを区別する。
-// 変更の比較用メモを含む行があるため小分けに読み、分類以外は画面に渡さない。
-export async function pendingKind(): Promise<PendingKind> {
+// 比較用メモを含む行を小分けに読み、分類と件数のみを渡す。診断では内訳が確定した時点で止める。
+async function classifyPending(stopWhenMixed: boolean) {
+  const counts = { changes: 0, rechecks: 0 };
   const store = (await db()).transaction('pending').objectStore('pending');
   let start: IDBKeyRange | undefined;
-  let kind: PendingKind = 'none';
   for (;;) {
     const rows = await request<PendingChange[]>(store.getAll(start, 128));
-    for (const row of rows) {
-      const next = recheckOnly(row) ? 'recheck' : 'changes';
-      if (kind !== 'none' && next !== kind) return 'mixed';
-      kind = next;
-    }
-    if (rows.length < 128) return kind;
+    for (const row of rows) counts[recheckOnly(row) ? 'rechecks' : 'changes']++;
+    if (stopWhenMixed && counts.changes && counts.rechecks) return counts;
+    if (rows.length < 128) return counts;
     start = IDBKeyRange.lowerBound(rows[rows.length - 1].id, true);
   }
+}
+
+export const pendingCounts = () => classifyPending(false);
+
+export type PendingKind = 'none' | 'recheck' | 'changes' | 'mixed';
+
+export async function pendingKind(): Promise<PendingKind> {
+  const { changes, rechecks } = await classifyPending(true);
+  if (changes) return rechecks ? 'mixed' : 'changes';
+  return rechecks ? 'recheck' : 'none';
 }
 
 // バックアップ状況ではゴミ箱を除き、現在の一覧にあるIDだけを照合する。画像は読み直さない。
@@ -258,6 +269,7 @@ export async function commitSyncResult(
   completedAt: string,
   conflicts: ReadonlyMap<string, PendingMemoConflict>,
   articleStamp: string | undefined,
+  summary?: SyncSummary,
 ): Promise<boolean> {
   const tx = (await db()).transaction(['pending', 'meta'], 'readwrite');
   const pending = tx.objectStore('pending');
@@ -272,6 +284,7 @@ export async function commitSyncResult(
       return;
     }
     tx.objectStore('meta').put(completedAt, LAST_SYNC_KEY);
+    if (summary) tx.objectStore('meta').put(summary, SYNC_SUMMARY_KEY);
     ready = true;
   });
   return ready;

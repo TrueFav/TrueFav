@@ -329,6 +329,67 @@ try {
   await page.locator('#issue-preview button:enabled').waitFor();
   assert.match(await report.inputValue(), /Sync: connected \/ googledrive\nSync queue: no/);
   assert.match(await report.inputValue(), /Sync phase: idle\nQueue contents: none/);
+  await page.locator('.issue-trigger').click();
+  const summary = status.locator('.sync-summary');
+  await summary.locator('summary').click();
+  assert.match(await summary.innerText(), /前回の完了まで [0-9.,]+秒/);
+  assert.match(await summary.innerText(), /送信 1件・受信 0件・変更なしで省略 3件/);
+
+  // 移行後、旧端末から別の内容が届いた場合も、設定で選ぶまでは両方を残す。
+  const find = page.locator('dialog[open] .settings-find input');
+  const conflicts = page
+    .locator('dialog[open] .settings-match')
+    .filter({ hasText: 'クラウドの2つの版を比較' });
+  await find.fill('競合');
+  assert.equal(await conflicts.count(), 0);
+  await find.fill('');
+  const note = after.cards.find((card) => card.memo === '灯台');
+  assert(note);
+  const old = store({ ...note, memo: '古いメモ <img src=x>' });
+  const priorRevision = revision;
+  await page.locator('.storage-actions').getByRole('button', { name: '今すぐ同期' }).click();
+  const comparison = page.locator('dialog[open] .migration-review');
+  await comparison.waitFor();
+  await find.fill('競合');
+  await conflicts.click();
+  assert(await comparison.evaluate((el) => el.open));
+  assert.equal(revision, priorRevision);
+  assert.equal((await snapshot(page)).last, after.last);
+  assert.equal(await comparison.locator('img').count(), 0);
+  assert.doesNotMatch(await status.innerText(), /古いメモ/);
+  const resume = comparison.getByRole('button', { name: '選んだ版で同期を再開' });
+  const confirmation = comparison.getByRole('checkbox');
+  assert(await resume.isDisabled());
+  assert(await confirmation.isDisabled());
+  await comparison.getByRole('radio', { name: '旧形式の個別ファイル' }).check();
+  assert(await resume.isDisabled());
+  await confirmation.check();
+  await comparison.getByRole('radio', { name: '新形式のファイル' }).check();
+  assert(await resume.isDisabled());
+  await confirmation.check();
+  assert.ok(await comparison.evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
+  await resume.click();
+  await comparison.waitFor({ state: 'detached' });
+  await find.fill('競合');
+  assert.equal(await conflicts.count(), 0);
+  await find.fill('');
+  await status.filter({ hasText: '最終同期：' }).waitFor();
+  const resolved = await snapshot(page);
+  assert.ok(resolved.last > after.last);
+  assert.equal(resolved.cards.find((card) => card.id === note.id).memo, '灯台');
+  assert.equal(bodies.has(old.id), false);
+  assert.match(await summary.innerText(), /このタブで最後に失敗した日時と理由/);
+  assert.doesNotMatch(await summary.innerText(), /古いメモ/);
+  await page.keyboard.press('Escape');
+  await page.setViewportSize({ width: 1280, height: 820 });
+  await page.locator('.topbar .profile-menu').click();
+  const main = page.locator('.profile-entry.active');
+  const sync = main.locator('.profile-sync-summary');
+  await sync.filter({ hasText: '最終同期' }).waitFor();
+  assert.match(await sync.innerText(), /クラウド同期.*Google Drive.*接続済み/);
+  assert.ok((await sync.innerText()).includes(resolved.stamp));
+  await main.locator('.profile-backup-warning').filter({ hasText: '同期とは別' }).waitFor();
+  console.log('PASS 集計と失敗理由、旧・新形式の比較、確認前は無変更、選択して同期再開');
   assert.deepEqual(errors, []);
   console.log(
     'PASS モバイルWeb版、Driveの確認待ち0→1→0件、照合・受信・旧ファイルの整理・送信・本文の進捗、遅延案内と復帰、同期の完了時だけ時刻を更新',

@@ -142,6 +142,20 @@ try {
   console.log('PASS: a tag chosen at save controls MCP inclusion, private notes stay out.');
   await open();
   assert.equal(await panel.locator('#mcp-tag').isDisabled(), true);
+  const edit = panel.getByRole('button', { name: 'PCの共有設定を変更', exact: true });
+  const direct = panel.locator('#mcp-phixiv-images');
+  await edit.click();
+  await direct.check();
+  assert.equal(await panel.locator('#mcp-phixiv').isChecked(), true);
+  await panel.getByRole('button', { name: 'キャンセル', exact: true }).click();
+  await panel.locator('#mcp-phixiv-images:disabled').waitFor();
+  assert.equal(await direct.isChecked(), false);
+  await edit.click();
+  await direct.check();
+  await panel.getByRole('button', { name: '同じファイルで共有を更新', exact: true }).click();
+  await panel.locator('#mcp-phixiv-images:checked:disabled').waitFor();
+  assert.equal(await panel.locator('#mcp-tag').inputValue(), 'AI用');
+  await verify(1);
   await panel.getByRole('button', { name: '自動更新を停止', exact: true }).click();
   await panel.getByText('自動更新を停止し、MCP用ファイルを空にしました。').waitFor();
   await verify(0);
@@ -158,7 +172,7 @@ try {
     };
   });
   await panel.getByText('新しいファイルを選んで開始').click();
-  const warning = panel.getByText('「unverified.jsonl」への初回の書き出しを確認できませんでした。', {
+  const warning = panel.getByText('「unverified.jsonl」への書き出しを確認できませんでした。', {
     exact: false,
   });
   await warning.waitFor();

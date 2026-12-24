@@ -1,5 +1,8 @@
 import { webext } from '../lib/extension';
-import { captureKey, captureDefault, listenForCaptures } from '../lib/profile-capture';
+import type { DetailVisit } from '../lib/library-visit';
+import { listCardPins, onPinsChanged, setCardPin } from '../lib/pins';
+import { serveProfileSearch } from '../lib/profile-search';
+import { captureKey, captureDefault, listenForCaptures, profileSaved } from '../lib/profile-capture';
 import { prepareCapture } from '../lib/profile-capture-draft';
 import { tagSuggestions } from '../lib/query';
 import { authorHistory } from '../lib/author-history';
@@ -10,7 +13,7 @@ import { CapturePopover } from '../content/popover';
 import type { Descriptor } from '../lib/profiles';
 import { action, toast } from './dialogs';
 import { button, el } from './elements';
-import { web } from './library-state';
+import { library, web } from './library-state';
 
 export function capturePreference(parent: HTMLElement, profile?: Descriptor) {
   if (web || !webext()?.storage?.local || !navigator.locks) return;
@@ -62,8 +65,34 @@ export function capturePreference(parent: HTMLElement, profile?: Descriptor) {
   }
 }
 
-export function receiveProfileCaptures(profile: Descriptor, available: () => boolean) {
+export function receiveProfileCaptures(
+  profile: Descriptor,
+  available: () => boolean,
+  lookup: (text: string) => void,
+  openNote: (id: string) => boolean,
+  openDetail: (target: DetailVisit) => boolean,
+) {
   if (web || !navigator.locks) return;
+  const owner = { id: profile.id, name: profile.name, session: crypto.randomUUID() };
+  const busy = () => document.querySelector('dialog[open],#truefav-capture-panel');
+  async function focus(text?: string, note?: string, detail?: DetailVisit) {
+    if (!available() || busy()) return false;
+    const tab = await webext().tabs.getCurrent();
+    if (!tab?.id || !available()) return false;
+    await webext().tabs.update(tab.id, { active: true });
+    await webext().windows.update(tab.windowId, { focused: true });
+    if (!available() || busy()) return false;
+    if (detail) return openDetail(detail);
+    if (note) return openNote(note);
+    if (text) lookup(text);
+    return true;
+  }
+  // 解除済みの一覧と同じ配列を使う。サイドバー用の二重読み込みや復号済みカードの複製を避ける。
+  const search = serveProfileSearch(owner, available, async () => library.posts, focus, {
+    list: listCardPins,
+    set: setCardPin,
+  });
+  const stopPins = onPinsChanged(search.changed);
   const editor = new CapturePopover({
     profileName: profile.name,
     tags: async () => tagSuggestions(await listLibraryPosts()).slice(0, 100),
@@ -71,29 +100,35 @@ export function receiveProfileCaptures(profile: Descriptor, available: () => boo
     confirm: async (draft, changes) => {
       if (!available()) throw new Error('Profile closed');
       await commitReview(draft, changes, draft.review?.article);
-      toast(uiText('保存しました', 'Saved'));
+      if (available()) toast(profileSaved(profile.name));
     },
     save: async () => {
       throw new Error('Review required');
     },
   });
-  const stop = listenForCaptures(profile.id, available, async (input, preview) => {
-    if (preview && document.querySelector('dialog[open],#truefav-capture-panel')) return 'unavailable';
-    try {
-      const card = await prepareCapture(input, preview);
-      if (!preview) return 'saved';
-      if (!card.review || !available()) return 'unavailable';
-      const tab = await webext().tabs.getCurrent();
-      if (!tab?.id) return 'unavailable';
-      await webext().tabs.update(tab.id, { active: true });
-      await webext().windows.update(tab.windowId, { focused: true });
-      if (!available() || document.querySelector('dialog[open],#truefav-capture-panel')) return 'unavailable';
-      editor.showCapture(card, undefined, true);
-      return 'review';
-    } catch (error) {
-      if (error instanceof SavedLinkError) return error.trashed ? 'trash' : 'duplicate';
-      return 'failed';
-    }
-  });
-  window.addEventListener('pagehide', stop, { once: true });
+  const stop = listenForCaptures(
+    profile.id,
+    available,
+    async (input, preview) => {
+      if (preview && busy()) return 'unavailable';
+      try {
+        const card = await prepareCapture(input, preview);
+        if (!preview) return 'saved';
+        if (!card.review || !(await focus()) || !available()) return 'unavailable';
+        editor.showCapture(card, undefined, true);
+        return 'review';
+      } catch (error) {
+        if (error instanceof SavedLinkError) return error.trashed ? 'trash' : 'duplicate';
+        return 'failed';
+      }
+    },
+    owner,
+  );
+  const release = () => {
+    stopPins();
+    search.stop();
+    stop();
+  };
+  window.addEventListener('pagehide', release, { once: true });
+  return { release, changed: search.changed };
 }

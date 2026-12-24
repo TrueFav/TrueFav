@@ -14,7 +14,7 @@ import { panelUpdates, toast } from '../../ui/dialogs';
 import { button, el } from '../../ui/elements';
 import { isDemo, library } from '../../ui/library-state';
 import type { BackupJob } from './contract';
-import { shortcutChoice } from '../../ui/backup-flow';
+import { pinBackupNotice, shortcutChoice } from '../../ui/backup-flow';
 
 let backupBusy = false;
 let backupTimer: ReturnType<typeof setTimeout> | undefined;
@@ -92,6 +92,7 @@ export const automaticBackups: BackupJob = {
             ),
       ),
     );
+    desc.append(el('small', '', pinBackupNotice()));
     row.append(desc, toggle);
     box.append(row);
 
@@ -150,7 +151,9 @@ export const automaticBackups: BackupJob = {
 
       // ブラウザ内への保存に加え、対応している環境だけフォルダーへの保存も選べる。
       const picker = (
-        window as Window & { showDirectoryPicker?: (options: { mode: string }) => Promise<BackupFolder> }
+        window as Window & {
+          showDirectoryPicker?: (options: { mode: string }) => Promise<BackupFolder>;
+        }
       ).showDirectoryPicker;
       if (picker) {
         const folder = button(

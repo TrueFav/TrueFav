@@ -201,7 +201,7 @@ function editBatchTags({ render, refresh }: LibraryView, ids: Set<string>) {
 }
 
 // 新規カードでは保存までフォーム内だけで保持する。保存元サイトの付与はURL確定後に行う。
-export function tagField(edit?: { site: string; tags: string[]; onChange?: () => void }) {
+export function tagField(edit?: { site: string; tags: string[]; onChange?: () => void; idPrefix?: string }) {
   const element = el('div', edit ? 'tag-fields' : 'bookmark-field draft-tags');
   const site = edit?.site ?? '';
   const isSite = (tag: string) => isSiteTag(tag, site);
@@ -234,7 +234,7 @@ export function tagField(edit?: { site: string; tags: string[]; onChange?: () =>
   chips.setAttribute('aria-live', 'polite');
   const input = el('input', 'text-input');
   input.name = 'tags';
-  input.id = 'my-tags-input';
+  input.id = (edit?.idPrefix ?? '') + 'my-tags-input';
   const label = el(
     'label',
     edit ? 'field-label' : '',
@@ -330,7 +330,7 @@ export function tagField(edit?: { site: string; tags: string[]; onChange?: () =>
     'field-hint',
     uiText('複数のタグはカンマで区切れます。', 'Separate tags with commas.'),
   );
-  hint.id = 'my-tags-hint';
+  hint.id = (edit?.idPrefix ?? '') + 'my-tags-hint';
   input.setAttribute('aria-describedby', hint.id);
   element.append(label, chips, inputRow, hint);
   if (edit) element.append(frequent);

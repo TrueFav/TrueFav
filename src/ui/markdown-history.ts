@@ -1,11 +1,12 @@
 import { uiText } from '../lib/i18n';
+import type { MemoRevision } from '../lib/memo-revisions';
 import { button, el } from './elements';
 
 function caret(input: HTMLTextAreaElement) {
   const { selectionStart, selectionEnd, selectionDirection, scrollTop } = input;
   return { selectionStart, selectionEnd, selectionDirection, scrollTop };
 }
-type Snapshot = ReturnType<typeof caret> & { text: string };
+type Snapshot = ReturnType<typeof caret> & { text: string; revision?: MemoRevision };
 
 // 本文・プレビューで共通の履歴を使う。表や表示用のDOMは保存せず、本文は最大20段階。
 export function markdownHistory(
@@ -16,11 +17,13 @@ export function markdownHistory(
 ) {
   const past: Snapshot[] = [];
   const future: Snapshot[] = [];
+  // 履歴から本文を戻した操作を取り消すときは、参照先のIDも編集前に戻す。
+  const actions = el('div', 'markdown-history');
+  const history = { actions, capture, record, revision: undefined as MemoRevision | undefined };
   const undo = button(uiText('元に戻す', 'Undo edit'), 'markdown-action markdown-undo', () => move(false));
   const redo = button(uiText('やり直す', 'Redo edit'), 'markdown-action markdown-redo', () => move(true));
   undo.setAttribute('aria-keyshortcuts', 'Control+z Meta+z');
   redo.setAttribute('aria-keyshortcuts', 'Control+y Control+Shift+z Meta+Shift+z');
-  const actions = el('div', 'markdown-history');
   actions.append(undo, redo);
   toolbar.append(actions);
   function update() {
@@ -54,7 +57,7 @@ export function markdownHistory(
           start.selectionStart === previous.selectionEnd &&
           start.selectionStart === start.selectionEnd));
     if (!continuous) {
-      past.push({ text, ...start });
+      past.push({ text, revision: history.revision, ...start });
       if (past.length > 20) past.shift();
     }
     group = key;
@@ -73,12 +76,13 @@ export function markdownHistory(
     if (composing || input.readOnly || input.disabled) return;
     const state = (forward ? future : past).pop();
     if (!state) return;
-    (forward ? past : future).push({ text: input.value, ...caret(input) });
+    (forward ? past : future).push({ text: input.value, revision: history.revision, ...caret(input) });
     before = group = undefined;
     const active = document.activeElement;
     const target = active?.matches('.markdown-cell') ? '.markdown-cell' : '.markdown-task input';
     const position =
       active && preview.contains(active) ? Array.from(preview.querySelectorAll(target)).indexOf(active) : -1;
+    history.revision = state.revision;
     restore(state.text);
     input.setSelectionRange(state.selectionStart, state.selectionEnd, state.selectionDirection);
     input.scrollTop = state.scrollTop;
@@ -127,5 +131,5 @@ export function markdownHistory(
       group = undefined;
     });
   }
-  return { capture, record };
+  return history;
 }

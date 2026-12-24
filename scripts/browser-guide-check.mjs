@@ -210,6 +210,51 @@ async function checkImportGuides(browser) {
     await page.locator('#capture-warning + p + details summary').click();
     const details = (await page.locator('#capture-warning + p + details').innerText()).replace(/\s+/g, ' ');
     assert.ok(details.includes(check) && details.includes('10'), lang);
+    const [history, links, recover, sync, backup] = {
+      ja: ['変更履歴', 'メモのリンク', '選んだ版で同期を再開', '前回の同期の詳細', '何日たったか'],
+      en: [
+        'Note history',
+        'Note links',
+        'Resume sync with selected copies',
+        'Last sync details',
+        'days since',
+      ],
+      ko: [
+        '메모 변경 기록',
+        '메모 링크 관리',
+        '선택한 버전으로 동기화 재개',
+        '지난 동기화 세부 정보',
+        '며칠이 지났는지',
+      ],
+      'zh-CN': ['笔记历史', '笔记链接', '使用所选版本继续同步', '上次同步详情', '距上次备份的天数'],
+      'zh-TW': ['筆記歷程', '筆記連結', '使用所選版本繼續同步', '上次同步詳細資訊', '距上次備份的天數'],
+    }[lang];
+    for (const [id, label] of [
+      ['note-history', history],
+      ['note-links', links],
+      ['sync-recovery', recover],
+    ]) {
+      const entry = page.locator('#' + id);
+      await entry.locator('summary').click();
+      assert.ok((await entry.innerText()).replace(/\s+/g, ' ').includes(label), lang + ' ' + id);
+    }
+    assert.ok((await page.locator('#sync').innerText()).includes(sync), lang);
+    assert.ok((await page.locator('#backup').innerText()).replace(/\s+/g, ' ').includes(backup), lang);
+    assert.match(await page.locator('#profiles').innerText(), /0\.21\.4/);
+    assert.match(await page.locator('#note-history').innerText(), /20/);
+    const cardLinks = page.locator('a[href="#card-detail-open"]');
+    assert.equal(await cardLinks.count(), 2, lang);
+    assert.match(await cardLinks.last().locator('..').innerText(), /Alt\+Enter/);
+    await cardLinks.last().click();
+    await page.locator('#card-detail[open]').waitFor();
+    const copyLink = {
+      ja: '内部リンクをコピー',
+      en: 'Copy internal link',
+      ko: '내부 링크 복사',
+      'zh-CN': '复制内部链接',
+      'zh-TW': '複製內部連結',
+    }[lang];
+    assert.ok((await page.locator('#card-detail').innerText()).replace(/\s+/g, ' ').includes(copyLink), lang);
     for (const width of [320, 1280]) {
       await page.setViewportSize(viewport(width));
       await checkWidth(page, width);
@@ -514,6 +559,7 @@ const browser = await chromium.launch({
 });
 try {
   await checkImportGuides(browser);
+  console.log('PASS: sync recovery, profile search, backup age, note history and links in five languages.');
   console.log('PASS: import guidance and auto-save warnings in five languages at 320/1280px.');
   for (const width of [320, 390, 768]) await checkPhoneSetup(browser, width);
   console.log('PASS: phone shortcut setup, manual copy, share cancellation and fallback at 320/390/768px.');

@@ -6,7 +6,7 @@ import { isPixivWorkBookmark } from '../lib/pixiv';
 import { isSocialBookmark } from '../lib/post-details';
 import { clipPost } from '../lib/social';
 import type { Favorite } from '../lib/types';
-import { isVideoPage } from '../lib/video-thumbnail';
+import { canEditPageThumbnail } from '../lib/page-thumbnail';
 
 export type BookmarkOptions = ReturnType<typeof bookmarkOptions>;
 
@@ -23,14 +23,7 @@ export function bookmarkOptions(
   const media = current && clipPost(current.url);
   const socialPost = current && !pixivWork && !media && isSocialBookmark(current);
 
-  const savedVideoImage = current?.pageImage && isVideoPage(current.url);
-  const allowPageImage = !!(
-    !demo &&
-    !tweet &&
-    !file &&
-    !pixivWork &&
-    (savedVideoImage || (!socialPost && !media && (web || current?.pageImage)))
-  );
+  const allowPageImage = !demo && canEditPageThumbnail(item, web);
 
   function heading() {
     if (tweet) return uiText('投稿を編集', 'Edit post');

@@ -1,6 +1,7 @@
 import { UserError } from './user-error';
 import { checkCloudStatus } from './sync-recovery';
 import { uiText } from './i18n';
+import { pinDirectory, pinFile, pinFolder } from './pin-path';
 
 /**
  * remotestoragejs 2.0.0-beta.10 の Google Drive 連携は、最初の1ページ（最大1,000件）しか読まない。
@@ -91,6 +92,8 @@ export function cleanTitle(title: string): string {
 
 // 同期先の直下にはカードと記事のフォルダーがあり、その中にIDごとのJSONが入る。
 function isSyncEntry(path: string, name: string): boolean {
+  if (path === '/remotestorage/truefav/posts/' && name === pinFolder) return true;
+  if (path === '/remotestorage' + pinDirectory && name === pinFile) return true;
   if (/^\/remotestorage\/[^/]+\/$/.test(path)) return name === 'posts/' || name === 'articles/';
   return (
     /^\/(?:remotestorage\/[^/]+\/)?(?:posts|articles)\/$/.test(path) &&
@@ -98,7 +101,10 @@ function isSyncEntry(path: string, name: string): boolean {
   );
 }
 
-function parsePage(response: DriveResponse): { items: DriveItem[]; nextPageToken?: string } {
+function parsePage(response: DriveResponse): {
+  items: DriveItem[];
+  nextPageToken?: string;
+} {
   if (!response || response.status !== 200) {
     if (response) checkCloudStatus(response.status, response.responseText);
     throw new Error(
@@ -157,7 +163,10 @@ function parsePage(response: DriveResponse): { items: DriveItem[]; nextPageToken
     );
   }
 
-  return { items, ...(data.nextPageToken ? { nextPageToken: data.nextPageToken as string } : {}) };
+  return {
+    items,
+    ...(data.nextPageToken ? { nextPageToken: data.nextPageToken as string } : {}),
+  };
 }
 
 export function installDrivePagination(value: unknown): void {
@@ -223,7 +232,12 @@ export function installDrivePagination(value: unknown): void {
         cacheEntries.set(cachePath, item.id);
         listing[name] = {
           ETag: this.stripQuotes(item.etag),
-          ...(isFolder ? {} : { 'Content-Type': item.mimeType, 'Content-Length': item.fileSize }),
+          ...(isFolder
+            ? {}
+            : {
+                'Content-Type': item.mimeType,
+                'Content-Length': item.fileSize,
+              }),
         };
       }
 
@@ -244,7 +258,12 @@ export function installDrivePagination(value: unknown): void {
     // 取得途中で失敗した一覧が次回の同期に混ざらないよう、最後にまとめて記録する。
     for (const [cachePath, fileId] of cacheEntries) this._fileIdCache.set(cachePath, fileId);
     if (path === '/remotestorage/truefav/posts/') postIds.set(listing, cacheEntries);
-    return { statusCode: 200, body: listing, contentType: LISTING_MIME, revision: undefined };
+    return {
+      statusCode: 200,
+      body: listing,
+      contentType: LISTING_MIME,
+      revision: undefined,
+    };
   };
 
   installed.add(value);

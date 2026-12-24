@@ -8,6 +8,7 @@ import { uiText } from './i18n';
 import { commitWrites } from './indexed-db';
 import { CARD_VERSIONS_KEY, LAST_SYNC_KEY, getMeta, metaTransaction, setMeta } from './repository';
 import type { SyncState } from './sync-progress';
+import { SYNC_SUMMARY_KEY } from './sync-changes';
 import { UserError } from './user-error';
 import type { Credentials, WebLogin } from './web-auth';
 
@@ -71,18 +72,30 @@ export function expiredSession() {
   );
 }
 
-// 認証と保存先の照合。ブラウザのアクセス許可や同期の開始は担当タブが制御する。
+// ネイティブアプリが担当する認証処理。ブラウザの認証情報とは保存先を分ける。
+export interface DeviceSession {
+  restore(): Promise<Credentials | undefined>;
+  authorize(provider: Credentials['provider']): Promise<Credentials>;
+  save(credentials: Credentials): Promise<void>;
+  refresh(credentials: Credentials, invalid: boolean): Promise<Credentials>;
+  clear(): Promise<void>;
+  readonly needsLogin: boolean;
+}
+
 export class SyncAccount {
+  // OS版では認証と保管だけを差し替える。転送とアカウント照合は全端末で共通。
+  constructor(readonly device?: DeviceSession) {}
+
   credentials?: Credentials;
   invalid = false;
   private reconnect?: 'resume' | 'choose';
 
   get webSession() {
-    return webSession(this.credentials, this.invalid);
+    return this.device ? undefined : webSession(this.credentials, this.invalid);
   }
 
   get waitingForLogin() {
-    return !!this.reconnect;
+    return !!this.reconnect || !!this.device?.needsLogin;
   }
 
   get loginMode() {
@@ -106,7 +119,9 @@ export class SyncAccount {
   }
 
   async restore() {
-    this.credentials = await getMeta<Credentials>(CREDENTIALS_KEY);
+    this.credentials = this.device
+      ? await this.device.restore()
+      : await getMeta<Credentials>(CREDENTIALS_KEY);
     return this.credentials ? getMeta<string>(LAST_SYNC_KEY) : undefined;
   }
 
@@ -120,7 +135,9 @@ export class SyncAccount {
   }
 
   async authorize(provider: Credentials['provider'], address: string) {
-    const credentials = await cloudAdapter(provider).authorize(address);
+    const credentials = this.device
+      ? await this.device.authorize(provider)
+      : await cloudAdapter(provider).authorize(address);
     requireAccount(credentials, provider);
     requireSameStorage(this.credentials, credentials);
     return credentials;
@@ -129,7 +146,8 @@ export class SyncAccount {
   // 端末への保存が確定してから、同期中の画面でも新しい認証情報に切り替える。
   // 容量不足で失敗したら、次の同期では以前の期限を基に再度更新する。
   async saveCredentials(next: Credentials) {
-    await setMeta(CREDENTIALS_KEY, next);
+    if (this.device) await this.device.save(next);
+    else await setMeta(CREDENTIALS_KEY, next);
     this.credentials = next;
     this.invalid = false;
     this.reconnect = undefined;
@@ -140,12 +158,11 @@ export class SyncAccount {
     if (!credentials) return;
 
     const adapter = cloudAdapter(credentials.provider);
-    assertCloudConfigured(credentials.provider);
+    if (!this.device) assertCloudConfigured(credentials.provider);
     const invalid = this.invalid;
-    const next = await adapter.refresh(credentials, {
-      inExtension: extensionAvailable(),
-      invalid,
-    });
+    const next = this.device
+      ? await this.device.refresh(credentials, invalid)
+      : await adapter.refresh(credentials, { inExtension: extensionAvailable(), invalid });
     alive();
     requireAccount(next, credentials.provider);
     requireSameStorage(credentials, next);
@@ -172,10 +189,16 @@ export class SyncAccount {
 
   async disconnect() {
     // キャッシュの消去に失敗しても次回起動時に再接続しないよう、先に認証情報を消す。
+    if (this.device) {
+      await this.device.clear();
+      this.credentials = undefined;
+      this.invalid = false;
+    }
     const tx = await metaTransaction();
     await commitWrites(tx, () => {
       tx.objectStore('meta').put(null, CREDENTIALS_KEY);
       tx.objectStore('meta').delete(LAST_SYNC_KEY);
+      tx.objectStore('meta').delete(SYNC_SUMMARY_KEY);
       tx.objectStore('meta').delete(CARD_VERSIONS_KEY);
     });
     this.credentials = undefined;

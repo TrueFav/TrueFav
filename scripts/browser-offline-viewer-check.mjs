@@ -37,6 +37,7 @@ const rows = [
       attachments: attached(),
       pageImage: 'https://images.example.org/remote.jpg',
     },
+    pin: 2,
     article,
   },
   {
@@ -47,6 +48,7 @@ const rows = [
       tags: ['写真'],
       media: [{ type: 'image', url: 'https://images.example.org/post.jpg' }],
     },
+    pin: 1,
   },
   {
     post: {
@@ -194,6 +196,9 @@ async function checkViewer(path, name) {
     assert.equal(await results.count(), n);
   }
   await matches(3);
+  assert.match(await results.nth(0).textContent(), /📌.*木漏れ日/s);
+  assert.match(await results.nth(1).textContent(), /📌.*水辺の地図/s);
+  assert.equal(await tag.locator('option').nth(1).textContent(), '散歩');
   assert.equal(await page.locator('[data-not-markup],a[href*="notes.truefav.invalid"]').count(), 0);
   assert.deepEqual(
     (await results.locator('.note .markdown-body strong').allTextContents()).sort(),
@@ -266,6 +271,7 @@ async function checkViewer(path, name) {
     .map((line) => JSON.parse(line));
   assert.deepEqual(decoded.find((row) => row.article)?.article, article);
   assert.deepEqual(decoded[0].shortcuts.pinned, ['散歩']);
+  assert.equal(decoded.find((row) => row.article).pin, 2);
   assert.deepEqual(decoded.find((row) => row.article)?.post.attachments, attached());
   const restored = decoded.find((row) => row.post?.url === noteUrl)?.post;
   assert.equal(restored.memo, noteText);
@@ -279,7 +285,7 @@ async function checkViewer(path, name) {
   assert.equal((await shortcutFixture(destination)).searches[0].query.text, '小径');
   assert.match(
     await destination.locator('#transfer-import-status').textContent(),
-    /検索条件1件とピン留め1件/,
+    /検索条件1件、カードのピン留め2件、タグのピン留め1件/,
   );
   await destination.close();
 }
@@ -305,7 +311,10 @@ async function check(page, url, name) {
   assert.equal(await direct.evaluate(() => globalThis.ranViewer), undefined);
   assert.deepEqual(external, []);
   assert.equal((await shortcutFixture(direct)).searches[0].query.text, '小径');
-  assert.match(await direct.locator('#transfer-import-status').textContent(), /検索条件1件とピン留め1件/);
+  assert.match(
+    await direct.locator('#transfer-import-status').textContent(),
+    /検索条件1件、カードのピン留め2件、タグのピン留め1件/,
+  );
   await direct.close();
   const dir = await mkdtemp(join(tmpdir(), 'truefav-viewer-'));
   const path = join(dir, html.name);

@@ -13,6 +13,7 @@ import { artworkCovers } from '../integrations/artwork';
 import { articles } from '../integrations/articles';
 import { automations } from '../integrations/automation';
 import { createJobs } from '../integrations/automation/jobs';
+import { browserPlatform } from './app-platform';
 import { libraryFeatures } from '../integrations/features';
 import { createLibraryFeatures } from '../integrations/features/library';
 import { cardLayouts } from '../integrations/layouts';
@@ -31,7 +32,9 @@ import { sharedDraft } from '../lib/web-share';
 import { editBookmark } from './bookmark-editor';
 import { mobileActions } from './mobile-actions';
 import { editNote } from './note-editor';
+import { isNoteUrl } from '../lib/note-url';
 import { createCards } from './cards';
+import { selectionPinButton } from './selection-pins';
 import { createCardPins } from './card-pins';
 import { demoArticles, demoPosts } from './demo';
 import { createDemoTour } from './demo-tour';
@@ -39,10 +42,13 @@ import { action, currentDialog, dialog, toast, toastNode } from './dialogs';
 import { button, el, icon, iconButton } from './elements';
 import { emptyLibrary } from './empty-library';
 import { chooseStartupLibrary, showLauncherFallback } from './library-launcher';
-import { listenForVisits } from '../lib/library-visit';
+import { detailTarget } from '../lib/card-detail-target';
+import { isDetailVisit, listenForVisits, type DetailVisit } from '../lib/library-visit';
+import { openCardDetail, setupCardDetails } from './card-detail';
 import { createShortcutStore } from '../lib/library-shortcuts';
 import { findSavedLink } from '../lib/saved-link';
 import { createLibraryFilters, pageHeading } from './library-filters';
+import { librarySorts } from './library-options';
 import { createLibraryGrid } from './library-grid';
 import { createLibraryRefresh } from './library-refresh';
 import { createLibrarySearch } from './library-search';
@@ -63,13 +69,14 @@ import {
 } from './library-state';
 import { pauseSharingIfNeeded } from './mcp-panel';
 import { discardMissingEdits } from './memo-editor';
-import { showSettings, type SettingsTab } from './settings';
+import { showLibraryGuide, showSettings, type SettingsTab } from './settings';
 import { createLibrarySync, offlineLabel } from './library-sync';
 import { editTags } from './tag-editor';
 import { addFileDialog } from './file-dialog';
 import { createTrashView } from './trash';
 import { watchWebUpdates } from './web-update';
 import './style.css';
+import './styles/library-care.css';
 import './styles/settings.css';
 import './styles/migration.css';
 import { openMigrationLink } from './migration-picker';
@@ -100,13 +107,17 @@ const batchBar = el('div', 'batch-bar');
 batchBar.hidden = true;
 
 // デモでは端末のデータに触れる追加機能を一つも起動しない。
-const features = createLibraryFeatures(isDemo || inProfile() ? {} : libraryFeatures, {
-  items: () => library.posts,
-  selection: selected,
-  dialog,
-  refresh: render,
-  error: (text) => toast(text, true),
-});
+const features = createLibraryFeatures(
+  libraryFeatures,
+  {
+    items: () => library.posts,
+    selection: selected,
+    dialog,
+    refresh: render,
+    error: (text) => toast(text, true),
+  },
+  browserPlatform(),
+);
 
 // 追加プロファイルでは個別に設定したバックアップだけを実行する。メインのAI共有は起動しない。
 const profileJobs = automations.backups ? [automations.backups] : [];
@@ -115,15 +126,20 @@ const jobs = createJobs(isDemo ? [] : inProfile() ? profileJobs : Object.values(
 );
 
 const cardPins = createCardPins(renderGrid);
+let refreshProfileSearch: (() => void) | undefined;
 const { refresh, queueRefresh } = createLibraryRefresh({
   readPins: cardPins.read,
   track: features.track,
   render,
-  afterRefresh: jobs.afterRefresh,
+  afterRefresh() {
+    refreshProfileSearch?.();
+    jobs.afterRefresh();
+  },
 });
 
 // カードの編集画面には、保存後に一覧を更新するための関数を渡す。
 const view: LibraryView = { refresh, render, renderGrid };
+const refreshDetail = setupCardDetails(view, cardPins.button);
 const openBookmark = editBookmark.bind(null, view);
 const openTags = editTags.bind(null, view);
 const { openTrash, deleteSelected, refreshTrash } = createTrashView(view, sidebar);
@@ -131,7 +147,7 @@ const { openTrash, deleteSelected, refreshTrash } = createTrashView(view, sideba
 const sync = createLibrarySync(() => openSettings('storage'));
 const filters = createLibraryFilters(sidebar, render, renderGrid);
 const { searchInput, sort, setView, openQuery } = filters;
-const navigation = createLibrarySidebar(sidebar, filters, openTrash, features.addSidebarButtons);
+const navigation = createLibrarySidebar(sidebar, filters, openTrash, features.addSidebarButtons, view);
 const search = createLibrarySearch(renderGrid);
 
 const postCard = createCards({
@@ -318,12 +334,7 @@ function buildToolbar() {
     'Items without a publication date appear last.',
   );
 
-  for (const [value, label] of [
-    ['saved-desc', uiText('保存が新しい順', 'Recently saved')],
-    ['saved-asc', uiText('保存が古い順', 'Oldest saved')],
-    ['posted-desc', uiText('投稿・公開が新しい順', 'Newest published')],
-    ['posted-asc', uiText('投稿・公開が古い順', 'Oldest published')],
-  ]) {
+  for (const [value, label] of librarySorts()) {
     const option = el('option', '', label);
     option.value = value;
     sort.append(option);
@@ -445,6 +456,7 @@ function render() {
 
 // 検索の途中では「見つかりませんでした」と表示しない。結果が確定してからカードと選択欄を更新する。
 function renderGrid() {
+  refreshDetail();
   navigation.shortcuts.update();
   const result = search.run();
   selectAll.disabled = result.waiting;
@@ -454,6 +466,10 @@ function renderGrid() {
     for (const btn of subTitle.querySelectorAll('button')) {
       btn.setAttribute('aria-pressed', String(query.text === btn.textContent && unfiltered()));
     }
+  if (selected.size) {
+    const visible = new Set(result.matches.map((item) => item.id));
+    for (const id of selected) if (!visible.has(id)) selected.delete(id);
+  }
   cards.showMatches(result.matches, result.queryKey);
   if (!result.matches.length) renderEmptyState(cards.emptyArea);
   renderSelection();
@@ -488,6 +504,8 @@ function renderEmptyState(emptyArea: HTMLElement) {
         loadFailed: library.loadFailed,
         trashCount: library.trash.length,
         addBookmark: () => openBookmark(),
+        addNote: () => editNote(view),
+        transfer: () => showLibraryGuide(view, 'transfer'),
         openTrash,
         openSettings,
         handoff: inProfile()
@@ -555,7 +573,9 @@ function renderSelection() {
         'tag',
       ),
     );
-    if (!isDemo) batchBar.append(profileTransferButton(view, showProfiles));
+    if (!isDemo) batchBar.append(selectionPinButton(selected, cardPins.pinned, refresh));
+    if (!isDemo)
+      batchBar.append(profileTransferButton(view, showProfiles, { current: () => currentProfile }));
     batchBar.append(
       button(
         uiText('削除', 'Move to trash'),
@@ -649,12 +669,23 @@ function watchLibrary() {
   document.addEventListener('visibilitychange', checkExpiry);
 }
 
+// 呼び出した一覧のデータだけで再照合する。表示中の詳細や入力中のダイアログは置き換えない。
+function visitDetail(target: DetailVisit) {
+  if (!isDetailVisit(target)) return false;
+  const item = detailTarget(library.posts, target);
+  if (!item) return false;
+  openCardDetail(item, view);
+  return true;
+}
+
 // 拡張のサイドバーや新しいタブから一覧を開く。非同期の読み込み後には編集状態を再確認する。
 function watchExtensionVisits() {
   void listenForVisits(async (target) => {
     // 別タブの操作で入力中のフォームを閉じない。
     const busy = () =>
-      currentDialog?.open || isReleasePageOpen() || document.querySelector('.markdown-workspace[open]');
+      currentDialog?.open ||
+      isReleasePageOpen() ||
+      document.querySelector('dialog[open],#truefav-capture-panel');
     if (busy()) return 'busy';
     if (target.kind === 'lookup') {
       openQuery({ text: target.text, sort: 'saved-desc' });
@@ -667,6 +698,7 @@ function watchExtensionVisits() {
       await refresh();
       if (busy()) return 'busy';
       if (library.loadFailed) return 'failed';
+      if (target.kind === 'detail') return visitDetail(target) ? 'opened' : 'missing';
       if (target.kind === 'recover') {
         const found = findSavedLink(library.posts, target.url);
         if (found) openBookmark(found);
@@ -675,6 +707,7 @@ function watchExtensionVisits() {
         const item = library.posts.find((p) => p.id === target.id);
         if (!item) return 'missing';
         if (target.kind === 'tags') openTags([item.id]);
+        else if (item.kind === 'bookmark' && isNoteUrl(item.url)) editNote(view, item);
         else openBookmark(item);
       }
     }
@@ -726,7 +759,19 @@ async function init() {
     buildLayout();
     watchLibrary();
     await refresh();
-    if (!library.loadFailed) watchProfile(sync.renderStatus);
+    if (!library.loadFailed)
+      refreshProfileSearch = watchProfile(
+        sync.renderStatus,
+        (text) => openQuery({ text, sort: 'saved-desc' }),
+        (id) => {
+          const note = library.posts.find((p) => p.id === id);
+          if (note?.kind !== 'bookmark' || !isNoteUrl(note.url) || note.trashedAt || note.deletedAt)
+            return false;
+          editNote(view, note);
+          return true;
+        },
+        visitDetail,
+      );
     return;
   }
   if (web && !isDemo && handoffPage(app)) return;

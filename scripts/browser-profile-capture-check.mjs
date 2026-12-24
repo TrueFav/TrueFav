@@ -22,6 +22,13 @@ try {
     const menu = chrome.contextMenus.onClicked;
     const register = menu.addListener.bind(menu);
     menu.addListener = fn=>{ globalThis.rightClick=fn;register(fn); };
+    for(const [event,name] of [[chrome.commands.onCommand,'command'],[chrome.action.onClicked,'iconClick']]){
+      const add=event.addListener.bind(event);
+      event.addListener=fn=>{globalThis[name]=fn;add(fn);};
+    }
+    const title=chrome.action.setTitle.bind(chrome.action);
+    globalThis.titles=[];
+    chrome.action.setTitle=async options=>{globalThis.titles.push(options.title);return title(options);};
   ` + (await readFile(workerFile, 'utf8')),
   );
   context = await launchFixture(join(root, 'browser'), build, { width: 1250, height: 850 });
@@ -115,7 +122,95 @@ try {
   await x.locator('#like711').click();
   await page.locator('.post-grid').getByText('Fixture post 711').first().waitFor();
   assert.equal(await main.locator('.post-grid .card').count(), 0);
+  assert((await worker.evaluate(() => globalThis.titles)).some((t) => t.includes('PrivateFixture')));
   console.log('PASS immediate right-click and X saves isolated');
+  async function panel(quick, url) {
+    const user = await context.newPage();
+    await user.goto(base + url);
+    await user.bringToFront();
+    await worker.evaluate(async (quick) => {
+      const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+      if (quick) globalThis.command('quick-search', tab);
+      else await globalThis.iconClick(tab);
+    }, quick);
+    const match = /\/page-panel\.html$/;
+    const frame =
+      user.frame({ url: match }) ??
+      (await user.waitForEvent('framenavigated', { predicate: (f) => match.test(f.url()), timeout: 8000 }));
+    const select = frame.locator('select.profile-picker').first();
+    await select.waitFor({ timeout: 7000 });
+    assert.equal(await select.inputValue(), '');
+    return { user, frame, select };
+  }
+  const quick = await panel(true, 'lookup');
+  const input = quick.frame.locator('.quick-input');
+  await input.fill('Page');
+  await quick.user.waitForTimeout(300);
+  assert.equal(await quick.frame.locator('.quick-result').count(), 0);
+  await quick.select.selectOption({ label: 'PrivateFixture' });
+  assert.equal(await input.inputValue(), '');
+  await input.fill('Page 1');
+  await quick.frame.locator('.quick-result').filter({ hasText: 'Page 1' }).waitFor({ timeout: 5000 });
+  assert.equal(await quick.frame.locator('.quick-primary').getAttribute('data-intent'), 'lookup');
+  // 文字だけで確定した場合はWeb検索やメインへの転送を行わず、選んだ一覧に移る。
+  await Promise.race([
+    quick.user.keyboard.down('Enter'),
+    page.waitForFunction(() => document.querySelector('input[type=search]')?.value === 'Page 1', undefined, {
+      timeout: 6000,
+    }),
+  ]);
+  await page.waitForFunction(
+    () => document.querySelector('input[type=search]')?.value === 'Page 1',
+    undefined,
+    { timeout: 6000 },
+  );
+  await quick.user.keyboard.up('Enter');
+  await page.locator('input[type=search]').first().fill('');
+  assert.equal(await main.locator('input[type=search]').first().inputValue(), '');
+  await quick.user.close();
+  // メインの一覧や閲覧中のページに追加プロファイルのカードを渡さずに開く。
+  for (const fromQuick of [true, false]) {
+    const selected = await panel(fromQuick, 'lookup');
+    await selected.select.selectOption({ label: 'PrivateFixture' });
+    if (fromQuick) await selected.frame.locator('.quick-input').fill('Page 1');
+    await selected.frame
+      .locator(fromQuick ? '.quick-choice' : '.panel-row')
+      .filter({ hasText: 'Page 1' })
+      .first()
+      .locator(fromQuick ? '.quick-detail' : '.panel-detail')
+      .click();
+    const detail = page.locator('dialog.card-detail[open]');
+    await detail.locator('.detail-title').filter({ hasText: 'Page 1' }).waitFor();
+    assert.equal(await main.locator('dialog.card-detail[open]').count(), 0);
+    await page.keyboard.press('Escape');
+    await detail.waitFor({ state: 'hidden' });
+    await selected.user.close();
+  }
+  console.log('PASS 追加プロファイルの検索・サイドバーから対象の一覧だけでカード詳細を表示');
+  const side = await panel(false, 'profile-page');
+  assert.equal(await side.frame.locator('a.panel-item').count(), 0);
+  await side.select.selectOption({ label: 'PrivateFixture' });
+  await side.frame.locator('a.panel-item').filter({ hasText: 'Page 1' }).waitFor({ timeout: 5000 });
+  const pinInProfile = side.frame.locator('.panel-row').filter({ hasText: 'Page 1' }).locator('.pin-link');
+  await pinInProfile.click();
+  await side.frame.locator('.pin-link[aria-pressed=true]').waitFor();
+  await side.frame.locator('.panel-save').click();
+  await side.frame.locator('.panel-status').filter({ hasText: 'PrivateFixture' }).waitFor({ timeout: 5000 });
+  await side.frame
+    .locator('a.panel-item')
+    .filter({ hasText: 'Page profile-page' })
+    .waitFor({ timeout: 5000 });
+  assert.match(await side.frame.locator('.panel-item').first().innerText(), /Page 1/);
+  await side.select.selectOption('');
+  assert.equal(await side.frame.locator('a.panel-item').count(), 0);
+  await side.frame.locator('.panel-save').click();
+  await main
+    .locator('.post-grid')
+    .getByText('Page profile-page', { exact: true })
+    .first()
+    .waitFor({ timeout: 5000 });
+  await side.user.close();
+  console.log('PASS explicit Quick Search and sidebar isolation, local-only query and destination override');
   await main.bringToFront();
   await main.locator('.settings-button').click();
   await main.locator('#settings-tab-social').click();
@@ -160,7 +255,15 @@ try {
   await page.locator('.post-grid').getByText('Fixture post 712').first().waitFor();
   assert.equal(await page.locator('.post-grid').getByText('Page 2', { exact: true }).count(), 0);
   console.log('PASS one-time override, prior default retained and private review');
-  await page.locator('.profile-exit').click();
+  const lockPanel = await panel(false, 'lock-check');
+  await lockPanel.select.selectOption({ label: 'PrivateFixture' });
+  await lockPanel.frame.locator('a.panel-item').filter({ hasText: 'Page 1' }).waitFor({ timeout: 5000 });
+  await page.evaluate(() => document.querySelector('.profile-exit').click());
+  await lockPanel.frame.locator('.panel-status').filter({ hasText: 'ロック' }).waitFor({ timeout: 5000 });
+  assert.equal(await lockPanel.frame.locator('.panel-save,a.panel-item').count(), 0);
+  assert.doesNotMatch(await lockPanel.frame.locator('body').textContent(), /PrivateFixture|profile-page/);
+  await lockPanel.user.close();
+  console.log('PASS active sidebar cleared when the profile locks');
   await page.locator('.post-grid').getByText('Page 2', { exact: true }).first().waitFor();
   const stopped = await choose(() => capture(3), false);
   await stopped

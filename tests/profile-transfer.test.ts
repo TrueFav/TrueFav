@@ -8,6 +8,7 @@ import { libraryRow } from '../src/lib/attachment-summary';
 import { bookmarkId } from '../src/lib/bookmark';
 import { changeMemoDraft } from '../src/lib/card-local';
 import { commitWrites, request } from '../src/lib/indexed-db';
+import { memoRevisionPrefix, memoRevisions } from '../src/lib/memo-revisions';
 import { mainDatabase, openLibrary } from '../src/lib/profile-context';
 import { transferProfileCards } from '../src/lib/profile-transfer';
 import {
@@ -45,7 +46,8 @@ test('保護先の鍵を検証し、再度開いて確認したカードだけ�
   const text = '日帰りで行ける美術館'.repeat(1100);
   const page = await saveBookmark(draft('museum'), 'new', { text, truncated: false });
   await updateAnnotations(page.id, { attachments: attached() });
-  const note = await saveNote({ memo: '行きたい場所', tags: ['旅行'] });
+  const previous = await saveNote({ memo: '元の一覧でだけ見える履歴' });
+  const note = await saveNote({ memo: '行きたい場所', tags: ['旅行'] }, previous);
   const main = await mainDatabase();
   const full = (await read(main, page.id))!;
   const { db, send } = await setup(t, [full, note]);
@@ -74,6 +76,10 @@ test('保護先の鍵を検証し、再度開いて確認したカードだけ�
     unavailable: 0,
   });
   const saved = await openVault(p.descriptor.id, key);
+  const historyKey = memoRevisionPrefix + note.id;
+  assert.equal(await request(saved.transaction('meta').objectStore('meta').get(historyKey)), undefined);
+  assert.deepEqual(await memoRevisions(note), []);
+  assert.ok(await request(db.transaction('meta').objectStore('meta').getKey(historyKey)));
   const trashed = [];
   for (const original of [full, note]) {
     const source = await read(db, original.id);
@@ -93,6 +99,7 @@ test('保護先の鍵を検証し、再度開いて確認したカードだけ�
     [],
   );
   assert.equal(await updateTrash(trashed, 'restore'), 2);
+  assert.equal((await memoRevisions(note))[0].memo, previous.memo);
   assert.equal((await send(p, true, key)).unavailable, 2); // 復元をまたいだ古い選択
   const refreshed = [(await read(db, page.id))!, (await read(db, note.id))!];
   const retry = await transferProfileCards({
@@ -105,6 +112,9 @@ test('保護先の鍵を検証し、再度開いて確認したカードだけ�
   });
   assert.equal(retry.duplicates, 2);
   assert.equal((await read(db, note.id))?.trashedAt, undefined);
+  await updateTrash([refreshed[1]], 'move');
+  await updateTrash([(await read(db, note.id))!], 'purge');
+  assert.equal(await request(db.transaction('meta').objectStore('meta').getKey(historyKey)), undefined);
 });
 
 test('同じURLの別表記、同じIDの削除記録や下書きは維持し、重複と変更を除いた新規分だけをコピー', async (t) => {

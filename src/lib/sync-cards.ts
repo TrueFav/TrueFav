@@ -1,6 +1,8 @@
 import { deadline } from '../integrations/cloud/adapter';
 import { CardVersions } from './card-versions';
 import { uiText } from './i18n';
+import { changedReview, type MigrationApproval, type MigrationReview } from './migration-review';
+import type { SyncChanges } from './sync-changes';
 import { checkPack } from './packed-format';
 import { syncPackedCards } from './packed-sync';
 import { ListingChanged, PackTransfer } from './packed-transfer';
@@ -39,10 +41,12 @@ export function ongoingChanges() {
 
 // カードの版を照合し、送信候補と競合を判定する。送信済みの確定は保存先での再確認後。
 export class SyncCards {
+  hasPinFolder = false;
   private cardVersions?: CardVersions;
   private provider?: Credentials['provider'];
   // メモの内容は同期を担当する画面だけで保持し、状態通知には件数だけを含める。
   readonly memoConflicts = new Map<string, PendingMemoConflict>();
+  pendingMigration?: MigrationReview;
 
   constructor(
     private readonly transport: SyncTransport,
@@ -56,9 +60,11 @@ export class SyncCards {
   }
 
   clear() {
+    this.hasPinFolder = false;
     this.provider = undefined;
     this.cardVersions = undefined;
     this.memoConflicts.clear();
+    this.pendingMigration = undefined;
   }
 
   private async readRemote(): Promise<Map<string, Favorite>> {
@@ -74,13 +80,17 @@ export class SyncCards {
 
       const loaded = await this.transport.readPostBatch(batch);
       for (const post of loaded) posts.set(post.id, post);
-      this.reporter.report({ phase: 'checking', done: offset + loaded.length, total });
+      this.reporter.report({
+        phase: 'checking',
+        done: offset + loaded.length,
+        total,
+      });
     }
 
     return posts;
   }
 
-  private async refreshRemotePosts(onUnverified?: (post: Favorite) => void) {
+  private async refreshRemotePosts(changes?: SyncChanges, onUnverified?: (post: Favorite) => void) {
     await this.transport.completedCycle();
     const remote = await this.readRemote();
     const conflicts = new Map<string, PendingMemoConflict>();
@@ -89,10 +99,11 @@ export class SyncCards {
     for (const post of remote.values()) {
       this.transport.checkTransfer();
       if (unchanged.has(post.id)) continue;
-      await mergeRemote(post, {
+      const applied = await mergeRemote(post, {
         onUnverified,
         onConflict: (conflict) => conflicts.set(post.id, conflict),
       });
+      if (applied) changes?.received([post.id]);
     }
 
     // 全件の読み取りが終わるまで、前回の比較結果を途中で消さない。
@@ -101,9 +112,14 @@ export class SyncCards {
     return remote;
   }
 
-  async reconcilePosts(): Promise<Favorite[]> {
+  async reconcilePosts(changes?: SyncChanges, approval?: MigrationApproval): Promise<Favorite[]> {
+    if (approval && this.pendingMigration !== approval.review) throw changedReview();
+    this.pendingMigration = undefined;
     const versions = this.cardVersions;
-    if (this.provider !== 'googledrive' && this.provider !== 'dropbox') return this.reconcileIndividual();
+    if (this.provider !== 'googledrive' && this.provider !== 'dropbox') {
+      if (approval) throw changedReview();
+      return this.reconcileIndividual(changes);
+    }
     // 照合記録を読み出せないときも旧形式で書き込まない。
     checkPack(versions);
     const check = () => this.transport.checkTransfer();
@@ -112,13 +128,24 @@ export class SyncCards {
       check();
       this.reporter.report({ phase: 'checking', done: 0, total: 0 });
       try {
-        return await syncPackedCards({
+        const records = await syncPackedCards({
           store,
           versions,
           conflicts: this.memoConflicts,
+          approval,
+          changes,
+          onReview: (review) => {
+            this.pendingMigration = review;
+          },
+          onMigrationComplete: () => {
+            // 移行後に端末側の編集で再照合するとき、新たな競合へ選択を引き継がない。
+            approval = undefined;
+          },
           check,
           report: (details) => this.reporter.report(details),
         });
+        this.hasPinFolder = store.hasPinFolder;
+        return records;
       } catch (error) {
         if (!(error instanceof ListingChanged)) throw error;
       }
@@ -126,12 +153,12 @@ export class SyncCards {
     throw ongoingChanges();
   }
 
-  private async reconcileIndividual(): Promise<Favorite[]> {
+  private async reconcileIndividual(changes?: SyncChanges): Promise<Favorite[]> {
     // 最初に最新の一覧を要求し、rs.js の転送完了後に実際の内容を読む。
     const unverified: Favorite[] = [];
     this.reporter.report({ phase: 'checking', done: 0, total: 0 });
     await this.transport.listRemoteFiles();
-    let remote = await this.refreshRemotePosts((post) => unverified.push(post));
+    let remote = await this.refreshRemotePosts(changes, (post) => unverified.push(post));
 
     // 応答を失った後に追記し、再送時にも切断する場合がある。前回送った版を
     // 保存先から直接確認してから、今回送る内容を決める。
@@ -151,7 +178,8 @@ export class SyncCards {
         // 照合を挟むと、送信が先に失敗したときの通知を取りこぼす。
         this.reporter.report({ phase: 'sending', total: changed.length });
         await this.transport.stagePosts(changed);
-        remote = await this.refreshRemotePosts();
+        remote = await this.refreshRemotePosts(changes);
+        changes?.sent(changed.filter((post) => samePost(remote.get(post.id), post)).map((post) => post.id));
       }
 
       // 送信した直後の再編集を見落とさないよう、送信前に控えた版を確認する。
@@ -180,7 +208,11 @@ export class SyncCards {
         batch.map(async (post) => {
           await this.verifyUpload(post, remote);
           // 同時に確認している他のファイルがまだ応答しなくても、済んだ分は表示できる。
-          this.reporter.report({ phase: 'verifying', done: ++done, total: pending.length });
+          this.reporter.report({
+            phase: 'verifying',
+            done: ++done,
+            total: pending.length,
+          });
         }),
       );
       const failure = results.find((result) => result.status === 'rejected');

@@ -6,7 +6,25 @@ const count = (n: number) => n.toLocaleString(currentLanguage());
 type RestoreApproval = NonNullable<Parameters<typeof restoreBackup>[1]>;
 export type RestoreProgress = (message: string, phaseChanged?: boolean) => void;
 
-export function shortcutChoice(id: string) {
+export function imageNoteCompatibilityNotice() {
+  return el(
+    'p',
+    'field-hint image-note-compatibility',
+    uiText(
+      '単独メモの添付画像を残すには、受け取り側のTrueFavを0.20.6以降に更新してから取り込んでください。',
+      'To keep images attached to standalone notes, import them into TrueFav 0.20.6 or later.',
+    ),
+  );
+}
+
+export function pinBackupNotice() {
+  return uiText(
+    'カードとマイタグのピン留め順を含みます。カードが0件でも、ピン留めしたタグ名は残ります。',
+    'Includes pinned cards and tags in order, even the names of pinned tags with no cards.',
+  );
+}
+
+export function shortcutChoice(id: string, legacyHandoff = false) {
   const label = el('label', 'backup-shortcuts');
   const input = el('input');
   input.type = 'checkbox';
@@ -16,10 +34,15 @@ export function shortcutChoice(id: string) {
     el(
       'span',
       '',
-      uiText(
-        '保存した検索条件（検索語を含む）とタグのピン留めも含める',
-        'Include saved searches (including search terms) and pinned tags',
-      ),
+      legacyHandoff
+        ? uiText(
+            '保存した検索条件（検索語を含む）とタグのピン留めも含める',
+            'Include saved searches (including search terms) and pinned tags',
+          )
+        : uiText(
+            '保存した検索条件（検索語を含む）も含める',
+            'Include saved searches (including search terms)',
+          ),
     ),
   );
   return { label, input };
@@ -29,9 +52,10 @@ export function shortcutSummary(stats: Parameters<RestoreApproval>[0]) {
   const n = stats.shortcuts;
   if (!n) return '';
   return uiText(
-    '検索条件{0}件とピン留め{1}件も取り込みます。既存の条件を残し、重複は省きます。',
-    'Also import saved searches ({0}) and pinned tags ({1}). Existing searches are kept and duplicates skipped.',
+    '保存した検索条件{0}件、カードのピン留め{1}件、タグのピン留め{2}件を含みます。既存の順序を保ち、重複を除いて末尾に追加します。',
+    'Includes saved searches ({0}), pinned cards ({1}) and pinned tags ({2}). New items are appended in order, skipping duplicates.',
     count(n.searches),
+    count(n.cards ?? 0),
     count(n.pinned),
   );
 }
@@ -92,9 +116,10 @@ export async function restoreLibrary(file: Blob, approve: RestoreApproval, progr
     imported +
     ' ' +
     uiText(
-      '検索条件{0}件とピン留め{1}件を追加しました。',
-      'Added saved searches ({0}) and pins ({1}).',
+      '保存した検索条件{0}件、カードのピン留め{1}件、タグのピン留め{2}件を追加しました。',
+      'Added saved searches ({0}), pinned cards ({1}) and pinned tags ({2}).',
       count(result.shortcuts.searches),
+      count(result.shortcuts.cards ?? 0),
       count(result.shortcuts.pinned),
     )
   );

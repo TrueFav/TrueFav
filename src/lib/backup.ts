@@ -4,6 +4,14 @@ import { ARTICLE_LIMIT } from './article';
 import { articleDigest, prepareArticle, unpack } from './article-search';
 import { bookmarkId } from './bookmark';
 import {
+  artworkGranted,
+  artworkSharingId,
+  phixivImagePath,
+  validPhixivImagePath,
+  type ArtworkScope,
+} from './phixiv';
+import { importPins, listCardPins, listTagPins } from './pins';
+import {
   readBackupBatch,
   restoreBatch,
   supportsArticle,
@@ -21,9 +29,11 @@ import {
 } from './library-shortcuts';
 
 type Stats = { count: number; articles: number };
-type Counts = { searches: number; pinned: number };
+type Counts = { searches: number; pinned: number; cards?: number };
 export interface BackupExtras {
   includeShortcuts?: boolean;
+  // 旧版の拡張への引き継ぎだけは、その版が受け取れる設定に限定する。
+  legacyHandoff?: boolean;
   record?: (id: string, updatedAt: string, articleDigest?: string | null) => void;
 }
 type Progress = (count: number) => void;
@@ -97,22 +107,49 @@ export async function writeBackup(
   write: Write,
   progress?: Progress,
   fingerprint?: (hash: string) => void,
-  projection?: (BackupProjection & { phixiv?: boolean }) | 'empty',
+  projection?: (BackupProjection & ArtworkScope) | 'empty',
   options?: BackupExtras,
 ): Promise<Stats> {
   // MCPの投影時は設定が渡されても検索履歴・ピンを読まず、通常バックアップの保存実績も残さない。
-  const saved =
-    !projection && options?.includeShortcuts ? await createShortcutStore(false).load() : undefined;
+  const includePins = !projection && !options?.legacyHandoff;
+  const cardRanks = new Map(includePins ? (await listCardPins()).map((id, i) => [id, i + 1] as const) : []);
+  let saved: LibraryShortcuts | undefined;
+  if (!projection && options?.includeShortcuts) saved = await createShortcutStore(false).load();
+  else if (includePins) saved = { searches: [], pinned: await listTagPins() };
   const shortcuts =
     saved && (saved.pinned.length || saved.searches.length) ? portableShortcuts(saved) : undefined;
+  // 表紙の元URLは共有用カードから除く。明示した場合の1枚目だけ、復元用カードとは別の欄に記録する。
+  const sharing = projection && projection !== 'empty' ? projection : undefined;
+  const phixivImages = sharing?.phixiv === true && sharing.phixivImages === true;
+  const paths = new WeakMap<Favorite, string>();
+  const selection =
+    sharing && phixivImages
+      ? {
+          articles: sharing.articles,
+          project(post: Favorite) {
+            const selected = sharing.project(post);
+            if (selected && artworkGranted(post, sharing)) {
+              const path = phixivImagePath(post);
+              if (path) paths.set(selected, path);
+            }
+            return selected;
+          },
+        }
+      : sharing;
   const header = JSON.stringify({
     app: 'TrueFav',
     format: 'library',
     version: 1,
     exportedAt: new Date().toISOString(),
     ...(shortcuts && { shortcuts }),
-    // 自動共有先にだけ許可の有無を記録する。通常のバックアップや復元後の設定には引き継がない。
-    ...(projection && projection !== 'empty' && { mcp: { phixiv: projection.phixiv === true } }),
+    // 一括許可しか読めない旧版には常にオフと伝える。許可した作品番号は対象行にだけ記録する。
+    ...(sharing && {
+      mcp: {
+        phixiv: false,
+        ...(sharing.phixiv === true && { phixivPerWork: true }),
+        ...(phixivImages && { phixivImages: true }),
+      },
+    }),
   });
   if (header.length > MAX_LINE) throw invalid();
   let hash = await chain('', header);
@@ -125,18 +162,20 @@ export async function writeBackup(
     // 共有停止時は、ライブラリを読めない状態でも空のファイルを書けるようにする。
     if (projection === 'empty') break;
 
-    const batch = await readBackupBatch(cursor, projection);
+    const batch = await readBackupBatch(cursor, selection);
     cursor = batch.after;
     const lines: Uint8Array<ArrayBuffer>[] = [];
 
     for (const entry of batch.entries) {
       const post = normalizePost(entry.post);
+      const artwork = sharing && artworkSharingId(post);
+      const permitted = sharing && artworkGranted(post, sharing);
       // URLとIDが食い違うカードは復元時に弾かれる。保存が成功したように見せない。
       if (post.kind === 'bookmark' && (await bookmarkId(post.url)) !== post.id) throw invalid();
       let article;
 
       // 記事本文、検索用の索引、同期用の版が同じ内容を指すことを確認する。
-      if ('version' in entry && supportsArticle(post)) {
+      if ('version' in entry && supportsArticle(post) && (!artwork || permitted)) {
         const { version, index, body } = entry;
         if (version && (version.id !== post.id || !validTime(version.updatedAt))) throw invalid();
 
@@ -165,7 +204,13 @@ export async function writeBackup(
         }
       }
 
-      const line = JSON.stringify({ post, article });
+      // 順位はカードとは独立した復元用の情報。ゴミ箱や別の一覧のIDをファイルに残さない。
+      const line = JSON.stringify({
+        post,
+        article,
+        pin: cardRanks.get(post.id),
+        ...(permitted && { phixivArtwork: artwork, phixivImagePath: paths.get(entry.post) }),
+      });
       if (line.length > MAX_LINE) throw invalid();
       // 検査値の計算に使ったUTF-8をそのまま書き出す。大きなJSON文字列を何件も保持しない。
       const encoded = encoder.encode(hash + line + '\n');
@@ -242,17 +287,22 @@ function parse(line: string) {
   throw invalid();
 }
 
+type SharedArtwork = { id: string; path?: string };
+
 interface ScanOptions {
   progress?: Progress;
   commit?: (rows: RestoreEntry[]) => Promise<void>;
   indexBody?: (post: Favorite) => boolean;
   checkpoint?: (count: number, hash: string) => void;
+  artworks?: Map<string, SharedArtwork>;
 }
 
 // 検査だけなら commit を省略する。復元時は、検査済みの区切りと照合してから保存する。
-async function scan(file: Blob, { progress, commit, indexBody, checkpoint }: ScanOptions = {}) {
+async function scan(file: Blob, { progress, commit, indexBody, checkpoint, artworks }: ScanOptions = {}) {
   let phixiv: boolean | undefined;
+  let phixivImages = false;
   let shortcuts: LibraryShortcuts | undefined;
+  const pins = new Map<number, string>();
   let hash = '',
     ended = false,
     lastId = '';
@@ -271,7 +321,10 @@ async function scan(file: Blob, { progress, commit, indexBody, checkpoint }: Sca
         !validTime(row.exportedAt)
       )
         throw invalid();
-      if (Object.hasOwn(row, 'mcp')) phixiv = row.mcp?.phixiv === true;
+      if (Object.hasOwn(row, 'mcp')) {
+        phixiv = row.mcp?.phixiv === false && row.mcp?.phixivPerWork === true;
+        phixivImages = phixiv && row.mcp?.phixivImages === true;
+      }
       if (Object.hasOwn(row, 'shortcuts')) {
         if (phixiv !== undefined) throw invalid();
         try {
@@ -300,6 +353,26 @@ async function scan(file: Blob, { progress, commit, indexBody, checkpoint }: Sca
       throw invalid();
     }
     if (post.deletedAt || post.trashedAt || post.id <= lastId) throw invalid();
+    // MCP以外の復元や、許可がない旧形式にはこの欄を読み込まない。
+    if (artworks && phixiv && post.kind === 'bookmark') {
+      const id = artworkSharingId(post);
+      if (id && row.phixivArtwork === id) {
+        const work: SharedArtwork = { id };
+        if (
+          phixivImages &&
+          !post.pixiv?.coverCleared &&
+          !post.attachments &&
+          validPhixivImagePath(post.url, row.phixivImagePath)
+        )
+          work.path = row.phixivImagePath;
+        artworks.set(post.id, work);
+      }
+    }
+    if (Object.hasOwn(row, 'pin')) {
+      if (phixiv !== undefined || !Number.isSafeInteger(row.pin) || row.pin < 1 || pins.has(row.pin))
+        throw invalid();
+      pins.set(row.pin, post.id);
+    }
     // URLとIDの照合は行の検査値から独立している。前の行との連鎖を保ち、両方の完了を待つ。
     const [nextHash, expectedId] = await Promise.all([
       chain(hash, line),
@@ -351,7 +424,7 @@ async function scan(file: Blob, { progress, commit, indexBody, checkpoint }: Sca
   if (!ended) throw invalid();
   if (stats.count % 32 !== 0 || !stats.count) checkpoint?.(stats.count, hash);
   if (commit && batch.length) await commit(batch);
-  return { stats, checksum: hash, phixiv, shortcuts };
+  return { stats, checksum: hash, phixiv, shortcuts, pins };
 }
 
 export async function verifyBackup(file: Blob) {
@@ -365,16 +438,24 @@ export async function readBackupSnapshot(
   file: Blob,
   select: (post: Favorite) => boolean,
   includeBodies: boolean,
-  onMcpSettings?: (settings: { phixiv: boolean | undefined }) => void,
+  onMcpSettings?: (settings: {
+    phixiv: boolean | undefined;
+    artworks: ReadonlyMap<string, SharedArtwork>;
+  }) => void,
 ) {
   const rows: RestoreEntry[] = [];
+  const artworks = new Map<string, SharedArtwork>();
   const { phixiv } = await scan(file, {
+    artworks: onMcpSettings && artworks,
     commit: async (batch) => {
-      for (const entry of batch) if (select(entry.post)) rows.push(entry);
+      for (const entry of batch) {
+        if (select(entry.post)) rows.push(entry);
+        else artworks.delete(entry.post.id);
+      }
     },
     indexBody: (post) => includeBodies && select(post),
   });
-  onMcpSettings?.({ phixiv });
+  onMcpSettings?.({ phixiv, artworks });
   return rows;
 }
 
@@ -392,16 +473,28 @@ export async function restoreBackup(
     checkpoint: (count, hash) => checkpoints.set(count, hash),
   });
   const info = checked.shortcuts;
+  const pinnedCards = checked.pins.size;
   if (
     !(await approve({
       ...checked.stats,
-      ...(info && { shortcuts: { searches: info.searches.length, pinned: info.pinned.length } }),
+      ...((info || pinnedCards > 0) && {
+        shortcuts: {
+          searches: info?.searches.length ?? 0,
+          pinned: info?.pinned.length ?? 0,
+          ...(pinnedCards > 0 && { cards: pinnedCards }),
+        },
+      }),
     }))
   )
     return;
 
   // 確認が済んだ同じファイルをもう一度読み、ここから端末に書き込む。
-  const result: { imported: number; restored: number; skipped: number; shortcuts?: Counts } = {
+  const result: {
+    imported: number;
+    restored: number;
+    skipped: number;
+    shortcuts?: Counts;
+  } = {
     imported: 0,
     restored: 0,
     skipped: 0,
@@ -428,6 +521,12 @@ export async function restoreBackup(
     if (restored.checksum !== checked.checksum) throw invalid();
     // データ全体の検査と取り込みの両方が終わった後にだけ一覧の設定を追加する。
     if (info) result.shortcuts = await mergeShortcuts(info);
+    if (pinnedCards) {
+      const ids = [...checked.pins].sort(([a], [b]) => a - b).map(([, id]) => id);
+      const { cards } = await importPins(ids, []);
+      result.shortcuts ??= { searches: 0, pinned: 0 };
+      result.shortcuts.cards = cards;
+    }
     return result;
   } catch (error) {
     if (!result.imported && !result.restored) throw error;

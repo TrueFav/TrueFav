@@ -226,68 +226,17 @@
 .pending-memos {
   margin-top: 12px;
 }
-.pending-memo {
-  min-width: 0;
-  margin: 15px 0 0;
-  padding: 10px 12px 12px;
-  border: 1px solid #e7ddcf;
-  border-radius: 10px;
+.sync-summary {
+  margin-top: 8px;
   font-size: 13px;
   overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
 }
-.pending-memo legend {
-  max-width: 100%;
-  padding: 0 4px;
+.sync-summary summary {
+  cursor: pointer;
   font-weight: 600;
 }
-.pending-memo-options {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-}
-.pending-memo-options label,
-.pending-memo-actions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.pending-memo-options label {
-  cursor: pointer;
-  min-height: 32px;
-}
-.pending-memo-options input {
-  accent-color: var(--accent);
-}
-.pending-memo-options small {
-  color: #826c54;
-}
-.pending-memo-text {
-  margin-top: 6px;
-  padding: 9px;
-  max-height: 12em;
-  overflow: auto;
-  white-space: pre-wrap;
-  line-height: 1.65;
-  background: #fffdf8;
-  border: 1px solid #e7ddcf;
-  border-radius: 7px;
-  user-select: text;
-}
-.pending-memo-options div:has(:checked) .pending-memo-text {
-  border-color: var(--accent);
-}
-.pending-memo-actions {
-  margin-top: 12px;
-  flex-wrap: wrap;
-}
-.pending-memo .field-hint:empty {
-  display: none;
-}
-
 @media (max-width: 600px) {
-  .pending-memo-options {
-    grid-template-columns: minmax(0, 1fr);
-  }
   .provider-tabs {
     gap: 7px;
   }

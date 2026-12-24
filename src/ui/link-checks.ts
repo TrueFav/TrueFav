@@ -3,6 +3,7 @@ import { safeUrl } from '../lib/validation';
 import { webext } from '../lib/extension';
 import {
   checkTarget,
+  linkIssue,
   planChecks,
   runChecks,
   loadChecks,
@@ -25,6 +26,37 @@ const label = (kind: LinkVerdict | 'all' | 'pending' | 'skip') =>
     unknown: uiText('判定不能', 'Inconclusive'),
     skip: uiText('対象外', 'Excluded'),
   })[kind];
+
+function resultHint(code: number) {
+  switch (linkIssue(code)) {
+    case 'gone':
+      return uiText('削除済みとの応答', 'Reported gone');
+    case 'notFound':
+      return uiText(
+        '見つかりません。移転や公開範囲の変更も考えられます。',
+        'Not found. The address or visibility may have changed.',
+      );
+    case 'restricted':
+      return uiText(
+        'ログインや閲覧許可が必要な可能性があります。',
+        'Sign-in or access approval may be required.',
+      );
+    case 'limited':
+      return uiText(
+        'アクセスが集中しています。時間をおいてください。',
+        'Too many requests. Try again later.',
+      );
+    case 'temporary':
+      return uiText('一時的な障害の可能性があります。', 'The service may be temporarily unavailable.');
+    case 'unsupported':
+      return uiText('このサイトでは簡易確認ができません。', 'This site does not support this check.');
+    case 'unreadable':
+      return uiText(
+        '通信エラー、転送、ブラウザの制限などで応答を確認できません。',
+        'No readable response. Check the connection, redirects or browser restrictions.',
+      );
+  }
+}
 
 function element<K extends keyof HTMLElementTagNameMap>(name: K, cls = '', text = '') {
   const node = document.createElement(name);
@@ -351,8 +383,8 @@ export function createLinkChecks(options: FeatureContext): LibraryFeature {
           'p',
           'link-web',
           uiText(
-            'サイトの設定によっては、Web版でリンクを確認できません。',
-            'Some sites block link checks from the web app.',
+            '確認を始めると、対象のリンク先にこの端末から接続します。サイトが応答の読み取りを許可しない場合、リンク切れとは判定しません。',
+            'Starting a check contacts the selected sites from this device. A site that blocks access to the response is not marked as broken.',
           ),
         ),
       );
@@ -481,6 +513,8 @@ export function createLinkChecks(options: FeatureContext): LibraryFeature {
 
         const detail = element('div', 'link-result ' + state(item), label(state(item)));
         if (result) {
+          const hint = resultHint(result.code);
+          if (hint) text.append(element('small', 'link-reason', hint));
           detail.append(
             element(
               'small',

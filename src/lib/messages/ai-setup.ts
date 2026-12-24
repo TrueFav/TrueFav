@@ -355,11 +355,60 @@ export const aiSetupMessages: TranslationTable = {
     '云端 MCP 共享更新失败，旧内容可能仍可访问。请查看 AI 连接。',
     '雲端 MCP 共享更新失敗，舊內容可能仍可存取。請查看 AI 連線。',
   ],
-  'Nothing was uploaded. The search index exceeds 4 MiB. Narrow the selection using a personal tag. If already connected, disconnect before choosing a new scope.':
+  'Nothing was uploaded. The search index exceeds 4 MiB. Narrow the selection using a personal tag.': [
+    '검색 데이터가 4 MiB를 초과해 전송하지 않았습니다. 내 태그로 범위를 좁히세요.',
+    '搜索数据超过 4 MiB，未上传。请使用个人标签缩小范围。',
+    '搜尋資料超過 4 MiB，未上傳。請使用個人標籤縮小範圍。',
+  ],
+  'Edit sharing settings': ['공유 설정 변경', '更改共享设置', '變更分享設定'],
+  'Apply changes': ['변경 사항 적용', '应用更改', '套用變更'],
+  'Share with these settings?': ['이 설정으로 공유할까요?', '按这些设置共享吗？', '要套用這些分享設定嗎？'],
+  'Keep your connection and update sharing for all connected AI apps. Review the scope before saving.': [
+    '연결을 유지하면서 연결된 모든 AI 앱의 공유 설정을 변경합니다. 저장하기 전에 공유 범위를 확인할 수 있습니다.',
+    '保持连接并更新所有已连接 AI 应用的共享设置。保存前可确认共享范围。',
+    '維持連線並更新所有已連線 AI 應用程式的分享設定。儲存前可確認分享範圍。',
+  ],
+  'Sharing settings updated. Your connection is unchanged.': [
+    '연결을 유지하고 공유 설정을 변경했습니다.',
+    '已更新共享设置，当前连接保持不变。',
+    '已更新分享設定，現有連線維持不變。',
+  ],
+  'Unused AI connection codes will expire. Read-only AI connections stay read-only.': [
+    '사용하지 않은 AI 연결 코드는 무효화됩니다. 읽기 전용으로 연결한 AI의 권한은 그대로 유지됩니다.',
+    '未使用的 AI 连接码将失效。以只读方式连接的 AI 仍为只读。',
+    '未使用的 AI 連線碼將失效。以唯讀方式連線的 AI 仍為唯讀。',
+  ],
+  'Once updated, these settings apply to all connected AI apps. They may keep information already retrieved.':
     [
-      '검색 데이터가 4 MiB를 초과해 전송하지 않았습니다. 내 태그로 범위를 좁히세요. 이미 연결한 경우 연결을 해제한 후 다시 선택하세요.',
-      '搜索数据超过 4 MiB，未上传。请使用个人标签缩小范围。如果已连接，请先断开连接再重新选择范围。',
-      '搜尋資料超過 4 MiB，未上傳。請使用個人標籤縮小範圍。如果已連線，請先中斷連線再重新選擇範圍。',
+      '변경 후 연결된 모든 AI 앱에 적용됩니다. AI 앱이 이전에 가져간 정보는 남아 있을 수 있습니다.',
+      '更新后会对所有已连接的 AI 应用生效。AI 应用可能保留之前获取的信息。',
+      '更新後會套用到所有已連線的 AI 應用程式。AI 應用程式可能保留先前取得的資訊。',
+    ],
+  'This server cannot change settings while connected. Your existing settings are unchanged.': [
+    '이 서버는 연결 중 설정 변경을 지원하지 않습니다. 기존 설정을 유지합니다.',
+    '此服务器不支持在连接期间更改设置。当前设置保持不变。',
+    '此伺服器不支援在連線期間變更設定。現有設定維持不變。',
+  ],
+  'Sharing settings changed elsewhere. Review the current settings and try again.': [
+    '다른 곳에서 공유 설정이 변경되었습니다. 최신 설정을 확인하고 다시 시도하세요.',
+    '已在其他位置更改共享设置。请确认最新设置后重试。',
+    '已在其他位置變更分享設定。請確認最新設定後再試一次。',
+  ],
+  'Could not verify support for image URLs. Check the server or clear the image URL option.': [
+    '이미지 URL 공유 지원 여부를 확인할 수 없습니다. 서버를 확인하거나 이미지 URL 선택을 해제하세요.',
+    '无法确认服务器是否支持图片 URL 共享。请检查服务器或取消勾选图片 URL。',
+    '無法確認伺服器是否支援圖片 URL 分享。請檢查伺服器或取消勾選圖片 URL。',
+  ],
+  'Review or dismiss pending requests under Check requests before reducing write permissions.': [
+    '쓰기 권한을 줄이기 전에 ‘요청 확인’에서 대기 중인 요청을 승인하거나 거절하세요.',
+    '缩减写入权限前，请在“查看请求”中批准或拒绝待处理的请求。',
+    '縮減寫入權限前，請在「查看要求」中核准或拒絕待處理的要求。',
+  ],
+  'The new settings were saved on this device. Select Update now to retry. Previous content may still be shared.':
+    [
+      '새 설정을 이 기기에 저장했습니다. ‘지금 업데이트’를 눌러 다시 시도하세요. 이전 내용이 계속 공유될 수 있습니다.',
+      '新设置已保存在此设备。请点击“立即更新”重试。之前的内容可能仍在共享。',
+      '新設定已儲存在此裝置。請選取「立即更新」再試一次。先前的內容可能仍在分享。',
     ],
   'Enter an HTTPS server URL without a path.': [
     '경로 없는 HTTPS 서버 URL을 입력하세요.',

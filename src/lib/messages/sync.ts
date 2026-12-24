@@ -11,11 +11,11 @@ export const syncMessages: TranslationTable = {
     '新旧格式文件中同一卡片的内容不同，已停止同步。',
     '新舊格式檔案中同一卡片的內容不同，已停止同步。',
   ],
-  'Back up each device and update TrueFav everywhere. Keep the cloud files and report the issue if it persists.':
+  'Back up each device and update TrueFav everywhere. Compare the two cloud copies in storage settings. Do not delete files manually.':
     [
-      '각 기기에서 백업한 뒤 모든 기기의 TrueFav를 업데이트하세요. 클라우드 파일은 그대로 두고 문제가 계속되면 신고해 주세요.',
-      '请在每台设备上备份并更新 TrueFav。请保留云端文件，若问题仍然存在，请报告问题。',
-      '請在每台裝置上備份並更新 TrueFav。請保留雲端檔案，若問題仍然存在，請回報問題。',
+      '각 기기에서 백업하고 모든 기기의 TrueFav를 업데이트하세요. 저장소 설정에서 두 클라우드 버전을 비교할 수 있습니다. 파일을 직접 삭제하지 마세요.',
+      '请在每台设备上备份并更新 TrueFav。在存储设置中比较云端的两个版本。请勿手动删除文件。',
+      '請在每台裝置上備份並更新 TrueFav。在儲存設定中比較雲端的兩個版本。請勿手動刪除檔案。',
     ],
   'A previously verified sync file is missing.': [
     '이전에 확인한 동기화 파일을 찾을 수 없습니다.',

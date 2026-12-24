@@ -1,3 +1,9 @@
+.quick-recent {
+  margin: 4px 14px 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #775d4a;
+}
 .quick-options {
   display: grid;
   gap: 3px;

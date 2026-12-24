@@ -187,13 +187,28 @@
             </p>
             <p>
               Select the pin at the top right of any card to keep it at the top of your library. Select it
-              again to unpin. If you pin several cards, those matching your search and filters appear at the
-              top in the order you pinned them, newest first.
+              again to unpin. In My tags, use the pin beside a tag. Cards still need to match your search and
+              filters.
             </p>
-            <p>
-              Library pins stay on this device, separate from links pinned in the sidebar or on new tabs. They
-              are excluded from sync, backups and AI sharing. Pins in the demo are temporary.
-            </p>
+
+            <details id="pin-order">
+              <summary>Reorder pins and use them on other devices</summary>
+              <p>
+                Drag a pin to move it. With two or more pins, select <strong>↕</strong> beside the card count
+                or the My tags heading. Drag items or use the up and down buttons. Cards hidden by filters
+                keep their positions.
+              </p>
+              <p>
+                Starting with 0.21.5, syncing a profile automatically syncs pinned cards and tags in order.
+                Pinning does not change what you share with AI. Pins in the demo are temporary.
+              </p>
+              <p>
+                For the usual sort order in this browser, turn off
+                <strong>General → Show pinned cards first</strong>. It is on by default. Turning it off keeps
+                your pins.
+              </p>
+            </details>
+
             <p>
               On desktop, select “Hide sidebar” above the list to make more room for cards. Select “Show
               sidebar” to bring your tags back. Each browser remembers this choice.
@@ -255,6 +270,59 @@
                 title matches several notes or a link was already broken, give the note a unique title and
                 select it again with <strong>Link to note</strong>.
               </p>
+              <p>
+                Open <strong>Note links</strong> in the library sidebar to follow references between notes.
+                Find broken links and duplicate titles under Unresolved links, or look for notes with no
+                incoming or outgoing links.
+              </p>
+            </details>
+            <details id="card-detail">
+              <summary>How can I edit a linked card and return to my draft?</summary>
+              <p id="card-detail-open">
+                In 0.23.0 or later, select <strong>Card details</strong> in your library or follow an internal
+                link or backlink. You can edit a standalone note’s title and text, update your own note on a
+                post or article, and change your tags.
+              </p>
+              <p>
+                From 0.23.1, use Link a card in the note editor to find articles, posts and files in this
+                profile. This device keeps up to 20 drafts per profile, including text and attached images,
+                for up to 30 days after the last edit. Choose Undo save right after adding a card to move it
+                to Trash if it has not changed.
+              </p>
+              <p>
+                While writing “Kyoto trip”, open “Kyoto cafés” from the preview. Select <strong>Edit</strong>,
+                add the opening hours, save, then select <strong>Back</strong> to pick up where you left off.
+                Only “Kyoto cafés” is saved. “Kyoto trip” stays in draft.
+              </p>
+              <p>
+                You can also link to an article, post or file card. Open its details, select
+                <strong>Copy internal link</strong> and paste it into a note in the same profile. The link is
+                for use within that profile only.
+              </p>
+            </details>
+            <details id="card-browse">
+              <summary>How do I browse results or reopen a card?</summary>
+              <p>
+                In card details, choose Previous card or Next card to follow the list order from when you
+                opened the card. You can also use the left and right arrow keys or swipe sideways.
+              </p>
+              <p>
+                History is off by default. Choose <strong>Recently opened cards → Start recording</strong> to
+                keep the last 30 cards you viewed in detail for this profile on this device. TrueFav excludes
+                this history from sync and backups.
+              </p>
+            </details>
+            <details id="note-history">
+              <summary>How can I bring back an earlier draft?</summary>
+              <p>
+                While editing, open <strong>Note history</strong> to compare a saved version with your draft.
+                Choose “Load into editor”, review the text and save. Your title and tags stay the same.
+              </p>
+              <p>
+                From 0.21.4, each note keeps up to 20 past versions of its text, with a combined limit of
+                200,000 characters. History stays in the open profile on this device. It is never synced or
+                exported.
+              </p>
             </details>
             <details id="note-navigation">
               <summary>How do I jump to a heading or replace text in a long note?</summary>
@@ -311,11 +379,10 @@
                 </li>
               </ul>
               <p>
-                Each library keeps its own searches and pinned tags. In 0.19.6 or later, selecting the option
-                for JSONL or offline HTML also saves search terms, which can contain personal information.
-                Automatic backups have a separate option. You can opt in when copying cards from the web app
-                if both versions support it. Sync and AI sharing exclude searches and pins. Permission to
-                search file data is never saved.
+                Saved searches stay in each library. They are excluded from sync and AI sharing. Search terms
+                can contain personal information, so choose separately whether to include them in JSONL or
+                offline HTML files, automatic backups and copies from the web app to the extension. Permission
+                to search file data is never saved. Pinned tags are saved separately.
               </p>
             </details>
             <details>
@@ -441,11 +508,19 @@
                 beside a link to edit its tags, or choose a saved search to open the results in your library.
               </li>
               <li>
-                Pin links you use often. Pinned links, including those from 0.20.0, appear first when they
-                match your filters. Select a link to open it in a new tab. Use your library for file cards and
-                notes without a URL.
+                Starting with 0.21.5, the sidebar uses the same pins as your library. On the first run,
+                previously pinned links are added after your library pins, skipping duplicates. Links open in
+                a new tab. Pinned notes open in TrueFav. Use the library for file cards.
+              </li>
+              <li>
+                To change which pins you see here, use
+                <strong>Advanced → Sidebar → Show pinned cards in the sidebar</strong>. This is on by default.
               </li>
             </ol>
+            <p>
+              In 0.23.0 or later, select <a href="#card-detail-open">Card details</a> next to a saved link or
+              pinned note to view and edit the card. Select a link’s title to open the original page.
+            </p>
             <p>
               <strong>Tabs already open.</strong> When you open the sidebar, it appears in all regular tabs
               that TrueFav can access. On restricted pages such as Chrome settings, the toolbar icon opens
@@ -493,6 +568,12 @@
               >
             </p>
             <p>
+              In 0.23.0 or later, press <strong>Alt+Shift+F</strong> to open Quick Search. Highlight a saved
+              link and press <strong>Alt+Enter</strong> or select
+              <a href="#card-detail-open">Card details</a>. Press <strong>Enter</strong> to open the original
+              page.
+            </p>
+            <p>
               In the sidebar, select both Travel and Cafés to find cards with both tags. Type “Kyoto station
               -closed” to keep results containing both Kyoto and station and exclude those containing closed.
               Select a tag again to remove that filter.
@@ -536,6 +617,20 @@
               records on this device.
             </p>
             <p>
+              With this option on, TrueFav 0.23.2 or later shows up to five recent saved links from Main
+              before you type in Quick search. Press <strong>Tab</strong> to select a link and
+              <strong>Enter</strong> to open it. If “Show search suggestions on new tabs” is also on, TrueFav
+              New Tab 1.1.4 or later shows these links too. Saved links you open from those suggestions also
+              count.
+            </p>
+            <p>
+              With “Suggest open tabs” on and tab access granted, suggestions shown before you type also favor
+              switching to an existing tab with the same URL. If usage tracking is on, TrueFav counts a tab
+              switch as an opening only when you select a TrueFav suggestion and successfully switch to a tab
+              matching a saved link’s URL. It does not record ordinary tab switches in Chrome or visits to
+              unsaved pages. TrueFav keeps usage records for up to 200 links on this device.
+            </p>
+            <p>
               To assign or change the shortcut, select
               <strong>Advanced → Quick search → Change shortcut</strong>. On the
               <code>chrome://extensions/shortcuts</code> page that opens, edit the Quick search row under the
@@ -552,7 +647,7 @@
               extension 0.20.0, searches still open in your library.
             </p>
             <p>
-              In <strong>TrueFav New Tab 1.1.2</strong>, press <strong>Tab</strong> after opening a new tab to
+              In <strong>TrueFav New Tab 1.1.3</strong>, press <strong>Tab</strong> after opening a new tab to
               move to the search box. If you start typing right away, Chrome uses the address bar.
             </p>
             <p>
@@ -564,11 +659,21 @@
               settings unchanged.
             </p>
             <p>
-              Links pinned in the sidebar are hidden by default. To show them, open
-              <strong>Advanced → Sidebar → Show pinned links on new tabs</strong> in the main extension and
-              turn the option on. In 0.20.0, look under General → Side panel. To restore your previous new tab
-              page, disable only TrueFav New Tab in Chrome’s extension manager.
+              With the main extension 0.23.0 and TrueFav New Tab 1.1.3 or later, you can show pinned links and
+              notes from Main in library order. In the main extension, go to
+              <strong>Advanced → Sidebar → Show pinned cards on new tabs</strong>. This is off by default.
             </p>
+            <p>
+              If you previously allowed only your old pinned links, the update turns this setting off. Turn it
+              on to include synced links and notes. New Tab receives link titles and URLs, plus note titles
+              and identifiers for opening them. Note bodies, file cards and content from other profiles stay
+              private.
+            </p>
+            <p>
+              To restore your previous new tab page, disable only TrueFav New Tab in Chrome’s extension
+              manager.
+            </p>
+
             <h3>Choose your usual library</h3>
             <p>
               With version 0.19.2 or later on both sides, the official web app can open the store extension’s
@@ -662,7 +767,8 @@
             <p>
               The web app stops syncing in this profile and removes the verified local copies without using
               Trash. It also clears its undo history for past AI changes to those cards. Automatic backups and
-              records of earlier permanent deletions remain.
+              records of earlier permanent deletions remain. Pins are not compared. In 0.21.5 and later, pin
+              records stay in the web app. Check that the extension has the pins you need.
             </p>
             <p>
               The extension becomes your default library. The removal doesn’t sync. Your extension, cloud and
@@ -888,8 +994,8 @@
               </li>
               <li>
                 Choose how long the copy stays searchable from the last successful update. The default is
-                seven days. New connections on the official server also offer 30 or 90 days. After 90 days
-                without an update, reconnect.
+                seven days. Connections to the official server also offer 30 or 90 days. After 90 days without
+                an update, reconnect.
               </li>
               <li>
                 Check the number of cards and size, then start sharing. Keep the TrueFav tab open. Wait for a
@@ -981,42 +1087,54 @@
             </p>
 
             <details>
-              <summary>Can AI see the whole pixiv artwork?</summary>
+              <summary>How do I share pixiv artwork links with AI?</summary>
               <p>
-                Starting with 0.20.4, viewing links are off by default when you set up a new cloud connection
-                or automatic updates on your PC. To include them, select “Give AI links to view pixiv artwork”
-                before you start sharing. This choice is independent of the cover setting.
+                Until you approve a shared work, AI gets only its original URL and basic details such as the
+                title, artist and tags. Approvals start empty, even for existing works. Library covers have
+                separate settings. Approval applies to the artwork ID for that destination, including other
+                URLs for the same work.
               </p>
               <p>
-                Your existing connections and sharing choices stay the same. While connected to the cloud,
-                look for <strong>“Viewing links for pixiv are on.”</strong> under AI integration.
+                A viewing page can also display the image. TrueFav shares links to phixiv. If an AI service
+                retrieves an image, its policies and settings determine how it handles the image and whether
+                it uses it for model training. Respect artists’ restrictions on AI use. Approve only works you
+                have the right to share for this purpose.
+              </p>
+              <ol>
+                <li>
+                  On the sharing device, open AI integration → Edit sharing settings and turn on
+                  <strong>Allow pixiv viewing links per artwork</strong>. For direct links, also select
+                  “Include the first image URL for approved works”. Choose “Apply changes”.<br />For a local
+                  shared file, make the same choices under “Edit local sharing settings” and select “Update
+                  this shared file”. Clients using <code>--follow</code> see the changes on their next read.
+                </li>
+                <li>
+                  Edit the artwork card, open <strong>AI sharing for this card</strong> and choose “Allow
+                  links for this artwork” for each destination you want. Check your settings first. This can
+                  also share the post, summary, notes and, on PC, attachments.
+                </li>
+              </ol>
+              <p>
+                The sharing preview shows the viewing page (<code>phixivUrl</code>) and, if selected and
+                available, the first image URL (<code>phixivImageUrl</code>). The image URL is omitted if
+                image details are missing or the cover is hidden or set manually. When AI opens a link, phixiv
+                receives the artwork ID and, for images, the dated image path. Some AI apps cannot open
+                images.
               </p>
               <p>
-                Your saved cards, library and regular sync still use the original pixiv URL. Only when AI
-                finds a shared artwork in an MCP search or requests its details does it receive a phixiv
-                viewing link (<code>phixivUrl</code>) alongside the original URL.
-              </p>
-              <p>
-                Try asking “Look at this artwork and tell me how much of the image you can see.” Some AI apps
-                may be redirected to pixiv or see only a title or a cropped preview.
-              </p>
-              <p>
-                When AI opens the viewing link, the third-party service phixiv receives the artwork ID.
-                TrueFav does not fetch the image from this link. To share an image directly, use local MCP on
-                your PC with an attachment you have permission to share. Cloud AI sharing excludes
-                attachments.
-              </p>
-              <p>
-                To change this setting, disconnect and reconnect cloud sharing, or stop automatic updates on
-                your PC and set them up again.
+                Choose “Revoke permission for this artwork” on the same card to stop sharing its links.
+                Changing the card selection or link options resets approvals for that destination. After
+                upgrading or revoking access, make sure the share updates successfully. AI services may retain
+                information they already received. If your own MCP server lacks support, use the latest
+                TrueFav to turn off viewing links and refresh the share.
               </p>
             </details>
             <details id="split" open>
               <summary>Split large libraries into files</summary>
               <p>
-                Choose split storage when setting up a new connection. The search index is limited to 4 MiB in
-                total. Up to eight detail files can hold 4 MiB each. Standard search checks up to the first
-                240 characters of each post or summary and permitted note. It skips article text.
+                Choose split storage during setup or in “Edit sharing settings”. The search index is limited
+                to 4 MiB in total. Up to eight detail files can hold 4 MiB each. Standard search checks up to
+                the first 240 characters of each post or summary and permitted note. It skips article text.
               </p>
               <p>
                 On supported servers, try
@@ -1033,11 +1151,18 @@
             <details>
               <summary>Change or stop sharing</summary>
               <p>
-                For tag-based sharing, remove the tag and confirm a successful update. For all-card sharing,
-                removing a tag is not enough. Disconnect and set up a narrower selection. To stop, disconnect
-                in the AI app and in TrueFav. Disconnecting the cloud share stops access for every assistant
-                using it. Pending requests may remain in your cloud. Check the dedicated folder and provider
-                permissions if cleanup fails.
+                On the device where you set up sharing, open
+                <strong>AI integration → Edit sharing settings</strong>. Review the scope, duration and
+                allowed actions, then select “Apply changes”. This updates every AI app using this connection.
+              </p>
+              <p>
+                For tag-based sharing, remove a card’s tag and check that the update succeeded. If you share
+                all cards, removing a tag has no effect.
+              </p>
+              <p>
+                To stop sharing, disconnect in the AI app and in TrueFav. Disconnecting the cloud share stops
+                access for all connected AI apps. Pending requests may remain in your cloud. Check the
+                dedicated folder and provider permissions if cleanup fails.
               </p>
             </details>
           </section>
@@ -1078,6 +1203,11 @@
               waiting, the time shown is for the previous sync until article text finishes syncing.
             </p>
             <p>
+              In Main, open <strong>Last sync details</strong> to see how long the last completed sync took
+              and how many cards were sent, received or skipped because they were unchanged. You can also see
+              why the last failure in this tab occurred.
+            </p>
+            <p>
               Deletions sync both ways, so keep a <a href="#backup">separate backup of each library</a> before
               connecting. Original files don’t sync. In <strong>Storage &amp; sync</strong>, connect each
               device to the same provider and account. Leave both libraries open until sync finishes, then
@@ -1112,6 +1242,20 @@
                 If interrupted, select “Sync now” to resume. Do not delete files manually. After migration,
                 TrueFav updates only the groups that change. Article text syncs separately. Your existing
                 JSONL backups still work.
+              </p>
+            </details>
+            <details id="sync-recovery">
+              <summary>What if the old and new files disagree?</summary>
+              <p>
+                If sync stops because the same card has different versions in Google Drive or Dropbox, back up
+                and update TrueFav on every device. Open Storage &amp; sync and select
+                <strong>Compare cloud copies</strong>. Use the tab running sync on the web, or keep the mobile
+                app open while you compare.
+              </p>
+              <p>
+                The newer format may contain an older edit. Keep a separate copy of anything you need. Choose
+                one version per card, check deletions and tag-based AI sharing, then select “Resume sync with
+                selected copies”. The other copies will be removed from cloud storage.
               </p>
             </details>
           </section>
@@ -1180,7 +1324,15 @@
             <p>
               Set up automatic backups separately in each library under
               <a href="#backup">Backups &amp; data</a>. Locked profiles require encrypted automatic backups.
-              Quick Search, the sidebar, TrueFav New Tab and AI integration only use cards from Main.
+            </p>
+            <p>
+              In the Chrome extension from 0.21.4, Quick search and the sidebar start in Main. To search
+              another library, open it, unlock it if needed and select it near the search box. Only that
+              library is searched. In the sidebar, saves go there too.
+            </p>
+            <p>
+              When you close or lock that library, its suggestions disappear. Choose a library again to
+              continue. TrueFav New Tab and AI integration still use Main only.
             </p>
             <aside>
               <strong>What the lock protects</strong>
@@ -1368,6 +1520,30 @@
               used by cards and notes, attached images, article text and indexes, file covers and search data,
               and automatic backups. It includes Trash. The space freed by removal can differ.
             </p>
+            <details id="local-care">
+              <summary>Check what stays on this device before switching</summary>
+              <p>
+                Open Backups &amp; data → <strong>Move to another device</strong> to check unsent changes,
+                conflicts and backup status. Export a separate backup for each profile with sync turned off.
+              </p>
+              <p>
+                Drafts and local reading copies are excluded from sync and backups. Open Drafts on this device
+                to finish and save your edits. Under Cards available offline, check storage use and remove
+                unwanted copies without deleting cards.
+              </p>
+            </details>
+            <details id="pin-backup">
+              <summary>Back up pins and their order</summary>
+              <p>
+                Starting with 0.21.5, JSONL, offline HTML, encrypted backups and automatic backups include
+                pinned cards and tags in order, even the names of pinned tags with no cards. Copying cards
+                from the web app to the extension also includes pins when both are on 0.21.5 or later.
+              </p>
+              <p>
+                Restoring keeps your existing pins and appends new ones in their saved order. Duplicates and
+                missing or trashed cards are skipped. You can still restore older files without pin data.
+              </p>
+            </details>
             <h3>Create a password-protected backup</h3>
             <p>
               Select <strong>Backups &amp; data → Create encrypted backup</strong> and set a separate password
@@ -1412,6 +1588,11 @@
             </p>
             <p>For bookmarks and notes, see <a href="#migration">Import from other apps</a>.</p>
             <h3>Check for copies outside this browser</h3>
+            <p>
+              In Profiles, check the number of days since each library’s last backup. If the only confirmed
+              copy is in your browser, clearing browser data will erase it. Export another copy somewhere
+              else.
+            </p>
             <p>
               In 0.19.6 or later, <strong>Data protection</strong> under Backups &amp; data counts cards whose
               latest version could not be confirmed in the current sync account or the last file successfully

@@ -14,7 +14,13 @@ import { describeFile } from '../src/lib/file-card';
 import { fileLink } from '../src/lib/file-links';
 import { postAuthor, postText } from '../src/lib/post-details';
 import { bookmarkCardTitle } from '../src/lib/pixiv';
-import { phixivAvailable, phixivLink } from '../src/lib/phixiv';
+import {
+  artworkGranted,
+  artworkSharingId,
+  phixivAvailable,
+  phixivImagePath,
+  phixivLink,
+} from '../src/lib/phixiv';
 import { MAX_IMAGES } from '../src/lib/attachments';
 import { canShareCard, requiresFilePermission, sharedCard } from '../src/lib/mcp-scope';
 import { parseMcpRequest } from '../src/lib/mcp-request';
@@ -32,6 +38,7 @@ import { QUERY_KINDS, type Bookmark, type Favorite, type Query } from '../src/li
 import { demoArticles, demoPosts } from '../src/ui/demo';
 
 export { siteName, phixivAvailable };
+export { validArtworkId } from '../src/lib/phixiv';
 export { parseInbox, MAX_INBOX_BYTES, MAX_REQUEST_BYTES } from '../src/lib/mcp-request';
 
 export type Options = {
@@ -43,6 +50,8 @@ export type Options = {
   images: boolean;
   files?: boolean;
   phixiv?: boolean;
+  phixivImages?: boolean;
+  artworkGrants?: string[];
   inbox?: string;
   allowCreate?: boolean;
   allowTags?: boolean;
@@ -172,12 +181,17 @@ function writeTools(options: Options): Tool[] {
 }
 
 export function tools(options: Options): Tool[] {
+  const viewing =
+    options.file && phixivAvailable
+      ? 'pixiv画像の確認を頼まれた時のみ、phixivImageUrl（1枚目）を優先し、なければphixivUrl（閲覧ページ）を使ってください。見えない部分は推測しないでください。'
+      : '';
   const available = [
     tool(
       'search_bookmarks',
       'TrueFavの保存済みカードを検索します。新しい順で短い抜粋を返します。' +
         (options.articles ? '記事の検索用本文も対象です。' : '') +
-        (options.memos ? 'メモも対象です。' : ''),
+        (options.memos ? 'メモも対象です。' : '') +
+        viewing,
       {
         query: stringField(
           '検索語。空白でAND、-語で除外、二重引用符でフレーズ検索。作品タグも検索できます。',
@@ -213,7 +227,8 @@ export function tools(options: Options): Tool[] {
           : '') +
         (options.memos
           ? 'メモにも同じ文字範囲を適用します。続きを読むには memoNextOffset を offset に指定。'
-          : ''),
+          : '') +
+        viewing,
       read,
       ['id'],
     ),
@@ -244,7 +259,7 @@ export function tools(options: Options): Tool[] {
   available.push(
     tool(
       'get_related',
-      '保存したWebページと、そのリンクを紹介した保存済みのX投稿を相互に探します。',
+      '保存したWebページと、そのリンクを紹介した保存済みのX投稿を相互に探します。' + viewing,
       { id, ...page },
       ['id'],
     ),
@@ -378,7 +393,8 @@ type SharedData = {
   indexes: Map<string, ArticleIndex>;
   bodies: Map<string, ArticleBody>;
   images: boolean;
-  phixiv: boolean;
+  // 対象カードだけにキーを作る。値が undefined の場合は閲覧リンクのみ。
+  permittedArtworks: ReadonlyMap<string, string | undefined>;
 };
 
 // 共有範囲を最初に適用する。検索、集計、関連カードの判定にも非公開の情報を渡さない。
@@ -386,6 +402,7 @@ async function loadSharedData(options: Options): Promise<SharedData> {
   const posts: Favorite[] = [];
   const indexes = new Map<string, ArticleIndex>();
   const bodies = new Map<string, ArticleBody>();
+  const permittedArtworks = new Map<string, string | undefined>();
 
   const sites = new Set(options.sites.map(siteName));
   const tags = new Set(options.tags);
@@ -400,26 +417,44 @@ async function loadSharedData(options: Options): Promise<SharedData> {
 
   // カード自体を共有できても、メモや画像、記事本文はそれぞれの許可に従う。
   function include(post: Favorite, article?: { index: ArticleIndex; body: ArticleBody } | null) {
-    const card = sharedCard(post, options);
+    const id = artworkSharingId(post);
+    const permitted = permittedArtworks.has(post.id);
+    const card = sharedCard(post, {
+      ...options,
+      phixiv: permitted,
+      artworkGrants: id && permitted ? [id] : [],
+    });
     if (!card) return;
     posts.push(card);
 
     // 通常のバックアップを直接指定しても、端末ファイルには本文検索や本文の取得を提供しない。
-    if (article && options.articles && !isNoteUrl(card.url) && fileLink(card.url)?.provider !== 'local') {
+    if (
+      article &&
+      options.articles &&
+      (!id || permitted) &&
+      !isNoteUrl(card.url) &&
+      fileLink(card.url)?.provider !== 'local'
+    ) {
       indexes.set(post.id, article.index);
       bodies.set(post.id, article.body);
     }
   }
 
-  let phixiv = false;
   if (options.file) {
     if (!(await stat(options.file)).isFile()) throw new Error('Invalid file');
     const file = await openAsBlob(options.file);
+    let manual = false;
     const entries = await readBackupSnapshot(file, allowed, options.articles, (settings) => {
-      // 自動共有の許可を優先し、通常のバックアップと旧形式は起動時の明示指定に限る。
-      phixiv = phixivAvailable && (settings.phixiv ?? options.phixiv === true);
+      if (!phixivAvailable) return;
+      // 自動共有では行ごとに検査した許可だけを使う。旧形式も起動引数では拡張しない。
+      manual = settings.phixiv === undefined;
+      for (const [cardId, work] of settings.artworks) permittedArtworks.set(cardId, work.path);
     });
-    for (const entry of entries) include(entry.post, entry.article?.item);
+    for (const { post, article } of entries) {
+      if (manual && artworkGranted(post, options))
+        permittedArtworks.set(post.id, options.phixivImages === true ? phixivImagePath(post) : undefined);
+      include(post, article?.item);
+    }
   } else {
     for (const post of demoPosts().filter(allowed)) {
       const text = options.articles && demoArticles.get(post.url);
@@ -428,7 +463,7 @@ async function loadSharedData(options: Options): Promise<SharedData> {
     }
   }
 
-  return { posts, indexes, bodies, images: options.images, phixiv };
+  return { posts, indexes, bodies, images: options.images, permittedArtworks };
 }
 
 // 同じカードに同じラベルが複数あっても、件数は1件と数える。
@@ -480,7 +515,10 @@ function summary(post: Favorite, data: SharedData, detail = false) {
     // 端末内の照合に使う内部URLを、開けるリンクとしてAIに渡さない。
     ...(note && { note: true }),
     ...(!note && !file?.local && { url: post.url, site: domainTag(post.url) }),
-    ...(post.kind === 'bookmark' && !file && phixivLink(post.url, data.phixiv)),
+    ...(post.kind === 'bookmark' &&
+      !file &&
+      data.permittedArtworks.has(post.id) &&
+      phixivLink(post.url, true, true, data.permittedArtworks.get(post.id))),
     ...(file && {
       file: {
         provider: file.provider,
@@ -613,6 +651,8 @@ export async function openLibrary(options: Options) {
       const target = args.id && byId.get(args.id);
       if (op !== 'bookmark' && op !== 'note' && !target)
         throw new ToolError('指定のカードは共有範囲内にありません。');
+      if (op === 'replace' && target && artworkSharingId(target) && !data.permittedArtworks.has(target.id))
+        throw new ToolError('この作品のメモは共有されていないため、置き換えられません。');
 
       // 入力・権限を検証して依頼だけを準備する。共有ファイルが変わっていないかは追記前に再確認する。
       try {

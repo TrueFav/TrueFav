@@ -6,18 +6,25 @@ import { createShortcutStore, libraryShortcutsKey } from '../lib/library-shortcu
 import { listLibraryPosts, searchRanking, subscribe } from '../lib/repository';
 import { rankingKey } from '../lib/search-ranking';
 import {
-  linkPinsKey,
-  linkPins,
+  showSidebarPinsKey,
   normalizeSidePanelSettings,
   panelTagLimit,
   panelTags,
+  savedPanelLink,
   sidePanelCandidates,
   sidePanelNetwork,
   type SidePanelMode,
   type SidePanelSettings,
 } from '../lib/side-panel';
+import { listCardPins, onPinsChanged, setCardPin } from '../lib/pins';
+import { isNoteUrl } from '../lib/note-url';
+import { panelPin } from './panel-pin';
+import { panelDetail } from './panel-detail';
+import { detailVisit } from '../lib/library-visit';
 import type { Favorite } from '../lib/types';
 import { fold } from '../lib/query';
+import { profileSidePanel } from './profile-side-panel';
+import { profilePicker, closedLibrary } from './profile-picker';
 import { createPanelCapture } from './panel-capture';
 import { createPanelPresets } from './panel-presets';
 import { createSideSearch } from './side-search';
@@ -49,6 +56,10 @@ const library = button(
   uiText('一覧を開く', 'Open library'),
   'panel-library',
   async () => {
+    if (picker.current !== undefined) {
+      await picker.send({ kind: 'focus' });
+      return;
+    }
     const ok = await api.runtime.sendMessage('truefav:side-panel:open-library').catch(() => false);
     status.textContent = ok ? '' : uiText('一覧を開けませんでした。', 'Couldn’t open the library.');
   },
@@ -80,7 +91,7 @@ if (port) {
       if (event.key !== 'Escape' || event.isComposing || event.keyCode === 229 || !event.isTrusted) return;
       event.preventDefault();
       event.stopPropagation();
-      if (!sideSearch.escape()) port.postMessage('hide');
+      if (!(other ? other.escape() : sideSearch.escape())) port.postMessage('hide');
     },
     true,
   );
@@ -98,7 +109,7 @@ if (port) {
     true,
   );
   port.onmessage = ({ data }) => {
-    if (data === 'focus') search.focus({ preventScroll: true });
+    if (data === 'focus') (other?.input ?? search).focus({ preventScroll: true });
     // 同じ要素に戻る場合は pointerover もないので、タイマー作動中だけ次の移動を確認する。
     if (data === 'watch') document.addEventListener('pointermove', entered, { once: true, passive: true });
   };
@@ -107,22 +118,23 @@ library.title = library.getAttribute('aria-label') || library.textContent!;
 library.setAttribute('aria-label', library.title);
 
 let pins: string[] = [];
-async function pinLink(id: string) {
+let showPins = true;
+let pinTicket = 0;
+async function refreshPins() {
+  const ticket = ++pinTicket;
   try {
-    await navigator.locks.request(linkPinsKey, async () => {
-      const local = await api.storage.local.get(linkPinsKey);
-      const links = linkPins(local[linkPinsKey]);
-      const existing = new Set(posts.map((p) => p.id));
-      const keep = links.filter((key) => key !== id && existing.has(key));
-      if (!links.includes(id)) {
-        if (keep.length >= 50) {
-          status.textContent = uiText('固定できるリンクは50件までです。', 'You can pin up to 50 links.');
-          return;
-        }
-        keep.unshift(id);
-      }
-      await api.storage.local.set({ [linkPinsKey]: keep });
-    });
+    const [ids, local] = await Promise.all([listCardPins(), shortcuts.load()]);
+    if (ticket !== pinTicket) return;
+    const focused = document.activeElement
+      ?.closest<HTMLElement>('.pin-link')
+      ?.closest<HTMLElement>('.panel-row')?.dataset.id;
+    pins = ids;
+    pinned = local.pinned;
+    render(true);
+    if (focused) {
+      const next = list.querySelector<HTMLButtonElement>('[data-id="' + CSS.escape(focused) + '"] .pin-link');
+      (next ?? search).focus({ preventScroll: true });
+    }
   } catch {
     status.textContent = filterError();
   }
@@ -264,7 +276,7 @@ const more = button(uiText('もっと見る', 'Show more'), 'more', () => {
   const previous = limit;
   limit += batch;
   render();
-  list.querySelectorAll('a')[previous]?.focus();
+  list.querySelectorAll<HTMLElement>('.panel-item')[previous]?.focus();
 });
 more.hidden = true;
 const sideSearch = createSideSearch(search, list, more, (reset = true) => {
@@ -290,7 +302,16 @@ const presets = createPanelPresets(
 );
 search.addEventListener('input', presets.sync);
 preferences.append(presets.form);
-top.append(header, save, saved, status, searchRow, sideSearch.action, sideSearch.error, modes);
+const primaryTop = [save, saved, status, searchRow, sideSearch.action, sideSearch.error, modes];
+let other: ReturnType<typeof profileSidePanel> | undefined;
+const picker = profilePicker(
+  uiText('検索・保存する一覧', 'Library for searches and saves'),
+  switchLibrary,
+  () => {
+    void other?.refresh();
+  },
+);
+top.append(header, picker.select, ...primaryTop);
 const activeFilters = el('div', 'active-panel-filters');
 const chips = el('div', 'panel-filter-chips');
 function clearFilters() {
@@ -303,8 +324,7 @@ function clearFilters() {
 const clearLabel = uiText('絞り込みを解除', 'Clear filters');
 activeFilters.append(chips, button(clearLabel, 'panel-clear', clearFilters));
 activeFilters.hidden = true;
-root.append(
-  top,
+const primaryBody = [
   presets.picker,
   presets.message,
   activeFilters,
@@ -315,7 +335,32 @@ root.append(
   heading,
   list,
   more,
-);
+];
+root.append(top, ...primaryBody);
+
+function switchLibrary() {
+  other?.stop();
+  other = undefined;
+  sideSearch.clear();
+  render();
+  top.replaceChildren(header, picker.select);
+  root.replaceChildren(top);
+  library.disabled = picker.current === null;
+  if (picker.current === undefined) {
+    top.append(...primaryTop);
+    root.append(...primaryBody);
+    search.focus();
+  } else if (picker.current) {
+    other = profileSidePanel(picker, () => showPins);
+    root.append(...other.body);
+    other.input.focus();
+  } else {
+    const warning = el('p', 'panel-status', closedLibrary());
+    warning.setAttribute('role', 'status');
+    root.append(warning);
+    picker.select.focus();
+  }
+}
 
 function filterChip(label: string, remove: () => void) {
   const b = button(label, '', () => {
@@ -332,17 +377,25 @@ function filterChip(label: string, remove: () => void) {
 }
 
 function link(item: Favorite) {
-  const a = el('a', 'panel-item');
-  a.href = safeUrl(item.url);
-  a.target = '_blank';
-  a.rel = 'noopener noreferrer';
-  const chosen = (event: MouseEvent) => {
-    if (ranking && !event.defaultPrevented && (event.button === 0 || event.button === 1))
-      void api.runtime.sendMessage({ type: 'truefav:quick-search:chosen', url: a.href }).catch(() => {});
-  };
-  a.addEventListener('click', chosen);
-  a.addEventListener('auxclick', chosen);
-  const domain = new URL(a.href).hostname.replace(/^www\./, '');
+  const note = isNoteUrl(item.url);
+  const entry = note ? el('button', 'panel-item') : el('a', 'panel-item');
+  const domain = note ? uiText('メモ', 'My note') : new URL(item.url).hostname.replace(/^www\./, '');
+  if (entry instanceof HTMLAnchorElement) {
+    entry.href = safeUrl(item.url);
+    entry.target = '_blank';
+    entry.rel = 'noopener noreferrer';
+    const chosen = (event: MouseEvent) => {
+      if (ranking && !event.defaultPrevented && (event.button === 0 || event.button === 1))
+        void api.runtime
+          .sendMessage({ type: 'truefav:quick-search:chosen', url: entry.href })
+          .catch(() => {});
+    };
+    entry.addEventListener('click', chosen);
+    entry.addEventListener('auxclick', chosen);
+  } else {
+    entry.type = 'button';
+    entry.onclick = () => void visit({ kind: 'edit', id: item.id });
+  }
   const network = sidePanelNetwork(item);
   const caption = item.kind === 'post' ? item.text || item.author.name : item.title || item.text;
   const info = el('span', 'item-info');
@@ -350,30 +403,34 @@ function link(item: Favorite) {
   name.dir = 'auto';
   info.append(name, el('small', '', network ? networkName(network) + ' · ' + domain : domain));
   const marker = el('span', 'item-icon');
-  marker.append(icon(network ? 'link' : 'bookmark'));
-  if (showIcons) {
+  marker.append(icon(note ? 'memo' : network ? 'link' : 'bookmark'));
+  if (showIcons && entry instanceof HTMLAnchorElement) {
     marker.classList.add('site-icon');
-    marker.append(chromeSiteIcon(api, a.href, 16));
+    marker.append(chromeSiteIcon(api, entry.href, 16));
   }
   if (network) marker.classList.add('social');
-  a.append(marker, info, icon('external'));
-  a.title = name.textContent + ' · ' + domain;
+  entry.append(marker, info, icon(note ? 'memo' : 'external'));
+  entry.title = name.textContent + ' · ' + domain;
   const row = el('div', 'panel-row');
   row.dataset.id = item.id;
-  const isPinned = pins.includes(item.id);
-  const pin = iconButton(
-    isPinned ? uiText('リンクの固定を解除', 'Unpin link') : uiText('リンクを固定', 'Pin link'),
-    'bookmark',
-    () => void pinLink(item.id),
-  );
-  pin.classList.add('pin-link');
-  pin.setAttribute('aria-pressed', String(isPinned));
+  const pin = panelPin(caption || domain, pins.includes(item.id), async (enabled) => {
+    try {
+      await setCardPin(item.id, enabled);
+    } catch {
+      status.textContent = filterError();
+    }
+  });
   const edit = iconButton(
     uiText('タグを編集', 'Edit tags'),
     'tag',
     () => void visit({ kind: 'tags', id: item.id }),
   );
-  row.append(a, edit, pin);
+  row.append(
+    entry,
+    panelDetail(() => void visit(detailVisit(item))),
+    edit,
+    pin,
+  );
   return row;
 }
 
@@ -390,7 +447,8 @@ function render(refreshControls = false): string | undefined {
     query,
     pinned,
     limit,
-    links: pins,
+    links: showPins ? pins : [],
+    pinnedNotes: showPins,
     ranking,
     excludeUrls: sideSearch.tabs.size ? sideSearch.tabs : undefined,
   });
@@ -433,7 +491,7 @@ function render(refreshControls = false): string | undefined {
         : undefined;
   title.textContent = query
     ? uiText('検索結果', 'Search results')
-    : result.items.some((p) => pins.includes(p.id))
+    : showPins && result.items.some((p) => pins.includes(p.id))
       ? uiText('固定と最近の保存', 'Pinned and recent')
       : uiText('最近の保存', 'Recent saves');
   // タグやSNSで絞り込むときは、該当する保存リンクを開いているタブだけに移動できる。
@@ -442,7 +500,19 @@ function render(refreshControls = false): string | undefined {
     .map(sideSearch.tabButton);
   const total = result.total + tabs.length;
   count.textContent = String(total);
-  list.replaceChildren(...tabs, ...result.items.map(link));
+  // 保存したリンクとタブを1件にまとめた行でも、タイトルはタブ移動、詳細は保存カードを開く。
+  const tabRows = tabs.map((tab) => {
+    const url = tab.dataset.url!;
+    const item = result.matchingTabs.has(url) && savedPanelLink(posts, url);
+    if (!item) return tab;
+    const row = el('div', 'panel-row');
+    row.append(
+      tab,
+      panelDetail(() => void visit(detailVisit(item))),
+    );
+    return row;
+  });
+  list.replaceChildren(...tabRows, ...result.items.map(link));
   more.hidden = result.total <= result.items.length;
   if (active) {
     const match =
@@ -487,9 +557,15 @@ async function refreshRanking() {
 async function load() {
   const current = ++generation;
   try {
-    const [records, local] = await Promise.all([listLibraryPosts(), shortcuts.load(), refreshRanking()]);
+    const [records, local, ids] = await Promise.all([
+      listLibraryPosts(),
+      shortcuts.load(),
+      listCardPins(),
+      refreshRanking(),
+    ]);
     if (current !== generation) return;
     posts = records;
+    pins = ids;
     pinned = local.pinned;
     recall.hidden = local.searches.length === 0;
     recall.replaceChildren(
@@ -517,9 +593,9 @@ watchSiteIcons(api, (enabled) => {
 async function start() {
   // 初回描画前に絞り込みを読み、指定外の保存内容が一瞬見えることも防ぐ。
   try {
-    const saved = await api.storage.local.get([filterKey, linkPinsKey]);
+    const saved = await api.storage.local.get([filterKey, showSidebarPinsKey]);
     filters = normalizeSidePanelSettings(saved[filterKey]);
-    pins = linkPins(saved[linkPinsKey]);
+    showPins = saved[showSidebarPinsKey] !== false;
     folders.open = !filters.tag;
   } catch {
     list.replaceChildren(
@@ -530,14 +606,10 @@ async function start() {
   }
   api.storage.onChanged.addListener((changes, area) => {
     if (area !== 'local') return;
-    if (changes[linkPinsKey]) {
-      const focused = (document.activeElement as HTMLElement)?.closest<HTMLElement>('.panel-row')?.dataset.id;
-      pins = linkPins(changes[linkPinsKey].newValue);
-      render();
-      if (focused)
-        list
-          .querySelector<HTMLButtonElement>('[data-id="' + CSS.escape(focused) + '"] .pin-link')
-          ?.focus({ preventScroll: true });
+    if (changes[showSidebarPinsKey]) {
+      showPins = changes[showSidebarPinsKey].newValue !== false;
+      render(true);
+      void other?.refresh();
     }
     if (changes[filterKey]) setFilters(normalizeSidePanelSettings(changes[filterKey].newValue));
   });
@@ -549,6 +621,7 @@ async function start() {
   const rankChanges = new BroadcastChannel(rankingKey);
   rankChanges.onmessage = refreshRanking;
   subscribe(load);
+  onPinsChanged(refreshPins);
   await load();
 }
 port?.postMessage({ type: 'ready', resize: uiText('サイドバーの幅を変更', 'Resize sidebar') });

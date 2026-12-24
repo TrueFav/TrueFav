@@ -1,6 +1,41 @@
 import type { TranslationTable } from './table';
 
 export const cardsMessages: TranslationTable = {
+  'Fetch page details and article': [
+    '페이지 정보와 본문 가져오기',
+    '获取页面信息和正文',
+    '取得頁面資訊和內文',
+  ],
+  'Could not load the page. The site may restrict access.': [
+    '페이지를 불러올 수 없습니다. 사이트에서 접근을 제한할 수 있습니다.',
+    '无法加载页面，网站可能限制了访问。',
+    '無法載入頁面，網站可能限制了存取。',
+  ],
+  'No page updates found.': ['업데이트할 항목이 없습니다.', '没有可更新的内容。', '沒有可更新的內容。'],
+  'Choose what to save. Only selected fields will be replaced.': [
+    '저장할 항목을 선택하세요. 선택한 항목만 바뀝니다.',
+    '请选择要保存的内容。只会替换选中的字段。',
+    '請選擇要儲存的內容。只會取代選取的欄位。',
+  ],
+  'Save selected fields': ['선택 항목 저장', '保存所选内容', '儲存所選內容'],
+  'Page image URL': ['페이지 이미지 URL', '页面图片网址', '頁面圖片網址'],
+  'Fetch this URL without signing in. Only the image URL is read.': [
+    '로그인 정보 없이 아래 주소에 접속합니다. 이미지는 URL만 가져옵니다.',
+    '将不带登录信息访问下方网址。图片仅获取网址。',
+    '將不帶登入資訊存取下方網址。圖片僅取得網址。',
+  ],
+  'This card has changed. Check the latest version.': [
+    '카드가 변경되었습니다. 최신 내용을 확인하세요.',
+    '此卡片已更改。请查看最新内容。',
+    '此卡片已變更。請查看最新內容。',
+  ],
+  'Loading…': ['불러오는 중…', '正在加载…', '正在載入…'],
+  'Only part of this article was saved.': [
+    '이 글은 일부만 저장되었습니다.',
+    '仅保存了部分文章。',
+    '僅儲存了部分文章。',
+  ],
+
   'Show saved items by {0}': [
     '{0}의 저장된 게시물 보기',
     '查看已保存的“{0}”的作品',
@@ -74,11 +109,12 @@ export const cardsMessages: TranslationTable = {
     '每周仅检查 HTTPS 链接。带有搜索条件的链接和云端共享链接不在检查范围内。',
     '每週僅檢查 HTTPS 連結。附有搜尋條件的連結和雲端分享連結不在檢查範圍內。',
   ],
-  'Some sites block link checks from the web app.': [
-    '일부 사이트는 웹 앱에서 링크를 확인할 수 없습니다.',
-    '部分网站不允许网页版检查链接。',
-    '部分網站不允許網頁版檢查連結。',
-  ],
+  'Starting a check contacts the selected sites from this device. A site that blocks access to the response is not marked as broken.':
+    [
+      '확인을 시작하면 이 기기에서 선택한 사이트에 접속합니다. 응답을 읽을 수 없는 경우에는 끊어진 링크로 표시하지 않습니다.',
+      '开始检查后，此设备会连接所选网站。若网站不允许读取响应，不会将链接标为失效。',
+      '開始檢查後，此裝置會連線至所選網站。若網站不允許讀取回應，不會將連結標為失效。',
+    ],
   'Choose a site for weekly checks ({0} enabled).': [
     '사이트를 선택해 매주 확인을 설정하세요(사용 중 {0}개).',
     '选择站点设置每周检查（已启用 {0} 个）。',

@@ -33,6 +33,35 @@
   font-weight: 600;
 }
 
+.preference-group {
+  margin: 22px 0 6px;
+  color: #835130;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.6;
+}
+.preference-group:first-child {
+  margin-top: 2px;
+}
+.settings-jumps {
+  display: flex;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+  gap: 4px 14px;
+}
+.settings-jumps button {
+  font-size: 13px;
+  min-height: 34px;
+  background: none;
+  border: 0;
+  padding: 2px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  color: #864122;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
 .settings-shortcuts,
 .settings-guides {
   margin-block: 12px;

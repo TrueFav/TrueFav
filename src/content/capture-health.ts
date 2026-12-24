@@ -156,7 +156,10 @@ export function captureHealth(
   notify: (recovery: CaptureRecovery) => () => void,
 ) {
   const win = doc.defaultView!;
-  const pending = new Map<Element, { action: SocialAction; cancel(): void }>();
+  const pending = new Map<
+    Element,
+    { action: SocialAction; cancel(): void; control(): Element | undefined }
+  >();
   const missed = new Map<SocialAction, number>();
   let nextNotice = 0;
   let dismiss: (() => void) | undefined;
@@ -179,16 +182,37 @@ export function captureHealth(
     const { action } = before;
     const page = win.location.href;
     const initial = captureCandidate(site, button);
+    // 描画し直されたボタンだけを、押した場所・両隣・投稿URLが変わらない場合に追う。
+    // リストが別の投稿を再利用した場合や同一の操作を特定できない場合は通知を作らない。
+    const parent = button.parentElement;
+    const left = button.previousElementSibling;
+    const right = button.nextElementSibling;
+    function control() {
+      if (button.isConnected) return button.parentElement === parent ? button : undefined;
+      if (!initial || !parent?.isConnected) return;
+      const replacement = left ? left.nextElementSibling : parent.firstElementChild;
+      if (
+        !replacement?.matches(controls) ||
+        replacement.parentElement !== parent ||
+        replacement.nextElementSibling !== right ||
+        replacement === right
+      )
+        return;
+      if (captureCandidate(site, replacement) === initial) return replacement;
+    }
     let timer: number | undefined;
     function cancel() {
       observer.disconnect();
+      siblings.disconnect();
       win.clearTimeout(expire);
       win.clearTimeout(timer);
       pending.delete(button);
     }
     function selected() {
       if (!enabled(action) || page !== win.location.href) return false;
-      const current = toggle(button, site);
+      const live = control();
+      if (!live || (initial && captureCandidate(site, live) !== initial)) return false;
+      const current = toggle(live, site);
       return current?.action === action && current.selected;
     }
     function check() {
@@ -207,16 +231,21 @@ export function captureHealth(
           hide();
           dismiss = notify({
             action,
-            candidate: () =>
-              initial && selected() && captureCandidate(site, button) === initial ? initial : undefined,
+            candidate: () => (initial && selected() ? initial : undefined),
           });
         }
       }, 1600);
     }
     const observer = new win.MutationObserver(check);
     const expire = win.setTimeout(cancel, 8000);
-    pending.set(button, { action, cancel });
-    observer.observe(button, {
+    pending.set(button, { action, cancel, control });
+    const siblings = new win.MutationObserver(() => {
+      observer.disconnect();
+      const live = control();
+      if (live) observer.observe(live, attributes);
+      check();
+    });
+    const attributes: MutationObserverInit = {
       attributes: true,
       attributeFilter: [
         'aria-pressed',
@@ -229,7 +258,9 @@ export function captureHealth(
         'data-clipped',
         'data-state',
       ],
-    });
+    };
+    observer.observe(button, attributes);
+    if (initial && parent) siblings.observe(parent, { childList: true });
   }
   return {
     watch(target: Element, expected?: SocialAction) {
@@ -243,9 +274,11 @@ export function captureHealth(
     },
     handled(element: Element, action: SocialAction) {
       // 保存処理がボタン内のアイコンや外枠を手掛かりにした場合も同じ操作として扱う。
-      for (const [button, operation] of pending)
-        if (operation.action === action && (button.contains(element) || element.contains(button)))
-          operation.cancel();
+      for (const [button, operation] of pending) {
+        if (operation.action !== action) continue;
+        const live = operation.control() ?? button;
+        if (live.contains(element) || element.contains(live) || element === button) operation.cancel();
+      }
       missed.delete(action);
       hide();
     },

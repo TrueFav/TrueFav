@@ -1,9 +1,10 @@
+import { backupStamp } from './backup-age';
 import { openedProfile } from '../lib/profile-context';
 import { inspectionResult } from './backup-inspection';
 import { backupPassword } from './backup-password';
 import { passwordField } from './password-field';
 import type { BackupJob } from '../integrations/automation/contract';
-import { currentLanguage, uiText } from '../lib/i18n';
+import { uiText } from '../lib/i18n';
 import {
   backupState,
   clearRecoveryHistory,
@@ -215,10 +216,9 @@ export function recoveryControls(panel: HTMLElement, { refresh }: LibraryView, j
 
     for (const point of state.history) {
       const row = el('div', 'recovery-point');
-      const date = new Date(point.at);
       const title = el('div');
       title.append(
-        el('strong', '', date.toLocaleString(currentLanguage())),
+        el('strong', '', backupStamp(point.at, false)),
         el(
           'small',
           '',
@@ -248,7 +248,7 @@ export function recoveryControls(panel: HTMLElement, { refresh }: LibraryView, j
               download(
                 await recoveryArchive(point),
                 'truefav-' +
-                  date.toISOString().replace(/[:.]/g, '-') +
+                  new Date(point.at).toISOString().replace(/[:.]/g, '-') +
                   (point.encrypted ? '.tfbackup' : '.jsonl'),
                 'application/octet-stream',
               );

@@ -198,6 +198,7 @@ async function checkOpenTabs(panel) {
   await tabs.nth(2).waitFor();
   await links(panel, tweet);
   assert.equal(await tabs.count(), 3);
+  assert.equal(await panel.locator('.panel-tab + .panel-detail').count(), 1);
   assert.equal(await panel.locator('.count').innerText(), '4');
   assert.deepEqual(await tabs.evaluateAll((items) => items.map((el) => el.dataset.url)), [
     report,
@@ -528,6 +529,20 @@ try {
   assert.equal(await cards.locator('a[href="' + siteUrl + '"]').count(), 0);
   panel = await open(site);
   await links(panel, report);
+  await panel
+    .locator('.panel-row')
+    .filter({ has: panel.locator('a[href="' + report + '"]') })
+    .locator('.panel-detail')
+    .click();
+  const detail = reopened.locator('dialog.card-detail[open]');
+  await detail.locator('.detail-title').waitFor();
+  assert.equal(reopened.url(), index);
+  assert.ok(!context.pages().some((p) => p.url() === report));
+  await reopened.keyboard.press('Escape');
+  await detail.waitFor({ state: 'hidden' });
+  console.log('PASS サイドバーの詳細ボタンから保存したカードを一覧で開く');
+  panel = await open(site);
+  await links(panel, report);
   await showAll();
   assert.equal(await panel.locator('.panel-compact').count(), 0);
   await panel.locator('.panel-folders summary').click();
@@ -547,7 +562,7 @@ try {
   await links(panel, report);
   await showAll();
   await panel.waitForFunction((url) => document.querySelector('.panel-item')?.href === url, tweet);
-  await panel.locator('.panel-row').first().locator('.icon-button').first().click();
+  await panel.locator('.panel-row').first().getByRole('button', { name: 'タグを編集', exact: true }).click();
   await reopened.getByRole('dialog').waitFor();
   await reopened.keyboard.press('Escape');
   const query = reopened.locator('input[type=search]').first();

@@ -132,7 +132,7 @@ function external(value) {
   return url.href;
 }
 
-function describe({post: p, article}) {
+function describe({post: p, article, pin}) {
   const author = p.author || p.social?.author;
   const name = p.authorOverride || author?.name || p.pixiv?.author || p.nicoAuthor?.name || p.instagram?.author;
   const byline = [name, author?.handle].filter(Boolean).join(' ');
@@ -141,7 +141,7 @@ function describe({post: p, article}) {
   const link = external(p.fileCloudUrl || p.url);
   const title = p.title || byline || p.file?.name || kind;
   const terms = [title, byline, p.text, p.memo, link, p.file?.name, p.notePath, ...(p.noteAliases || []), ...p.tags, ...(p.pixiv?.tags || p.nicoTags || [])];
-  return { p, kind, link, note, title, byline, article, text: fold(terms.filter(Boolean).join('\n')) };
+  return { p, kind, link, note, title, byline, article, pin, text: fold(terms.filter(Boolean).join('\n')) };
 }
 
 const preview = byId('preview');
@@ -201,7 +201,7 @@ function renderCard(cardData, words) {
   const source = element('div', '', 'source');
   const time = element('time', labels.saved + '  ' + format(p.savedAt));
   time.dateTime = p.savedAt;
-  source.append(element('strong', kind + (byline && title !== byline ? '  ·  ' + byline : '')), time);
+  source.append(element('strong', (cardData.pin ? '📌 ' : '') + kind + (byline && title !== byline ? '  ·  ' + byline : '')), time);
   card.append(source, element('h2', title));
   if (p.text) card.append(element('p', p.text));
   const embedded = new Map();
@@ -307,7 +307,7 @@ search.oninput = () => {
 
 // 主に画像が多い場合に備え、ブロック単位で処理し、HTML内の元のテキストは読み終えたら解放する。
 async function load() {
-  const backup = [], available = new Set();
+  const backup = [], available = new Set(), ranks = new Set();
   let header, end, previous = '', articles = 0;
   const pending = byId('pending');
   pending.max = byId('data').childElementCount;
@@ -335,6 +335,10 @@ async function load() {
         end = row;
       } else {
         if (row.post.id <= previous || row.post.deletedAt || row.post.trashedAt) throw Error();
+        if ('pin' in row) {
+          if (!Number.isSafeInteger(row.pin) || row.pin < 1 || ranks.has(row.pin)) throw Error();
+          ranks.add(row.pin);
+        }
         previous = row.post.id;
         for (const tag of row.post.tags) available.add(tag);
         if (row.article?.text) articles++;
@@ -346,9 +350,12 @@ async function load() {
   const created = byId('created');
   created.dateTime = header.exportedAt;
   created.textContent = labels.exported + '  ' + format(header.exportedAt);
-  cards.sort((a,b) => b.p.savedAt.localeCompare(a.p.savedAt));
+  // カードのないピン留めタグは絞り込みに表示しない。元の復元データには残す。
+  cards.sort((a,b) => (a.pin ?? Infinity) - (b.pin ?? Infinity) || b.p.savedAt.localeCompare(a.p.savedAt));
   resolveNote = resolveNotes(cards.map((card) => card.p));
-  for (const tag of [...available].sort(new Intl.Collator(document.documentElement.lang).compare))
+  const pinned = new Map((header.shortcuts?.pinned || []).map((tag, index) => [tag, index]));
+  const compare = new Intl.Collator(document.documentElement.lang).compare;
+  for (const tag of [...available].sort((a,b) => (pinned.get(a) ?? Infinity) - (pinned.get(b) ?? Infinity) || compare(a,b)))
     tags.add(new Option(tag, tag));
   apply();
   const restore = byId('save-backup');

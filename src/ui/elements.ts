@@ -1,6 +1,8 @@
 import { currentLanguage, uiText } from '../lib/i18n';
 
 export type IconName =
+  | 'expand'
+  | 'shrink'
   | 'profile'
   | 'lock'
   | 'file'
@@ -28,11 +30,14 @@ export type IconName =
   | 'sparkle'
   | 'menu'
   | 'sidebar'
+  | 'history'
   | 'refresh'
   | 'external'
   | 'play';
 
 const paths: Record<IconName, string[]> = {
+  expand: ['M4 10V4h6M14 4h6v6M20 14v6h-6M10 20H4v-6'],
+  shrink: ['M4 10h6V4M14 4v6h6M20 14h-6v6M10 20v-6H4'],
   file: ['M14 2.5H6a2 2 0 0 0-2 2v15a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-11z', 'M14 2.5v6h6M8 13h8M8 17h5'],
   play: ['M7 4.5 19 12 7 19.5Z'],
   memo: [
@@ -72,6 +77,7 @@ const paths: Record<IconName, string[]> = {
     'M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM9 4v16',
     'M16 9l-3 3 3 3',
   ],
+  history: ['M3 4v5h5M3 9a9 9 0 1 1 0 6M12 7v5l3 2'],
   refresh: ['M20 11a8 8 0 0 0-14-5L3 9m0-6v6h6M4 13a8 8 0 0 0 14 5l3-3m0 6v-6h-6'],
   external: ['M14 3h7v7M21 3 10 14M10 3H3v18h18v-7'],
 };

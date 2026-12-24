@@ -91,7 +91,7 @@ export function createMemoEditor(libraryView: LibraryView) {
     const cancel = button(uiText('キャンセル', 'Cancel'), 'button secondary small', close);
     buttons.append(cancel, save);
     const format = markdownEditor(input, save, post);
-    const clearDraft = memoRecovery(input, format.root, { id: post.id });
+    const clearDraft = memoRecovery(input, format, { post });
     form.append(input, format.root, buttons);
 
     // 文字の変換中は、確定や取り消しのキーを入力側に任せる。
@@ -127,7 +127,7 @@ export function createMemoEditor(libraryView: LibraryView) {
             library.searched = '';
             renderGrid();
           } else {
-            await updateMemo(post.id, draft.value, draft.base);
+            await updateMemo(post.id, draft.value, draft.base, format.revision());
             await clearDraft?.();
             await refresh();
           }

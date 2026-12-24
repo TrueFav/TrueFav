@@ -12,6 +12,31 @@ const read = (file) => readFileSync('web-dist/' + file, 'utf8');
 const base = publicBase(process.env.TRUEFAV_WEB_PUBLIC_URL);
 const locales = { ja: 'ja_JP', en: 'en_US', ko: 'ko_KR', 'zh-CN': 'zh_CN', 'zh-TW': 'zh_TW' };
 
+// Play から開くポリシーは、アプリと同じ全文を接続やスクリプトなしで読める。
+{
+  const policy = JSON.parse(readFileSync('src/lib/android-privacy.json', 'utf8'));
+  const win = new Window();
+  try {
+    const doc = new win.DOMParser().parseFromString(read('android-privacy.html'), 'text/html');
+    assert.equal(doc.querySelectorAll('script, iframe, [src], link, form').length, 0);
+    assert.deepEqual(Object.keys(policy.locales), Object.keys(locales));
+    for (const lang of Object.keys(locales)) {
+      const copy = policy.locales[lang];
+      const item = doc.getElementById(lang);
+      assert.equal(item.lang, lang);
+      assert.equal(doc.querySelector('nav a[href="#' + lang + '"]').textContent, copy.name);
+      assert.equal(item.querySelector('h2').textContent, copy.title);
+      assert.equal(item.querySelector('a').getAttribute('href'), 'mailto:' + policy.contact);
+      assert.deepEqual(
+        [...item.querySelectorAll('h3')].map((h) => [h.textContent, h.nextElementSibling.textContent]),
+        copy.sections,
+      );
+    }
+  } finally {
+    await win.happyDOM.close();
+  }
+}
+
 // リダイレクトや共有のパラメーターを含むURLは索引に載せない。
 async function checkSearchFiles() {
   if (base !== 'https://truefav.github.io/') {

@@ -1,3 +1,4 @@
+import { transferTitle } from '../lib/local-care-labels';
 import { webext } from '../lib/extension';
 import { currentLanguage, uiText } from '../lib/i18n';
 import { hasPagePanel } from '../lib/page-panel';
@@ -10,6 +11,8 @@ interface EmptyLibraryOptions {
   trashCount: number;
   handoff?: HTMLButtonElement;
   addBookmark(): void;
+  addNote(): void;
+  transfer(): void;
   openTrash(): void;
   openSettings(tab: 'social' | 'data' | 'storage' | 'advanced'): void;
 }
@@ -199,6 +202,10 @@ export function emptyLibrary(options: EmptyLibraryOptions) {
       'plus',
     ),
   );
+  if (!trashCount)
+    actions.append(
+      button(uiText('メモを追加', 'Add note'), 'button secondary first-note', options.addNote, 'memo'),
+    );
   if (!web && !trashCount) {
     actions.append(
       button(
@@ -268,7 +275,10 @@ export function emptyLibrary(options: EmptyLibraryOptions) {
       options.handoff.id = 'handoff-open';
       choices.append(options.handoff);
     }
-    choices.append(backup);
+    choices.append(
+      backup,
+      button(transferTitle(), 'button secondary guide-transfer', options.transfer, 'arrow'),
+    );
     transfer.append(
       connect,
       el(

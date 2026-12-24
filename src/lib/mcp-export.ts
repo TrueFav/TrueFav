@@ -1,9 +1,9 @@
-import { phixivAvailable } from './phixiv';
+import { artworkSharingId, changeArtworkGrants, phixivAvailable, validArtworkId } from './phixiv';
 import { UserError } from './user-error';
 import { verifyBackup, writeBackup } from './backup';
 import { uiText } from './i18n';
 import { matchesMcpTag, sharedCard } from './mcp-scope';
-import { getMeta, setMeta } from './repository';
+import { getMeta, readBackupBatch, setMeta } from './repository';
 import { mainDatabase } from './profile-context';
 import { request } from './indexed-db';
 import type { Favorite } from './types';
@@ -17,8 +17,11 @@ export type McpScope = {
   images: boolean;
   files?: boolean;
   phixiv?: true;
+  phixivImages?: true;
 };
 export type McpState = McpScope & {
+  artworkGrants?: string[];
+  revision?: string;
   name: string;
   count: number;
   updatedAt: number;
@@ -26,6 +29,8 @@ export type McpState = McpScope & {
   unverified?: boolean;
   paused?: boolean;
 };
+
+type ExportSettings = McpScope & Pick<McpState, 'artworkGrants'>;
 
 type Target = FileSystemFileHandle & {
   queryPermission(options: { mode: 'readwrite' }): Promise<PermissionState>;
@@ -62,6 +67,7 @@ function sharingOptions(scope: McpScope) {
     images: scope.images === true,
     files: scope.files === true,
     ...(scope.phixiv === true && { phixiv: true as const }),
+    ...(scope.phixiv === true && scope.phixivImages === true && { phixivImages: true as const }),
   };
 }
 
@@ -72,9 +78,19 @@ async function current() {
   // 画面に表示する許可と、共有ファイルに書き出す項目をそろえる。
   Object.assign(entry.state, sharingOptions(entry.state));
   if (entry.state.phixiv !== true) delete entry.state.phixiv;
+  if (!entry.state.phixiv || entry.state.phixivImages !== true) delete entry.state.phixivImages;
+  const grants = entry.state.artworkGrants;
+  if (!entry.state.phixiv || !Array.isArray(grants) || !grants.every(validArtworkId))
+    delete entry.state.artworkGrants;
 
   // 旧版でも初回書き込みの途中で画面を閉じると、照合用の値が空のまま残る。
   if (!entry.digest) entry.state.unverified = true;
+  // 共有先の識別子がない旧設定は、最初の表示時に識別子だけを補い、許可は引き継がない。
+  if (entry.state.phixiv && !entry.state.revision && !entry.state.unverified) {
+    entry.state.revision = crypto.randomUUID();
+    delete entry.state.artworkGrants;
+    await setMeta(key, entry);
+  }
   return entry;
 }
 
@@ -140,13 +156,13 @@ export function writeOutsideMcpFile<T>(
 }
 
 // 共有の指定にはマイタグだけを使う。保存元サイトの自動タグでは共有しない。
-export function projectMcpCard(post: Favorite, scope: McpScope): Favorite | undefined {
+export function projectMcpCard(post: Favorite, scope: ExportSettings): Favorite | undefined {
   if (!matchesMcpTag(post, scope.tag, scope.files, scope.memos)) return;
   return sharedCard(post, scope);
 }
 
 // 共有停止時は scope を省略し、カードが0件の有効な JSONL を作る。
-async function snapshot(scope?: McpScope) {
+async function snapshot(scope?: ExportSettings) {
   const parts: Blob[] = [];
   let content = '';
 
@@ -157,12 +173,19 @@ async function snapshot(scope?: McpScope) {
     undefined,
     (hash) => {
       // カードが同じでも、共有ヘッダーの許可が変わったら書き直す。
-      content = scope?.phixiv === true ? `phixiv:${hash}` : hash;
+      content =
+        scope?.phixivImages === true
+          ? `phixiv-work-images:${hash}`
+          : scope?.phixiv === true
+            ? `phixiv-work:${hash}`
+            : hash;
     },
     scope
       ? {
           articles: scope.articles,
           phixiv: scope.phixiv === true,
+          phixivImages: scope.phixivImages === true,
+          artworkGrants: scope.artworkGrants,
           project: (post) => projectMcpCard(post, scope),
         }
       : 'empty',
@@ -221,18 +244,29 @@ async function replace(handle: Target, blob: Blob, previous?: ExportRecord) {
   return { digest: expected, modified: saved.lastModified };
 }
 
+function exportOptions(scope: McpScope) {
+  const [tag] = normalizeTags([scope.tag]);
+  if (!tag || (scope.phixiv && !phixivAvailable) || (scope.phixivImages && scope.phixiv !== true))
+    throw new Error('Invalid MCP export settings');
+  return { tag, ...sharingOptions(scope) };
+}
+
 export function startMcpExport(file: FileSystemFileHandle, scope: McpScope): Promise<McpState> {
   return exclusive(async () => {
-    const [tag] = normalizeTags([scope.tag]);
-    if ((scope.phixiv && !phixivAvailable) || !tag || !/\.jsonl$/i.test(file.name) || (await current()))
-      throw new Error('Invalid MCP export settings');
+    const options = exportOptions(scope);
+    if (!/\.jsonl$/i.test(file.name) || (await current())) throw new Error('Invalid MCP export settings');
 
     const handle = file as Target;
-    const options = { tag, ...sharingOptions(scope) };
 
     await checkTarget(handle);
     const { blob, count, content } = await snapshot(options);
-    const state = { ...options, name: handle.name, count, updatedAt: Date.now() };
+    const state = {
+      ...options,
+      name: handle.name,
+      count,
+      updatedAt: Date.now(),
+      revision: crypto.randomUUID(),
+    };
 
     // 書き出しを始める前に出力先を記録する。途中で画面を閉じても、
     // 次に開いたときにどのファイルを確認すべきか分かるようにする。
@@ -255,6 +289,124 @@ export function startMcpExport(file: FileSystemFileHandle, scope: McpScope): Pro
       return pending;
     }
   });
+}
+
+// 編集中の自動更新は許す。別のタブで停止・再開または範囲変更されていたら、古い画面から上書きしない。
+function sameExport(entry: ExportRecord | undefined, previous: McpState): entry is ExportRecord {
+  return (
+    !!entry &&
+    !entry.state.paused &&
+    !entry.state.unverified &&
+    previous.name === entry.state.name &&
+    previous.revision === entry.state.revision &&
+    (previous.revision !== undefined || previous.updatedAt === entry.state.updatedAt)
+  );
+}
+
+export function mcpEditLimits(previous: McpState) {
+  return withMcpExport(async (entry) => {
+    if (!sameExport(entry, previous)) throw new Error('MCP settings changed');
+    return {
+      tag: !!entry.inbox,
+      memos: !!entry.inbox?.allowed.includes('replace'),
+    };
+  });
+}
+
+export function changeMcpExport(previous: McpState, input: McpScope): Promise<McpState> {
+  return withMcpExport(async (entry) => {
+    const options: ExportSettings = exportOptions(input);
+    // 依頼ファイルとCLIのタグ、置き換えの前提となるメモ共有は、受信箱の利用中には変えない。
+    if (
+      !sameExport(entry, previous) ||
+      (entry.inbox &&
+        (entry.state.tag !== options.tag || (entry.inbox.allowed.includes('replace') && !options.memos)))
+    )
+      throw new Error('MCP settings changed');
+    // 作品ごとの許可はフォームから受け取らず、同じタグ・同じリンク設定のときだけ引き継ぐ。
+    const { tag, phixiv, phixivImages, artworkGrants } = entry.state;
+    if (
+      phixiv &&
+      options.phixiv &&
+      tag === options.tag &&
+      phixivImages === options.phixivImages &&
+      artworkGrants
+    )
+      options.artworkGrants = artworkGrants;
+    return updateExport(entry, options);
+  });
+}
+
+// 表示後に共有先や作品が変更されていないか、書き出しと同じロック内で確認する。
+export function setLocalArtworkGrant(
+  currentRevision: string | undefined,
+  post: Favorite,
+  permitted: boolean,
+): Promise<McpState> {
+  return withMcpExport(async (entry) => {
+    const id = artworkSharingId(post);
+    if (
+      !entry ||
+      entry.state.paused ||
+      entry.state.unverified ||
+      !currentRevision ||
+      entry.state.revision !== currentRevision ||
+      !entry.state.phixiv ||
+      !id
+    )
+      throw new Error('MCP settings changed');
+    const { entries } = await readBackupBatch(IDBKeyRange.only(post.id), {
+      articles: false,
+      project: (saved) => saved,
+    });
+    const saved = entries[0]?.post;
+    if (
+      !saved ||
+      saved.updatedAt !== post.updatedAt ||
+      artworkSharingId(saved) !== id ||
+      !projectMcpCard(saved, entry.state)
+    )
+      throw new Error('Shared artwork changed');
+    const state = await updateExport(entry, {
+      ...exportOptions(entry.state),
+      artworkGrants: changeArtworkGrants(entry.state, id, permitted),
+    });
+    if (state.problem) throw new Error('Could not verify MCP file');
+    return state;
+  });
+}
+
+async function updateExport(entry: ExportRecord, options: ExportSettings): Promise<McpState> {
+  const { handle } = entry;
+  if ((await handle.queryPermission({ mode: 'readwrite' })) === 'prompt')
+    await handle.requestPermission({ mode: 'readwrite' });
+  await checkTarget(handle, entry);
+  const { blob, count, content } = await snapshot(options);
+  const state = {
+    ...options,
+    name: handle.name,
+    count,
+    updatedAt: Date.now(),
+    revision: crypto.randomUUID(),
+  };
+  // ファイル確定後に状態の記録が中断しても、以前の範囲で自動更新を再開させない。
+  const pending = { ...state, problem: true, unverified: true };
+  await setMeta(key, { ...entry, state: pending });
+  try {
+    const identity = await replace(handle, blob, entry);
+    await setMeta(key, { ...entry, ...identity, state, content });
+    return state;
+  } catch {
+    // 旧ファイルがそのまま残る場合にだけ、元の設定からやり直せるようにする。
+    try {
+      await checkTarget(handle, entry);
+      entry.state.problem = true;
+      await setMeta(key, entry);
+      return entry.state;
+    } catch {
+      return pending;
+    }
+  }
 }
 
 // 受信箱は現在の共有設定にだけ紐付ける。共有の停止・再開で以前の権限は引き継がない。

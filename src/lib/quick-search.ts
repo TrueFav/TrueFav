@@ -1,10 +1,11 @@
 import { uiText } from './i18n';
+import type { DetailVisit } from './library-visit';
 export const openTabsKey = 'truefav:quick-search:tabs';
 export const webSearchKey = 'truefav:quick-search:web';
 export const newTabSuggestionsKey = 'truefav:new-tab:suggestions';
 export const searchFilterKey = 'truefav:side-panel:filters';
 export type SearchAction = 'url' | 'web' | 'lookup';
-export type SearchLink = { url: string; title: string; tabId?: number };
+export type SearchLink = { url: string; title: string; tabId?: number; detail?: DetailVisit };
 export type OpenTabLink = SearchLink & { tabId: number };
 export const openTabLabel = () => uiText('タブに切り替え', 'Switch to tab');
 export const missingTabLabel = () =>

@@ -1,10 +1,13 @@
 import { showSaveDestination } from './save-destination';
 import { markdownEditor } from './markdown-note';
-import { saveNote } from '../lib/client';
+import { loadAttachments, saveNote } from '../lib/client';
+import { hasDeferredImages } from '../lib/attachment-summary';
+import { attachmentEditor } from './attachments';
 import { uiText } from '../lib/i18n';
 import { createNote } from '../lib/note';
 import type { Bookmark } from '../lib/types';
-import { action, dialog, toast } from './dialogs';
+import { savedWithUndo } from './save-undo';
+import { action, currentDialog, dialog } from './dialogs';
 import { button, el } from './elements';
 import { isDemo, library, type LibraryView } from './library-state';
 import { sharingPanel } from './mcp-card-preview';
@@ -12,7 +15,16 @@ import { tagField } from './tag-editor';
 import { memoRecovery } from './memo-draft';
 
 // 独立したメモは本文が必須。ページ用のURL・投稿者・画像取得の処理は通さない。
-export function editNote({ render, refresh }: LibraryView, current?: Bookmark) {
+export function editNote(view: LibraryView, current?: Bookmark) {
+  const { render, refresh } = view;
+  if (current && hasDeferredImages(current)) {
+    const owner = currentDialog;
+    void action(async () => {
+      const attachments = await loadAttachments(current);
+      if (currentDialog === owner) editNote(view, { ...current, attachments });
+    });
+    return;
+  }
   const modal = dialog(
     current ? uiText('メモを編集', 'Edit note') : uiText('メモを追加', 'Add note'),
     current
@@ -48,15 +60,23 @@ export function editNote({ render, refresh }: LibraryView, current?: Bookmark) {
   const tags = tagField(current ? { site: '', tags: current.tags } : undefined);
   const save = button(uiText('保存する', 'Save'), 'button primary', undefined, 'check');
   const format = markdownEditor(memo, save, current);
-  const clearDraft = memoRecovery(memo, format.root, { id: current?.id, title });
+  const images = isDemo
+    ? undefined
+    : attachmentEditor(modal.box, current?.attachments, save, {
+        allowSharing: false,
+        canAdd: () => !form.inert,
+      });
+  const clearDraft = memoRecovery(memo, format, { post: current, title, images });
   form.append(titleLabel, memoLabel, format.root, tags.element);
+  if (images) form.append(images.panel);
   modal.body.append(form);
 
   save.type = 'submit';
   save.setAttribute('form', form.id);
   const validate = () => {
-    save.disabled = form.inert || !memo.value.trim();
+    save.disabled = form.inert || !!images?.busy || !memo.value.trim();
   };
+  images?.onImagesChange(validate);
   memo.addEventListener('input', validate);
   memo.addEventListener('keydown', (event) => {
     if (!event.isComposing && event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
@@ -70,10 +90,11 @@ export function editNote({ render, refresh }: LibraryView, current?: Bookmark) {
     if (save.disabled || !memo.value.trim()) return;
     const values = tags.read();
     if (!values) return;
-    const input = { title: title.value, memo: memo.value, tags: values };
+    const input = { title: title.value, memo: memo.value, tags: values, ...images?.changes() };
     form.inert = save.disabled = true;
     void action(async () => {
       try {
+        let created: Bookmark | undefined;
         if (isDemo) {
           // デモの変更は表示中の一覧だけに留める。
           const note = await createNote(input);
@@ -93,12 +114,13 @@ export function editNote({ render, refresh }: LibraryView, current?: Bookmark) {
           library.searched = '';
           render();
         } else {
-          await saveNote(input, current);
+          const saved = await saveNote(input, current, format.revision());
+          if (!current) created = saved;
           await clearDraft?.();
           await refresh();
         }
         modal.close();
-        toast(uiText('メモを保存しました', 'Note saved'));
+        savedWithUndo(uiText('メモを保存しました', 'Note saved'), created, refresh);
       } finally {
         form.inert = false;
         validate();

@@ -2,6 +2,7 @@ import type { OtherTabStatus } from './sync-tabs';
 import { SyncWatch } from './sync-watch';
 import type { CloudProvider } from './cloud-auth';
 import type { ArticleProgress } from './article-sync';
+import type { SyncSummary } from './sync-changes';
 
 // 件数は現在の工程だけを示す。送信対象と、保存先で実際に確認した件数は区別する。
 export type SyncProgress =
@@ -28,6 +29,10 @@ export interface SyncState {
   message?: string;
   recovery?: string;
   lastSynced?: string;
+  summary?: SyncSummary;
+  // 失敗の文言は担当タブ内でのみ保持する。
+  lastFailure?: { at: string; reason: string };
+  pendingMigrationCount?: number;
   pendingMemoCount?: number;
 }
 

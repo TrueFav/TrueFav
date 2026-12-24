@@ -4,6 +4,7 @@ import { createDriveItemOnce, driveMetadata, findDriveChild } from './drive-crea
 import { uiText } from './i18n';
 import { cleanTitle } from './drive-pagination';
 import { packName } from './packed-format';
+import { pinDirectory, pinFile } from './pin-path';
 
 const installed = new WeakSet<object>();
 const uploadRoot = 'https://www.googleapis.com/upload/drive/v2/files';
@@ -115,7 +116,11 @@ function savedFile(backend: DriveBackend, response: DriveResponse) {
   }
   return {
     id: metadata.id as string,
-    saved: { statusCode: 200, contentType: metadata.mimeType, revision: backend.stripQuotes(metadata.etag) },
+    saved: {
+      statusCode: 200,
+      contentType: metadata.mimeType,
+      revision: backend.stripQuotes(metadata.etag),
+    },
   };
 }
 
@@ -140,7 +145,11 @@ export function installDrivePutFix(value: unknown): void {
     if ((id && options.ifNoneMatch === '*') || (!id && options.ifMatch)) return conflict;
 
     const mimeType = contentType.split(';')[0].trim();
-    const metadata: { mimeType: string; title?: string; parents?: { id: string }[] } = { mimeType };
+    const metadata: {
+      mimeType: string;
+      title?: string;
+      parents?: { id: string }[];
+    } = { mimeType };
     const headers: Record<string, string> = {
       'Content-Type': 'application/json; charset=UTF-8',
       'X-Upload-Content-Type': mimeType,
@@ -185,7 +194,8 @@ export function installDrivePutFix(value: unknown): void {
     const parent = metadata.parents![0].id;
     const title = metadata.title!;
     const folder = { id: parent, name: fullPath.split('/').at(-2)! };
-    if (!['posts', 'articles'].includes(folder.name)) throw invalidResponse();
+    if (!['posts', 'articles'].includes(folder.name) && path !== pinDirectory + pinFile)
+      throw invalidResponse();
     let saved: PutResponse | undefined;
     try {
       const outcome = await createDriveItemOnce({

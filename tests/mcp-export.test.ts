@@ -4,9 +4,12 @@ import 'fake-indexeddb/auto';
 import { readBackupSnapshot, verifyBackup } from '../src/lib/backup';
 import {
   acknowledgeMcpFile,
+  changeMcpExport,
+  mcpEditLimits,
   mcpState,
   pauseMcpExport,
   refreshMcpExport,
+  setLocalArtworkGrant,
   startMcpExport,
   setupInbox,
   stopInbox,
@@ -187,8 +190,8 @@ test('phixivの許可は共有用ファイルだけに記録し、許可が欠�
   await startMcpExport(target.handle, { ...scope, phixiv: true });
   assert.equal((await mcpState())?.phixiv, true);
   const text = await target.file.text();
-  assert.equal(JSON.parse(text.split('\n')[0]).mcp.phixiv, true);
-  assert.doesNotMatch(text, /phixivUrl|phixiv\.net/);
+  assert.deepEqual(JSON.parse(text.split('\n')[0]).mcp, { phixiv: false, phixivPerWork: true });
+  assert.doesNotMatch(text, /phixivUrl|phixivArtwork|phixiv\.net/);
   await refreshMcpExport();
   assert.equal(target.commits, 1);
 
@@ -202,6 +205,134 @@ test('phixivの許可は共有用ファイルだけに記録し、許可が欠�
   assert.equal(JSON.parse((await target.file.text()).split('\n')[0]).mcp.phixiv, false);
   await stopMcpExport();
   assert.doesNotMatch(await target.file.text(), /phixiv|24001122/);
+});
+
+test('一括許可しかない旧設定は、共有先を識別し直して新たな許可を待つ', async (t) => {
+  mockHandles(t);
+  const target = new Destination();
+  const card = await saveBookmark(
+    { ...draft, url: 'https://www.pixiv.net/artworks/112233', tags: [scope.tag] },
+    'new',
+  );
+  t.after(() => removePosts([card.id]));
+  await startMcpExport(target.handle, { ...scope, phixiv: true });
+  const key = 'truefav-mcp-export';
+  const entry = await getMeta<{ state: Record<string, unknown>; content: string }>(key);
+  assert.ok(entry);
+  delete entry.state.revision;
+  entry.content = entry.content.replace('phixiv-work:', 'phixiv:');
+  await setMeta(key, entry);
+  const state = await mcpState();
+  assert.ok(state?.revision);
+  assert.equal(state.artworkGrants, undefined);
+  await assert.rejects(setLocalArtworkGrant(undefined, card, true));
+  await refreshMcpExport();
+  assert.equal(target.commits, 2);
+  assert.doesNotMatch(await target.file.text(), /phixivArtwork/);
+  const granted = await setLocalArtworkGrant(state.revision, card, true);
+  assert.deepEqual(granted.artworkGrants, ['112233']);
+});
+
+test('共有先を変えずに画像URLを許可・停止する。古い設定画面や第三者による書き換えは上書きしない', async (t) => {
+  mockHandles(t);
+  const target = new Destination();
+  const path = 'img-master/img/2026/02/03/04/05/06/24001123_p0_master1200.jpg';
+  const card = await saveBookmark({
+    url: 'https://www.pixiv.net/artworks/24001123',
+    title: '作品',
+    text: '',
+    pixiv: { previewUrl: 'https://i.pximg.net/' + path },
+  });
+  t.after(() => removePosts([card.id]));
+  await updateTags([card.id], [scope.tag]);
+  const original = await startMcpExport(target.handle, { ...scope, phixiv: true });
+  assert.doesNotMatch(await target.file.text(), /img-master|pximg/);
+  await assert.rejects(changeMcpExport(original, { ...scope, phixivImages: true }));
+  const saved = (await listPosts()).find((p) => p.id === card.id)!;
+  const viewing = await setLocalArtworkGrant(original.revision, saved, true);
+  assert.deepEqual(viewing.artworkGrants, ['24001123']);
+  assert.match(await target.file.text(), /"phixivArtwork":"24001123"/);
+  assert.doesNotMatch(await target.file.text(), /img-master|pximg/);
+  const settings = { ...scope, phixiv: true, phixivImages: true } as const;
+  const enabled = await changeMcpExport(viewing, settings);
+  assert.equal(enabled.artworkGrants, undefined);
+  assert.doesNotMatch(await target.file.text(), /phixivArtwork|img-master/);
+  assert.equal(enabled.phixivImages, true);
+  assert.equal(enabled.name, original.name);
+  await assert.rejects(setLocalArtworkGrant(original.revision, saved, true));
+  await assert.rejects(
+    setLocalArtworkGrant(enabled.revision, { ...saved, url: 'https://www.pixiv.net/artworks/1' }, true),
+  );
+  const granted = await setLocalArtworkGrant(enabled.revision, saved, true);
+  const content = await target.file.text();
+  assert.equal(JSON.parse(content.split('\n')[0]).mcp.phixivImages, true);
+  assert.equal(JSON.parse(content.split('\n')[0]).mcp.phixiv, false);
+  assert.equal(JSON.parse(content.split('\n')[1]).phixivArtwork, '24001123');
+  assert.ok(content.includes(path));
+  assert.doesNotMatch(content, /pximg|previewUrl|phixiv\.net/);
+  await assert.rejects(changeMcpExport(original, scope));
+  const edited = await changeMcpExport(granted, { ...settings, memos: true });
+  assert.deepEqual(edited.artworkGrants, granted.artworkGrants);
+  const disabled = await changeMcpExport(edited, scope);
+  assert.equal(disabled.artworkGrants, undefined);
+  assert.doesNotMatch(await target.file.text(), /img-master|phixivImage/);
+  target.file = new File(['外部で変更した内容'], target.name);
+  await assert.rejects(changeMcpExport(disabled, scope));
+  assert.equal(await target.file.text(), '外部で変更した内容');
+});
+
+test('PCの個別許可は作品番号・共有先・タグを照合し、未許可の添付、概要、メモを渡さない', async (t) => {
+  mockHandles(t);
+  const target = new Destination();
+  const settings = { ...scope, memos: true, images: true, phixiv: true, artworkGrants: ['111'] } as const;
+  const shared = await saveBookmark({ ...draft, url: 'https://www.pixiv.net/artworks/111' });
+  const other = await saveBookmark({ ...draft, url: 'https://www.pixiv.net/artworks/222' });
+  const ids = [shared.id, other.id];
+  t.after(() => removePosts(ids));
+  await updateTags(ids, [scope.tag]);
+  const state = await startMcpExport(target.handle, settings);
+  const saved = (await listPosts()).find((p) => p.id === shared.id)!;
+  assert.doesNotMatch(await target.file.text(), /phixivArtwork|attachments|公開する概要|手書きメモ/);
+  const granted = await setLocalArtworkGrant(state.revision, saved, true);
+  assert.deepEqual(granted.artworkGrants, ['111']);
+  const entries = await readBackupSnapshot(target.file, () => true, false);
+  const visible = entries.find(({ post }) => post.id === shared.id)!.post;
+  const hidden = entries.find(({ post }) => post.id === other.id)!.post;
+  assert.equal(visible.memo, draft.memo);
+  assert.equal(visible.text, draft.text);
+  assert.equal(visible.attachments?.images[0].data, blue);
+  assert.equal(hidden.memo, undefined);
+  assert.equal(hidden.text, '');
+  assert.equal(hidden.attachments, undefined);
+  assert.equal(hidden.url, other.url);
+  target.granted = false;
+  await assert.rejects(setLocalArtworkGrant(granted.revision, saved, false));
+  target.granted = true;
+  const revoked = await setLocalArtworkGrant(granted.revision, saved, false);
+  assert.doesNotMatch(await target.file.text(), /phixivArtwork|attachments|公開する概要|手書きメモ/);
+  const again = await setLocalArtworkGrant(revoked.revision, saved, true);
+  const changed = await changeMcpExport(again, { ...settings, tag: '別のタグ' });
+  assert.equal(changed.artworkGrants, undefined);
+  await assert.rejects(setLocalArtworkGrant(changed.revision, saved, true));
+  assert.equal(await stopMcpExport(), true);
+  const next = await startMcpExport(new Destination().handle, settings);
+  assert.equal(next.artworkGrants, undefined);
+  await assert.rejects(setLocalArtworkGrant(again.revision, saved, true));
+});
+
+test('共有を編集しても受信箱の権限とタグを維持する', async (t) => {
+  mockHandles(t);
+  const target = new Destination();
+  const inbox = new Destination();
+  const settings = { ...scope, memos: true };
+  const state = await startMcpExport(target.handle, settings);
+  await setupInbox(inbox.handle, ['replace'], false);
+  const before = await inspectInbox();
+  assert.deepEqual(await mcpEditLimits(state), { tag: true, memos: true });
+  await assert.rejects(changeMcpExport(state, scope));
+  await assert.rejects(changeMcpExport(state, { ...settings, tag: '異なるタグ' }));
+  await changeMcpExport(state, { ...settings, phixiv: true });
+  assert.deepEqual(await inspectInbox(), before);
 });
 
 test('ファイルカードの自動更新にはマイタグと明示した許可が必要。照合用ハッシュは書き出さない', async (t) => {
@@ -507,6 +638,35 @@ test('AI受信箱は共有元・手動バックアップと分離し、追加と
   assert.ok((await mcpHistory()).some((row) => row.requestId === created.requestId));
   await stopInbox(head.key);
   assert.equal(await receiveMcpRequests(), undefined);
+});
+
+test('許可中の作品に届いたメモ置換依頼は、許可を取り消した後に承認できない', async (t) => {
+  mockHandles(t);
+  const source = new Destination();
+  const inbox = new Destination();
+  const card = await saveBookmark(
+    { ...draft, url: 'https://www.pixiv.net/artworks/987654', tags: [scope.tag] },
+    'new',
+  );
+  t.after(() => removePosts([card.id]));
+  const state = await startMcpExport(source.handle, { ...scope, memos: true, phixiv: true });
+  await setupInbox(inbox.handle, ['replace'], false);
+  const granted = await setLocalArtworkGrant(state.revision, card, true);
+  const { key } = JSON.parse(await inbox.file.text());
+  const edit = parseMcpRequest({
+    requestId: crypto.randomUUID(),
+    createdAt: new Date().toISOString(),
+    op: 'replace',
+    id: card.id,
+    base: card.updatedAt,
+    memo: '共有許可後の依頼',
+  });
+  inbox.file = new File([inbox.file, JSON.stringify(edit) + '\n'], inbox.name);
+  assert.deepEqual(await inspectInbox(), [edit]);
+  await setLocalArtworkGrant(granted.revision, card, false);
+  assert.equal(await decideMcpRequest(key, edit, true), 'conflict');
+  assert.equal((await listPosts()).find((v) => v.id === card.id)?.memo, draft.memo);
+  assert.equal(await decideMcpRequest(key, edit, false), 'dismissed');
 });
 
 test('AI受信箱は失効した依頼、共有していないカード、重複URL、権限外の操作を反映しない', async (t) => {

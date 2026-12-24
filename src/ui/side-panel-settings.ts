@@ -1,9 +1,12 @@
+import { showNewTabPins } from '../lib/new-tab-pins';
 import { uiText } from '../lib/i18n';
 import { normalizePagePanelHide, pagePanelHideKey, pagePanelKey, pageRailOptions } from '../lib/page-panel';
 import { pagePanelAutoEnabled, pagePanelAutoKey, setPagePanelAuto } from '../lib/page-panel-auto';
 import { sidebarAccessKey } from '../lib/sidebar-access';
 import {
   newTabKey,
+  newTabUnifiedKey,
+  showSidebarPinsKey,
   normalizeSidePanelSettings,
   sidePanelCandidates,
   type SidePanelSettings,
@@ -169,7 +172,27 @@ export function sidePanelPreferences(container: HTMLElement, posts: Favorite[], 
   };
   const pageOptions = el('div', 'panel-page-options');
   pageOptions.append(guide, hide.row, delay, delayGuide, auto.row, autoStatus, permission, revoke);
-  const showPins = option(newTabKey, uiText('新しいタブに固定リンクを表示', 'Show pinned links on new tabs'));
+  const sidebarPins = option(
+    showSidebarPinsKey,
+    uiText('サイドバーにピン留めを表示', 'Show pinned cards in the sidebar'),
+  );
+  const showPins = option(
+    newTabKey,
+    uiText('新しいタブにピン留めを表示', 'Show pinned cards on new tabs'),
+    async (enabled) => {
+      status.textContent = '';
+      try {
+        await api.storage.local.set({ [newTabKey]: enabled, [newTabUnifiedKey]: enabled });
+      } catch {
+        status.textContent = filterError();
+        await load();
+      }
+    },
+  );
+  const permissions: Record<string, unknown> = {};
+  function updateConsent() {
+    showPins.input.checked = showNewTabPins(permissions);
+  }
   const group = el('fieldset');
   group.disabled = true;
   function showPlacement(inPage: boolean) {
@@ -252,6 +275,8 @@ export function sidePanelPreferences(container: HTMLElement, posts: Favorite[], 
       const saved = await api.storage.local.get([
         filterKey,
         newTabKey,
+        newTabUnifiedKey,
+        showSidebarPinsKey,
         pagePanelKey,
         pagePanelHideKey,
         sidebarAccessKey,
@@ -259,14 +284,29 @@ export function sidePanelPreferences(container: HTMLElement, posts: Favorite[], 
       access.update(saved[sidebarAccessKey]);
       showDelay(saved[pagePanelHideKey]);
       showPlacement(saved[pagePanelKey] !== false);
-      showPins.input.checked = saved[newTabKey] === true;
+      permissions[newTabKey] = saved[newTabKey];
+      sidebarPins.input.checked = saved[showSidebarPinsKey] !== false;
+      permissions[newTabUnifiedKey] = saved[newTabUnifiedKey];
+      updateConsent();
       render(normalizeSidePanelSettings(saved[filterKey]));
       group.disabled = false;
     } catch {
       status.textContent = filterError();
     }
   }
-  pageOptions.append(controls.fields, access.section);
+  pageOptions.append(
+    sidebarPins.row,
+    el(
+      'small',
+      '',
+      uiText(
+        '一覧でピン留めしたリンクとメモを上に表示します。並べ替えは一覧で行います。',
+        'Show pinned links and notes first. Change their order in the library.',
+      ),
+    ),
+    controls.fields,
+    access.section,
+  );
   group.append(el('span', '', uiText('ツールバーのアイコン', 'Toolbar icon')), choices, pageOptions);
   group.append(
     el('strong', '', uiText('新しいタブでTrueFavを使う', 'Use TrueFav on new tabs')),
@@ -283,8 +323,8 @@ export function sidePanelPreferences(container: HTMLElement, posts: Favorite[], 
       'small',
       '',
       uiText(
-        'オンにすると、パネルで固定したリンクの名前とURLを専用拡張に渡します。',
-        'When enabled, the companion extension receives the names and URLs of links pinned in the panel.',
+        'メインのピン留めだけが対象です。専用拡張にはタイトルと、リンクのURLまたはメモを開くための識別情報を渡します。メモの本文やファイルは渡しません。メモの表示にはTrueFav New Tab 1.1.3以降が必要です。',
+        'Only pins from Main are shown. The companion receives titles and link URLs or a reference for opening a note. Note contents and files stay private. Notes require TrueFav New Tab 1.1.3 or later.',
       ),
     ),
   );
@@ -295,7 +335,11 @@ export function sidePanelPreferences(container: HTMLElement, posts: Favorite[], 
     if (changes[pagePanelKey]) showPlacement(changes[pagePanelKey].newValue !== false);
     if (changes[pagePanelHideKey]) showDelay(changes[pagePanelHideKey].newValue);
     if (changes[pagePanelAutoKey]) void refreshAuto();
-    if (changes[newTabKey]) showPins.input.checked = changes[newTabKey].newValue === true;
+    if (changes[newTabKey]) permissions[newTabKey] = changes[newTabKey].newValue;
+    if (changes[newTabUnifiedKey]) permissions[newTabUnifiedKey] = changes[newTabUnifiedKey].newValue;
+    if (changes[newTabKey] || changes[newTabUnifiedKey]) updateConsent();
+    if (changes[showSidebarPinsKey])
+      sidebarPins.input.checked = changes[showSidebarPinsKey].newValue !== false;
     if (changes[filterKey]) render(normalizeSidePanelSettings(changes[filterKey].newValue));
     if (changes[sidebarAccessKey]) access.update(changes[sidebarAccessKey].newValue);
   };

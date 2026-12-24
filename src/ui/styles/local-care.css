@@ -1,0 +1,80 @@
+.local-care,
+.local-care .local-results,
+.local-care .local-entry,
+.local-care .care-report {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  overflow-wrap: anywhere;
+  text-align: start;
+  line-height: 1.6;
+}
+.local-care.device-check,
+.local-care .local-entry {
+  border: 1px solid var(--edge, var(--line));
+  border-radius: 14px;
+  padding: 14px;
+}
+.local-care :is(h3, p) {
+  margin: 0;
+}
+.local-care .care-caution {
+  color: var(--accent-strong);
+  font-weight: 650;
+}
+.local-care .draft-excerpt {
+  white-space: pre-line;
+}
+.local-care .care-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.local-care .care-actions :is(input, select) {
+  min-width: 0;
+  max-width: 100%;
+  min-height: 44px;
+  font: inherit;
+  flex: 1 1 180px;
+  padding-inline: 10px;
+  border: 1px solid var(--edge, var(--line));
+  border-radius: 10px;
+  background: var(--paper, var(--canvas));
+  color: inherit;
+}
+.local-care button {
+  min-height: 44px;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.local-care .local-entry :is(.remove-copy, .open-offline-card) {
+  justify-self: start;
+  text-align: start;
+}
+.local-care .local-entry .open-offline-card {
+  font-size: 1em;
+  font-weight: 650;
+  justify-content: flex-start;
+}
+.local-care .local-entry small {
+  color: inherit;
+  font-size: 0.9em;
+}
+.local-care .care-report {
+  gap: 6px;
+  font-size: 0.94em;
+}
+.local-care .local-entry {
+  gap: 6px;
+}
+.local-care .care-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.local-care .care-actions button svg {
+  height: 16px;
+  width: 16px;
+}

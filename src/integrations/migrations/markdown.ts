@@ -65,11 +65,16 @@ export const markdown: MigrationSource = {
   confirmTags: true,
   groupBy: 'files',
   label: () => uiText('Markdownを取り込む', 'Import Markdown'),
-  hint: () =>
-    uiText(
-      'UTF-8の.md・.markdownと画像、またはObsidianのフォルダーを選べます。1回に1,000ファイル、合計50 MBまでです。',
-      'Choose UTF-8 .md or .markdown files and their images, or select an Obsidian folder. Up to 1,000 files and 50 MB in total.',
-    ),
+  hint: (supportsFolders = true) =>
+    supportsFolders
+      ? uiText(
+          'UTF-8の.md・.markdownと画像、またはObsidianのフォルダーを選べます。1回に1,000ファイル、合計50 MBまでです。',
+          'Choose UTF-8 .md or .markdown files and their images, or select an Obsidian folder. Up to 1,000 files and 50 MB in total.',
+        )
+      : uiText(
+          'UTF-8の.md・.markdownと参照先の画像を一緒に選べます。1回に1,000ファイル、合計50 MBまでです。',
+          'Choose UTF-8 .md or .markdown files together with their images. Up to 1,000 files and 50 MB in total.',
+        ),
   async read(files) {
     // フォルダー内の無関係なファイルや隠しディレクトリは開かず、上限にも含めない。
     const inputs = files.filter(

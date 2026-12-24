@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import { after, beforeEach, describe, test } from 'node:test';
 import 'fake-indexeddb/auto';
-import { indexedDB as memory } from 'fake-indexeddb';
+import { forceCloseDatabase, IDBFactory, indexedDB as memory } from 'fake-indexeddb';
 import type { Remote } from 'remotestoragejs/release/types/remote';
 import { CardVersions } from '../src/lib/card-versions';
 import type { CloudCredentials } from '../src/lib/cloud-auth';
+import { installDrivePagination } from '../src/lib/drive-pagination';
+import { mainDatabase } from '../src/lib/profile-context';
 import { request } from '../src/lib/indexed-db';
 import { createNote } from '../src/lib/note';
 import { decodePack, encodePack, groupOf, packName } from '../src/lib/packed-format';
@@ -16,10 +18,14 @@ import {
   markAllPending,
   pendingIds,
   removePosts,
+  resolveMemoConflict,
   saveNote,
   updateMemo,
 } from '../src/lib/repository';
 import { SyncCards } from '../src/lib/sync-cards';
+import { SyncChanges } from '../src/lib/sync-changes';
+import type { MigrationApproval } from '../src/lib/migration-review';
+import { deletionMarker } from '../src/lib/validation';
 import { SyncRecovery } from '../src/lib/sync-recovery';
 import type { SyncReporter } from '../src/lib/sync-progress';
 import type { SyncTransport } from '../src/lib/sync-transport';
@@ -37,7 +43,7 @@ const empty = async () => {
   await request(memory.deleteDatabase('truefav'));
 };
 
-function fixture() {
+function fixture(provider: CloudCredentials['provider'] = 'dropbox') {
   const files = new Map<string, { revision: string; body: string }>();
   let seq = 0;
   let writes: string[] = [];
@@ -50,8 +56,29 @@ function fixture() {
   type Hook = (name: string) => Promise<void>;
   const events: { before?: Hook; after?: Hook; beforeRetire?: Hook; afterRetire?: Hook } = {};
   const retired: string[] = [];
+  // Driveでは実装と同じ一覧処理を通し、同名ファイルのIDも照合する。
+  const drive = {
+    _getFolder: async (_path: string): Promise<unknown> => undefined,
+    _getFileId: async () => 'posts',
+    _fileIdCache: new Map<string, string>(),
+    stripQuotes: (etag: string) => etag,
+    _request: async () => ({
+      status: 200,
+      responseText: JSON.stringify({
+        items: [...files].map(([title, item]) => ({
+          title,
+          id: 'drive-' + title,
+          etag: item.revision,
+          mimeType: 'application/json',
+        })),
+      }),
+    }),
+  };
+  if (provider === 'googledrive') installDrivePagination(drive);
   const get: Remote['get'] = async (path) => {
     assert(path.startsWith(prefix));
+    if (provider === 'googledrive' && path === prefix)
+      return (await drive._getFolder('/remotestorage' + path)) as Awaited<ReturnType<Remote['get']>>;
     if (path === prefix)
       return {
         statusCode: 200,
@@ -73,6 +100,7 @@ function fixture() {
     )
       return { statusCode: 412 };
     const revision = save(name, data);
+    if (provider === 'googledrive') drive._fileIdCache.set('/remotestorage' + path, 'drive-' + name);
     writes.push(name);
     await events.after?.(name);
     return { statusCode: 200, revision };
@@ -100,7 +128,11 @@ function fixture() {
     await events.afterRetire?.(name);
     return { status: 200, responseText: JSON.stringify({ metadata }) };
   }
-  const remote = { get, put, _request: retire } as unknown as Remote;
+  const remote = {
+    get,
+    put,
+    ...(provider === 'googledrive' ? drive : { _request: retire }),
+  } as unknown as Remote;
   const transport = {
     remote,
     checkTransfer() {},
@@ -108,13 +140,15 @@ function fixture() {
       return (await remote.get(prefix)).body;
     },
   } as unknown as SyncTransport;
-  const engine = new SyncCards(transport, { report() {} } as unknown as SyncReporter);
-  async function sync() {
+  const createEngine = () => new SyncCards(transport, { report() {} } as unknown as SyncReporter);
+  const engine = createEngine();
+  async function sync(approval?: MigrationApproval, device = engine) {
     reads = [];
     writes = [];
-    await engine.loadVersions(account);
-    const records = await engine.reconcilePosts();
-    return { records, reads, writes, conflicts: engine.memoConflicts };
+    await device.loadVersions({ ...account, provider });
+    const changes = new SyncChanges();
+    const records = await device.reconcilePosts(changes, approval);
+    return { records, reads, writes, conflicts: device.memoConflicts, summary: changes.summary(records, '') };
   }
   async function edit(id: string, memo: string) {
     const name = groupOf(id);
@@ -127,7 +161,17 @@ function fixture() {
     });
     save(name, (await encodePack(name, [...pack.records.values()], pack.originals)).text);
   }
-  return { files, events, save, remote, sync, edit, retired };
+  return {
+    files,
+    events,
+    save,
+    remote,
+    sync,
+    createEngine,
+    edit,
+    retired,
+    review: () => engine.pendingMigration!,
+  };
 }
 
 async function fill() {
@@ -144,20 +188,28 @@ describe('メインのまとめて同期', () => {
     const f = fixture();
     const notes = await fill();
     const sent = await f.sync();
+    assert.equal(sent.summary.sent, notes.length);
+    assert.equal(sent.summary.received, 0);
     assert(sent.writes.length <= 64 && sent.writes.every((n) => packName.test(n)));
     assert.equal(sent.reads.length, sent.writes.length);
     assert.equal((await pendingIds()).size, 0);
     assert.doesNotMatch(JSON.stringify(await getMeta(CARD_VERSIONS_KEY)), /変更前|dummy|example.invalid/);
     await empty();
     const restored = await f.sync();
+    assert.equal(restored.summary.received, notes.length);
+    assert.equal(restored.summary.unchanged, 0);
     assert.equal(restored.reads.length, sent.writes.length);
     assert.equal(restored.writes.length, 0);
     assert.equal((await listRecords()).length, notes.length);
     await markAllPending();
     const same = await f.sync();
+    assert.equal(same.summary.unchanged, notes.length);
+    assert.equal(same.summary.received + same.summary.sent, 0);
     assert.deepEqual([same.reads, same.writes], [[], []]);
     await updateMemo(notes[0].id, '別端末');
     const changed = await f.sync();
+    assert.equal(changed.summary.sent, 1);
+    assert.equal(changed.summary.unchanged, notes.length - 1);
     assert.deepEqual(changed.writes, [groupOf(notes[0].id)]);
     const extra = await saveNote({ memo: '追加分も自動でまとめる' });
     const next = await f.sync();
@@ -320,6 +372,112 @@ describe('メインのまとめて同期', () => {
     );
   });
 
+  test('旧・新形式からカード単位で選んだ内容だけを移行し、別の端末にも同じ結果を復元する', async () => {
+    const f = fixture();
+    const one = await saveNote({ memo: '新1' });
+    const two = await saveNote({ memo: '新2' });
+    await f.sync();
+    f.save(one.id + '.json', JSON.stringify({ ...one, memo: '旧1' }));
+    f.save(two.id + '.json', JSON.stringify({ ...two, memo: '旧2' }));
+    await assert.rejects(f.sync(), /旧形式と新形式/);
+    assert.equal(f.review().size, 2);
+    const before = structuredClone(f.files);
+    await assert.rejects(
+      f.sync({ review: f.review(), choices: new Map([[one.id, 'old']]) }),
+      /旧形式と新形式/,
+    );
+    assert.deepEqual(f.files, before);
+    const resolved = await f.sync({
+      review: f.review(),
+      choices: new Map([
+        [one.id, 'old'],
+        [two.id, 'packed'],
+      ]),
+    });
+    assert.equal(resolved.summary.sent, 2);
+    assert.equal(f.review(), undefined);
+    assert.deepEqual(resolved.records.map((r) => r.memo).sort(), ['新2', '旧1']);
+    assert.equal(f.retired.length, 2);
+    await empty();
+    assert.deepEqual((await f.sync()).records.map((r) => r.memo).sort(), ['新2', '旧1']);
+  });
+
+  test('選択後に未送信メモの統合で再照合しても、完了した移行の選択を使い回さない', async () => {
+    const f = fixture();
+    const note = await saveNote({ memo: '新形式の本文' });
+    await f.sync();
+    await updateMemo(note.id, 'この端末の未送信メモ');
+    const name = note.id + '.json';
+    f.save(name, JSON.stringify({ ...note, memo: '旧端末からの再送' }));
+    await assert.rejects(f.sync(), /旧形式と新形式/);
+    const result = await f.sync({ review: f.review(), choices: new Map([[note.id, 'packed']]) });
+    assert.equal(result.records[0].memo, 'この端末の未送信メモ');
+    assert.equal(result.summary.sent, 1);
+    assert.deepEqual(f.retired, [name]);
+    assert.equal((await pendingIds()).size, 0);
+    await empty();
+    assert.equal((await f.sync()).records[0].memo, 'この端末の未送信メモ');
+  });
+
+  test('表示後の端末編集、同一内容の別版、再表示前の古い選択ではファイルを変更しない', async () => {
+    const f = fixture();
+    const record = await saveNote({ memo: '新' });
+    await f.sync();
+    const name = record.id + '.json';
+    const older = JSON.stringify({ ...record, memo: '旧' });
+    f.save(name, older);
+    await assert.rejects(f.sync(), /旧形式と新形式/);
+    const stale = f.review();
+    const choices = new Map([[record.id, 'packed' as const]]);
+    f.save(name, older);
+    const before = structuredClone(f.files);
+    await assert.rejects(f.sync({ review: stale, choices }), /旧形式と新形式/);
+    await assert.rejects(f.sync({ review: stale, choices }), /比較した内容/);
+    await updateMemo(record.id, '未送信');
+    await assert.rejects(f.sync({ review: f.review(), choices }), /旧形式と新形式/);
+    assert.deepEqual(f.files, before);
+    assert.equal(f.review().get(record.id)?.local?.memo, '未送信');
+    assert.deepEqual(f.retired, []);
+    assert.deepEqual(await pendingIds(), new Set([record.id]));
+  });
+
+  test('削除記録を選択したとき、古い本文が復活せず、読み戻した削除記録の形式を維持する', async () => {
+    const f = fixture();
+    const record = await saveNote({ memo: '古い内容' });
+    await f.sync();
+    const deleted = deletionMarker(record.kind, record.id, record.updatedAt);
+    f.save(record.id + '.json', JSON.stringify(deleted));
+    await assert.rejects(f.sync(), /旧形式と新形式/);
+    const {
+      records: [result],
+    } = await f.sync({ review: f.review(), choices: new Map([[record.id, 'old']]) });
+    assert.equal(result.purged, true);
+    assert.equal(result.updatedAt, result.deletedAt);
+    await empty();
+    assert.deepEqual((await f.sync()).records, [result]);
+    assert.doesNotMatch(JSON.stringify([...f.files.values()]), /古い内容/);
+  });
+
+  test('選択後にほかの端末で旧ファイルが変わったら、指定した旧版に限る削除を中止する', async () => {
+    const f = fixture();
+    const record = await saveNote({ memo: '新しい内容' });
+    await f.sync();
+    const name = record.id + '.json';
+    f.save(name, JSON.stringify({ ...record, memo: '旧' }));
+    await assert.rejects(f.sync(), /旧形式と新形式/);
+    f.events.beforeRetire = async (file) => {
+      f.events.beforeRetire = undefined;
+      f.save(file, JSON.stringify({ ...record, memo: '別端末の編集' }));
+    };
+    await assert.rejects(
+      f.sync({ review: f.review(), choices: new Map([[record.id, 'packed']]) }),
+      /旧形式と新形式|比較した内容/,
+    );
+    assert.deepEqual(f.retired, []);
+    assert.equal(JSON.parse(f.files.get(name)!.body).memo, '別端末の編集');
+    assert.equal((await listRecords())[0].memo, '新しい内容');
+  });
+
   test('整理の応答を失った後、旧端末が古い個別ファイルを再作成しても移行中の新しいメモを失わない', async () => {
     const f = fixture();
     const note = await createNote({ memo: '新しいメモ' });
@@ -433,6 +591,92 @@ describe('メインのまとめて同期', () => {
     assert.equal(result.records.find((p) => p.id === second.id)!.memo, '二台目');
     assert.equal((await pendingIds()).size, 0);
   });
+
+  test('別の組の412で再照合しても、読み戻し済みの組の変更だけを送信件数に含める', async () => {
+    const f = fixture();
+    const notes = await fill();
+    await f.sync();
+    // 保存先の一覧で隣り合う組にして、必ず同じバッチで並行して送る。
+    const [one, two] = f.files.keys();
+    const first = notes.find((post) => groupOf(post.id) === one)!;
+    const second = notes.find((post) => groupOf(post.id) === two)!;
+    await updateMemo(first.id, '先に送信');
+    await updateMemo(second.id, '再照合して送信');
+    let collided = false;
+    f.events.before = async (name) => {
+      if (name !== groupOf(second.id) || collided) return;
+      collided = true;
+      f.save(name, f.files.get(name)!.body);
+    };
+    const result = await f.sync();
+    assert(collided);
+    assert.deepEqual(result.writes, [groupOf(first.id), groupOf(second.id)]);
+    assert.equal(result.summary.sent, 2);
+    assert.equal(result.summary.received, 0);
+    assert.equal(result.summary.unchanged, notes.length - 2);
+  });
+
+  for (const provider of ['googledrive', 'dropbox'] as const) {
+    test(provider + ' 2端末の同一メモを、応答消失・再接続・競合解決後の再送まで保護する', async () => {
+      const cloud = fixture(provider);
+      const second = new IDBFactory();
+      const otherEngine = cloud.createEngine();
+      const syncSecond = () => cloud.sync(undefined, otherEngine);
+      // 片方の端末を閉じてから、もう一方の独立したIndexedDBを開く。
+      async function switchTo(storage: IDBFactory) {
+        const db = await mainDatabase();
+        const closed = new Promise<void>((ok) => db.addEventListener('close', () => ok(), { once: true }));
+        (forceCloseDatabase as unknown as (db: IDBDatabase) => void)(db);
+        await closed;
+        globalThis.indexedDB = storage;
+      }
+      try {
+        const note = await saveNote({ memo: '共通のメモ' });
+        await cloud.sync();
+        await switchTo(second);
+        assert.equal((await syncSecond()).records[0].memo, '共通のメモ');
+        await updateMemo(note.id, '端末Bの編集');
+        await switchTo(memory);
+        await updateMemo(note.id, '端末Aの編集');
+        cloud.events.after = async () => {
+          throw new Error('response lost');
+        };
+        await assert.rejects(cloud.sync(), /response lost/);
+        assert.deepEqual(await pendingIds(), new Set([note.id]));
+        cloud.events.after = undefined;
+        const stored = cloud.files.get(groupOf(note.id));
+        await switchTo(second);
+        const conflict = (await syncSecond()).conflicts.get(note.id);
+        assert(conflict);
+        assert.equal(conflict.localMemo, '端末Bの編集');
+        assert.equal(conflict.remoteMemo, '端末Aの編集');
+        assert.deepEqual(await pendingIds(), new Set([note.id]));
+        await switchTo(memory);
+        // Aの送信済み変更は読み戻しだけで確認し、Bの未解決の版を勝手に変更しない。
+        assert.deepEqual((await cloud.sync()).writes, []);
+        assert.equal((await pendingIds()).size, 0);
+        await switchTo(second);
+        const again = (await syncSecond()).conflicts.get(note.id);
+        assert(again);
+        assert.equal((await listRecords())[0].memo, '端末Bの編集');
+        await resolveMemoConflict(again, 'local');
+        cloud.events.before = async () => {
+          throw new Error('offline');
+        };
+        await assert.rejects(syncSecond(), /offline/);
+        assert.equal(cloud.files.get(groupOf(note.id)), stored);
+        assert.deepEqual(await pendingIds(), new Set([note.id]));
+        cloud.events.before = undefined;
+        assert.deepEqual((await syncSecond()).writes, [groupOf(note.id)]);
+        assert.equal((await pendingIds()).size, 0);
+        await switchTo(memory);
+        assert.deepEqual((await cloud.sync()).writes, []);
+        assert.equal((await listRecords())[0].memo, '端末Bの編集');
+      } finally {
+        if (indexedDB !== memory) await switchTo(memory);
+      }
+    });
+  }
 
   test('同じメモの同時変更は確認を待ち、別のカードだけを進める', async () => {
     const f = fixture();

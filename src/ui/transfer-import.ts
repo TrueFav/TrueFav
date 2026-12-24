@@ -18,7 +18,7 @@ import { readBookmarks, type BookmarkInput } from './bookmark-import';
 import { button, el, icon } from './elements';
 import { isDemo, type LibraryView, library } from './library-state';
 import { chooseNotionColumns } from './migration-notion';
-import { migrationPicker } from './migration-picker';
+import { migrationPicker, type MigrationPickerOptions } from './migration-picker';
 import { previewMigration } from './migration-preview';
 import type { RunTransfer } from './transfer-panel';
 
@@ -187,16 +187,14 @@ async function importCardFile(picked: File, transfer: typeof cardTransfer) {
     : uiText('{0}件を取り込みました。', 'Imported ({0})', count(imported));
 }
 
-export function appendImports(
+// 取り込み元の選択から確認、登録、取り消しまで、利用するファイル選択画面にかかわらず共通にする。
+export function appendMigrations(
   panel: HTMLElement,
-  transfer: typeof cardTransfer,
-  accepted: string,
+  status: HTMLParagraphElement,
   run: RunTransfer,
   refresh: LibraryView['refresh'],
+  options?: MigrationPickerOptions,
 ) {
-  const status = el('p', 'import-result');
-  status.id = 'transfer-import-status';
-  const { file, inspection } = appendFilePicker(panel, transfer, accepted, status);
   const migration = migrationPicker(
     (kind, files) => {
       void run('import', uiText('ファイルを確認しています…', 'Checking file…'), (progress) =>
@@ -208,8 +206,8 @@ export function appendImports(
         importSelection('bookmarks', source, progress),
       );
     },
+    options,
   );
-  const { picker, choose, chooseFolder } = migration;
   migration.setDisabled(isDemo);
   const undo = migrationUndo(run, refresh);
   panel.append(migration.panel, status, undo.element);
@@ -257,6 +255,26 @@ export function appendImports(
           count(result.skipped),
         );
   }
+
+  return { migration, undo, importSelection };
+}
+
+export function clearMigrationUndo() {
+  recentMigration = [];
+}
+
+export function appendImports(
+  panel: HTMLElement,
+  transfer: typeof cardTransfer,
+  accepted: string,
+  run: RunTransfer,
+  refresh: LibraryView['refresh'],
+) {
+  const status = el('p', 'import-result');
+  status.id = 'transfer-import-status';
+  const { file, inspection } = appendFilePicker(panel, transfer, accepted, status);
+  const { migration, undo, importSelection } = appendMigrations(panel, status, run, refresh);
+  const { picker, choose, chooseFolder } = migration;
 
   async function restore(file: Blob, progress: Progress) {
     const restored = await restoreLibrary(file, confirmBackupRestore, progress);
@@ -308,8 +326,6 @@ export function appendImports(
       file.value = '';
       picker.value = '';
     },
-    clearUndo() {
-      recentMigration = [];
-    },
+    clearUndo: clearMigrationUndo,
   };
 }

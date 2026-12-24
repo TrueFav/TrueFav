@@ -1,3 +1,4 @@
+import { savedWithUndo } from './save-undo';
 import { showSaveDestination } from './save-destination';
 import { UserError } from '../lib/user-error';
 import { isAutomaticOutput, saveBookmark, setFileCache, type FileCache } from '../lib/client';
@@ -43,8 +44,11 @@ function requireCloudLink(url: string) {
     );
 }
 
-export function addFileDialog(view: LibraryView) {
-  const modal = dialog(
+export function addFileDialog(
+  view: Pick<LibraryView, 'refresh'> & Partial<Pick<LibraryView, 'render'>>,
+  openDialog = dialog,
+) {
+  const modal = openDialog(
     uiText('ファイルを追加', 'Add file'),
     uiText(
       'リンクとカードの内容は同期・バックアップの対象です。TrueFavはこの端末にファイル本体を保存しません。',
@@ -171,8 +175,8 @@ export function addFileDialog(view: LibraryView) {
         'p',
         'field-hint',
         uiText(
-          'パソコンにだけある資料は、先にクラウドへ置いてください。Google Driveを接続すると、ここからも保存できます。',
-          'For files on your computer, put them in cloud storage first. Connect Google Drive to upload here.',
+          '端末にだけある資料は、先にクラウドへ置いてください。Google Driveを接続すると、ここからも保存できます。',
+          'For files on your device, put them in cloud storage first. Connect Google Drive to upload here.',
         ),
       ),
     );
@@ -204,6 +208,7 @@ export function addFileDialog(view: LibraryView) {
       ? uiText('Driveに保存中…', 'Saving to Drive…')
       : uiText('確認中…', 'Checking file…');
     let missingCache = false;
+    let created: Awaited<ReturnType<typeof saveBookmark>> | undefined;
 
     async function store(cache?: FileCache) {
       if (sending) {
@@ -221,6 +226,7 @@ export function addFileDialog(view: LibraryView) {
       }
       signal.throwIfAborted();
       const post = await saveBookmark({ ...draft, url }, 'new');
+      if (!sending) created = post;
       if (cache) {
         try {
           await setFileCache(post, cache);
@@ -237,7 +243,7 @@ export function addFileDialog(view: LibraryView) {
         else await store();
         modal.close();
         await view.refresh();
-        view.render();
+        view.render?.();
         if (missingCache)
           toast(
             uiText(
@@ -246,7 +252,7 @@ export function addFileDialog(view: LibraryView) {
             ),
             true,
           );
-        else toast(uiText('ファイルカードを保存しました', 'File card saved'));
+        else savedWithUndo(uiText('ファイルカードを保存しました', 'File card saved'), created, view.refresh);
       } catch (error) {
         if (!signal.aborted) throw error;
       } finally {

@@ -5,6 +5,7 @@ import { libraryDatabase } from './profile-context';
 import type { Profile } from './profiles';
 import { profileSnapshot, profileSyncBytes } from './profile-usage';
 import { scanRecords } from './record-scan';
+import { readPinState } from './pins';
 
 const encoder = new TextEncoder();
 const jsonSize = (item: unknown) => encoder.encode(JSON.stringify(item)).byteLength;
@@ -24,7 +25,7 @@ async function articleBytes(row: Article) {
 // 送信用ファイル全体を複製せず、画像を含むカードは小分けに読む。計測以外の用途には使わない。
 export async function measureProfileSync(profile: Profile, visible: () => boolean) {
   const versions = await articleSnapshot();
-  let bytes = jsonSize(profileSnapshot(profile, [], []));
+  let bytes = jsonSize(profileSnapshot(profile, [], [], await readPinState()));
   let posts = 0;
   const articles: Article[] = [];
   const store = (await libraryDatabase()).transaction('posts').objectStore('posts');

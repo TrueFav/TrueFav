@@ -1,0 +1,60 @@
+.dialog.note-directory {
+  max-width: 760px;
+}
+.note-directory-nav-items,
+.note-directory-pair {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.note-directory-nav-items {
+  margin-bottom: 12px;
+}
+.note-directory-nav-items [aria-pressed='true'] {
+  background: #f9ebdf;
+  border-color: #c87953;
+  color: #743317;
+}
+.note-directory-message {
+  font-size: 13px;
+  margin: 12px 0 2px;
+}
+.note-directory-results {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 10px;
+  color: #715943;
+  font-size: 14px;
+}
+.note-directory-results li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding-block: 10px;
+  border-bottom: 1px solid var(--line);
+}
+.note-directory-pair > * {
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.note-directory-open {
+  text-align: start;
+  color: #914226;
+  min-height: 34px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.note-directory-issue {
+  color: #973d2c;
+}
+@media (max-width: 500px) {
+  .note-directory-results li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .note-directory-results li > button {
+    justify-self: end;
+  }
+}

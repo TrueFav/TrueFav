@@ -1,7 +1,7 @@
 // node scripts/browser-cloud-files-check.mjs web-dist
 // Web版の通常ビルドを使う。すべての通信を試験用レスポンスで置き換え、外部に接続しない。
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
+import { driveOriginals, privateItem } from './drive-originals-fixture.mjs';
 import { readFile, realpath } from 'node:fs/promises';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
@@ -13,31 +13,12 @@ const clientId = 'fixture.apps.googleusercontent.com';
 const address = 'qa@example.invalid';
 const name = '観察ノート.txt';
 const text = '架空の観測データだけを使います。';
-const sha = createHash('sha256').update(text).digest('hex');
-const size = Buffer.byteLength(text);
 const link = 'https://drive.google.com/file/d/item2/view';
-const files = new Map();
 const errors = [];
-let ids = 0;
-let uploads = 0;
-let downloads = 0;
-let originalCalls = 0;
+const originals = driveOriginals(text);
+const { files, syncFolder } = originals;
 let groupName;
 const headers = { 'Access-Control-Allow-Origin': app, 'Access-Control-Expose-Headers': 'Location' };
-const folderType = 'application/vnd.google-apps.folder';
-const privateItem = { trashed: false, ownedByMe: true, shared: false };
-
-// 接続時に見つかった同期用フォルダーは、原本用の採番に含めない。
-function syncFolder(name, parent) {
-  const id = 'sync-' + name;
-  assert.ok(!files.has(id));
-  const item = { ...privateItem, id, name, parents: [parent], mimeType: folderType, appProperties: {} };
-  files.set(id, item);
-  return item;
-}
-syncFolder('remotestorage', 'root');
-syncFolder('truefav', 'sync-remotestorage');
-
 function v2(item) {
   return {
     id: item.id,
@@ -120,80 +101,7 @@ async function respond(route) {
       return json(v2(item));
     }
   }
-  if (path === '/drive/v3/files/generateIds' && method === 'GET') {
-    originalCalls++;
-    return json({ ids: ['item' + ++ids] });
-  }
-  if (path === '/drive/v3/files' && method === 'GET') {
-    const query = url.searchParams.get('q');
-    const parent = /^trashed = false and '([\w-]+)' in parents/.exec(query)?.[1];
-    const title = /name = '([^']+)'/.exec(query)?.[1];
-    const mimeType = /mimeType = '([^']+)'/.exec(query)?.[1];
-    const property = /key='(\w+)' and value='([^']+)'/.exec(query);
-    assert.ok(parent && (title || property));
-    if (property || title === 'TrueFav Originals') originalCalls++;
-    const matches = [...files.values()].filter(
-      (item) =>
-        !item.trashed &&
-        item.parents.includes(parent) &&
-        (!title || title === item.name) &&
-        (!mimeType || item.mimeType === mimeType) &&
-        (!property || item.appProperties?.[property[1]] === property[2]),
-    );
-    return json({ files: matches.map(({ id }) => ({ id })) });
-  }
-  if (method === 'POST' && ['/drive/v3/files', '/upload/drive/v3/files'].includes(path)) {
-    originalCalls++;
-    assert.equal(url.searchParams.get('ignoreDefaultVisibility'), 'true');
-    const item = request.postDataJSON();
-    files.set(item.id, { ...item, ...privateItem });
-    if (item.id === 'item1') {
-      assert.equal(item.name, 'TrueFav Originals');
-      assert.deepEqual(item.parents, ['root']);
-      return json({ id: item.id });
-    }
-    assert.equal(item.id, 'item2');
-    assert.deepEqual(item.parents, ['item1']);
-    assert.equal(item.appProperties.truefavSha256, sha);
-    return json({}, { Location: api + path + '?uploadType=resumable&upload_id=fixture' });
-  }
-  if (method === 'PUT' && path === '/upload/drive/v3/files') {
-    originalCalls++;
-    assert.equal(url.searchParams.get('upload_id'), 'fixture');
-    assert.equal(request.postDataBuffer().toString(), text);
-    uploads++;
-    Object.assign(files.get('item2'), {
-      size: String(size),
-      sha256Checksum: sha,
-      isAppAuthorized: true,
-      capabilities: { canDownload: true },
-    });
-    return json({ id: 'item2' });
-  }
-  if ((method === 'GET' || method === 'PATCH') && path.startsWith('/drive/v3/files/')) {
-    const item = files.get(path.split('/').at(-1));
-    assert.ok(item);
-    if (!item.id.startsWith('sync-')) originalCalls++;
-    if (method === 'PATCH') {
-      assert.equal(item.mimeType, folderType);
-      const patch = request.postDataJSON();
-      assert.deepEqual(Object.keys(patch), ['appProperties']);
-      for (const [key, value] of Object.entries(patch.appProperties)) {
-        if (value === null) delete item.appProperties[key];
-        else {
-          assert.equal(typeof value, 'string');
-          item.appProperties[key] = value;
-        }
-      }
-    }
-    if (url.searchParams.get('alt') === 'media') {
-      assert.equal(item.id, 'item2');
-      downloads++;
-      return route.fulfill({ headers, body: text });
-    }
-    return json(item);
-  }
-  throw new Error('Unexpected request ' + method + ' ' + path);
+  return originals.serve(route, headers);
 }
 
 const browser = await chromium.launch({
@@ -277,7 +185,7 @@ try {
   );
   await modal.locator('.file-choice').click();
   await modal.locator('.picked-file .file-details').waitFor();
-  assert.equal(originalCalls, 0);
+  assert.equal(originals.stats.originalCalls, 0);
   for (const [width, height] of [
     [360, 680],
     [1280, 720],
@@ -292,7 +200,7 @@ try {
   await tags.fill(excessive);
   await send.click();
   await modal.locator('.toast.error').filter({ hasText: '80文字' }).waitFor();
-  assert.equal(originalCalls, 0);
+  assert.equal(originals.stats.originalCalls, 0);
   assert.equal(await tags.inputValue(), excessive);
   assert.ok(await modal.locator('.picked-file .file-details').isVisible());
   await tags.fill('観測記録');
@@ -303,22 +211,22 @@ try {
   await card.waitFor();
   assert.equal(await card.locator('.page-title').getAttribute('href'), link);
   assert.deepEqual(await card.locator('.card-tags .tag-pill').allTextContents(), ['観測記録']);
-  assert.equal(uploads, 1);
-  assert.equal(downloads, 0);
+  assert.equal(originals.stats.uploads, 1);
+  assert.equal(originals.stats.downloads, 0);
   await card.locator('.file-data-open').click();
   await modal.getByRole('button', { name: 'この端末から消す' }).click();
   await modal.waitFor({ state: 'hidden' });
   await card.locator('.file-data-open').click();
-  assert.equal(downloads, 0);
+  assert.equal(originals.stats.downloads, 0);
   await modal.getByRole('button', { name: /Driveから作成/ }).click();
   await modal.waitFor({ state: 'hidden' });
-  assert.equal(downloads, 1);
+  assert.equal(originals.stats.downloads, 1);
   await page.getByRole('checkbox', { name: 'ファイルの検索情報も使う' }).check();
   await page.getByRole('searchbox').fill('架空の観測');
   await page.locator('.post-grid:not([aria-busy="true"])').waitFor();
   await card.waitFor();
-  assert.equal(uploads, 1);
-  assert.equal(downloads, 1);
+  assert.equal(originals.stats.uploads, 1);
+  assert.equal(originals.stats.downloads, 1);
   assert.deepEqual(errors, []);
   console.log('PASS: private Drive upload, explicit read and search with simulated responses only');
 } finally {

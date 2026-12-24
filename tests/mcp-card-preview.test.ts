@@ -114,6 +114,8 @@ test('クラウドの通常・分割とPC共有を区別し、下書き・非公
   assert.equal(normal.imagesExcluded, true);
   assert.equal(pc.fields?.memo, undefined);
   assert.equal(pc.fields?.images, 1);
+  // モバイルでは端末のPC共有設定が混在してもクラウド接続だけを案内する。
+  assert.deepEqual(await cardSharing(post, true, Date.now(), true), [normal]);
   assert.equal(pc.fields?.article, '記事本文の内容');
   assert.doesNotMatch(JSON.stringify([normal, pc]), /下書き|UklGR/);
   await cloud({ updatedAt, split: { articles: true, fullMemos: true } });
@@ -134,7 +136,15 @@ test('pixiv閲覧リンクは共有範囲と各接続の許可に従い、通信
   await cloud({ updatedAt });
   await setMeta(local, {
     digest: 'fake',
-    state: { ...fields, updatedAt, articles: false, images: false, phixiv: true },
+    state: {
+      ...fields,
+      updatedAt,
+      articles: false,
+      images: false,
+      phixiv: true,
+      revision: crypto.randomUUID(),
+      artworkGrants: ['123456789'],
+    },
   });
   const [normal, pc] = await cardSharing(post, true);
   assert.equal(normal.fields?.url, url);
@@ -144,6 +154,10 @@ test('pixiv閲覧リンクは共有範囲と各接続の許可に従い、通信
   await setMeta(local, { digest: 'fake', state: { ...fields, updatedAt, articles: false, images: false } });
   for (const split of [undefined, { articles: false, fullMemos: false }]) {
     await cloud({ updatedAt, phixiv: true, split });
+    const [old] = await cardSharing(post, true);
+    assert.equal(old.fields?.phixivUrl, undefined);
+    assert.equal(old.artwork?.permitted, false);
+    await cloud({ updatedAt, phixiv: true, split, artworkGrants: ['123456789'] });
     const [enabled, disabled] = await cardSharing(post, true);
     assert.equal(enabled.fields?.url, url);
     assert.equal(enabled.fields?.phixivUrl, link);
@@ -154,6 +168,57 @@ test('pixiv閲覧リンクは共有範囲と各接続の許可に従い、通信
   assert.equal((await cardSharing(post, true))[0].fields, undefined);
   await cloud({ updatedAt, phixiv: 'true' });
   await assert.rejects(cardSharing(post, true), /Invalid TrueFav sharing index/);
+  await cloud({ updatedAt, phixiv: true, phixivImages: true, artworkGrants: ['123456789'] });
+  const [withoutPath] = await cardSharing(post, true);
+  assert.equal(withoutPath.phixivImageUnavailable, true);
+  assert.equal(withoutPath.fields?.phixivImageUrl, undefined);
+});
+
+test('保存済みの作品情報を使い、クラウドとPCで許可した場合だけ画像URLを表示する', async (t) => {
+  const ids = await isolated(t);
+  const path = 'img-master/img/2026/03/04/12/56/00/123456780_p0_master1200.jpg';
+  const post = await saveBookmark(
+    {
+      url: 'https://www.pixiv.net/artworks/123456780',
+      title: '模擬作品',
+      text: '',
+      tags: [tag],
+      pixiv: { previewUrl: 'https://i.pximg.net/' + path },
+    },
+    'new',
+  );
+  ids.push(post.id);
+  const updatedAt = Date.now() + 1000;
+  const image = 'https://www.phixiv.net/i/' + path;
+  for (const enabled of [false, true]) {
+    await setMeta(local, {
+      digest: 'fake',
+      state: {
+        ...fields,
+        updatedAt,
+        articles: false,
+        images: false,
+        phixiv: true,
+        revision: crypto.randomUUID(),
+        artworkGrants: ['123456780'],
+        ...(!enabled && { phixivImages: true }),
+      },
+    });
+    for (const split of [undefined, { articles: false, fullMemos: false }]) {
+      await cloud({
+        updatedAt,
+        phixiv: true,
+        artworkGrants: ['123456780'],
+        ...(enabled && { phixivImages: true }),
+        split,
+      });
+      const [remote, pc] = await cardSharing(post, true);
+      assert.equal(remote.fields?.phixivImageUrl, enabled ? image : undefined);
+      assert.equal(pc.fields?.phixivImageUrl, enabled ? undefined : image);
+      assert.equal(remote.phixivImageUnavailable, undefined);
+      assert.equal(pc.phixivImageUnavailable, undefined);
+    }
+  }
 });
 
 test('共有対象と更新の遅れ、期限切れ、停止中、更新失敗を区別する', async (t) => {

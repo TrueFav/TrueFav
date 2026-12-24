@@ -21,12 +21,16 @@ import { inProfile, libraryDatabase as db } from './profile-context';
 import { createNote, isNoteUrl, type NoteInput } from './note';
 import { readNoteLinks } from './note-bindings';
 import { bindBeforeRename, bindMemoLinks } from './note-link-store';
+import { memoRevisionPrefix, rememberMemo, useRevisionLinks, type MemoRevision } from './memo-revisions';
+import { readingCopyKey } from './reading-copy';
+import { deleteDraft } from './memo-drafts';
 import { prepareArticle } from './article-search';
 import type { ArticleText } from './article';
 import { DEFAULT_SETTINGS } from './types';
 import { withDomainTag } from './domain-tags';
 import { checkedBatchTags, type TagChange } from './batch-tags';
-import { normalizePageImage } from './page-image';
+import { normalizePageImage, pageImageTarget } from './page-image';
+import type { PageDetails } from './page-details';
 import { youtubeUrls } from './youtube';
 import { mergeBookmark, rememberCoverChoice, sameBookmarkContent, type BookmarkMode } from './bookmark-merge';
 import { revisitCard, withBookmarkDetails, type DetailUpdate } from './revisit-card';
@@ -45,6 +49,7 @@ import {
   canKeepPageImage,
   normalizeAuthorName,
   normalizeAvatarOverride,
+  normalizeBookmark,
   normalizeCapture,
   normalizeMemo,
   normalizeNoteFields,
@@ -69,7 +74,13 @@ import { backupState } from './recovery-store';
 import type { ExportRecord } from './mcp-export';
 import { domainTagsEnabled, getMeta, notify, setMeta } from './repository-state';
 import { localFileUrl, mergedDate, nextDate, preferRemote, validatedRecord } from './library-record';
-import { changeArticle, supportsArticle, undoExpiredArticle } from './article-store';
+import {
+  articleVersionKey,
+  changeArticle,
+  supportsArticle,
+  undoExpiredArticle,
+  type ArticleVersion,
+} from './article-store';
 import {
   canMergeMemos,
   comparePendingMemo,
@@ -171,14 +182,17 @@ export async function listLibraryPosts() {
   return (await listLibraryRecords()).filter((p) => !p.deletedAt && !p.trashedAt);
 }
 
-// 引き継ぎの案内では件数だけ必要。画像やカード一覧を保持せずに数える。
-export async function countLibraryPosts() {
+// 引き継ぎの案内に必要な情報だけを一度の走査で集め、画像や一覧を保持しない。
+export async function handoffSummary() {
   const store = (await db()).transaction('posts').objectStore('posts');
   let count = 0;
+  let hasImageNotes = false;
   await scanRecords(store, (post) => {
-    if (!post.deletedAt && !post.trashedAt) count++;
+    if (post.deletedAt || post.trashedAt) return;
+    count++;
+    if (post.attachments?.images.length && isNoteUrl(post.url)) hasImageNotes = true;
   });
-  return count;
+  return { count, hasImageNotes };
 }
 
 // 初回出力前の空ファイルは内容で判別できない。同名の別ファイルは許可する。
@@ -562,6 +576,7 @@ export async function saveBookmark(
   source?: Pick<SocialSource, 'network' | 'author'> & { pageUrl?: string },
   preview = false,
   baseMemo?: string,
+  revision?: MemoRevision,
 ): Promise<Reviewable<Bookmark>> {
   // URLと本文のハッシュ計算は、書き込みトランザクションを開く前に済ませる。
   // マイタグは手動の新規登録だけで受け取り、ページから取得した情報では指定させない。
@@ -646,7 +661,10 @@ export async function saveBookmark(
     if (unchanged) return;
 
     page.updatedAt = nextDate(prior?.updatedAt);
-    if (page.memo !== old?.memo) await bindMemoLinks(tx, page);
+    if (page.memo !== old?.memo) {
+      if (mode === 'edit') useRevisionLinks(page, revision);
+      await bindMemoLinks(tx, page);
+    }
     await saveLocalChange(tx, page, old && memoBase(old));
     indexFileCard(tx, page, prior);
   });
@@ -657,10 +675,15 @@ export async function saveBookmark(
 
 // 独立メモは外部ページの再取得・同じURLとの統合を行わない。編集した版を
 // 保存直前に照合し、他のタブや同期で変わったメモやタグを上書きしない。
-export async function saveNote(input: NoteInput, current?: Bookmark): Promise<Bookmark> {
+export async function saveNote(
+  input: NoteInput & { attachments?: Attachments },
+  current?: Bookmark,
+  revision?: MemoRevision,
+): Promise<Bookmark> {
   // 内部キーのハッシュ計算だけは、トランザクションが始まる前に終えておく。
+  const images = normalizeAttachments(input.attachments);
   const target = current ?? (await createNote(input));
-  const tx = (await db()).transaction(['posts', 'pending'], 'readwrite');
+  const tx = (await db()).transaction(['posts', 'pending', 'meta'], 'readwrite');
   const old = await request<Favorite | undefined>(tx.objectStore('posts').get(target.id));
   let saved = target;
   if (current) {
@@ -685,12 +708,18 @@ export async function saveNote(input: NoteInput, current?: Bookmark): Promise<Bo
     if (
       old.memo === fields.memo &&
       old.title === fields.title &&
-      JSON.stringify(old.tags) === JSON.stringify(tags)
+      JSON.stringify(old.tags) === JSON.stringify(tags) &&
+      (input.attachments === undefined || JSON.stringify(old.attachments) === JSON.stringify(images))
     )
       return old;
     saved = { ...old, ...fields, tags, updatedAt: nextDate(old.updatedAt) };
+    if (saved.memo !== old.memo) useRevisionLinks(saved, revision);
   } else if (old) {
     throw new UserError(uiText('保存できませんでした。', 'Couldn’t save.'));
+  }
+  if (input.attachments !== undefined) {
+    if (images) saved.attachments = images;
+    else delete saved.attachments;
   }
 
   let edits = new Map<string, { previous: string | null; item: Favorite }>();
@@ -731,8 +760,8 @@ export async function addDomainTags(): Promise<number> {
   return edits.length;
 }
 
-export function updateMemo(id: string, memo: string, baseMemo?: string) {
-  return updateAnnotations(id, { memo }, undefined, baseMemo);
+export function updateMemo(id: string, memo: string, baseMemo?: string, revision?: MemoRevision) {
+  return updateAnnotations(id, { memo }, undefined, baseMemo, revision);
 }
 
 function applyAnnotations(item: Favorite, changes: Annotations, baseMemo?: string): boolean {
@@ -882,8 +911,98 @@ export async function updateAnnotations(
   changes: Annotations,
   allowed?: (item: Favorite) => boolean,
   baseMemo?: string,
+  revision?: MemoRevision,
 ): Promise<void> {
-  const tx = (await db()).transaction(['posts', 'pending'], 'readwrite');
+  return writeAnnotations(id, changes, allowed, baseMemo, revision);
+}
+
+// カードと本文の版を同じ取引で照合する。本文だけが別の端末で削除された場合も自動復元しない。
+export async function updatePageDetails(
+  current: Bookmark,
+  before: ArticleVersion | undefined,
+  selected: PageDetails,
+): Promise<boolean> {
+  if (!pageImageTarget(current.url) || !supportsArticle(current)) return false;
+  const { title, text, pageImage, article } = selected;
+  const clean = normalizeBookmark({ url: current.url, title, text, pageImage });
+  const prepared = article?.text ? await prepareArticle(current.id, article) : undefined;
+  const tx = (await db()).transaction(['posts', 'pending', 'meta'], 'readwrite');
+  const [row, version] = await Promise.all([
+    request<Favorite | undefined>(tx.objectStore('posts').get(current.id)),
+    request<ArticleVersion | undefined>(tx.objectStore('meta').get(articleVersionKey(current.id))),
+  ]);
+  if (
+    !row ||
+    !supportsArticle(row) ||
+    row.trashedAt ||
+    row.deletedAt ||
+    row.purged ||
+    row.url !== current.url ||
+    row.updatedAt !== current.updatedAt ||
+    before?.updatedAt !== version?.updatedAt ||
+    before?.digest !== version?.digest
+  )
+    return false;
+
+  // 元のカードを基に、確認した項目だけを置き換える。取得できなかった項目では消さない。
+  const updated = withBookmarkDetails(row, {
+    ...(title?.trim() && { title: clean.title }),
+    ...(clean.text && { text: clean.text }),
+    ...(clean.pageImage && canKeepPageImage(row) && { pageImage: clean.pageImage }),
+  });
+  if (!updated && (!prepared || prepared.digest === version?.digest)) return true;
+  await commitWrites(tx, async () => {
+    if (prepared) await changeArticle(tx, current.id, prepared);
+    if (!updated) return;
+    updated.updatedAt = nextDate(row.updatedAt);
+    await saveLocalChange(tx, updated, memoBase(row));
+  });
+  notify();
+  return true;
+}
+
+// 保存済みカードを開いた版にだけ適用する。投稿の注釈を受け取る拡張の経路では改題を許可しない。
+export async function updateCardDetails(
+  current: Favorite,
+  changes: Pick<Annotations, 'memo' | 'tags' | 'attachments' | 'authorOverride' | 'text'> & {
+    title?: string;
+    pageImage?: string;
+  },
+  revision?: MemoRevision,
+) {
+  const { title, pageImage, ...annotations } = changes;
+  let renamed: string | undefined;
+  if (
+    current.kind === 'bookmark' &&
+    !isNoteUrl(current.url) &&
+    title !== undefined &&
+    title !== current.title
+  ) {
+    // 空欄時の表示名と文字数の検査もWeb版の編集と同じ。ID・URLなどは作り直さない。
+    const { url, file } = current;
+    renamed = (await createBookmark({ url, file, title, text: '' }, true)).title;
+  }
+  return writeAnnotations(
+    current.id,
+    annotations,
+    (row) => row.updatedAt === current.updatedAt && row.url === current.url,
+    current.memo ?? '',
+    revision,
+    renamed,
+    normalizePageImage(current.url, pageImage),
+  );
+}
+
+async function writeAnnotations(
+  id: string,
+  changes: Annotations,
+  allowed?: (item: Favorite) => boolean,
+  baseMemo?: string,
+  revision?: MemoRevision,
+  title?: string,
+  pageImage?: string,
+): Promise<void> {
+  const tx = (await db()).transaction(['posts', 'pending', 'meta'], 'readwrite');
   const store = tx.objectStore('posts');
   const item = await request<Favorite | undefined>(store.get(id));
   if (!item || item.deletedAt || item.trashedAt || (allowed && !allowed(item))) {
@@ -892,12 +1011,30 @@ export async function updateAnnotations(
 
   const before = memoBase(item);
   const previousImages = item.attachments;
-  if (!applyAnnotations(item, changes, baseMemo)) return;
+  let edited = applyAnnotations(item, changes, baseMemo);
+  if (item.kind === 'bookmark' && title !== undefined && title !== item.title) {
+    item.title = title;
+    edited = true;
+  }
   if (changes.attachments !== undefined) rememberCoverChoice(item, previousImages);
+  if (
+    item.kind === 'bookmark' &&
+    pageImage !== undefined &&
+    pageImage !== item.pageImage &&
+    !item.attachments &&
+    canKeepPageImage(item)
+  ) {
+    item.pageImage = pageImage;
+    edited = true;
+  }
+  if (!edited) return;
   const previous = item.updatedAt;
   item.updatedAt = nextDate(previous);
   await commitWrites(tx, async () => {
-    if ((item.memo ?? '') !== before.memo) await bindMemoLinks(tx, item);
+    if ((item.memo ?? '') !== before.memo) {
+      useRevisionLinks(item, revision);
+      await bindMemoLinks(tx, item);
+    }
     await saveLocalChange(tx, item, before);
   });
   notify(new Map([[id, { previous, item: libraryRow(item) }]]));
@@ -958,6 +1095,7 @@ function saveMergedMemo(tx: IDBTransaction, merged: Favorite, local: Favorite, r
   tx.objectStore('posts').put(merged);
   tx.objectStore('pending').put({ id: merged.id, updatedAt: merged.updatedAt, memoBase: remote });
   indexFileCard(tx, merged, local);
+  return rememberMemo(tx, merged, local);
 }
 
 export async function resolveMemoConflict(
@@ -1001,7 +1139,7 @@ export async function resolveMemoConflict(
   const selected = choice === 'local' ? conflict.localMemo : conflict.remoteMemo;
   await commitWrites(tx, () => {
     const merged = mergedMemo(local, selected, local, remote, edit.memoBase, 'manual');
-    saveMergedMemo(tx, merged, local, remote);
+    return saveMergedMemo(tx, merged, local, remote);
   });
   notify();
 }
@@ -1032,7 +1170,8 @@ async function mergePendingMemo(
       // 共有タグの解除があれば、その保存が確定してから比較画面に新しい版を渡す。
       const { tagUpdate, conflict } = decision;
       if (tagUpdate) {
-        await commitWrites(tx, () => saveLocalChange(tx, tagUpdate, base));
+        // 比較元のメモは待ち行列に残す。タグの変更で過去の本文を履歴に加えない。
+        await commitWrites(tx, () => saveLocalChange(tx, tagUpdate, memoBase(local)));
         notify();
       }
       onConflict(conflict);
@@ -1176,7 +1315,7 @@ export async function mergeRemote(input: Favorite, options: MergeOptions = {}): 
       await commitWrites(tx, () => {
         const received = memoBase(remote);
         const merged = mergedMemo(repaired, repaired.memo ?? '', local, received);
-        saveMergedMemo(tx, merged, local, received);
+        return saveMergedMemo(tx, merged, local, received);
       });
       notify();
       return true;
@@ -1185,6 +1324,13 @@ export async function mergeRemote(input: Favorite, options: MergeOptions = {}): 
   if (!useRemote) return false;
 
   await commitWrites(tx, async () => {
+    if (local && !remote.deletedAt) {
+      if (local.savedAt !== remote.savedAt) {
+        tx.objectStore('meta').delete(memoRevisionPrefix + remote.id);
+        tx.objectStore('meta').delete(readingCopyKey(remote.id));
+        deleteDraft(tx.objectStore('meta'), `card:${remote.id}`);
+      } else await rememberMemo(tx, remote, local);
+    }
     // 旧版でメモなどを編集するとファイル情報だけが抜ける。補ったカードは
     // 受信した版とは異なるので、端末で編集したときと同じく次の送信対象にする。
     if (

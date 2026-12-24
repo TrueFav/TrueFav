@@ -1,12 +1,16 @@
+import { detailLabel } from '../lib/card-detail-labels';
+import { openCardDetail } from './card-detail';
+import { relatedLabel } from './card-navigation';
 import { appendBacklinks, savedMarkdown } from './markdown-note';
 import { articles } from '../integrations/articles';
 import { attachmentSummary } from '../lib/attachment-summary';
 import { uiText } from '../lib/i18n';
 import { isSiteTag, sourceSite } from '../lib/domain-tags';
 import { presentationFor } from '../integrations/presentation';
-import { isNoteUrl } from '../lib/note';
+import { cardHeading } from '../lib/card-heading';
 import { bookmarkCardTitle, isPixivWorkBookmark } from '../lib/pixiv';
-import { authorProfile, isSocialBookmark, postAuthor, postText } from '../lib/post-details';
+import { authorProfile, postAuthor, postText } from '../lib/post-details';
+import { appendSearchReasons, highlightText } from './search-match';
 import { bookmarkKind, workTagGroup } from '../lib/query';
 import { clipPost, socialName, socialLabel } from '../lib/social';
 import type { Favorite, Query } from '../lib/types';
@@ -15,11 +19,12 @@ import { appendAvatarImage, createCardMedia, releaseCardImages, type RetainedCov
 import { cardText, releaseCardText, searchExcerpt } from './card-text';
 import { dateLabel, dateTimeLabel, publicationTime } from './dates';
 import { dialog } from './dialogs';
+import { canReadPage, addPageActions } from './page-details';
 import { button, el, icon, iconButton } from './elements';
 import { isDemo, library, query, selected, type LibraryView } from './library-state';
 import { createMemoEditor, discardPreviewEdit } from './memo-editor';
 import { editNote } from './note-editor';
-import { describeFile, fileSize } from '../lib/file-card';
+import { fileSize } from '../lib/file-card';
 import { cloudPreviewUrl } from '../lib/cloud-file';
 import { cacheTarget } from '../lib/file-cache';
 import { dataTitle, manageFileData } from './file-data';
@@ -72,12 +77,8 @@ export function createCards({
   // 一覧と「関連するブックマーク」で同じカードを使う。関連画面では preview が true になる。
   function postCard(post: Favorite, preview = false, retained?: RetainedCovers): HTMLElement {
     const page = post.kind === 'bookmark';
-    const note = page && isNoteUrl(post.url) ? post : undefined;
-    const file = page && !note ? describeFile(post) : undefined;
+    const { note, file, title: cardTitle } = cardHeading(post);
     const showBody = !page || !isPixivWorkBookmark(post);
-    const cardTitle = page
-      ? (note?.title ?? file?.title ?? bookmarkCardTitle(post))
-      : (postAuthor(post) || post.author.handle) + uiText('の投稿', '’s post');
     const site = page && !file && !note ? presentationFor(post.url)?.card?.(post) : undefined;
     const sample = isDemo && post.id.startsWith('demo-');
 
@@ -214,6 +215,11 @@ export function createCards({
     }
 
     card.append(header);
+    if (!preview)
+      appendSearchReasons(card, post, query.text ?? '', {
+        article: !!(showBody && page && library.bodyHits.get(post.id)?.excerpt),
+        selectedTags: query.tags,
+      });
     const attached = attachmentSummary(post);
     if (attached) {
       const images = attachedPreview(post, attached);
@@ -244,7 +250,8 @@ export function createCards({
     // 手動で選んだ画像や、表紙を外した設定を優先する。
     if (note) {
       // 独立したメモは本文を一度だけ表示し、元ページや追記欄は作らない。
-      if (cardTitle !== uiText('メモ', 'My note')) card.append(el('h3', 'page-title', cardTitle));
+      if (cardTitle !== uiText('メモ', 'My note'))
+        card.append(highlightText(el('h3', 'page-title', cardTitle), preview ? '' : (query.text ?? '')));
       card.append(
         cardText(
           (preview ? 'preview-' : '') + post.id,
@@ -268,7 +275,7 @@ export function createCards({
           retained,
         });
         if (cover) card.append(cover);
-      } else if (post.pageImage && !isDemo && !attached && !file && !isSocialBookmark(post)) {
+      } else if (post.pageImage && !isDemo) {
         const image = pageImagePreview(post, cardTitle);
         if (image) card.append(image);
       }
@@ -284,6 +291,7 @@ export function createCards({
         title.rel = 'noopener noreferrer';
       }
       title.title = cardTitle;
+      if (!preview) highlightText(title.querySelector('span') ?? title, query.text ?? '');
 
       if (site?.afterTitle) {
         if (!site.hideTitle) card.append(title);
@@ -334,18 +342,7 @@ export function createCards({
     if (!preview) {
       const related = note ? undefined : library.relations.get(post.id);
       if (related?.length) {
-        const count = related.length;
-        const label = page
-          ? uiText(
-              'このページを紹介した投稿 {0}件',
-              count === 1 ? '{0} post links to this page' : '{0} posts link to this page',
-              count,
-            )
-          : uiText(
-              '関連するブックマーク {0}件',
-              count === 1 ? '{0} related bookmark' : '{0} related bookmarks',
-              count,
-            );
+        const label = relatedLabel(post, related.length);
         const btn = button(
           label,
           'related-button',
@@ -385,6 +382,22 @@ export function createCards({
     );
 
     const footActions = el('div', 'card-actions');
+    const details = iconButton(detailLabel.details(), 'text', () => openCardDetail(post, view));
+    details.classList.add('card-detail-open');
+    footActions.append(details);
+    if (!preview && !isDemo && articles.capture && canReadPage(post)) {
+      const label = uiText('ページ情報と本文を取得', 'Fetch page details and article');
+      const read = iconButton(label, 'download', () => {
+        const modal = dialog(label);
+        addPageActions(modal.body, modal.box, post, async () => {
+          modal.close();
+          await view.refresh();
+          view.render();
+        });
+      });
+      read.classList.add('page-details-open');
+      footActions.append(read);
+    }
     if (!preview)
       footActions.append(
         iconButton(

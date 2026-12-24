@@ -20,8 +20,10 @@ export function showAdvancedSettings(panel: HTMLElement, view: LibraryView) {
   if (!isDemo && !web) {
     const api = webext();
     if (hasPagePanel(api)) {
+      panel.append(el('h3', 'preference-group', uiText('検索とサイドバー', 'Search and sidebar')));
       const stopSidebar = sidePanelPreferences(panel, library.posts, api);
       const stopSearch = quickSearchSettings(panel, api);
+      panel.append(el('h3', 'preference-group', uiText('アイコンと画像', 'Icons and images')));
       const stopIcons = chromeIconSetting(panel, api);
       panelUpdates.stopPanelPreferences = () => {
         stopSidebar();
@@ -30,7 +32,11 @@ export function showAdvancedSettings(panel: HTMLElement, view: LibraryView) {
       };
     }
   }
-  if (!isDemo && web) panel.append(webIconSetting());
+  if (!isDemo && web)
+    panel.append(
+      el('h3', 'preference-group', uiText('アイコンと画像', 'Icons and images')),
+      webIconSetting(),
+    );
   if (!isDemo && artworkCovers) {
     const covers = artworkCovers.setting(renderGrid, toast);
     covers.dataset.setting = 'artworkCovers';
@@ -38,6 +44,7 @@ export function showAdvancedSettings(panel: HTMLElement, view: LibraryView) {
   }
 
   panel.append(
+    el('h3', 'preference-group', uiText('保存する情報', 'What to save')),
     switchRow(
       uiText('保存元サイトを自動で記録', 'Record source sites'),
       uiText(

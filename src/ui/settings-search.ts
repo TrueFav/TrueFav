@@ -1,4 +1,6 @@
+import { matchesSetting, normalizeSetting as normalize } from '../lib/settings-terms';
 import { providerOptions } from '../integrations/cloud';
+import { localLabel } from '../lib/local-care-labels';
 import { migrationCatalog } from '../integrations/migrations';
 import { articles } from '../integrations/articles';
 import { artworkCovers } from '../integrations/artwork';
@@ -6,9 +8,10 @@ import { automations } from '../integrations/automation';
 import { webext } from '../lib/extension';
 import { uiText } from '../lib/i18n';
 import { hasPagePanel } from '../lib/page-panel';
+import { pendingMigration } from '../lib/sync';
 import { socialInfo } from '../lib/social';
 import { el, button } from './elements';
-import { isDemo, web, providerNames } from './library-state';
+import { isDemo, web, providerNames, library } from './library-state';
 import { availableCaptureServices } from './social-options';
 import { feedbackLabel } from './diagnostics';
 import type { SettingsTab } from './settings';
@@ -24,6 +27,30 @@ function catalog() {
     items.push({ tab, label, selector, terms });
   add('general', uiText('表示言語 / Language', 'Language / 表示言語'), '.language-selector');
   if (!isDemo) {
+    add('data', localLabel.drafts(), '.open-drafts', '下書き 復元 期限 drafts');
+    add('data', localLabel.offline(), '.open-offline', 'オフライン 保存容量 控え 読書 offline');
+    add('data', localLabel.check(), '.guide-transfer', '引き継ぎ 機種変更 同期待ち transfer');
+    add(
+      'general',
+      uiText('ピン留めしたカードを一覧の先頭に表示', 'Show pinned cards first'),
+      '.pin-display',
+      '固定 表示 ピン 並べ替え pins',
+    );
+    if (library.sync.summary || library.sync.lastFailure)
+      add(
+        'storage',
+        uiText('前回の同期の詳細', 'Last sync details'),
+        '.sync-summary',
+        '送信 受信 省略 エラー 時間 sent received error',
+      );
+    const review = library.sync.needsReconnect ? undefined : pendingMigration();
+    if (review?.size)
+      add(
+        'storage',
+        uiText('クラウドの2つの版を比較（{0}件）', 'Compare cloud copies ({0})', String(review.size)),
+        '.migration-review',
+        '競合 解決 復旧 conflict',
+      );
     for (const provider of providerOptions) {
       add('storage', providerNames[provider], '#provider-tab-' + provider, provider);
     }
@@ -76,6 +103,12 @@ function catalog() {
       uiText('保存容量の内訳', 'Storage breakdown'),
       '.storage-size',
       '空き容量 サイズ 使用量 size',
+    );
+    add(
+      'data',
+      uiText('データの保護状況', 'Data protection'),
+      '.protection',
+      '未保護 最終保存 バックアップ 経過日数 last copy backup',
     );
     if (automations.backups)
       add('data', uiText('自動バックアップ', 'Automatic backups'), '.recovery-panel', '復旧 履歴');
@@ -143,7 +176,7 @@ function catalog() {
   add(
     'data',
     uiText('コレクションのバックアップ', 'Library backup'),
-    '#export-encrypted-backup',
+    '.backup-heading',
     '暗号化 書き出し JSONL HTML Markdown tfbackup export',
   );
   add(
@@ -156,7 +189,6 @@ function catalog() {
   return items;
 }
 
-const normalize = (text: string) => text.normalize('NFKC').toLowerCase().trim();
 export function settingsSearch(
   options: readonly Section[],
   panel: HTMLElement,
@@ -173,7 +205,6 @@ export function settingsSearch(
   const empty = el('p', 'field-hint', uiText('一致する設定がありません', 'No matching settings'));
   empty.setAttribute('role', 'status');
   container.append(field, list);
-  let entries: Entry[] | undefined;
   function render() {
     list.replaceChildren();
     const query = normalize(field.value);
@@ -201,7 +232,8 @@ export function settingsSearch(
         );
       }
     }
-    entries ??= [
+    // 同じ設定画面を開いたままでも同期結果や比較待ちの有無が変わる。
+    const entries: Entry[] = [
       ...options.map(([tab, label]) => ({ tab, label, terms: tab === 'storage' ? 'クラウド sync' : '' })),
       ...catalog(),
     ];
@@ -210,12 +242,12 @@ export function settingsSearch(
     );
     for (const { tab, label, selector, terms } of sorted) {
       const index = options.findIndex(([id]) => id === tab);
+      if (index < 0) continue;
       const group = options[index][1];
       const topic = normalize([label, terms].join(' '));
       // 「バックアップ」だけで同じタブの全項目が候補になるのを避ける。
       const section = normalize(group);
-      if (!words.some((word) => topic.includes(word))) continue;
-      if (!words.every((word) => topic.includes(word) || section.includes(word))) continue;
+      if (!matchesSetting(words, topic, section)) continue;
       const entry = button(label, 'settings-match', () => {
         field.value = '';
         render();

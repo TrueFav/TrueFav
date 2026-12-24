@@ -1,19 +1,20 @@
 /* 一覧・プレビュー・リンク先で共通。本文の記法に画面見出しや操作ボタンのスタイルを使わない。 */
-.markdown-body {
+.markdown-body,
+.markdown-body:is(.post-text, .memo-text, .markdown) {
   min-width: 0;
   color: var(--ink);
-  line-height: 1.8;
+  line-height: 1.65;
   overflow-wrap: anywhere;
   text-align: start;
 }
 .markdown-body :is(p, ul, ol, pre, blockquote, hr, .markdown-table) {
-  margin: 0.7em 0;
+  margin: 0.55em 0;
 }
 .markdown-body p {
   white-space: pre-wrap;
 }
 .markdown-body :is(h1, h2, h3, h4, h5, h6) {
-  margin: 1.25em 0 0.45em;
+  margin: 1.05em 0 0.35em;
   color: #544234;
   line-height: 1.45;
   letter-spacing: normal;
@@ -36,7 +37,7 @@
   margin-block: 0.15em;
 }
 .markdown-body li + li {
-  margin-top: 0.15em;
+  margin-top: 0.08em;
 }
 .markdown-body .markdown-task {
   list-style: none;

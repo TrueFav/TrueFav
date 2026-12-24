@@ -1,4 +1,5 @@
 // AIからの依頼、承認時の変更、取り消し用の差分は常に同じ取引で扱う。
+import { artworkSharingId, artworkGranted } from './phixiv';
 import { createBookmark } from './bookmark';
 import { dropSearchChoices } from './card-local';
 import { withDomainTag } from './domain-tags';
@@ -148,6 +149,7 @@ export async function commitMcpRequest(
         next.memo = memo;
       } else {
         if (!scope.memos || decision !== 'approve') return;
+        if (artworkSharingId(current) && !artworkGranted(current, scope)) return;
         // 分割先の全文をAIが読んだ保証はないため、検索索引が抜粋なら置き換えを拒否する。
         if (source === 'remote' && !memoFitsIndex(current, scope)) return;
         log.memo = current.memo;

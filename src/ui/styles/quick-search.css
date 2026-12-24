@@ -29,6 +29,21 @@ header {
   color: #785643;
   font-size: 13px;
 }
+header .profile-picker {
+  max-width: 42%;
+  min-width: 0;
+  border-radius: 7px;
+  padding: 3px 6px;
+  background: white;
+  color: #6b4b38;
+  border: 1px solid #dbcbbd;
+  font: inherit;
+}
+@media (max-width: 480px) {
+  header:has(.profile-picker:not([hidden])) > span {
+    display: none;
+  }
+}
 header strong {
   font-size: 18px;
   letter-spacing: -0.5px;
@@ -86,6 +101,34 @@ input {
   min-height: 68px;
   margin: 12px 0 4px;
 }
+.quick-choice {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.quick-choice .quick-detail {
+  color: #854828;
+  font-size: 12px;
+  gap: 4px;
+  padding-inline: 9px;
+  min-height: 40px;
+}
+.quick-detail .icon {
+  width: 16px;
+  height: 16px;
+}
+.quick-result[aria-selected='true'] + .quick-detail span,
+.quick-result[aria-selected='false'] + .quick-detail kbd {
+  display: none;
+}
+@media (max-width: 580px) {
+  .quick-detail span,
+  .quick-detail kbd {
+    display: none;
+  }
+}
 .quick-hint {
   color: #735340;
   margin: auto;
@@ -126,7 +169,7 @@ kbd {
   }
 }
 @media (max-height: 300px) {
-  header,
+  header:not(:has(.profile-picker:not([hidden]))),
   footer {
     display: none;
   }

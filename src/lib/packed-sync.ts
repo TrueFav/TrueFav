@@ -1,6 +1,13 @@
 import type { CardVersions } from './card-versions';
 import { validatedRecord } from './library-record';
 import {
+  applyMigrationReview,
+  changedReview,
+  migrationConflicts,
+  type MigrationReview,
+  type MigrationApproval,
+} from './migration-review';
+import {
   checkPack,
   decodePack,
   encodePack,
@@ -13,7 +20,8 @@ import {
 } from './packed-format';
 import { inBatches, ListingChanged, PackTransfer } from './packed-transfer';
 import { migrateSingleFiles } from './packed-migration';
-import { missingSyncFile, mixedVersions } from './sync-recovery';
+import { missingSyncFile } from './sync-recovery';
+import type { SyncChanges } from './sync-changes';
 import {
   insertMissingRemote,
   listRecords,
@@ -31,6 +39,10 @@ interface SyncOptions {
   conflicts: Map<string, PendingMemoConflict>;
   check: () => void;
   report: (details: SyncProgress) => void;
+  approval?: MigrationApproval;
+  onReview?: (review: MigrationReview) => void;
+  onMigrationComplete?: () => void;
+  changes?: SyncChanges;
 }
 
 function byGroup(posts: Iterable<Favorite>) {
@@ -148,35 +160,38 @@ export async function syncPackedCards(options: SyncOptions) {
 
   check();
   if (singles.size) {
-    for (const [id, copy] of copies) if (!same(received.get(id), copy)) throw mixedVersions();
-    // 整理中に旧版が古い控えを再送しても、別端末の新しい編集や削除記録を戻さない。
-    for (const [id, copy] of changedSources) {
-      const single = received.get(id)!;
-      if (
-        single.updatedAt < copy.updatedAt ||
-        (single.updatedAt === copy.updatedAt &&
-          ((copy.deletedAt && !single.deletedAt) ||
-            (copy.trashedAt && !single.trashedAt && !single.deletedAt)))
-      )
-        throw mixedVersions();
+    const review = migrationConflicts(copies, changedSources, received, before, files);
+    try {
+      applyMigrationReview(review, options.approval, received);
+    } catch (error) {
+      if (review.size) options.onReview?.(review);
+      throw error;
+    }
+    if (options.approval) {
+      await store.verifyListing(files);
+      check();
     }
     await migrateSingleFiles({ store, versions, files, singles, received, digests, report });
+    options.onMigrationComplete?.();
+    if (review.size) options.changes?.sent(review.keys());
     for (const id of singles.keys()) names.add(groupOf(id));
     check();
-  }
+  } else if (options.approval) throw changedReview();
   const review = new Map<string, PendingMemoConflict>();
   const different = [...received.values()].filter((post) => !same(before.get(post.id), post));
   const added = await insertMissingRemote(different.filter((post) => !before.has(post.id)));
+  options.changes?.received(added);
   for (const post of different) {
     check();
     if (added.has(post.id)) continue;
     let unverified = false;
-    await mergeRemote(post, {
+    const applied = await mergeRemote(post, {
       onConflict: (conflict) => review.set(post.id, conflict),
       onUnverified: () => {
         unverified = true;
       },
     });
+    if (applied) options.changes?.received([post.id]);
     if (unverified) await markBatchSynced([post]);
   }
   conflicts.clear();
@@ -196,9 +211,10 @@ export async function syncPackedCards(options: SyncOptions) {
     await rememberOutgoingMemos(changed);
   }
 
-  for (const post of changed) {
-    names.add(groupOf(post.id));
-    received.set(post.id, post);
+  const uploads = byGroup(changed);
+  for (const [name, posts] of uploads) {
+    names.add(name);
+    for (const post of posts) received.set(post.id, post);
   }
 
   const expected = new Map(files);
@@ -213,6 +229,9 @@ export async function syncPackedCards(options: SyncOptions) {
     if (!stamp || digests.get(name) !== pack.digest) {
       stamp = await store.write(name, pack.text, stamp, verifying);
       expected.set(name, stamp);
+      // 別の組で再照合になっても、この組で読み戻せた変更は送信済み。
+      const sent = uploads.get(name);
+      if (sent) options.changes?.sent(sent.map((post) => post.id));
     }
     receipts.set(name, { ...stamp, digest: pack.digest });
     done += records.length;

@@ -32,9 +32,20 @@ function exclusion(row: CardSharing) {
   }
 }
 
+function targetName(kind: CardSharing['kind']) {
+  return kind === 'cloud' ? uiText('クラウド', 'Cloud') : uiText('PCのファイル', 'Local file');
+}
+
+function unconfirmed(kind: CardSharing['kind']) {
+  return uiText(
+    '{0}の更新を確認できません。以前の共有内容が残っている可能性があります。「AI連携」で設定を確認し、再度更新してください。',
+    'Could not confirm the update for {0}. Previously shared data may still be available. Check AI integration and update again.',
+    targetName(kind),
+  );
+}
+
 function badge(row: CardSharing) {
-  const name = row.kind === 'cloud' ? uiText('クラウド', 'Cloud') : uiText('PCのファイル', 'Local file');
-  const label = el('span', 'sharing-badge', name + ' · ' + status(row));
+  const label = el('span', 'sharing-badge', targetName(row.kind) + ' · ' + status(row));
   label.dataset.status = row.status;
   return label;
 }
@@ -72,8 +83,10 @@ function guidance(row: CardSharing) {
         'In AI integration, check cloud sharing and select Update now. Search again after the update.',
       );
 }
-function preview(row: CardSharing) {
+
+function preview(row: CardSharing, change: (row: CardSharing, permitted: boolean) => void) {
   const box = el('section', 'sharing-preview');
+  box.dataset.sharingTarget = row.kind;
   const hint = (text: string) => box.append(el('p', '', text));
   box.append(badge(row));
   if (row.updatedAt)
@@ -90,6 +103,17 @@ function preview(row: CardSharing) {
     hint(uiText('「AI連携」で更新状況を確認してください。', 'Check for updates in AI integration.'));
   const reason = exclusion(row);
   if (reason) hint(reason);
+  const metadataOnly = row.artwork && !row.artwork.permitted;
+  if (row.artwork && (row.status === 'paused' || row.status === 'error'))
+    box.append(el('p', 'artwork-sharing-warning', unconfirmed(row.kind)));
+  if (phixivPlugin && row.artwork && row.status !== 'paused')
+    box.append(
+      phixivPlugin.mcp.permissionControl(
+        { name: targetName(row.kind), kind: row.kind },
+        row.artwork,
+        (permitted) => change(row, permitted),
+      ),
+    );
   const next = guidance(row);
   if (next) {
     const help = el('div', 'sharing-help');
@@ -97,7 +121,7 @@ function preview(row: CardSharing) {
       el('strong', '', uiText('AIから見つからないとき', 'If AI cannot find this card')),
       el('p', '', next),
     );
-    if (!reason && (row.memoExcluded || row.articleExcluded))
+    if (!reason && !metadataOnly && (row.memoExcluded || row.articleExcluded))
       help.append(
         el(
           'p',
@@ -112,11 +136,11 @@ function preview(row: CardSharing) {
   }
   const fields = row.fields;
   if (!fields) return box;
-  if (row.memoExcluded)
+  if (row.memoExcluded && !metadataOnly)
     hint(uiText('メモの共有がオフのため、メモは除きます。', 'Note sharing is off. The note is excluded.'));
   if (row.articleExcluded) hint(uiText('記事本文は共有しません。', 'Article text is excluded.'));
   if (row.imagesExcluded) hint(uiText('添付画像は共有しません。', 'Attached images are excluded.'));
-  if (phixivPlugin && fields.phixivUrl) hint(phixivPlugin.mcp.notice());
+  if (phixivPlugin && row.phixivImageUnavailable) hint(phixivPlugin.mcp.imageUnavailable());
   if (row.kind === 'cloud') hint(row.split ? splitSearchHint() : singleSearchHint());
   if (row.truncated)
     hint(uiText('共有する抜粋だけを表示しています。', 'Only the shared excerpts are shown.'));
@@ -131,7 +155,10 @@ function preview(row: CardSharing) {
   }
   field(uiText('タイトル', 'Title'), fields.title);
   field('URL', fields.url);
-  if (phixivPlugin) field(phixivPlugin.mcp.fieldLabel(), fields.phixivUrl);
+  if (phixivPlugin) {
+    field(phixivPlugin.mcp.fieldLabel(), fields.phixivUrl);
+    field(phixivPlugin.mcp.imageLabel(), fields.phixivImageUrl);
+  }
   field(uiText('ファイル名', 'File name'), fields.fileName);
   field(uiText('投稿者名', 'Author'), fields.author);
   field(uiText('マイタグ', 'My tags'), fields.tags.join(' · '));
@@ -143,7 +170,7 @@ function preview(row: CardSharing) {
   return box;
 }
 
-export function sharingPanel(post: Favorite) {
+export function sharingPanel(post: Favorite, { cloudOnly = false } = {}) {
   const panel = el('details', 'card-sharing');
   const heading = el('summary', '', uiText('このカードのAI共有', 'AI sharing for this card'));
   const badges = el('span', 'sharing-badges');
@@ -151,15 +178,53 @@ export function sharingPanel(post: Favorite) {
   const body = el('div', 'sharing-content');
   panel.append(heading, body);
 
+  // 共有先ごとに反映結果を表示する。失敗時にも保存済みの設定を取り直す。
+  const feedback = el('p', 'artwork-sharing-feedback');
+  feedback.setAttribute('role', 'status');
+  let changing = false;
+  function showFeedback() {
+    const target = feedback.dataset.target;
+    if (target && panel.open) {
+      const section = body.querySelector(`[data-sharing-target="${target}"] .artwork-sharing`);
+      if (section) {
+        section.append(feedback);
+        const warning = section.parentElement?.querySelector('.artwork-sharing-warning');
+        if (warning?.textContent === feedback.textContent) warning.remove();
+      } else body.prepend(feedback);
+    }
+    for (const toggle of body.querySelectorAll<HTMLButtonElement>('.artwork-sharing-toggle'))
+      toggle.disabled = changing;
+  }
+
+  async function changePermission(row: CardSharing, permitted: boolean) {
+    if (changing || !row.artwork || !panel.open || !panel.isConnected) return;
+    changing = true;
+    feedback.dataset.target = row.kind;
+    feedback.textContent = uiText('更新しています…', 'Updating…');
+    showFeedback();
+    try {
+      await row.artwork.change(permitted);
+      feedback.textContent = permitted
+        ? uiText('この作品の共有を許可しました。', 'Sharing allowed for this artwork.')
+        : uiText('この作品の許可を取り消しました。', 'Permission revoked for this artwork.');
+    } catch {
+      feedback.textContent = unconfirmed(row.kind);
+    } finally {
+      changing = false;
+      if (panel.isConnected) await refresh(row.kind);
+    }
+  }
+
   // 開き直すたびに設定を取り直し、閉じたらプレビューの内容を残さない。
   let version = 0;
-  async function refresh() {
+  async function refresh(focus?: CardSharing['kind']) {
     const current = ++version;
     body.replaceChildren();
     const expanded = panel.open;
+    if (!expanded && !changing) delete feedback.dataset.target;
     if (expanded) body.append(el('p', '', uiText('確認中…', 'Checking…')));
     try {
-      const rows = await cardSharing(post, expanded);
+      const rows = await cardSharing(post, expanded, Date.now(), cloudOnly);
       if (version !== current || panel.open !== expanded || !panel.isConnected) return;
       badges.replaceChildren(...rows.map(badge));
       if (!rows.length) badges.append(uiText('この端末では未設定', 'Not configured on this device'));
@@ -179,7 +244,12 @@ export function sharingPanel(post: Favorite) {
               ),
         ),
       );
-      body.append(...rows.map(preview));
+      body.append(...rows.map((row) => preview(row, changePermission)));
+      showFeedback();
+      if (focus && document.activeElement === document.body)
+        body
+          .querySelector<HTMLButtonElement>(`[data-sharing-target="${focus}"] .artwork-sharing-toggle`)
+          ?.focus();
     } catch {
       if (version !== current) return;
       badges.replaceChildren();
@@ -193,6 +263,7 @@ export function sharingPanel(post: Favorite) {
           ),
         ),
       );
+      showFeedback();
     }
   }
   panel.addEventListener('toggle', () => void refresh());

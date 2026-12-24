@@ -1,3 +1,4 @@
+import type { ArtworkStatusReader } from '../artwork';
 import { webext } from '../../lib/extension';
 import { phixivStatusImage, phixivStatusUrl } from './status';
 
@@ -14,8 +15,8 @@ export async function phixivAccess() {
 
 // 制限の通知は作品ごとではなくタブ内で共有。期限が過ぎても自動再送しない。
 let pausedUntil = 0;
-function pause(response: Response) {
-  const retry = response.headers.get('Retry-After')?.trim() ?? '';
+function pause(header?: string | null) {
+  const retry = header?.trim() ?? '';
   const now = Date.now();
   const until = /^\d+$/.test(retry) ? now + Number(retry) * 1000 : Date.parse(retry);
   pausedUntil = Math.max(pausedUntil, Number.isFinite(until) && until > now ? until : now + 60_000);
@@ -31,7 +32,7 @@ async function firstImage(id: string, url: string, signal: AbortSignal) {
     referrerPolicy: 'no-referrer',
     headers: { Accept: 'application/json' },
   });
-  if (response.status === 429 || response.status === 503) pause(response);
+  if (response.status === 429 || response.status === 503) pause(response.headers.get('Retry-After'));
   const reader = response.body?.getReader();
   if (!reader) return;
   try {
@@ -95,13 +96,14 @@ export function lookupOnDisplay(
   isEnabled: () => boolean,
   show: (image?: string, failure?: LookupFailure) => void,
   knownImage?: string,
+  readStatus?: ArtworkStatusReader,
 ) {
   watchers.get(frame)?.();
   if (!isEnabled()) return show();
   const extension = canLookUpCovers();
   if (typeof IntersectionObserver === 'undefined') return show(extension ? undefined : knownImage);
   const url = knownImage ? undefined : phixivStatusUrl(id);
-  if (!knownImage && (!url || !extension)) return show();
+  if (!knownImage && (!url || (!extension && !readStatus))) return show();
   const controller = new AbortController();
   let loading: HTMLImageElement | undefined;
   let imageTimer: ReturnType<typeof setTimeout> | undefined;
@@ -126,7 +128,10 @@ export function lookupOnDisplay(
     show(image);
     // 失効したURLからの復旧処理が、同じ枠を新しい照会で置き換える場合がある。
     if (watchers.get(frame) !== stop) return;
-    const img = frame.querySelector('img');
+    const img =
+      typeof HTMLImageElement !== 'undefined' && frame instanceof HTMLImageElement
+        ? frame
+        : frame.querySelector('img');
     if (!img || img.src !== image || img.complete) return stop();
     loading = img;
     const done = () => {
@@ -146,7 +151,7 @@ export function lookupOnDisplay(
     const timeout = setTimeout(() => stop(true, 'timeout'), 10_000);
     try {
       // 設定だけが残る場合がある。保存済みの画像URLも許可を確認してから渡す。
-      const access = await phixivAccess();
+      const access = readStatus ? 'allowed' : await phixivAccess();
       if (!canContinue()) return;
       if (access !== 'allowed') {
         failure = access;
@@ -155,7 +160,11 @@ export function lookupOnDisplay(
       if (knownImage) image = knownImage;
       else if (cached && cached.expires > Date.now()) image = cached.image;
       else {
-        image = await firstImage(id, url!, controller.signal);
+        if (readStatus) {
+          const response = await readStatus(id, controller.signal);
+          if (response.status === 429 || response.status === 503) pause(response.retryAfter);
+          if (response.status === 200) image = phixivStatusImage(id, response.data);
+        } else image = await firstImage(id, url!, controller.signal);
         if (!canContinue()) return;
         if (recent.size >= 256) recent.delete(recent.keys().next().value!);
         recent.set(id, { image, expires: Date.now() + (image ? 300_000 : 30_000) });
@@ -183,3 +192,20 @@ export function lookupOnDisplay(
   });
   observer.observe(frame);
 }
+
+// 拡張と同じ表示判定・同時実行数・応答検証・一時キャッシュを使う。
+// ブラウザの権限と端末での許可は別々に確認する。
+export const deviceLookup = {
+  start(
+    frame: HTMLElement,
+    id: string,
+    enabled: () => boolean,
+    show: (url?: string) => void,
+    read: ArtworkStatusReader,
+  ) {
+    lookupOnDisplay(frame, id, enabled, show, undefined, read);
+    const stop = watchers.get(frame);
+    return () => stop?.();
+  },
+  clear: forgetPhixivCovers,
+};

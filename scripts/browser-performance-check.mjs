@@ -1,4 +1,5 @@
 // 普段のプロファイルは使用せず、架空のサイトでビルド済みWeb版とIndexedDBを動かす。
+import { withReadingData } from './scale-media.mjs';
 import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 import { chromium } from 'playwright';
@@ -30,11 +31,16 @@ try {
   const library = origin + '/index.html';
   await page.goto(library);
   await page.locator('.empty-state').waitFor();
+  // 件数を指定した場合も、最後の新規メモ作成と再読み込みまで試す。
+  const counts = process.argv[3] ? [Number(process.argv[3])] : sampleCounts;
+  assert(counts.every((n) => Number.isSafeInteger(n) && n >= 1000 && n <= 100000 && n % 10 === 0));
   let inserted = 0;
-  for (const n of sampleCounts) {
+  for (const n of counts) {
     await page.goto(origin + '/fixture');
     while (inserted < n) {
-      const rows = Array.from({ length: Math.min(n - inserted, 2000) }, (_, i) => sampleRecord(inserted + i));
+      const rows = Array.from({ length: Math.min(n - inserted, 2000) }, (_, i) =>
+        withReadingData(sampleRecord(inserted + i), inserted + i),
+      );
       await page.evaluate(async (records) => {
         if (location.origin !== 'https://bench.example') throw new Error('試験用サイトに限ります。');
         const db = await new Promise((done, fail) => {
@@ -123,6 +129,33 @@ try {
       if (!cards()[0].textContent.includes('読書メモ 0')) throw new Error('並び順が不正です');
       return { n, open, cold, median, select, next, sort, warm };
     }, n);
+    // 先頭から最後の描画済みカードまで、フレーム間隔を計測。
+    result.scroll = await page.evaluate(async () => {
+      const first = document.querySelector('.post-card');
+      let scroller = first.parentElement;
+      while (
+        scroller &&
+        !(
+          scroller.scrollHeight > scroller.clientHeight &&
+          /auto|scroll/.test(getComputedStyle(scroller).overflowY)
+        )
+      )
+        scroller = scroller.parentElement;
+      scroller ??= document.scrollingElement;
+      const max = scroller.scrollHeight - scroller.clientHeight;
+      if (max <= 0) throw Error('スクロール可能なカードがありません');
+      const frames = [];
+      let previous = await new Promise(requestAnimationFrame);
+      for (let i = 1; i <= 40; i++) {
+        scroller.scrollTop = (max * i) / 40;
+        const time = await new Promise(requestAnimationFrame);
+        frames.push(Math.round(time - previous));
+        previous = time;
+      }
+      if (scroller.scrollTop < max - 1) throw Error('一覧をスクロールできません');
+      scroller.scrollTop = 0;
+      return { p95: frames.sort((a, b) => a - b)[37], max: frames.at(-1) };
+    });
     {
       // タグを一つ変更し、直接の再表示と変更通知で全件を二重に読み出していないか調べる。
       await page.evaluate(() => {
@@ -136,6 +169,16 @@ try {
       });
       await page.locator('.post-card .add-tag').first().click();
       const tag = '確認済み' + n;
+      result.tagSuggestions = await page.getByLabel('追加するタグ名').evaluate(async (input) => {
+        const start = performance.now();
+        input.value = 'project7';
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        await new Promise(requestAnimationFrame);
+        await new Promise(requestAnimationFrame);
+        if (!document.querySelector('.tag-suggestions .tag-pill')?.textContent?.includes('project7'))
+          throw Error('タグ候補が見つかりません');
+        return Math.round(performance.now() - start);
+      });
       await page.getByLabel('追加するタグ名').fill(tag);
       const start = performance.now();
       await page.getByRole('button', { name: '保存する', exact: true }).click();
@@ -147,12 +190,34 @@ try {
       if (!process.argv[2]) assert.equal(result.fullReads, 0);
     }
     // 最後に新規メモを追加。保存を押して一覧に現れるまでを測り、再起動後も確認する。
-    if (n === sampleCounts.at(-1)) {
+    if (n === counts.at(-1)) {
       await page.locator('.sort-wrap select').selectOption('saved-desc');
       const memo = '新規メモの保存を確認';
       const note = page.locator('.post-grid .note-card').filter({ hasText: memo });
       await page.locator('.heading-actions .add-note').click();
-      await page.locator('#note-form textarea[name=memo]').fill(memo);
+      const area = page.locator('#note-form textarea[name=memo]');
+      const draft = Array.from(
+        { length: 100 },
+        (_, i) => '## 読書ノート ' + i + '\n- [ ] 検索とタグ候補\n- **見出しの強調**',
+      ).join('\n\n');
+      await area.fill(draft);
+      await page.locator('#note-form .markdown-preview strong').last().waitFor({ state: 'attached' });
+      result.markdown = await area.evaluate(async (input) => {
+        const start = performance.now();
+        input.value += '\n\n**更新後の本文**';
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        const frame = () => new Promise(requestAnimationFrame);
+        while (
+          !document.querySelector('#note-form .markdown-preview')?.textContent?.includes('更新後の本文')
+        ) {
+          await frame();
+          if (performance.now() - start > 5000) throw Error('プレビューが更新されません');
+        }
+        await frame();
+        await frame();
+        return Math.round(performance.now() - start);
+      });
+      await area.fill(memo);
       const start = performance.now();
       await page.locator('dialog[open]').getByRole('button', { name: '保存する', exact: true }).click();
       await note.waitFor();

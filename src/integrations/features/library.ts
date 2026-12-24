@@ -1,3 +1,4 @@
+import type { AppPlatform, Capability } from '../../lib/app-platform';
 import { uiText } from '../../lib/i18n';
 import type { Favorite } from '../../lib/types';
 import { isNoteUrl } from '../../lib/note-url';
@@ -28,7 +29,11 @@ export interface LibraryFeature {
   start?(): void | Promise<void>;
 }
 
-export type FeatureList = Readonly<Record<string, (context: FeatureContext) => LibraryFeature>>;
+type Factory = (context: FeatureContext) => LibraryFeature;
+// 従来の作成関数もそのまま登録できる。未対応の機能では作成関数すら呼ばない。
+export type FeatureList = Readonly<
+  Record<string, Factory | { requires: readonly Capability[]; create: Factory }>
+>;
 
 // 必要な項目だけをコピーし、追加機能が元のカードや現在の選択を直接編集しないようにする。
 function featureCard(item: LibraryCard): LibraryCard {
@@ -37,7 +42,7 @@ function featureCard(item: LibraryCard): LibraryCard {
   return { id, kind, url: isNoteUrl(url) ? '' : url, text, ...(title !== undefined && { title }) };
 }
 
-export function createLibraryFeatures(registry: FeatureList, source: FeatureContext) {
+export function createLibraryFeatures(registry: FeatureList, source: FeatureContext, platform?: AppPlatform) {
   const context: FeatureContext = {
     items: () => source.items().map(featureCard),
     get selection() {
@@ -71,10 +76,14 @@ export function createLibraryFeatures(registry: FeatureList, source: FeatureCont
     }
   }
 
-  for (const [id, create] of Object.entries(registry)) {
-    run(id, () => {
-      features.set(id, create(context));
-    });
+  if (!platform || platform.supports('libraryPlugins')) {
+    for (const [id, entry] of Object.entries(registry)) {
+      if (typeof entry !== 'function' && !entry.requires.every((need) => platform?.supports(need))) continue;
+      const create = typeof entry === 'function' ? entry : entry.create;
+      run(id, () => {
+        features.set(id, create(context));
+      });
+    }
   }
 
   function addSidebarButtons(nav: HTMLElement, closeSidebar: () => void) {

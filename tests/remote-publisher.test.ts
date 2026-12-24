@@ -4,6 +4,12 @@ import test, { type TestContext } from 'node:test';
 import 'fake-indexeddb/auto';
 import {
   approveRemoteBatch,
+  changeRemoteSettings,
+  setRemoteArtworkGrant,
+  PendingRemoteRequests,
+  StaleRemoteSettings,
+  UnsupportedSettingsChange,
+  UnsupportedPhixivImages,
   connectRemoteLinks,
   decideRemote,
   disconnectRemote,
@@ -55,6 +61,9 @@ async function mockRemote(t: TestContext) {
     fail: '',
     supported: [7, 30, 90],
     phixiv: undefined as unknown,
+    phixivPerWork: true,
+    settings: true,
+    phixivImages: true,
     rows: [] as McpRequest[],
     published: [] as string[],
     calls: [] as string[],
@@ -86,7 +95,14 @@ async function mockRemote(t: TestContext) {
     if (mock.fail === action) return new Response('DO NOT EXPOSE SERVER TEXT', { status: 502 });
     if (action === 'capabilities') {
       assert.deepEqual(body, {});
-      return Response.json({ shareDays: mock.supported, phixiv: mock.phixiv });
+      return Response.json({
+        shareDays: mock.supported,
+        phixiv: mock.phixiv,
+        phixivPerWork: mock.phixivPerWork,
+        settings: mock.settings,
+        phixivImages: mock.phixivImages,
+        split: 2,
+      });
     }
     if (action === 'pair' || action === 'pair-extended') {
       assert.equal(body.code, code);
@@ -97,6 +113,14 @@ async function mockRemote(t: TestContext) {
       }
       assert.equal(body.shareDays, undefined);
       return Response.json({ token });
+    }
+    if (action === 'settings') {
+      assert.deepEqual(Object.keys(body), ['shareDays']);
+      return Response.json({ ok: true, shareDays: body.shareDays });
+    }
+    if (action === 'split-start') {
+      mock.published.push(String(init.body));
+      return Response.json({ ok: true, upload: 'z'.repeat(43) });
     }
     if (action === 'publish') mock.published.push(String(init.body));
     if (action === 'invite') return Response.json({ code: invite });
@@ -347,9 +371,68 @@ test('phixivは対応確認後にのみ接続し、再送でも許可を保つ�
   assert.deepEqual(mock.calls.slice(-4), ['capabilities', 'pair', 'publish', 'publish']);
   assert.equal(mock.published[0], mock.published[1]);
   const index = JSON.parse(mock.published[0]);
-  assert.deepEqual(index.scope, settings);
+  assert.deepEqual(index.scope, scope);
   assert.equal(index.items.find((row: { id: string }) => row.id === card.id).url, url);
   assert.doesNotMatch(mock.published[0], /phixivUrl|phixiv\.net/);
+  mock.phixivPerWork = false;
+  await assert.rejects(setRemoteArtworkGrant(state, card, true), UnsupportedPhixiv);
+  mock.phixivPerWork = true;
+  await setRemoteArtworkGrant(state, card, true);
+  const approved = (await remoteState())!;
+  assert.deepEqual(approved.artworkGrants, ['195007007']);
+  assert.equal(JSON.parse(mock.published.at(-1)!).items[0].phixivAllowed, true);
+  assert.doesNotMatch(mock.published.at(-1)!, /artworkGrants|phixivUrl/);
+  await assert.rejects(setRemoteArtworkGrant(state, card, false), StaleRemoteSettings);
+  await refreshRemote(state.key);
+  assert.equal(JSON.parse(mock.published.at(-1)!).items[0].phixivAllowed, true);
+  mock.fail = 'publish';
+  await assert.rejects(setRemoteArtworkGrant(approved, card, false));
+  assert.ok((await remoteState())!.problem);
+  assert.deepEqual((await remoteState())!.artworkGrants, []);
+  assert.equal(mock.calls.at(-1), 'suspend');
+  mock.fail = '';
+  await refreshRemote(state.key);
+  assert.equal(mock.published.at(-1), mock.published[0]);
+});
+
+test('同じ共有範囲の作品を分割保存しても許可が混ざらず、画像設定変更時には再許可が必要', async (t) => {
+  const mock = await mockRemote(t);
+  mock.phixiv = true;
+  const settings = { ...scope, phixiv: true as const, phixivImages: true as const, memos: true };
+  const path = (id: string) => 'img-master/img/2026/03/04/12/56/00/' + id + '_p0_master1200.jpg';
+  const cards = await Promise.all(
+    ['33001', '33002'].map((id) =>
+      saveBookmark(
+        {
+          title: '作品' + id,
+          url: 'https://www.pixiv.net/artworks/' + id,
+          tags: [scope.tag],
+          text: '説明' + id,
+          memo: '非公開' + id + 'あ'.repeat(270),
+          pixiv: { previewUrl: 'https://i.pximg.net/' + path(id) },
+        },
+        'new',
+      ),
+    ),
+  );
+  t.after(() => removePosts(cards.map((c) => c.id)));
+  const split = { articles: false, fullMemos: true };
+  await pairRemote(server, code, settings, 7, split);
+  const initial = (await remoteState())!;
+  assert.doesNotMatch(mock.published.at(-1)!, /非公開|説明|phixiv|img-master/);
+  await setRemoteArtworkGrant(initial, cards[0], true);
+  const published = mock.published.at(-1)!;
+  assert.doesNotMatch(published, /artworkGrants|非公開33002|説明33002|33002_p0/);
+  const index = JSON.parse(published);
+  const selected = index.items.find((i: { id: string }) => i.id === cards[0].id);
+  assert.equal(selected.phixivAllowed, true);
+  assert.equal(selected.phixivImagePath, path('33001'));
+  assert.equal(index.parts.length, 1);
+  await changeRemoteSettings((await remoteState())!, settings, 30, split);
+  assert.deepEqual((await remoteState())!.artworkGrants, ['33001']);
+  await changeRemoteSettings((await remoteState())!, { ...settings, phixivImages: undefined }, 30, split);
+  assert.equal((await remoteState())!.artworkGrants, undefined);
+  assert.doesNotMatch(mock.published.at(-1)!, /非公開|説明|phixiv|img-master/);
 });
 
 for (const days of [30, 90] as const)
@@ -610,4 +693,73 @@ test('共有先エラー中はコードを発行せず、解除を確認でき�
   await wait('この端末からの更新を停止しました');
   assert.doesNotMatch(box.textContent!, /AI接続コード|依頼を確認|DO NOT EXPOSE/);
   assert.ok((await remoteState())?.paused);
+});
+
+test('共有変更は同じ接続で分割とタグの設定を更新し、別画面からの古い選択は受け付けない', async (t) => {
+  const mock = await mockRemote(t);
+  await pairRemote(server, code, scope);
+  const initial = (await remoteState())!;
+  const next = { ...scope, phixiv: true, phixivImages: true, files: true } as const;
+  const details = { articles: true, fullMemos: false };
+  mock.phixiv = true;
+  mock.settings = false;
+  await assert.rejects(changeRemoteSettings(initial, next, 30, details), UnsupportedSettingsChange);
+  mock.settings = true;
+  mock.phixivImages = false;
+  await assert.rejects(changeRemoteSettings(initial, next, 30, details), UnsupportedPhixivImages);
+  assert.deepEqual(await remoteState(), initial);
+  assert(!mock.calls.includes('settings'));
+  mock.phixivImages = true;
+  await changeRemoteSettings(initial, next, 30, details);
+  const updated = (await remoteState())!;
+  assert.equal(initial.key, updated.key);
+  assert.equal(updated.shareDays, 30);
+  assert.ok(updated.settingsRevision);
+  assert.deepEqual(updated.split, details);
+  assert.equal(updated.phixivImages, true);
+  assert.equal(JSON.parse(mock.published.at(-1)!).scope.phixivImages, undefined);
+  await assert.rejects(changeRemoteSettings(initial, scope, 7), StaleRemoteSettings);
+  await changeRemoteSettings(updated, scope, 7);
+  const restored = (await remoteState())!;
+  assert.equal(restored.split, undefined);
+  assert.equal(restored.phixivImages, undefined);
+  assert.equal(restored.phixiv, undefined);
+  assert.equal(JSON.parse(mock.published.at(-1)!).version, 1);
+  assert.equal(await inviteRemote(restored.key), invite);
+  assert.equal(mock.calls.filter((v) => v === 'pair').length, 1);
+  assert(!mock.calls.includes('disconnect'));
+});
+
+test('未処理の依頼は消さない。共有変更の途中で通信に失敗したら新しい設定だけでやり直す', async (t) => {
+  const mock = await mockRemote(t);
+  await pairRemote(server, code, { ...scope, allowed: ['note'] });
+  const initial = (await remoteState())!;
+  mock.rows = [
+    parseMcpRequest({
+      requestId: crypto.randomUUID(),
+      createdAt: new Date().toISOString(),
+      op: 'note',
+      memo: '確認用',
+    }),
+  ];
+  await assert.rejects(changeRemoteSettings(initial, scope, 7), PendingRemoteRequests);
+  assert.deepEqual(await remoteState(), initial);
+  assert(!mock.calls.includes('settings'));
+  mock.rows = [];
+  mock.fail = 'publish';
+  const revised = { ...scope, tag: '変更後' };
+  await assert.rejects(changeRemoteSettings(initial, revised, 90));
+  assert.equal(mock.calls.at(-1), 'suspend');
+  const failed = (await remoteState())!;
+  assert.ok(failed.problem && failed.unverified);
+  assert.equal(failed.tag, revised.tag);
+  await assert.rejects(inviteRemote(initial.key));
+  mock.fail = '';
+  await refreshRemote(initial.key);
+  assert.deepEqual(mock.calls.slice(-2), ['settings', 'publish']);
+  const ok = (await remoteState())!;
+  assert.ok(!ok.problem && !ok.unverified);
+  assert.equal(ok.shareDays, 90);
+  assert.deepEqual(ok.allowed, []);
+  assert.equal(JSON.parse(mock.published.at(-1)!).scope.tag, revised.tag);
 });

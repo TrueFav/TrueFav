@@ -89,8 +89,8 @@ export function quickSearchSettings(container: HTMLElement, api: typeof chrome) 
     'quick-search-ranking',
     uiText('よく開くリンク・最近開いたリンクを優先', 'Prioritize frequent and recent links'),
     uiText(
-      '検索窓、サイドバー、アドレスバーの tf から選んだ保存リンクのID・回数・最終日時を、この端末に最大200件記録します。検索語は記録しません。固定リンクの順序は変わりません。オフにすると記録を削除します。',
-      'On this device, keep the ID, count and last open time for up to 200 saved links you select in Quick search, the sidebar or tf in the address bar. Search terms are never recorded. Pinned links keep their order. Turn this off to clear these records.',
+      '入力前に直近5件を表示します。New Tab 1.1.4以降は候補表示の許可が必要です。タブ候補もオンなら同じURLのタブを優先します。TrueFavで選んだ保存済みリンクは、タブへの移動も含めてID・回数・最終日時をこの端末に最大200件記録します。通常のタブ移動や検索語は記録しません。オフにすると記録を消去します。',
+      'Quick search shows up to five recent links before you type. New Tab 1.1.4 also shows them when suggestions are allowed. With tab suggestions on, an exact URL match switches to the existing tab. Choosing a saved link this way counts as an open. Keep up to 200 IDs, counts and last open times on this device. No search terms or ordinary tab switches are recorded. Turn this off to clear the records.',
     ),
   );
   section.append(summary, editShortcut, keys, places, fields, status);

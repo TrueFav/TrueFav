@@ -9,8 +9,17 @@ import {
 } from './cloud-auth';
 import { canUploadOriginal, canReadOriginal, uploadOriginal, readOriginal } from './cloud-original';
 import { webext } from './extension';
+import { onPinsChanged } from './pins';
+import { PinSync } from './pin-sync';
 import { uiText } from './i18n';
 import {
+  changedReview,
+  type MigrationApproval,
+  type MigrationChoice,
+  type MigrationReview,
+} from './migration-review';
+import {
+  getMeta,
   markAllPending,
   articleChangeStamp,
   commitSyncResult,
@@ -18,8 +27,15 @@ import {
   type PendingMemoConflict,
   subscribe,
 } from './repository';
-import { articleAccount, expiredSession, extensionAvailable, SyncAccount } from './sync-account';
+import {
+  articleAccount,
+  expiredSession,
+  extensionAvailable,
+  SyncAccount,
+  type DeviceSession,
+} from './sync-account';
 import { MAX_MERGE_ATTEMPTS, ongoingChanges, SyncCards } from './sync-cards';
+import { readSyncSummary, SYNC_SUMMARY_KEY, SyncChanges, type SyncSummary } from './sync-changes';
 import { SyncReporter, type SyncState } from './sync-progress';
 import { watchSyncTab } from './sync-tabs';
 import { CYCLE_TIMEOUT, errorMessage, SyncTransport } from './sync-transport';
@@ -55,13 +71,20 @@ function publish(next: SyncState) {
 
 // Web Locks で選ばれた一つの管理画面だけが、接続・同期・再試行を担当する。
 class SyncOwner {
-  readonly account = new SyncAccount();
+  constructor(device?: DeviceSession) {
+    this.account = new SyncAccount(device);
+    this.transport = new SyncTransport(this.account, () => this.alive(), this.reporter);
+    this.cards = new SyncCards(this.transport, this.reporter);
+  }
+  readonly account: SyncAccount;
   readonly reporter = new SyncReporter(
     () => (!this.stopped && owner === this && state.status === 'syncing' ? state : undefined),
     publish,
   );
-  readonly transport = new SyncTransport(this.account, () => this.alive(), this.reporter);
-  readonly cards = new SyncCards(this.transport, this.reporter);
+  readonly transport: SyncTransport;
+  readonly cards: SyncCards;
+  private pins = new PinSync();
+  private pinsEdited = false;
 
   get memoConflicts() {
     return this.cards.memoConflicts;
@@ -73,12 +96,17 @@ class SyncOwner {
   timer?: ReturnType<typeof setTimeout>;
   changingConnection = false;
   private lastSynced?: string;
+  private summary?: SyncSummary;
+  private lastFailure?: SyncState['lastFailure'];
 
   async initialize(login?: WebLogin, reason: NonNullable<SyncState['fullCheck']> = 'connection') {
     this.stopFileTransfers();
     this.changingConnection = true;
     try {
       this.lastSynced = await this.account.restore();
+      this.summary = this.lastSynced
+        ? readSyncSummary(await getMeta(SYNC_SUMMARY_KEY), this.lastSynced)
+        : undefined;
       if (this.stopped) return;
 
       if (!this.account.credentials && !login) {
@@ -118,6 +146,8 @@ class SyncOwner {
   }
 
   private async prepareCardCheck() {
+    this.pins = new PinSync();
+    this.cards.pendingMigration = undefined;
     // グループ形式は必ず全カードから版を再構成して検証する。起動のたびに
     // 全件分の確認用の行を書かず、未送信の編集や競合の行だけをそのまま残す。
     const grouped = await this.cards.loadVersions(this.account.credentials!);
@@ -142,6 +172,12 @@ class SyncOwner {
         address: this.account.credentials?.address,
         provider: this.account.credentials?.provider,
         lastSynced: this.lastSynced,
+        ...(this.summary && { summary: this.summary }),
+        ...(this.lastFailure && { lastFailure: this.lastFailure }),
+        ...(status === 'error' &&
+          this.cards.pendingMigration && {
+            pendingMigrationCount: this.cards.pendingMigration.size,
+          }),
         pendingMemoCount: this.memoConflicts.size,
         message,
       });
@@ -157,7 +193,9 @@ class SyncOwner {
       : error instanceof SyncRecovery
         ? { recovery: error.advice }
         : {};
-    this.show('error', rejection ?? errorMessage(error), details);
+    const reason = rejection ?? errorMessage(error);
+    if (this.account.credentials) this.lastFailure = { at: new Date().toISOString(), reason };
+    this.show('error', reason, details);
   }
 
   private alive() {
@@ -283,43 +321,45 @@ class SyncOwner {
   }
 
   // 手動同期と定期同期が重なったら、進行中の処理の結果を両方に返す。
-  synchronize(fullCheck?: SyncState['fullCheck']): Promise<void> {
+  synchronize(fullCheck?: SyncState['fullCheck'], approval?: MigrationApproval): Promise<void> {
     if (this.busy) return this.busy;
     if (!this.account.credentials || !this.transport.rs || !this.transport.attached || this.stopped)
       return Promise.resolve();
 
     clearTimeout(this.timer);
-    this.busy = this.runSync(fullCheck)
+    this.pinsEdited = false;
+    this.busy = this.runSync(fullCheck, approval)
       .catch((error) => {
         this.fail(error);
         throw error;
       })
       .finally(() => {
         this.busy = undefined;
-        if (!this.stopped && this.account.credentials) this.scheduleRetry(30_000);
+        if (!this.stopped && this.account.credentials) this.scheduleRetry(this.pinsEdited ? 1500 : 30_000);
       });
 
     return this.busy;
   }
 
-  // 同期の全体の流れ。カードと本文の両方が揃ってから最終同期日時を更新する。
-  private async runSync(fullCheck?: SyncState['fullCheck']) {
+  // 同期の全体の流れ。カードと本文、ピンが揃ってから最終同期日時を更新する。
+  private async runSync(fullCheck?: SyncState['fullCheck'], approval?: MigrationApproval) {
+    const changes = new SyncChanges();
     this.show('syncing', undefined, fullCheck ? { fullCheck } : {});
     // 本文の転送中にカードや本文が編集されたときも、今回の同期内で照合し直す。
     for (let attempt = 0; attempt < MAX_MERGE_ATTEMPTS; attempt++) {
       this.alive();
       await this.transport.refreshCredentials();
-      const posts = await this.cards.reconcilePosts();
+      const posts = await this.cards.reconcilePosts(changes, attempt === 0 ? approval : undefined);
       const articleStamp = await articleChangeStamp();
-      await this.syncArticleBodies(posts);
+      await this.syncDetails(posts);
       this.transport.checkTransfer();
       this.reporter.report({ phase: 'finishing' });
-      if (await this.saveSyncResult(articleStamp)) return;
+      if (await this.saveSyncResult(articleStamp, changes, posts)) return;
     }
     throw ongoingChanges();
   }
 
-  private async syncArticleBodies(posts: Favorite[]) {
+  private async syncDetails(posts: Favorite[]) {
     // 保存先が変わったら、前の保存先で確認した記事の版を使い回さない。
     const account = this.account.credentials!;
 
@@ -340,6 +380,22 @@ class SyncOwner {
       () => this.transport.checkTransfer(),
       (details) => this.reporter.report({ phase: 'articles', ...details }),
     );
+    if (account.provider === 'googledrive' || account.provider === 'dropbox') {
+      this.transport.checkTransfer();
+      this.pinsEdited = false;
+      const message = uiText(
+        'クラウドからの応答を待つ間に時間切れになりました。通信状態を確認してください。',
+        'The cloud request timed out. Check your connection.',
+      );
+      await this.pins.sync(
+        {
+          get: (...args) => deadline(storage.get(...args), CYCLE_TIMEOUT, message),
+          put: (...args) => deadline(storage.put(...args), CYCLE_TIMEOUT, message),
+        },
+        this.cards.hasPinFolder,
+        () => this.transport.checkTransfer(),
+      );
+    }
   }
 
   private showConflicts() {
@@ -388,17 +444,19 @@ class SyncOwner {
     }
   }
 
-  private async saveSyncResult(articleStamp: string | undefined) {
+  private async saveSyncResult(articleStamp: string | undefined, changes: SyncChanges, posts: Favorite[]) {
     await this.account.afterSync(this.transport.rs!);
 
     // 空き容量不足で記録できなかった場合は、画面にも前回の成功日時を残す。
     const completedAt = new Date().toISOString();
-    if (!(await commitSyncResult(completedAt, this.memoConflicts, articleStamp))) return false;
+    const summary = changes.summary(posts, completedAt);
+    if (!(await commitSyncResult(completedAt, this.memoConflicts, articleStamp, summary))) return false;
     if (this.memoConflicts.size) {
       this.showConflicts();
       return true;
     }
     this.lastSynced = completedAt;
+    this.summary = summary;
     this.show(
       'connected',
       uiText('管理画面を開いている間に同期します。', 'Sync runs while this library is open.'),
@@ -407,6 +465,11 @@ class SyncOwner {
   }
 
   // 連続した編集は最後の変更から少し待って、まとめて送る。
+  pinsChanged() {
+    if (this.busy) this.pinsEdited = true;
+    else this.changed();
+  }
+
   changed() {
     if (
       this.transport.clearingCache ||
@@ -421,7 +484,8 @@ class SyncOwner {
 
   private scheduleRetry(delay: number) {
     clearTimeout(this.timer);
-    if (this.account.waitingForLogin) return;
+    // 比較中の選択を定期同期や別タブの編集で消さない。手動同期では改めて比較する。
+    if (this.account.waitingForLogin || this.cards.pendingMigration) return;
     this.timer = setTimeout(() => {
       void this.retry().catch(() => {});
     }, delay);
@@ -456,7 +520,7 @@ class SyncOwner {
 
       const adapter = cloudAdapter(provider);
       // Web版は認証画面へ移動し、戻った後に initialize() で続きを行う。
-      if (!extensionAvailable()) {
+      if (!extensionAvailable() && !this.account.device) {
         const target = await adapter.webTarget(address);
         this.alive();
         // 通信エラーからの再接続でも、認証中に別タブで解除した保存先を復活させない。
@@ -497,6 +561,8 @@ class SyncOwner {
 
       await this.account.disconnect();
       this.lastSynced = undefined;
+      this.summary = undefined;
+      this.lastFailure = undefined;
       this.cards.clear();
       this.transport.attached = false;
 
@@ -513,7 +579,7 @@ class SyncOwner {
 
   // 画面を閉じても接続設定は残す。次に同期を担当するタブが同じ保存先を使う。
   async close() {
-    this.memoConflicts.clear();
+    this.cards.clear();
     this.stopFileTransfers();
     this.stopped = true;
     clearTimeout(this.timer);
@@ -526,9 +592,9 @@ class SyncOwner {
 }
 
 // 同じブラウザで管理画面を複数開いたときの、同期の担当決めと引き継ぎ。
-function requestSyncOwnership(login?: WebLogin) {
+function requestSyncOwnership(login?: WebLogin, device?: DeviceSession) {
   const generation = ++session;
-  if (!extensionAvailable() && !isWebApp()) {
+  if (!device && !extensionAvailable() && !isWebApp()) {
     publish({ status: 'local' });
     return;
   }
@@ -548,7 +614,11 @@ function requestSyncOwnership(login?: WebLogin) {
   publish({ status: 'standby' });
   tabs = watchSyncTab((otherTab) => {
     if (generation === session && state.status === 'standby')
-      publish({ status: 'standby', otherTab, ...(login ? { loginPending: true } : {}) });
+      publish({
+        status: 'standby',
+        otherTab,
+        ...(login ? { loginPending: true } : {}),
+      });
   });
 
   void navigator.locks
@@ -556,7 +626,7 @@ function requestSyncOwnership(login?: WebLogin) {
       // 待機中に画面が閉じた場合、古い接続を再開しない。
       if (generation !== session) return;
 
-      const current = new SyncOwner();
+      const current = new SyncOwner(device);
       owner = current;
       tabs?.announce('connecting');
       if (state.otherTab) publish({ status: 'standby' });
@@ -567,10 +637,14 @@ function requestSyncOwnership(login?: WebLogin) {
       // この関数が終わるとロックが次のタブに渡る。
       // 初回同期の後も、画面が閉じるまで待ち、後片付けを終えてから返す。
       const unsubscribe = subscribe(() => current.changed());
+      const unsubscribePins = onPinsChanged((received) => {
+        if (!received) current.pinsChanged();
+      });
       await current.initialize(login, login ? 'connection' : 'startup');
       await untilReleased;
 
       unsubscribe();
+      unsubscribePins();
       await current.close();
       if (owner === current) owner = undefined;
     })
@@ -598,10 +672,14 @@ function releaseSyncOwnership() {
   releaseLock = undefined;
 }
 
-export function startSync(onChange: (state: SyncState) => void, login?: WebLogin): () => void {
+export function startSync(
+  onChange: (state: SyncState) => void,
+  login?: WebLogin,
+  device?: DeviceSession,
+): () => void {
   listeners.add(onChange);
   onChange({ ...state });
-  if (listeners.size === 1) requestSyncOwnership(login);
+  if (listeners.size === 1) requestSyncOwnership(login, device);
 
   return () => {
     listeners.delete(onChange);
@@ -610,7 +688,7 @@ export function startSync(onChange: (state: SyncState) => void, login?: WebLogin
 }
 
 export async function connectProvider(provider: CloudProvider, address = ''): Promise<void> {
-  if (!extensionAvailable() && !isWebApp())
+  if (!owner?.account.device && !extensionAvailable() && !isWebApp())
     throw new UserError(
       uiText('Web版またはChrome拡張で接続してください。', 'Open the web app or Chrome extension to connect.'),
     );
@@ -623,7 +701,7 @@ export async function connectProvider(provider: CloudProvider, address = ''): Pr
     );
 
   const adapter = cloudAdapter(provider);
-  assertCloudConfigured(provider);
+  if (!owner.account.device) assertCloudConfigured(provider);
   const current = owner;
   const granted =
     !extensionAvailable() || (await webext().permissions.request({ origins: [...adapter.origins] }));
@@ -661,7 +739,9 @@ export async function disconnectStorage(): Promise<void> {
 
 export function pendingMemoConflicts(): PendingMemoConflict[] {
   if (!owner || owner.stopped) return [];
-  return Array.from(owner.memoConflicts.values(), (conflict) => ({ ...conflict }));
+  return Array.from(owner.memoConflicts.values(), (conflict) => ({
+    ...conflict,
+  }));
 }
 
 export async function choosePendingMemo(
@@ -677,4 +757,26 @@ export async function syncNow(): Promise<void> {
   if (!owner)
     throw new UserError(uiText('同期を担当する管理画面で操作してください。', 'Use the tab handling sync.'));
   await owner.retry();
+}
+
+// カードの内容やファイルの版はタブ間の状態通知に載せず、比較画面だけに渡す。
+export function pendingMigration() {
+  if (owner && !owner.stopped && state.status === 'error' && state.pendingMigrationCount)
+    return owner.cards.pendingMigration;
+}
+
+export async function resolveMigration(
+  review: MigrationReview,
+  choices: ReadonlyMap<string, MigrationChoice>,
+) {
+  if (
+    !owner ||
+    owner.busy ||
+    owner.changingConnection ||
+    !owner.transport.attached ||
+    review !== pendingMigration() ||
+    owner.account.waitingForLogin
+  )
+    throw changedReview();
+  await owner.synchronize(undefined, { review, choices: new Map(choices) });
 }

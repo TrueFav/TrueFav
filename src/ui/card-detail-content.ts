@@ -1,0 +1,126 @@
+import { presentationFor } from '../integrations/presentation';
+import { unpack } from '../lib/article-search';
+import { attachmentSummary } from '../lib/attachment-summary';
+import { imageSrc } from '../lib/attachments';
+import { detailLabel } from '../lib/card-detail-labels';
+import { cardHeading, cardSource } from '../lib/card-heading';
+import { loadAttachments, readArticleBodies } from '../lib/client';
+import { domainTag, isSiteTag } from '../lib/domain-tags';
+import { uiText } from '../lib/i18n';
+import { postAuthor, postText } from '../lib/post-details';
+import type { Favorite } from '../lib/types';
+import { safeUrl } from '../lib/validation';
+import { dateTimeLabel } from './dates';
+import { el, icon } from './elements';
+import { isDemo, library, sampleBodies, type LibraryView } from './library-state';
+import { savedMarkdown } from './markdown-note';
+import { appendDetailRelations } from './card-detail-relations';
+import { appendOfflineReading } from './offline-reading';
+
+type Visit = (post: Favorite) => void;
+
+export function detailTitle(post: Favorite) {
+  const heading = cardHeading(post);
+  const title = el('h2', 'detail-title', heading.title);
+  title.tabIndex = -1;
+  const info = el('header', 'detail-heading');
+  const meta = el('div', 'detail-meta');
+  const site =
+    post.kind === 'bookmark' && !heading.note && !heading.file
+      ? presentationFor(post.url)?.card?.(post)
+      : undefined;
+  const badge = el('span', 'detail-source');
+  badge.append(
+    icon(heading.note ? 'memo' : heading.file ? 'file' : 'bookmark'),
+    site?.sourceName || cardSource(post, heading),
+  );
+  const time = el('time', '', dateTimeLabel(post.savedAt));
+  time.dateTime = post.savedAt;
+  meta.append(badge, time);
+  info.append(meta, title);
+  const tags = el('div', 'detail-tags');
+  const source = domainTag(post.url);
+  for (const tag of post.tags) if (!isSiteTag(tag, source)) tags.append(el('span', '', '#' + tag));
+  if (tags.childElementCount) info.append(tags);
+  return info;
+}
+
+// 詳細を開いただけでは外部への問い合わせをしない。保存した本文と添付だけを取得する。
+async function articleText(post: Favorite, section: HTMLElement) {
+  const raw = isDemo ? sampleBodies.get(post.id) : (await readArticleBodies([post.id]))[0];
+  if (!raw || !section.isConnected) return;
+  const text = await unpack(raw);
+  if (!section.isConnected || !text) return;
+  section.textContent = text;
+}
+
+async function attachments(post: Favorite, gallery: HTMLElement) {
+  const stored = post.attachments ?? (!isDemo && (await loadAttachments(post)));
+  if (!stored || !gallery.isConnected) return;
+  for (const image of stored.images) {
+    const img = el('img');
+    img.alt = image.source ?? '';
+    img.loading = 'lazy';
+    img.src = imageSrc(image);
+    gallery.append(img);
+  }
+}
+
+export function readCard(post: Favorite, view: LibraryView, visit: Visit, readonly: boolean) {
+  const content = el('div', 'detail-read');
+  const { note, file } = cardHeading(post);
+  if (!note) {
+    const author = postAuthor(post);
+    if (post.kind === 'bookmark' && author) content.append(el('p', 'detail-author', author));
+    if (file)
+      content.append(
+        el('p', 'detail-author', [file.source, file.label, file.name].filter(Boolean).join(' · ')),
+      );
+    const text = postText(post);
+    if (text) content.append(el('p', 'detail-original', text));
+    const url = safeUrl(file?.local && post.kind === 'bookmark' ? (post.fileCloudUrl ?? '') : post.url);
+    if (url && !isDemo) {
+      const label =
+        post.kind === 'bookmark' ? presentationFor(post.url)?.card?.(post)?.originalLabel : undefined;
+      const link = el('a', 'detail-external', label || detailLabel.original());
+      link.href = url;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.append(icon('external'));
+      content.append(link);
+    }
+  }
+  if (attachmentSummary(post)) {
+    const gallery = el('div', 'detail-gallery');
+    content.append(gallery);
+    queueMicrotask(
+      () => void attachments(post, gallery).catch(() => (gallery.textContent = detailLabel.imageError())),
+    );
+  }
+  if (!note && library.indexes.has(post.id)) {
+    const block = el('details', 'detail-article');
+    const article = el('p', 'detail-original');
+    block.append(el('summary', '', detailLabel.article()), article);
+    block.addEventListener('toggle', () => {
+      if (block.open && !article.textContent)
+        void articleText(post, article).catch(() => (article.textContent = detailLabel.missing()));
+    });
+    content.append(block);
+  }
+  if (!isDemo) appendOfflineReading(content, post, library.indexes.has(post.id));
+  if (post.memo) {
+    if (!note) content.append(el('h3', 'detail-annotation', uiText('自分のメモ', 'My note')));
+    const memo = savedMarkdown(post, view, visit);
+    if (readonly)
+      for (const check of memo.querySelectorAll<HTMLInputElement>('input[type=checkbox]'))
+        check.disabled = true;
+    content.append(memo);
+  }
+  return content;
+}
+
+export function detailRelations(post: Favorite, visit: Visit) {
+  const rail = el('aside', 'detail-relations');
+  appendDetailRelations(rail, post, library.posts, visit, { expand: true, related: library.relations });
+  return rail;
+}

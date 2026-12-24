@@ -2,6 +2,7 @@ import { artworkCovers, type ArtworkPreview } from '../integrations/artwork';
 import type { Bookmark } from '../lib/types';
 import { safeUrl } from '../lib/validation';
 import { el } from './elements';
+import { thumbnailFailure, thumbnailLoader } from './thumbnail-load';
 
 interface CoverSlot {
   key: string;
@@ -55,6 +56,19 @@ export function createPreviewLink() {
     img.loading = 'lazy';
     img.decoding = 'async';
     img.referrerPolicy = 'no-referrer';
+    frame.append(img);
+    if (!extra) {
+      const start = thumbnailLoader(post, urls, img, (retry) => {
+        const help = thumbnailFailure(() => {
+          help.replaceWith(frame);
+          retry();
+        });
+        if (choose) help.append(choose());
+        frame.replaceWith(help);
+      });
+      requestAnimationFrame(() => void start());
+      return frame;
+    }
 
     let hasHelp = false;
     let fullCover: string | undefined;
@@ -114,9 +128,8 @@ export function createPreviewLink() {
       img.classList.toggle('artwork-full', src === fullCover);
       img.src = src;
     }
-    frame.append(img);
     requestAnimationFrame(() => {
-      if (!extra || !frame.isConnected) return showNext();
+      if (!frame.isConnected) return;
       extra.resolve(frame, showCover);
     });
     return frame;

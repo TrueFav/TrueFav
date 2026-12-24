@@ -1,17 +1,18 @@
 import { presentationFor } from '../integrations/presentation';
 import { uiText } from '../lib/i18n';
 import { authorFilter } from '../lib/author-filter';
-import { imageSrc, type Attachments } from '../lib/attachments';
+import { showAttachments } from './attachment-viewer';
 import { loadAttachments } from '../lib/client';
-import { normalizePageImage } from '../lib/page-image';
+import { savedPageThumbnail } from '../lib/page-thumbnail';
 import { bookmarkCardTitle } from '../lib/pixiv';
 import { authorProfile, postAuthor, postAvatar, postText } from '../lib/post-details';
-import { fold, searchTerms, workTagGroup } from '../lib/query';
-import { socialInfo } from '../lib/social';
+import { workTagGroup } from '../lib/query';
+import { workTagButtons } from './card-navigation';
 import type { Bookmark, Favorite, Post, Query, WorkTagSite } from '../lib/types';
 import { safeUrl } from '../lib/validation';
 import { attachmentPreview, releaseCardImages as releasePreviews } from './attachment-preview';
 import { createPreviewLink } from './card-preview';
+import { thumbnailFailure, thumbnailLoader } from './thumbnail-load';
 import { releaseLibraryIcons } from './library-icons';
 import { fillText } from './card-text';
 import { publicationTime } from './dates';
@@ -234,49 +235,6 @@ export function createCardMedia(
     );
   }
 
-  // 表紙を選んでいないときも、枚数のボタンから1枚目を開ける。
-  function showAttachments({ images, cover }: Attachments) {
-    const viewer = el('dialog', 'dialog attached-viewer');
-    viewer.setAttribute('aria-label', uiText('添付画像を表示', 'View images'));
-    const photo = el('img');
-    const count = el('span', 'attached-count');
-    count.setAttribute('aria-live', 'polite');
-    const controls = el('div', 'attached-controls');
-    let at = cover ?? 0;
-
-    const show = (step: number) => {
-      at = (at + step + images.length) % images.length;
-      photo.alt = uiText('添付画像 ', 'Attachment ') + (at + 1);
-      photo.src = imageSrc(images[at]);
-      count.textContent = at + 1 + ' / ' + images.length;
-    };
-
-    if (images.length > 1) {
-      controls.append(
-        button(uiText('前へ', 'Previous'), 'button secondary small', () => show(-1)),
-        count,
-        button(uiText('次へ', 'Next'), 'button secondary small', () => show(1)),
-      );
-      viewer.addEventListener('keydown', (event) => {
-        if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
-          event.preventDefault();
-          show(event.key === 'ArrowLeft' ? -1 : 1);
-        }
-      });
-    }
-    controls.append(button(uiText('閉じる', 'Close'), 'button secondary small', () => viewer.close()));
-    viewer.append(photo, controls);
-
-    viewer.addEventListener('close', () => viewer.remove(), { once: true });
-    viewer.addEventListener('click', (event) => {
-      if (event.target === viewer) viewer.close();
-    });
-
-    document.body.append(viewer);
-    show(0);
-    viewer.showModal();
-  }
-
   function postAttachments(post: Post, card: HTMLElement, hasCover: boolean) {
     if (post.media.length && !hasCover) {
       const media = el('div', `card-media${post.media.length > 1 ? ' multiple' : ''}`);
@@ -300,7 +258,6 @@ export function createCardMedia(
 
         const frame = el('div', 'media-frame');
         const img = el('img');
-        img.src = source;
         img.loading = 'lazy';
         img.alt = uiText(
           '{0}の投稿の{1}',
@@ -310,19 +267,20 @@ export function createCardMedia(
         );
         img.referrerPolicy = 'no-referrer';
 
-        img.addEventListener(
-          'error',
-          () => {
-            frame.replaceChildren(
-              icon('image'),
-              el('span', '', uiText('画像を読み込めません', 'Image unavailable')),
-            );
-            frame.classList.add('media-placeholder');
-          },
-          { once: true },
-        );
-        frame.append(img);
-        if (item.type === 'video') frame.append(el('span', 'video-badge', uiText('▶ 動画', '▶ Video')));
+        function show() {
+          frame.replaceChildren(img);
+          if (item.type === 'video') frame.append(el('span', 'video-badge', uiText('▶ 動画', '▶ Video')));
+        }
+        const start = thumbnailLoader(post, [source], img, (retry) => {
+          frame.replaceChildren(
+            thumbnailFailure(() => {
+              show();
+              retry();
+            }),
+          );
+        });
+        show();
+        requestAnimationFrame(() => void start());
         media.append(frame);
       });
       card.append(media);
@@ -337,57 +295,20 @@ export function createCardMedia(
   const previewLink = createPreviewLink();
 
   function pageImagePreview(post: Bookmark, title: string) {
-    const src = normalizePageImage(post.url, post.pageImage);
+    const src = savedPageThumbnail(post);
     if (src) return previewLink(post, title, 'page-image-preview', [src]);
   }
 
-  function workTags({ site, tags }: { site: WorkTagSite; tags: string[] }, expanded = false) {
-    const label =
-      socialInfo[site].name +
-      (site === 'pixiv' ? uiText('の作品タグ', ' work tags') : uiText('のタグ', ' tags'));
-    const list = el('div', 'work-tags');
-    list.setAttribute('role', 'group');
-    list.setAttribute('aria-label', label);
-
-    const terms = searchTerms(query.text).filter((word) => !word.negative);
-    const items = tags.map((tag, index) => {
-      const text = '#' + tag;
-      const item = button(text, 'work-tag', () => {
+  function workTags(group: { site: WorkTagSite; tags: string[] }, expanded = false) {
+    return workTagButtons(
+      group,
+      (tag) => {
         currentDialog?.close();
-
-        filterByWorkTag({ site, name: tag });
-      });
-
-      // 4件目以降のタグが検索に一致したら、最初から一覧を開いて見えるようにする。
-      if (terms.some(({ term }) => fold(text).includes(term))) {
-        item.replaceChildren(el('mark', '', text));
-        if (index >= 3) expanded = true;
-      }
-      item.title = label + uiText('「', '“') + tag + uiText('」で絞り込む', '” · Filter');
-      return item;
-    });
-    list.append(...items);
-
-    if (tags.length > 3) {
-      const toggle = el('button', 'work-tags-more');
-      toggle.type = 'button';
-      const update = () => {
-        for (const item of items.slice(3)) item.hidden = !expanded;
-        toggle.textContent = expanded
-          ? uiText('折りたたむ', 'Show less')
-          : uiText('ほか', 'Show ') + (tags.length - 3) + uiText('件', ' items');
-        toggle.setAttribute('aria-expanded', String(expanded));
-      };
-
-      toggle.addEventListener('click', () => {
-        expanded = !expanded;
-        update();
-      });
-      update();
-      list.append(toggle);
-    }
-
-    return list;
+        filterByWorkTag(tag);
+      },
+      expanded,
+      query.text,
+    );
   }
 
   return {

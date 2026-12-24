@@ -1,4 +1,5 @@
 import { domainTag, manualOnlyDomains, siteName } from './domain-tags';
+import { isNoteUrl } from './note-url';
 import { isSocialBookmark } from './post-details';
 import { filterPosts, fold, searchTerms, searchText, tagSuggestions } from './query';
 import { quickMatcher } from './quick-match';
@@ -27,6 +28,8 @@ interface Options {
   pinned?: readonly string[];
   limit?: number;
   links?: readonly string[];
+  // 端末内のサイドバーだけ。アドレスバーや外部拡張の候補に内部URLを含めない。
+  pinnedNotes?: boolean;
   ranking?: readonly string[];
   excludeUrls?: Pick<ReadonlySet<string>, 'has'>;
 }
@@ -95,8 +98,23 @@ export function sidePanelNetwork(item: Favorite): string | undefined {
   return href ? networkFor(item, href) : undefined;
 }
 
+// 入力前の候補では少数のカードだけを順に読む。一覧用の索引やタグ候補を組み立てない。
+export function panelLinkFilter(settings: SidePanelSettings) {
+  const { mode, network } = settings;
+  const tags = panelTags(settings);
+  return (item: Favorite) => {
+    const href = panelUrl(item);
+    if (!href || tags.some((tag) => !item.tags.includes(tag))) return false;
+    const service = networkFor(item, href);
+    if (network && service !== network) return false;
+    return mode === 'all' || !!service === (mode === 'social');
+  };
+}
+
 export const linkPinsKey = 'truefav:side-panel:links';
 export const newTabKey = 'truefav:new-tab:pins';
+export const newTabUnifiedKey = 'truefav:new-tab:unified-pins';
+export const showSidebarPinsKey = 'truefav:side-panel:show-pins';
 
 export function linkPins(value: unknown): string[] {
   return Array.isArray(value)
@@ -111,10 +129,22 @@ function indexLinks(posts: readonly Favorite[]) {
   const services = new Map<Favorite, string>();
   const rows: Favorite[] = [];
   const urls = new Map<string, Favorite>();
+  const notes = new Map<string, Favorite>();
   let aliases: Map<string, Favorite> | undefined;
   for (const item of posts) {
     const href = panelUrl(item);
-    if (!href) continue;
+    if (!href) {
+      if (
+        item.kind === 'bookmark' &&
+        !item.file &&
+        !item.trashedAt &&
+        !item.deletedAt &&
+        !item.purged &&
+        isNoteUrl(item.url)
+      )
+        notes.set(item.id, item);
+      continue;
+    }
     urls.set(href, item);
     const network = networkFor(item, href);
     if (network) services.set(item, network);
@@ -148,7 +178,16 @@ function indexLinks(posts: readonly Favorite[]) {
       const tags = tagSuggestions(rows);
       modes.set(mode, { rows, tags, available: new Set(tags) });
     }
-    const { rows, tags, available } = modes.get(mode)!;
+    const indexed = modes.get(mode)!;
+    const visibleNotes =
+      options.pinnedNotes && mode !== 'social' && !network && notes.size
+        ? [...new Set(options.links)].flatMap((id) => notes.get(id) ?? [])
+        : [];
+    const rows = visibleNotes.length ? [...visibleNotes, ...indexed.rows] : indexed.rows;
+    const tags = visibleNotes.length
+      ? [...new Set([...indexed.tags, ...tagSuggestions(visibleNotes)])]
+      : indexed.tags;
+    const available = visibleNotes.length ? new Set(tags) : indexed.available;
     const pinned = [...new Set(options.pinned)].filter((t) => available.has(t));
     const limit =
       options.limit !== undefined && Number.isFinite(options.limit)

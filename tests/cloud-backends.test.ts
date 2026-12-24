@@ -42,6 +42,15 @@ import {
 import { syncArticles } from '../src/lib/article-sync';
 import { matchesRemoteCard } from '../src/lib/mcp-scope';
 import { createNote, isNoteUrl } from '../src/lib/note';
+import {
+  cardPinPrefix,
+  importPins,
+  listCardPins,
+  listTagPins,
+  reorderPins,
+  setCardPin,
+} from '../src/lib/pins';
+import { commitWrites } from '../src/lib/indexed-db';
 import { decodePack, encodePack, groupOf, packName } from '../src/lib/packed-format';
 import { prepareArticle, searchArticles, unpack } from '../src/lib/article-search';
 import { attached } from './image-fixture';
@@ -72,7 +81,10 @@ async function createBackend(provider: 'googledrive' | 'dropbox') {
     installDriveFolderFix(rs.googledrive);
     installDrivePutFix(rs.googledrive);
   } else installDropboxPutFix(rs.dropbox);
-  await rs.remote.configure({ token: 'fixture-token', userAddress: 'alice@example.test' });
+  await rs.remote.configure({
+    token: 'fixture-token',
+    userAddress: 'alice@example.test',
+  });
   rs.stopSync();
   return rs;
 }
@@ -92,9 +104,16 @@ const documentB = { ...documentA, tags: ['読書'] };
 const postPath = '/truefav/posts/123.json';
 
 async function checkArticles(rs: RemoteStorage, provider: string) {
-  const draft = { url: 'https://sample.example/' + provider, title: provider, text: '概要' };
+  const draft = {
+    url: 'https://sample.example/' + provider,
+    title: provider,
+    text: '概要',
+  };
   const body = '見つけたお店の記録。'.repeat(300);
-  const page = await saveBookmark(draft, 'capture', { text: body, truncated: false });
+  const page = await saveBookmark(draft, 'capture', {
+    text: body,
+    truncated: false,
+  });
   const path = '/truefav/articles/' + page.id + '.json';
   const sync = () => syncArticles(rs.remote, provider, [page], () => {});
   try {
@@ -103,7 +122,10 @@ async function checkArticles(rs: RemoteStorage, provider: string) {
     assert.equal(first.statusCode, 200);
     const value = typeof first.body === 'string' ? JSON.parse(first.body) : first.body;
     assert.equal(gunzipSync(Buffer.from(value.gzip, 'base64')).toString(), body);
-    await saveBookmark(draft, 'capture', { text: '新しい本文', truncated: false });
+    await saveBookmark(draft, 'capture', {
+      text: '新しい本文',
+      truncated: false,
+    });
     await sync();
     const latest = await rs.remote.get(path);
     const record = typeof latest.body === 'string' ? JSON.parse(latest.body) : latest.body;
@@ -162,7 +184,11 @@ function packedFixture(
   ];
 }
 
-const noteInput = { title: '旅の覚え書き', memo: '集合は駅前', tags: ['旅行', 'AI用'] };
+const noteInput = {
+  title: '旅の覚え書き',
+  memo: '集合は駅前',
+  tags: ['旅行', 'AI用'],
+};
 
 // 各サービスの模擬 API がカードを保存する前と、保存後に応答を返す直前で通信を止める。
 // 復旧時に同じ内容を送り直しても件数は変わらないので、転送した本文と版の数も確認する。
@@ -333,7 +359,10 @@ async function checkNoteConflict(
   const version = remoteVersion();
 
   // 認証が切れたままの再起動時は転送せず、同じ保存先に再接続してから比較する。
-  await setMeta('truefav:sync-credentials', { ...account, expiresAt: Date.now() - 1 });
+  await setMeta('truefav:sync-credentials', {
+    ...account,
+    expiresAt: Date.now() - 1,
+  });
   offline = true;
   await reopen();
   assert.equal(state().status, 'error');
@@ -397,7 +426,11 @@ async function checkTwoDevices(
   const start = Date.now() - 90 * day;
   const account = await getMeta<CloudCredentials>('truefav:sync-credentials');
   assert.ok(account);
-  const draft = (title: string) => ({ title, url: 'https://devices.example/' + title, text: '' });
+  const draft = (title: string) => ({
+    title,
+    url: 'https://devices.example/' + title,
+    text: '',
+  });
   const capture = (title: string, text: string) =>
     saveBookmark(draft(title), 'capture', { text, truncated: false });
   const row = async (id: string) => {
@@ -512,14 +545,21 @@ async function checkOfflineTrash(
   const remote = { ...trash, memo: '別の端末で復元', updatedAt: later };
   delete remote.trashedAt;
   await editRemote(restored.id, remote);
-  await editRemote(edited.id, { ...edited, title: '別の端末で改題', updatedAt: later });
+  await editRemote(edited.id, {
+    ...edited,
+    title: '別の端末で改題',
+    updatedAt: later,
+  });
   const version = remoteVersion();
 
   await updateMemo(edited.id, '手元で追記');
   const stale = (await listRecords()).filter((item) => item.id === restored.id || item.id === expired.id);
   assert.equal(await updateTrash(stale, 'expire'), 2);
   assert.deepEqual(await readArticleBodies(stale.map((p) => p.id)), [undefined, undefined]);
-  await setMeta('truefav:sync-credentials', { ...account, expiresAt: Date.now() - 1 });
+  await setMeta('truefav:sync-credentials', {
+    ...account,
+    expiresAt: Date.now() - 1,
+  });
   const offline = context.mock.method(globalThis, 'fetch', async () => new Response(null, { status: 401 }));
   await reopen();
   assert.equal(state().status, 'error');
@@ -777,7 +817,12 @@ async function checkExpiredSession(
       { accountId: 'other' },
       { accountId: undefined },
     ]) {
-      await reopen({ ...before, ...change, token: 'wrong-owner', expiresAt: Date.now() + 3_600_000 });
+      await reopen({
+        ...before,
+        ...change,
+        token: 'wrong-owner',
+        expiresAt: Date.now() + 3_600_000,
+      });
       assert.equal(state().status, 'error');
       assert.deepEqual(await getMeta(key), before);
       assert.equal(await pendingMemo(), '再接続前の追記');
@@ -843,7 +888,10 @@ async function runSyncLifecycle(
       },
     },
   });
-  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: local });
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    value: local,
+  });
   Object.defineProperty(globalThis, 'navigator', {
     configurable: true,
     value: {
@@ -865,7 +913,9 @@ async function runSyncLifecycle(
     value: {
       runtime: {
         id: 'fixture-extension',
-        getManifest: () => ({ oauth2: { client_id: '123-fixture.apps.googleusercontent.com' } }),
+        getManifest: () => ({
+          oauth2: { client_id: '123-fixture.apps.googleusercontent.com' },
+        }),
       },
       identity: {
         removeCachedAuthToken: async ({ token }: { token: string }) => {
@@ -880,7 +930,10 @@ async function runSyncLifecycle(
     },
   });
   if (web) {
-    Object.defineProperty(globalThis, 'chrome', { configurable: true, value: undefined });
+    Object.defineProperty(globalThis, 'chrome', {
+      configurable: true,
+      value: undefined,
+    });
     Object.defineProperty(globalThis, 'location', {
       configurable: true,
       value: new URL('https://app.example/truefav/index.html'),
@@ -898,7 +951,9 @@ async function runSyncLifecycle(
       ? '9912345678901234567'
       : '9912345678901234568';
   if (provider === 'googledrive')
-    local['remotestorage:googledrive'] = JSON.stringify({ token: 'expired-fixture-token' });
+    local['remotestorage:googledrive'] = JSON.stringify({
+      token: 'expired-fixture-token',
+    });
   const createPost = () =>
     savePost({
       kind: 'post',
@@ -939,7 +994,10 @@ async function runSyncLifecycle(
           clientId,
           token: 'expired-fixture-token',
           ...(provider === 'dropbox'
-            ? { refreshToken: 'fixture-refresh', expiresAt: Date.now() - 3_600_000 }
+            ? {
+                refreshToken: 'fixture-refresh',
+                expiresAt: Date.now() - 3_600_000,
+              }
             : {}),
         },
   );
@@ -1097,9 +1155,10 @@ async function runSyncLifecycle(
 
         // 過去の照合記録が多い端末でも、現在の一覧だけで照合する。実際に1万件を
         // 転送せず、既に両方から消えたカードの照合記録を混ぜて一括処理を通す。
-        const snapshot = await getMeta<{ rows: [string, unknown][]; groups: [string, unknown][] }>(
-          CARD_VERSIONS_KEY,
-        );
+        const snapshot = await getMeta<{
+          rows: [string, unknown][];
+          groups: [string, unknown][];
+        }>(CARD_VERSIONS_KEY);
         assert.ok(snapshot?.groups.length);
         assert.deepEqual(
           new Set(snapshot.groups.map(([name]) => name)),
@@ -1213,7 +1272,10 @@ async function runSyncLifecycle(
             });
           else
             requests.mock.mockImplementationOnce(
-              async () => new Response(null, { status: failure === '本人確認の401' ? 401 : 503 }),
+              async () =>
+                new Response(null, {
+                  status: failure === '本人確認の401' ? 401 : 503,
+                }),
             );
 
           await reopen();
@@ -1335,7 +1397,11 @@ async function runSyncLifecycle(
       });
     }
 
-    const incoming = { ...post, tags: ['remote'], updatedAt: '2099-01-01T00:00:00.000Z' };
+    const incoming = {
+      ...post,
+      tags: ['remote'],
+      updatedAt: '2099-01-01T00:00:00.000Z',
+    };
     await editRemote(id, incoming);
     await new Promise((resolve) => setTimeout(resolve, 5));
     await syncNow();
@@ -1392,12 +1458,20 @@ async function runSyncLifecycle(
         duringArticleSync(t, async () => {
           // カードの確認が済んだ直後に別のタブでメモを変更し、別の端末も同じメモを変更。
           const local = await saveNote({ memo: '本文照合中の追記' }, note);
-          await editRemote(note.id, { ...note, memo: 'もう一台で修正', updatedAt: local.updatedAt });
+          await editRemote(note.id, {
+            ...note,
+            memo: 'もう一台で修正',
+            updatedAt: local.updatedAt,
+          });
           // 別のカードで同時刻に完全削除と編集が起きた場合は、削除記録を優先する。
           await removePosts([id]);
           const removed = (await listPending()).find((row) => row.id === id);
           assert.ok(removed?.deletedAt);
-          await editRemote(id, { ...incoming, memo: '削除と同時の編集', updatedAt: removed.updatedAt });
+          await editRemote(id, {
+            ...incoming,
+            memo: '削除と同時の編集',
+            updatedAt: removed.updatedAt,
+          });
         });
         await syncNow();
         assert.equal(state.lastSynced, previous);
@@ -1440,7 +1514,11 @@ async function runSyncLifecycle(
       await context.test(
         `${provider} で照合中に本文だけ復元・変更・削除しても今回の同期で反映する`,
         async (t) => {
-          const draft = { url: 'https://body-only.example/' + provider, title: '再訪', text: '概要' };
+          const draft = {
+            url: 'https://body-only.example/' + provider,
+            title: '再訪',
+            text: '概要',
+          };
           const page = await saveBookmark(draft);
           const remote = scope.mock.calls.at(-1)?.result?.storage.remote;
           assert.ok(remote);
@@ -1491,7 +1569,10 @@ async function runSyncLifecycle(
         async (t) => {
           const previousSession = scope.mock.calls.at(-1)?.result?.storage.remote;
           assert.ok(previousSession);
-          const old = await createNote({ memo: '旧版で保存したメモ', tags: ['引き継ぎ'] });
+          const old = await createNote({
+            memo: '旧版で保存したメモ',
+            tags: ['引き継ぎ'],
+          });
           const path = '/truefav/posts/' + old.id + '.json';
           const first = await previousSession.put(path, JSON.stringify(old), 'application/json', {
             ifNoneMatch: '*',
@@ -1608,7 +1689,10 @@ async function runSyncLifecycle(
               if (pathname === '/2/files/delete_v2')
                 return Response.json(
                   {
-                    error: { '.tag': 'path_write', path_write: { '.tag': 'too_many_write_operations' } },
+                    error: {
+                      '.tag': 'path_write',
+                      path_write: { '.tag': 'too_many_write_operations' },
+                    },
                     error_summary: 'private',
                   },
                   { status: 409 },
@@ -1631,6 +1715,52 @@ async function runSyncLifecycle(
           const listing = (await next.get('/truefav/posts/')).body as Record<string, unknown>;
           assert.equal(listing[note.id + '.json'], undefined);
           assert.deepEqual(await listPending(), []);
+        },
+      );
+    }
+    if (web) {
+      await context.test(
+        `${provider} でピンの設定だけを同期し、端末の設定が空でも一覧から復元する`,
+        async () => {
+          const notes = [
+            await saveNote({ memo: '検索語や本文はピンに含めない' }),
+            await saveNote({ memo: 'ピンの並び順' }),
+          ];
+          const ids = notes.map((note) => note.id);
+          await syncNow();
+          const cards = await listRecords();
+          await importPins(ids, ['試験用', '並び順']);
+          await syncNow();
+          const version = remoteVersion();
+          await syncNow();
+          assert.equal(remoteVersion(), version);
+          assert.deepEqual(await listPending(), []);
+          assert.deepEqual(await listRecords(), cards);
+          await reorderPins('card', [...ids].reverse());
+          await reorderPins('tag', ['並び順', '試験用']);
+          await syncNow();
+          assert.equal(remoteVersion(), version + 1);
+          // 他の端末を模して、このテストで追加したピンだけを消して開き直す。
+          const tx = await metaTransaction();
+          await commitWrites(tx, () => {
+            const meta = tx.objectStore('meta');
+            for (const key of [
+              ...ids.map((id) => cardPinPrefix + id),
+              'truefav-tag-pin-history',
+              'truefav-library-shortcuts-v1',
+            ])
+              meta.delete(key);
+          });
+          await reopen();
+          assert.deepEqual(await listCardPins(), [...ids].reverse());
+          assert.deepEqual(await listTagPins(), ['並び順', '試験用']);
+          assert.equal(remoteVersion(), version + 1);
+          await setCardPin(ids[0], false);
+          await syncNow();
+          await reopen();
+          assert.deepEqual(await listCardPins(), [ids[1]]);
+          assert.deepEqual(await listRecords(), cards);
+          assert.equal(remoteVersion(), version + 2);
         },
       );
     }
@@ -1668,7 +1798,9 @@ async function runSyncLifecycle(
     const cache = rs?.local;
     assert.ok(cache && 'db' in cache && cache.db instanceof IDBDatabase);
     try {
-      assert.throws(() => cache.db.transaction('nodes'), { name: 'InvalidStateError' });
+      assert.throws(() => cache.db.transaction('nodes'), {
+        name: 'InvalidStateError',
+      });
     } finally {
       cache.db.close();
     }
@@ -1709,7 +1841,10 @@ test(
       seenMethods.push(`${method} ${url.pathname}`);
       if (url.pathname === '/drive/v2/about')
         return Response.json({
-          user: { emailAddress: 'alice@example.test', permissionId: 'fixture-permission' },
+          user: {
+            emailAddress: 'alice@example.test',
+            permissionId: 'fixture-permission',
+          },
         });
 
       // 同期処理のv2と作成前の再検索・予約に使うv3で、同じフォルダーとカードを参照する。
@@ -1773,7 +1908,12 @@ test(
       if (url.pathname === '/drive/v2/files' && method === 'POST') {
         const metadata = JSON.parse(String(options.body));
         const id = `folder-${++counter}`;
-        const file: DriveFile = { ...metadata, id, etag: `"${++version}"`, labels: { trashed: false } };
+        const file: DriveFile = {
+          ...metadata,
+          id,
+          etag: `"${++version}"`,
+          labels: { trashed: false },
+        };
         files.set(id, file);
         return Response.json(file);
       }
@@ -1784,7 +1924,10 @@ test(
         if (existing && headers.has('If-Match') && headers.get('If-Match') !== files.get(existing)?.etag)
           return new Response(null, { status: 412 });
         const key = `session-${++counter}`;
-        sessions.set(key, { metadata: JSON.parse(String(options.body)), existing });
+        sessions.set(key, {
+          metadata: JSON.parse(String(options.body)),
+          existing,
+        });
         return new Response(null, {
           status: 200,
           headers: {
@@ -1818,7 +1961,9 @@ test(
           if (!file || file.labels.trashed) return new Response(null, { status: 404 });
           assert.equal(files.get(file.parents[0].id)?.title, 'posts');
           assert.ok(!packName.test(file.title) && headers.has('If-Match'));
-          assert.deepEqual(JSON.parse(String(options.body)), { labels: { trashed: true } });
+          assert.deepEqual(JSON.parse(String(options.body)), {
+            labels: { trashed: true },
+          });
           if (headers.get('If-Match') !== file.etag) return new Response(null, { status: 412 });
           file.labels.trashed = true;
           file.etag = `"${++version}"`;
@@ -1908,7 +2053,12 @@ test(
         ),
         () => version,
       );
-      assert.deepEqual(folderIds(), beforeReconnect, 'reconnect reuses the same accessible folders');
+      assert.deepEqual(
+        folderIds().filter(([title]) => title !== 'pins-v1'),
+        beforeReconnect,
+        'reconnect reuses the same accessible folders',
+      );
+      assert.equal(folderIds().filter(([title]) => title === 'pins-v1').length, 1);
     } finally {
       if (rs) await dispose(rs);
       globalThis.fetch = originalFetch;
@@ -1917,7 +2067,10 @@ test(
 );
 
 test('Dropboxの差分位置は確認後だけ採用し、通信断・認証更新・別の取得にまたがって使わない', async () => {
-  let response = { status: 200, responseText: JSON.stringify({ cursor: 'position' }) };
+  let response = {
+    status: 200,
+    responseText: JSON.stringify({ cursor: 'position' }),
+  };
   let offline = false;
   let requests = 0;
   const backend = {
@@ -1934,7 +2087,11 @@ test('Dropboxの差分位置は確認後だけ採用し、通信断・認証更�
     async _request(method: string, url: string, options: { body: unknown }) {
       assert.equal(method, 'POST');
       assert.equal(url, 'https://api.dropboxapi.com/2/files/list_folder/get_latest_cursor');
-      assert.deepEqual(options.body, { path: '/remotestorage', recursive: true, include_deleted: true });
+      assert.deepEqual(options.body, {
+        path: '/remotestorage',
+        recursive: true,
+        include_deleted: true,
+      });
       requests++;
       if (offline) throw new Error('offline');
       return response;
@@ -2040,7 +2197,10 @@ test(
     });
     const missing = () =>
       Response.json(
-        { error_summary: 'path/not_found/', error: { '.tag': 'path', path: { '.tag': 'not_found' } } },
+        {
+          error_summary: 'path/not_found/',
+          error: { '.tag': 'path', path: { '.tag': 'not_found' } },
+        },
         { status: 409 },
       );
     const conflict = () =>
@@ -2067,7 +2227,11 @@ test(
         assert.equal(form.get('refresh_token'), 'fixture-refresh');
         assert.equal(form.get('client_id'), 'fixture-public-key');
         assert.equal(form.has('client_secret'), false);
-        return Response.json({ access_token: 'fixture-token', token_type: 'bearer', expires_in: 14_400 });
+        return Response.json({
+          access_token: 'fixture-token',
+          token_type: 'bearer',
+          expires_in: 14_400,
+        });
       }
       assert.equal(headers.get('Authorization'), 'Bearer fixture-token');
       if (url.pathname === '/2/files/get_metadata') {
@@ -2084,12 +2248,22 @@ test(
         const file = files.get(path);
         if (!file)
           return Response.json(
-            { error: { '.tag': 'path_lookup', path_lookup: { '.tag': 'not_found' } } },
+            {
+              error: {
+                '.tag': 'path_lookup',
+                path_lookup: { '.tag': 'not_found' },
+              },
+            },
             { status: 409 },
           );
         if (file.rev !== parent_rev)
           return Response.json(
-            { error: { '.tag': 'path_write', path_write: { '.tag': 'conflict' } } },
+            {
+              error: {
+                '.tag': 'path_write',
+                path_write: { '.tag': 'conflict' },
+              },
+            },
             { status: 409 },
           );
         files.delete(path);
@@ -2103,7 +2277,10 @@ test(
         );
         const args = JSON.parse(headers.get('Dropbox-API-Arg')!);
         if (race) {
-          files.set(args.path, { value: { winner: race }, rev: `rev-${++version}` });
+          files.set(args.path, {
+            value: { winner: race },
+            rev: `rev-${++version}`,
+          });
           race = undefined;
         }
         const file = files.get(args.path),
@@ -2118,7 +2295,10 @@ test(
           assert.equal(args.strict_conflict, true);
           return conflict();
         }
-        const saved = { value: JSON.parse(String(options.body)), rev: `rev-${++version}` };
+        const saved = {
+          value: JSON.parse(String(options.body)),
+          rev: `rev-${++version}`,
+        };
         files.set(args.path, saved);
         return Response.json(metadata(args.path, saved));
       }
@@ -2127,7 +2307,9 @@ test(
           file = files.get(path);
         if (!file) return missing();
         return Response.json(file.value, {
-          headers: { 'Dropbox-API-Result': JSON.stringify(metadata(path, file)) },
+          headers: {
+            'Dropbox-API-Result': JSON.stringify(metadata(path, file)),
+          },
         });
       }
       if (url.pathname === '/2/files/list_folder') {
@@ -2147,7 +2329,21 @@ test(
             path_lower: path + '/extra',
           };
           listedFolders = true;
-          return Response.json({ entries: [folder, ...entries], cursor: 'fixture-cursor', has_more: false });
+          const pins = files.has(path + '/pins-v1/state.json')
+            ? [
+                {
+                  '.tag': 'folder',
+                  name: 'pins-v1',
+                  path_display: path + '/pins-v1',
+                  path_lower: path + '/pins-v1',
+                },
+              ]
+            : [];
+          return Response.json({
+            entries: [folder, ...pins, ...entries],
+            cursor: 'fixture-cursor',
+            has_more: false,
+          });
         }
         // Dropbox の再帰一覧には、指定したフォルダー自身と途中のフォルダーも含まれる。
         // ファイルだけの応答では、これらをカードと誤認しても検出できない。
@@ -2174,7 +2370,11 @@ test(
             has_more: false,
           });
         }
-        return Response.json({ entries, cursor: 'fixture-cursor', has_more: false });
+        return Response.json({
+          entries,
+          cursor: 'fixture-cursor',
+          has_more: false,
+        });
       }
       if (url.pathname === '/2/files/list_folder/continue')
         return Response.json({
@@ -2214,7 +2414,9 @@ test(
         ).statusCode,
         412,
       );
-      assert.deepEqual((await rs.remote.get(postPath)).body, { winner: 'update' });
+      assert.deepEqual((await rs.remote.get(postPath)).body, {
+        winner: 'update',
+      });
       const newPath = '/truefav/posts/456.json';
       race = 'create';
       assert.equal(
@@ -2225,7 +2427,9 @@ test(
         ).statusCode,
         412,
       );
-      assert.deepEqual((await rs.remote.get(newPath)).body, { winner: 'create' });
+      assert.deepEqual((await rs.remote.get(newPath)).body, {
+        winner: 'create',
+      });
       assert.deepEqual(uploadModes, ['add', 'update', 'update', 'add']);
       const unconditionalPath = '/truefav/posts/789.json';
       assert.equal(
@@ -2254,7 +2458,10 @@ test(
         ...packedFixture(
           (name) => files.get(`/remotestorage/truefav/posts/${name}`)?.value,
           (name, value) => {
-            files.set(`/remotestorage/truefav/posts/${name}`, { value, rev: `rev-${++version}` });
+            files.set(`/remotestorage/truefav/posts/${name}`, {
+              value,
+              rev: `rev-${++version}`,
+            });
           },
         ),
         () => version,

@@ -4,6 +4,8 @@ import { fileLink, isFileService } from './file-links';
 import type { WriteOp } from './mcp-request';
 import { excerpt, matchesRemoteCard, requiresFilePermission, sharedCard } from './mcp-scope';
 import { isNoteUrl } from './note-url';
+import { pixivArtworkId } from './pixiv-url';
+import { artworkGranted, phixivImagePath, validPhixivImagePath } from './phixiv';
 import { postAuthor, postText } from './post-details';
 import { listLibraryPosts } from './repository';
 import type { Favorite } from './types';
@@ -15,6 +17,7 @@ export type RemoteScope = {
   memos: boolean;
   files: boolean;
   phixiv?: true;
+  phixivImages?: true;
   allowed: WriteOp[];
 };
 export type RemoteItem = {
@@ -26,6 +29,8 @@ export type RemoteItem = {
   savedAt: string;
   updatedAt: string;
   url?: string;
+  phixivAllowed?: true;
+  phixivImagePath?: string;
   site?: string;
   fileName?: string;
   text: string;
@@ -57,10 +62,11 @@ function tag(value: string) {
 }
 
 export function verifyRemoteScope(scope: RemoteScope) {
-  only(scope, ['tag', 'all', 'memos', 'files', 'phixiv', 'allowed']);
+  only(scope, ['tag', 'all', 'memos', 'files', 'phixiv', 'phixivImages', 'allowed']);
   check(scope.all === true ? scope.tag === '' : scope.all === undefined && tag(scope.tag));
   check(typeof scope.memos === 'boolean' && typeof scope.files === 'boolean');
   check(scope.phixiv === undefined || scope.phixiv === true);
+  check(scope.phixivImages === undefined || (scope.phixiv === true && scope.phixivImages === true));
   check(Array.isArray(scope.allowed) && scope.allowed.length <= operations.length);
   check(scope.allowed.every((op) => operations.includes(op)));
   check(new Set(scope.allowed).size === scope.allowed.length);
@@ -72,7 +78,10 @@ export function remoteExcerpt(text: string, limit = excerpt) {
 }
 
 // 保存時に表示項目を確定する。同期データや画像をそのまま渡さず、検索に使う欄だけを取り出す。
-export function projectRemote(post: Favorite, scope: RemoteScope): RemoteItem | undefined {
+export function projectRemote(
+  post: Favorite,
+  scope: RemoteScope & { artworkGrants?: string[] },
+): RemoteItem | undefined {
   if (!matchesRemoteCard(post, scope)) return;
   const card = sharedCard(post, { ...scope, images: false });
   if (!card) return;
@@ -81,6 +90,8 @@ export function projectRemote(post: Favorite, scope: RemoteScope): RemoteItem | 
   const site = domainTag(card.url);
   const author = postAuthor(card);
   const text = postText(card);
+  const allowed = artworkGranted(post, scope);
+  const imagePath = allowed && scope.phixivImages === true && phixivImagePath(post);
   return {
     id: card.id,
     kind: note ? 'note' : requiresFilePermission(card) ? 'file' : card.kind,
@@ -90,6 +101,8 @@ export function projectRemote(post: Favorite, scope: RemoteScope): RemoteItem | 
     savedAt: card.savedAt,
     updatedAt: card.updatedAt,
     ...(!note && !file?.local && { url: card.url, site }),
+    ...(allowed && { phixivAllowed: true as const }),
+    ...(imagePath && { phixivImagePath: imagePath }),
     ...(file?.name && { fileName: file.name }),
     text: remoteExcerpt(text),
     ...(text.length > excerpt && { textTruncated: true }),
@@ -132,12 +145,13 @@ export async function buildRemoteIndex(scope: RemoteScope): Promise<string> {
   return (await prepareRemoteIndex(scope)).text;
 }
 
-export async function prepareRemoteIndex(scope: RemoteScope) {
+export async function prepareRemoteIndex(scope: RemoteScope, artworkGrants?: string[]) {
   verifyRemoteScope(scope);
   const items: RemoteItem[] = [];
   const posts = await listLibraryPosts();
+  const selection = { ...scope, artworkGrants };
   for (const post of posts) {
-    const item = projectRemote(post, scope);
+    const item = projectRemote(post, selection);
     if (item) items.push(item);
   }
   items.sort((a, b) => (a.savedAt < b.savedAt ? 1 : a.savedAt > b.savedAt ? -1 : 0));
@@ -155,6 +169,8 @@ const itemFields = [
   'savedAt',
   'updatedAt',
   'url',
+  'phixivAllowed',
+  'phixivImagePath',
   'site',
   'fileName',
   'text',
@@ -209,6 +225,18 @@ export function verifyRemoteItems(items: RemoteItem[], scope: RemoteScope, split
     check(row.fileName === undefined || (row.kind === 'file' && string(row.fileName, 2048)));
     if (row.kind === 'file') check(scope.files);
     if (row.kind === 'note') check(scope.memos && !!row.memo && row.url === undefined);
+    if (row.phixivAllowed !== undefined)
+      check(
+        row.phixivAllowed === true &&
+          scope.phixiv &&
+          row.kind === 'bookmark' &&
+          typeof row.url === 'string' &&
+          !!pixivArtworkId(row.url),
+      );
+    if (row.phixivImagePath !== undefined)
+      check(
+        scope.phixivImages && row.kind === 'bookmark' && validPhixivImagePath(row.url, row.phixivImagePath),
+      );
     if (row.url !== undefined) {
       check(!!safeUrl(row.url) && !/(?:^|\.)truefav\.invalid\.?$/.test(new URL(row.url).hostname));
       check(row.site === domainTag(row.url));

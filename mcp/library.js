@@ -25,6 +25,7 @@ export const {
   ToolError,
   siteName,
   phixivAvailable,
+  validArtworkId,
   parseInbox,
   MAX_INBOX_BYTES,
   MAX_REQUEST_BYTES,

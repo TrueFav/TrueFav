@@ -1,5 +1,6 @@
 // node scripts/browser-profiles-drive-check.mjs [Web版フォルダー]
 // 同じ模擬Driveを使う2端末。外部通信、実際の認証情報、常用ブラウザは使わない。
+import { profileDrive } from './profile-test-cloud.mjs';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
@@ -17,81 +18,9 @@ assert.ok(html.includes(client));
 const password = 'FixtureOnly082355';
 const plain = 'Bookshelf420582';
 const secret = 'Watercolor690317';
-const files = new Map();
-const content = new Map();
-const sessions = new Map();
-const reads = [];
 const errors = [];
-
-let expireNextRead = false;
-async function drive(route, { pathname, searchParams }) {
-  const req = route.request();
-  const method = req.method();
-  const headers = { 'Access-Control-Allow-Origin': origin, 'Access-Control-Expose-Headers': 'Location' };
-  if (method === 'OPTIONS')
-    return route.fulfill({
-      status: 204,
-      headers: {
-        ...headers,
-        'Access-Control-Allow-Methods': 'GET, POST, PATCH, PUT, OPTIONS',
-        'Access-Control-Allow-Headers': req.headers()['access-control-request-headers'] ?? '*',
-      },
-    });
-  assert.equal(req.headers().authorization, 'Bearer fixture-profile-account');
-  const json = (data) => route.fulfill({ headers, json: data });
-  const create = () => ({
-    ...req.postDataJSON(),
-    id: 'item-' + (files.size + 1),
-    ownedByMe: true,
-    shared: false,
-    trashed: false,
-  });
-  if (expireNextRead && method === 'GET') {
-    expireNextRead = false;
-    return route.fulfill({ status: 401, headers, json: { error: { code: 401 } } });
-  }
-  if (pathname === '/drive/v3/files') {
-    if (method === 'POST') {
-      const item = create();
-      assert.equal(item.name, 'TrueFav-Profiles');
-      assert.equal(files.size, 0);
-      files.set(item.id, item);
-      return json(item);
-    }
-    assert.equal(method, 'GET');
-    const q = searchParams.get('q');
-    const parent = /^'([\w-]+)' in parents/.exec(q)[1];
-    const name = /name = '([^']+)'/.exec(q)?.[1];
-    if (parent === 'root') assert.equal(name, 'TrueFav-Profiles');
-    return json({
-      files: [...files.values()].filter((f) => f.parents[0] === parent && (!name || f.name === name)),
-    });
-  }
-  const id = pathname.split('/').at(-1);
-  if (method === 'GET' && pathname === '/drive/v3/files/' + id) {
-    assert.equal(searchParams.get('alt'), 'media');
-    const { name } = files.get(id);
-    reads.push(name);
-    return route.fulfill({ headers, contentType: 'application/octet-stream', body: content.get(name) });
-  }
-  assert.match(pathname, /^\/upload\/drive\/v3\/files(?:\/item-\d+)?$/);
-  assert.equal(searchParams.get('uploadType'), 'resumable');
-  if (method === 'POST' || method === 'PATCH') {
-    const item = method === 'POST' ? create() : files.get(id);
-    assert.deepEqual(item.parents, ['item-1']);
-    sessions.set(item.id, item);
-    const Location = api + pathname + '?uploadType=resumable&upload_id=' + item.id;
-    return route.fulfill({ status: 200, headers: { ...headers, Location } });
-  }
-  assert.equal(method, 'PUT');
-  const item = sessions.get(searchParams.get('upload_id'));
-  sessions.delete(item.id);
-  const body = req.postDataBuffer();
-  item.size = String(body.length);
-  files.set(item.id, item);
-  content.set(item.name, body.toString('utf8'));
-  return json(item);
-}
+const mock = profileDrive(origin, 'fixture-profile-account');
+const { content, reads, drive } = mock;
 
 async function device(browser) {
   const context = await browser.newContext({
@@ -252,7 +181,7 @@ try {
   await cards.getByRole('button', { name: 'メモを編集', exact: true }).click();
   const changed = 'DriveOfflineRevision';
   await page.locator('#note-form textarea').fill(changed);
-  expireNextRead = true;
+  mock.expireNextRead = true;
   await page.locator('#note-form button[type=submit],button[form=note-form][type=submit]').first().click();
   await cards.filter({ hasText: changed }).waitFor();
   await menu.click();
@@ -260,7 +189,7 @@ try {
   const sync = page.locator('dialog[open] button:enabled').filter({ hasText: '今すぐ同期' });
   await sync.click();
   await status.filter({ hasText: /認証|接続/ }).waitFor();
-  assert.equal(expireNextRead, false);
+  assert.equal(mock.expireNextRead, false);
   assert.equal(content.size, 4);
   await page.evaluate(() => window.dispatchEvent(new Event('online')));
   await sync.waitFor();

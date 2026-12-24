@@ -23,7 +23,7 @@ TrueFavは、SNSの投稿やWeb記事、クラウドのファイルへのリン�
 - **[Web版](https://truefav.github.io/guide/#save)**　「URLを追加」にリンクを貼り付けます。リンクのないアイデアは「メモを追加」から。[スマホの共有メニュー](https://truefav.github.io/guide/#mobile)や[ファイルのリンクの登録](https://truefav.github.io/guide/#files)も使えます。
 - **[Chrome拡張](https://truefav.github.io/guide/#chrome)**　ページを右クリックして保存できます。[SNS連携](docs/sites.md)で、Xの「いいね」やブックマークを保存のきっかけに選べます。
 - **[Chromeのページ内サイドバー](https://truefav.github.io/guide/#side-panel)**　0.20.1以降では、ツールバーのアイコンから保存したリンクを検索できます。ページの幅はそのままです。左端をドラッグして幅を調整し、「詳細設定」→「サイドバー」で自動で隠すまでの秒数を指定できます。許可するとChrome内のサイトアイコンも表示できます。×を押すと同じChromeプロファイルの全タブで閉じます。自動で隠れるのはそのページだけです。
-- **[クイック検索](https://truefav.github.io/guide/#quick-search)**　Chrome版では、サイドバー、中央の検索窓、アドレスバーの <code>tf</code> + Tab から保存したリンクを開けます。本体0.21.3を新しく入れると、Web検索と[TrueFav New Tab 1.1.2](https://truefav.github.io/guide/#new-tab)での保存済みリンクの候補表示がオンになります。開いているタブの候補は初期オフです。更新時は以前の設定を引き継ぎます。
+- **[クイック検索](https://truefav.github.io/guide/#quick-search)**　Chrome版では、サイドバー、中央の検索窓、アドレスバーの <code>tf</code> + Tab から保存したリンクを開けます。本体0.21.5を新しく入れると、Web検索と[TrueFav New Tab 1.1.3](https://truefav.github.io/guide/#new-tab)での保存済みリンクの候補表示がオンになります。開いているタブの候補は初期オフです。更新時は以前の設定を引き継ぎます。
 - **動画のサムネイル**　拡張版でYouTubeやニコニコ動画の視聴ページを保存すると、同じ動画の画像と確認できたときだけ画像URLを記録します。手動の添付画像を優先し、サムネイルは編集で外せます。
 - **[Markdownでメモを書く](https://truefav.github.io/guide/#search)**　単独メモにもカードのメモにも、見出しや表、チェックリストをそのまま書けます。入力欄の下のプレビューで表を編集したり、Excelから貼り付けたりできます。メモと添付画像はまとめてZIPで書き出せます。
 - **[ほかのアプリから移行](https://truefav.github.io/migrate/)**　ブラウザのブックマーク（HTML）、Evernoteのノート（ENEX）、Google Keepのメモとチェックリストを選んで取り込めます。Raindrop.ioやPocketのCSV、ObsidianやNotionのMarkdownも使えます。TrueFavの閲覧用HTMLからは直接復元できます。
@@ -32,7 +32,7 @@ TrueFavは、SNSの投稿やWeb記事、クラウドのファイルへのリン�
 
 - **リンクの重複を防ぐ**　X連携で保存した投稿のURLを貼り付けたときや、同じYouTube動画を短縮URLで保存しようとしたときに、既存のカードを案内します。再生位置を指定したリンクは別に保存できます。
 - **[リンクの移行と取り消し](docs/guide.md#他のアプリから移行する)**　NotionのデータベースCSVや、はてなブックマークのHTMLからリンクを選べます。選択して取り込んだ後に「今回の取り込みを取り消す」を押すと、今回追加したカードのうち変更のないものだけがゴミ箱に移ります。このタブを再読み込みするか次の取り込みを始めるまで使えます。
-- **[TrueFav New Tab 1.1.2](https://truefav.github.io/guide/#new-tab)**　任意の別拡張です。Chrome拡張の本体0.20.0以降と一緒に有効にすると、新しいタブがTrueFavの検索画面に変わります。固定リンクは初期状態では表示されません。表示するには、本体の「詳細設定」→「サイドバー」（0.20.0では「基本設定」→「サイドパネル」）を開きます。
+- **[TrueFav New Tab 1.1.3](https://truefav.github.io/guide/#new-tab)**　任意の別拡張です。Chrome拡張の本体0.20.0以降と一緒に有効にすると、新しいタブがTrueFavの検索画面に変わります。固定リンクは初期状態では表示されません。表示するには、本体の「詳細設定」→「サイドバー」（0.20.0では「基本設定」→「サイドパネル」）を開きます。
 
 タイトル、投稿者、保存した投稿文、[取得済みの記事本文](docs/guide.md#記事の全文検索)、メモから検索できます。マイタグを付けて絞り込むこともできます。
 
@@ -59,6 +59,8 @@ TrueFav MCP（Model Context Protocol）を使うと、新しい会話でもAIが
 
 **接続したAIは共有対象のカードをすべて取得できます。** 「すべてのカード」を選ぶと、タグのないカードも今後の保存分も対象です。メモとファイルカードの共有はそれぞれ任意です。取得済みの記事本文をクラウドで共有するには、[分割保存](https://truefav.github.io/guide/#split)で個別に許可します。添付画像とファイルの原本はクラウドのAI連携では送りません。接続を解除しても、取得済みの情報はAIサービスの履歴に残ることがあります。
 
+共有対象のpixiv作品も、作品ごとに許可するまでは元のURLと基本情報だけを渡します。phixivの閲覧リンクと1枚目の画像URLは、クラウドとPCで別々に許可します。
+
 書き込み依頼を許可すると、AIに会話の要点をまとめてもらい、承認後にメモとして残せます。追加や追記はまとめて承認でき、メモの置き換えは1件ずつ確認します。
 
 [はじめに](docs/start.md) · [ブラウザ別の導入方法](docs/browsers.md) · [Web版の準備](docs/phase-2.md) · [操作ガイド](docs/guide.md) · [よくある質問](docs/faq.md)
@@ -67,7 +69,7 @@ TrueFav MCP（Model Context Protocol）を使うと、新しい会話でもAIが
 
 ## ソースから試す
 
-このソースのバージョンは **0.21.3** です。Chrome拡張の本体とTrueFav New Tabは別々に審査されるため、配信時期が異なる場合があります。引き継ぎ後にWeb版の容量を解放するには、両方で0.19.4以降が必要です。[今開いている版の確認方法](https://truefav.github.io/guide/#version) · [変更履歴](CHANGELOG.md)
+このソースのバージョンは **0.23.0** です。Chrome拡張の本体とTrueFav New Tabは別々に審査されるため、配信時期が異なる場合があります。引き継ぎ後にWeb版の容量を解放するには、両方で0.19.4以降が必要です。[今開いている版の確認方法](https://truefav.github.io/guide/#version) · [変更履歴](CHANGELOG.md)
 
 Node.js 22.18以上で、プロジェクトの直下から実行します。端末内での保存と検索は、接続設定を空欄のまま試せます。
 

@@ -1,5 +1,6 @@
 // node scripts/browser-profiles-cloud-check.mjs [Web版フォルダー]
 // 独立した2端末とメモリ内のDropboxでプロファイル選択と暗号化した往復を確認する。
+import { profileDropbox } from './profile-test-cloud.mjs';
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
@@ -8,8 +9,6 @@ import { chromium } from 'playwright';
 
 const root = resolve(process.argv[2] || process.env.TRUEFAV_WEB_BUILD || 'web-dist');
 const origin = 'https://profiles.invalid';
-const dropbox = 'https://api.dropboxapi.com';
-const content = 'https://content.dropboxapi.com';
 const folder = '/TrueFav-Profiles';
 const name = '観察記録';
 const password = 'FixtureCloudPassword2026';
@@ -17,8 +16,6 @@ const first = 'PrivatePhotoJournal224209';
 const edited = 'UpdatedCloudJournal871356';
 const control = (device) => 'PublicNotebookOfDevice' + device;
 const ignored = { version: 1, id: randomUUID(), name: '未選択の一覧' };
-const files = new Map();
-const events = [];
 const errors = [];
 let blockUpload = false;
 let heldUpload;
@@ -44,84 +41,49 @@ const accountKey = createHash('sha256')
   .update(JSON.stringify([account.provider, account.accountId]))
   .digest('hex');
 
-let revision = 0;
-function put(path, body = '') {
-  const metadata = {
-    id: files.get(path)?.metadata.id ?? 'id:' + randomUUID(),
-    '.tag': path === folder ? 'folder' : 'file',
-    name: path.split('/').at(-1),
-    path_lower: path.toLowerCase(),
-    rev: (++revision).toString(16),
-    size: Buffer.byteLength(body),
-  };
-  files.set(path, { metadata, body });
-  return metadata;
-}
-
-put(folder);
+const {
+  put,
+  events,
+  respond: forward,
+} = profileDropbox(origin, account.token, {
+  beforeRead(metadata) {
+    assert.ok(!metadata.name.startsWith(ignored.id + '.') || metadata.name.endsWith('.profile'));
+  },
+  async block(device, path) {
+    if (device !== 'A' || !blockUpload || !path.endsWith('.data')) return false;
+    heldUpload();
+    await resume;
+    return true;
+  },
+  beforeWrite(path, text) {
+    assert.ok(!path.includes(ignored.id));
+    for (const marker of [
+      first,
+      edited,
+      password,
+      control('A'),
+      control('B'),
+      account.address,
+      account.token,
+    ])
+      assert.ok(!text.includes(marker), 'クラウドへの平文送信');
+    if (path.endsWith('.data')) assert.match(text, /^1\.[A-Za-z0-9+/]{16}\.[A-Za-z0-9+/]+=*$/);
+    else {
+      assert.ok(path.endsWith('.profile'));
+      const descriptor = JSON.parse(text);
+      assert.equal(descriptor.name, name);
+      assert.ok(descriptor.lock.proof && descriptor.lock.salt);
+    }
+  },
+});
 put(folder + '/' + ignored.id + '.profile', JSON.stringify(ignored));
 put(folder + '/' + ignored.id + '.' + randomUUID() + '.data', 'never read unselected data');
 
 async function respond(device, route) {
-  const request = route.request();
-  const url = new URL(request.url());
+  const url = new URL(route.request().url());
   if (url.origin === origin && /^\/(?:assets\/|icons\/)?[\w.-]+$/.test(url.pathname))
     return route.fulfill({ path: resolve(root, url.pathname.slice(1)) });
-  assert.ok([dropbox, content].includes(url.origin), 'Unexpected request to ' + url.origin);
-  const headers = {
-    'Access-Control-Allow-Origin': origin,
-    'Access-Control-Allow-Methods': 'POST',
-    'Access-Control-Allow-Headers': 'authorization, content-type, dropbox-api-arg',
-    'Access-Control-Expose-Headers': 'Dropbox-API-Result',
-  };
-  if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
-  assert.equal(request.method(), 'POST');
-  assert.equal(request.headers().authorization, 'Bearer ' + account.token);
-  const json = (data, status = 200) => route.fulfill({ json: data, status, headers });
-  const api = url.pathname;
-  if (url.origin === dropbox) {
-    const { path } = request.postDataJSON();
-    assert.ok(path === folder || path.startsWith(folder + '/'));
-    if (api === '/2/files/get_metadata') {
-      return files.has(path)
-        ? json(files.get(path).metadata)
-        : json({ error: { '.tag': 'path', path: { '.tag': 'not_found' } } }, 409);
-    }
-    assert.equal(api, '/2/files/list_folder');
-    assert.equal(path, folder);
-    return json({ entries: [...files.values()].slice(1).map((row) => row.metadata), has_more: false });
-  }
-  const arg = JSON.parse(request.headers()['dropbox-api-arg']);
-  if (api === '/2/files/download') {
-    const file = [...files.values()].find((item) => item.metadata.id === arg.path);
-    assert.ok(file);
-    const { metadata, body } = file;
-    events.push({ device, action: 'read', name: metadata.name });
-    assert.ok(!metadata.name.startsWith(ignored.id + '.') || metadata.name.endsWith('.profile'));
-    return route.fulfill({ body, headers: { ...headers, 'Dropbox-API-Result': JSON.stringify(metadata) } });
-  }
-  assert.equal(api, '/2/files/upload');
-  assert.ok(arg.path.startsWith(folder + '/') && !arg.path.includes(ignored.id));
-  if (device === 'A' && blockUpload && arg.path.endsWith('.data')) {
-    heldUpload();
-    await resume;
-    return route.abort('internetdisconnected').catch(() => {});
-  }
-  const old = files.get(arg.path);
-  assert.deepEqual(arg.mode, old ? { '.tag': 'update', update: old.metadata.rev } : 'add');
-  const text = request.postDataBuffer().toString('utf8');
-  for (const marker of [first, edited, password, control('A'), control('B'), account.address, account.token])
-    assert.ok(!text.includes(marker), 'クラウドへの平文送信');
-  if (arg.path.endsWith('.data')) assert.match(text, /^1\.[A-Za-z0-9+/]{16}\.[A-Za-z0-9+/]+=*$/);
-  else {
-    assert.ok(arg.path.endsWith('.profile'));
-    const descriptor = JSON.parse(text);
-    assert.equal(descriptor.name, name);
-    assert.ok(descriptor.lock.proof && descriptor.lock.salt);
-  }
-  const metadata = put(arg.path, text);
-  events.push({ device, action: 'write', name: metadata.name });
-  return json(metadata);
+  return forward(device, route);
 }
 
 const browser = await chromium.launch({
@@ -269,6 +231,18 @@ try {
   await form.locator('[name=password]').fill(password);
   await form.locator('[name=confirm]').fill(password);
   await form.locator('[type=submit]').click();
+  const main = a.page.locator('.profile-entry.active');
+  const extra = a.page.locator('.profile-entry[data-name="' + name + '"]');
+  const summary = extra.locator('.profile-sync-summary');
+  const checkbox = extra.locator('.profile-options .profile-check input');
+  await summary.filter({ hasText: 'この一覧を開くと同期します' }).waitFor();
+  await main.locator('.profile-sync-summary').filter({ hasText: 'この端末ではオフ' }).waitFor();
+  await main.locator('.profile-backup-warning').filter({ hasText: '同期とは別' }).waitFor();
+  await checkbox.uncheck();
+  await summary.filter({ hasText: 'この端末ではオフ' }).waitFor();
+  await checkbox.check();
+  await summary.filter({ hasText: 'この一覧を開くと同期します' }).waitFor();
+  assert.doesNotMatch(await main.innerText(), /Dropbox|最終同期/);
   await a.enter();
   await a.note(first);
   await a.status(true);

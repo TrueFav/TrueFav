@@ -1,6 +1,7 @@
 import { webext } from '../lib/extension';
 import { currentLanguage, uiText } from '../lib/i18n';
-import type { PanelVisit } from '../lib/library-visit';
+import { detailVisit, type PanelVisit } from '../lib/library-visit';
+import { detailLabel } from '../lib/card-detail-labels';
 import { savedPanelLink } from '../lib/side-panel';
 import type { Favorite } from '../lib/types';
 import { safeUrl } from '../lib/validation';
@@ -67,6 +68,7 @@ export function createPanelCapture(
     );
     const actions = el('div', 'current-actions');
     actions.append(
+      button(detailLabel.details(), 'panel-detail', () => void visit(detailVisit(item)), 'file'),
       openCard(item),
       button(uiText('タグを編集', 'Edit tags'), '', () => void visit({ kind: 'tags', id: item.id }), 'tag'),
     );
@@ -176,6 +178,7 @@ export function createPanelCapture(
         windowId: tab.windowId,
         url,
         requestId,
+        destination: '',
       });
       if (responded || request !== number) return;
       if (result === 'review') {

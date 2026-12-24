@@ -30,11 +30,26 @@ function publicLink(value: string) {
 }
 
 // SNS専用の取得処理や、ファイルのリンク登録で定めた通信範囲を広げない。
-export function pageImageTarget(pageUrl: string): URL | undefined {
+function publicPage(pageUrl: string) {
   const url = publicLink(pageUrl);
   if (!url || mastodonStatus(url.pathname) || /^\/notes\/[\w-]+\/?$/.test(url.pathname)) return;
   const site = domainTag(url.href);
   if (socialSites.some((known) => site === known || url.hostname.endsWith('.' + known))) return;
+  return url;
+}
+
+// 本人が画像自体へのリンクの表示を選んだときだけ使う。HTMLや認証付きのURLは調べない。
+export function directImageLink(pageUrl: string): string | undefined {
+  if (pageUrl.length > 4096 || !/\.(?:jpe?g|png|gif|webp|avif)$/i.test(pageUrl) || /[?#]/.test(pageUrl))
+    return;
+  const url = publicPage(pageUrl);
+  if (!url || /(?:^|\.)(?:twimg\.com|pximg\.net|phixiv\.net|ytimg\.com|nimg\.jp)$/.test(url.hostname)) return;
+  return url.href;
+}
+
+export function pageImageTarget(pageUrl: string): URL | undefined {
+  const url = publicPage(pageUrl);
+  if (!url) return;
   const name = url.pathname.split('/').at(-1) ?? '';
   if (fileType(name) !== 'other' && !/\.html?$/i.test(name)) return;
   return url;

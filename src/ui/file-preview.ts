@@ -22,13 +22,16 @@ function imagePreview(blob: Blob, mime: string, name: string) {
 const pending = new WeakMap<Element, () => void>();
 let observer: IntersectionObserver | undefined;
 
-export function addFileThumbnail(card: HTMLElement, post: Bookmark, url: string) {
+export function addFileThumbnail(card: HTMLElement, post: Bookmark, url?: string) {
   if (typeof IntersectionObserver === 'undefined') return;
-  const area = el('a', 'file-thumbnail');
-  area.href = url;
-  area.target = '_blank';
-  area.rel = 'noopener noreferrer';
-  area.setAttribute('aria-label', uiText('ファイルを開く', 'Open file'));
+  // 詳細画面を開くボタンの中では、リンクを重ねず表紙だけを置く。
+  const area = url ? el('a', 'file-thumbnail') : el('span', 'file-thumbnail');
+  if (url && area instanceof HTMLAnchorElement) {
+    area.href = url;
+    area.target = '_blank';
+    area.rel = 'noopener noreferrer';
+    area.setAttribute('aria-label', uiText('ファイルを開く', 'Open file'));
+  }
   card.append(area);
 
   observer ??= new IntersectionObserver(

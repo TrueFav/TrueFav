@@ -1,3 +1,4 @@
+import { backupStamp } from './backup-age';
 import { backupState } from '../lib/auto-backup';
 import { countUnconfirmed, fileRecords } from '../lib/backup-record';
 import { currentLanguage, uiText } from '../lib/i18n';
@@ -77,12 +78,12 @@ export function protectionPanel(showSync: () => void) {
     file.textContent = uiText(
       'ファイルへの最終保存　{0}',
       'Last file saved · {0}',
-      records ? stamp(records.receipt?.at) : unknown,
+      records ? (records.receipt ? backupStamp(records.receipt.at) : '—') : unknown,
     );
     local.textContent = uiText(
       'ブラウザ内の自動バックアップ　{0}',
       'Automatic backup in this browser · {0}',
-      backups ? stamp(backups.history[0]?.at) : unknown,
+      backups ? (backups.history[0] ? backupStamp(backups.history[0].at) : '—') : unknown,
     );
     download.hidden = !(records?.download && records.download > (records.receipt?.at ?? 0));
     if (!download.hidden)

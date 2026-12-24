@@ -138,6 +138,10 @@ test('診断情報は既知の分類だけに絞り、保存した値・エラ�
       'Last operation error (tab): quota',
     ].join('\n'),
   );
+  const mobile = diagnosticReport({ ...info, mobile: true, version: '0.9.0' });
+  assert.match(mobile, /^TrueFav 0\.9\.0 \/ mobile\n/);
+  assert.match(mobile, /App storage: low\nLast operation error \(app\): quota/);
+  assert.ok(!mobile.includes(privateValue));
   const malformed = {
     ...info,
     version: privateValue,

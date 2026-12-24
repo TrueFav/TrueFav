@@ -100,17 +100,22 @@ function hasBookmarkLink(page: Bookmark): boolean {
 
 // 同じカードを何度も検索するため、比較用の文字列を一時保存する。
 // カードが編集で置き換わると、古い文字列も WeakMap から解放できる。
-export type SearchCache = WeakMap<Favorite, string>;
+export type SearchCache = WeakMap<Favorite, string> & {
+  extraTerms?(card: Favorite): string[];
+};
 
 export function searchText(p: Favorite, cache?: SearchCache) {
   const hit = cache?.get(p);
   if (hit !== undefined) return hit;
 
-  const text =
+  let text =
     p.kind === 'bookmark'
       ? bookmarkSearchText(p)
       : fold([p.text, p.memo ?? '', postAuthor(p), p.author.handle, ...p.links].join(' '));
 
+  // 一覧と記事本文の候補選びで、画面固有の検索語も同じように照合する。
+  const extra = cache?.extraTerms?.(p);
+  if (extra?.length) text += ' ' + fold(extra.join(' '));
   if (text.length <= 8192) cache?.set(p, text);
   return text;
 }
@@ -234,6 +239,25 @@ export function createLibraryQuery(cache: SearchCache) {
     if (rows.length === posts.length) order = { source: posts, sort: q.sort, rows };
     return rows;
   };
+}
+
+// 絞り込み後のカードだけをピン順に並べる。ほかのカードの並び順は保つ。
+export function orderLibraryRows(rows: Favorite[], pins: ReadonlySet<string>, pinnedOnly = false) {
+  if (!rows.length || !pins.size) return pinnedOnly ? [] : rows;
+  const top = new Map<string, Favorite>();
+  const rest: Favorite[] = [];
+  for (const row of rows) {
+    if (pins.has(row.id)) top.set(row.id, row);
+    else if (!pinnedOnly) rest.push(row);
+  }
+  if (!top.size) return pinnedOnly ? [] : rows;
+  const first: Favorite[] = [];
+  for (const id of pins) {
+    const row = top.get(id);
+    if (row) first.push(row);
+    if (first.length === top.size) break;
+  }
+  return rest.length ? first.concat(rest) : first;
 }
 
 function sortedCounts(counts: Map<string, number>) {

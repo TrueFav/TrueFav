@@ -20,6 +20,7 @@ import {
   getSettings,
 } from '../src/lib/repository';
 import { unpack } from '../src/lib/article-search';
+import { importPins, listCardPins, listTagPins } from '../src/lib/pins';
 import { attached, red } from './image-fixture';
 
 const password = '雨上がりの桜並木を歩こう🌸';
@@ -56,6 +57,7 @@ test('暗号化バックアップで全カード、内部リンク、タグ、�
     articles.set(card.id, article.text);
   }
   await updateTags([...articles.keys(), start.id], ['旅', '検査']);
+  await importPins([start.id, destination.id], ['旅', 'カードがないタグ']);
   const snapshot = async () => (await listPosts()).sort((a, b) => a.id.localeCompare(b.id));
   const expected = await snapshot();
   await setMeta('settings', { confirmBeforeSave: false });
@@ -66,7 +68,14 @@ test('暗号化バックアップで全カード、内部リンク、タグ、�
   await fresh();
   const settings = await getSettings();
   const clear = await decryptBackup(new Blob(parts), password);
-  assert.deepEqual(await restoreBackup(clear), { imported: 127, restored: 125, skipped: 0 });
+  assert.deepEqual(await restoreBackup(clear), {
+    imported: 127,
+    restored: 125,
+    skipped: 0,
+    shortcuts: { cards: 2, pinned: 2, searches: 0 },
+  });
+  assert.deepEqual(await listCardPins(), [start.id, destination.id]);
+  assert.deepEqual(await listTagPins(), ['旅', 'カードがないタグ']);
   assert.deepEqual(await snapshot(), expected);
   assert.deepEqual(await getSettings(), settings);
   const bodies = await readArticleBodies([...articles.keys()]);

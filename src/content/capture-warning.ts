@@ -1,4 +1,5 @@
 import { currentLanguage, uiText } from '../lib/i18n';
+import { userErrorMessage } from '../lib/user-error';
 
 const style = /* CSS */ `
   :host { all: initial; color-scheme: light; }
@@ -130,9 +131,11 @@ export function showCaptureWarning(doc: Document, recovery?: RecoveryOptions): (
         try {
           await recovery.open(url);
           close();
-        } catch {
-          details.textContent = fallback;
+        } catch (error) {
+          // 別の保存先や編集中の画面に応じた案内を残す。通信エラーの生の文面は出さない。
+          details.textContent = userErrorMessage(error, fallback);
           for (const control of buttons) control.disabled = false;
+          schedule();
         }
       });
       actions.append(button);

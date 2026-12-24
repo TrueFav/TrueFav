@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
+import { createHash } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -10,7 +11,14 @@ import 'fake-indexeddb/auto';
 import { writeBackup } from '../src/lib/backup';
 import { attached, blue, red } from './image-fixture';
 import { normalizeAttachments } from '../src/lib/attachments';
-import { removePosts, saveBookmark, savePost, updateMemo, updateTags } from '../src/lib/repository';
+import {
+  removePosts,
+  saveBookmark,
+  savePost,
+  updateAnnotations,
+  updateMemo,
+  updateTags,
+} from '../src/lib/repository';
 
 const server = resolve('mcp/server.mjs');
 
@@ -384,11 +392,16 @@ test('phixivは共有済みの作品の検索・詳細・関連にだけ付く�
   const dir = mkdtempSync(join(tmpdir(), 'truefav-phixiv-'));
   const file = join(dir, 'pixiv.jsonl');
   const tag = '共有範囲のテストphixiv';
+  const path = 'img-master/img/2026/02/03/04/05/06/24003344_p0_master1200.jpg';
+  const direct = 'https://www.phixiv.net/i/' + path;
   const artwork = await saveBookmark({
     url: 'https://www.pixiv.net/artworks/24003344',
     title: '風景の絵',
+    pixiv: { previewUrl: 'https://i.pximg.net/' + path },
     text: '',
+    memo: '編集メモ',
   });
+  await updateAnnotations(artwork.id, { text: '作品の説明' });
   const author = await saveBookmark({ url: 'https://www.pixiv.net/users/24003344', title: '作者', text: '' });
   const hidden = await saveBookmark({
     url: 'https://www.pixiv.net/artworks/24005566',
@@ -413,7 +426,7 @@ test('phixivは共有済みの作品の検索・詳細・関連にだけ付く�
     rmdirSync(dir);
   });
   await updateTags(shared, [tag]);
-  async function snapshot(phixiv?: boolean) {
+  async function snapshot(phixiv?: boolean, phixivImages = false, artworkGrants = ['24003344']) {
     const parts: Blob[] = [];
     await writeBackup(
       async (part) => {
@@ -423,7 +436,13 @@ test('phixivは共有済みの作品の検索・詳細・関連にだけ付く�
       undefined,
       phixiv === undefined
         ? undefined
-        : { articles: false, phixiv, project: (p) => (shared.includes(p.id) ? p : undefined) },
+        : {
+            articles: false,
+            phixiv,
+            phixivImages,
+            artworkGrants,
+            project: (p) => (shared.includes(p.id) ? p : undefined),
+          },
     );
     const contents = await new Blob(parts).text();
     writeFileSync(file, contents);
@@ -436,15 +455,20 @@ test('phixivは共有済みの作品の検索・詳細・関連にだけ付く�
   const normal = await snapshot();
   assert.equal(JSON.parse(normal.split('\n')[0]).mcp, undefined);
   assert.equal(request([...args, '--images'], [detail])[0].result.structuredContent.phixivUrl, undefined);
-  const [results, card, related, blocked] = request(
-    [...args, '--phixiv'],
-    [
-      tool('search_bookmarks'),
-      detail,
-      tool('get_related', { id: post.id }),
-      tool('get_bookmark', { id: hidden.id }),
-    ],
-  ).map((reply) => reply.result);
+  const legacy = [...args, '--phixiv', '--phixiv-images', '--memos'];
+  const denied = request(legacy, [detail])[0].result.structuredContent;
+  assert.equal(denied.url, artwork.url);
+  assert.equal(denied.phixivUrl, undefined);
+  assert.equal(denied.phixivImageUrl, undefined);
+  assert.equal(denied.memo, undefined);
+  assert.doesNotMatch(JSON.stringify(denied), /作品の説明|編集メモ/);
+  const granted = [...args, '--phixiv', '--phixiv-work', '24003344', '--memos'];
+  const [results, card, related, blocked] = request(granted, [
+    tool('search_bookmarks'),
+    detail,
+    tool('get_related', { id: post.id }),
+    tool('get_bookmark', { id: hidden.id }),
+  ]).map((reply) => reply.result);
   const items = results.structuredContent.items;
   assert.equal(items.length, 3);
   assert.equal(blocked.isError, true);
@@ -455,13 +479,70 @@ test('phixivは共有済みの作品の検索・詳細・関連にだけ付く�
   ]) {
     assert.equal(item.url, artwork.url);
     assert.equal(item.phixivUrl, expected);
+    assert.equal(item.phixivImageUrl, undefined);
   }
   assert.equal(items.filter((p: { phixivUrl?: string }) => p.phixivUrl).length, 1);
   assert.equal(card.content.length, 1);
+  assert.equal(card.structuredContent.memo, '編集メモ');
+  assert.match(card.structuredContent.text, /作品の説明/);
 
+  const both = [...granted, '--phixiv-images'];
+  const images = request(both, [tool('search_bookmarks'), detail, tool('get_related', { id: post.id })]).map(
+    (reply) => reply.result.structuredContent,
+  );
+  assert.deepEqual(
+    images[0].items
+      .filter((p: { phixivImageUrl?: string }) => p.phixivImageUrl)
+      .map((p: { id: string }) => p.id),
+    [artwork.id],
+  );
+  assert.equal(images[1].phixivImageUrl, direct);
+  assert.equal(images[2].items[0].phixivImageUrl, direct);
+  await snapshot(true, true, []);
+  assert.equal(request(both, [detail])[0].result.structuredContent.phixivUrl, undefined);
+  // 旧ヘッダーだけの許可や他作品からコピーされた許可は、検査値の正しいファイルでも受け付けない。
+  for (const [mcp, phixivArtwork] of [
+    [{ phixiv: true, phixivImages: true }, undefined],
+    [{ phixiv: false, phixivPerWork: true, phixivImages: true }, '24003345'],
+  ]) {
+    const lines = [
+      JSON.stringify({ ...JSON.parse(normal.split('\n')[0]), mcp }),
+      JSON.stringify({
+        post: { ...artwork, text: '作品の説明', textEdited: true, tags: [tag], attachments: attached() },
+        phixivArtwork,
+        phixivImagePath: path,
+      }),
+    ];
+    const hash = lines.reduce(
+      (previous, line) =>
+        createHash('sha256')
+          .update(previous + line + '\n')
+          .digest('hex'),
+      '',
+    );
+    writeFileSync(
+      file,
+      [...lines, JSON.stringify({ end: true, count: 1, articles: 0, hash }), ''].join('\n'),
+    );
+    const [row, attachment] = request(
+      [...both, '--images'],
+      [detail, tool('get_attachment', { id: artwork.id, index: 1 })],
+    ).map((reply) => reply.result);
+    assert.equal(row.structuredContent.url, artwork.url);
+    assert.equal(row.structuredContent.attachmentCount, 0);
+    assert.doesNotMatch(JSON.stringify(row), /phixivUrl|phixivImageUrl|作品の説明|編集メモ/);
+    assert.equal(attachment.isError, true);
+  }
   await snapshot(true);
+  assert.equal(request(both, [detail])[0].result.structuredContent.phixivImageUrl, undefined);
   await withSession([...args, '--follow'], async (call) => {
     assert.equal((await call(detail)).structuredContent.phixivUrl, expected);
+    await snapshot(true, true);
+    assert.equal((await call(detail)).structuredContent.phixivImageUrl, direct);
+    await snapshot(true, true, []);
+    assert.equal((await call(detail)).structuredContent.phixivUrl, undefined);
+    await snapshot(true);
+    assert.equal((await call(detail)).structuredContent.phixivImageUrl, undefined);
     const disabled = await snapshot(false);
     assert.equal((await call(detail)).structuredContent.phixivUrl, undefined);
     writeFileSync(file, disabled.replace('"phixiv":false', '"phixiv":true'));
@@ -660,6 +741,10 @@ test('CLI defaults to demo and preserves sharing restrictions and --follow in cl
     '--articles',
     '--files',
     '--phixiv',
+    '--phixiv-work',
+    '123456',
+    '--phixiv-work',
+    '234567',
     '--follow',
   ];
   const flags = ['--file', '実データ.jsonl', ...scope, '--config'];
@@ -683,4 +768,6 @@ test('CLI rejects ambiguous file, site and follow options before generating a co
   assert.equal(run(['--file', 'bad.jsonl', '--demo']).status, 2);
   assert.equal(run(['--file', 'bad.jsonl', '--file', 'second.jsonl']).status, 2);
   assert.equal(run(['--file', 'bad.jsonl', '--tag', '--articles']).status, 2);
+  assert.equal(run(['--file', 'bad.jsonl', '--phixiv-work', '123', '--config']).status, 2);
+  assert.equal(run(['--file', 'bad.jsonl', '--phixiv', '--phixiv-work', '123/456', '--config']).status, 2);
 });

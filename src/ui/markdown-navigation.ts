@@ -1,8 +1,8 @@
 import { uiText } from '../lib/i18n';
+import { renderMarkdown } from '../lib/markdown';
 import { button, el, iconButton } from './elements';
 import { findInNote } from './markdown-find';
-import { noteLinkPicker } from './markdown-link-picker';
-import './styles/markdown-navigation.css';
+import { linkPickerLabel, noteLinkPicker, type NoteLinkSource } from './markdown-link-picker';
 
 type Panel = 'find' | 'outline' | 'link';
 type Heading = { node: HTMLHeadingElement; offset: number };
@@ -37,8 +37,7 @@ export function markdownNavigation(
   input: HTMLTextAreaElement,
   preview: HTMLElement,
   toolbar: HTMLElement,
-  fromId: string | undefined,
-  resolve: (target: string) => { id: string } | undefined,
+  links: NoteLinkSource | undefined,
   edit: (start: number, end: number, text: string) => boolean,
 ) {
   const tools = el('div', 'markdown-navigation');
@@ -55,11 +54,12 @@ export function markdownNavigation(
   const toggles = {
     find: button(uiText('検索・置換', 'Find and replace'), 'markdown-action', () => toggle('find'), 'search'),
     outline: button(uiText('目次', 'Outline'), 'markdown-action', () => toggle('outline'), 'menu'),
-    link: button(uiText('メモへのリンク', 'Link to note'), 'markdown-action', () => toggle('link'), 'memo'),
+    link: button(linkPickerLabel(), 'markdown-action', () => toggle('link'), 'link'),
   };
   toggles.find.setAttribute('aria-keyshortcuts', 'Control+f Meta+f');
   toggles.find.title = toggles.find.textContent + ' (Ctrl / ⌘ + F)';
   for (const [key, toggle] of Object.entries(toggles)) {
+    if (key === 'link' && !links) continue;
     toggle.setAttribute('aria-expanded', 'false');
     toggle.dataset.navigation = key;
     tools.append(toggle);
@@ -78,6 +78,12 @@ export function markdownNavigation(
 
   function outline() {
     const list = el('div', 'markdown-navigation-list');
+    // 切り替え式のプレビューを閉じている間は、目次を開いたときだけ見出しを解析する。
+    if (preview.hidden) {
+      headings = [];
+      renderMarkdown(input.value, { onHeading: (node, offset) => headings.push({ node, offset }) });
+      position = (offset) => offset;
+    }
     if (!headings.length)
       list.append(
         el('p', '', uiText('見出しを追加すると目次が表示されます。', 'Add headings to see an outline.')),
@@ -87,7 +93,8 @@ export function markdownNavigation(
       const item = button(node.textContent || uiText('見出し', 'Heading'), '', () => {
         dismiss();
         reveal(input, position(offset));
-        preview.scrollTop += node.getBoundingClientRect().top - preview.getBoundingClientRect().top - 8;
+        if (!preview.hidden)
+          preview.scrollTop += node.getBoundingClientRect().top - preview.getBoundingClientRect().top - 8;
       });
       item.prepend(el('small', '', 'H' + level));
       item.style.paddingInlineStart = Number(level) * 10 + 'px';
@@ -110,8 +117,8 @@ export function markdownNavigation(
     } else if (kind === 'find') {
       body.replaceChildren(search.group);
       search.focus();
-    } else {
-      const picker = noteLinkPicker(input, fromId, resolve, (text) => {
+    } else if (links) {
+      const picker = noteLinkPicker(input, links, (text) => {
         const start = input.selectionStart;
         if (!edit(start, input.selectionEnd, text)) return false;
         dismiss();
@@ -163,6 +170,7 @@ export function markdownNavigation(
   }
   // 検索語の編集履歴はブラウザに任せる。本文や表の履歴とは混ぜない。
   panel.addEventListener('beforeinput', (event) => event.stopPropagation());
+  panel.addEventListener('input', (event) => event.stopPropagation());
 
   function refresh() {
     if (current === 'find') search.refresh();

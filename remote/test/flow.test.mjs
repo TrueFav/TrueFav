@@ -121,17 +121,33 @@ test('読み取り専用のAIでもphixivは許可中のみ応答に現れ、ク
   Object.assign(card, { url, site: 'pixiv.net' });
   delete parts[0][0].article;
   index.parts[0] = checksum(parts[0]);
-  for (const enabled of [true, false]) {
-    if (enabled) index.scope.phixiv = true;
+  const path = 'img-master/img/2025/10/15/01/02/03/123_p0_master1200.jpg';
+  for (const mode of ['image', 'page', 'legacy', 'off']) {
+    const approved = mode === 'image' || mode === 'page';
+    if (approved) card.phixivAllowed = true;
+    else delete card.phixivAllowed;
+    if (mode !== 'off') index.scope.phixiv = true;
     else delete index.scope.phixiv;
+    if (mode === 'image') {
+      index.scope.phixivImages = true;
+      card.phixivImagePath = path;
+    } else {
+      delete index.scope.phixivImages;
+      delete card.phixivImagePath;
+    }
     await fullUpload();
     const search = await (await query('search_bookmarks', { site: 'pixiv.net' })).json();
     const detail = await (await query('get_bookmark', { id: card.id })).json();
     for (const row of [search.result.structuredContent.items[0], detail.result.structuredContent]) {
       assert.equal(row.url, url);
-      assert.equal(row.phixivUrl, enabled ? 'https://www.phixiv.net/artworks/123' : undefined);
+      assert.equal(row.phixivUrl, approved ? 'https://www.phixiv.net/artworks/123' : undefined);
+      assert.equal(row.phixivImageUrl, mode === 'image' ? 'https://www.phixiv.net/i/' + path : undefined);
+      assert.ok(!Object.hasOwn(row, 'phixivImagePath'));
     }
-    for (const file of cloud.files.values()) assert.doesNotMatch(file.data, /phixivUrl|phixiv\.net/);
+    for (const file of cloud.files.values()) {
+      assert.doesNotMatch(file.data, /phixiv(?:Image)?Url|phixiv\.net/);
+      if (mode !== 'image') assert.ok(!file.data.includes(path));
+    }
   }
 });
 
@@ -648,7 +664,10 @@ test('延長対応の確認と、正しい期間、コード、端末が揃っ�
     compact: true,
     reuse: true,
     paged: true,
+    settings: true,
     phixiv: true,
+    phixivImages: true,
+    phixivPerWork: true,
   });
   const verifier = random(),
     code = await connect(digest(verifier));

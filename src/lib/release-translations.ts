@@ -1,4 +1,46 @@
 export const releaseTranslations: Readonly<Record<string, readonly [string, string, string]>> = {
+  'Open card details from your library or an internal link. Edit and save a linked note, then go back to resume your draft.':
+    [
+      '목록이나 내부 링크에서 카드 상세 정보를 열 수 있습니다. 연결된 메모를 수정하고 저장한 다음 뒤로 가면 초안을 이어 쓸 수 있습니다.',
+      '从收藏库或内部链接打开卡片详情。编辑并保存链接到的笔记后，返回即可继续撰写草稿。',
+      '從收藏庫或內部連結開啟卡片詳細資料。編輯並儲存連結的筆記後，返回即可繼續撰寫草稿。',
+    ],
+  'Use Copy internal link to reference articles, posts and files in a note. Links open cards in the same profile.':
+    [
+      '내부 링크 복사로 메모에서 같은 프로필의 기사, 게시물, 파일을 참조할 수 있습니다.',
+      '使用“复制内部链接”在笔记中引用同一配置文件中的文章、帖子和文件。',
+      '使用「複製內部連結」在筆記中參照同一設定檔的文章、貼文與檔案。',
+    ],
+  'Open details from sidebar or quick search results. New tab pins now use a single switch. Display is off if you previously allowed only links.':
+    [
+      '사이드바와 빠른 검색에서도 상세 정보를 열 수 있습니다. 새 탭 고정 표시 설정은 하나로 통합되었습니다. 링크만 허용했다면 꺼져 있습니다.',
+      '可以从侧边栏和快速搜索打开详情。新标签页只保留一个置顶显示开关，过去仅允许显示链接的用户需要重新开启。',
+      '可以從側邊欄和快速搜尋開啟詳細資料。新分頁只保留一個釘選顯示開關，過去僅允許顯示連結的使用者須重新開啟。',
+    ],
+  'File cards, editing, AI sharing previews and storage reports now share code with mobile. Your sync and sharing settings stay the same.':
+    [
+      '파일 카드, 편집, AI 공유 미리보기, 저장 공간 보고서를 모바일 앱과 공유합니다. 동기화와 공유 설정은 그대로 유지됩니다.',
+      '文件卡片、编辑、AI 共享预览和存储报告已与移动版共用代码。原有的同步和共享设置保持不变。',
+      '檔案卡片、編輯、AI 分享預覽和儲存空間報告已與行動版共用程式碼。原有的同步與分享設定維持不變。',
+    ],
+  'Link checks and profile sync now share code with the mobile app. The link checker explains how it handles sites that restrict access.':
+    [
+      '모바일 앱과 링크 확인 및 프로필 동기화 코드를 공유합니다. 사이트가 접근을 제한한 경우의 처리 방법도 안내합니다.',
+      '链接检查与个人资料同步现已与移动版共用代码。检查页面说明了网站限制访问时的处理方式。',
+      '連結檢查與個人檔案同步已與行動版共用程式碼。檢查畫面會說明網站限制存取時的處理方式。',
+    ],
+  'For public pages that allow access, you can preview and update the title, summary, image URL and article text separately.':
+    [
+      '접근이 허용된 공개 페이지의 제목, 요약, 이미지 URL, 본문을 미리 보고 선택한 항목만 업데이트할 수 있습니다.',
+      '支持读取的公开页面可以预览标题、摘要、图片网址和正文，并只更新所选内容。',
+      '允許讀取的公開頁面可預覽標題、摘要、圖片網址和內文，並只更新所選內容。',
+    ],
+  'Note editing, search and attachment controls now share code with the mobile preview. Your saved cards and sync settings stay the same.':
+    [
+      '모바일 미리보기 버전과 메모 편집, 검색 및 첨부 이미지 처리 코드를 공유합니다. 저장한 카드와 동기화 설정은 그대로 유지됩니다.',
+      '笔记编辑、搜索和附件操作现已与移动预览版共用代码。已保存的卡片和同步设置保持不变。',
+      '筆記編輯、搜尋及附件操作已與行動預覽版共用程式碼。已儲存的卡片與同步設定維持不變。',
+    ],
   'New installations of TrueFav for Chrome enable web search and saved link suggestions in TrueFav New Tab. Upgrading keeps your existing settings.':
     [
       'Chrome용 TrueFav를 새로 설치하면 웹 검색과 TrueFav New Tab의 저장 링크 추천이 켜집니다. 업데이트할 때는 기존 설정을 유지합니다.',

@@ -48,6 +48,7 @@ try {
     throw e;
   }
   assert.doesNotMatch(await modal.innerText(), /404|410|クエリ/);
+  assert.match(await modal.locator('.link-reason').innerText(), /移転/);
   assert.deepEqual(
     requests.filter(([method]) => method === 'HEAD'),
     [['HEAD', url]],
@@ -63,9 +64,11 @@ try {
   await modal.getByRole('button', { name: '再確認' }).click();
   await modal.locator('.link-result.unknown').waitFor();
   assert.doesNotMatch(await modal.locator('.link-result.unknown').innerText(), /403/);
+  assert.match(await modal.locator('.link-reason').innerText(), /ログイン/);
   code = 200;
   await modal.getByRole('button', { name: '再確認' }).click();
   await modal.locator('.link-result.ok').waitFor();
+  assert.equal(await modal.locator('.link-reason').count(), 0);
   assert.doesNotMatch(await modal.locator('.link-result.ok').innerText(), / · 200/);
   await page.keyboard.press('Escape');
   assert.equal(await page.locator('.link-flag').count(), 0);

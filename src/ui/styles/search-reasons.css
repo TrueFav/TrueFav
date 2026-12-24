@@ -1,0 +1,15 @@
+.post-card .search-reasons,
+.summary .search-reasons {
+  display: block;
+  color: var(--accent-strong, var(--accent));
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  margin-block: 0.2rem;
+}
+@media (forced-colors: active) {
+  mark {
+    outline: 1px solid Highlight;
+  }
+}

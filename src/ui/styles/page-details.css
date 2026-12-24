@@ -1,0 +1,49 @@
+.page-details {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.page-details :is(.help, .url, .page-value) {
+  white-space: pre-wrap;
+  font-size: 14px;
+  line-height: 1.65;
+  margin: 0;
+}
+.page-details .url {
+  display: block;
+  max-height: 6em;
+  overflow: auto;
+}
+.page-details .check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  font-weight: 600;
+  min-height: 42px;
+}
+.page-details input[type='checkbox'] {
+  width: 19px;
+  height: 19px;
+  flex-shrink: 0;
+}
+#page-preview {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.page-choice {
+  padding: 4px 12px 12px;
+  border: 1px solid var(--line, #dfd7d0);
+  border-radius: 12px;
+  min-width: 0;
+}
+.page-choice .page-value {
+  max-height: 14em;
+  overflow: auto;
+}
+.page-details .button {
+  white-space: normal;
+}

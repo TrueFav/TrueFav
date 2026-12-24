@@ -367,6 +367,10 @@ async function run() {
   }
   await saveNote(web, first);
   await saveNote(web, second);
+  if (shortcuts) {
+    await card(web, first).locator('.card-pin').click();
+    await card(web, first).locator('.card-pin[aria-pressed=true]').waitFor();
+  }
   const savedFilters = shortcuts ? await shortcutFixture(web, true) : undefined;
   const initial = await snapshot(web);
 
@@ -403,7 +407,7 @@ async function run() {
     await choose(popup, '#handoff-copy');
     await confirm.waitFor();
     if (shortcuts) {
-      assert.match(await modal.textContent(), /検索条件1件とピン留め1件/);
+      assert.match(await modal.textContent(), /検索条件1件、カードのピン留め1件、タグのピン留め1件/);
       assert.equal(await shortcutFixture(ext), undefined);
     }
     if (cancel) await shot(ext, 'confirm');
@@ -429,6 +433,7 @@ async function run() {
   assert.equal(await cards(ext).count(), 2);
   assert.deepEqual(await snapshot(web), initial);
   if (shortcuts) {
+    await card(ext, first).locator('.card-pin[aria-pressed=true]').waitFor();
     assert.deepEqual(await shortcutFixture(ext), savedFilters);
     assert.deepEqual(await shortcutFixture(web), savedFilters);
     return 'PASS: optional searches and pins, preview, cancellation and confirmed copy.';

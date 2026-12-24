@@ -28,6 +28,36 @@ const post: Post = {
   updatedAt: '2025-01-02T00:00:00.000Z',
 };
 
+test('追加を許可した表示だけにピン留め済みの単独メモを混ぜる。検索・サイト・タグの条件は維持', () => {
+  const note = {
+    ...link('note', 'https://notes.truefav.invalid/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', ['観測']),
+    memo: '架空の記録',
+  };
+  const cards = [note, link('other'), post, link('web'), { ...note, id: 'trash', trashedAt: date }];
+  const options = { links: ['web', 'trash', 'note', '456'], pinnedNotes: true };
+  const ids = (items: Favorite[]) => items.map((i) => i.id);
+  const all = { mode: 'all' } as const;
+  assert.deepEqual(ids(sidePanelCandidates(cards, all, options).items), ['web', 'note', '456', 'other']);
+  assert.deepEqual(ids(sidePanelCandidates(cards, all, { links: options.links }).items), [
+    'web',
+    '456',
+    'other',
+  ]);
+  assert.deepEqual(
+    ids(sidePanelCandidates(cards, all, { ...options, links: [] }).items).includes('note'),
+    false,
+  );
+  assert.deepEqual(ids(sidePanelCandidates(cards, { mode: 'social' }, options).items), ['456']);
+  assert.deepEqual(ids(sidePanelCandidates(cards, { ...all, network: 'x' }, options).items), ['456']);
+  const selected = sidePanelCandidates(
+    cards,
+    { mode: 'bookmarks', tag: '観測' },
+    { ...options, query: '架空' },
+  );
+  assert.deepEqual(ids(selected.items), ['note']);
+  assert(selected.tags.includes('観測'));
+  assert.equal(savedPanelLink(cards, note.url), undefined);
+});
 test('サイドパネルは通常のブックマークが既定。不正な設定や他の値を引き継がない', () => {
   for (const value of [undefined, null, [], false, { mode: 'unknown' }, Object.create({ mode: 'all' })])
     assert.deepEqual(normalizeSidePanelSettings(value), { mode: 'bookmarks' });

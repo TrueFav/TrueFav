@@ -205,7 +205,7 @@ async function check(context, url) {
   await menu.click();
   await page
     .locator('.profile-entry[data-name="個人用"] .profile-backups')
-    .getByText(/最終自動バックアップ.*暗号化済み/)
+    .getByText(/最終自動バックアップ.*24時間以内.*暗号化済み/)
     .waitFor();
   await enter('習いごと');
   await only(ordinary);
@@ -315,7 +315,8 @@ async function check(context, url) {
   await only(main);
   await menu.click();
   const matching = page.locator('.profile-entry[data-name="個人用"] .profile-backups');
-  await matching.filter({ hasText: /最終バックアップ（ファイル）.*暗号化済み/ }).waitFor();
+  await matching.filter({ hasText: /最終バックアップ（ファイル）.*24時間以内.*暗号化済み/ }).waitFor();
+  assert.equal(await matching.evaluate((box) => box.classList.contains('profile-needs-copy')), false);
   assert.equal(
     await page.locator('.profile-entry .profile-backups').filter({ hasText: '暗号化済み' }).count(),
     1,

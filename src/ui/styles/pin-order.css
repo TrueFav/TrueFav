@@ -1,0 +1,69 @@
+.pin-order-open,
+.pin-order-row button {
+  display: inline-grid;
+  place-items: center;
+  color: #93492c;
+  border-radius: 7px;
+  min-width: 32px;
+  min-height: 32px;
+  font-size: 18px;
+}
+.pin-order-open:hover,
+.pin-order-row button:hover,
+.pin-order-row button:focus-visible {
+  background: #f9eee4;
+}
+.result-label .pin-order-open {
+  margin-inline-start: 6px;
+  vertical-align: middle;
+}
+.tags-heading:has(.pin-order-open:not([hidden])) > .icon {
+  display: none;
+}
+.pin-order-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.pin-order-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  border-bottom: 1px solid #eae3da;
+  min-height: 48px;
+}
+.pin-order-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pin-order-status {
+  color: #796758;
+  font-size: 12px;
+  min-height: 22px;
+  margin-top: 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pin-order-row:first-child .pin-order-up,
+.pin-order-row:last-child .pin-order-down {
+  visibility: hidden;
+}
+.pin-order-grip,
+.pin-draggable {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.pin-moving {
+  cursor: grabbing;
+}
+.pin-drop {
+  outline: 2px solid #bb613c;
+  outline-offset: -2px;
+  border-radius: 10px;
+  background: #fff6ec;
+}

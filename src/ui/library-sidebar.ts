@@ -3,11 +3,15 @@ import type { createLibraryFeatures } from '../integrations/features/library';
 import { uiText } from '../lib/i18n';
 import { onlyUntagged } from '../lib/query';
 import { currentDialog } from './dialogs';
+import { browseLabel } from '../lib/card-browse-labels';
+import { openCardDetail } from './card-detail';
+import { showRecentCards } from './recent-cards';
 import { editionLabel } from './edition';
 import { button, el, guideLink, icon, iconButton } from './elements';
 import type { createLibraryFilters } from './library-filters';
 import { createLibraryShortcuts } from './library-shortcuts';
-import { isDemo, library, query, web } from './library-state';
+import { isDemo, library, query, web, type LibraryView } from './library-state';
+import { showNoteDirectory } from './note-directory';
 
 function sidebarTip() {
   if (isDemo) {
@@ -36,6 +40,7 @@ export function createLibrarySidebar(
   filters: Pick<ReturnType<typeof createLibraryFilters>, 'applyQuery' | 'openQuery' | 'refine' | 'setView'>,
   openTrash: () => void,
   addSidebarButtons: ReturnType<typeof createLibraryFeatures>['addSidebarButtons'],
+  view: LibraryView,
 ) {
   const { applyQuery, openQuery, refine, setView } = filters;
   const shortcuts = createLibraryShortcuts({ apply: openQuery, redraw: renderTags });
@@ -70,7 +75,11 @@ export function createLibrarySidebar(
     sidebar.append(sitesHeading, sourceNav);
 
     const tagsHeading = el('div', 'tags-heading');
-    tagsHeading.append(el('span', 'section-label', uiText('マイタグ', 'My tags')), icon('tag'));
+    tagsHeading.append(
+      el('span', 'section-label', uiText('マイタグ', 'My tags')),
+      shortcuts.arrange,
+      icon('tag'),
+    );
     sidebar.append(tagsHeading, tagsNav);
 
     const sideBottom = el('div', 'sidebar-bottom');
@@ -182,10 +191,35 @@ export function createLibrarySidebar(
     untaggedBtn.setAttribute('aria-pressed', String(onlyUntagged(query)));
     untaggedBtn.append(el('span', 'nav-count', untagged.toLocaleString()));
     sideNav.append(all, untaggedBtn);
+    if (!isDemo) {
+      sideNav.append(
+        button(
+          browseLabel.recent(),
+          'nav-item recent-open',
+          () => {
+            sidebar.classList.remove('open');
+            showRecentCards((card) => openCardDetail(card, view));
+          },
+          'history',
+        ),
+      );
+    }
 
     const trashButton = button(uiText('ゴミ箱', 'Trash'), 'nav-item trash-nav', openTrash, 'trash');
     trashButton.append(el('span', 'nav-count', library.trash.length.toLocaleString()));
 
+    // メモ本文は追加機能に渡さず、一覧の内部でのみリンクを調べる。
+    sideNav.append(
+      button(
+        uiText('メモのリンク', 'Note links'),
+        'nav-item note-directory-nav',
+        () => {
+          sidebar.classList.remove('open');
+          showNoteDirectory(view);
+        },
+        'memo',
+      ),
+    );
     addSidebarButtons(sideNav, () => sidebar.classList.remove('open'));
     sideNav.append(trashButton);
     renderSources();

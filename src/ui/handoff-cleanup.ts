@@ -6,6 +6,7 @@ import {
   type CleanupProof,
 } from '../lib/handoff-cleanup';
 import { currentLanguage, uiText } from '../lib/i18n';
+import { localLabel } from '../lib/local-care-labels';
 import { button, el } from './elements';
 import {
   aiHandoffHelp,
@@ -26,6 +27,8 @@ function reason(error: unknown) {
         ? 'pending'
         : undefined;
   switch (issue) {
+    case 'offline':
+      return localLabel.stopCleanup();
     case 'draft':
       return uiText(
         'Web版に未保存のメモがあります。下書きを復元して保存するか、不要な下書きを破棄してからお試しください。',
@@ -330,8 +333,16 @@ export function offerCleanup(port: MessagePort, choices: HTMLElement, status: HT
           'p',
           '',
           uiText(
-            'Web版のAIによる変更の取り消し履歴も消えます。この操作は取り消せません。次回から拡張版を優先して開きます。',
-            'This also clears the web app’s undo history for AI changes. Removal cannot be undone. TrueFav will open the extension by default.',
+            'ピン留めは照合しません。ピン留めの記録はこのWeb版に残ります。必要なピンが拡張版にもあるか確認してください。',
+            'Pins are not compared. Pin records stay in this web app. Check that the extension has the pins you need.',
+          ),
+        ),
+        el(
+          'p',
+          '',
+          uiText(
+            'このPCのWeb版のメモ変更履歴とAIによる変更の取り消し履歴も消えます。この操作は取り消せません。次回から拡張版を優先して開きます。',
+            'This also clears note history and the undo history for AI changes in the web app on this PC. Removal cannot be undone. TrueFav will open the extension by default.',
           ),
         ),
         cancel,

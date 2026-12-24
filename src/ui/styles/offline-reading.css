@@ -1,0 +1,45 @@
+.offline-reading {
+  margin-block: 14px;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+}
+.offline-reading summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding-block: 8px;
+}
+.offline-controls,
+.offline-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.offline-reading p {
+  margin: 0;
+}
+.offline-option,
+.offline-reading .offline-status:not(:empty) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+.offline-reading .offline-status:not(:empty),
+.offline-content:not(:empty) {
+  margin-block-start: 10px;
+}
+.offline-reading button {
+  min-height: 44px;
+  max-width: 100%;
+  white-space: normal;
+}
+.offline-content img {
+  max-width: 100%;
+  max-height: 70vh;
+  object-fit: contain;
+  justify-self: center;
+}
+.offline-reading .offline-text {
+  white-space: pre-wrap;
+  line-height: 1.85;
+}

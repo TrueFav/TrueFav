@@ -31,10 +31,12 @@ const header = el('header');
 // アドレスバーから Tab で入ったとき、版の選択や一覧ボタンより先に検索できるようにする。
 header.append(brand, form, editions, open);
 const grid = el('section');
+const more = button(uiText('もっと見る', 'Show more'), 'more');
+more.hidden = true;
 const menu = el('div', 'quick-menu');
 const help = el('div', 'search-keys');
 help.id = 'search-keys';
-root.append(header, help, menu, status, grid);
+root.append(header, help, menu, status, grid, more);
 
 function showMode(web: boolean, suggestions: boolean) {
   box.setMode(web, suggestions);
@@ -55,7 +57,31 @@ let initialFocus = true;
 function send(id: string, message: unknown) {
   return chrome.runtime.sendMessage(id, message).catch(() => null);
 }
+// すぐに新しいタブへ戻ると、表示が切り替わっても本体にはまだ非アクティブに見える。
+// 応答がない場合だけ、設定と未入力の候補を再照会する。入力文字や操作は再送しない。
+async function readVisible(id: string, kind: 'mode' | 'recent') {
+  const message =
+    kind === 'mode'
+      ? 'truefav.new-tab.mode'
+      : { type: 'truefav.new-tab.suggest', text: '', recent: true, includeTabs: true };
+  const n = sequence;
+  let result = await send(id, message);
+  for (const delay of [60, 180]) {
+    if (result != null || document.hidden) break;
+    await new Promise((resolve) => setTimeout(resolve, delay));
+    if (n !== sequence || document.hidden || editions.value !== id) return null;
+    if (kind === 'recent' && input.value) return null;
+    result = await send(id, message);
+  }
+  return result;
+}
 const box = bindSearch(input, menu, {
+  recent: async () => {
+    const id = editions.value;
+    if (!targets.includes(id)) return [];
+    const data = await readVisible(id, 'recent');
+    return editions.value === id && Array.isArray(data) ? data : [];
+  },
   suggest: async (text) => {
     const id = editions.value;
     if (!targets.includes(id)) return [];
@@ -76,6 +102,11 @@ const box = bindSearch(input, menu, {
     targets.includes(editions.value) &&
     (await send(editions.value, { type: 'truefav.new-tab.switch', tabId, url })) === true,
   open: async (url) => {
+    const id = editions.value;
+    if (!targets.includes(id)) return false;
+    // 以前の本体は選択の記録に未対応でも、リンクはこれまでどおり開ける。
+    await send(id, { type: 'truefav.new-tab.chosen', url });
+    if (editions.value !== id) return false;
     location.assign(url);
     return true;
   },
@@ -97,9 +128,15 @@ editions.onchange = () => {
   localStorage.setItem(preference, editions.value);
   void load();
 };
+async function readPins(id: string, start = 0) {
+  // 旧版の本体は従来のリンク一覧だけを返す。
+  const cards = await send(id, { type: 'truefav.new-tab.cards', start });
+  return cards ?? (!start ? send(id, 'truefav.new-tab.pins') : null);
+}
 async function load() {
   const n = ++sequence;
   grid.replaceChildren();
+  more.hidden = true;
   const previous = editions.value;
   const available = await Promise.all(targets.map((id) => send(id, 'truefav.new-tab.ready')));
   if (n !== sequence) return;
@@ -132,8 +169,8 @@ async function load() {
     return;
   }
   // 固定リンクの読み込みを待たず、検索先の設定が確定した時点で入力を受け付ける。
-  const pins = send(editions.value, 'truefav.new-tab.pins');
-  const mode = await send(editions.value, 'truefav.new-tab.mode');
+  const pins = readPins(editions.value);
+  const mode = await readVisible(editions.value, 'mode');
   if (n !== sequence) return;
   showMode(mode?.web === true, mode?.suggestions === true);
   open.disabled = search.disabled = input.disabled = false;
@@ -142,7 +179,10 @@ async function load() {
     // Chromeのアドレスバーには干渉せず、ページに移ったときの入力先だけを初回に指定する。
     if (!document.hidden && document.activeElement === document.body) input.focus({ preventScroll: true });
   }
-  const data = await pins;
+  renderPins(await pins, n);
+}
+
+function renderPins(data: Awaited<ReturnType<typeof readPins>>, n: number, start = 0) {
   if (n !== sequence) return;
   if (!data || !Array.isArray(data.links)) {
     status.textContent = uiText('リンクを読み込めませんでした。', 'Couldn’t load links.');
@@ -150,16 +190,39 @@ async function load() {
   }
   status.textContent = !data.enabled
     ? uiText(
-        '固定リンクを表示するには、TrueFavの設定で「新しいタブに固定リンクを表示」をオンにします。',
-        'To see pinned links, enable “Show pinned links on new tabs” in TrueFav settings.',
+        'ピン留めを表示するには、TrueFavの詳細設定の「サイドバー」で新しいタブへの表示をオンにします。',
+        'To see pins, enable new tab display under Sidebar in TrueFav’s advanced settings.',
       )
-    : data.links.length
-      ? uiText('固定したリンク', 'Pinned links')
-      : uiText(
-          'サイドバーでリンクを固定すると、ここに表示されます。',
-          'Pin links in the side panel to see them here.',
-        );
+    : data.legacy
+      ? uiText(
+          '以前の固定リンクだけを表示しています。メモも表示するにはTrueFavの詳細設定の「サイドバー」で許可してください。',
+          'Only previously pinned links are shown. To include notes, allow them under Sidebar in TrueFav’s advanced settings.',
+        )
+      : data.links.length || grid.childElementCount
+        ? uiText('ピン留め', 'Pinned cards')
+        : uiText(
+            'メインの一覧やサイドバーでリンクやメモをピン留めすると、ここに表示されます。',
+            'Pin links or notes in your main library or sidebar to see them here.',
+          );
+  const first = grid.childElementCount;
   for (const link of data.links.slice(0, 50)) {
+    if (typeof link?.note === 'string' && /^[0-9a-f]{64}$/.test(link.note)) {
+      const note = el('button', 'pinned-note');
+      note.type = 'button';
+      const title = el('strong', '', link.title || uiText('メモ', 'My note'));
+      title.dir = 'auto';
+      note.append(icon('memo'), el('small', '', uiText('メモ', 'My note')), title);
+      note.onclick = async () => {
+        if (n !== sequence || !targets.includes(editions.value)) return;
+        note.disabled = true;
+        const ok = await send(editions.value, { type: 'truefav.new-tab.note', note: link.note });
+        note.disabled = false;
+        if (!ok && n === sequence)
+          status.textContent = uiText('一覧を開けませんでした。', 'Couldn’t open the library.');
+      };
+      grid.append(note);
+      continue;
+    }
     const url = URL.canParse(link?.url) ? new URL(link.url) : undefined;
     if (!url || !['https:', 'http:'].includes(url.protocol) || url.username || url.password) continue;
     const a = el('a');
@@ -169,8 +232,17 @@ async function load() {
     const title = el('strong', '', link.title || url.hostname);
     title.dir = 'auto';
     a.append(icon('bookmark'), el('small', '', url.hostname), title);
+    if (/(^|\.)(deleted|truefav)\.invalid\.?$/i.test(url.hostname)) continue;
     grid.append(a);
   }
+  if (first) (grid.children[first] as HTMLElement)?.focus();
+  const next = data.next;
+  more.hidden = !(Number.isSafeInteger(next) && next > start);
+  more.onclick = async () => {
+    if (n !== sequence || more.hidden || !targets.includes(editions.value)) return;
+    more.hidden = true;
+    renderPins(await readPins(editions.value, next), n, next);
+  };
 }
 chrome.runtime.onMessageExternal.addListener((message, sender) => {
   if (message === 'truefav.new-tab.refresh' && sender.id === editions.value && !document.hidden) {
@@ -186,6 +258,7 @@ document.addEventListener('visibilitychange', () => {
     sequence++;
     box.clear();
     grid.replaceChildren();
+    more.hidden = true;
   } else void load();
 });
 void load();

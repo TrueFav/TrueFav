@@ -1,8 +1,15 @@
 import { createDriveItemOnce, driveMetadata, findDriveChild, waitForDriveId } from './drive-creation';
 import { uiText } from './i18n';
+import { pinDirectory } from './pin-path';
 
 const home = '/remotestorage/truefav/';
-const folders = new Set(['/remotestorage/', home, home + 'posts/', home + 'articles/']);
+const folders = new Set([
+  '/remotestorage/',
+  home,
+  home + 'posts/',
+  home + 'articles/',
+  '/remotestorage' + pinDirectory,
+]);
 const installed = new WeakSet<object>();
 
 interface FolderBackend {
@@ -125,7 +132,7 @@ export function installDriveFolderFix(value: unknown): void {
   if (installed.has(value)) return;
 
   // beta.10 の ID キャッシュはミリ秒で比較され、300ms で切れる。
-  // 一度の同期で何度もルートまで遡らないよう、4つのフォルダーのIDだけを短時間再利用する。
+  // 一度の同期で何度もルートまで遡らないよう、同期フォルダーのIDだけを短時間再利用する。
   // 一覧、ファイルID、版は保存しない。30秒後の自動同期では親から確認し直す。
   const recent = new Map<string, { id: string; expires: number }>();
   const lookup = value._getFileId.bind(value);

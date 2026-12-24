@@ -175,6 +175,9 @@
 .profile-entry.created {
   border-color: #c8744f;
 }
+.profile-sync-summary {
+  grid-column: 1 / -1;
+}
 .profile-backups {
   display: grid;
   grid-column: 1 / -1;
@@ -183,6 +186,10 @@
   font-size: 13px;
   color: #7b6252;
   overflow-wrap: anywhere;
+}
+.profile-needs-copy {
+  border-inline-start: 3px solid #d89462;
+  padding-inline-start: 10px;
 }
 .profile-backup-warning {
   font-size: 13px;

@@ -1,38 +1,54 @@
 import { uiText } from '../lib/i18n';
 import { noteLinkInsertion, noteLinkTarget } from '../lib/markdown-navigation';
 import { isNoteUrl } from '../lib/note-url';
-import type { Bookmark } from '../lib/types';
+import { cardHeading, cardSource } from '../lib/card-heading';
+import { cardLink } from '../lib/markdown-links';
+import { fold } from '../lib/query';
+import type { Favorite } from '../lib/types';
 import { button, el } from './elements';
-import { library } from './library-state';
+import { noteIndex } from './markdown-view';
 
-// 一覧と同じ索引で解決できるメモだけを提示する。候補のパネルを閉じたら一覧を保持しない。
+export type NoteLinkSource = {
+  cards: () => readonly Favorite[];
+  from: () => Favorite | undefined;
+};
+
+export const linkPickerLabel = () => uiText('カードを関連付ける', 'Link a card');
+// 候補は開いているライブラリだけ。名前で解決できない場合は保存時刻を含む識別子で結ぶ。
 export function noteLinkPicker(
   input: HTMLTextAreaElement,
-  fromId: string | undefined,
-  resolve: (target: string) => { id: string } | undefined,
+  source: NoteLinkSource,
   insert: (text: string) => boolean,
 ) {
+  const resolve = (target: string) => noteIndex(source.cards())(source.from() ?? {}, target, 'wiki');
   const group = el('div', 'markdown-link-picker');
   const filter = el('input', 'text-input');
-  filter.placeholder = uiText('タイトルや別名で検索', 'Find a note by title or alias');
+  filter.placeholder = uiText(
+    'タイトル・サイト・タグ・投稿者でカードを検索',
+    'Find cards by title, site, tag or author',
+  );
   filter.setAttribute('aria-label', filter.placeholder);
   filter.autocomplete = 'off';
   filter.spellcheck = false;
   const list = el('div', 'markdown-navigation-list');
   const status = el('p');
   status.setAttribute('role', 'status');
-  const missing = uiText(
-    'リンクできるメモがありません。別のメモに固有のタイトルを付けて保存してください。',
-    'No matching notes to link. Save another note with a unique title.',
-  );
+  const missing = uiText('関連付けられるカードがありません。', 'No other cards found.');
 
-  function choose(note: Bookmark, target: string) {
+  function choose(note: Favorite, target: string) {
     // 候補を開いたまま同期で変更された場合も、別のメモへのリンクを作らない。
-    if (resolve(target)?.id !== note.id) {
+    const latest = resolve(target);
+    if (!latest || latest.id !== note.id || latest.savedAt !== note.savedAt) {
       render();
       return;
     }
-    const text = noteLinkInsertion(input.value, input.selectionStart, input.selectionEnd, target, note.title);
+    const text = noteLinkInsertion(
+      input.value,
+      input.selectionStart,
+      input.selectionEnd,
+      target,
+      target.startsWith('truefav-card:') ? '' : cardHeading(note).title,
+    );
     if (!text) {
       status.textContent = uiText(
         '本文にカーソルを置くか、角括弧や縦線を含まない1行を選んでください。',
@@ -44,15 +60,27 @@ export function noteLinkPicker(
   }
 
   function render() {
-    const query = filter.value.trim().normalize().toLowerCase();
+    const query = fold(filter.value.trim());
     list.replaceChildren();
     status.textContent = '';
-    for (const note of library.posts) {
-      if (note.kind !== 'bookmark' || note.id === fromId || !isNoteUrl(note.url)) continue;
-      const labels = [note.title, note.notePath, ...(note.noteAliases ?? [])];
-      if (query && !labels.some((text) => text?.normalize().toLowerCase().includes(query))) continue;
-      const target = noteLinkTarget(note, resolve);
-      if (!target) continue;
+    const fromId = source.from()?.id;
+    for (const note of source.cards()) {
+      if (note.id === fromId || note.deletedAt || note.trashedAt) continue;
+      const heading = cardHeading(note);
+      const site = cardSource(note, heading);
+      const labels = [
+        heading.title,
+        site,
+        note.text,
+        ...note.tags,
+        ...(heading.note?.noteAliases ?? []),
+        heading.note?.notePath,
+        ...(isNoteUrl(note.url) ? [] : [note.url]),
+      ];
+      if (query && !labels.some((text) => text && fold(text).includes(query))) continue;
+      const named = heading.note && noteLinkTarget(heading.note, resolve);
+      const target = named || cardLink(note).slice(2, -2);
+      if (!target || resolve(target)?.id !== note.id) continue;
       if (list.childElementCount >= 50) {
         status.textContent = uiText(
           '候補が多いため検索で絞り込めます。',
@@ -60,8 +88,18 @@ export function noteLinkPicker(
         );
         break;
       }
-      const item = button(note.title, '', () => choose(note, target));
-      if (target !== note.title) item.append(el('small', '', target));
+      const item = button(heading.title, '', () => choose(note, target));
+      if (named && named !== heading.title) item.append(el('small', '', named));
+      else if (!named)
+        item.append(
+          el(
+            'small',
+            '',
+            [site, (note.text || note.memo || '').slice(0, 65), note.savedAt.slice(0, 10)]
+              .filter(Boolean)
+              .join(' · '),
+          ),
+        );
       list.append(item);
     }
     if (!list.childElementCount) status.textContent = missing;

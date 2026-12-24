@@ -1,5 +1,5 @@
-// 一部のブラウザは、sRGBで描き直した画像にも色の情報（ICCプロファイル）を付ける。
-// WebPは標準でsRGBを使うので、キャンバスで生成した画像からのみ余分な情報を取り除く。
+// 一部のブラウザやAndroidは、sRGBで描き直した画像にも色の情報（ICCプロファイル）を付ける。
+// WebPは標準でsRGBを使うので、自分の端末で生成した画像からのみ余分な情報を取り除く。
 // 取り込み・復元・同期で受け取る画像の検査は緩めない。
 export function canvasWebP(bytes: Uint8Array): Uint8Array {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);

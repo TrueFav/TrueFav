@@ -3,6 +3,10 @@
   --canvas: #fbf9f5;
   --white: #fffefa;
 
+  /* 小さい文字やタップ操作にも使う、濃い色の組み合わせ */
+  --ink-strong: #382d27;
+  --accent-strong: #ae412d;
+  --accent-surface: #fbe7df;
   --ink: #695c4f;
   --muted: #a59a8c;
   --faint: #b7a999;
