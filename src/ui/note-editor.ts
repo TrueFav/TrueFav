@@ -42,7 +42,7 @@ export function editNote(view: LibraryView, current?: Bookmark) {
   const title = el('input', 'text-input');
   title.name = 'title';
   title.maxLength = 2048;
-  title.value = current && current.title !== uiText('メモ', 'My note') ? current.title : '';
+  title.value = current?.title ?? '';
   const memo = el('textarea', 'text-input');
   memo.name = 'memo';
   memo.rows = 7;

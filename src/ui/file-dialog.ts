@@ -2,7 +2,7 @@ import { savedWithUndo } from './save-undo';
 import { showSaveDestination } from './save-destination';
 import { UserError } from '../lib/user-error';
 import { isAutomaticOutput, saveBookmark, setFileCache, type FileCache } from '../lib/client';
-import { fileLink } from '../lib/file-links';
+import { dropboxReferenceId, fileLink } from '../lib/file-links';
 import { uiText } from '../lib/i18n';
 import { cloudFileAccess } from '../lib/sync';
 import { action, dialog, toast } from './dialogs';
@@ -10,6 +10,7 @@ import { button, el } from './elements';
 import { fileInput, fileSummary, withFile } from './file-data';
 import type { LibraryView } from './library-state';
 import { tagField } from './tag-editor';
+import { handoffChoice, type FileHandoff } from './file-handoff';
 
 type Picker = (options: { multiple: false }) => Promise<FileSystemFileHandle[]>;
 
@@ -33,9 +34,9 @@ async function chooseUpload(fallback: HTMLInputElement, selected: (file: File) =
   }
 }
 
-function requireCloudLink(url: string) {
+function requireCloudLink(url: string, privateUpload = false) {
   const link = fileLink(url);
-  if (!link || link.provider === 'local')
+  if (!link || link.provider === 'local' || (!privateUpload && dropboxReferenceId(url)))
     throw new UserError(
       uiText(
         'クラウド上の個別ファイルへのHTTPSリンクを指定してください。',
@@ -47,6 +48,7 @@ function requireCloudLink(url: string) {
 export function addFileDialog(
   view: Pick<LibraryView, 'refresh'> & Partial<Pick<LibraryView, 'render'>>,
   openDialog = dialog,
+  handoff?: FileHandoff,
 ) {
   const modal = openDialog(
     uiText('ファイルを追加', 'Add file'),
@@ -59,6 +61,8 @@ export function addFileDialog(
   showSaveDestination(modal.body);
   const signal = controller.signal;
   const access = cloudFileAccess();
+  const dropbox = access?.provider === 'dropbox';
+  let receipt: string | undefined;
   const form = el('form', 'bookmark-form cloud-file-form');
   form.id = 'cloud-file-form';
 
@@ -115,49 +119,90 @@ export function addFileDialog(
   choose.append(help);
   const tabs = el('div', 'file-chooser');
   const byLink = button(uiText('クラウドのリンク', 'Cloud link'), 'file-mode', () => setMode(false), 'link');
-  const byDrive = button(
-    uiText('Driveにアップロード', 'Upload to Drive'),
+  const byUpload = button(
+    dropbox
+      ? uiText('Dropboxにアップロード', 'Upload to Dropbox')
+      : uiText('Driveにアップロード', 'Upload to Drive'),
     'file-mode',
     () => setMode(true),
     'upload',
   );
   const destination = el('div', 'file-details');
+  const handoffPanel = handoff && handoffChoice(handoff);
 
-  function setMode(toDrive: boolean) {
+  function setMode(toUpload: boolean) {
     // 「同じファイルを選ぶ」で渡した資料がモード変更だけで送信されることを防ぐ。
-    if (upload !== toDrive) select();
-    upload = toDrive;
+    if (upload !== toUpload) select();
+    upload = toUpload;
     byLink.setAttribute('aria-pressed', String(!upload));
-    byDrive.setAttribute('aria-pressed', String(upload));
+    byUpload.setAttribute('aria-pressed', String(upload));
     linkRow.hidden = link.disabled = upload;
     link.required = !upload;
     destination.hidden = !upload;
+    if (handoffPanel) handoffPanel.hidden = upload;
     choose.querySelector('span')!.textContent = upload
       ? uiText('ファイルを選ぶ', 'Choose file')
       : uiText('表紙と検索情報を作る（任意）', 'Add cover and search data (optional)');
     help.textContent = upload
-      ? uiText(
-          '最大100 MiB。同じ内容のファイルは再利用します。',
-          'Up to 100 MiB. Identical files are reused.',
-        )
+      ? dropbox
+        ? uiText(
+            '最大100 MiB。名前と内容が同じファイルは再利用します。',
+            'Up to 100 MiB. Files with the same name and content are reused.',
+          )
+        : uiText(
+            '最大100 MiB。同じ内容のファイルは再利用します。',
+            'Up to 100 MiB. Identical files are reused.',
+          )
       : uiText(
           'リンク先と同じファイルを選択。アップロードしません。',
           'Choose the same file as the link. No upload.',
         );
     save.querySelector('span')!.textContent = upload
-      ? uiText('Driveに保存して登録', 'Save to Drive and add')
+      ? dropbox
+        ? uiText('Dropboxに保存して登録', 'Save to Dropbox and add')
+        : uiText('Driveに保存して登録', 'Save to Drive and add')
       : uiText('リンクを登録', 'Save link');
     save.disabled = upload && !selection;
   }
   if (access) {
-    tabs.append(byLink, byDrive);
-    destination.textContent = uiText(
-      '非公開の保存先　{0} ／ TrueFav Originals',
-      'Private destination · {0} / TrueFav Originals',
-      access.address,
-    );
+    tabs.append(byLink, byUpload);
+    if (dropbox) {
+      destination.append(
+        el(
+          'strong',
+          '',
+          uiText(
+            '保存先　{0} ／ Dropbox アプリフォルダー ／ TrueFav Originals',
+            'Destination · {0} / Dropbox app folder / TrueFav Originals',
+            access.address,
+          ),
+        ),
+        el(
+          'span',
+          '',
+          uiText(
+            '共有リンクは作成しません。保存先や上位フォルダーをすでにリンクで共有している場合は、原本も見えることがあります。',
+            'No sharing link is created. Existing links to this folder or its parents may give others access to the file.',
+          ),
+        ),
+        el(
+          'span',
+          '',
+          uiText(
+            '保存したDropboxアカウントに接続すると、TrueFavから原本を取得できます。',
+            'Connect to the same Dropbox account in TrueFav to retrieve the original.',
+          ),
+        ),
+      );
+    } else
+      destination.textContent = uiText(
+        '非公開の保存先　{0} ／ TrueFav Originals',
+        'Private destination · {0} / TrueFav Originals',
+        access.address,
+      );
     form.append(tabs);
   }
+  if (handoffPanel) form.append(handoffPanel);
   form.append(linkRow, destination, input, choose, picked);
   const myTags = tagField();
   for (const [label, field] of [
@@ -175,8 +220,8 @@ export function addFileDialog(
         'p',
         'field-hint',
         uiText(
-          '端末にだけある資料は、先にクラウドへ置いてください。Google Driveを接続すると、ここからも保存できます。',
-          'For files on your device, put them in cloud storage first. Connect Google Drive to upload here.',
+          'Google DriveまたはDropboxを同期先に設定すると、ここから原本を保存できます。',
+          'Connect Google Drive or Dropbox for sync to upload original files here.',
         ),
       ),
     );
@@ -196,16 +241,23 @@ export function addFileDialog(
   form.addEventListener('submit', (event) => {
     event.preventDefault();
     if (save.disabled || form.inert) return;
-    // タグの入力に誤りがあるうちはDriveへの送信も始めない。
+    // タグの入力に誤りがあるうちは原本の送信も始めない。
     const tags = myTags.read();
     if (!tags) return;
     const file = selection;
-    const sending = upload;
-    let url = link.value.trim();
-    const draft = { title: title.value, memo: memo.value, text: '', tags };
+    const sending = upload && !receipt;
+    let url = receipt ?? link.value.trim();
+    const draft = {
+      title: title.value.trim() || (upload && file ? file.name : ''),
+      memo: memo.value,
+      text: '',
+      tags,
+    };
     save.disabled = form.inert = true;
     status.textContent = sending
-      ? uiText('Driveに保存中…', 'Saving to Drive…')
+      ? dropbox
+        ? uiText('Dropboxに保存中…', 'Saving to Dropbox…')
+        : uiText('Driveに保存中…', 'Saving to Drive…')
       : uiText('確認中…', 'Checking file…');
     let missingCache = false;
     let created: Awaited<ReturnType<typeof saveBookmark>> | undefined;
@@ -214,19 +266,32 @@ export function addFileDialog(
       if (sending) {
         if (!file || !cache || !access)
           throw new UserError(
-            uiText('Google Driveにもう一度接続してください。', 'Reconnect to Google Drive.'),
+            dropbox
+              ? uiText('Dropboxにもう一度接続してください。', 'Reconnect to Dropbox.')
+              : uiText('Google Driveにもう一度接続してください。', 'Reconnect to Google Drive.'),
           );
         url = await access.upload(file, cache.sha256, signal);
-        requireCloudLink(url);
-        // アップロードだけ成功した場合はリンクを残す。再試行で再送しない。
-        link.value = url;
-        setMode(false);
-        select(file);
+        requireCloudLink(url, dropbox);
+        // 原本だけ成功した場合は、再試行で送信しない。内部 ID を貼り付け用の URL にしない。
+        if (dropbox) {
+          receipt = url;
+          tabs.hidden = choose.hidden = true;
+          picked.replaceChildren(fileSummary(file.name, file.size));
+          destination.textContent = uiText(
+            '原本はDropboxに保存済みです。カードの登録だけを再試行できます。',
+            'The file is in Dropbox. You can retry adding the card without uploading again.',
+          );
+          save.querySelector('span')!.textContent = uiText('カードを登録', 'Add file card');
+        } else {
+          link.value = url;
+          setMode(false);
+          select(file);
+        }
         save.disabled = true;
       }
       signal.throwIfAborted();
       const post = await saveBookmark({ ...draft, url }, 'new');
-      if (!sending) created = post;
+      if (!upload && !sending) created = post;
       if (cache) {
         try {
           await setFileCache(post, cache);
@@ -238,7 +303,7 @@ export function addFileDialog(
 
     void action(async () => {
       try {
-        if (!sending) requireCloudLink(url);
+        if (!sending) requireCloudLink(url, !!receipt);
         if (file) await withFile(file, signal, undefined, store);
         else await store();
         modal.close();

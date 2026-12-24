@@ -26,6 +26,18 @@ test('同じ設定項目を端末の対応範囲に絞り、許可されてい�
   assert.equal(mobile.supports('aiSettings'), true);
   assert.equal(phone.supports('multiSelect'), true);
   const separate = appPlatform('android', { profile: true, mobileBridge: true, cloudBridge: true });
+  assert.equal(mobile.supports('fileHandoff'), true);
+  for (const other of [
+    web,
+    ext,
+    phone,
+    preview,
+    separate,
+    appPlatform('android'),
+    appPlatform('android', { demo: true, mobileBridge: true }),
+  ]) {
+    assert.equal(other.supports('fileHandoff'), false);
+  }
   assert.equal(separate.supports('multiSelect'), true);
   assert.equal(separate.supports('profileSync'), true);
   assert.equal(appPlatform('ios', { profile: true, cloudBridge: true }).supports('profileSync'), true);
@@ -58,6 +70,18 @@ test('同じ設定項目を端末の対応範囲に絞り、許可されてい�
     assert(!isolated.supports('libraryPlugins'));
     assert(!isolated.supports('cloudSync'));
   }
+});
+
+test('無題のメモは見出しを省き、端末内の選択肢だけで本文の先頭を使う', async () => {
+  const note = await createNote({ title: '  ', memo: '\n  窓際の席\n2行目' });
+  const heading = cardHeading(note);
+  assert.equal(note.title, '');
+  assert.equal(heading.headline, '');
+  assert.equal(heading.title, '窓際の席');
+  assert.equal(cardHeading({ ...note, title: 'メモ' }).headline, 'メモ');
+  assert.equal(cardHeading({ ...note, title: 'My note' }).headline, 'My note');
+  assert.equal(cardHeading({ ...note, memo: '😀'.repeat(95) }).title, '😀'.repeat(90));
+  assert(!cardHeading({ ...note, memo: '' }).title.includes('truefav.invalid'));
 });
 
 test('表示にファイルの共有キーやメモの内部IDを使わず、元のカードを変更しない', async () => {

@@ -146,11 +146,11 @@ export function normalizeMemo(value: unknown): string | undefined {
   return raw.trim() ? raw : undefined;
 }
 
-// 本文は通常のメモと同じ共有設定・競合判定の対象。タイトルや概要には複製しない。
+// 無題は全言語で空文字のまま保存する。表示用の名前や本文をタイトル・概要に複製しない。
 export function normalizeNoteFields(input: { title?: unknown; memo?: unknown }) {
   const memo = normalizeMemo(input.memo);
   if (!memo) throw new UserError(uiText('メモの本文を入力してください。', 'Enter the note text.'));
-  return { title: str(input.title, 2048).trim() || uiText('メモ', 'My note'), text: '', memo };
+  return { title: str(input.title, 2048).trim(), text: '', memo };
 }
 
 export function normalizeAuthorName(value: unknown): string {
@@ -255,7 +255,7 @@ export function normalizeFileCloudUrl(file: BookmarkDraft['file'], value: unknow
   if (value === undefined || value === '') return;
   const url = typeof value === 'string' ? value.trim() : '';
   const link = file && fileLink(url);
-  if (!link || link.provider === 'local')
+  if (!link || link.provider === 'local' || new URL(url).hostname === 'files.truefav.invalid')
     throw new UserError(
       uiText(
         'クラウド上の個別ファイルへのHTTPSリンクを指定してください。',

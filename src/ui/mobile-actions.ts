@@ -1,3 +1,4 @@
+import { cardHeading } from '../lib/card-heading';
 import { uiText } from '../lib/i18n';
 import { button, el } from './elements';
 import { dialog } from './dialogs';
@@ -53,8 +54,7 @@ export function mobileActions(
     for (const { id } of visible) {
       const item = items.get(id);
       if (!item) continue;
-      const title =
-        item.kind === 'post' ? item.text || item.author.name : item.title || item.text || item.url;
+      const title = item.kind === 'post' ? item.text || item.author.name : cardHeading(item).title;
       const pick = button(
         title.slice(0, 140),
         'mobile-card-choice',

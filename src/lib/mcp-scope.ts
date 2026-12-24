@@ -1,5 +1,5 @@
 import { domainTag, isSiteTag } from './domain-tags';
-import { fileLink, isFileService } from './file-links';
+import { dropboxReferenceId, fileLink, isFileService } from './file-links';
 import type { Bookmark, Favorite } from './types';
 import { artworkGranted, artworkSharingId, type ArtworkScope } from './phixiv';
 import { isNoteUrl } from './note-url';
@@ -29,7 +29,7 @@ export function requiresFilePermission(post: ScopeCard) {
 
 // 旧設定に files がなければ共有しない。
 export function canShareCard(post: ScopeCard, files?: boolean, memos?: boolean) {
-  if (post.deletedAt || post.trashedAt) return false;
+  if (post.deletedAt || post.trashedAt || dropboxReferenceId(post.url)) return false;
   // 独立メモはタイトルやマイタグも含め、メモを許可した場合だけ対象にする。
   if (isNoteUrl(post.url)) return memos === true;
   return files === true || !requiresFilePermission(post);

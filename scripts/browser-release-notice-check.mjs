@@ -12,10 +12,17 @@ const context = await launchFixture('', resolve(process.env.TRUEFAV_BUILD || 'di
   height: 900,
 });
 const errors = [];
-const version = '0.23.2';
+const version = '0.23.3';
 const noticeKey = 'truefav:notice:' + version;
 const previousChromeKey = 'truefav:notice:0.20.1';
-const previousWebKey = 'truefav:notice:0.23.1';
+const previousWebKey = 'truefav:notice:0.23.2';
+const currentTerms = {
+  ja: ['タイトルなし', '旧版', '共有リンク'],
+  en: ['without a title', 'Older versions', 'sharing link'],
+  ko: ['제목 없이', '이전 버전', '공유 링크'],
+  'zh-CN': ['没有标题', '旧版本', '共享链接'],
+  'zh-TW': ['沒有標題', '舊版', '共享連結'],
+};
 const migrationTerms = {
   ja: ['バックアップ', '照合', '個別ファイルだけを削除', '再同期'],
   en: ['back up', 'reads them back', 'removes only', 'sync again'],
@@ -168,6 +175,10 @@ async function checkNotice(page, lang, extension) {
   assert.equal(await page.evaluate((k) => localStorage.getItem(k), noticeKey), '1');
   const latest = dialog.locator(current);
   const guidance = await latest.innerText();
+  const [mostRecent, olderUpdates] = guidance.split('0.23.2');
+  assert.ok(olderUpdates?.includes('0.23.1'));
+  for (const word of ['Dropbox', ...currentTerms[lang]])
+    assert.ok(mostRecent.includes(word), lang + ' ' + word);
   for (const word of ['0.21.2', 'Google Drive', 'Dropbox', 'JSONL', ...migrationTerms[lang]])
     assert.ok(guidance.includes(word), lang + ' ' + word);
   assert.equal(await latest.locator('.release-data').count(), 1);
@@ -314,6 +325,7 @@ try {
     localStorage.setItem('truefav:notice:0.22.1', '1');
     localStorage.setItem('truefav:notice:0.22.2', '1');
     localStorage.setItem('truefav:notice:0.23.1', '1');
+    localStorage.setItem('truefav:notice:0.23.2', '1');
   }, noticeKey);
   await web.goto(fixture + '/index.html');
   for (const lang of Object.keys(phrases)) await checkNotice(web, lang, false);

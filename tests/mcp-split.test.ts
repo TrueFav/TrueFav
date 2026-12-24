@@ -42,6 +42,25 @@ async function fresh(t: TestContext) {
   t.after(reset);
 }
 
+test('無題の独立メモは通常・分割索引で本文をタイトルに転記せず、許可なしでは共有しない', async (t) => {
+  await fresh(t);
+  const memo = '本文だけのメモ';
+  await saveNote({ memo, tags });
+  for (const memos of [true, false]) {
+    const settings = { ...scope, memos };
+    const single = parseRemoteIndex(await buildRemoteIndex(settings));
+    const split = parseSplitIndex((await prepareSplitIndex(settings, basic, undefined, true)).text);
+    for (const index of [single, split]) {
+      assert.equal(index.items.length, memos ? 1 : 0);
+      if (memos) {
+        assert.equal(index.items[0].title, '');
+        assert.equal(index.items[0].memo, memo);
+        assert.equal(index.items[0].url, undefined);
+      }
+    }
+  }
+});
+
 test('軽量形式でも検索に使う欄、表示順、詳細と非共有の範囲が通常形式と一致する', async (t) => {
   await fresh(t);
   const settings = { ...scope, files: true };

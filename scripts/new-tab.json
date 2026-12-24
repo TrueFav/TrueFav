@@ -1,5 +1,5 @@
 {
-  "version": "1.1.4",
+  "version": "1.1.5",
   "name": "TrueFav New Tab",
   "descriptions": {
     "ja": "新しいタブから、保存したリンクとWebを検索できます。よく使うリンクの固定にも対応。TrueFav本体のChrome拡張0.20.0以降が必要です。Web検索は本体0.20.1以降で使えます。",

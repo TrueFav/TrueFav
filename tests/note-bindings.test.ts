@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { markdownLinks } from '../src/lib/markdown-links';
+import { cardLink, markdownLinks } from '../src/lib/markdown-links';
 import { sharedCard } from '../src/lib/mcp-scope';
 import { createNote } from '../src/lib/note';
 import { readNoteLinks } from '../src/lib/note-bindings';
@@ -19,6 +19,37 @@ import {
 } from '../src/lib/repository';
 
 const current = async (id: string) => (await listRecords()).find((post) => post.id === id)!;
+
+test('無題に戻してから旧題を別のメモに付けても、既存リンクも無題のときに追加したリンクも追従する', async (t) => {
+  const target = await saveNote({ title: '集合時刻', memo: '午前九時' });
+  const source = await createNote({ memo: '[[集合時刻]]' });
+  await mergeRemote(source);
+  const cleared = await saveNote({ title: '', memo: target.memo! }, target);
+  const oldName = await saveNote({ title: target.title, memo: '午後三時' });
+  const explicit = await saveNote({ memo: cardLink(cleared) });
+  t.after(() => removePosts([source.id, target.id, oldName.id, explicit.id]));
+
+  const bound = await current(source.id);
+  assert.equal(bound.memo, source.memo);
+  assert.deepEqual(bound.noteLinks, [
+    { kind: 'wiki', id: target.id, target: target.title, followTitle: true },
+  ]);
+  const group = groupOf(cleared.id);
+  const pack = await encodePack(group, [cleared]);
+  assert.deepEqual((await decodePack(group, pack.text)).records.get(target.id), cleared);
+  const ref = explicit.memo!.slice(2, -2);
+  const resolve = markdownLinks(await listRecords());
+  assert.equal(resolve(bound, target.title, 'wiki')?.id, cleared.id);
+  assert.equal(resolve(explicit, ref, 'wiki')?.id, cleared.id);
+  assert.equal(resolve({}, cleared.memo!, 'wiki'), undefined);
+  assert.equal(resolve({}, 'メモ', 'wiki'), undefined);
+
+  const renamed = await saveNote({ title: '出発時刻', memo: cleared.memo! }, cleared);
+  const renamedLinks = markdownLinks(await listRecords());
+  assert.equal(renamedLinks.details(bound, target.title, 'wiki').label, renamed.title);
+  assert.equal(renamedLinks.details(explicit, ref, 'wiki').label, renamed.title);
+  assert.deepEqual(await current(source.id), bound);
+});
 
 test('改題、追記、旧名の再利用、ゴミ箱、復元を経ても同じメモを指す。リンクを消すと記録も外れる', async (t) => {
   const original = await saveNote({ title: '朝の散歩道', memo: '川沿い' });

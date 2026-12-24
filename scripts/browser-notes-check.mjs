@@ -272,7 +272,24 @@ async function check(page, url) {
   await modal.waitFor({ state: 'detached' });
   await page.reload();
   await checkNote(firstText, ['旅', 'スケッチ']);
-
+  assert.equal(await note.locator('.page-title').count(), 0);
+  await edit.click();
+  assert.equal(await title.inputValue(), '');
+  await title.fill('メモ');
+  await save.click();
+  await modal.waitFor({ state: 'detached' });
+  await note
+    .locator('.page-title')
+    .filter({ hasText: /^メモ$/ })
+    .waitFor();
+  await edit.click();
+  assert.equal(await title.inputValue(), 'メモ');
+  await title.fill('   ');
+  await save.click();
+  await modal.waitFor({ state: 'detached' });
+  await note.locator('.page-title').waitFor({ state: 'detached' });
+  await page.reload();
+  await checkNote(firstText, ['旅', 'スケッチ']);
   await edit.click();
   assert.equal(await memo.inputValue(), firstText);
   assert.equal(await title.inputValue(), '');

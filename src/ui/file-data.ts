@@ -98,22 +98,25 @@ export function manageFileData(
   choices.append(input, local);
   const access = cloudFileAccess();
   if (access?.canRead(url)) {
-    const drive = button(
-      uiText('Driveから作成', 'Build from Drive'),
+    const dropbox = access.provider === 'dropbox';
+    const rebuild = button(
+      dropbox ? uiText('Dropboxから作成', 'Build from Dropbox') : uiText('Driveから作成', 'Build from Drive'),
       'file-choice',
       () => build(() => access.read(url, signal)),
       'cloud',
     );
-    drive.append(
+    rebuild.append(
       el(
         'small',
         '',
         access.address +
           ' · ' +
-          uiText('読取許可のあるファイルのみ · 最大16 MiB', 'Authorized files only · Up to 16 MiB'),
+          (dropbox
+            ? 'TrueFav Originals · 100 MiB'
+            : uiText('読取許可のあるファイルのみ · 最大16 MiB', 'Authorized files only · Up to 16 MiB')),
       ),
     );
-    choices.append(drive);
+    choices.append(rebuild);
   }
   modal.body.append(
     current,

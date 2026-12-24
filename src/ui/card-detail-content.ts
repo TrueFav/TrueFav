@@ -6,6 +6,8 @@ import { detailLabel } from '../lib/card-detail-labels';
 import { cardHeading, cardSource } from '../lib/card-heading';
 import { loadAttachments, readArticleBodies } from '../lib/client';
 import { domainTag, isSiteTag } from '../lib/domain-tags';
+import { dropboxReferenceId } from '../lib/file-links';
+import { dropboxDownloadButton } from './file-original';
 import { uiText } from '../lib/i18n';
 import { postAuthor, postText } from '../lib/post-details';
 import type { Favorite } from '../lib/types';
@@ -21,8 +23,6 @@ type Visit = (post: Favorite) => void;
 
 export function detailTitle(post: Favorite) {
   const heading = cardHeading(post);
-  const title = el('h2', 'detail-title', heading.title);
-  title.tabIndex = -1;
   const info = el('header', 'detail-heading');
   const meta = el('div', 'detail-meta');
   const site =
@@ -37,7 +37,16 @@ export function detailTitle(post: Favorite) {
   const time = el('time', '', dateTimeLabel(post.savedAt));
   time.dateTime = post.savedAt;
   meta.append(badge, time);
-  info.append(meta, title);
+  info.append(meta);
+  if (heading.headline) {
+    const title = el('h2', 'detail-title', heading.headline);
+    title.tabIndex = -1;
+    info.append(title);
+  } else {
+    // 見出しを置かないメモでも、リンクで移動した直後にキーボードの起点を保つ。
+    info.tabIndex = -1;
+    info.classList.add('untitled-note');
+  }
   const tags = el('div', 'detail-tags');
   const source = domainTag(post.url);
   for (const tag of post.tags) if (!isSiteTag(tag, source)) tags.append(el('span', '', '#' + tag));
@@ -79,7 +88,9 @@ export function readCard(post: Favorite, view: LibraryView, visit: Visit, readon
     const text = postText(post);
     if (text) content.append(el('p', 'detail-original', text));
     const url = safeUrl(file?.local && post.kind === 'bookmark' ? (post.fileCloudUrl ?? '') : post.url);
-    if (url && !isDemo) {
+    if (dropboxReferenceId(url)) {
+      if (!isDemo && !readonly) content.append(dropboxDownloadButton(url, 'button secondary'));
+    } else if (url && !isDemo) {
       const label =
         post.kind === 'bookmark' ? presentationFor(post.url)?.card?.(post)?.originalLabel : undefined;
       const link = el('a', 'detail-external', label || detailLabel.original());

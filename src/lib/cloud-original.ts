@@ -1,15 +1,17 @@
 import { UserError } from './user-error';
 import { CloudUnauthorized, type CloudCredentials } from './cloud-auth';
 import { savePrivateFile, type DriveRequest } from './cloud-original-upload';
-import { fileLink } from './file-links';
+import { dropboxReferenceId, fileLink } from './file-links';
+import { readBytes, validName } from './cloud-original-common';
+import { readDropboxOriginal, uploadDropboxOriginal } from './dropbox-original';
 import { uiText } from './i18n';
 import { checkLocalFileFormat, FILE_INPUT_LIMIT } from './local-file-formats';
 
 const readLimit = 16 * 1024 * 1024;
 
-// Dropbox の preview_url は任意項目。共有リンクの発行が必要になる保存先は使わない。
+// 接続中の同期先だけを候補にする。Dropbox では共有リンクを発行しない。
 export function canUploadOriginal(provider: string): boolean {
-  return provider === 'googledrive';
+  return provider === 'googledrive' || provider === 'dropbox';
 }
 
 function driveId(url: string) {
@@ -25,6 +27,7 @@ function driveId(url: string) {
 }
 
 export function canReadOriginal(provider: string, url: string): boolean {
+  if (provider === 'dropbox') return Boolean(dropboxReferenceId(url));
   return provider === 'googledrive' && Boolean(driveId(url));
 }
 
@@ -58,17 +61,6 @@ function driveRequest(account: CloudCredentials, signal: AbortSignal): DriveRequ
   };
 }
 
-function validName(name: unknown): name is string {
-  return (
-    typeof name === 'string' &&
-    !!name.trim() &&
-    name.length <= 255 &&
-    name !== '.' &&
-    name !== '..' &&
-    !/[\\/\p{Cc}\p{Bidi_Control}]/u.test(name)
-  );
-}
-
 export async function uploadOriginal(
   account: CloudCredentials,
   file: File,
@@ -77,7 +69,6 @@ export async function uploadOriginal(
 ): Promise<string> {
   try {
     signal.throwIfAborted();
-    const request = driveRequest(account, signal);
     if (
       !validName(file.name) ||
       file.size > FILE_INPUT_LIMIT ||
@@ -87,11 +78,21 @@ export async function uploadOriginal(
       throw new Error();
 
     await checkLocalFileFormat(file);
-    const id = await savePrivateFile(request, file, sha256, signal);
+    signal.throwIfAborted();
+    if (account.provider === 'dropbox') return await uploadDropboxOriginal(account, file, sha256, signal);
+    const id = await savePrivateFile(driveRequest(account, signal), file, sha256, signal);
     return 'https://drive.google.com/file/d/' + id + '/view';
   } catch (error) {
     signal.throwIfAborted();
-    if (error instanceof CloudUnauthorized) throw error;
+    if (error instanceof CloudUnauthorized || (account.provider === 'dropbox' && error instanceof UserError))
+      throw error;
+    if (account.provider === 'dropbox')
+      throw new UserError(
+        uiText(
+          'Dropboxに保存できませんでした。空き容量と保存先の共有設定を確認してください。',
+          'Could not save to Dropbox. Check free space and folder sharing settings.',
+        ),
+      );
     throw new UserError(
       uiText(
         'Google Driveにファイルを非公開で保存できませんでした。',
@@ -101,35 +102,20 @@ export async function uploadOriginal(
   }
 }
 
-// 実際の転送量も確認する。取得中に差し替わったファイルや長さ不明の応答でも上限を守る。
-async function readBytes(response: Response, size: number) {
-  if (!response.body) throw new Error();
-  const reader = response.body.getReader();
-  const bytes = new Uint8Array(size);
-  let offset = 0;
-  try {
-    const length = response.headers.get('Content-Length');
-    if (length !== null && Number(length) > size) throw new Error();
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      if (offset + value.byteLength > size) throw new Error();
-      bytes.set(value, offset);
-      offset += value.byteLength;
-    }
-    if (offset !== size) throw new Error();
-    return bytes;
-  } finally {
-    await reader.cancel();
-  }
-}
-
 export async function readOriginal(
   account: CloudCredentials,
   url: string,
   signal: AbortSignal,
 ): Promise<File> {
   try {
+    signal.throwIfAborted();
+    if (account.provider === 'dropbox') {
+      if (!dropboxReferenceId(url)) throw new Error();
+      const original = await readDropboxOriginal(account, url, signal);
+      await checkLocalFileFormat(original);
+      signal.throwIfAborted();
+      return original;
+    }
     const request = driveRequest(account, signal);
     const id = driveId(url);
     if (!id) throw new Error();
@@ -163,6 +149,13 @@ export async function readOriginal(
   } catch (error) {
     signal.throwIfAborted();
     if (error instanceof CloudUnauthorized) throw error;
+    if (account.provider === 'dropbox')
+      throw new UserError(
+        uiText(
+          'Dropboxから原本を取得できませんでした。保存したアカウントとファイルの場所を確認してください。',
+          'Could not retrieve the original. Check the Dropbox account and file location.',
+        ),
+      );
     throw new UserError(
       uiText(
         'Google Driveから読み取れませんでした。アクセス権とファイルの大きさ（16 MiBまで）を確認してください。',

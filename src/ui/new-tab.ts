@@ -209,9 +209,13 @@ function renderPins(data: Awaited<ReturnType<typeof readPins>>, n: number, start
     if (typeof link?.note === 'string' && /^[0-9a-f]{64}$/.test(link.note)) {
       const note = el('button', 'pinned-note');
       note.type = 'button';
-      const title = el('strong', '', link.title || uiText('メモ', 'My note'));
-      title.dir = 'auto';
-      note.append(icon('memo'), el('small', '', uiText('メモ', 'My note')), title);
+      note.append(icon('memo'), el('small', '', uiText('メモ', 'My note')));
+      // 新しいタブには無題のメモの本文も渡さない。種類名とアイコンだけで開ける。
+      if (link.title) {
+        const title = el('strong', '', link.title);
+        title.dir = 'auto';
+        note.append(title);
+      }
       note.onclick = async () => {
         if (n !== sequence || !targets.includes(editions.value)) return;
         note.disabled = true;

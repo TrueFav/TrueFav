@@ -120,7 +120,8 @@ function mockCreation(t: TestContext, hasFolder: boolean) {
 test('接続先と個別ファイルを限定し、曖昧な URL・未対応サービス・バックアップには通信しない', async (t) => {
   const { calls } = mockDrive(t);
   assert.equal(canUploadOriginal('googledrive'), true);
-  assert.equal(canUploadOriginal('dropbox'), false);
+  assert.equal(canUploadOriginal('dropbox'), true);
+  assert.equal(canUploadOriginal('remotestorage'), false);
   assert.equal(canReadOriginal('dropbox', url), false);
   for (const address of [
     url,
@@ -142,7 +143,7 @@ test('接続先と個別ファイルを限定し、曖昧な URL・未対応サ�
     await assert.rejects(readOriginal(account, address, signal));
   }
   const dropbox = { ...account, provider: 'dropbox' } as const;
-  await assert.rejects(uploadOriginal(dropbox, file, sha, signal));
+  await assert.rejects(uploadOriginal(dropbox, file, 'invalid', signal));
   await assert.rejects(readOriginal(dropbox, url, signal));
   await assert.rejects(uploadOriginal(account, new File([backup], '改名.txt'), sha, signal));
   await assert.rejects(uploadOriginal(account, file, "x' or 'x", signal));

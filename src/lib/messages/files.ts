@@ -1,6 +1,81 @@
 import type { TranslationTable } from './table';
 
 export const filesMessages: TranslationTable = {
+  'Shorten the file name to 190 characters or fewer to save it to Dropbox.': [
+    'Dropbox에 저장하려면 파일 이름을 190자 이내로 줄여 주세요.',
+    '请将文件名缩短至 190 个字符以内，然后保存到 Dropbox。',
+    '請將檔名縮短至 190 個字元以內，再儲存至 Dropbox。',
+  ],
+  'Upload to Dropbox': ['Dropbox에 업로드', '上传到 Dropbox', '上傳至 Dropbox'],
+  'Up to 100 MiB. Files with the same name and content are reused.': [
+    '최대 100 MiB. 이름과 내용이 같으면 기존 파일을 사용합니다.',
+    '最大 100 MiB。名称与内容均相同时会使用已有文件。',
+    '最大 100 MiB。名稱和內容都相同時會沿用現有檔案。',
+  ],
+  'Save to Dropbox and add': [
+    'Dropbox에 저장하고 카드 추가',
+    '保存到 Dropbox 并添加卡片',
+    '儲存至 Dropbox 並新增卡片',
+  ],
+  'Saving to Dropbox…': ['Dropbox에 저장 중…', '正在保存到 Dropbox…', '正在儲存至 Dropbox…'],
+  'Destination · {0} / Dropbox app folder / TrueFav Originals': [
+    '저장 위치 · {0} / Dropbox 앱 폴더 / TrueFav Originals',
+    '保存位置 · {0} / Dropbox 应用文件夹 / TrueFav Originals',
+    '儲存位置 · {0} / Dropbox 應用程式資料夾 / TrueFav Originals',
+  ],
+  'No sharing link is created. Existing links to this folder or its parents may give others access to the file.':
+    [
+      '공유 링크는 만들지 않습니다. 이 폴더나 상위 폴더에 기존 공유 링크가 있으면 다른 사람도 원본을 볼 수 있습니다.',
+      '不会创建共享链接。如果此文件夹或上级文件夹已有共享链接，其他人也可能看到原文件。',
+      '不會建立分享連結。如果此資料夾或上層資料夾已有分享連結，其他人也可能看到原始檔案。',
+    ],
+  'Connect to the same Dropbox account in TrueFav to retrieve the original.': [
+    '원본을 받으려면 TrueFav에서 저장할 때 사용한 Dropbox 계정에 연결하세요.',
+    '在 TrueFav 中连接保存时使用的 Dropbox 账号即可获取原文件。',
+    '在 TrueFav 中連接儲存時使用的 Dropbox 帳戶即可取得原始檔案。',
+  ],
+  'Build from Dropbox': ['Dropbox에서 만들기', '从 Dropbox 生成', '從 Dropbox 建立'],
+  'Download from Dropbox': ['Dropbox에서 원본 저장', '从 Dropbox 下载原文件', '從 Dropbox 下載原始檔案'],
+  'The file is in Dropbox. You can retry adding the card without uploading again.': [
+    '원본이 Dropbox에 저장되었습니다. 다시 업로드하지 않고 카드만 추가할 수 있습니다.',
+    '原文件已存入 Dropbox。可重试添加卡片，无需重新上传。',
+    '原始檔案已存入 Dropbox。可以重試新增卡片，不必重新上傳。',
+  ],
+  'Add file card': ['카드 추가', '添加文件卡片', '新增檔案卡片'],
+  'Save with another app': ['다른 앱으로 저장', '用其他应用保存', '使用其他 App 儲存'],
+  'Choose a file, then an app such as OneDrive. Only the selected app receives the file. Check sharing settings at the destination.':
+    [
+      '파일을 선택한 후 OneDrive 등 저장할 앱을 선택하세요. 선택한 앱에만 원본을 전달합니다. 저장 위치의 공유 설정도 확인하세요.',
+      '选择文件，再选择 OneDrive 等目标应用。原文件只会发给所选应用。请确认目标位置的共享设置。',
+      '選擇檔案，再選擇 OneDrive 等目標 App。只會將原始檔案傳給所選的 App。請確認儲存位置的分享設定。',
+    ],
+  'Choose file and app': ['파일과 앱 선택', '选择文件和应用', '選取檔案和 App'],
+  'Check the other app to confirm the save. To add a card, paste the file link without changing who can access it.':
+    [
+      '저장 결과는 선택한 앱에서 확인하세요. 카드를 추가하려면 접근 권한을 변경하지 않고 파일 링크를 복사해 붙여넣으세요.',
+      '请在目标应用中确认是否已保存。如需添加卡片，请在不改变访问权限的情况下复制文件链接并粘贴到这里。',
+      '請在目標 App 中確認儲存結果。如需新增卡片，請在不變更存取權限的情況下複製檔案連結並貼到這裡。',
+    ],
+  'Could not pass the file to another app. Check the file and available apps.': [
+    '다른 앱에 파일을 전달하지 못했습니다. 파일과 지원 앱을 확인하세요.',
+    '无法将文件传给其他应用。请检查文件和可用应用。',
+    '無法將檔案傳給其他 App。請檢查檔案和可用的 App。',
+  ],
+  'Connect Google Drive or Dropbox for sync to upload original files here.': [
+    'Google Drive 또는 Dropbox에 동기화하면 여기서 원본을 업로드할 수 있습니다.',
+    '连接 Google 云端硬盘或 Dropbox 进行同步后，即可在这里上传原文件。',
+    '連接 Google 雲端硬碟或 Dropbox 進行同步後，即可在這裡上傳原始檔案。',
+  ],
+  'Could not save to Dropbox. Check free space and folder sharing settings.': [
+    'Dropbox에 저장하지 못했습니다. 여유 공간과 폴더 공유 설정을 확인하세요.',
+    '无法保存到 Dropbox。请检查剩余空间和文件夹共享设置。',
+    '無法儲存到 Dropbox。請檢查剩餘空間和資料夾分享設定。',
+  ],
+  'Could not retrieve the original. Check the Dropbox account and file location.': [
+    '원본을 가져오지 못했습니다. Dropbox 계정과 파일 위치를 확인하세요.',
+    '无法获取原文件。请检查 Dropbox 账号和文件位置。',
+    '無法取得原始檔案。請檢查 Dropbox 帳戶和檔案位置。',
+  ],
   'Open in cloud': ['클라우드에서 열기', '在云端打开', '在雲端開啟'],
   'Cover and search data': ['표지와 검색 정보', '封面和搜索信息', '封面與搜尋資訊'],
   'Only on this device. The original and full text are not kept. Rebuild after changes.': [

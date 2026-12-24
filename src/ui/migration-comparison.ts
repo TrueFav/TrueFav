@@ -1,3 +1,4 @@
+import { cardHeading } from '../lib/card-heading';
 import { currentLanguage, uiText } from '../lib/i18n';
 import type { MigrationChoice, MigrationReview } from '../lib/migration-review';
 import { pendingMigration, resolveMigration } from '../lib/sync';
@@ -6,7 +7,7 @@ import { button, el } from './elements';
 
 function heading(card: Favorite) {
   if (card.deletedAt) return uiText('完全削除の記録', 'Permanent deletion record');
-  return (card.kind === 'bookmark' ? card.title : card.author.name) || card.url;
+  return card.kind === 'bookmark' ? cardHeading(card).headline : card.author.name || card.url;
 }
 
 // プレビューで外部画像を読み込まず、HTMLやMarkdownも実行しない。
@@ -14,7 +15,8 @@ function heading(card: Favorite) {
 function preview(card: Favorite) {
   const body = el('div', 'pending-memo-text');
   body.tabIndex = 0;
-  body.append(el('strong', '', heading(card)));
+  const title = heading(card);
+  if (title) body.append(el('strong', '', title));
   if (!card.deletedAt) {
     if (card.trashedAt) body.prepend(el('p', 'notice', uiText('ゴミ箱にあるカード', 'Card in the trash')));
     if (card.tags.length) body.append(el('p', '', card.tags.map((t) => '#' + t).join(' ')));

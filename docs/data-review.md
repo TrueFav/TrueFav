@@ -30,7 +30,7 @@
 | リンク確認 | [対象の判定と通信](../src/lib/link-check.ts)・[実行条件](../src/ui/link-checks.ts) | HEADでCookie・参照元・フラグメントを送らず、転送先を追跡しない。手動確認ではクエリを送る場合がある。週次確認は有効にしたサイトのクエリのないHTTPSに限定する |
 | クラウドへの接続 | [認証](../src/lib/cloud-auth.ts)・[同期](../src/lib/sync.ts) | 接続した保存先には、MCPで非共有にした項目も同期される。接続先の変更とMCPの共有範囲は別々に確認する |
 | ファイルの表紙と検索情報 | [作成処理](../src/lib/file-derivatives.ts)・[保存項目](../src/lib/file-cache.ts) | 「同じファイルを選ぶ」で原本を送信しない。本文と読み取り権限が端末の記録に混ざらず、生成した表紙や検索情報が同期やMCPへの書き出しに入らないことを確認する |
-| Driveの原本 | [取得](../src/lib/cloud-original.ts)・[アップロード](../src/lib/cloud-original-upload.ts) | 利用者が選んだアカウント、非共有の保存先、ファイルの大きさを確認する。カードの削除で原本を消さない |
+| Drive・Dropboxの原本 | [転送](../src/lib/cloud-original.ts)・[Drive](../src/lib/cloud-original-upload.ts)・[Dropbox](../src/lib/dropbox-original.ts) | アカウント、保存先の共有状態、サイズを確認する。公開リンクを作らず、原本をカードと一緒に消さない。Dropboxの直接保存カードはAI共有から除外する |
 
 ## SNSの操作と連携解除
 

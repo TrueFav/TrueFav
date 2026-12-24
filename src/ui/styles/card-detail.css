@@ -117,6 +117,9 @@ html:has(.card-detail[open]) {
 .detail-heading {
   margin-bottom: 1.6rem;
 }
+.detail-heading.untitled-note {
+  margin-bottom: 0.75rem;
+}
 .detail-meta,
 .detail-source,
 .detail-external,

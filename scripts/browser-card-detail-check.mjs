@@ -210,6 +210,28 @@ async function check(page, url) {
     await page.locator('.recent-start').waitFor();
     assert.equal(await page.locator('.recent-card').count(), 0);
   }
+  await page.reload();
+  await open(longTitle);
+  await edit();
+  await detail.locator('input[name=title]').fill('');
+  await save();
+  assert.equal(await detail.locator('.detail-title').count(), 0);
+  assert.equal(await detail.locator('.detail-heading').evaluate((h) => document.activeElement === h), true);
+  await width();
+  await close();
+  await page.reload();
+  const untitled = cards.filter({ hasText: '散歩の記録' });
+  await untitled.locator('.card-detail-open').click();
+  assert.equal(await untitled.locator('.page-title').count(), 0);
+  await detail.locator('.detail-read').waitFor();
+  assert.equal(await detail.locator('.detail-title').count(), 0);
+  assert.doesNotMatch(await detail.innerText(), /notes\.truefav\.invalid/);
+  await edit();
+  assert.equal(await detail.locator('input[name=title]').inputValue(), '');
+  await detail.locator('input[name=title]').fill(longTitle);
+  await save();
+  assert.equal(await detail.locator('.detail-title').innerText(), longTitle);
+  await close();
   assert.deepEqual(errors, []);
   console.log(
     'PASS',

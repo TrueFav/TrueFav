@@ -1,6 +1,6 @@
 # TrueFav Privacy Policy
 
-This policy covers the web app and browser extensions for TrueFav 0.23.2, 0.23.1, 0.23.0, 0.22.4, 0.22.3, 0.22.2, 0.22.1, 0.22.0, 0.21.5, 0.21.4, 0.21.3, 0.21.2, 0.21.1, 0.21.0, 0.20.6, 0.20.5, 0.20.4, 0.20.3, 0.20.2, 0.20.1 and 0.20.0, as well as the optional TrueFav New Tab 1.1.4, 1.1.3, 1.1.2, 1.1.1, 1.1.0 and 1.0.0 extension. It also covers the web app and browser extensions for TrueFav 0.19.9, 0.19.8, 0.19.7, 0.19.6, 0.19.5, 0.19.4, 0.19.3, 0.19.2, 0.19.1 and 0.19.0, the Chrome extensions for TrueFav 0.18.5, 0.18.4 and 0.18.3, the browser extensions for TrueFav 0.18.2, the live web app and PWA, the standalone demo and TrueFav MCP. Created 2026-12-15. Updated 2026-12-24.
+This policy covers the web app and browser extensions for TrueFav 0.23.3, 0.23.2, 0.23.1, 0.23.0, 0.22.4, 0.22.3, 0.22.2, 0.22.1, 0.22.0, 0.21.5, 0.21.4, 0.21.3, 0.21.2, 0.21.1, 0.21.0, 0.20.6, 0.20.5, 0.20.4, 0.20.3, 0.20.2, 0.20.1 and 0.20.0, as well as the optional TrueFav New Tab 1.1.5, 1.1.4, 1.1.3, 1.1.2, 1.1.1, 1.1.0 and 1.0.0 extension. It also covers the web app and browser extensions for TrueFav 0.19.9, 0.19.8, 0.19.7, 0.19.6, 0.19.5, 0.19.4, 0.19.3, 0.19.2, 0.19.1 and 0.19.0, the Chrome extensions for TrueFav 0.18.5, 0.18.4 and 0.18.3, the browser extensions for TrueFav 0.18.2, the live web app and PWA, the standalone demo and TrueFav MCP. Created 2026-12-15. Updated 2026-12-24.
 
 **When you save items normally or search your library, TrueFav does not send the contents of your cards or notes, or your search terms, to the developer.** Your browser stores your cards and the article text used for search. Cloud sync, automatic backups, AI sharing, automatic MCP file updates and weekly link checks are off by default. Recent cards is off by default. When enabled, your profile on this device keeps references to up to 30 cards. You can clear this history at any time. It is excluded from sync, backups and AI sharing.
 
@@ -48,18 +48,23 @@ Even if you clear a note, the previous text may remain on the device until sync 
 
 TrueFav stores cloud links as complete URLs, including any sharing tokens. When you save an open file in the extension, it uses the URL and tab title to identify the file name and format. Preview and Open in cloud open the destination in another tab. Pasting a link alone does not fetch the file. These services are excluded from weekly link checks, but manual checks may contact them.
 
-**TrueFav sends the original file to Google Drive only when you select Upload to Drive while connected and save.** It stores files up to 100 MiB in a private folder named `TrueFav Originals` at the root of the connected My Drive. It also records a SHA-256 checksum in Drive to reuse identical originals. For Dropbox and OneDrive files, you can register links only.
+**TrueFav sends the original file to Google Drive only when you select Upload to Drive while connected and save.** It stores files up to 100 MiB in a private folder named `TrueFav Originals` at the root of the connected My Drive. It also records a SHA-256 checksum in Drive to reuse identical originals. You can add OneDrive files by link.
 
-When creating a cover and search data, TrueFav reads the file you specify in one of two ways.
+**Uploading originals to Dropbox.** When you connect Dropbox in Main, select a file and confirm, TrueFav stores the original (up to 100 MiB) in `TrueFav Originals` inside its dedicated app folder. It prefixes the file name with a SHA-256 checksum and reuses an existing original if both name and content match. The card stores a file identifier for use in TrueFav. Sync and backups include this identifier. TrueFav excludes these cards from AI sharing.
+
+TrueFav does not create sharing links or change permissions. It skips destinations that Dropbox reports as shared. Some existing links, including view-only links to parent folders, may go undetected. Check sharing settings on parent folders before uploading.
+
+To create a cover and search data, choose how TrueFav reads the file.
 
 - **Select the same file.** Your browser reads the local file without uploading it. TrueFav also checks the format to help prevent accidental use of a backup or sync record.
 - **Build from Drive.** You manually retrieve a file that TrueFav has permission to access from the connected Google Drive. The limit is 16 MiB.
+- **Build from Dropbox.** Connect the same Dropbox account to retrieve an original you uploaded through TrueFav. You can also choose Download from Dropbox to save the original on your device.
 
 The browser stores the file name, size, checksum, a small cover if available and a bit sequence for search. The sequence records hashed combinations of characters from the text. It may be possible to infer whether a particular term appears. The cover may reveal part of the content. Take care on shared devices and use the option to remove the cover and search data from this device when you no longer need them. Searching does not retrieve the linked original.
 
 **Sync, backups and MCP sharing exclude original files, local paths and read permissions, extracted text, automatically generated covers and search bit sequences.** Sharing URLs and titles recorded on cards are included in regular sync, JSONL, JSON and CSV. Older local file cards may also include the file name, size, modification time, checksum and a link for opening the file on another device.
 
-After setting a cloud link, you can remove a copy or reference saved by an older version from the device file menu. Once permanent deletion of a card reaches a device, TrueFav also deletes its cover, search data and older copies or references on that device. Originals uploaded to Google Drive and files on your device remain.
+After setting a cloud link, you can remove a copy or reference saved by an older version from the device file menu. Once permanent deletion of a card reaches a device, TrueFav also deletes its cover, search data and older copies or references on that device. Originals uploaded to Google Drive or Dropbox and files on your device remain.
 
 ### Video thumbnails
 

@@ -97,7 +97,7 @@ describe('独立メモ', () => {
     assert.notEqual(note.id, other.id);
     assert.equal(await bookmarkId(note.url), note.id);
     assert.equal(other.text, '');
-    assert.ok(other.title && !other.title.includes('短編'));
+    assert.equal(other.title, '');
     assert.equal(await addDomainTags(), 0);
     assert.equal(domainTag(note.url), '');
     assert.deepEqual(note.tags, draft.tags);
@@ -111,6 +111,46 @@ describe('独立メモ', () => {
     assert.equal(supportsArticle(note), false);
     assert.equal(safeUrl(note.url), '');
     await assert.rejects(saveBookmark({ title: '', url: note.url, text: '' }), UserError);
+  });
+
+  test('無題のまま作成・編集でき、明示した「メモ」は本人が消すまで維持する', async () => {
+    const first = await saveNote({ ...draft, title: ' \t　' });
+    assert.equal(first.title, '');
+    assert.equal(first.memo, draft.memo);
+    assert.deepEqual(normalizePost({ ...first, title: undefined }), first);
+    assert.deepEqual(filterPosts([first], { text: 'メモ' }), []);
+    assert.deepEqual(filterPosts([first], { text: '短編' }), [first]);
+
+    const named = await saveNote({ title: 'メモ', memo: draft.memo }, first);
+    assert.equal(named.title, 'メモ');
+    const edited = await saveNote({ memo: '編集した内容' }, named);
+    assert.equal(edited.title, 'メモ');
+    const cleared = await saveNote({ title: '', memo: edited.memo! }, edited);
+    assert.equal(cleared.id, first.id);
+    assert.equal(cleared.title, '');
+    assert.equal(cleared.text, '');
+    assert.ok(cleared.updatedAt > edited.updatedAt);
+    assert.deepEqual(await saveNote({ memo: edited.memo! }, cleared), cleared);
+    assert.deepEqual(await listPending(), [cleared]);
+    assert.deepEqual(await listPosts(), [cleared]);
+  });
+
+  test('別の端末がタイトルを消したら空のまま受信し、JSON・CSV・バックアップからも同じカードを復元する', async () => {
+    const note = await saveNote(draft);
+    await markSynced(note.id, note.updatedAt);
+    const remote = { ...note, title: '', updatedAt: new Date(Date.parse(note.updatedAt) + 1).toISOString() };
+    assert.equal(await mergeRemote(remote), true);
+    assert.deepEqual(await listPosts(), [remote]);
+    assert.deepEqual(await listPending(), []);
+    assert.deepEqual(parseImport(exportJSON([remote]), 'json'), { posts: [remote], skipped: 0 });
+    assert.deepEqual(parseImport(exportCSV([remote]), 'csv'), { posts: [remote], skipped: 0 });
+    const parts: Blob[] = [];
+    await writeBackup(async (part) => {
+      parts.push(part);
+    });
+    await fresh();
+    assert.equal((await restoreBackup(new Blob(parts)))?.imported, 1);
+    assert.deepEqual(await listPosts(), [remote]);
   });
 
   test('本文の未入力・上限超過と内部キーへの不正な入力を保存前に拒否する', async () => {

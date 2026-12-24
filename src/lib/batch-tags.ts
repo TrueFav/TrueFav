@@ -1,3 +1,4 @@
+import { cardHeading } from './card-heading';
 import { domainTag, isSiteTag } from './domain-tags';
 import { uiText } from './i18n';
 import type { Favorite } from './types';
@@ -17,7 +18,8 @@ export function tagSelection(posts: Favorite[], ids: ReadonlySet<string>) {
     for (const tag of item.tags) {
       if (!isSiteTag(tag, site)) counts.set(tag, (counts.get(tag) ?? 0) + 1);
     }
-    const text = (item.kind === 'bookmark' ? item.title : item.text || item.author.name) || item.url;
+    const text =
+      item.kind === 'bookmark' ? cardHeading(item).title : item.text || item.author.name || item.url;
     targets.push({
       id: item.id,
       updatedAt: item.updatedAt,

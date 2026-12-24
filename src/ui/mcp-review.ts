@@ -1,3 +1,4 @@
+import { cardHeading } from '../lib/card-heading';
 import { uiText } from '../lib/i18n';
 import type { BatchProgress, BatchResult } from '../lib/mcp-batch';
 import type { McpRequest, WriteOp } from '../lib/mcp-request';
@@ -50,7 +51,14 @@ function reviewRequest(row: McpRequest, review: Review) {
   const target = 'id' in row ? library.posts.find((p) => p.id === row.id) : undefined;
   const title = el('strong', '', label(row.op));
   card.append(title);
-  if (target) card.append(el('div', '', target.kind === 'bookmark' ? target.title : target.text));
+  if (target) {
+    // 置き換え時はすぐ下に現在の全文を出すので、本文を繰り返さない。
+    const subject =
+      target.kind === 'post'
+        ? target.text
+        : target.title || (row.op === 'replace' ? '' : cardHeading(target).title);
+    if (subject) card.append(el('div', '', subject));
+  }
   if ('title' in row && row.title) card.append(el('div', '', row.title));
   if ('url' in row) card.append(el('div', '', row.url));
   if (row.op === 'replace' && target?.memo) {

@@ -122,7 +122,7 @@ export async function prepareDropboxCursor(value: object) {
 }
 
 // 日本語のファイル名も HTTP ヘッダーに入るよう、ASCII の範囲外の文字を変換する。
-function headerJSON(value: unknown): string {
+export function headerJSON(value: unknown): string {
   return JSON.stringify(value).replace(
     /[\u007f-\uffff]/g,
     (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`,

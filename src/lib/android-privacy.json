@@ -29,7 +29,15 @@
         ],
         [
           "クラウド同期とファイル",
-          "接続を選ぶと、Google DriveまたはDropboxの認証情報とメールアドレス・アカウントIDを接続の維持とアカウントの確認に使い、選んだプロファイルのカード、メモ、添付画像の圧縮したコピーなどを同期します。原本のアップロードを選ぶと、そのファイルもGoogle Driveに送ります。通信にはHTTPSを使用し、メインの保存済み認証情報はAndroid Keystoreを利用して保護します。同期を止めても保存したデータは残ります。"
+          "接続を選ぶと、Google DriveまたはDropboxの認証情報とメールアドレス・アカウントIDを接続の維持とアカウントの確認に使い、選んだプロファイルのカード、メモ、添付画像の圧縮したコピーなどを同期します。通信にはHTTPSを使用し、メインの保存済み認証情報はAndroid Keystoreを利用して保護します。同期を止めても保存したデータは残ります。"
+        ],
+        [
+          "ファイル原本の保存",
+          "メインでアップロードを選び、保存を確定すると、選んだ原本を接続中のGoogle DriveまたはDropboxの「TrueFav Originals」に保存します。Dropboxでは専用アプリフォルダー内に保存し、カードにはファイルの識別子を記録します。共有リンクの発行や公開範囲の変更はしません。既存の共有リンクをすべて検出できるとは限りません。事前に親フォルダーの共有設定も確認してください。カードを削除しても原本は残ります。Dropboxの保存名には内容の照合値を付けます。このカードはAI共有から除外し、同じDropboxへの接続中に原本を取得できます。"
+        ],
+        [
+          "他のアプリで保存",
+          "「他のアプリで保存」を選ぶと、指定したファイルを選択先のアプリが一時的に読み取れるようになります。保存先や共有範囲はそのアプリで確認してください。TrueFavは保存後のリンクを自動で受け取りません。"
         ],
         [
           "AI連携は任意です",
@@ -71,7 +79,15 @@
         ],
         [
           "Cloud sync and files",
-          "If you connect Google Drive or Dropbox, TrueFav uses your email address, account ID and credentials to verify the account and maintain access. Cards, notes and compressed copies of attached images in selected profiles sync with your storage. Choosing to upload an original file sends it to Google Drive. Connections use HTTPS. Stored main profile credentials are protected with Android Keystore. Stopping sync keeps existing copies."
+          "If you connect Google Drive or Dropbox, TrueFav uses your email address, account ID and credentials to verify the account and maintain access. Cards, notes and compressed copies of attached images in selected profiles sync with your storage. Connections use HTTPS. Stored main profile credentials are protected with Android Keystore. Stopping sync keeps existing copies."
+        ],
+        [
+          "Uploading original files",
+          "When you choose an upload in Main and confirm, TrueFav saves the selected original in TrueFav Originals on the connected Google Drive or Dropbox account. On Dropbox, this folder is inside the dedicated app folder and the card stores a file identifier. TrueFav does not create sharing links or change access permissions. Existing links may go undetected. Check sharing settings on parent folders before uploading. Deleting the card leaves the original in place. Dropbox file names include a content checksum. TrueFav excludes these cards from AI sharing. Reconnect the same Dropbox account to download the original."
+        ],
+        [
+          "Save with another app",
+          "If you choose to save with another app, that app receives temporary read access to the file you select. Check the destination and sharing settings in that app. TrueFav does not automatically receive a link after saving."
         ],
         [
           "Optional AI connections",
@@ -113,7 +129,15 @@
         ],
         [
           "클라우드 동기화와 파일",
-          "Google Drive 또는 Dropbox에 연결하면 이메일 주소, 계정 ID와 인증 정보로 계정을 확인하고 연결을 유지합니다. 선택한 프로필의 카드, 메모, 첨부 이미지의 압축 사본 등을 동기화합니다. 원본을 업로드하면 해당 파일이 Google Drive로 전송됩니다. HTTPS로 통신하며 기본 프로필에 저장된 인증 정보는 Android Keystore로 보호합니다. 동기화를 중지해도 기존 사본은 유지됩니다."
+          "Google Drive 또는 Dropbox에 연결하면 이메일 주소, 계정 ID와 인증 정보로 계정을 확인하고 연결을 유지합니다. 선택한 프로필의 카드, 메모, 첨부 이미지의 압축 사본 등을 동기화합니다. HTTPS로 통신하며 기본 프로필에 저장된 인증 정보는 Android Keystore로 보호합니다. 동기화를 중지해도 기존 사본은 유지됩니다."
+        ],
+        [
+          "파일 원본 저장",
+          "기본 프로필에서 원본을 선택하고 업로드를 확정하면 연결된 Google Drive 또는 Dropbox의 TrueFav Originals 폴더에 파일을 저장합니다. Dropbox에서는 전용 앱 폴더 안에 저장하며 카드에는 파일 식별자를 기록합니다. TrueFav는 공유 링크를 만들거나 접근 권한을 변경하지 않습니다. 기존 공유 링크를 모두 감지할 수는 없으므로 업로드 전에 상위 폴더의 공유 설정도 확인하세요. 카드를 삭제해도 원본은 남습니다. Dropbox에 저장하는 파일 이름에는 내용 확인용 해시값을 붙입니다. 이 카드는 AI 공유에서 제외하며 같은 Dropbox 계정에 연결하면 원본을 다운로드할 수 있습니다."
+        ],
+        [
+          "다른 앱으로 저장",
+          "다른 앱으로 저장하면 선택한 앱에 지정한 파일을 일시적으로 읽을 권한을 부여합니다. 해당 앱에서 저장 위치와 공유 범위를 확인하세요. 저장 후 링크가 TrueFav로 자동 전달되지는 않습니다."
         ],
         [
           "선택 사항인 AI 연결",
@@ -155,7 +179,15 @@
         ],
         [
           "云同步和文件",
-          "连接 Google Drive 或 Dropbox 后，我们使用邮箱地址、账号 ID 和身份验证信息核对账号并维持连接，将选定配置中的卡片、笔记及所附图片的压缩副本等同步到您的云端。选择上传原文件时会将该文件发送到 Google Drive。通信使用 HTTPS，主配置保存的凭据通过 Android Keystore 保护。停止同步后仍会保留已有副本。"
+          "连接 Google Drive 或 Dropbox 后，我们使用邮箱地址、账号 ID 和身份验证信息核对账号并维持连接，将选定配置中的卡片、笔记及所附图片的压缩副本等同步到您的云端。通信使用 HTTPS，主配置保存的凭据通过 Android Keystore 保护。停止同步后仍会保留已有副本。"
+        ],
+        [
+          "保存原文件",
+          "在主配置中选择上传并确认保存后，TrueFav 会将指定的原文件保存到已连接的 Google Drive 或 Dropbox 的 TrueFav Originals 文件夹。在 Dropbox 中，该文件夹位于应用专用文件夹内，卡片会记录文件标识符。TrueFav 不会创建共享链接或更改访问权限。已有的共享链接可能无法全部检测到，请在上传前检查上级文件夹的共享设置。删除卡片后，原文件仍会保留。保存到 Dropbox 的文件名包含内容校验值。此类卡片不会与 AI 共享，连接同一 Dropbox 账号即可下载原文件。"
+        ],
+        [
+          "使用其他应用保存",
+          "选择使用其他应用保存时，您选定的应用将获得对指定文件的临时读取权限。请在该应用中确认保存位置和共享范围。TrueFav 不会自动收到保存后的链接。"
         ],
         [
           "可选的 AI 连接",
@@ -197,7 +229,15 @@
         ],
         [
           "雲端同步和檔案",
-          "連線至 Google Drive 或 Dropbox 後，我們會使用電子郵件地址、帳戶 ID 和驗證資訊核對帳戶並維持連線，將所選設定檔的卡片、筆記及附加圖片的壓縮副本等同步至您的雲端。選擇上傳原始檔時會將該檔案傳送至 Google Drive。通訊使用 HTTPS，主要設定檔儲存的憑證由 Android Keystore 保護。停止同步後仍會保留現有副本。"
+          "連線至 Google Drive 或 Dropbox 後，我們會使用電子郵件地址、帳戶 ID 和驗證資訊核對帳戶並維持連線，將所選設定檔的卡片、筆記及附加圖片的壓縮副本等同步至您的雲端。通訊使用 HTTPS，主要設定檔儲存的憑證由 Android Keystore 保護。停止同步後仍會保留現有副本。"
+        ],
+        [
+          "儲存原始檔",
+          "在主要設定檔中選擇上傳並確認儲存後，TrueFav 會將指定的原始檔儲存到已連線的 Google Drive 或 Dropbox 的 TrueFav Originals 資料夾。在 Dropbox 中，這個資料夾位於應用程式專用資料夾內，卡片會記錄檔案識別碼。TrueFav 不會建立分享連結或變更存取權限。系統可能無法偵測所有現有分享連結，請在上傳前確認上層資料夾的分享設定。刪除卡片後，原始檔仍會保留。儲存至 Dropbox 的檔名含有內容校驗值。這類卡片不會與 AI 分享，連線至同一個 Dropbox 帳號即可下載原始檔。"
+        ],
+        [
+          "使用其他應用程式儲存",
+          "選擇使用其他應用程式儲存時，您選用的應用程式會取得暫時讀取指定檔案的權限。請在該應用程式中確認儲存位置及分享範圍。TrueFav 不會自動收到儲存後的連結。"
         ],
         [
           "選用的 AI 連線",

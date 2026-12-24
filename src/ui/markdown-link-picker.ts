@@ -47,7 +47,7 @@ export function noteLinkPicker(
       input.selectionStart,
       input.selectionEnd,
       target,
-      target.startsWith('truefav-card:') ? '' : cardHeading(note).title,
+      target.startsWith('truefav-card:') ? '' : cardHeading(note).headline,
     );
     if (!text) {
       status.textContent = uiText(
@@ -72,6 +72,7 @@ export function noteLinkPicker(
         heading.title,
         site,
         note.text,
+        !heading.headline && heading.note?.memo,
         ...note.tags,
         ...(heading.note?.noteAliases ?? []),
         heading.note?.notePath,
@@ -95,7 +96,7 @@ export function noteLinkPicker(
           el(
             'small',
             '',
-            [site, (note.text || note.memo || '').slice(0, 65), note.savedAt.slice(0, 10)]
+            [site, heading.headline && (note.text || note.memo || '').slice(0, 65), note.savedAt.slice(0, 10)]
               .filter(Boolean)
               .join(' · '),
           ),

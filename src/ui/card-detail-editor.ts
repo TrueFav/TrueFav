@@ -27,7 +27,11 @@ export function detailEditor(
     title.name = 'title';
     title.maxLength = 2048;
     title.value = note.title;
-    const field = el('label', 'bookmark-field', uiText('タイトル', 'Title'));
+    const field = el(
+      'label',
+      'bookmark-field',
+      uiText('タイトル', 'Title') + uiText('（任意）', ' (optional)'),
+    );
     field.append(title);
     form.append(field);
   }

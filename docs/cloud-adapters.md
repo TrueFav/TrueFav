@@ -16,7 +16,7 @@
 | Web版の認証画面への移動と戻り先の検査 | [web-auth.ts](../src/lib/web-auth.ts) |
 | Google Driveでフォルダーを探す、作成する | [drive-pagination.ts](../src/lib/drive-pagination.ts)、[drive-folders.ts](../src/lib/drive-folders.ts) |
 | Google Driveでカードや本文を送信する | [drive-upload.ts](../src/lib/drive-upload.ts) |
-| 利用者が選んだ原本をDriveに保存・取得する | [cloud-original-upload.ts](../src/lib/cloud-original-upload.ts)、[cloud-original.ts](../src/lib/cloud-original.ts) |
+| 利用者が選んだ原本を保存・取得する | [共通の入口](../src/lib/cloud-original.ts)、[Google Drive](../src/lib/cloud-original-upload.ts)、[Dropbox](../src/lib/dropbox-original.ts) |
 | Dropboxの保存処理を補正する | [dropbox-compat.ts](../src/lib/dropbox-compat.ts) |
 
 ## メインの同期を追う
@@ -66,7 +66,13 @@
 
 - 「Driveにアップロード」の保存先はマイドライブ直下の `TrueFav Originals` です。名前だけで既存のフォルダーを選ばず、作成時のアプリ用の印、所有者、共有状態、親を確認します。ファイルは100 MiBまでで、内容のSHA-256を照合して再利用します。カードの削除や書き込みの失敗を理由にDriveの原本を削除しません。
 - 「Driveから作成」では、接続中のアカウントがTrueFavに読み取りを許可した対象ファイルだけを取得します。上限は16 MiBです。通常の閲覧権限だけでは `drive.file` で取得できない場合があります。
-- 接続先を切り替えた場合や認証が切れた場合は、先ほどのファイルを別のアカウントへ送らないようにします。DropboxとOneDriveのファイルカードにはリンクを使います。
+- 接続先を切り替えた場合や認証が切れた場合は、先ほどのファイルを別のアカウントへ送らないようにします。DropboxやOneDriveからコピーしてきたリンクを、認証付きのダウンロードに使いません。
+
+## Dropboxの原本を扱うとき
+
+- メインの接続で本人が保存を選んだ原本だけを対象にします。100 MiB以下のファイルを専用アプリフォルダー内の `TrueFav Originals` に保存します。ファイル名の先頭にSHA-256照合値を付け、名前と内容が一致する原本を再利用します。
+- 共有リンクの発行や権限変更は行いません。Dropboxから共有中と分かる保存先では処理を止めます。既存の閲覧用リンクをすべて検出できるとは限らないため、親フォルダーの共有設定も確認するよう案内します。
+- カードはTrueFav専用のファイル識別子で参照します。共有URLや認証情報をカードに記録せず、AI共有の対象から除外します。原本の取得時は同じDropboxへの接続と保存先を再確認します。同期データや任意のファイルを取得できないことをテストします。
 
 ## 複数の端末で初めて保存するとき
 

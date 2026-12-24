@@ -1,3 +1,4 @@
+import { noteLabel } from '../lib/card-heading';
 import type { Favorite } from '../lib/types';
 import { uiText } from '../lib/i18n';
 import type { MarkdownOptions } from '../lib/markdown';
@@ -17,14 +18,6 @@ import { button, el } from './elements';
 import { action } from './dialogs';
 import { revisionPreview } from '../lib/memo-revisions';
 
-export function sourceTitle(post: Favorite) {
-  return (
-    (post.kind === 'bookmark' && post.title) ||
-    post.memo?.trim().split('\n', 1)[0].slice(0, 90) ||
-    uiText('メモ', 'My note')
-  );
-}
-
 export function appendBacklinks(
   parent: HTMLElement,
   post: Favorite,
@@ -41,7 +34,7 @@ export function appendBacklinks(
   details.addEventListener('toggle', () => {
     if (!details.open || details.childElementCount > 1) return;
     for (const source of sources) {
-      const label = source.kind === 'bookmark' && source.notePath ? source.notePath : sourceTitle(source);
+      const label = source.kind === 'bookmark' && source.notePath ? source.notePath : noteLabel(source);
       details.append(button(label, 'note-backlink', () => open(source), 'link'));
     }
   });

@@ -817,6 +817,31 @@ function releaseContents(open: Open) {
       'p',
       '',
       uiText(
+        'タイトルなしでメモを保存できます。一覧と詳細では、本文やチェックリストから表示します。既存のタイトルは、編集画面で消して保存すると外せます。',
+        'Save a note without a title. The library and card details start with the text or checklist. To remove an existing title, clear it in the editor and save.',
+      ),
+    ),
+    el(
+      'p',
+      '',
+      uiText(
+        '旧版で保存や復元をすると、空のタイトルが再び補われることがあります。同期しているほかの端末でもTrueFavを更新してください。',
+        'Older versions may add a title when saving or restoring a note. Update TrueFav on your other synced devices too.',
+      ),
+    ),
+    el(
+      'p',
+      '',
+      uiText(
+        'メインの同期先がDropboxの場合、「ファイルを追加」から原本をDropboxにアップロードできます。共有リンクは作成せず、公開範囲も変えません。',
+        'If your main profile syncs with Dropbox, choose Add file to upload an original file to Dropbox. TrueFav keeps the existing access settings and creates no sharing link.',
+      ),
+    ),
+    el('h3', '', heading('0.23.2')),
+    el(
+      'p',
+      '',
+      uiText(
         '端末内の下書きとオフライン用の控えを整理できます。検索結果を順番に開いたり、検索語がどこに一致したかを確認したりできます。',
         'Manage drafts and offline copies on this device. Browse matching cards in order and see where your search terms matched.',
       ),

@@ -12,6 +12,18 @@ interface MarkdownNote {
 
 const memoLimit = 100_000;
 
+// TrueFav の Markdown 書き出し時だけ、ファイル名とは別に「タイトルなし」を記録する。
+export const emptyTitleProperty = 'truefav-title: ""';
+const emptyTitleHeader = '---\n' + emptyTitleProperty + '\n';
+
+function withoutEmptyTitle(body: string) {
+  if (!body.startsWith(emptyTitleHeader)) return;
+  const rest = body.slice(emptyTitleHeader.length);
+  if (rest.startsWith('---\n\n')) return rest.slice(5);
+  // 既存のプロパティやタグ、別名はそのまま本文に残す。
+  if (/^(?:---|\.\.\.)[ \t]*$/m.test(rest)) return '---\n' + rest;
+}
+
 // 選択したルートの名前は保存しない。保管庫内の設定、プラグイン、ゴミ箱も読まない。
 export function markdownPath(file: File) {
   const relative = file.webkitRelativePath;
@@ -158,7 +170,7 @@ export async function parseMarkdownFiles(files: readonly File[]) {
     }
 
     // UTF-16の1単位につきUTF-8で最大3バイト。先頭のBOMは文字数に含めない。
-    if (title.length > 2048 || file.size > memoLimit * 3 + 3) {
+    if (title.length > 2048 || file.size > memoLimit * 3 + 3 + emptyTitleHeader.length + 5) {
       oversized++;
       continue;
     }
@@ -174,6 +186,8 @@ export async function parseMarkdownFiles(files: readonly File[]) {
       continue;
     }
 
+    const untitled = withoutEmptyTitle(body);
+    body = untitled ?? body;
     // プロパティ、内部リンク、画像やHTMLの記述も本文の一部として残す。
     if (!body.trim() || /[\x00-\x08\x0b-\x1f\x7f-\x9f]/.test(body)) {
       skipped++;
@@ -184,8 +198,8 @@ export async function parseMarkdownFiles(files: readonly File[]) {
       continue;
     }
     const note: MarkdownNote = { title, body, fileName };
-    const pageTitle = notionPageTitle(file.name, body);
-    if (pageTitle) {
+    const pageTitle = untitled === undefined ? notionPageTitle(file.name, body) : '';
+    if (pageTitle !== undefined) {
       // 旧版と同じファイルを再度選んだときの重複判定には整形前の名前を使う。
       note.originalTitle = title;
       note.title = pageTitle;

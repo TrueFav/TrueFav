@@ -272,6 +272,19 @@ async function exercise(page) {
   await filter('すべて').click();
   await checkMemoConflicts(page, revisedDrive.title);
   await checkLegacyCard(page);
+  // 別の端末から来たDropboxの原本参照は接続していなくても編集できる。
+  const original = card('共有リンクなし.txt');
+  await original.locator('button.page-title').click();
+  await modal.locator('.detail-read').getByRole('button', { name: 'Dropboxから原本を保存' }).waitFor();
+  assert.doesNotMatch(await modal.innerText(), /truefav\.invalid|PrivateExample/);
+  assert.equal(await page.locator('a[href*="files.truefav.invalid"]').count(), 0);
+  await page.keyboard.press('Escape');
+  await original.getByRole('button', { name: 'ファイル情報を編集' }).click();
+  assert.equal(await form.locator('input[type=url]:visible').count(), 0);
+  await form.getByLabel('タイトル').fill('非公開のメモ.txt');
+  await save();
+  await card('非公開のメモ.txt').locator('button.original-link').waitFor();
+  console.log('PASS: private Dropbox card details and editing without an external link');
 }
 
 // 同じ保存先を開いた別タブから、編集中のカードに新しいメモを届ける。
@@ -343,6 +356,8 @@ async function checkLegacyCard(page) {
       return Array.from(new Uint8Array(bytes), (n) => n.toString(16).padStart(2, '0')).join('');
     }
     const id = 'web-' + (await digest(url));
+    const original = 'https://files.truefav.invalid/dropbox/PrivateExample';
+    const originalId = 'web-' + (await digest(original));
     const source = new Blob([content]);
     const info = { name, size: source.size, modified: Date.now(), sha256: await digest(content) };
     const now = new Date().toISOString();
@@ -365,6 +380,16 @@ async function checkLegacyCard(page) {
         updatedAt: now,
       });
       tx.objectStore('meta').put({ info, source }, 'local-file:' + id);
+      tx.objectStore('posts').add({
+        kind: 'bookmark',
+        id: originalId,
+        url: original,
+        title: '共有リンクなし.txt',
+        text: '',
+        tags: [],
+        savedAt: now,
+        updatedAt: now,
+      });
       await new Promise((resolve, reject) => {
         tx.oncomplete = resolve;
         tx.onabort = () => reject(tx.error);

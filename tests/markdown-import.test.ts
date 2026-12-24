@@ -193,6 +193,29 @@ test('文字数の上限はUTF-8のバイト数と区別し、超えたノート
   assert.equal(result.notes[1].body.length, 100_000);
 });
 
+test('TrueFav以外の無題らしいファイル名や本文はそのまま取り込み、書き出し用の空タイトルだけを扱う', async () => {
+  const name = '2026-12-24 03-04-05';
+  const marker = '---\ntruefav-title: ""\n---\n\n';
+  const longest = '雪'.repeat(100_000);
+  const content = '本文の例\n' + marker + '続き';
+  const unfinished = '---\ntruefav-title: ""\n続き';
+  const result = await parseMarkdownFiles([
+    note(name + '.md', content),
+    note('未完成.md', unfinished),
+    note('上限.md', marker + longest),
+    note('超過.md', marker + longest + '字'),
+    note('空本文.md', marker),
+  ]);
+  assert.equal(result.notes[0].title, name);
+  assert.equal(result.notes[0].body, content);
+  assert.equal(result.notes[1].title, '未完成');
+  assert.equal(result.notes[1].body, unfinished);
+  assert.equal(result.notes[2].title, '');
+  assert.equal(result.notes[2].body, longest);
+  assert.equal(result.oversized, 1);
+  assert.equal(result.skipped, 1);
+});
+
 test('件数と合計サイズの上限はファイルを読み始める前に検査する', async (t) => {
   const first = note('最初.md', 'A');
   const read = t.mock.method(first, 'arrayBuffer');

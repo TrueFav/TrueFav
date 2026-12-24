@@ -149,6 +149,20 @@ async function inbox(t: TestContext, source: 'local' | 'remote') {
   return { key, name, entry };
 }
 
+for (const source of ['local', 'remote'] as const) {
+  test(source + ' MCPからの無題メモは承認後も本文をタイトルや概要に複製しない', async (t) => {
+    const { key } = await inbox(t, source);
+    const row = note();
+    assert.equal(await commitMcpRequest(key, row, 'approve', source), 'applied');
+    const id = (await mcpHistory()).find((edit) => edit.requestId === row.requestId)?.id;
+    const saved = (await listPosts()).find((post) => post.id === id);
+    assert.ok(saved?.kind === 'bookmark');
+    assert.equal(saved.title, '');
+    assert.equal(saved.memo, '保存するメモ');
+    assert.equal(saved.text, '');
+  });
+}
+
 test('分割時、詳細で全文を許可しても検索索引で切れたメモの置き換えは保存時に拒否する', async (t) => {
   const { key, name, entry } = await inbox(t, 'remote');
   await setMeta(name, {

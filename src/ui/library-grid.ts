@@ -1,3 +1,4 @@
+import { cardHeading } from '../lib/card-heading';
 import { uiText } from '../lib/i18n';
 import type { Favorite } from '../lib/types';
 import { releaseCardImages, retainCovers, type RetainedCovers } from './card-media';
@@ -56,7 +57,10 @@ export function createLibraryGrid(
             .filter((post) => cardPins.has(post.id))
             .map((post) => ({
               id: post.id,
-              label: (post.kind === 'bookmark' ? post.title : post.author.name) || post.text || post.url,
+              label:
+                post.kind === 'bookmark'
+                  ? cardHeading(post).title
+                  : post.author.name || post.text || post.url,
             })),
         ),
       );

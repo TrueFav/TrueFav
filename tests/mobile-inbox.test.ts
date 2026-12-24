@@ -153,6 +153,7 @@ describe('モバイルの共有受信', () => {
     const [note] = await listRecords();
     assert(note.kind === 'bookmark');
     assert.equal(note.id, id);
+    assert.equal(note.title, '');
     assert.equal(note.memo, text + '\n\n価格を見る');
     const edit = await saveNote({ memo: '本人が編集' }, note);
     assert.deepEqual(await importReceipt(input), { status: 'duplicate', id });
@@ -170,6 +171,8 @@ describe('モバイルの共有受信', () => {
     };
     await importReceipt(input);
     const [note] = await listRecords();
+    assert(note.kind === 'bookmark');
+    assert.equal(note.title, '');
     assert.equal(note.url, noteUrl(input.receiptId));
     assert.equal(note.savedAt, '2026-01-02T03:04:05.000Z');
     assert.equal(note.memo, '![](image-1.webp)');

@@ -12,6 +12,7 @@ export type Capability =
   | 'cloudSync'
   | 'profileSync'
   | 'widgets'
+  | 'fileHandoff'
   | 'quickWidget';
 
 export interface AppPlatform {
@@ -44,7 +45,10 @@ export function appPlatform(target: AppTarget, environment: Environment = {}): A
     if (native) capabilities.add('aiSettings');
     if (native && environment.mobileBridge) {
       capabilities.add('widgets');
-      if (target === 'android') capabilities.add('quickWidget');
+      if (target === 'android') {
+        capabilities.add('quickWidget');
+        capabilities.add('fileHandoff');
+      }
     }
   }
   return { target, supports: (capability) => capabilities.has(capability) };

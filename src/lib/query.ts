@@ -5,7 +5,7 @@ import { clipPost, hasPostAuthor, mediaPost, pixivArtworkId, socialLabel, youtub
 import { inlineLinks } from './text-links';
 import { domainTag, isSiteTag, siteName, sourceSite, unorganized } from './domain-tags';
 import { postAuthor, postText } from './post-details';
-import { fileLink } from './file-links';
+import { dropboxReferenceId, fileLink } from './file-links';
 import { describeFile } from './file-card';
 import { isNoteUrl } from './note-url';
 import { matchesAuthor } from './author-filter';
@@ -52,7 +52,7 @@ export function bookmarkSearchText(p: Bookmark) {
       postText(p),
       p.memo ?? '',
       p.title,
-      file?.local ? '' : p.url,
+      file?.local || dropboxReferenceId(p.url) ? '' : p.url,
       ...(file ? [file.name, file.label, file.source, file.format] : []),
       p.social ? socialLabel(p.social) : '',
       postAuthor(p),

@@ -1,3 +1,4 @@
+import { cardHeading } from '../lib/card-heading';
 import { currentLanguage, uiText } from '../lib/i18n';
 import { setupInbox, stopInbox, withMcpExport } from '../lib/mcp-export';
 import { approveInboxBatch, inspectInbox, decideMcpRequest, receiveMcpRequests } from '../lib/mcp-inbox';
@@ -179,9 +180,9 @@ export function mcpInboxControls(panel: HTMLElement) {
     for (const entry of entries) {
       const post = posts.get(entry.id);
       const line = el('div', 'inbox-card');
-      const name = post ? (post.kind === 'bookmark' ? post.title : post.text).slice(0, 90) : '';
+      const name = post ? (post.kind === 'bookmark' ? cardHeading(post).title : post.text).slice(0, 90) : '';
       line.append(
-        el('div', '', label(entry.op) + ' · ' + name),
+        el('div', '', name ? label(entry.op) + ' · ' + name : label(entry.op)),
         hint(new Date(entry.applied).toLocaleString(currentLanguage())),
         task(uiText('取り消す', 'Undo change'), () => undo([entry])),
       );

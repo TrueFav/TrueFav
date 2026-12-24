@@ -8,7 +8,7 @@ import { currentLanguage, languages, setLanguage } from '../src/lib/i18n';
 import { createShortcutStore } from '../src/lib/library-shortcuts';
 import { extractOfflineBackup } from '../src/lib/offline-import';
 import { writeOfflineHtml } from '../src/lib/offline-viewer';
-import { listPosts, saveBookmark } from '../src/lib/repository';
+import { listPosts, saveBookmark, saveNote } from '../src/lib/repository';
 import { UserError } from '../src/lib/user-error';
 import { attached } from './image-fixture';
 
@@ -45,6 +45,29 @@ test('5言語のオフラインHTMLを別言語で読み、空の一覧・BOM・
     const file = await extractOfflineBackup(new Blob(['\uFEFF', html.replaceAll('\n', '\r\n')]));
     assert.equal((await verifyBackup(file)).count, 0);
   }
+});
+
+test('オフラインHTMLの無題メモを別言語で復元しても、タイトルに本文や種類名を補わない', async (t) => {
+  await fresh();
+  t.after(fresh);
+  const previous = currentLanguage();
+  t.after(() => setLanguage(previous));
+  setLanguage('ja');
+  const draft = await saveNote({ memo: '## 本文の見出し\n- [x] 準備' });
+  const named = await saveNote({ title: 'メモ', memo: '名前を付けたもの' });
+  const html = await exportHtml();
+  await fresh();
+  setLanguage('en');
+  await restoreBackup(await extractOfflineBackup(new Blob([html])));
+  const posts = await listPosts();
+  assert.deepEqual(
+    posts.find((post) => post.id === draft.id),
+    { ...draft, title: '' },
+  );
+  assert.deepEqual(
+    posts.find((post) => post.id === named.id),
+    named,
+  );
 });
 
 test('複数ブロックのHTMLからメモ・画像・記事・検索条件を復元し、確認の取り消しでは保存しない', async (t) => {

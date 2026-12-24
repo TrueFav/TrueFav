@@ -108,7 +108,23 @@ function drive(url: URL): FileLink | undefined {
   return { provider: 'drive', type };
 }
 
+// Dropbox の ID に閲覧権限はない。共有 URL や一時 URL を生成せず、
+// 同じ Dropbox のアプリフォルダーに接続した時だけ原本を取得する。
+const dropboxPrefix = 'https://files.truefav.invalid/dropbox/';
+
+export function dropboxReference(id: string) {
+  if (!/^id:[a-zA-Z0-9_-]{1,100}$/.test(id)) throw new TypeError('Invalid Dropbox file ID');
+  return dropboxPrefix + id.slice(3);
+}
+
+export function dropboxReferenceId(url: string): string | undefined {
+  if (!url.startsWith(dropboxPrefix)) return;
+  const key = url.slice(dropboxPrefix.length);
+  if (/^[a-zA-Z0-9_-]{1,100}$/.test(key)) return 'id:' + key;
+}
+
 function dropbox(url: URL): FileLink | undefined {
+  if (dropboxReferenceId(url.href)) return { provider: 'dropbox', type: 'other' };
   if (!['dropbox.com', 'www.dropbox.com', 'dl.dropboxusercontent.com'].includes(url.hostname)) return;
   // /scl/fi/ と旧形式 /s/ は個別ファイル。/scl/fo/ と /sh/ はフォルダー。
   const match = /^\/(?:scl\/fi|s)\/[\w-]+\/([^/]+)$/.exec(url.pathname);

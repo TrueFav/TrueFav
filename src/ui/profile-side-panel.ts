@@ -94,11 +94,12 @@ export function profileSidePanel(picker: ReturnType<typeof profilePicker>, showP
             status.textContent = uiText('一覧を開けませんでした。', 'Couldn’t open the library.');
         };
       }
-      link.title = title + ' · ' + (address || host);
+      link.title = title ? title + ' · ' + (address || host) : host;
       const caption = el('span', 'item-info');
       const name = el('strong', '', title || host);
       name.dir = 'auto';
-      caption.append(name, el('small', '', host));
+      caption.append(name);
+      if (title || !note) caption.append(el('small', '', host));
       link.append(caption, icon(note ? 'memo' : 'external'));
       const row = el('div', 'panel-row');
       row.append(link);

@@ -139,7 +139,7 @@ function describe({post: p, article, pin}) {
   const note = p.url.startsWith('https://notes.truefav.invalid/');
   const kind = note ? labels.note : p.file ? labels.file : p.kind === 'post' ? labels.post : labels.web;
   const link = external(p.fileCloudUrl || p.url);
-  const title = p.title || byline || p.file?.name || kind;
+  const title = note ? p.title : p.title || byline || p.file?.name || kind;
   const terms = [title, byline, p.text, p.memo, link, p.file?.name, p.notePath, ...(p.noteAliases || []), ...p.tags, ...(p.pixiv?.tags || p.nicoTags || [])];
   return { p, kind, link, note, title, byline, article, pin, text: fold(terms.filter(Boolean).join('\n')) };
 }
@@ -169,7 +169,7 @@ function renderMemo(p, embedded) {
       return embedded.get(image);
     },
     resolveLink(target, kind) {
-      const { note, label } = resolveNote.details(p, target, kind);
+      const { note, label, card } = resolveNote.details(p, target, kind);
       if (!note) return;
       function open() {
         clearTimeout(timer);
@@ -184,7 +184,7 @@ function renderMemo(p, embedded) {
         article.focus();
         article.scrollIntoView();
       }
-      return { label, open };
+      return { label: card && !label ? labels.note : label, open };
     },
     openExternal(url) {
       const link = external(url);
@@ -202,7 +202,8 @@ function renderCard(cardData, words) {
   const time = element('time', labels.saved + '  ' + format(p.savedAt));
   time.dateTime = p.savedAt;
   source.append(element('strong', (cardData.pin ? '📌 ' : '') + kind + (byline && title !== byline ? '  ·  ' + byline : '')), time);
-  card.append(source, element('h2', title));
+  card.append(source);
+  if (title) card.append(element('h2', title));
   if (p.text) card.append(element('p', p.text));
   const embedded = new Map();
   if (cardData.note && p.memo) {

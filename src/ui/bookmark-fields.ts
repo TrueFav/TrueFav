@@ -2,7 +2,7 @@ import { presentationFor } from '../integrations/presentation';
 import { authorHistory } from '../lib/author-history';
 import { isManualOnlyUrl } from '../lib/domain-tags';
 import { fileFormat, fileSource } from '../lib/file-card';
-import { fileLink, isFileService } from '../lib/file-links';
+import { dropboxReferenceId, fileLink, isFileService } from '../lib/file-links';
 import { uiText } from '../lib/i18n';
 import { descriptionLabel, sourceFields } from './source-fields';
 import { youtubeVideoId } from '../lib/social';
@@ -25,6 +25,7 @@ export function appendBookmarkFields(
 ) {
   const { item, current, tweet, file, media, socialPost } = options;
   const urlHelp = !item && box.querySelector<HTMLParagraphElement>('.dialog-heading p');
+  const internal = file?.local || (current && dropboxReferenceId(current.url));
   const url = el('input', 'text-input');
   url.type = 'url';
   url.required = true;
@@ -87,7 +88,7 @@ export function appendBookmarkFields(
     [uiText('自分のメモ', 'My note'), memo],
   ] as const) {
     if (tweet && (field === url || field === title)) continue;
-    if (file?.local && field === url) continue;
+    if (internal && field === url) continue;
     const label = el('label', 'bookmark-field', name);
     label.append(field);
     form.append(label);
@@ -117,7 +118,7 @@ export function appendBookmarkFields(
   const fileHint = el('div', 'file-link-hint');
   fileHint.setAttribute('role', 'status');
   if (!tweet) {
-    if (file?.local) form.prepend(fileHint);
+    if (internal) form.prepend(fileHint);
     else url.parentElement!.after(fileHint);
   }
 
@@ -134,7 +135,7 @@ export function appendBookmarkFields(
       const source = fileSource(link.provider);
       const label = link.name || file?.name || fileFormat(link.type);
       fileHint.replaceChildren(el('strong', '', source + ' · ' + label));
-      if (link.provider !== 'local')
+      if (link.provider !== 'local' && !dropboxReferenceId(href))
         fileHint.append(
           el(
             'span',

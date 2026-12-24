@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { chromium } from 'playwright';
+import { cardLink } from '../src/lib/markdown-links.ts';
 import { attached } from '../tests/image-fixture.ts';
 import { launchFixture } from './extension-fixture.mjs';
 import { sampleRecord } from './sample-library.mjs';
@@ -17,6 +18,7 @@ const desktop = { width: 1280, height: 900 };
 const sha256 = (text) => createHash('sha256').update(text).digest('hex');
 const literal = '</script><img data-not-markup src="https://images.example/cover"> & \\u003c';
 const noteUrl = 'https://notes.truefav.invalid/12345678-1234-4567-8123-123456789012';
+const noteIdentity = { id: 'web-' + sha256(noteUrl), savedAt: sampleRecord(2).savedAt };
 const noteText =
   '## 水筒と帽子🍃\n- [x] 買い物\n![[地図.png|80]]\n![外部](https://images.example/remote)\n' + literal;
 const noteImages = { images: [{ ...attached().images[0], source: '地図.png' }] };
@@ -32,7 +34,7 @@ const rows = [
     post: {
       ...sampleRecord(0),
       title: '水辺の地図',
-      memo: '**川辺** [[準備|持ち物を確認]]',
+      memo: '**川辺** [[準備|持ち物を確認]] ' + cardLink(noteIdentity),
       tags: ['散歩'],
       attachments: attached(),
       pageImage: 'https://images.example.org/remote.jpg',
@@ -53,9 +55,9 @@ const rows = [
   {
     post: {
       ...sampleRecord(2),
-      id: 'web-' + sha256(noteUrl),
+      ...noteIdentity,
       url: noteUrl,
-      title: '持ち物',
+      title: '',
       text: '',
       memo: noteText,
       notePath: '遠足/持ち物.md',
@@ -205,6 +207,10 @@ async function checkViewer(path, name) {
     ['プレーンテキスト', '川辺'].sort(),
   );
   assert.equal(await results.locator('.markdown-body h2').textContent(), '水筒と帽子🍃');
+  assert.equal(await results.nth(2).locator(':scope > h2').count(), 0);
+  assert.doesNotMatch(await page.locator('#results').innerText(), /truefav-card:/);
+  await results.getByRole('button', { name: 'メモ', exact: true }).click();
+  assert.ok(await page.locator('article:focus').filter({ hasText: '水筒と帽子' }).count());
   assert.equal(await results.locator('.markdown-body img').count(), 1);
   assert.equal(
     await results.locator('.markdown-body img').getAttribute('src'),
@@ -274,6 +280,7 @@ async function checkViewer(path, name) {
   assert.equal(decoded.find((row) => row.article).pin, 2);
   assert.deepEqual(decoded.find((row) => row.article)?.post.attachments, attached());
   const restored = decoded.find((row) => row.post?.url === noteUrl)?.post;
+  assert.equal(restored.title, '');
   assert.equal(restored.memo, noteText);
   assert.equal(Object.hasOwn(restored, 'memoFormat'), false);
   assert.deepEqual(restored.attachments, noteImages);

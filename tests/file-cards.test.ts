@@ -6,7 +6,8 @@ import { jsonFormat } from '../src/integrations/formats/json';
 import { createBookmark } from '../src/lib/bookmark';
 import { domainTag } from '../src/lib/domain-tags';
 import { describeFile, fileSize } from '../src/lib/file-card';
-import { fileLink, isFileService } from '../src/lib/file-links';
+import { canShareCard } from '../src/lib/mcp-scope';
+import { dropboxReference, dropboxReferenceId, fileLink, isFileService } from '../src/lib/file-links';
 import { checkTarget } from '../src/lib/link-check';
 import { bookmarkKind, filterPosts, searchText } from '../src/lib/query';
 import { listRevisitSites, revisitTarget, setRevisitSite } from '../src/lib/repository';
@@ -16,6 +17,7 @@ const dropbox =
   'https://www.dropbox.com/scl/fi/test/' +
   encodeURIComponent('旅の地図.pdf') +
   '?rlkey=fixture%2B&dl=0#page=4';
+const privateFile = dropboxReference('id:Private_Example-ID');
 const drive = 'https://docs.google.com/spreadsheets/d/fixture/edit#gid=42';
 const local = 'https://files.truefav.invalid/01234567-abcd-4abc-8123-0123456789ab';
 const file = { name: '旅程, "まとめ".xlsx', size: 4096, modified: 1700000000000, sha256: 'd'.repeat(64) };
@@ -48,6 +50,7 @@ test('ファイルか不明なリンクも定期確認と再訪時の本文取�
   for (const url of [
     drive,
     dropbox,
+    privateFile,
     folder,
     'https://drive.usercontent.google.com/download?id=abc',
     'https://1drv.ms/f/s!abc',
@@ -74,10 +77,24 @@ test('端末用の識別URLをサイトタグや検索語にせず、ファイ�
   assert.deepEqual(filterPosts([saved], { kind: 'files', text: '旅行 旅程 xlsx' }), [saved]);
 });
 
-test('CSVとJSONで端末ファイルの情報と共有URLを復元できる', async () => {
+test('Dropboxの原本IDは検索語・外部サイト・AI共有の対象にしない', async () => {
+  const post = await createBookmark({ ...blank, url: privateFile, title: '旅の手引き.pdf' });
+  assert.equal(dropboxReferenceId(post.url), 'id:Private_Example-ID');
+  assert.equal(dropboxReferenceId(post.url + '?raw=1'), undefined);
+  assert.equal(dropboxReferenceId(dropbox), undefined);
+  assert.equal(domainTag(post.url), '');
+  assert.equal(bookmarkKind(post), 'files');
+  assert.doesNotMatch(searchText(post), /truefav\.invalid|private_example/i);
+  assert.deepEqual(filterPosts([post], { kind: 'files', text: '旅の手引き Dropbox' }), [post]);
+  assert.equal(canShareCard(post, true, true), false);
+  assert.equal(canShareCard(await createBookmark({ ...blank, url: dropbox }), true), true);
+});
+
+test('CSVとJSONで端末ファイルの情報・Dropboxの原本参照・共有URLを復元できる', async () => {
   const posts = [
     await createBookmark({ ...blank, url: local, file, memo: '旅の記録' }),
     await createBookmark({ ...blank, url: dropbox }),
+    await createBookmark({ ...blank, url: privateFile, title: '旅の手引き.pdf' }),
     await createBookmark({ ...blank, url: 'https://example.net/guide' }),
   ];
   for (const format of [csvFormat, jsonFormat]) {

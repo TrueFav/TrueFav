@@ -7,12 +7,13 @@ import { editBookmark } from './bookmark-editor';
 import { dialog } from './dialogs';
 import { button, el } from './elements';
 import { library, type LibraryView } from './library-state';
-import { readLinked, sourceTitle } from './markdown-note';
+import { noteLabel } from '../lib/card-heading';
+import { readLinked } from './markdown-note';
 import { editNote } from './note-editor';
 import './styles/note-directory.css';
 
 function name(item: Favorite) {
-  const title = sourceTitle(item);
+  const title = noteLabel(item);
   return item.notePath && item.notePath !== title ? title + ' · ' + item.notePath : title;
 }
 

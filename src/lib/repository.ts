@@ -724,7 +724,8 @@ export async function saveNote(
 
   let edits = new Map<string, { previous: string | null; item: Favorite }>();
   await commitWrites(tx, async () => {
-    if (old?.kind === 'bookmark' && old.title !== saved.title) {
+    // 無題に初めて題名を付けるときは、旧題で結び直す参照がないため全件を走査しない。
+    if (old?.kind === 'bookmark' && old.title && old.title !== saved.title) {
       edits = await bindBeforeRename(tx, old, saved);
     } else if (saved.memo !== old?.memo) await bindMemoLinks(tx, saved);
     await saveLocalChange(tx, saved, old && memoBase(old));

@@ -3,7 +3,8 @@ import test from 'node:test';
 import { crc32 } from 'node:zlib';
 import { libraryRow } from '../src/lib/attachment-summary';
 import { exportMarkdown } from '../src/lib/markdown-export';
-import { markdownProperties } from '../src/lib/markdown-import';
+import { markdownProperties, parseMarkdownFiles } from '../src/lib/markdown-import';
+import { cardLink } from '../src/lib/markdown-links';
 import { createNote } from '../src/lib/note';
 import { attached, blue, red } from './image-fixture';
 
@@ -72,6 +73,32 @@ test('単独メモとカードのメモをまとめ、削除済み・ゴミ箱�
       .includes('source: "' + card.url + '"'),
   );
   assert.equal(never.mock.callCount(), 0);
+});
+
+test('無題メモは保存日時をファイル名に使い、再取り込み時も無題を保つ', async () => {
+  const first = await createNote({ memo: '内緒の下書き' });
+  first.savedAt = '2026-12-24T03:04:05.000Z';
+  const next = { ...(await createNote({ memo: '別の本文' })), savedAt: first.savedAt };
+  const named = await createNote({ title: 'メモ', memo: cardLink(first) });
+  const properties = await createNote({ memo: '---\nstatus: draft\n---\n下書き' });
+  properties.notePath = '元の名前.md';
+  const archive = await exportMarkdown([first, next, named, properties], async () => assert.fail());
+  const files = await unzip(archive!.file);
+  assert.deepEqual(
+    [...files.keys()],
+    ['2026-12-24 03-04-05.md', '2026-12-24 03-04-05 2.md', 'メモ.md', '元の名前.md'],
+  );
+  assert.match(files.get('メモ.md')!.toString(), /\[\[2026-12-24 03-04-05\]\]/);
+  const { notes } = await parseMarkdownFiles(
+    [...files].map(([name, data]) => new File([data.toString()], name)),
+  );
+  assert.deepEqual(
+    notes.map(({ title }) => title),
+    ['', '', 'メモ', ''],
+  );
+  assert.equal(notes[0].body, first.memo);
+  assert.equal(notes[1].body, next.memo);
+  assert.equal(notes[3].body, properties.memo);
 });
 
 test('階層と既存のプロパティを保ち、保存済みの画像と内部リンクだけを展開先で開けるようにする', async (t) => {

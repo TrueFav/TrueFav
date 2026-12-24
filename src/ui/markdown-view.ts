@@ -1,3 +1,4 @@
+import { uiText } from '../lib/i18n';
 import { imageSrc, type Attachments } from '../lib/attachments';
 import { renderMarkdown, type MarkdownOptions } from '../lib/markdown';
 import { markdownLinks } from '../lib/markdown-links';
@@ -32,8 +33,11 @@ export function renderNote(
 ) {
   return renderMarkdown(source, {
     resolveLink(target, kind) {
-      const { note, label } = noteIndex(cards).details(post ?? {}, target, kind);
-      if (note) return { label, open: () => options.open?.(note) };
+      const { note, label, card } = noteIndex(cards).details(post ?? {}, target, kind);
+      if (note) {
+        // 参照先の本文や内部キーをリンクの表示名として漏らさない。
+        return { label: card && !label ? uiText('メモ', 'Note') : label, open: () => options.open?.(note) };
+      }
     },
     resolveImage(target) {
       if (!options.images) return;

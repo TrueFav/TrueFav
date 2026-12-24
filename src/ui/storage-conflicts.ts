@@ -1,3 +1,4 @@
+import { cardHeading } from '../lib/card-heading';
 import { isRegisteredProvider } from '../integrations/cloud';
 import { currentLanguage, uiText } from '../lib/i18n';
 import { choosePendingMemo, pendingMemoConflicts, type PendingMemoConflict } from '../lib/sync';
@@ -40,7 +41,7 @@ export function pendingMemoPanel() {
   function comparison(conflict: PendingMemoConflict) {
     const field = el('fieldset', 'pending-memo');
     const card = library.posts.find((post) => post.id === conflict.id);
-    const title = card?.kind === 'bookmark' ? card.title : card?.text.slice(0, 80);
+    const title = card?.kind === 'bookmark' ? cardHeading(card).title : card?.text.slice(0, 80);
     field.append(el('legend', '', title || card?.url || conflict.id));
 
     const options = el('div', 'pending-memo-options');

@@ -242,8 +242,8 @@ export function openCardDetail(first: Favorite, view: LibraryView, origin?: Link
         reset();
       } else rendered.input.focus({ preventScroll: true });
     } else {
-      const target = focused ?? title.querySelector<HTMLElement>('h2');
-      target?.focus({ preventScroll: true });
+      const target = focused ?? title.querySelector<HTMLElement>('h2') ?? title;
+      target.focus({ preventScroll: true });
     }
     if (!restore) body.scrollTop = 0;
   }

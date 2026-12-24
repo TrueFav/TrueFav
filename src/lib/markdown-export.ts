@@ -1,8 +1,10 @@
 import { hasDeferredImages } from './attachment-summary';
 import type { AttachedImage, Attachments } from './attachments';
 import { markdownReferences } from './markdown';
+import { emptyTitleProperty } from './markdown-import';
 import { markdownLinks } from './markdown-links';
 import { markdownZip } from './markdown-zip';
+import { isNoteUrl } from './note-url';
 import type { Favorite } from './types';
 import { safeUrl } from './validation';
 
@@ -31,7 +33,10 @@ function notePaths(items: readonly Favorite[]) {
   const numbers = new Map<string, number>();
   for (const post of items) {
     const parts = post.notePath?.replace(/\.(?:md|markdown)$/i, '').split('/') ?? [];
-    const name = segment(parts.pop() || title(post));
+    // 無題のファイル名に本文や内部IDを使わない。同時刻なら通常の重複処理で番号を付ける。
+    const name = segment(
+      parts.pop() || title(post) || post.savedAt.slice(0, 19).replace('T', ' ').replaceAll(':', '-'),
+    );
     let folder = '';
     for (const part of parts) {
       const dir = segment(part).replace(/\.(?:md|webp)$/i, '$&_') + '/';
@@ -72,7 +77,9 @@ function properties(post: Favorite, memo: string) {
     }
     fields.push(key + ': ' + json);
   }
-  include('title', title(post));
+  if (isNoteUrl(post.url) && !title(post) && !/^truefav-title[ \t]*:/im.test(header))
+    fields.push(emptyTitleProperty);
+  else include('title', title(post));
   const source = safeUrl(post.url);
   if (source && !/(?:^|\.)truefav\.invalid\.?$/i.test(new URL(source).hostname)) include('source', source);
   include('tags', post.tags);

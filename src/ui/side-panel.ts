@@ -401,7 +401,9 @@ function link(item: Favorite) {
   const info = el('span', 'item-info');
   const name = el('strong', '', caption || domain);
   name.dir = 'auto';
-  info.append(name, el('small', '', network ? networkName(network) + ' · ' + domain : domain));
+  info.append(name);
+  if (caption || !note)
+    info.append(el('small', '', network ? networkName(network) + ' · ' + domain : domain));
   const marker = el('span', 'item-icon');
   marker.append(icon(note ? 'memo' : network ? 'link' : 'bookmark'));
   if (showIcons && entry instanceof HTMLAnchorElement) {
@@ -410,7 +412,7 @@ function link(item: Favorite) {
   }
   if (network) marker.classList.add('social');
   entry.append(marker, info, icon(note ? 'memo' : 'external'));
-  entry.title = name.textContent + ' · ' + domain;
+  entry.title = !caption && note ? domain : name.textContent + ' · ' + domain;
   const row = el('div', 'panel-row');
   row.dataset.id = item.id;
   const pin = panelPin(caption || domain, pins.includes(item.id), async (enabled) => {

@@ -277,6 +277,7 @@ class SyncOwner {
     // 利用者が選んだ操作だけに、同期で更新済みの資格情報を渡す。画面には渡さない。
     return {
       address: target.address,
+      provider: target.provider,
       canRead: (url: string) => canReadOriginal(target.provider, url),
       upload: (file: File, sha256: string, signal: AbortSignal) =>
         transfer((current) =>

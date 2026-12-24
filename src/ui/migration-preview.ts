@@ -139,7 +139,7 @@ export function previewMigration(info: MigrationSummary, input?: 'chrome' | 'url
       samples.replaceChildren();
       for (const card of current.samples) {
         const li = el('li');
-        li.append(el('strong', '', card.title));
+        li.append(el('strong', '', card.title || uiText('メモ', 'My note')));
         if (card.tags.length) li.append(el('span', '', card.tags.join(' · ')));
         samples.append(li);
       }

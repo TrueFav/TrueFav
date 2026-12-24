@@ -24,6 +24,8 @@ import { button, el, icon, iconButton } from './elements';
 import { isDemo, library, query, selected, type LibraryView } from './library-state';
 import { createMemoEditor, discardPreviewEdit } from './memo-editor';
 import { editNote } from './note-editor';
+import { dropboxReferenceId } from '../lib/file-links';
+import { dropboxDownloadButton } from './file-original';
 import { fileSize } from '../lib/file-card';
 import { cloudPreviewUrl } from '../lib/cloud-file';
 import { cacheTarget } from '../lib/file-cache';
@@ -77,7 +79,7 @@ export function createCards({
   // 一覧と「関連するブックマーク」で同じカードを使う。関連画面では preview が true になる。
   function postCard(post: Favorite, preview = false, retained?: RetainedCovers): HTMLElement {
     const page = post.kind === 'bookmark';
-    const { note, file, title: cardTitle } = cardHeading(post);
+    const { note, file, headline, title: cardTitle } = cardHeading(post);
     const showBody = !page || !isPixivWorkBookmark(post);
     const site = page && !file && !note ? presentationFor(post.url)?.card?.(post) : undefined;
     const sample = isDemo && post.id.startsWith('demo-');
@@ -226,6 +228,7 @@ export function createCards({
       if (attached.cover !== undefined) site?.styleCover?.(images, attached.count);
       card.append(images);
     }
+    const privateOriginal = page && !!dropboxReferenceId(post.url);
     const fileUrl = page && file && !sample && !isDemo ? cacheTarget(post) : undefined;
     if (!attached && page && fileUrl) addFileThumbnail(card, post, fileUrl);
 
@@ -250,8 +253,8 @@ export function createCards({
     // 手動で選んだ画像や、表紙を外した設定を優先する。
     if (note) {
       // 独立したメモは本文を一度だけ表示し、元ページや追記欄は作らない。
-      if (cardTitle !== uiText('メモ', 'My note'))
-        card.append(highlightText(el('h3', 'page-title', cardTitle), preview ? '' : (query.text ?? '')));
+      if (headline)
+        card.append(highlightText(el('h3', 'page-title', headline), preview ? '' : (query.text ?? '')));
       card.append(
         cardText(
           (preview ? 'preview-' : '') + post.id,
@@ -282,9 +285,11 @@ export function createCards({
 
       const title = sample
         ? button(cardTitle, 'page-title', () => showSample(post))
-        : file?.local && !fileUrl
-          ? button(cardTitle, 'page-title local-file-title', () => openFileDialog(post, view))
-          : el('a', 'page-title', cardTitle);
+        : privateOriginal
+          ? button(cardTitle, 'page-title local-file-title', () => openCardDetail(post, view))
+          : file?.local && !fileUrl
+            ? button(cardTitle, 'page-title local-file-title', () => openFileDialog(post, view))
+            : el('a', 'page-title', cardTitle);
       if (title instanceof HTMLAnchorElement) {
         title.href = fileUrl ?? safeUrl(post.url);
         title.target = '_blank';
@@ -417,6 +422,8 @@ export function createCards({
       footActions.append(
         button(uiText('保存内容を見る', 'View saved item'), 'original-link', () => showSample(post), 'text'),
       );
+    } else if (privateOriginal) {
+      if (!preview && !isDemo) footActions.append(dropboxDownloadButton(post.url, 'original-link'));
     } else if (page && file?.local) {
       footActions.append(
         button(

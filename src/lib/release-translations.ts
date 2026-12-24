@@ -1,4 +1,22 @@
 export const releaseTranslations: Readonly<Record<string, readonly [string, string, string]>> = {
+  'Save a note without a title. The library and card details start with the text or checklist. To remove an existing title, clear it in the editor and save.':
+    [
+      '제목 없이 메모를 저장할 수 있습니다. 목록과 카드 상세 화면에는 본문이나 체크리스트가 먼저 표시됩니다. 기존 제목을 없애려면 편집 화면에서 제목을 지우고 저장하세요.',
+      '可以保存没有标题的笔记。收藏库和卡片详情直接显示正文或清单。如需移除已有标题，请在编辑时清空标题并保存。',
+      '可以儲存沒有標題的筆記。收藏庫和卡片詳細資料會直接顯示內文或清單。如要移除原有標題，請在編輯時清空標題並儲存。',
+    ],
+  'Older versions may add a title when saving or restoring a note. Update TrueFav on your other synced devices too.':
+    [
+      '이전 버전에서는 메모를 저장하거나 복원할 때 제목이 다시 추가될 수 있습니다. 동기화하는 다른 기기에서도 TrueFav를 업데이트하세요.',
+      '旧版本在保存或恢复笔记时可能会自动补上标题。请一并更新其他同步设备上的 TrueFav。',
+      '舊版在儲存或還原筆記時可能會自動補上標題。請一併更新其他同步裝置上的 TrueFav。',
+    ],
+  'If your main profile syncs with Dropbox, choose Add file to upload an original file to Dropbox. TrueFav keeps the existing access settings and creates no sharing link.':
+    [
+      '기본 프로필을 Dropbox와 동기화하는 경우 파일 추가에서 원본 파일을 Dropbox에 업로드할 수 있습니다. TrueFav는 공유 링크를 만들거나 접근 권한을 변경하지 않습니다.',
+      '如果主配置文件与 Dropbox 同步，可以通过“添加文件”将原始文件上传到 Dropbox。TrueFav 不会创建共享链接或更改访问权限。',
+      '如果主要設定檔與 Dropbox 同步，可以透過「新增檔案」將原始檔案上傳到 Dropbox。TrueFav 不會建立共享連結或變更存取權限。',
+    ],
   'Open card details from your library or an internal link. Edit and save a linked note, then go back to resume your draft.':
     [
       '목록이나 내부 링크에서 카드 상세 정보를 열 수 있습니다. 연결된 메모를 수정하고 저장한 다음 뒤로 가면 초안을 이어 쓸 수 있습니다.',

@@ -1,6 +1,6 @@
 import { previewType } from '../lib/file-derivatives';
 import { loadFileCache } from '../lib/client';
-import { fileType } from '../lib/file-links';
+import { dropboxReferenceId, fileType } from '../lib/file-links';
 import { uiText } from '../lib/i18n';
 import { pdfCover, PDF_LIMIT } from '../lib/pdf-preview';
 import type { Bookmark } from '../lib/types';
@@ -25,7 +25,7 @@ let observer: IntersectionObserver | undefined;
 export function addFileThumbnail(card: HTMLElement, post: Bookmark, url?: string) {
   if (typeof IntersectionObserver === 'undefined') return;
   // 詳細画面を開くボタンの中では、リンクを重ねず表紙だけを置く。
-  const area = url ? el('a', 'file-thumbnail') : el('span', 'file-thumbnail');
+  const area = url && !dropboxReferenceId(url) ? el('a', 'file-thumbnail') : el('span', 'file-thumbnail');
   if (url && area instanceof HTMLAnchorElement) {
     area.href = url;
     area.target = '_blank';

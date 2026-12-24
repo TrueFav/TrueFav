@@ -92,7 +92,7 @@ AIごとの初回接続・再接続の案内は[手順の登録表](../src/integ
 | 大きな一覧の読み込み | `src/lib/record-scan.ts`、`src/lib/indexed-db.ts` | 初めの64件で画像量を調べる。先読みは読み取り専用。書き込み全体の確定は `commitWrites()` で待つ |
 | 検索・並び順 | `src/lib/query.ts`、`src/integrations/articles/search.ts` | 一覧の条件と、後から読み込む記事本文の照合は別。タグやメモを編集したときは `src/lib/library-edits.ts` で保存前の版を照合してから一覧を更新 |
 | ファイルの保存 | `src/lib/file-cache.ts`、`local-file-index.ts`、`local-file-formats.ts` | 新規カードはクラウドのURLを使う。表紙や検索情報は端末の `meta` だけに保存し、リンク変更・完全削除で索引と一緒に消す。旧版のコピーや参照の読み出しは `local-files.ts` に残す |
-| Google Driveへの原本保存 | `src/lib/cloud-original-upload.ts`、`cloud-original.ts` | 利用者が指定した転送に限る。非共有の原本フォルダーを同期先と分ける。[保守手順](cloud-adapters.md#google-driveの原本を扱うとき)を参照 |
+| Google Drive・Dropboxへの原本保存 | `src/lib/cloud-original-upload.ts`、`dropbox-original.ts`、`cloud-original.ts` | 利用者が指定した転送に限る。非共有の原本フォルダーを同期先と分ける。[保守手順](cloud-adapters.md#google-driveの原本を扱うとき)を参照 |
 | ファイルの表示と検索 | `src/lib/file-derivatives.ts`、`file-terms.ts`、`file-search.ts`、`pdf-preview.ts` | 本文を残さず、縮小した表紙と検索用のビット列を作る。検索結果に誤検出があり得ることを示す。PDF.js更新時は同じ版の本体とワーカーが配布ZIPに入ることを確認 |
 | 設定画面 | `src/ui/settings.ts` | スマホからの保存は [web-sharing.ts](../src/ui/web-sharing.ts)。SNSの連携は [social-panel.ts](../src/ui/social-panel.ts) と [サイトごとの操作・診断](../src/ui/social-site-row.ts)。保存先・バックアップ・移行・AIは `storage-panel.ts`、`backup-panel.ts`、`transfer-panel.ts`、`mcp-panel.ts` をたどる |
 | 画面の色や余白 | `src/ui/style.css` | 読み込み順はここで確認。各ルールは `styles/`、共通の値は `tokens.css` |

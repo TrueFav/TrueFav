@@ -149,8 +149,8 @@ export function createTrashView({ refresh, render }: LibraryView, sidebar: HTMLE
 
         const details = el('div', 'trash-details');
         const url = isNoteUrl(item.url) ? '' : item.url;
+        if (label) details.append(el('strong', '', label));
         details.append(
-          el('strong', '', label),
           el(
             'p',
             '',
