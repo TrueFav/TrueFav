@@ -161,8 +161,11 @@ try {
         await support.screenshot({ path: resolve(results, 'support-' + width + '.png') });
         const summary = support.locator('summary');
         await summary.click();
-        assert.match(await support.innerText(), /1アカウント1票/);
-        assert.match(await support.innerText(), /月額10米ドル.*月額30米ドル/);
+        const plans = await support.locator('details p').allInnerTexts();
+        assert.equal(plans.length, 3);
+        assert.match(plans[0], /単発3米ドル.*月額3米ドル.*開発支援のみ/);
+        assert.match(plans[1], /月額10米ドル.*希望.*お名前を公式サイトに掲載/);
+        assert.match(plans[2], /月額30米ドル.*希望.*お名前とリンクを公式サイトに掲載/);
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
         await summary.click();
         await page.evaluate(() => window.scrollTo(0, 0));
