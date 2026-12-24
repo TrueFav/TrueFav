@@ -21,7 +21,7 @@ import { appendLayoutSwitch } from '../integrations/layouts/switch';
 import { prepareArticle } from '../lib/article-search';
 import { relatedItems } from '../lib/bookmark';
 import { expiredInTrash, subscribe } from '../lib/client';
-import { currentLanguage, uiText } from '../lib/i18n';
+import { applicationName, currentLanguage, uiText } from '../lib/i18n';
 import { journalMode, journalFilterLabel, journalScope } from '../lib/journal-filter';
 import { onlyUntagged, summarizeTags } from '../lib/query';
 import type { Favorite, Query } from '../lib/types';
@@ -85,7 +85,7 @@ import { openMigrationLink } from './migration-picker';
 import './styles/author-filter.css';
 
 document.documentElement.lang = currentLanguage();
-if (currentLanguage() !== 'ja') document.title = uiText('TrueFav — お気に入り一覧', 'TrueFav — Favorites');
+if (currentLanguage() !== 'ja') document.title = applicationName();
 
 if (web) document.documentElement.classList.add('web-app');
 

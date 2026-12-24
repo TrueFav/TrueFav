@@ -1,6 +1,6 @@
 import { phixivAvailable } from '../lib/phixiv';
 import { webext } from '../lib/extension';
-import { uiText } from '../lib/i18n';
+import { applicationName, uiText } from '../lib/i18n';
 import { hasPagePanel } from '../lib/page-panel';
 import { dismissedKey, noticeVersion, releaseNoticeState, updatedKey } from '../lib/release-notice';
 import { socialStartKey } from '../lib/social-sites';
@@ -813,6 +813,16 @@ function releaseContents(open: Open) {
   noteLinks.append(el('summary', '', heading('0.21.1')), noteDetails);
   const current = el('div', 'release-details');
   current.append(
+    el(
+      'p',
+      '',
+      uiText(
+        '正式名称を「{0}」に変更しました。保存済みのカードやメモ、同期設定はそのまま使えます。',
+        'Our new name is “{0}”. Your saved cards, notes and sync settings stay the same.',
+        applicationName(),
+      ),
+    ),
+    el('h3', '', heading('0.24.0')),
     el(
       'p',
       '',

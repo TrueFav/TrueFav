@@ -1,4 +1,9 @@
 export const releaseTranslations: Readonly<Record<string, readonly [string, string, string]>> = {
+  'Our new name is “{0}”. Your saved cards, notes and sync settings stay the same.': [
+    '정식 명칭이 ‘{0}’로 변경되었습니다. 저장한 카드와 메모, 동기화 설정은 그대로 유지됩니다.',
+    '正式名称已改为“{0}”。已保存的卡片、笔记和同步设置保持不变。',
+    '正式名稱已改為「{0}」。已儲存的卡片、筆記和同步設定維持不變。',
+  ],
   'Open Today to add to your daily note and check off tasks across notes. In card details, choose For later, Continue or a date for reminders. Update all devices you sync.':
     [
       '오늘에서 같은 날의 메모에 내용을 추가하거나 여러 메모의 미완료 항목을 체크하세요. 카드 상세 화면에서 나중에 보기, 이어 보기, 다시 보기 날짜를 설정할 수 있습니다. 동기화하는 기기를 모두 업데이트하세요.',

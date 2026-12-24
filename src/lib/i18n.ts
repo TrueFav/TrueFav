@@ -78,3 +78,7 @@ export function translator(extra?: typeof translations) {
   };
 }
 export const uiText = translator();
+
+export function applicationName() {
+  return uiText('TrueFav — いいねとメモとブックマーク', 'TrueFav — Likes, notes and bookmarks');
+}

@@ -12,10 +12,10 @@ const context = await launchFixture('', resolve(process.env.TRUEFAV_BUILD || 'di
   height: 900,
 });
 const errors = [];
-const version = '0.24.0';
+const version = '0.24.1';
 const noticeKey = 'truefav:notice:' + version;
 const previousChromeKey = 'truefav:notice:0.20.1';
-const previousWebKey = 'truefav:notice:0.23.3';
+const previousWebKey = 'truefav:notice:0.24.0';
 const currentTerms = {
   ja: ['今日', 'あとで見る', '再表示'],
   en: ['Today', 'For later', 'reminders'],
@@ -175,7 +175,13 @@ async function checkNotice(page, lang, extension) {
   assert.equal(await page.evaluate((k) => localStorage.getItem(k), noticeKey), '1');
   const latest = dialog.locator(current);
   const guidance = await latest.innerText();
-  const [mostRecent, olderUpdates] = guidance.split('0.23.3');
+  const [nameChange, recent] = guidance.split('0.24.0');
+  const messages = JSON.parse(
+    await readFile('public/_locales/' + lang.replace('-', '_') + '/messages.json', 'utf8'),
+  );
+  assert.ok(nameChange.includes(messages.appName.message), lang);
+  assert.ok(original.includes(messages.appName.message), lang);
+  const [mostRecent, olderUpdates] = recent.split('0.23.3');
   assert.ok(olderUpdates?.includes('0.23.2'));
   for (const word of [...currentTerms[lang], ...(extension ? ['New Tab 1.2.0'] : [])])
     assert.ok(mostRecent.includes(word), lang + ' ' + word);
@@ -327,6 +333,7 @@ try {
     localStorage.setItem('truefav:notice:0.23.1', '1');
     localStorage.setItem('truefav:notice:0.23.2', '1');
     localStorage.setItem('truefav:notice:0.23.3', '1');
+    localStorage.setItem('truefav:notice:0.24.0', '1');
   }, noticeKey);
   await web.goto(fixture + '/index.html');
   for (const lang of Object.keys(phrases)) await checkNotice(web, lang, false);

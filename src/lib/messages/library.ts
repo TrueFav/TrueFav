@@ -302,5 +302,9 @@ export const libraryMessages: TranslationTable = {
   ],
   ' result': ['건', ' 项结果', ' 項結果'],
   ' results': ['건', ' 项结果', ' 項結果'],
-  'TrueFav — Favorites': ['TrueFav — 즐겨찾기', 'TrueFav — 收藏夹', 'TrueFav — 收藏夾'],
+  'TrueFav — Likes, notes and bookmarks': [
+    'TrueFav — 좋아요, 메모, 북마크',
+    'TrueFav — 点赞、笔记与书签',
+    'TrueFav — 按讚、筆記與書籤',
+  ],
 };

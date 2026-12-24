@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { demoCover } from '../src/ui/demo-cover';
+import { applicationName, currentLanguage, languages, setLanguage } from '../src/lib/i18n';
 
 const text = (path: string) => readFileSync(path, 'utf8');
 
@@ -28,6 +29,21 @@ test('ストアへのリンクに付ける値は言語と固定の掲載場所�
       (lang) => base + lang + '&utm_source=youtube&utm_medium=video&utm_campaign=chrome_extension',
     ),
   );
+});
+
+test('一覧と拡張の正式名称が5言語で一致し、ホーム画面では短い名前を保つ', (t) => {
+  const previous = currentLanguage();
+  t.after(() => setLanguage(previous));
+  for (const locale of Object.keys(languages)) {
+    setLanguage(locale);
+    const messages = JSON.parse(text(`public/_locales/${locale.replace('-', '_')}/messages.json`));
+    assert.equal(applicationName(), messages.appName.message, locale);
+  }
+  setLanguage('ja');
+  const app = JSON.parse(text('web/manifest.webmanifest'));
+  assert.equal(app.name, applicationName());
+  assert.equal(app.short_name, 'TrueFav');
+  assert.ok(text('index.html').includes(`<title>${applicationName()}</title>`));
 });
 
 test('ストアの名称と短い紹介が拡張に一致し、5言語の掲載文が文字数に収まる', () => {

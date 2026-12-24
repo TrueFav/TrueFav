@@ -1,4 +1,4 @@
-# TrueFav — Likes and bookmarks
+# TrueFav — Likes, notes and bookmarks
 
 Save as you browse. Forgot where you saw it? Search posts, saved article text and notes with the words you remember.
 

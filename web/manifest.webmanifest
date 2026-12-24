@@ -1,9 +1,9 @@
 {
   "id": "./",
-  "name": "TrueFav",
+  "name": "TrueFav — いいねとメモとブックマーク",
   "short_name": "TrueFav",
   "lang": "ja",
-  "description": "投稿や記事を保存して、まとめて検索・整理できます。",
+  "description": "投稿や記事、メモを保存して、まとめて検索・整理できます。",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

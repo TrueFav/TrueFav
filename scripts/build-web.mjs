@@ -92,7 +92,7 @@ const app = (await readFile('dist/index.html', 'utf8'))
       ].join('\n    '),
   )
   .replace('initial-scale=1.0', 'initial-scale=1.0, viewport-fit=cover')
-  .replace(/<title>[^<]+<\/title>/, '<title>TrueFav｜お気に入りの保存・検索・整理（Web版）</title>');
+  .replace('</title>', '（Web版）</title>');
 const html = withMetadata(app, site, '');
 shell.set('index.html', html);
 
