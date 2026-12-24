@@ -78,6 +78,62 @@ test('一覧の表示順を再利用しても検索条件と記事の一致箇�
   assert.deepEqual(search(items, { text: '灯台', sort: 'saved-asc' }), []);
 });
 
+test('「今日のメモ」は日付やマイタグに依存せず、一覧と検索で同じ条件を使う', () => {
+  const note: Bookmark = {
+    ...page,
+    id: 'a',
+    url: 'https://notes.truefav.invalid/' + crypto.randomUUID(),
+    memo: '窓際の散歩',
+    tags: ['今日のメモ'],
+    daily: { later: true },
+  };
+  const journal = {
+    ...note,
+    id: 'b',
+    url: 'https://notes.truefav.invalid/' + crypto.randomUUID(),
+    daily: { journal: '2024-02-29' },
+    tags: [],
+  };
+  const tagged = {
+    ...journal,
+    id: 'c',
+    url: 'https://notes.truefav.invalid/' + crypto.randomUUID(),
+    daily: { journal: '2025-01-01' },
+    tags: ['今日のメモ'],
+  };
+  const posts = [tagged, journal, note];
+  const search = createLibraryQuery(new WeakMap());
+  assert.deepEqual(search(posts, {}), [note]);
+  assert.deepEqual(search(posts, { text: '窓際' }), [note]);
+  assert.deepEqual(search(posts, { journal: 'include' }), [note, journal, tagged]);
+  assert.deepEqual(search(posts, { journal: 'only', text: '窓際' }), [journal, tagged]);
+  assert.deepEqual(search(posts, { journal: 'only', untagged: true }), [journal]);
+  assert.deepEqual(search(posts, { journal: 'only', tags: ['今日のメモ'] }), [tagged]);
+  assert.deepEqual(search(posts, { journal: 'include', tags: ['今日のメモ'] }), [note, tagged]);
+  assert.deepEqual(search(posts, { journal: 'exclude', text: '窓際' }), [note]);
+  assert.deepEqual(search(posts, {}), [note]);
+  assert.deepEqual(filterPosts([{ ...journal, trashedAt: savedAt }], { journal: 'only' }), []);
+});
+
+test('日誌を除いた通常一覧の表示順を再利用し、含めるときは日誌も並べ直す', () => {
+  let reads = 0;
+  const cards = [page, other, { ...page, id: 'd', daily: { journal: '2026-01-20' } }].map((card) => ({
+    ...card,
+    get savedAt() {
+      reads++;
+      return savedAt;
+    },
+  }));
+  const search = createLibraryQuery(new WeakMap());
+  assert.equal(search(cards, {}).length, 2);
+  assert.ok(reads > 0);
+  reads = 0;
+  assert.equal(search(cards, { text: '-雨' }).length, 2);
+  assert.equal(reads, 0);
+  assert.equal(search(cards, { journal: 'include' }).length, 3);
+  assert.ok(reads > 0);
+});
+
 test('一部だけの検索結果や編集前のデータは次の全件表示に持ち越さない', () => {
   const items = [page, other, post];
   const search = createLibraryQuery(new WeakMap());

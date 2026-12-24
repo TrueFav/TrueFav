@@ -66,9 +66,12 @@ test('検索情報は選択した画面だけで使い、バックアップや�
   const { search, cache, files, visible } = library(read);
   const q: Query = { text: '旅 "cafe 休憩" -大雨', kind: 'files' };
   assert.deepEqual(await search(rows, q, false), []);
+  assert.deepEqual(await search(rows, { ...q, journal: 'only' }), []);
   assert.deepEqual(await search(rows, {}), rows);
   assert.equal(read.mock.callCount(), 0);
   assert.deepEqual(await search(rows, q), rows);
+  assert.deepEqual(await search(rows, { ...q, journal: 'only' }), []);
+  assert.equal(files.matches.size, 0);
   assert.deepEqual(await search(rows, { text: '議事録 -小屋' }), []);
   assert.deepEqual(await search(rows, { text: '-小屋' }), []);
   assert.equal(read.mock.callCount(), 1);

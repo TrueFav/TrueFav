@@ -193,12 +193,14 @@ export const QUERY_KINDS = [
   'text',
   'untagged',
 ] as const;
+export const JOURNAL_MODES = ['include', 'exclude', 'only'] as const;
 
 export interface Query {
   text?: string;
   tags?: string[];
   sourceSite?: string;
   untagged?: boolean;
+  journal?: (typeof JOURNAL_MODES)[number];
   author?: { key: string; label: string };
   workTag?: { site: WorkTagSite; name: string };
   kind?: (typeof QUERY_KINDS)[number];

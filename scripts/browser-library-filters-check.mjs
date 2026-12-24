@@ -125,12 +125,13 @@ async function check(page, url, name) {
   assert.equal(await cards.count(), 1);
   assert.match(await cards.first().innerText(), /湖の朝焼け/);
   if (await toggle.isVisible()) {
-    await sidebar.locator('.tag-layout').click();
-    await toggle.click();
+    assert.equal(await sidebar.locator('.tag-layout').isVisible(), false);
+    await sidebar.locator('.library-sidebar-toggle').press('Enter');
     assert.equal((await page.locator('.main').boundingBox()).x, 0);
-    await toggle.click();
-    assert.equal(await sidebar.locator('.tag-layout').getAttribute('aria-pressed'), 'true');
-    await sidebar.locator('.tag-layout').click();
+    assert.equal(await sidebar.isVisible(), false);
+    assert.equal(await page.locator('.breadcrumbs .library-sidebar-toggle:focus').count(), 1);
+    await toggle.press('Space');
+    assert.equal(await sidebar.locator('.library-sidebar-toggle:focus').count(), 1);
     assert.equal(await search.inputValue(), '湖');
     assert.equal(await cards.count(), 1);
   }

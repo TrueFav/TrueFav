@@ -1,4 +1,5 @@
 import { domainTag, manualOnlyDomains, siteName } from './domain-tags';
+import { journalScope } from './journal-filter';
 import { isNoteUrl } from './note-url';
 import { isSocialBookmark } from './post-details';
 import { filterPosts, fold, searchTerms, searchText, tagSuggestions } from './query';
@@ -179,10 +180,13 @@ function indexLinks(posts: readonly Favorite[]) {
       modes.set(mode, { rows, tags, available: new Set(tags) });
     }
     const indexed = modes.get(mode)!;
-    const visibleNotes =
+    const pinnedNotes =
       options.pinnedNotes && mode !== 'social' && !network && notes.size
         ? [...new Set(options.links)].flatMap((id) => notes.get(id) ?? [])
         : [];
+    // 固定欄を開いたときは本人が選んだメモを残す。検索・絞り込みではタグ候補も一覧と同じ対象にする。
+    const filtering = !!options.query?.trim() || selected.length > 0;
+    const visibleNotes = filtering ? journalScope(pinnedNotes, 'exclude') : pinnedNotes;
     const rows = visibleNotes.length ? [...visibleNotes, ...indexed.rows] : indexed.rows;
     const tags = visibleNotes.length
       ? [...new Set([...indexed.tags, ...tagSuggestions(visibleNotes)])]

@@ -48,6 +48,28 @@ test('saved search clones filter fields and excludes file permissions and unrela
   assert.equal(searchCriteria({ kind: 'articles', untagged: true }).kind, 'articles');
 });
 
+test('日誌の表示範囲を単独で保存し、復元時に不明な値を受け付けない', async () => {
+  const store = createShortcutStore(true);
+  const keys = new Set([searchKey(searchCriteria({}))]);
+  for (const journal of ['include', 'exclude', 'only'] as const) {
+    const query = searchCriteria({ journal });
+    assert.ok(hasSearch(query));
+    keys.add(searchKey(query));
+    await store.change({ type: 'save', name: journal, query });
+  }
+  assert.equal(keys.size, 4);
+  const snapshot = await store.load();
+  assert.deepEqual(
+    snapshot.searches.map((row) => row.query.journal),
+    ['only', 'exclude', 'include'],
+  );
+  assert.deepEqual(portableShortcuts(snapshot), snapshot);
+  const invalid = { ...snapshot.searches[0].query, journal: 'unknown' };
+  assert.throws(() =>
+    portableShortcuts({ pinned: [], searches: [{ ...snapshot.searches[0], query: invalid }] }),
+  );
+});
+
 test('pinning preserves counts and keeps missing tags available to unpin', () => {
   const rows = [
     { tag: '散歩', count: 5 },

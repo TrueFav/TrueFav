@@ -17,11 +17,12 @@ const t = translator({
     '記下想法或待辦事項',
   ],
   'Insert a task': ['할 일 삽입', '插入待办事项', '插入待辦事項'],
-  'Entries are added to one note per day. Your usual note sync and AI sharing settings apply.': [
-    '같은 날의 메모에 추가합니다. 일반 메모와 같은 동기화 및 AI 공유 설정을 사용합니다.',
-    '每天的内容会追加到同一篇笔记，沿用普通笔记的同步和 AI 共享设置。',
-    '每天的內容會附加到同一篇筆記，沿用一般筆記的同步與 AI 分享設定。',
-  ],
+  'Entries go into one note per day. Choose “Include daily notes” to see them in your library and search. Your usual sync and AI sharing settings apply.':
+    [
+      '같은 날의 메모에 추가합니다. 목록과 검색에서 보려면 ‘오늘의 메모 포함’을 선택하세요. 일반 메모와 같은 동기화 및 AI 공유 설정이 적용됩니다.',
+      '同一天的内容会追加到同一篇笔记。选择“包含每日笔记”即可在列表和搜索中查看。沿用普通笔记的同步和 AI 共享设置。',
+      '同一天的內容會附加到同一篇筆記。選擇「包含每日筆記」即可在清單和搜尋中查看。沿用一般筆記的同步與 AI 分享設定。',
+    ],
   'Past daily notes': ['지난 메모', '往日笔记', '過去的筆記'],
   Done: ['완료', '完成', '完成'],
   Remove: ['해제', '移除', '移除'],
@@ -117,8 +118,8 @@ const phrases = {
   addTask: () => t('チェック項目を挿入', 'Insert a task'),
   noteHelp: () =>
     t(
-      '書き留めた内容は同じ日のメモに追記します。同期やAI共有は通常のメモと同じ設定です。',
-      'Entries are added to one note per day. Your usual note sync and AI sharing settings apply.',
+      '同じ日のメモに追記します。一覧や検索で見るには「今日のメモを含める」を選びます。同期とAI共有は通常のメモと同じ設定です。',
+      'Entries go into one note per day. Choose “Include daily notes” to see them in your library and search. Your usual sync and AI sharing settings apply.',
     ),
   previous: () => t('これまでのメモ', 'Past daily notes'),
   done: () => t('完了', 'Done'),

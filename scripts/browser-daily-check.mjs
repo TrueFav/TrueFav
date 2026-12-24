@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 import { chromium } from 'playwright';
+import { checkDiscovery } from './discovery-fixture.mjs';
 import { launchFixture } from './extension-fixture.mjs';
 const desktop = { width: 1366, height: 900 };
 const phone = { width: 360, height: 780 };
@@ -16,6 +17,44 @@ async function check(page, url) {
   const home = page.locator('dialog.daily-dialog[open]');
   const sheet = page.locator('dialog.card-detail[open]');
   const today = page.locator('.daily-open');
+  if (page.viewportSize().width > 600) {
+    const header = page.locator('.topbar');
+    const toggle = page.locator('.library-sidebar-toggle');
+    const centered = async () => {
+      const bar = await header.boundingBox();
+      const box = await today.boundingBox();
+      assert.ok(
+        box && Math.abs(box.x + box.width / 2 - bar.x - bar.width / 2) < 1,
+        'Today centered over the library',
+      );
+      assert.equal(await header.locator('.daily-open').count(), 1);
+    };
+    await centered();
+    await page.setViewportSize({ width: 601, height: 780 });
+    await centered();
+    assert.ok(
+      await page
+        .locator('.topbar')
+        .evaluate((node) =>
+          Array.from(node.querySelectorAll('.topbar-utilities > *')).every(
+            (child) => child.getBoundingClientRect().bottom <= node.getBoundingClientRect().bottom + 1,
+          ),
+        ),
+    );
+    await page.setViewportSize(desktop);
+    await toggle.click();
+    await centered();
+    await today.click();
+    await home.waitFor();
+    await page.keyboard.press('Escape');
+    await home.waitFor({ state: 'hidden' });
+    await toggle.click();
+    await page.setViewportSize(phone);
+    await page.locator('.sidebar .daily-open').waitFor({ state: 'attached' });
+    await page.setViewportSize(desktop);
+    await header.locator('.daily-open').waitFor();
+    await centered();
+  }
   const area = home.locator('.daily-entry');
   const tab = async (key) => home.locator('[data-section="' + key + '"]').click();
   const open = async () => {
@@ -58,9 +97,10 @@ async function check(page, url) {
   await area.press('Control+Enter');
   await item.filter({ hasText: '地図' }).waitFor();
   assert.match(await item.innerText(), /散歩/);
-  assert.equal(await page.locator('.post-grid .note-card').count(), 1);
+  assert.equal(await page.locator('.post-grid .note-card').count(), 0);
   await shot('journal');
   await item.click();
+  await sheet.locator('.detail-tags .journal-tag').filter({ hasText: '#今日のメモ' }).waitFor();
   await sheet.locator('.daily-actions summary').click();
   await sheet.locator('.daily-later').click();
   await sheet.locator('.daily-later[aria-pressed=true]').waitFor();
@@ -112,7 +152,34 @@ async function check(page, url) {
   await area.clear();
   await page.keyboard.press('Escape');
   await home.waitFor({ state: 'detached' });
-  assert.equal(await page.locator('.post-grid .note-card').count(), 1);
+  const journal = page.locator('.filter-row .journal-filter');
+  const note = page.locator('.post-grid .note-card');
+  const search = page.locator('.search-wrap input');
+  const tag = page.locator('.sidebar .journal-tag');
+  assert.equal(await journal.inputValue(), '');
+  assert.equal(await note.count(), 0);
+  assert.match(await tag.textContent(), /#今日のメモ/);
+  await search.fill('喫茶店');
+  assert.equal(await note.count(), 0);
+  await page.locator('.include-journals').click();
+  await note.locator('.journal-tag').waitFor();
+  assert.equal(await journal.inputValue(), 'include');
+  assert.equal(await search.inputValue(), '喫茶店');
+  await note.locator('.journal-tag').click();
+  assert.equal(await journal.inputValue(), 'only');
+  assert.equal(await note.count(), 1);
+  await search.clear();
+  await shot('journal-filter');
+  await journal.selectOption('');
+  await note.waitFor({ state: 'detached' });
+  if (page.viewportSize().width > 600) {
+    await tag.click();
+    assert.equal(await journal.inputValue(), 'only');
+    await note.waitFor();
+    await tag.click();
+    await note.waitFor({ state: 'detached' });
+  }
+  await checkDiscovery(page, open);
   assert.deepEqual(errors, []);
   console.log('PASS daily', new URL(url).protocol, page.viewportSize().width);
 }

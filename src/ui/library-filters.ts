@@ -1,9 +1,11 @@
 import { articles } from '../integrations/articles';
 import { uiText } from '../lib/i18n';
+import { journalFilterLabel, journalMode } from '../lib/journal-filter';
 import { onlyUntagged } from '../lib/query';
 import { socialInfo } from '../lib/social';
 import type { Query } from '../lib/types';
 import { button, el } from './elements';
+import { createJournalFilter } from './journal-filter';
 import { kindFilters } from './library-options';
 import { query, resetQuery, selected, web } from './library-state';
 
@@ -12,12 +14,18 @@ export function pageHeading() {
   if (query.sourceSite) return query.sourceSite + uiText('の保存一覧', ' · Saved items');
   if (query.tags?.[0]) return uiText('{0}の保存一覧', 'Saved under {0}', query.tags[0]);
   if (onlyUntagged(query)) return uiText('未整理', 'Untagged');
+  if (journalMode(query) === 'only') return journalFilterLabel('only');
   return uiText('お気に入り一覧', 'Favorites');
 }
 
 // 入力中は結果だけを描き直す。条件の切り替え時は選択状態とサイドバーも更新する。
 export function createLibraryFilters(sidebar: HTMLElement, render: () => void, renderGrid: () => void) {
   const filterRow = el('div', 'filter-row');
+  const journals = createJournalFilter(query.journal, (journal) => {
+    refine({ journal });
+    journals.focus({ preventScroll: true });
+  });
+  journals.classList.add('filter-chip');
   const sort = el('select');
   const searchInput = el('input');
   searchInput.type = 'search';
@@ -45,12 +53,16 @@ export function createLibraryFilters(sidebar: HTMLElement, render: () => void, r
     'Search pixiv and Niconico tags too. Combine words or exclude one with -keyword.',
   );
 
-  function setView(kind: Query['kind'], filter: { tag?: string; workTag?: Query['workTag'] } = {}) {
+  function setView(
+    kind: Query['kind'],
+    filter: { tag?: string; workTag?: Query['workTag']; journal?: Query['journal'] } = {},
+  ) {
     applyQuery({
       text: query.text,
       sort: query.sort,
       kind,
       tags: filter.tag ? [filter.tag] : [],
+      journal: filter.journal,
       workTag: filter.workTag,
     });
   }
@@ -76,7 +88,7 @@ export function createLibraryFilters(sidebar: HTMLElement, render: () => void, r
     window.scrollTo(0, 0);
   }
 
-  function renderFilters(saveSearch: HTMLButtonElement) {
+  function renderFilters(saveSearch: HTMLButtonElement, hasJournals: boolean) {
     filterRow.replaceChildren();
     const kinds = el('div', 'kind-filters');
     filterRow.append(kinds);
@@ -136,6 +148,12 @@ export function createLibraryFilters(sidebar: HTMLElement, render: () => void, r
       );
       current.title = site + uiText('のタグによる絞り込みを解除', ' · Clear tag filter');
       filterRow.append(current);
+    }
+    const mode = journalMode(query);
+    if (hasJournals || mode !== 'exclude') {
+      journals.value = mode === 'exclude' ? '' : mode;
+      journals.classList.toggle('active', !!journals.value);
+      filterRow.append(journals);
     }
     filterRow.append(saveSearch);
 

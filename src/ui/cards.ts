@@ -3,6 +3,8 @@ import { openCardDetail } from './card-detail';
 import { relatedLabel } from './card-navigation';
 import { appendBacklinks, savedMarkdown } from './markdown-note';
 import { articles } from '../integrations/articles';
+import { dailyText } from '../lib/daily-text';
+import { journalFilterLabel } from '../lib/journal-filter';
 import { attachmentSummary } from '../lib/attachment-summary';
 import { uiText } from '../lib/i18n';
 import { isSiteTag, sourceSite } from '../lib/domain-tags';
@@ -43,7 +45,7 @@ type CardActions = {
   openBookmark(item?: Favorite, files?: File[] | 'cover'): void;
   openTags(ids: string[]): void;
   deleteSelected(ids: string[]): Promise<void>;
-  setView(kind: Query['kind'], filter?: { tag?: string }): void;
+  setView(kind: Query['kind'], filter?: { tag?: string; journal?: Query['journal'] }): void;
   filterByWorkTag(tag: NonNullable<Query['workTag']>): void;
   filterByAuthor(author: NonNullable<Query['author']>): void;
 };
@@ -358,12 +360,19 @@ export function createCards({
         card.append(btn);
       }
 
-      // 保存元のドメインはサイドバーに出すので、カードには自分で付けたタグだけを並べる。
+      // 日付メモの固定タグはマイタグと分けて表示し、タグの編集や共有条件には加えない。
       const site = sourceSite(post);
       const tags = el('div', 'card-tags');
+      if (post.daily?.journal) {
+        const journal = button(dailyText('journal'), 'tag-pill journal-tag', () =>
+          setView('all', { journal: 'only' }),
+        );
+        journal.title = journalFilterLabel('only');
+        tags.append(journal);
+      }
       for (const tag of post.tags) {
         if (site && isSiteTag(tag, site)) continue;
-        tags.append(button(tag, 'tag-pill', () => setView('all', { tag })));
+        tags.append(button(tag, 'tag-pill', () => setView('all', { tag, journal: query.journal })));
       }
 
       const edit = button(

@@ -1,5 +1,6 @@
 import type { ArticleModules, ArticleSearchContext } from '../integrations/articles/contract';
 import type { ArticleIndex } from '../lib/article-search';
+import { journalMode } from '../lib/journal-filter';
 import { canSearchArticleBody, createLibraryQuery, type FileMatches, type SearchCache } from '../lib/query';
 import type { Favorite, Query } from '../lib/types';
 
@@ -52,6 +53,7 @@ export function createLibraryResults(options: Options) {
     const needsIndex =
       !ready &&
       !skipArticles &&
+      journalMode(query) !== 'only' &&
       (query.kind === 'articles' ||
         (!!searchBodies && !!query.text?.trim() && !query.workTag && canSearchArticleBody(query.kind)));
     const key = needsIndex ? JSON.stringify(query) : undefined;

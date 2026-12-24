@@ -1,7 +1,8 @@
 import { articles } from '../integrations/articles';
 import type { createLibraryFeatures } from '../integrations/features/library';
 import { uiText } from '../lib/i18n';
-import { onlyUntagged } from '../lib/query';
+import { journalMode, journalTag, journalFilterTitle } from '../lib/journal-filter';
+import { onlyUntagged, type summarizeTags } from '../lib/query';
 import { currentDialog } from './dialogs';
 import { browseLabel } from '../lib/card-browse-labels';
 import { openCardDetail } from './card-detail';
@@ -45,8 +46,12 @@ export function createLibrarySidebar(
 ) {
   const { applyQuery, openQuery, refine, setView } = filters;
   const today = todayButton(view, sidebar);
+  const narrow = matchMedia('(max-width: 600px)');
   const shortcuts = createLibraryShortcuts({ apply: openQuery, redraw: renderTags });
   let tagLimit = 60;
+  let groups = library.groups;
+  let journalCount = 0;
+  const libraryLabel = el('div', 'section-label library-heading', uiText('ライブラリ', 'Library'));
   const sideNav = el('nav', 'main-nav');
   sideNav.setAttribute('aria-label', uiText('ライブラリ', 'Library'));
   const sourceNav = el('nav', 'source-nav');
@@ -69,7 +74,6 @@ export function createLibrarySidebar(
     brand.append(el('span', 'brand-dot', '.'));
     sidebar.append(brand, el('p', 'brand-caption', editionLabel()));
 
-    const libraryLabel = el('div', 'section-label', uiText('ライブラリ', 'Library'));
     sidebar.append(libraryLabel, sideNav, shortcuts.section);
 
     const sitesHeading = el('div', 'tags-heading');
@@ -102,7 +106,8 @@ export function createLibrarySidebar(
     );
     sidebar.append(sideBottom);
 
-    // 一覧のサイドバーとChromeのパネルは別々に切り替えられる。表示順とTabキーの順番をそろえる。
+    // タグを先頭に移す操作は、狭い画面のメニュー内だけに残す。
+    let compact = false;
     const layoutKey = 'truefav:library:compact-tags';
     const toggle = iconButton(uiText('タグ中心のコンパクト表示', 'Compact tag view'), 'tag', () => {
       const enabled = !sidebar.classList.contains('tag-first');
@@ -116,9 +121,10 @@ export function createLibrarySidebar(
       }
     });
     toggle.classList.add('tag-layout');
-    libraryLabel.classList.add('library-heading');
     libraryLabel.append(toggle);
-    function setTagLayout(enabled: boolean) {
+    function setTagLayout(value: boolean) {
+      compact = value;
+      const enabled = narrow.matches && compact;
       sidebar.classList.toggle('tag-first', enabled);
       toggle.setAttribute('aria-pressed', String(enabled));
       if (enabled) libraryLabel.after(tagsHeading, tagsNav);
@@ -130,6 +136,8 @@ export function createLibrarySidebar(
       setTagLayout(false);
     }
 
+    narrow.addEventListener('change', () => setTagLayout(compact));
+
     if (web) {
       const veil = button('', 'sidebar-veil', () => sidebar.classList.remove('open'));
       veil.setAttribute('aria-label', uiText('メニューを閉じる', 'Close menu'));
@@ -140,12 +148,25 @@ export function createLibrarySidebar(
     }
   }
 
+  // 開くボタンは一つだけ。再表示件数とキーボード操作は幅が変わっても共通。
+  function installToday(topbar: HTMLElement) {
+    if (isDemo) return;
+    function place() {
+      today.item.classList.toggle('nav-item', narrow.matches);
+      if (narrow.matches) sideNav.firstElementChild?.after(today.item);
+      else topbar.querySelector('.breadcrumbs')!.after(today.item);
+    }
+    narrow.addEventListener('change', place);
+    place();
+  }
+
   // 狭い画面で開くメニューと、広い画面で一覧を広げる設定は独立させる。
-  function sidebarToggle() {
+  function installSidebarToggle(breadcrumbs: HTMLElement) {
     const key = 'truefav:library:sidebar-collapsed';
     const toggle = iconButton('', 'sidebar', () => {
       const collapsed = !sidebar.classList.contains('collapsed');
       setCollapsed(collapsed);
+      toggle.focus();
       if (isDemo) return;
       try {
         localStorage.setItem(key, collapsed ? '1' : '0');
@@ -157,6 +178,9 @@ export function createLibrarySidebar(
     toggle.setAttribute('aria-controls', sidebar.id);
     function setCollapsed(collapsed: boolean) {
       sidebar.classList.toggle('collapsed', collapsed);
+      // 同じボタンを一覧側に移す。閉じた後にレールや余白を残さず、キーボードでも開き直せる。
+      if (collapsed) breadcrumbs.firstElementChild!.after(toggle);
+      else libraryLabel.append(toggle);
       toggle.setAttribute('aria-expanded', String(!collapsed));
       toggle.title = collapsed
         ? uiText('サイドバーを表示', 'Show sidebar')
@@ -168,18 +192,26 @@ export function createLibrarySidebar(
     } catch {
       setCollapsed(false);
     }
-    return toggle;
   }
 
   // 一覧が変わったら、操作中の検索欄やメニューの枠は残し、件数や選択肢を更新する。
-  function renderSidebar(untagged: number) {
+  function renderSidebar(summary: ReturnType<typeof summarizeTags>, journals: number) {
+    const { untagged } = summary;
+    groups = summary.groups;
+    journalCount = journals;
     sideNav.replaceChildren();
     const all = button(uiText('お気に入り一覧', 'Favorites'), 'nav-item', () => setView('all'), 'grid');
     all.classList.toggle(
       'active',
-      !onlyUntagged(query) && !query.tags?.length && !query.sourceSite && !query.workTag && !query.author,
+      journalMode(query) !== 'only' &&
+        !onlyUntagged(query) &&
+        !query.tags?.length &&
+        !query.sourceSite &&
+        !query.workTag &&
+        !query.author,
     );
-    all.append(el('span', 'nav-count', library.posts.length.toLocaleString()));
+    const visibleCount = library.posts.length - (journalMode(query) === 'include' ? 0 : journalCount);
+    all.append(el('span', 'nav-count', visibleCount.toLocaleString()));
 
     // 未整理とマイタグは同時には成立しない。保存元と種類は選ぶ順序を問わず維持する。
     const untaggedBtn = button(
@@ -195,7 +227,7 @@ export function createLibrarySidebar(
     sideNav.append(all);
     if (!isDemo) {
       today.refresh();
-      sideNav.append(today.item);
+      if (narrow.matches) sideNav.append(today.item);
     }
     sideNav.append(untaggedBtn);
     if (!isDemo) {
@@ -235,7 +267,7 @@ export function createLibrarySidebar(
 
   // サイト一覧を折りたたんでも、選択中のサイトは見える位置に残す。
   function renderSources() {
-    const { sites } = library.groups;
+    const { sites } = groups;
     sourceNav.replaceChildren();
     const limit = 4;
     const shown = showAllSites ? sites : sites.slice(0, limit);
@@ -275,8 +307,20 @@ export function createLibrarySidebar(
 
   // マイタグは少しずつ表示する。選択中のタグは件数にかかわらず残す。
   function renderTags() {
-    const tags = shortcuts.order(library.groups.tags);
+    const tags = shortcuts.order(groups.tags);
     tagsNav.replaceChildren();
+    if (journalCount) {
+      const active = journalMode(query) === 'only';
+      const tag = button(journalTag(), 'tag-nav-item journal-tag', () =>
+        setView('all', { journal: active ? undefined : 'only' }),
+      );
+      tag.prepend(icon('sparkle'));
+      tag.title = journalFilterTitle();
+      tag.classList.toggle('active', active);
+      tag.setAttribute('aria-pressed', String(active));
+      tag.append(el('span', 'tag-count', journalCount.toLocaleString()));
+      tagsNav.append(tag);
+    }
     const shownTags = tags.slice(0, tagLimit);
     const activeTag = query.tags?.[0];
     if (activeTag && !shownTags.some((row) => row.tag === activeTag)) {
@@ -307,11 +351,11 @@ export function createLibrarySidebar(
           renderTags();
         }),
       );
-    if (!tags.length)
+    if (!tags.length && !journalCount)
       tagsNav.append(
         el('p', 'tags-empty', uiText('タグを付けると\nここに表示されます', 'Your tags will appear here.')),
       );
   }
 
-  return { buildSidebar, sidebarToggle, renderSidebar, shortcuts, today };
+  return { buildSidebar, installToday, installSidebarToggle, renderSidebar, shortcuts, today };
 }

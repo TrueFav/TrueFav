@@ -58,6 +58,40 @@ test('追加を許可した表示だけにピン留め済みの単独メモを�
   assert(selected.tags.includes('観測'));
   assert.equal(savedPanelLink(cards, note.url), undefined);
 });
+test('ピン留めした今日のメモは固定欄に残し、過去分も検索やタグ絞り込みでは除外する', () => {
+  const journal = {
+    ...link('journal', 'https://notes.truefav.invalid/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', [
+      '観測',
+      '日誌',
+    ]),
+    daily: { journal: '2025-01-01' },
+    memo: '架空の星空',
+  };
+  const note = {
+    ...link('note', 'https://notes.truefav.invalid/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', [
+      '観測',
+      '今日のメモ',
+    ]),
+    memo: '架空の記録',
+  };
+  const cards = [journal, note];
+  const options = { links: ['journal', 'note'], pinnedNotes: true, pinned: ['日誌'] };
+  const panel = (query = '', tags: string[] = []) =>
+    sidePanelCandidates(cards, { mode: 'bookmarks', tags }, { ...options, query });
+
+  assert.deepEqual(panel().items, cards);
+  for (const result of [panel('架空'), panel('', ['観測']), panel('-曇天')]) {
+    assert.deepEqual(result.items, [note]);
+    assert.equal(result.total, 1);
+    assert.equal(result.first, note);
+    assert(!result.tags.includes('日誌'));
+    assert.deepEqual(result.pinned, []);
+  }
+  assert.deepEqual(panel('星空').items, []);
+  assert.deepEqual(panel('', ['観測', '日誌']).items, []);
+  assert.deepEqual(panel('  ').items, cards);
+});
+
 test('サイドパネルは通常のブックマークが既定。不正な設定や他の値を引き継がない', () => {
   for (const value of [undefined, null, [], false, { mode: 'unknown' }, Object.create({ mode: 'all' })])
     assert.deepEqual(normalizeSidePanelSettings(value), { mode: 'bookmarks' });

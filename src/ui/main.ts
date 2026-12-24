@@ -22,6 +22,7 @@ import { prepareArticle } from '../lib/article-search';
 import { relatedItems } from '../lib/bookmark';
 import { expiredInTrash, subscribe } from '../lib/client';
 import { currentLanguage, uiText } from '../lib/i18n';
+import { journalMode, journalFilterLabel, journalScope } from '../lib/journal-filter';
 import { onlyUntagged, summarizeTags } from '../lib/query';
 import type { Favorite, Query } from '../lib/types';
 import { takeWebLogin, type WebLogin } from '../lib/web-auth';
@@ -90,7 +91,10 @@ if (web) document.documentElement.classList.add('web-app');
 
 // 一覧を描き直すたびに全件を集計しなくて済むよう、前回の配列を覚えておく。
 let lastLibrary: Favorite[] | undefined;
-let untagged = 0;
+let journalCount = 0;
+let lastMode: ReturnType<typeof journalMode> | undefined;
+let tagSummary = summarizeTags([]);
+let scopedSummary = tagSummary;
 
 // 画面の枠は一度だけ作り、検索や同期のたびに中身を入れ替える。
 const app = document.querySelector<HTMLDivElement>('#app')!;
@@ -182,7 +186,8 @@ function unfiltered() {
     !query.sourceSite &&
     !query.workTag &&
     !query.author &&
-    !query.untagged
+    !query.untagged &&
+    journalMode(query) === 'exclude'
   );
 }
 
@@ -259,7 +264,8 @@ function buildTopbar() {
     } else crumb.textContent = uiText('サンプル', 'Sample');
   }
 
-  breadcrumbs.firstElementChild!.after(navigation.sidebarToggle());
+  navigation.installSidebarToggle(breadcrumbs);
+  navigation.installToday(topbar);
   return topbar;
 }
 
@@ -432,9 +438,10 @@ function render() {
     tour?.refresh(library.posts);
     search.updateFileOption();
     library.relations = relatedItems(library.posts);
-    const summary = summarizeTags(library.posts);
-    library.groups = summary.groups;
-    untagged = summary.untagged;
+    tagSummary = summarizeTags(library.posts);
+    library.groups = tagSummary.groups;
+    journalCount = library.posts.reduce((count, post) => (post.daily?.journal ? count + 1 : count), 0);
+    lastMode = undefined;
 
     if (selected.size) {
       const ids = new Set(library.posts.map((p) => p.id));
@@ -449,8 +456,17 @@ function render() {
       ? uiText('小さなタグで、見つけやすく。', 'Add tags to find things faster.')
       : uiText('あの日の「好き」を、もう一度。', 'Find the things you loved again.');
 
-  navigation.renderSidebar(untagged);
-  filters.renderFilters(navigation.shortcuts.save);
+  // 編集候補とAIの設定には全件のマイタグを残し、一覧の件数だけを表示範囲に合わせる。
+  const mode = journalMode(query);
+  if (mode !== lastMode) {
+    scopedSummary =
+      mode === 'include' || (!journalCount && mode === 'exclude')
+        ? tagSummary
+        : summarizeTags(journalScope(library.posts, mode));
+    lastMode = mode;
+  }
+  navigation.renderSidebar(scopedSummary, journalCount);
+  filters.renderFilters(navigation.shortcuts.save, journalCount > 0);
   sync.renderStatus();
   renderGrid();
 }
@@ -529,6 +545,12 @@ function renderEmptyState(emptyArea: HTMLElement) {
         setView('all');
       }),
     );
+    if (journalCount && journalMode(query) === 'exclude')
+      empty.append(
+        button(journalFilterLabel('include'), 'button secondary include-journals', () =>
+          filters.refine({ journal: 'include' }),
+        ),
+      );
     emptyArea.append(empty);
   }
 }

@@ -1,7 +1,7 @@
 import { uiText } from './i18n';
 import { commitWrites, request } from './indexed-db';
 import { getMeta, metaTransaction } from './repository';
-import { QUERY_KINDS, type Query } from './types';
+import { JOURNAL_MODES, QUERY_KINDS, type Query } from './types';
 import { UserError } from './user-error';
 
 import { libraryShortcutsKey, notifyPins, recordTagPins } from './pins';
@@ -21,7 +21,7 @@ const validTag = (s: unknown): s is string => nonempty(s) && s.length <= 80;
 
 // 検索中のオブジェクトや表示中のカードを保持しない。旧形式の「未整理」も読み戻せるようにする。
 export function searchCriteria(input: Query): Query {
-  const { text, tags, sourceSite, author, workTag, kind, sort, untagged } = input;
+  const { text, tags, sourceSite, author, workTag, kind, sort, untagged, journal } = input;
   const query: Query = {
     text: text ?? '',
     tags: [...(tags ?? [])],
@@ -32,6 +32,7 @@ export function searchCriteria(input: Query): Query {
   if (author) query.author = { key: author.key, label: author.label };
   if (workTag) query.workTag = { site: workTag.site, name: workTag.name };
   if (untagged || kind === 'untagged') query.untagged = true;
+  if (journal !== undefined) query.journal = journal;
   return query;
 }
 
@@ -43,6 +44,7 @@ export function hasSearch(query: Query) {
     query.workTag ||
     query.sourceSite ||
     query.untagged ||
+    query.journal ||
     (query.kind && query.kind !== 'all') ||
     (query.sort && query.sort !== 'saved-desc')
   );
@@ -58,6 +60,7 @@ export function searchKey(query: Query) {
     query.workTag?.name,
     query.sourceSite,
     query.untagged,
+    query.journal,
     query.kind,
     query.sort,
   ]);
@@ -79,6 +82,7 @@ function validSearch(row: SavedSearch) {
     ['saved-desc', 'saved-asc', 'posted-desc', 'posted-asc'].includes(q.sort) &&
     (q.sourceSite === undefined || nonempty(q.sourceSite)) &&
     (q.untagged === undefined || typeof q.untagged === 'boolean') &&
+    (q.journal === undefined || JOURNAL_MODES.includes(q.journal)) &&
     (q.author === undefined || (nonempty(q.author?.key) && nonempty(q.author?.label))) &&
     (q.workTag === undefined ||
       (nonempty(q.workTag?.name) && ['pixiv', 'seiga', 'niconico'].includes(q.workTag.site)))
@@ -115,7 +119,17 @@ export function portableShortcuts(data: unknown) {
   const value = data as LibraryShortcuts;
   const checked = read(value);
   const distinct = new Set(checked.searches.map((s) => s.name.trim().normalize('NFC')));
-  const allowed = new Set(['text', 'tags', 'sourceSite', 'author', 'workTag', 'kind', 'sort', 'untagged']);
+  const allowed = new Set([
+    'text',
+    'tags',
+    'sourceSite',
+    'author',
+    'workTag',
+    'kind',
+    'sort',
+    'untagged',
+    'journal',
+  ]);
   if (
     !value ||
     distinct.size !== checked.searches.length ||

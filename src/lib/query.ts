@@ -9,6 +9,7 @@ import { dropboxReferenceId, fileLink } from './file-links';
 import { describeFile } from './file-card';
 import { isNoteUrl } from './note-url';
 import { matchesAuthor } from './author-filter';
+import { journalMode, matchesJournal } from './journal-filter';
 
 export const fold = (s: string) => s.normalize('NFKC').toLocaleLowerCase('ja');
 
@@ -127,12 +128,16 @@ function matchingPosts<T extends Favorite>(
   indexes?: ArticleIndexLookup,
   cache?: SearchCache,
   files?: FileMatches,
-): T[] {
+) {
   const words = searchTerms(q.text);
   const untagged = onlyUntagged(q);
+  const journal = journalMode(q);
+  let scopeSize = 0;
 
-  return posts.filter((p) => {
+  const rows = posts.filter((p) => {
     if (p.deletedAt || p.trashedAt) return false;
+    if (!matchesJournal(p, journal)) return false;
+    scopeSize++;
     if (q.tags?.length && !q.tags.some((t) => p.tags.includes(t))) return false;
     if (q.sourceSite && sourceSite(p) !== q.sourceSite) return false;
     if (untagged && !unorganized(p)) return false;
@@ -177,6 +182,7 @@ function matchingPosts<T extends Favorite>(
     if (q.kind === 'links') return p.links.length > 0;
     return q.kind === 'text' && !p.media.length && !p.links.length;
   });
+  return { rows, scopeSize };
 }
 
 // 並べ替えるのは抽出後の配列だけ。元の一覧は編集や同期でも使う。
@@ -214,13 +220,19 @@ export function filterPosts<T extends Favorite>(
   indexes?: ArticleIndexLookup,
   cache?: SearchCache,
 ): T[] {
-  return sortMatches(matchingPosts(posts, q, articles, indexes, cache), q.sort);
+  return sortMatches(matchingPosts(posts, q, articles, indexes, cache).rows, q.sort);
 }
 
-// 一覧は保存や編集のたびに新しい配列に入れ替わる。同じ配列を検索している間は
-// 全件の表示順だけを覚えておき、入力のたびに並べ替える作業を省く。
+// 一覧は保存や編集のたびに新しい配列に入れ替わる。日誌を除いた通常の一覧でも
+// 表示範囲内の全件の順序を覚えておき、入力のたびに並べ替える作業を省く。
 export function createLibraryQuery(cache: SearchCache) {
-  let order: { source: Favorite[]; sort: Query['sort']; rows: Favorite[] } | undefined;
+  type Order = {
+    source: Favorite[];
+    sort: Query['sort'];
+    journal: ReturnType<typeof journalMode>;
+    rows: Favorite[];
+  };
+  let order: Order | undefined;
 
   return function search(
     posts: Favorite[],
@@ -229,15 +241,21 @@ export function createLibraryQuery(cache: SearchCache) {
     indexes?: ArticleIndexLookup,
     files?: FileMatches,
   ) {
-    if (order?.source === posts && order.sort === q.sort) {
-      return matchingPosts(order.rows, q, articles, indexes, cache, files);
+    const journal = journalMode(q);
+    if (
+      order?.source === posts &&
+      order.sort === q.sort &&
+      (order.journal === 'include' || order.journal === journal)
+    ) {
+      return matchingPosts(order.rows, q, articles, indexes, cache, files).rows;
     }
 
     // 以前のカードを保持しない。部分的な検索結果を次の検索の母集団にもしない。
     order = undefined;
-    const rows = sortMatches(matchingPosts(posts, q, articles, indexes, cache, files), q.sort);
-    if (rows.length === posts.length) order = { source: posts, sort: q.sort, rows };
-    return rows;
+    const { rows, scopeSize } = matchingPosts(posts, q, articles, indexes, cache, files);
+    const sorted = sortMatches(rows, q.sort);
+    if (rows.length === scopeSize) order = { source: posts, sort: q.sort, journal, rows: sorted };
+    return sorted;
   };
 }
 

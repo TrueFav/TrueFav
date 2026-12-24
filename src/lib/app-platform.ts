@@ -13,6 +13,7 @@ export type Capability =
   | 'profileSync'
   | 'widgets'
   | 'fileHandoff'
+  | 'homeWidget'
   | 'quickWidget';
 
 export interface AppPlatform {
@@ -47,6 +48,7 @@ export function appPlatform(target: AppTarget, environment: Environment = {}): A
       capabilities.add('widgets');
       if (target === 'android') {
         capabilities.add('quickWidget');
+        capabilities.add('homeWidget');
         capabilities.add('fileHandoff');
       }
     }

@@ -43,6 +43,7 @@ test('索引を必要なときだけ読み、同期前に要求した古い索�
   assert.equal(source.run({}).waiting, false);
   assert.equal(source.run({ text: '庭園' }, { skipArticles: true }).waiting, false);
   assert.equal(source.run({ kind: 'video', text: '庭園' }).waiting, false);
+  assert.equal(source.run({ text: '庭園', journal: 'only' }).waiting, false);
   assert.equal(requests.length, 0);
   assert.equal(source.run({ kind: 'articles' }).waiting, true);
   const partial = source.run({ text: '庭園' });
@@ -109,6 +110,8 @@ test('カードと本文をまたぐ検索は追加の語も同じ条件で照�
   });
   assert.deepEqual(source.run(query).matches(), [page]);
   assert.match(library.bodyHits.get(page.id)?.excerpt ?? '', /青い風車/);
+  assert.equal(source.run({ ...query, journal: 'only' }).waiting, false);
+  assert.equal(library.bodyHits.size, 0);
   const next = source.run({ text: '青い風車 -川' });
   assert.equal(next.waiting, true);
   assert.deepEqual(next.matches(), []);

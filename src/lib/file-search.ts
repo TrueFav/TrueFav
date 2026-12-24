@@ -1,6 +1,7 @@
 import { cacheTarget, type FileCache } from './file-cache';
 import { fileSize } from './file-card';
 import { possibleFileTerm } from './file-terms';
+import { journalMode } from './journal-filter';
 import { filterPosts, fold, searchTerms, searchText, type SearchCache } from './query';
 import type { Bookmark, Favorite, Query } from './types';
 
@@ -102,6 +103,7 @@ export function createFileSearch({ read, cache, renderGrid }: Options) {
     const text = query.text?.trim() ?? '';
     const key = JSON.stringify([
       text,
+      query.journal,
       query.tags,
       query.sourceSite,
       query.workTag,
@@ -114,7 +116,7 @@ export function createFileSearch({ read, cache, renderGrid }: Options) {
     scope = key;
 
     const words = searchTerms(text);
-    if (!words.length || query.workTag) return false;
+    if (!words.length || query.workTag || journalMode(query) === 'only') return false;
     // 同じ一覧の間は、入力のたびに全件のURLや拡張子を調べ直さない。
     candidates ??= posts.filter(searchableFile);
     const all = !query.kind || query.kind === 'all' || query.kind === 'files';

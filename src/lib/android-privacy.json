@@ -13,7 +13,7 @@
         ],
         [
           "ウィジェットと本人確認",
-          "ウィジェットを使うと、表示用のメモの抜粋などを端末内にも保存します。ホーム画面を見られる人にも内容が見えます。チェック操作はバックグラウンドで保存し、同期を設定した場合は同期します。端末認証にはAndroidの機能を使い、指紋や顔のデータをTrueFavは受け取りません。許可すると、固定タグや保存した検索の名前も表示します。保存した検索の検索語や条件をウィジェットには渡しません。"
+          "ウィジェットを使うと、表示用のメモの抜粋などを端末内にも保存します。ホーム画面を見られる人にも内容が見えます。チェック操作はバックグラウンドで保存し、同期を設定した場合は同期します。端末認証にはAndroidの機能を使い、指紋や顔のデータをTrueFavは受け取りません。許可すると、固定タグや保存した検索の名前も表示します。保存した検索の検索語や条件をウィジェットには渡しません。ホームの「再発見」で画像を選ぶと、表示用の縮小画像を端末に保存します。許可済みの外部画像はアプリを開いたときに取得し、画像の配信元にIPアドレスと接続時刻が伝わります。"
         ],
         [
           "画像やサイトへの通信",
@@ -63,7 +63,7 @@
         ],
         [
           "Widgets and device authentication",
-          "Widgets keep a local display copy of information such as note excerpts. Anyone who sees your home screen may see it. Checking a task saves it in the background and syncs it if enabled. Android handles device authentication. TrueFav does not receive your fingerprints or facial data. With your permission, widgets can also show pinned tags and saved search names. Widgets do not receive the search terms or filters for saved searches."
+          "Widgets keep a local display copy of information such as note excerpts. Anyone who sees your home screen may see it. Checking a task saves it in the background and syncs it if enabled. Android handles device authentication. TrueFav does not receive your fingerprints or facial data. With your permission, widgets can also show pinned tags and saved search names. Widgets do not receive the search terms or filters for saved searches. If you turn on Rediscover thumbnails in a Home widget, the device stores small display copies. When the app is open, fetching permitted remote images shares your IP address and the time of access with the image host."
         ],
         [
           "Images and websites",
@@ -113,7 +113,7 @@
         ],
         [
           "위젯과 기기 인증",
-          "위젯은 메모 일부 등 표시할 내용을 기기에 별도로 보관합니다. 홈 화면을 보는 사람도 읽을 수 있습니다. 항목을 체크하면 백그라운드에서 저장하며 동기화를 설정한 경우 동기화합니다. 인증은 Android에서 처리하며 TrueFav는 지문이나 얼굴 정보를 받지 않습니다. 허용하면 고정 태그와 저장한 검색의 이름도 표시합니다. 저장한 검색어와 조건은 위젯에 전달하지 않습니다."
+          "위젯은 메모 일부 등 표시할 내용을 기기에 별도로 보관합니다. 홈 화면을 보는 사람도 읽을 수 있습니다. 항목을 체크하면 백그라운드에서 저장하며 동기화를 설정한 경우 동기화합니다. 인증은 Android에서 처리하며 TrueFav는 지문이나 얼굴 정보를 받지 않습니다. 허용하면 고정 태그와 저장한 검색의 이름도 표시합니다. 저장한 검색어와 조건은 위젯에 전달하지 않습니다. 홈 위젯에서 다시 발견의 미리보기 이미지를 켜면 기기에 작은 이미지를 저장합니다. 앱이 열려 있을 때 허용한 외부 이미지를 가져오면 이미지 제공자에게 IP 주소와 접속 시각이 전달됩니다."
         ],
         [
           "이미지와 웹사이트",
@@ -163,7 +163,7 @@
         ],
         [
           "小组件和身份验证",
-          "小组件会在设备上另存笔记摘录等显示内容。能看到主屏幕的人也能读到这些内容。勾选任务后会在后台保存，如已启用同步还会进行同步。Android 负责验证身份，TrueFav 不会获取指纹或面部数据。经您允许，还会显示置顶标签和已保存搜索的名称。小组件不会收到已保存搜索的搜索词或筛选条件。"
+          "小组件会在设备上另存笔记摘录等显示内容。能看到主屏幕的人也能读到这些内容。勾选任务后会在后台保存，如已启用同步还会进行同步。Android 负责验证身份，TrueFav 不会获取指纹或面部数据。经您允许，还会显示置顶标签和已保存搜索的名称。小组件不会收到已保存搜索的搜索词或筛选条件。如果在主屏幕小组件的“重新发现”中开启缩略图，设备会保存缩略图副本。打开应用后获取已获允许的外部图片时，图片提供方会收到你的 IP 地址和访问时间。"
         ],
         [
           "图片和网站",
@@ -213,7 +213,7 @@
         ],
         [
           "小工具和身分驗證",
-          "小工具會在裝置上另存筆記摘錄等顯示內容。看得到主畫面的人也能讀到這些內容。勾選工作後會在背景儲存，若已啟用同步也會進行同步。Android 負責身分驗證，TrueFav 不會取得指紋或臉部資料。經您允許，還會顯示置頂標籤與已儲存搜尋的名稱。小工具不會收到已儲存搜尋的搜尋字詞或篩選條件。"
+          "小工具會在裝置上另存筆記摘錄等顯示內容。看得到主畫面的人也能讀到這些內容。勾選工作後會在背景儲存，若已啟用同步也會進行同步。Android 負責身分驗證，TrueFav 不會取得指紋或臉部資料。經您允許，還會顯示置頂標籤與已儲存搜尋的名稱。小工具不會收到已儲存搜尋的搜尋字詞或篩選條件。如果在主畫面小工具的「重新探索」中開啟縮圖，裝置會儲存縮圖副本。開啟應用程式後取得已允許的外部圖片時，圖片提供者會收到你的 IP 位址和存取時間。"
         ],
         [
           "圖片和網站",

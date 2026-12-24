@@ -1,12 +1,12 @@
 import { artworkCovers, type ArtworkPreview } from '../integrations/artwork';
-import type { Bookmark } from '../lib/types';
+import type { Favorite } from '../lib/types';
 import { safeUrl } from '../lib/validation';
 import { el } from './elements';
 import { thumbnailFailure, thumbnailLoader } from './thumbnail-load';
 
 interface CoverSlot {
   key: string;
-  frame: HTMLAnchorElement;
+  frame: HTMLElement;
   action: { choose: () => HTMLElement };
   help?: HTMLElement;
   session: Set<string>;
@@ -34,22 +34,25 @@ export type RetainedCovers = ReturnType<typeof retainCovers>;
 
 export type PreviewLink = ReturnType<typeof createPreviewLink>;
 
-export function createPreviewLink() {
+// 再発見の画像は詳細を開くボタンに入れる。リンクや再試行ボタンを入れ子にしない。
+export function createPreviewLink(mode: 'link' | 'image' = 'link') {
   // 一覧の再描画ですぐに同じ失敗を繰り返さない。タブを閉じると記録も消える。
   const failedPreviews = new Set<string>();
 
   return function previewLink(
-    post: Bookmark,
+    post: Favorite,
     title: string,
     className: string,
     urls: string[],
     choose?: () => HTMLElement,
     extra?: ArtworkPreview,
   ) {
-    const frame = el('a', className);
-    frame.href = safeUrl(post.url);
-    frame.target = '_blank';
-    frame.rel = 'noopener noreferrer';
+    const frame = mode === 'link' ? el('a', className) : el('span', className);
+    if (frame instanceof HTMLAnchorElement) {
+      frame.href = safeUrl(post.url);
+      frame.target = '_blank';
+      frame.rel = 'noopener noreferrer';
+    }
 
     const img = el('img');
     img.alt = title;
@@ -59,6 +62,7 @@ export function createPreviewLink() {
     frame.append(img);
     if (!extra) {
       const start = thumbnailLoader(post, urls, img, (retry) => {
+        if (mode === 'image') return frame.remove();
         const help = thumbnailFailure(() => {
           help.replaceWith(frame);
           retry();
@@ -95,7 +99,7 @@ export function createPreviewLink() {
         if (tryRecovery(src)) return;
         src = urls.shift();
       }
-      if (extra && !hasHelp) {
+      if (mode === 'link' && extra && !hasHelp) {
         const help = extra.fallback(src);
         if (help) {
           const slot = slots.get(frame);

@@ -157,12 +157,35 @@
   border-radius: 0;
   background: none;
 }
-.daily-home .daily-card span {
+.daily-home .daily-card > span:not(.daily-cover) {
   max-width: 100%;
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
   overflow: hidden;
+}
+.daily-home .daily-card .daily-cover,
+.daily-home .daily-card .daily-cover > :is(.page-image-preview, .pixiv-preview, .file-thumbnail) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  background: none;
+}
+.daily-home .daily-card .daily-cover:empty {
+  display: none;
+}
+.daily-home .daily-card .daily-cover img {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: clamp(180px, 32vh, 320px);
+  aspect-ratio: auto;
+  object-fit: contain;
+  border-radius: 10px;
 }
 .daily-home .daily-card:hover {
   color: var(--accent-strong);

@@ -2,6 +2,7 @@ import { searchArticles } from '../../lib/article-search';
 import { sourceSite, unorganized } from '../../lib/domain-tags';
 import { canSearchArticleBody, onlyUntagged, type ArticleMatch } from '../../lib/query';
 import { matchesAuthor } from '../../lib/author-filter';
+import { journalMode } from '../../lib/journal-filter';
 import type { Favorite, Query } from '../../lib/types';
 import type { ArticleSearchContext } from './contract';
 
@@ -50,7 +51,13 @@ export function createArticleSearch({ library, read, cache, renderGrid, onError 
     controller?.abort();
 
     const text = query.text?.trim() ?? '';
-    if (!text || !library.indexes.size || query.workTag || !canSearchArticleBody(query.kind)) {
+    if (
+      !text ||
+      !library.indexes.size ||
+      query.workTag ||
+      journalMode(query) === 'only' ||
+      !canSearchArticleBody(query.kind)
+    ) {
       complete = undefined;
       library.bodyHits.clear();
       library.searched = '';

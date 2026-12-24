@@ -1,4 +1,5 @@
 import { uiText } from '../lib/i18n';
+import { journalFilterLabel } from '../lib/journal-filter';
 import type { Query } from '../lib/types';
 import type { IconName } from './elements';
 
@@ -73,6 +74,7 @@ export function librarySorts(): [NonNullable<Query['sort']>, string][] {
 export function describeSearch(q: Query) {
   return [
     q.text?.trim(),
+    q.journal && journalFilterLabel(q.journal),
     q.author?.label,
     q.sourceSite,
     ...(q.tags ?? []).map((tag) => '#' + tag),

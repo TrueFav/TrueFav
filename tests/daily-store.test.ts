@@ -6,7 +6,9 @@ import { libraryRow } from '../src/lib/attachment-summary';
 import { restoreBackup, writeBackup } from '../src/lib/backup';
 import { appendJournal, changeDaily } from '../src/lib/daily-store';
 import { memoRevisions } from '../src/lib/memo-revisions';
-import { sharedCard } from '../src/lib/mcp-scope';
+import { dailyText } from '../src/lib/daily-text';
+import { journalScope, journalTag } from '../src/lib/journal-filter';
+import { matchesMcpTag, sharedCard } from '../src/lib/mcp-scope';
 import { prepareCapture } from '../src/lib/profile-capture-draft';
 import {
   listPending,
@@ -55,6 +57,19 @@ describe('日誌とカードの指定', () => {
     const old = pair.find((p) => p.updatedAt !== note.updatedAt)!;
     await assert.rejects(changeDaily(old, { later: true }), UserError);
     await appendJournal('2028-03-01', '次の日');
+    assert.equal((await listPending()).length, 2);
+  });
+
+  test('固定タグは同名のマイタグの絞り込みやAI共有を増やさない', async () => {
+    const personal = dailyText('journal');
+    assert.equal(journalTag(), '#' + personal);
+    const ordinary = await saveNote({ memo: '普通のメモ', tags: [personal] });
+    const journal = await appendJournal(day, '同じ日のメモ');
+    assert.deepEqual(journal.tags, []);
+    assert.equal(matchesMcpTag(journal, personal, false, true), false);
+    assert.equal(matchesMcpTag(ordinary, personal, false, true), true);
+    assert.deepEqual(journalScope([ordinary, journal], undefined), [ordinary]);
+    assert.deepEqual(journalScope([ordinary, journal], 'only'), [journal]);
     assert.equal((await listPending()).length, 2);
   });
 

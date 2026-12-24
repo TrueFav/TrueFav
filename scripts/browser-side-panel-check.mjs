@@ -287,21 +287,12 @@ try {
   await pin.click();
   await library.locator('.sidebar .pin-tag[aria-pressed=true]').waitFor({ state: 'attached' });
 
-  const slim = library.locator('.sidebar .tag-layout');
-  await slim.click();
-  assert.equal(await library.locator('.sidebar').evaluate((e) => e.offsetWidth), 166);
-  assert.ok(
-    await library
-      .locator('.sidebar')
-      .evaluate(
-        (e) =>
-          e.querySelector('.tags-nav').offsetTop < e.querySelector('.main-nav').offsetTop &&
-          e.scrollWidth === e.clientWidth,
-      ),
-  );
+  // PCの一覧は1回で全幅に切り替え、再読み込み後も同じボタンから戻せる。
+  await library.locator('.sidebar .library-sidebar-toggle').click();
+  assert.equal((await library.locator('.main').boundingBox()).x, 0);
   await library.reload();
-  await library.locator('.sidebar.tag-first .pin-tag[aria-pressed=true]').waitFor();
-  await slim.click();
+  await library.locator('.breadcrumbs .library-sidebar-toggle').click();
+  await library.locator('.sidebar .pin-tag[aria-pressed=true]').waitFor();
   const site = await context.newPage();
   let panel = await open(site);
   const mode = (name) => panel.locator('.panel-modes button[data-mode="' + name + '"]');

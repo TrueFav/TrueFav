@@ -242,6 +242,10 @@
   opacity: 0.6;
   margin-right: 3px;
 }
+.tag-pill.journal-tag::before {
+  color: var(--accent-strong);
+  opacity: 1;
+}
 .tag-pill:hover {
   background: #ede3d6;
   color: #88684d;

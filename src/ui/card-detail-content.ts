@@ -5,6 +5,7 @@ import { imageSrc } from '../lib/attachments';
 import { detailLabel } from '../lib/card-detail-labels';
 import { cardHeading, cardSource } from '../lib/card-heading';
 import { loadAttachments, readArticleBodies } from '../lib/client';
+import { journalTag } from '../lib/journal-filter';
 import { dailyActions } from './daily-actions';
 import { domainTag, isSiteTag } from '../lib/domain-tags';
 import { dropboxReferenceId } from '../lib/file-links';
@@ -50,6 +51,7 @@ export function detailTitle(post: Favorite) {
   }
   const tags = el('div', 'detail-tags');
   const source = domainTag(post.url);
+  if (post.daily?.journal) tags.append(el('span', 'journal-tag', journalTag()));
   for (const tag of post.tags) if (!isSiteTag(tag, source)) tags.append(el('span', '', '#' + tag));
   if (tags.childElementCount) info.append(tags);
   return info;

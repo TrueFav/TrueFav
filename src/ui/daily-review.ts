@@ -1,9 +1,15 @@
+import { attachmentSummary } from '../lib/attachment-summary';
+import { imageSrc } from '../lib/attachments';
 import { cardHeading, cardSource } from '../lib/card-heading';
 import { localDay, shiftDay, savedDay, type dailyModel } from '../lib/daily';
 import { dailyText as t } from '../lib/daily-text';
+import { cacheTarget } from '../lib/file-cache';
 import { currentLanguage } from '../lib/i18n';
+import { inProfile } from '../lib/profile-context';
+import { loadAttachments } from '../lib/repository';
 import type { Favorite } from '../lib/types';
 import { button, el } from './elements';
+import { addFileThumbnail, releaseFileThumbnails } from './file-preview';
 
 export type Model = ReturnType<typeof dailyModel>;
 type Open = (post: Favorite) => void;
@@ -22,6 +28,67 @@ export function cardButton(post: Favorite, open: Open) {
   const stamp = post.daily?.journal ?? savedDay(post);
   entry.append(el('small', '', [cardSource(post, heading), stamp].join(' · ')));
   return entry;
+}
+
+export type DailyThumbnail = (host: HTMLElement, post: Favorite) => void | (() => void);
+
+// 添付から表紙の指定を外した場合は、先頭の画像や外部の候補に置き換えない。
+function showCover(host: HTMLElement, post: Favorite, thumbnail: DailyThumbnail) {
+  const attached = attachmentSummary(post);
+  if (attached) {
+    if (attached.cover === undefined) return;
+    void loadAttachments(post)
+      .then(({ images, cover }) => {
+        if (!host.isConnected || cover === undefined || !images[cover]) return;
+        const img = el('img');
+        img.alt = '';
+        img.decoding = 'async';
+        img.onerror = () => host.remove();
+        img.src = imageSrc(images[cover]);
+        host.append(img);
+      })
+      .catch(() => host.remove());
+    return;
+  }
+  if (post.kind === 'bookmark' && cacheTarget(post)) {
+    if (!inProfile()) {
+      host.classList.add('file-card');
+      addFileThumbnail(host, post);
+    }
+    return;
+  }
+  return thumbnail(host, post);
+}
+
+export function discoveryRows(posts: Favorite[], open: Open, thumbnail: DailyThumbnail) {
+  const release: Array<() => void> = [];
+  const pending = new Map<Element, Favorite>();
+  const observer = new IntersectionObserver((entries) => {
+    for (const { target, isIntersecting } of entries) {
+      const post = pending.get(target);
+      if (!post || !isIntersecting || !target.isConnected) continue;
+      pending.delete(target);
+      observer.unobserve(target);
+      const host = el('span', 'daily-cover');
+      target.prepend(host);
+      const dispose = showCover(host, post, thumbnail);
+      if (dispose) release.push(dispose);
+    }
+  });
+  const list = rows(posts, (post) => {
+    const entry = cardButton(post, open);
+    pending.set(entry, post);
+    observer.observe(entry);
+    return entry;
+  });
+  function dispose() {
+    observer.disconnect();
+    pending.clear();
+    releaseFileThumbnails(list);
+    for (const stop of release) stop();
+    list.remove();
+  }
+  return { list, dispose };
 }
 
 // 長いリストは小分けに描画する。省略したカードも絞り込みなしで開ける。

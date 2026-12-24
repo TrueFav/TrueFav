@@ -8,11 +8,21 @@ import { listLibraryPosts, subscribe, updateAnnotations } from '../lib/repositor
 import type { Favorite } from '../lib/types';
 import { userErrorMessage } from '../lib/user-error';
 import { button, el } from './elements';
-import { cardButton, dayLabel, rows, savedCalendar, weeklyReview, type Model } from './daily-review';
+import {
+  cardButton,
+  dayLabel,
+  discoveryRows,
+  rows,
+  savedCalendar,
+  weeklyReview,
+  type DailyThumbnail,
+  type Model,
+} from './daily-review';
 import './styles/daily.css';
 
 type Options = {
   open: (post: Favorite, section: DailySection) => void;
+  thumbnail: DailyThumbnail;
   changed?: () => unknown;
   initial?: readonly Favorite[];
   section?: DailySection;
@@ -29,6 +39,7 @@ export function mountDailyHome(host: HTMLElement, options: Options) {
   let history: Favorite[] = [];
   let revision = 0;
   let saving = false;
+  let discovery: ReturnType<typeof discoveryRows> | undefined;
   const root = el('div', 'daily-home');
   const heading = el('div', 'daily-heading');
   const nav = el('nav', 'daily-nav');
@@ -181,6 +192,8 @@ export function mountDailyHome(host: HTMLElement, options: Options) {
       tab.querySelector('span')!.textContent = t(key) + (counts[key] ? ' · ' + counts[key] : '');
     }
     heading.textContent = dayLabel(day);
+    discovery?.dispose();
+    discovery = undefined;
     body.replaceChildren(el('h3', '', t(section)));
     switch (section) {
       case 'journal':
@@ -202,7 +215,8 @@ export function mountDailyHome(host: HTMLElement, options: Options) {
         if (model.upcoming.length) body.append(el('h4', '', t('upcoming')), queue(model.upcoming, 'remind'));
         break;
       case 'discover':
-        body.append(help(t('discoverHelp')), cards(model.discover));
+        discovery = discoveryRows(model.discover, open, options.thumbnail);
+        body.append(help(t('discoverHelp')), discovery.list);
         break;
       case 'calendar':
         body.append(
@@ -249,6 +263,8 @@ export function mountDailyHome(host: HTMLElement, options: Options) {
     else if (day !== localDay() && !draft.value.trim()) schedule();
   }, 30000);
   function cleanup() {
+    discovery?.dispose();
+    discovery = undefined;
     clearInterval(clock);
     clearTimeout(timer);
     stop();
