@@ -1,12 +1,16 @@
 # TrueFav Privacy Policy
 
-This policy covers the web app and browser extensions for TrueFav 0.24.1, 0.24.0, 0.23.3, 0.23.2, 0.23.1, 0.23.0, 0.22.4, 0.22.3, 0.22.2, 0.22.1, 0.22.0, 0.21.5, 0.21.4, 0.21.3, 0.21.2, 0.21.1, 0.21.0, 0.20.6, 0.20.5, 0.20.4, 0.20.3, 0.20.2, 0.20.1 and 0.20.0, as well as the optional TrueFav New Tab 1.2.0, 1.1.5, 1.1.4, 1.1.3, 1.1.2, 1.1.1, 1.1.0 and 1.0.0 extension. It also covers the web app and browser extensions for TrueFav 0.19.9, 0.19.8, 0.19.7, 0.19.6, 0.19.5, 0.19.4, 0.19.3, 0.19.2, 0.19.1 and 0.19.0, the Chrome extensions for TrueFav 0.18.5, 0.18.4 and 0.18.3, the browser extensions for TrueFav 0.18.2, the live web app and PWA, the standalone demo and TrueFav MCP. Created 2026-12-15. Updated 2026-12-25.
+This policy covers the web app and browser extensions for TrueFav 0.25.0, 0.24.1, 0.24.0, 0.23.3, 0.23.2, 0.23.1, 0.23.0, 0.22.4, 0.22.3, 0.22.2, 0.22.1, 0.22.0, 0.21.5, 0.21.4, 0.21.3, 0.21.2, 0.21.1, 0.21.0, 0.20.6, 0.20.5, 0.20.4, 0.20.3, 0.20.2, 0.20.1 and 0.20.0, as well as the optional TrueFav New Tab 1.2.0, 1.1.5, 1.1.4, 1.1.3, 1.1.2, 1.1.1, 1.1.0 and 1.0.0 extension. It also covers the web app and browser extensions for TrueFav 0.19.9, 0.19.8, 0.19.7, 0.19.6, 0.19.5, 0.19.4, 0.19.3, 0.19.2, 0.19.1 and 0.19.0, the Chrome extensions for TrueFav 0.18.5, 0.18.4 and 0.18.3, the browser extensions for TrueFav 0.18.2, the live web app and PWA, the standalone demo and TrueFav MCP. Created 2026-12-15. Updated 2026-12-25.
 
 **When you save items normally or search your library, TrueFav does not send the contents of your cards or notes, or your search terms, to the developer.** Your browser stores your cards and the article text used for search. Cloud sync, automatic backups, AI sharing, automatic MCP file updates and weekly link checks are off by default. Recent cards is off by default. When enabled, your profile on this device keeps references to up to 30 cards. You can clear this history at any time. It is excluded from sync, backups and AI sharing.
 
 - **Sync between devices.** Your browser sends data directly to the storage provider you choose. Synced data does not pass through the official TrueFav server.
 - **Official cloud AI integration.** The official TrueFav server temporarily reads shared content to process searches and requests for changes from AI clients. **The official server does not store the contents of your cards or notes.** It keeps credentials, expiry information and other details needed for the connection. Shared files and change requests are stored in your own Google Drive or Dropbox. Search results may remain in your AI chat history.
 - **Connections to other sites.** Even if you use neither sync nor AI integration, TrueFav contacts other sites to display images, retrieve post information and check links, among other things. The web host and the sites you connect to may receive your IP address, the time of the request, browser information and similar details.
+
+## Social imports
+
+Loading a preview sends credentials and read requests directly to Bluesky, your chosen Mastodon or Misskey server, or the Google YouTube API. Do not use your usual password. Automatic saving is off by default. When enabled for a service other than YouTube, the device stores encrypted credentials, the server, hashed post IDs, last check and count. Disconnecting removes these records. You can also revoke tokens and app passwords at the service. Saved cards remain until separately deleted and follow your sync and AI sharing settings. YouTube API results are temporary. Playlist CSV files are read locally. New items are checked while the library is visible.
 
 ## What TrueFav stores and why
 
@@ -67,11 +71,15 @@ The browser stores the file name, size, checksum, a small cover if available and
 
 After setting a cloud link, you can remove a copy or reference saved by an older version from the device file menu. Once permanent deletion of a card reaches a device, TrueFav also deletes its cover, search data and older copies or references on that device. Originals uploaded to Google Drive or Dropbox and files on your device remain.
 
-### Video thumbnails
+### Video and Niconico Seiga thumbnails
 
 From 0.19.9, when you save a YouTube or Niconico video page in the extension or revisit a saved video with site integration enabled, TrueFav checks the image host and video ID in the page’s metadata. Only a matching thumbnail URL is saved on the card. Regular sync and backups include this URL. MCP sharing excludes it.
 
-Pasting a video URL into the web app alone does not fetch a thumbnail. To display a saved thumbnail, your browser contacts the image host directly without sending a referrer. TrueFav does not attach an image file automatically. Manual attachments take priority, and a thumbnail removed in the editor stays off.
+Starting with 0.25.0, the Chrome extension checks thumbnail URLs on the Niconico Seiga page you have open when you save an illustration or revisit a saved one with site integration enabled. It adds the URL to the card only if the host is lohas.nicoseiga.jp and the artwork ID matches. Regular sync and backups include the URL. AI sharing excludes it.
+
+The web app displays thumbnails using image URLs saved on cards. Pasting a video or illustration page URL alone does not fetch a thumbnail. To display a thumbnail, your browser contacts the image host directly without sending a referrer. TrueFav does not attach an image file automatically. Manual attachments take priority, and a thumbnail removed in the editor stays off.
+
+On Android, “Find thumbnails from Niconico links” is off by default. If you enable both this option and “Show web and video thumbnails”, TrueFav checks only cards on screen that have no saved image URL. For videos, it sends the video ID to ext.nicovideo.jp to find the thumbnail URL. For illustrations, it requests the image from lohas.nicoseiga.jp using the artwork ID. The hosts receive your IP address and the request time. TrueFav sends no signatures or secrets from the original URL, account information or notes. It does not save these results to cards, sync them or share them with AI. Widgets do not initiate these lookups.
 
 ### pixiv covers
 

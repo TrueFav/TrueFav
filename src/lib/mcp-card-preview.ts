@@ -7,7 +7,7 @@ import { matchesMcpTag, matchesRemoteCard, requiresFilePermission } from './mcp-
 import { projectSplitEntry, savedArticle, verifyOptions } from './mcp-split';
 import { isNoteUrl } from './note-url';
 import { artworkGranted, artworkSharingId, phixivAvailable, phixivImagePath, phixivLink } from './phixiv';
-import { postAuthor, postText } from './post-details';
+import { recordedAuthor, postText } from './post-details';
 import { readBackupBatch, supportsArticle } from './repository';
 import type { Favorite } from './types';
 
@@ -111,7 +111,7 @@ async function preview(entry: Entry, target: Target): Promise<Fields> {
   const file = card.kind === 'bookmark' ? card.file : undefined;
   return {
     title: card.kind === 'bookmark' ? card.title : '',
-    author: postAuthor(card),
+    author: recordedAuthor(card),
     tags: card.tags.filter((tag) => !isSiteTag(tag, domainTag(card.url))),
     url: !isNoteUrl(card.url) && !file ? card.url : undefined,
     ...(card.kind === 'bookmark' &&

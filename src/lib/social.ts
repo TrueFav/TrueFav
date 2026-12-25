@@ -148,7 +148,14 @@ export const socialOrigins = Object.fromEntries(
 export const captureOrigins = { x: 'https://x.com', ...socialOrigins };
 // 手動診断の間だけ使う。URLや投稿情報は入れず、問い合わせごとに新しい値を使う。
 export const xProbeKey = 'truefav-x-check';
-const knownDomains = new Set(Object.values(captureOrigins).map(domainTag));
+const knownDomains = new Map(
+  (Object.keys(captureOrigins) as CaptureService[]).map((id) => [domainTag(captureOrigins[id]), id]),
+);
+
+// 短縮・モバイルURLの表示や分類に使う。通信先の検証には実際のオリジンを照合する。
+export function captureServiceForUrl(url: string) {
+  return knownDomains.get(domainTag(url));
+}
 
 export const socialInfo: Record<CaptureService, SocialInfo> = {
   x: { name: 'X', labels: { like: uiText('いいね', 'Like'), bookmark: uiText('ブックマーク', 'Bookmark') } },

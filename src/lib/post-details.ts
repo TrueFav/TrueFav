@@ -4,6 +4,7 @@ import { isPixivWorkBookmark } from './pixiv';
 import { blueskyPost, clipPost, mastodonStatus, socialLink, socialOrigins, youtubeVideoId } from './social';
 import { isManualOnlyUrl } from './domain-tags';
 import { youtubeChannelUrl, youtubeNameLink } from './youtube';
+import { xPermalinkHandle } from '../integrations/x/permalink';
 
 // 取得時のURLは残しておき、手動設定を解除したら元のアイコンに戻す。
 export function postAvatar(item: Favorite): string | undefined {
@@ -11,7 +12,7 @@ export function postAvatar(item: Favorite): string | undefined {
 }
 
 // 投稿者が不明な場合、ページのタイトルやサイト名、埋め込みの内容を投稿者欄に入れない。
-export function postAuthor(item: Favorite): string {
+export function recordedAuthor(item: Favorite): string {
   if (item.authorOverride !== undefined) return item.authorOverride;
   if (item.kind === 'post') return item.author.name;
 
@@ -23,6 +24,23 @@ export function postAuthor(item: Favorite): string {
   if (clip?.network === 'tiktok' || clip?.network === 'threads')
     return new URL(clip.url).pathname.split('/')[1];
   return '';
+}
+
+// URLから読み取れるIDは端末内の表示・検索用。編集で空にした欄を復活させず、
+// 取得済みの投稿者情報やAI共有用のデータにも書き込まない。
+export function linkedXHandle(item: Favorite): string | undefined {
+  if (item.kind !== 'bookmark' || item.file || item.authorOverride === '') return;
+  const handle = xPermalinkHandle(item.url);
+  if (handle) return '@' + handle;
+}
+
+export function postAuthor(item: Favorite): string {
+  return recordedAuthor(item) || linkedXHandle(item) || '';
+}
+
+export function searchableHandle(item: Favorite): string | undefined {
+  const handle = item.kind === 'post' ? item.author.handle : item.social?.author?.handle;
+  return handle ? '@' + handle : linkedXHandle(item);
 }
 
 // 表示名は編集でき、同名の投稿者もいる。
@@ -37,11 +55,8 @@ export function authorProfile(item: Favorite): string | undefined {
   if (url.username || url.password || url.port || !/^https?:$/.test(url.protocol)) return;
   const { hostname, pathname, origin } = url;
 
-  if (/^(?:(?:www|mobile)\.)?(?:x|twitter)\.com$/.test(hostname)) {
-    const handle = /^\/(\w{1,80})\/status\/\d+\/?$/.exec(pathname)?.[1];
-    if (handle && handle.toLowerCase() !== 'i') return 'https://x.com/' + handle;
-    return;
-  }
+  const handle = xPermalinkHandle(item.url);
+  if (handle) return 'https://x.com/' + handle;
 
   if (
     item.pixiv?.authorId &&

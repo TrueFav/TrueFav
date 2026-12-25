@@ -1,9 +1,11 @@
 import { phixivAvailable } from '../lib/phixiv';
+import { revealSocialFeeds } from './social-feeds';
 import { webext } from '../lib/extension';
 import { applicationName, uiText } from '../lib/i18n';
 import { hasPagePanel } from '../lib/page-panel';
 import { dismissedKey, noticeVersion, releaseNoticeState, updatedKey } from '../lib/release-notice';
 import { socialStartKey } from '../lib/social-sites';
+import { browserPlatform } from './app-platform';
 import { button, el, icon, iconButton } from './elements';
 import { isDemo, library, web } from './library-state';
 import { packedSyncGuidance } from './storage-packed';
@@ -813,6 +815,53 @@ function releaseContents(open: Open) {
   noteLinks.append(el('summary', '', heading('0.21.1')), noteDetails);
   const current = el('div', 'release-details');
   current.append(
+    el(
+      'p',
+      '',
+      uiText(
+        'Bluesky、Mastodon、Misskeyで「いいね」やブックマークなどをした投稿を選んで、メインに保存できます。SNSごとに付けるマイタグも設定できます。',
+        'Choose posts you liked or bookmarked on Bluesky, Mastodon or Misskey and save them to Main. You can set default tags for each site.',
+      ),
+    ),
+    el(
+      'p',
+      '',
+      uiText(
+        '自動取り込みをオンにすると、TrueFavの一覧を表示している間に新しい項目を確認します。保存済みのカードやメモは上書きしません。',
+        'Turn on automatic imports to check for new items while your TrueFav library is visible. Existing cards and notes stay unchanged.',
+      ),
+    ),
+    el(
+      'p',
+      '',
+      uiText(
+        'YouTubeの高評価動画や再生リストはプレビューできます。リンクを保存するときはGoogle Takeoutの再生リストCSVから動画を選んでください。',
+        'Preview liked videos and playlists from YouTube. To save links, choose videos from a Google Takeout playlist CSV.',
+      ),
+    ),
+    el(
+      'p',
+      '',
+      uiText(
+        'モバイル版0.14.0では、共有したリンクから公開投稿の情報を補うかどうかを選べます。Androidでは、ニコニコの動画や静画のサムネイル取得も設定できます。',
+        'TrueFav Mobile 0.14.0 can optionally fetch public post details for shared links. On Android, you can also enable thumbnails for Niconico videos and illustrations.',
+      ),
+    ),
+  );
+  if (browserPlatform().supports('socialFeeds'))
+    current.append(
+      button(
+        uiText('SNSの取り込み設定を開く', 'Open social import settings'),
+        'button secondary small release-feeds',
+        () => {
+          open('social');
+          revealSocialFeeds();
+        },
+        'link',
+      ),
+    );
+  current.append(
+    el('h3', '', heading('0.24.1')),
     el(
       'p',
       '',

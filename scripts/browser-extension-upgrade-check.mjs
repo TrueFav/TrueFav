@@ -49,6 +49,7 @@ const versions = [
   '0.23.3',
   '0.24.0',
   '0.24.1',
+  '0.25.0',
 ];
 const atLeast = (manifest, version) => versions.indexOf(manifest.version) >= versions.indexOf(version);
 const hasPanel = atLeast(after, '0.19.9');
@@ -368,6 +369,10 @@ try {
           '1',
         );
         details = updates.locator('.release-history > .release-details');
+        if (atLeast(after, '0.25.0')) {
+          await details.locator('.release-feeds').waitFor();
+          assert.match(await details.innerText(), /Bluesky.*Mastodon.*Misskey.*Google Takeout/s);
+        }
         if (atLeast(after, '0.20.2')) {
           if (atLeast(after, '0.20.3')) {
             if (atLeast(after, '0.20.4')) {

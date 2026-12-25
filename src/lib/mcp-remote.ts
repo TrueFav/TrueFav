@@ -1,4 +1,4 @@
-import { publishRequest } from './mcp-publisher';
+import { hasMobilePublisher, officialServer, publishRequest } from './mcp-publisher';
 import { matchesRemoteCard } from './mcp-scope';
 import type { Favorite } from './types';
 import { artworkSharingId, changeArtworkGrants, phixivAvailable, validArtworkId } from './phixiv';
@@ -68,8 +68,12 @@ export function remoteOrigin(value: string) {
   return new URL(input).origin;
 }
 
+function isSecret(value: unknown): value is string {
+  return typeof value === 'string' && /^[\w-]{43}$/.test(value);
+}
+
 function secret(value: unknown) {
-  if (typeof value !== 'string' || !/^[\w-]{43}$/.test(value)) throw new Error('Invalid code');
+  if (!isSecret(value)) throw new Error('Invalid code');
   return value;
 }
 
@@ -158,17 +162,13 @@ export async function remoteState() {
   if (entry) return view(entry);
 }
 
+function activeSharing({ state }: RemotePublisher) {
+  return !state.paused && !state.problem && !state.unverified && sharingExpiresAt(state) > Date.now();
+}
+
 async function requireEntry(id: string, active = true) {
   const entry = await getMeta<RemotePublisher>(key);
-  if (
-    !entry ||
-    entry.inbox.key !== id ||
-    (active &&
-      (entry.state.paused ||
-        entry.state.problem ||
-        entry.state.unverified ||
-        sharingExpiresAt(entry.state) <= Date.now()))
-  )
+  if (!entry || entry.inbox.key !== id || (active && !activeSharing(entry)))
     throw new Error('MCP not active');
   return entry;
 }
@@ -533,6 +533,10 @@ export function inviteRemote(id: string) {
 
 async function pending(entry: RemotePublisher, id?: string) {
   const { rows } = await send(entry.origin, 'pending', JSON.stringify({ id }), secret(entry.token));
+  return parsePending(rows);
+}
+
+function parsePending(rows: unknown) {
   if (!Array.isArray(rows) || rows.length > 20) throw new Error('Invalid inbox');
   const seen = new Set<string>();
   return rows.map((value) => {
@@ -540,6 +544,66 @@ async function pending(entry: RemotePublisher, id?: string) {
     if (seen.has(row.requestId)) throw new Error('Duplicate request');
     seen.add(row.requestId);
     return row;
+  });
+}
+
+// 接続ごとに生成した受信箱の識別子だけを使う。認証情報や共有内容を通知の記録に含めない。
+async function notificationEntry() {
+  const entry = await getMeta<RemotePublisher>(key);
+  if (
+    !entry ||
+    entry.origin !== officialServer ||
+    !isSecret(entry.token) ||
+    entry.settingChange ||
+    !Number.isFinite(entry.state?.updatedAt) ||
+    !activeSharing(entry) ||
+    !entry.inbox?.key ||
+    entry.inbox.automatic !== false ||
+    !Array.isArray(entry.inbox.done) ||
+    !Array.isArray(entry.inbox.allowed) ||
+    !entry.inbox.allowed.some((op) => operations.includes(op))
+  )
+    return;
+  const connection = await splitDigest('truefav:notification:inbox:' + entry.inbox.key);
+  return { entry, connection };
+}
+
+export async function remoteNotificationConnection() {
+  return (await notificationEntry())?.connection;
+}
+
+type BackgroundInbox = (token: string) => Promise<{ status: number; body: string }>;
+
+// 通常の確認操作と違い、処理済みでもクラウド側の依頼を削除しない。通知のための再共有も行わない。
+export function remotePendingFingerprints(
+  connection: string,
+  authorized: () => Promise<boolean>,
+  background?: BackgroundInbox,
+) {
+  return exclusive(async () => {
+    const current = await notificationEntry();
+    if (!current || current.connection !== connection) throw new Error('MCP not active');
+    // 共有処理の完了を待つ間にも端末の通知許可や接続ごとの同意は変わる。
+    if (!(await authorized())) throw new Error('Notification check disabled');
+
+    let requests: McpRequest[];
+    if (background) {
+      const response = await background(secret(current.entry.token));
+      if (response.status !== 200 || typeof response.body !== 'string')
+        throw new Error('MCP connection failed');
+      requests = parsePending(JSON.parse(response.body).rows);
+    } else {
+      if (!hasMobilePublisher()) throw new Error('Mobile publisher unavailable');
+      requests = await pending(current.entry);
+    }
+
+    // 通信中の期限切れや解除、完了済みの依頼を新着として扱わない。
+    const latest = await notificationEntry();
+    if (!latest || latest.connection !== connection) throw new Error('MCP not active');
+    const { allowed, done } = latest.entry.inbox;
+    const waiting = requests.filter((row) => allowed.includes(row.op) && !done.includes(row.requestId));
+    const hashes = await Promise.all(waiting.map((row) => splitDigest(connection + ':' + row.requestId)));
+    return hashes.sort();
   });
 }
 

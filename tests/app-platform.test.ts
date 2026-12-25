@@ -15,11 +15,30 @@ test('同じ設定項目を端末の対応範囲に絞り、許可されてい�
   assert.equal(ext.supports('socialCapture'), true);
   assert.equal(web.supports('browserSharing'), true);
   assert.equal(web.supports('socialCapture'), false);
+  for (const user of [web, ext, mobile, phone]) assert(user.supports('socialFeeds'));
+  for (const other of [
+    preview,
+    appPlatform('web', { demo: true }),
+    appPlatform('extension', { profile: true }),
+    appPlatform('android'),
+    appPlatform('ios', { profile: true, mobileBridge: true }),
+  ])
+    assert.equal(other.supports('socialFeeds'), false);
   assert.equal(phone.supports('widgets'), true);
   assert.equal(phone.supports('quickWidget'), false);
   assert.equal(preview.supports('widgets'), false);
   assert.equal(preview.supports('cloudSync'), false);
   assert.equal(mobile.supports('quickWidget'), true);
+  assert(mobile.supports('deviceNotifications'));
+  for (const other of [
+    web,
+    ext,
+    phone,
+    preview,
+    appPlatform('android'),
+    appPlatform('android', { mobileBridge: true, profile: true }),
+  ])
+    assert(!other.supports('deviceNotifications'));
   assert.equal(mobile.supports('linkChecks'), true);
   assert.equal(phone.supports('linkChecks'), true);
   assert.equal(preview.supports('linkChecks'), false);

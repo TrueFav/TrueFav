@@ -12,17 +12,24 @@ import {
 } from '../src/lib/repository';
 import { socialOrigins, type SocialNetwork } from '../src/lib/social';
 import { handleSocialRequest } from '../src/lib/social-capture';
+import { postInfoInTab } from '../src/lib/tab-metadata';
 import { UserError } from '../src/lib/user-error';
 import { readVideoThumbnail } from '../src/lib/video-thumbnail';
 
 // background.ts が送信元を確認した後を再現する。実際のタブと公開APIには接続しない。
-async function session(t: TestContext, service: SocialNetwork, path: string) {
+async function session(
+  t: TestContext,
+  service: SocialNetwork,
+  path: string,
+  action: 'like' | 'bookmark' = 'like',
+) {
   const origin = socialOrigins[service];
   const url = origin + path;
   const before = await getSettings();
   const actions = await getCaptureActions(service, origin);
   const previous = Object.getOwnPropertyDescriptor(globalThis, 'chrome');
-  const calls: { func: unknown; target: unknown }[] = [];
+  type Call = { func: unknown; target: unknown; args: unknown[] };
+  const calls: Call[] = [];
   const state = {
     allowed: true,
     result: async (_func: unknown): Promise<unknown> => undefined,
@@ -40,23 +47,23 @@ async function session(t: TestContext, service: SocialNetwork, path: string) {
       getRegisteredContentScripts: async () => [
         { id: 'truefav-social-' + new URL(origin).hostname, matches: [origin + '/*'] },
       ],
-      async executeScript({ func, target }: { func: unknown; target: unknown }) {
-        calls.push({ func, target });
-        return [{ result: await state.result(func) }];
+      async executeScript(call: Call) {
+        calls.push(call);
+        return [{ result: await state.result(call.func) }];
       },
     },
   };
   Object.defineProperty(globalThis, 'chrome', { configurable: true, value: chrome });
   await updateSettings({ confirmBeforeSave: true });
-  await setCaptureActions(service, origin, ['like']);
+  await setCaptureActions(service, origin, [action]);
   const context = { origin, service, pageUrl: url, documentId: 'original', tab: { id: 9, url, title: '' } };
   const save = (postedAt?: string) =>
-    handleSocialRequest({ type: 'SOCIAL_SAVE', url, action: 'like', postedAt }, context);
+    handleSocialRequest({ type: 'SOCIAL_SAVE', url, action, postedAt }, context);
   const preview = async (postedAt?: string) => {
     const card = await save(postedAt);
     assert.ok(card && 'kind' in card && card.kind === 'bookmark' && card.review);
     assert.equal(card.url, url);
-    assert.equal(card.review.action, 'like');
+    assert.equal(card.review.action, action);
     assert.ok(!(await listPosts()).some((p) => p.url === url));
     return card;
   };
@@ -107,6 +114,49 @@ test('ニコニコ動画では日付が判明済みでも同じ文書から作�
   assert.deepEqual(card.nicoTags, ['山道']);
   assert.equal(card.pageImage, image);
   assert.equal(card.memo, undefined);
+});
+
+test('静画のクリップでは同じ文書を一度だけ読み、作品IDの一致する画像だけを使う', async (t) => {
+  const { url, calls, state, preview, context } = await session(t, 'seiga', '/seiga/im8942068', 'bookmark');
+  const image = 'https://lohas.nicoseiga.jp/thumb/8942068i';
+  const nicoAuthor = { name: '木陰', id: '48' };
+  const extra = { nicoAuthor, nicoTags: ['自然'], publicationDates: ['2026-01-01'] };
+  const seigaThumbnails = [image.replace('8942068', '8942067'), image + '?sig=private', image];
+  state.result = async () => ({ url: url + '?from=home', seigaThumbnails, ...extra });
+  const card = await preview();
+  assert.deepEqual(calls, [
+    {
+      func: readPageMetadata,
+      target: { tabId: 9, documentIds: ['original'] },
+      args: [null, true, true, true, true],
+    },
+  ]);
+  assert.equal(card.pageImage, image);
+  assert.deepEqual(card.nicoAuthor, nicoAuthor);
+  assert.deepEqual(card.nicoTags, extra.nicoTags);
+  assert.equal(card.postedAt, '2026-01-01');
+  assert.ok(!('seigaThumbnails' in card));
+
+  state.result = async () => ({ url: url + '1', seigaThumbnails, ...extra });
+  assert.equal((await preview()).pageImage, undefined);
+  context.pageUrl = context.tab.url = context.origin + '/ranking';
+  state.result = async () => ({ url, seigaThumbnails });
+  assert.equal((await preview()).pageImage, undefined);
+  assert.equal(calls.length, 2);
+});
+
+test('手動保存でも静画の候補を照合し、読み取り不可や不正な画像URLならリンクだけ残す', async (t) => {
+  const { url, calls, state } = await session(t, 'seiga', '/seiga/im8942069');
+  const image = 'https://lohas.nicoseiga.jp/thumb/8942069q';
+  state.result = async () => ({ url, seigaThumbnails: [image] });
+  assert.equal((await postInfoInTab(9, url))?.pageImage, image);
+  assert.equal(calls[0].args[4], true);
+  state.result = async () => ({ url, seigaThumbnails: [image + '?s=key'], pageImage: image });
+  assert.equal((await postInfoInTab(9, url))?.pageImage, undefined);
+  state.result = async () => {
+    throw new Error('Not permitted');
+  };
+  assert.equal(await postInfoInTab(9, url), undefined);
 });
 
 test('pixiv一覧からは作品専用の読み取りだけを呼び、一覧全体の日時を使わない', async (t) => {

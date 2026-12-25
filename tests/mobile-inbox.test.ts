@@ -3,9 +3,12 @@ import { after, beforeEach, describe, test } from 'node:test';
 import 'fake-indexeddb/auto';
 import { indexedDB as memory } from 'fake-indexeddb';
 import { importReceipt, type MobileReceipt } from '../src/lib/mobile-inbox';
+import { saveFeedPreferences } from '../src/lib/feed-preferences';
+import { captureAdapters } from '../src/integrations/capture';
 import { bookmarkId } from '../src/lib/bookmark';
 import { libraryRow } from '../src/lib/attachment-summary';
 import { savedPageThumbnail } from '../src/lib/page-thumbnail';
+import { postAuthor, recordedAuthor } from '../src/lib/post-details';
 import { request } from '../src/lib/indexed-db';
 import { noteUrl } from '../src/lib/note-url';
 import {
@@ -36,6 +39,165 @@ async function fresh() {
 describe('モバイルの共有受信', () => {
   beforeEach(fresh);
   after(fresh);
+
+  test('Xの共有直後から通信も投稿者情報の書き込みもせずにリンクのIDを表示する', async (t) => {
+    const fetch = t.mock.method(globalThis, 'fetch', async () => {
+      throw Error('Unexpected request');
+    });
+    await saveFeedPreferences({ tags: {}, lookup: true });
+    await importReceipt(sample({ text: 'https://x.com/Case_Name/status/123456789?s=20' }));
+    const [card] = await listRecords();
+    assert.equal(postAuthor(card), '@Case_Name');
+    assert.equal(recordedAuthor(card), '');
+    assert.equal(card.authorOverride, undefined);
+    assert.equal(fetch.mock.callCount(), 0);
+  });
+
+  test('未承認の連続共有、手入力、未設定、非対応サイト、無効な連携では公開投稿を取得しない', async (t) => {
+    const fetch = t.mock.method(globalThis, 'fetch', async () => {
+      throw Error('Unexpected request');
+    });
+    const shared = sample({ text: 'https://misskey.io/notes/shared' });
+    await importReceipt(sample({ text: 'https://misskey.io/notes/default' }));
+    await saveFeedPreferences({ tags: { misskey: ['読む'] }, lookup: true });
+    await importReceipt(
+      sample({ text: 'https://misskey.io/notes/background' }),
+      undefined,
+      undefined,
+      undefined,
+      () => false,
+    );
+    await assert.rejects(importReceipt({ ...shared, destination: 'review' }));
+    await assert.rejects(importReceipt({ ...shared, destination: 'choose' }));
+    await importReceipt(sample({ text: 'https://misskey.io/notes/edited' }), {});
+    for (const text of [
+      'https://other.example/notes/other',
+      'https://misskey.io.example/notes/other',
+      'https://misskey.io/@author',
+      'https://www.misskey.io/notes/other',
+      'http://misskey.io/notes/http',
+      'https://www.instagram.com/p/test/',
+    ])
+      await importReceipt(sample({ text }));
+    const adapter = captureAdapters.misskey;
+    t.after(() => {
+      captureAdapters.misskey = adapter;
+    });
+    delete captureAdapters.misskey;
+    await importReceipt(shared);
+    assert.equal(fetch.mock.callCount(), 0);
+    const rows = await listRecords();
+    assert.deepEqual(rows.find((item) => item.url.endsWith('/edited'))?.tags, ['misskey.io']);
+    assert.deepEqual(rows.find((item) => item.url.endsWith('/background'))?.tags, ['読む', 'misskey.io']);
+    assert.deepEqual(rows.find((item) => item.url === shared.text)?.tags, ['読む', 'misskey.io']);
+  });
+
+  test('SNSごとの既定タグは短縮URLにも適用し、本人のタグと32件の上限を守る', async (t) => {
+    const fetch = t.mock.method(globalThis, 'fetch', async () => {
+      throw Error('Unexpected request');
+    });
+    await setMeta('settings', { domainTags: false });
+    await saveFeedPreferences({
+      tags: { youtube: ['動画'], seiga: ['静画'], x: ['手元', 'あとで'], misskey: ['読む'] },
+      lookup: false,
+    });
+    const full = Array.from({ length: 32 }, (_, i) => String(i));
+    const cases: [string, string[], string[]][] = [
+      ['https://youtu.be/abcdefghijk', [], ['動画']],
+      ['https://nico.ms/im42', [], ['静画']],
+      ['https://twitter.com/abc/status/42', ['手元'], ['手元', 'あとで']],
+      ['https://misskey.io/notes/off', full, full],
+    ];
+    for (const [text, tags, expected] of cases) {
+      const receipt = sample({ text, tags });
+      const result = await importReceipt(receipt);
+      const row = (await listRecords()).find((item) => item.id === result.id);
+      assert.deepEqual(row?.tags, expected);
+      assert.equal((await importReceipt(receipt)).status, 'duplicate');
+    }
+    assert.equal(fetch.mock.callCount(), 0);
+  });
+
+  test('許可した公開APIに投稿IDだけ送り、手元のタイトル、メモ、タグ、URL、受付日時を保つ', async (t) => {
+    const link = 'https://misskey.io/notes/post42?utm_source=secret';
+    const input = sample({ text: link, title: '自分のタイトル', memo: '手元のメモ', tags: ['手動'] });
+    await saveFeedPreferences({ tags: { misskey: ['分類'] }, lookup: true });
+    const fetch = t.mock.method(globalThis, 'fetch', async (url: string, options: RequestInit) => {
+      assert.equal(url, 'https://misskey.io/api/notes/show');
+      assert.equal(options.credentials, 'omit');
+      assert.equal(options.redirect, 'error');
+      assert.equal(options.referrerPolicy, 'no-referrer');
+      assert.deepEqual(JSON.parse(String(options.body)), { noteId: 'post42' });
+      return Response.json({
+        id: 'post42',
+        visibility: 'public',
+        text: '公開本文',
+        createdAt: '2026-01-01T10:00:00+09:00',
+        user: { username: 'example', name: '投稿者' },
+        memo: '混入不可',
+        tags: ['混入不可'],
+      });
+    });
+    const added = await importReceipt(input);
+    const [saved] = await listRecords();
+    assert.ok(saved.kind === 'bookmark');
+    assert.equal(saved.url, link);
+    assert.equal(saved.text, '公開本文');
+    assert.equal(saved.title, input.title);
+    assert.equal(saved.authorOverride, '投稿者');
+    assert.equal(saved.postedAt, '2026-01-01T01:00:00.000Z');
+    assert.equal(saved.memo, input.memo);
+    assert.equal(saved.savedAt, input.receivedAt);
+    assert.deepEqual(saved.tags, ['手動', '分類', 'misskey.io']);
+    assert.equal(saved.social, undefined);
+    assert.deepEqual(await listPending(), [saved]);
+    await saveFeedPreferences({ tags: { misskey: ['変更後'] }, lookup: true });
+    assert.deepEqual(await importReceipt(input), { status: 'duplicate', id: added.id });
+    assert.equal(
+      (await importReceipt(sample({ text: 'https://misskey.io/notes/post42' }))).status,
+      'duplicate',
+    );
+    assert.equal((await importReceipt({ ...input, memo: '追加情報' })).status, 'conflict');
+    assert.equal(fetch.mock.callCount(), 1);
+    assert.deepEqual(await listRecords(), [saved]);
+  });
+
+  test('通信失敗・公開範囲の制限・取得中の許可取り消しでは共有元の情報を残す', async (t) => {
+    await saveFeedPreferences({ tags: {}, lookup: true });
+    const fetch = t.mock.method(globalThis, 'fetch', async (url: string) => {
+      const id = url.split('/').at(-1);
+      if (id === '1') throw Error('offline');
+      if (id === '3') await saveFeedPreferences({ tags: {}, lookup: false });
+      return Response.json({
+        id,
+        visibility: id === '2' ? 'private' : 'public',
+        content: '<p>取得結果</p>',
+        account: { acct: 'abc', display_name: '取得した名前' },
+      });
+    });
+    for (const id of [1, 2, 3])
+      await importReceipt(sample({ text: '説明 https://mastodon.social/@abc/' + id }));
+    assert.equal(fetch.mock.callCount(), 3);
+    for (const item of await listRecords()) {
+      assert.equal(item.text, '説明');
+      assert.equal(item.authorOverride, undefined);
+    }
+  });
+
+  test('公開情報の取得中に別の画面で保存されたカードを上書きしない', async (t) => {
+    const text = 'https://mastodon.social/@abc/42';
+    await saveFeedPreferences({ tags: { mastodon: ['自動'] }, lookup: true });
+    t.mock.method(globalThis, 'fetch', async () => {
+      await saveBookmark({ url: text, title: '先に保存', text: '本人の本文', memo: 'メモ' }, 'new');
+      return Response.json({ id: '42', visibility: 'public', content: '取得結果', account: { acct: 'abc' } });
+    });
+    assert.equal((await importReceipt(sample({ text }))).status, 'duplicate');
+    const records = await listRecords();
+    assert.equal(records.length, 1);
+    assert.equal(records[0].text, '本人の本文');
+    assert.equal(records[0].memo, 'メモ');
+    assert.deepEqual(records[0].tags, ['mastodon.social']);
+  });
 
   test('共有元の自動補完と区別し、手入力したURLそのもののタイトルを保つ', async () => {
     const input = sample({ text: url, title: url });

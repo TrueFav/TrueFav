@@ -78,6 +78,35 @@ test('再訪補完は未保存なら待たず、ニコニコ動画は描画待�
   assert.equal(card.postedAt, '2026-04-02');
 });
 
+test('静画の再訪は画像だけが足りなくても補完し、連携解除時や補完後には書き込まない', async (t) => {
+  const url = socialOrigins.seiga + '/seiga/im8942003';
+  const image = 'https://lohas.nicoseiga.jp/thumb/8942003i';
+  const page = tab(t, url + '?ref=home', () => {
+    if (page.calls.length === 1) page.allowed = false;
+    return { url, seigaThumbnails: [image], nicoTags: ['更新しない'] };
+  });
+  const card = await saveBookmark({
+    url,
+    title: '散歩',
+    text: '',
+    memo: '手動のメモ',
+    nicoTags: ['保存時'],
+    nicoAuthor: { name: '木の葉', id: '145' },
+    postedAt: '2026-04-02',
+  });
+  await markSynced(card.id, card.updatedAt);
+  await page.visit();
+  assert.deepEqual(await stored(url), card);
+  assert.equal((await pendingIds()).has(card.id), false);
+  page.allowed = true;
+  await page.visit();
+  await page.visit();
+  assert.deepEqual(page.calls, [readPageMetadata, readPageMetadata]);
+  const next = await stored(url);
+  assert.deepEqual(next, { ...card, pageImage: image, updatedAt: next.updatedAt });
+  assert.ok((await pendingIds()).has(card.id));
+});
+
 test('再訪中の連携解除やタブ移動では、取得済みの画像を破棄し日付の読み取りも止める', async (t) => {
   const url = socialOrigins.youtube + '/watch?v=revisit-123';
   const page = tab(t, url, () => {

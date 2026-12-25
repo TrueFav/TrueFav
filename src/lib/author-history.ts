@@ -1,5 +1,5 @@
 import { domainTag } from './domain-tags';
-import { authorProfile, postAuthor, postAvatar } from './post-details';
+import { authorProfile, recordedAuthor, postAvatar } from './post-details';
 import { fold } from './query';
 import type { Favorite } from './types';
 
@@ -27,7 +27,7 @@ function account(item: Favorite, profile?: string) {
 
 function candidate(item: Favorite, includeChannels: boolean): AuthorChoice | undefined {
   try {
-    const name = postAuthor(item).trim();
+    const name = recordedAuthor(item).trim();
     const avatar = postAvatar(item);
     const profile = authorProfile(item);
     const youtubeChannel =

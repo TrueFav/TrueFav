@@ -1,5 +1,5 @@
 {
-  "version": "0.13.0",
+  "version": "0.14.0",
   "date": "2026-12-25",
   "contact": "truefav-support@googlegroups.com",
   "locales": {
@@ -12,6 +12,10 @@
           "TrueFavはAndroid版の保存・整理・検索のため、共有や入力で受け取ったURL、記事、メモ、画像、ファイル情報、タグ、下書きや設定を端末に保存します。TrueFavのアカウントは不要です。端末内の検索語やライブラリを検索のために運営へ送りません。広告配信やデータ販売は行いません。 「最近開いたカード」は初期オフです。有効にした場合は、この端末のプロファイルにカードの識別情報を最大30件記録します。履歴はいつでも消去でき、同期・バックアップ・AI共有には含めません。 「今日」のメモは通常のメモとして保存します。「あとで見る」「続きから」の指定と再表示する日付は、同期を使う場合はカードと一緒に同期します。保存カレンダーやタグの集計は端末上で行います。"
         ],
         [
+          "SNSからの取り込み",
+          "一覧の取得を選ぶと、端末からBluesky、指定したMastodon・MisskeyのサーバーまたはGoogleのYouTube APIへ直接、認証情報と読み取り要求を送ります。通常のSNSパスワードは不要です。自動保存は初期オフです。有効にすると、YouTubeを除き、端末に接続情報を暗号化して保存し、接続先、前回の投稿IDのハッシュ、確認時刻、追加件数を記録します。解除すると端末の接続情報と確認記録を削除します。発行したトークンやアプリパスワードはSNSでも無効にできます。保存したカードは別に削除するまで残り、通常の同期・AI共有設定に従います。YouTube APIの一覧は一時表示のみで、再生リストCSVは端末で読み取ります。 Androidではバックグラウンドでも新着を確認します。アプリでの共有時の補完を別途オンにすると、前面でBluesky、misskey.io、mastodon.socialの該当先に投稿情報を問い合わせます。"
+        ],
+        [
           "ウィジェットと本人確認",
           "ウィジェットを使うと、表示用のメモの抜粋などを端末内にも保存します。ホーム画面を見られる人にも内容が見えます。チェック操作はバックグラウンドで保存し、同期を設定した場合は同期します。端末認証にはAndroidの機能を使い、指紋や顔のデータをTrueFavは受け取りません。許可すると、固定タグや保存した検索の名前も表示します。保存した検索の検索語や条件をウィジェットには渡しません。ホームの「再発見」で画像を選ぶと、表示用の縮小画像を端末に保存します。許可済みの外部画像はアプリを開いたときに取得し、画像の配信元にIPアドレスと接続時刻が伝わります。"
         ],
@@ -21,7 +25,7 @@
         ],
         [
           "画像やサイトへの通信",
-          "新規導入時のメインではWebページ・動画・Xのサムネイルが初期オンです。表示時に画像の配信元に接続します。設定の「画像とサイトアイコン」で変更できます。アイコン、pixivのプレビュー、画像直リンクやphixivは個別の設定によります。リンク確認や画像の取得では、接続先にIPアドレス、時刻、要求したパスや作品IDなどが伝わります。更新確認を有効にするとGitHub Pagesに接続します。Androidでphixivの表示を有効にすると、作品IDを使った照会を別途許可できます。アプリ内では、表示中の作品の画像情報がない場合や読み込めない場合に照会します。ウィジェットごとに自動取得を許可すると、アプリを開いている間に「再発見」に選ばれた最大3件の画像情報を、作品を開かなくても必要に応じて照会します。phixivには作品ID、画像のパス、IPアドレスが伝わります。ウィジェット用の縮小画像は端末内に残ります。照会結果はカードに保存せず、同期やAI共有にも使いません。"
+          "新規導入時のメインではWebページ・動画・Xのサムネイルが初期オンです。表示時に画像の配信元に接続します。設定の「画像とサイトアイコン」で変更できます。アイコン、pixivのプレビュー、画像直リンクやphixivは個別の設定によります。リンク確認や画像の取得では、接続先にIPアドレス、時刻、要求したパスや作品IDなどが伝わります。更新確認を有効にするとGitHub Pagesに接続します。Androidの「ニコニコのURLからサムネイルを取得」は初期オフです。「Webページや動画のサムネイルを表示」と両方をオンにした場合だけ、画面に表示中で画像URLが未保存のカードを照会します。動画は ext.nicovideo.jp に動画IDを送ってサムネイルのURLを確認します。静画は lohas.nicoseiga.jp に作品番号を指定してサムネイルを表示します。接続先にはIPアドレスと接続時刻が伝わります。元のURLの署名や秘密情報、アカウント情報、メモは送りません。取得結果はカードに保存せず、同期やAI共有にも使いません。ウィジェットから新たに照会することはありません。Androidでphixivの表示を有効にすると、作品IDを使った照会を別途許可できます。アプリ内では、表示中の作品の画像情報がない場合や読み込めない場合に照会します。ウィジェットごとに自動取得を許可すると、アプリを開いている間に「再発見」に選ばれた最大3件の画像情報を、作品を開かなくても必要に応じて照会します。phixivには作品ID、画像のパス、IPアドレスが伝わります。ウィジェット用の縮小画像は端末内に残ります。照会結果はカードに保存せず、同期やAI共有にも使いません。"
         ],
         [
           "下書きとオフライン用のコピー",
@@ -83,6 +87,10 @@
           "TrueFav for Android stores links, articles, notes, images, file information, tags, drafts and preferences on your device to help you save, organize and find them. No TrueFav account is required. Local search does not send your query or library to the developer. TrueFav serves no ads and does not sell data. Recent cards is off by default. When enabled, your profile on this device keeps references to up to 30 cards. You can clear this history at any time. It is excluded from sync, backups and AI sharing. Daily notes are saved as regular notes. For later, Continue and reminder dates sync with cards when you enable sync. The calendar and tag summaries are calculated on your device."
         ],
         [
+          "Social imports",
+          "Loading a preview sends credentials and read requests directly to Bluesky, your chosen Mastodon or Misskey server, or the Google YouTube API. Do not use your usual password. Automatic saving is off by default. When enabled for a service other than YouTube, the device stores encrypted credentials, the server, hashed post IDs, last check and count. Disconnecting removes these records. You can also revoke tokens and app passwords at the service. Saved cards remain until separately deleted and follow your sync and AI sharing settings. YouTube API results are temporary. Playlist CSV files are read locally. Android also checks for new items in the background. If you separately enable enrichment for shared links, the foreground app requests post information from Bluesky, misskey.io or mastodon.social as applicable."
+        ],
+        [
           "Widgets and device authentication",
           "Widgets keep a local display copy of information such as note excerpts. Anyone who sees your home screen may see it. Checking a task saves it in the background and syncs it if enabled. Android handles device authentication. TrueFav does not receive your fingerprints or facial data. With your permission, widgets can also show pinned tags and saved search names. Widgets do not receive the search terms or filters for saved searches. If you turn on Rediscover thumbnails in a Home widget, the device stores small display copies. When the app is open, fetching permitted remote images shares your IP address and the time of access with the image host."
         ],
@@ -92,7 +100,7 @@
         ],
         [
           "Images and websites",
-          "On a new installation, the main profile loads web, video and X thumbnails from their hosts by default. Change this under Images and site icons. Separate options cover site icons, pixiv previews, direct images and phixiv. Loading images and checking links can reveal your IP address, request time, path or artwork ID to the destination. Optional update checks contact GitHub Pages. With phixiv covers enabled on Android, you can separately allow lookups by artwork ID. In the app, this checks visible works when image information is missing or loading fails. If you enable automatic lookup for a widget, the app can also look up missing images for up to three works in that widget’s Rediscover selection while the app is open, even if you never open those works. phixiv receives artwork IDs, image paths and your IP address. Widget thumbnails stay on the device. Lookup results are never added to cards, synced or shared with AI."
+          "On a new installation, the main profile loads web, video and X thumbnails from their hosts by default. Change this under Images and site icons. Separate options cover site icons, pixiv previews, direct images and phixiv. Loading images and checking links can reveal your IP address, request time, path or artwork ID to the destination. Optional update checks contact GitHub Pages. On Android, “Find thumbnails from Niconico links” is off by default. If you enable both this option and “Show web and video thumbnails”, TrueFav checks only cards on screen that have no saved image URL. For videos, it sends the video ID to ext.nicovideo.jp to find the thumbnail URL. For illustrations, it requests the image from lohas.nicoseiga.jp using the artwork ID. The hosts receive your IP address and the request time. TrueFav sends no signatures or secrets from the original URL, account information or notes. It does not save these results to cards, sync them or share them with AI. Widgets do not initiate these lookups. With phixiv covers enabled on Android, you can separately allow lookups by artwork ID. In the app, this checks visible works when image information is missing or loading fails. If you enable automatic lookup for a widget, the app can also look up missing images for up to three works in that widget’s Rediscover selection while the app is open, even if you never open those works. phixiv receives artwork IDs, image paths and your IP address. Widget thumbnails stay on the device. Lookup results are never added to cards, synced or shared with AI."
         ],
         [
           "Drafts and offline copies",
@@ -154,6 +162,10 @@
           "Android용 TrueFav는 사용자가 공유하거나 입력한 URL, 글, 메모, 이미지, 파일 정보, 태그, 임시 저장 내용과 설정을 기기에 저장해 정리와 검색에 사용합니다. TrueFav 계정이 필요 없습니다. 기기 내 검색 시 검색어와 보관함을 운영자에게 전송하지 않습니다. 광고를 표시하거나 데이터를 판매하지 않습니다. 최근에 열어 본 카드는 기본적으로 꺼져 있습니다. 켜면 이 기기의 프로필에 최대 30개의 카드 식별 정보가 기록됩니다. 언제든지 기록을 지울 수 있으며 동기화, 백업 및 AI 공유에는 포함되지 않습니다. 오늘의 메모는 일반 메모로 저장합니다. 동기화를 켜면 나중에 보기, 이어 보기 설정과 다시 볼 날짜가 카드와 함께 동기화됩니다. 저장 달력과 태그 통계는 기기에서 계산합니다."
         ],
         [
+          "SNS 가져오기",
+          "미리보기를 요청하면 기기에서 Bluesky, 선택한 Mastodon 또는 Misskey 서버, Google의 YouTube API로 인증 정보와 읽기 요청을 직접 전송합니다. 평소 비밀번호는 입력하지 마세요. 자동 저장은 기본적으로 꺼져 있습니다. YouTube 외의 서비스에서 켜면 기기에 인증 정보를 암호화해 저장하고 서버, 게시물 ID 해시, 확인 시각과 추가 건수를 기록합니다. 연결 해제 시 이 기록을 삭제합니다. SNS에서도 토큰과 앱 비밀번호를 폐기할 수 있습니다. 저장된 카드는 별도 삭제 시까지 남고 동기화 및 AI 공유 설정을 따릅니다. YouTube API 결과는 임시로 표시하고 재생목록 CSV는 기기에서 읽습니다. Android는 백그라운드에서도 확인합니다. 공유 링크 보완을 별도로 켜면 앱이 화면에 있을 때 Bluesky, misskey.io 또는 mastodon.social에 게시물 정보를 요청합니다."
+        ],
+        [
           "위젯과 기기 인증",
           "위젯은 메모 일부 등 표시할 내용을 기기에 별도로 보관합니다. 홈 화면을 보는 사람도 읽을 수 있습니다. 항목을 체크하면 백그라운드에서 저장하며 동기화를 설정한 경우 동기화합니다. 인증은 Android에서 처리하며 TrueFav는 지문이나 얼굴 정보를 받지 않습니다. 허용하면 고정 태그와 저장한 검색의 이름도 표시합니다. 저장한 검색어와 조건은 위젯에 전달하지 않습니다. 홈 위젯에서 다시 발견의 미리보기 이미지를 켜면 기기에 작은 이미지를 저장합니다. 앱이 열려 있을 때 허용한 외부 이미지를 가져오면 이미지 제공자에게 IP 주소와 접속 시각이 전달됩니다."
         ],
@@ -163,7 +175,7 @@
         ],
         [
           "이미지와 웹사이트",
-          "새로 설치한 기본 프로필에서는 웹페이지, 동영상, X 썸네일을 기본으로 해당 서버에서 불러옵니다. 이미지 및 사이트 아이콘 설정에서 변경할 수 있습니다. 사이트 아이콘, pixiv 미리보기, 직접 연결 이미지와 phixiv는 별도로 설정합니다. 이미지 로드와 링크 확인 시 IP 주소, 요청 시각, 경로나 작품 ID 등이 해당 사이트에 전달될 수 있습니다. 업데이트 확인을 켜면 GitHub Pages에 접속합니다. Android에서 phixiv 표지 표시를 켜면 작품 ID 조회를 별도로 허용할 수 있습니다. 앱에서는 화면에 보이는 작품의 이미지 정보가 없거나 로드에 실패한 경우에 조회합니다. 위젯별로 자동 조회를 허용하면 앱이 열려 있는 동안 해당 위젯의 ‘다시 발견’에 선정된 작품을 직접 열지 않아도 최대 3개까지 필요한 이미지 정보를 조회합니다. phixiv에 작품 ID, 이미지 경로, IP 주소가 전달됩니다. 위젯 썸네일은 기기에만 보관됩니다. 조회 결과는 카드에 저장하거나 동기화하거나 AI와 공유하지 않습니다."
+          "새로 설치한 기본 프로필에서는 웹페이지, 동영상, X 썸네일을 기본으로 해당 서버에서 불러옵니다. 이미지 및 사이트 아이콘 설정에서 변경할 수 있습니다. 사이트 아이콘, pixiv 미리보기, 직접 연결 이미지와 phixiv는 별도로 설정합니다. 이미지 로드와 링크 확인 시 IP 주소, 요청 시각, 경로나 작품 ID 등이 해당 사이트에 전달될 수 있습니다. 업데이트 확인을 켜면 GitHub Pages에 접속합니다. Android에서 ‘니코니코 링크로 썸네일 가져오기’는 기본적으로 꺼져 있습니다. ‘웹페이지 및 동영상 썸네일 표시’와 이 기능을 모두 켜면 화면에 보이는 카드 중 이미지 URL이 저장되지 않은 카드만 조회합니다. 동영상은 ext.nicovideo.jp에 동영상 ID를 보내 이미지 URL을 확인하고, 일러스트는 작품 ID로 lohas.nicoseiga.jp에서 이미지를 불러옵니다. 접속한 서버에 IP 주소와 요청 시각이 전달됩니다. 원본 URL의 서명이나 비밀 정보, 계정 정보, 메모는 보내지 않습니다. 조회 결과는 카드에 저장하거나 동기화하거나 AI와 공유하지 않습니다. 위젯은 새로 조회하지 않습니다. Android에서 phixiv 표지 표시를 켜면 작품 ID 조회를 별도로 허용할 수 있습니다. 앱에서는 화면에 보이는 작품의 이미지 정보가 없거나 로드에 실패한 경우에 조회합니다. 위젯별로 자동 조회를 허용하면 앱이 열려 있는 동안 해당 위젯의 ‘다시 발견’에 선정된 작품을 직접 열지 않아도 최대 3개까지 필요한 이미지 정보를 조회합니다. phixiv에 작품 ID, 이미지 경로, IP 주소가 전달됩니다. 위젯 썸네일은 기기에만 보관됩니다. 조회 결과는 카드에 저장하거나 동기화하거나 AI와 공유하지 않습니다."
         ],
         [
           "임시 저장본 및 오프라인 사본",
@@ -225,6 +237,10 @@
           "TrueFav 安卓版将您分享或输入的网址、文章、笔记、图片、文件信息、标签、草稿和设置保存在设备上，供整理与搜索。无需注册 TrueFav 账号。本地搜索不会将搜索词或收藏库发送给开发者。我们不投放广告，也不出售数据。 “最近打开的卡片”默认关闭。开启后，此设备的配置文件会记录最多 30 张卡片的标识信息。历史记录可随时清除，不会同步、备份或与 AI 共享。 今日笔记按普通笔记保存。启用同步时，稍后查看、继续查看和提醒日期会随卡片同步。保存日历和标签统计在设备上生成。"
         ],
         [
+          "从社交平台导入",
+          "请求预览时，设备直接向 Bluesky、所选 Mastodon 或 Misskey 服务器或 Google 的 YouTube API 发送凭据和读取请求。请勿使用登录密码。自动保存默认关闭。启用后（YouTube 除外），设备将加密保存凭据，并记录服务器、帖子 ID 的哈希、检查时间和新增数量。断开后删除这些记录。也可以在平台撤销令牌或应用密码。已保存的卡片需单独删除，并遵循同步和 AI 共享设置。YouTube API 结果仅临时显示，播放列表 CSV 在本机读取。 Android 也会在后台检查新项目。如果另外启用分享链接补充，应用在前台时将向相应的 Bluesky、misskey.io 或 mastodon.social 请求帖子信息。"
+        ],
+        [
           "小组件和身份验证",
           "小组件会在设备上另存笔记摘录等显示内容。能看到主屏幕的人也能读到这些内容。勾选任务后会在后台保存，如已启用同步还会进行同步。Android 负责验证身份，TrueFav 不会获取指纹或面部数据。经您允许，还会显示置顶标签和已保存搜索的名称。小组件不会收到已保存搜索的搜索词或筛选条件。如果在主屏幕小组件的“重新发现”中开启缩略图，设备会保存缩略图副本。打开应用后获取已获允许的外部图片时，图片提供方会收到你的 IP 地址和访问时间。"
         ],
@@ -234,7 +250,7 @@
         ],
         [
           "图片和网站",
-          "首次安装时，主配置默认从相应服务器加载网页、视频和 X 的缩略图。您可以在图片与网站图标设置中更改。网站图标、pixiv 预览、图片直链和 phixiv 可分别设置。加载图片或检查链接会向目标网站提供 IP 地址、请求时间、路径或作品 ID 等信息。启用更新检查后会连接 GitHub Pages。在 Android 上启用 phixiv 封面后，可以单独允许通过作品 ID 查询。应用内的查询仅针对缺少图片信息或加载失败的屏幕可见作品。若为某个小组件开启自动获取，应用打开期间，即使您没有打开作品，也会按需查询该小组件“重新发现”选中的最多 3 件作品的图片信息。phixiv 会收到作品 ID、图片路径和 IP 地址。小组件缩略图仅保留在设备上。查询结果不会存入卡片、同步或分享给 AI。"
+          "首次安装时，主配置默认从相应服务器加载网页、视频和 X 的缩略图。您可以在图片与网站图标设置中更改。网站图标、pixiv 预览、图片直链和 phixiv 可分别设置。加载图片或检查链接会向目标网站提供 IP 地址、请求时间、路径或作品 ID 等信息。启用更新检查后会连接 GitHub Pages。Android 默认关闭“从 Niconico 链接获取缩略图”。只有同时开启此功能和“显示网页和视频缩略图”时，TrueFav 才会查询屏幕上未保存图片网址的卡片。对于视频，应用会向 ext.nicovideo.jp 发送视频 ID 以查询图片网址。对于插画，应用会使用作品 ID 从 lohas.nicoseiga.jp 加载图片。相关服务器会收到 IP 地址和请求时间。应用不会发送原网址中的签名或机密信息、账号信息或笔记。查询结果不会存入卡片、同步或分享给 AI。小组件不会发起此类查询。在 Android 上启用 phixiv 封面后，可以单独允许通过作品 ID 查询。应用内的查询仅针对缺少图片信息或加载失败的屏幕可见作品。若为某个小组件开启自动获取，应用打开期间，即使您没有打开作品，也会按需查询该小组件“重新发现”选中的最多 3 件作品的图片信息。phixiv 会收到作品 ID、图片路径和 IP 地址。小组件缩略图仅保留在设备上。查询结果不会存入卡片、同步或分享给 AI。"
         ],
         [
           "草稿与离线副本",
@@ -296,6 +312,10 @@
           "TrueFav Android 版將您分享或輸入的網址、文章、筆記、圖片、檔案資訊、標籤、草稿及設定儲存在裝置中，方便整理和搜尋。無須註冊 TrueFav 帳戶。在裝置內搜尋時，不會將搜尋字詞或收藏庫傳給開發者。我們不刊登廣告，也不販售資料。 「最近開啟的卡片」預設關閉。啟用後，此裝置的設定檔會記錄最多 30 張卡片的識別資訊。可隨時清除記錄，記錄不會同步、備份或與 AI 共用。 今日筆記會以一般筆記儲存。啟用同步時，稍後查看、繼續查看和提醒日期會隨卡片同步。儲存日曆和標籤統計會在裝置上產生。"
         ],
         [
+          "從社群平台匯入",
+          "要求預覽時，裝置會直接向 Bluesky、所選 Mastodon 或 Misskey 伺服器或 Google 的 YouTube API 傳送憑證和讀取要求。請勿使用登入密碼。自動儲存預設關閉。啟用後（YouTube 除外），裝置會加密儲存憑證，並記錄伺服器、貼文 ID 的雜湊、檢查時間及新增數量。中斷連線後會刪除這些記錄。也能在平台撤銷權杖或應用程式密碼。已儲存的卡片須另行刪除，並遵循同步和 AI 分享設定。YouTube API 結果僅暫時顯示，播放清單 CSV 會在裝置上讀取。 Android 也會在背景檢查新項目。如果另外啟用分享連結補充，應用程式在前景時會向相應的 Bluesky、misskey.io 或 mastodon.social 要求貼文資訊。"
+        ],
+        [
           "小工具和身分驗證",
           "小工具會在裝置上另存筆記摘錄等顯示內容。看得到主畫面的人也能讀到這些內容。勾選工作後會在背景儲存，若已啟用同步也會進行同步。Android 負責身分驗證，TrueFav 不會取得指紋或臉部資料。經您允許，還會顯示置頂標籤與已儲存搜尋的名稱。小工具不會收到已儲存搜尋的搜尋字詞或篩選條件。如果在主畫面小工具的「重新探索」中開啟縮圖，裝置會儲存縮圖副本。開啟應用程式後取得已允許的外部圖片時，圖片提供者會收到你的 IP 位址和存取時間。"
         ],
@@ -305,7 +325,7 @@
         ],
         [
           "圖片和網站",
-          "首次安裝時，主要設定檔預設會從來源網站載入網頁、影片和 X 的縮圖。您可在圖片與網站圖示設定中變更。網站圖示、pixiv 預覽、圖片直連和 phixiv 可個別設定。載入圖片或檢查連結會向目的地提供 IP 位址、請求時間、路徑或作品 ID 等資訊。啟用更新檢查後會連線至 GitHub Pages。在 Android 上啟用 phixiv 封面後，可另外允許透過作品 ID 查詢。應用程式內的查詢僅適用於缺少圖片資訊或載入失敗的畫面上可見作品。若為個別小工具開啟自動取得功能，應用程式開啟期間，即使您沒有開啟作品，也會視需要查詢該小工具「重新探索」選出的最多 3 件作品的圖片資訊。phixiv 會收到作品 ID、圖片路徑和 IP 位址。小工具的縮圖只保留在裝置上。查詢結果不會存入卡片、同步或分享給 AI。"
+          "首次安裝時，主要設定檔預設會從來源網站載入網頁、影片和 X 的縮圖。您可在圖片與網站圖示設定中變更。網站圖示、pixiv 預覽、圖片直連和 phixiv 可個別設定。載入圖片或檢查連結會向目的地提供 IP 位址、請求時間、路徑或作品 ID 等資訊。啟用更新檢查後會連線至 GitHub Pages。Android 預設關閉「從 Niconico 連結取得縮圖」。只有同時開啟這項功能及「顯示網頁和影片縮圖」時，TrueFav 才會查詢畫面上尚未儲存圖片網址的卡片。針對影片，應用程式會將影片 ID 傳送至 ext.nicovideo.jp 以查詢圖片網址。針對插畫，應用程式會以作品 ID 從 lohas.nicoseiga.jp 載入圖片。相關伺服器會收到 IP 位址和請求時間。應用程式不會傳送原網址中的簽章或機密資訊、帳戶資訊或筆記。查詢結果不會存入卡片、同步或分享給 AI。小工具不會發起這類查詢。在 Android 上啟用 phixiv 封面後，可另外允許透過作品 ID 查詢。應用程式內的查詢僅適用於缺少圖片資訊或載入失敗的畫面上可見作品。若為個別小工具開啟自動取得功能，應用程式開啟期間，即使您沒有開啟作品，也會視需要查詢該小工具「重新探索」選出的最多 3 件作品的圖片資訊。phixiv 會收到作品 ID、圖片路徑和 IP 位址。小工具的縮圖只保留在裝置上。查詢結果不會存入卡片、同步或分享給 AI。"
         ],
         [
           "草稿與離線副本",

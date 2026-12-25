@@ -1,4 +1,29 @@
 export const releaseTranslations: Readonly<Record<string, readonly [string, string, string]>> = {
+  'Choose posts you liked or bookmarked on Bluesky, Mastodon or Misskey and save them to Main. You can set default tags for each site.':
+    [
+      'Bluesky, Mastodon, Misskey에서 좋아요를 누르거나 북마크한 게시물을 골라 메인에 저장하세요. 사이트별로 기본 태그도 설정할 수 있습니다.',
+      '从 Bluesky、Mastodon 或 Misskey 中选择点赞或收藏过的帖子，保存到主收藏库。还可以为每个网站设置默认标签。',
+      '從 Bluesky、Mastodon 或 Misskey 中選擇按讚或收藏過的貼文，儲存到主收藏庫。也可以為每個網站設定預設標籤。',
+    ],
+  'Turn on automatic imports to check for new items while your TrueFav library is visible. Existing cards and notes stay unchanged.':
+    [
+      '자동 가져오기를 켜면 TrueFav 목록이 화면에 표시되는 동안 새 항목을 확인합니다. 기존 카드와 메모는 그대로 유지됩니다.',
+      '开启自动导入后，TrueFav 会在显示收藏库时检查新项目。已有卡片和笔记保持不变。',
+      '開啟自動匯入後，TrueFav 會在顯示收藏庫時檢查新項目。現有卡片和筆記維持不變。',
+    ],
+  'TrueFav Mobile 0.14.0 can optionally fetch public post details for shared links. On Android, you can also enable thumbnails for Niconico videos and illustrations.':
+    [
+      'TrueFav 모바일 0.14.0에서는 공유한 링크의 공개 게시물 정보를 가져올지 선택할 수 있습니다. Android에서는 니코니코 동영상과 일러스트의 썸네일도 표시하도록 설정할 수 있습니다.',
+      '在 TrueFav 移动版 0.14.0 中，你可以选择获取所分享链接的公开帖子信息。Android 版还可以开启 Niconico 视频和插画的缩略图。',
+      '在 TrueFav 行動版 0.14.0 中，你可以選擇取得分享連結的公開貼文資訊。Android 版也能開啟 Niconico 影片和插畫的縮圖。',
+    ],
+  'Preview liked videos and playlists from YouTube. To save links, choose videos from a Google Takeout playlist CSV.':
+    [
+      'YouTube에서 좋아요를 누른 동영상과 재생목록을 미리 볼 수 있습니다. 링크를 저장하려면 Google Takeout 재생목록 CSV에서 동영상을 선택하세요.',
+      '你可以预览 YouTube 中点赞的视频和播放列表。要保存链接，请从 Google Takeout 的播放列表 CSV 中选择视频。',
+      '你可以預覽 YouTube 中按讚的影片和播放清單。若要儲存連結，請從 Google Takeout 的播放清單 CSV 中選擇影片。',
+    ],
+  'Open social import settings': ['소셜 가져오기 설정 열기', '打开社交网站导入设置', '開啟社群網站匯入設定'],
   'Our new name is “{0}”. Your saved cards, notes and sync settings stay the same.': [
     '정식 명칭이 ‘{0}’로 변경되었습니다. 저장한 카드와 메모, 동기화 설정은 그대로 유지됩니다.',
     '正式名称已改为“{0}”。已保存的卡片、笔记和同步设置保持不变。',

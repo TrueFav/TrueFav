@@ -14,7 +14,9 @@ const encoder = new TextEncoder();
 type RecordData = Record<string, unknown>;
 
 export function isCredentialKey(key: string) {
-  return key === main || key === publisher || key.startsWith(prefix);
+  return (
+    key === main || key === publisher || key.startsWith(prefix) || key.startsWith('truefav:feed-secret:')
+  );
 }
 
 function record(input: unknown): input is RecordData {

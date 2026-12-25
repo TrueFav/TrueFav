@@ -2,16 +2,13 @@ import { MAX_BYTES, MAX_IMAGES } from './attachments';
 import { canvasWebP } from './canvas-webp';
 import { base64, binary } from './profile-crypto';
 import { bookmarkId, createBookmark } from './bookmark';
-import { withDomainTag } from './domain-tags';
-import { commitWrites, request } from './indexed-db';
+import { insertIncomingLink } from './incoming-link';
 import { postAuthor } from './post-details';
 import { noteUrl } from './note-url';
-import { inProfile, openedProfile, libraryDatabase } from './profile-context';
+import { inProfile, openedProfile } from './profile-context';
 import { importPost } from './repository';
-import { domainTagsEnabled, notify } from './repository-state';
-import { otherSavedLink, prepareSavedLink } from './saved-link-index';
+import { enrichSharedLink } from './share-enrichment';
 import { prepareSharedImageNote } from './shared-image-note';
-import { saveLocalChange } from './sync-queue';
 import type { Bookmark, Favorite } from './types';
 import { normalizeMemo, normalizeNoteFields, normalizeTags } from './validation';
 import { isBareLink, linkInText } from './web-share';
@@ -133,29 +130,6 @@ function existingStatus(
   return 'duplicate';
 }
 
-async function addLink(
-  page: Bookmark,
-  hasTitle: boolean,
-  edited: boolean,
-  profileId?: string,
-): Promise<ImportResult> {
-  const link = await prepareSavedLink(page.url);
-  const database = await libraryDatabase();
-  requireTarget(profileId);
-
-  // 別表記のURLの照合と保存を同じ取引内で行う。通常の新規保存と違い、完全削除の記録も残す。
-  const tx = database.transaction(['posts', 'pending', 'meta'], 'readwrite');
-  const old =
-    (await request<Favorite | undefined>(tx.objectStore('posts').get(page.id))) ??
-    (await otherSavedLink(tx, page.id, link));
-  if (old) return { status: existingStatus(old, page, hasTitle, edited), id: old.id };
-  if (await domainTagsEnabled(tx)) page.tags = withDomainTag(page.url, page.tags);
-  requireTarget(profileId);
-  await commitWrites(tx, () => saveLocalChange(tx, page));
-  notify();
-  return { status: 'added', id: page.id };
-}
-
 // added / duplicate のときだけOSの受信データを片付ける。例外と conflict は再確認用に残す。
 export async function importReceipt(
   input: unknown,
@@ -167,6 +141,7 @@ export async function importReceipt(
   },
   profileId?: string,
   onCreated?: (card: Bookmark) => void,
+  allowLookup: () => boolean = () => true,
 ): Promise<ImportResult> {
   const destination = (input as MobileReceipt | null)?.destination;
   if (destination !== undefined || profileId !== undefined) {
@@ -178,7 +153,7 @@ export async function importReceipt(
   if (link) {
     if (new URL(link.url).hostname.replace(/\.$/, '') === 'files.truefav.invalid') invalid();
     const name = !editor && title === link.url ? '' : title;
-    const page = await createBookmark({
+    const original = await createBookmark({
       url: link.url,
       // OSの受信内容は従来どおりURLと本文を分離。編集画面の説明に含まれるURLは再解釈しない。
       text: editor?.source?.text ?? (link.text === name ? '' : link.text),
@@ -193,13 +168,15 @@ export async function importReceipt(
         ? { cover: editor ? editor.cover : 0, images: images.map((data) => ({ data })) }
         : undefined,
     });
-    page.savedAt = page.updatedAt = receivedAt;
-    const result = await addLink(page, !!name, !!editor, profileId);
-    if (result.status === 'added') {
-      editor?.created?.(page);
-      onCreated?.(page);
-    }
-    return result;
+    original.savedAt = original.updatedAt = receivedAt;
+    const check = () => requireTarget(profileId);
+    const page = editor || profileId ? original : await enrichSharedLink(original, check, allowLookup);
+    const old = await insertIncomingLink(page, check);
+    // 追加されたタグや公開情報だけの違いは、本人が入力した変更と区別する。
+    if (old) return { status: existingStatus(old, original, !!name, !!editor), id: old.id };
+    editor?.created?.(page);
+    onCreated?.(page);
+    return { status: 'added', id: page.id };
   }
   if (isBareLink(text.trim())) invalid();
 

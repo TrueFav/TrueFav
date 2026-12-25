@@ -96,7 +96,13 @@ export async function preferOpenTabs(api: typeof chrome, source: chrome.tabs.Tab
 export function combineSuggestions(tabs: OpenTabLink[], links: SearchLink[]): SearchLink[] {
   const unique = new Map<string, SearchLink>();
   for (const item of [...tabs, ...links]) {
-    const key = URL.canParse(item.url) ? new URL(item.url).href : item.url;
+    // メモはURLを持たない。別のメモを同じリンクとしてまとめない。
+    const key =
+      !item.url && item.detail
+        ? 'note:' + item.detail.id
+        : URL.canParse(item.url)
+          ? new URL(item.url).href
+          : item.url;
     const previous = unique.get(key);
     if (!previous && unique.size < 6) unique.set(key, item);
     // 同じURLのタブが先に出ているときも、保存済みカードの詳細へ移れるようにする。

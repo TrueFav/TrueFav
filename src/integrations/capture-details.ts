@@ -61,6 +61,7 @@ async function nicoWork(page: CapturePage) {
     title: clipTabTitle(page.url, page.tab),
     nicoTags: info?.nicoTags,
     nicoAuthor: info?.nicoAuthor,
+    pageImage: info?.pageImage,
     postedAt: page.cardDate ?? info?.postedAt,
   };
 }

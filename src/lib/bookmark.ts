@@ -6,6 +6,7 @@ import { isNoteUrl } from './note-url';
 
 interface PageMetadata extends BookmarkDraft {
   publicationDates?: string[];
+  seigaThumbnails?: string[];
 }
 
 // この関数は chrome.scripting で対象タブに渡す。呼び出し元の変数や関数には依存させない。
@@ -14,6 +15,7 @@ export function readPageMetadata(
   datesOnly = false,
   includeNicoTags = false,
   includeNicoAuthor = includeNicoTags,
+  includeSeigaThumbnail = false,
 ): PageMetadata {
   const doc = source ?? document;
 
@@ -122,6 +124,30 @@ export function readPageMetadata(
   let nicoTags: string[] | undefined;
   let nicoAuthor: BookmarkDraft['nicoAuthor'];
 
+  // 表示中の静画だけを対象にし、タブから戻った後にも保存先の作品IDと照合する。
+  // 署名・認証情報付きURLや、原画を取得するためのリンクは持ち出さない。
+  const readSeiga = includeSeigaThumbnail && workPage && doc.location.origin === 'https://seiga.nicovideo.jp';
+  const seigaThumbnails = new Set<string>();
+  const addThumbnail = (value: unknown) => {
+    if (typeof value !== 'string' || value.length > 512 || seigaThumbnails.size >= 16) return;
+    const image = value.trim();
+    const match = /^(?:https:)?\/\/lohas\.nicoseiga\.jp\/thumb\/(\d+)[a-z]$/.exec(image);
+    if (match && page === '/seiga/im' + match[1])
+      seigaThumbnails.add(image.startsWith('//') ? 'https:' + image : image);
+  };
+  if (readSeiga) {
+    const names = ['og:image', 'og:image:secure_url', 'og:image:url', 'twitter:image', 'twitter:image:src'];
+    const selectors = [
+      ...names.map((name) => `meta[property="${name}" i],meta[name="${name}" i]`),
+      'meta[itemprop~="image" i],meta[itemprop~="thumbnailUrl" i]',
+      'link[rel~="image_src" i],link[itemprop~="thumbnailUrl" i]',
+    ];
+    for (const tag of doc.head.querySelectorAll(selectors.join(','))) {
+      addThumbnail(tag.getAttribute(tag.localName === 'meta' ? 'content' : 'href'));
+      if (seigaThumbnails.size >= 16) break;
+    }
+  }
+
   // 投稿者へのリンクには、形式を確認できたユーザー ID またはチャンネル ID だけを残す。
   const profileId = (value: unknown) => {
     if (typeof value !== 'string' || !value) return;
@@ -162,7 +188,8 @@ export function readPageMetadata(
     const node = value as Record<string, unknown>;
     inspect(node.mainEntity, depth + 1);
     inspect(node['@graph'], depth + 1);
-    if (!node.datePublished && !node.uploadDate && !(readTags && node.keywords) && !readAuthor) return;
+    if (!node.datePublished && !node.uploadDate && !(readTags && node.keywords) && !readAuthor && !readSeiga)
+      return;
     const types = [node['@type']].flat();
     if (
       node['@type'] &&
@@ -183,10 +210,16 @@ export function readPageMetadata(
         : main;
     const key = pageKey(ref) || pageKey(node.url) || pageKey(node['@id']);
     if (
-      (readTags || readAuthor) &&
+      (readTags || readAuthor || readSeiga) &&
       key === page &&
       types.some((t) => t === 'VideoObject' || t === 'ImageObject' || t === 'VisualArtwork')
     ) {
+      if (readSeiga) {
+        for (const field of [node.thumbnailUrl, node.image]) {
+          if (Array.isArray(field)) field.slice(0, 8).forEach(addThumbnail);
+          else addThumbnail(field);
+        }
+      }
       if (readAuthor) {
         const credit = node.author ?? node.creator;
         const author = Array.isArray(credit) ? (credit.length === 1 ? credit[0] : null) : credit;
@@ -290,6 +323,16 @@ export function readPageMetadata(
       const preview =
         hostname === 'seiga.nicovideo.jp' && workPage && doc.querySelector('#login_im #illust_area');
       if (preview) single('#login_im #illust_area .lg_txt_date');
+      if (readSeiga) {
+        for (const image of doc.querySelectorAll(
+          'img#illust_image,#illust_image img,#login_im #illust_area img',
+        )) {
+          if (!own(image, true) || image.closest('.lg_txt_illust,.illust_description')) continue;
+          addThumbnail(image.getAttribute('src'));
+          addThumbnail(image.getAttribute('data-src'));
+          if (seigaThumbnails.size >= 16) break;
+        }
+      }
       single(
         '[data-anchor="video-publish-date"],[data-anchor="video-upload-date"],[data-anchor="video-posted-at"],.VideoDescription-publishedAt,.VideoDescriptionHeader-postedAt,.illust_time,#illust_date,.illust_info .date',
       );
@@ -452,6 +495,7 @@ export function readPageMetadata(
         ).slice(0, 100000),
     ...(nicoAuthor && { nicoAuthor }),
     ...(nicoTags ? { nicoTags } : {}),
+    ...(seigaThumbnails.size ? { seigaThumbnails: [...seigaThumbnails] } : {}),
     ...(dates.size ? { publicationDates: [...dates].slice(0, 16) } : {}),
   };
 }

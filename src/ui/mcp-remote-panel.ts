@@ -99,7 +99,7 @@ function needsRedraw(rendered?: Remote, entry?: Remote) {
   );
 }
 
-export function remoteControls(panel: HTMLElement, enabled: boolean, mobile = false) {
+export function remoteControls(panel: HTMLElement, enabled: boolean, mobile = false, reviewOnOpen = false) {
   // 公式配布の2つの接続元だけに初期値を用意する。独自配布時は自分で接続先を選ぶ。
   const store = location.origin === storeOrigin;
   const official = store || location.origin === siteOrigin || (mobile && hasMobilePublisher());
@@ -277,7 +277,15 @@ export function remoteControls(panel: HTMLElement, enabled: boolean, mobile = fa
   }
   box.ontoggle = () => {
     if (box.open) {
-      if (!body.childElementCount) run(draw);
+      if (!body.childElementCount)
+        run(async () => {
+          await draw();
+          // 通知箱から「依頼を確認」を選んだときだけ、通常の確認画面へ直接進む。
+          if (reviewOnOpen && box.open && box.isConnected) {
+            reviewOnOpen = false;
+            await reviewNow?.();
+          }
+        });
     } else if (!busy) clear();
   };
   void remoteState()

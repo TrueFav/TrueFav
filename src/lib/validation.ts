@@ -9,8 +9,7 @@ import { normalizePixivWork } from './pixiv';
 import { normalizeInstagram } from './instagram';
 import { normalizeAttachments, validateAvatarImage } from './attachments';
 import { fileLink } from './file-links';
-import { normalizePageImage } from './page-image';
-import { isVideoPage } from './video-thumbnail';
+import { isSocialThumbnailPage, normalizePageImage } from './page-image';
 import { isNoteUrl, noteHost } from './note-url';
 import { readNoteLinks } from './note-bindings';
 import { readDaily } from './daily-fields';
@@ -267,9 +266,9 @@ export function normalizeFileCloudUrl(file: BookmarkDraft['file'], value: unknow
 }
 
 // 追加のSNS連携から一般サイトのURLが届くこともある。SNSのカードに残すのは
-// normalizePageImage で動画ごとに照合されたサムネイルと、その解除指定だけ。
+// normalizePageImage で作品ごとに照合されたサムネイルと、その解除指定だけ。
 export function canKeepPageImage(page: Pick<Bookmark, 'url' | 'file' | 'social'>) {
-  return !page.file && (!page.social || isVideoPage(page.url));
+  return !page.file && (!page.social || isSocialThumbnailPage(page.url));
 }
 
 export function normalizeBookmark(input: unknown): BookmarkDraft {

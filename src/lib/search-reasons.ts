@@ -1,5 +1,5 @@
 import { isNoteUrl } from './note-url';
-import { postAuthor, postText } from './post-details';
+import { recordedAuthor, postText, searchableHandle } from './post-details';
 import { fold, searchTerms } from './query';
 import type { Favorite } from './types';
 
@@ -27,8 +27,7 @@ export function searchReasons(
   const tags = options.includeTags ? card.tags : options.selectedTags;
   const work = bookmark?.pixiv?.tags ?? bookmark?.nicoTags;
   if (tags?.some(matches) || work?.some((tag) => matches('#' + tag))) result.push('tags');
-  const handle = card.kind === 'post' ? card.author.handle : card.social?.author?.handle;
-  if (matches(postAuthor(card)) || matches(handle)) result.push('author');
+  if (matches(recordedAuthor(card)) || matches(searchableHandle(card))) result.push('author');
   if (
     (bookmark && !bookmark.file && !isNoteUrl(card.url) && matches(card.url)) ||
     (card.kind === 'post' && (card.links.some(matches) || (options.includeTags && matches(card.url))))

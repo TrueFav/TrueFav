@@ -52,7 +52,7 @@ async function saved(id: string) {
 test('共有画像の対象外のリンクや不正な画像URLでもカードは保存できる', () => {
   for (const url of [
     'https://www.youtube.com/@example',
-    'https://seiga.nicovideo.jp/seiga/im12345',
+    'https://seiga.nicovideo.jp/seiga/',
     'https://bsky.app/profile/example.org/post/abc',
     'https://drive.google.com/file/d/example/view',
     'https://www.dropbox.com/s/abc/file.pdf',
@@ -64,8 +64,17 @@ test('共有画像の対象外のリンクや不正な画像URLでもカード�
     assert.deepEqual(normalizeBookmark({ ...page('url'), pageImage }), page('url'));
 });
 
-test('動画の保存確認で照合済みのサムネイルだけを残し、明示解除を再保存や再訪で戻さない', async (t) => {
-  for (const input of [youtube('clipA000001'), nico(68010001)]) {
+test('動画・静画の保存確認で照合済みのサムネイルだけを残し、明示解除を再保存や再訪で戻さない', async (t) => {
+  for (const input of [
+    youtube('clipA000001'),
+    nico(68010001),
+    {
+      url: 'https://seiga.nicovideo.jp/seiga/im12345',
+      title: '静画',
+      text: '',
+      pageImage: 'https://lohas.nicoseiga.jp/thumb/12345i',
+    },
+  ]) {
     const preview = () => saveBookmark(input, 'capture', undefined, 'like', undefined, true);
     const draft = await preview();
     t.after(() => removePosts([draft.id]));

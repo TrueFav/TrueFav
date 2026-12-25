@@ -1,4 +1,5 @@
 // 明示的な保存と再訪補完で共用する、開いているページの読み取り。ここでは書き込まない。
+import { isSeigaPage, normalizeSeigaThumbnail } from '../integrations/niconico/thumbnail';
 import { readPageMetadata } from './bookmark';
 import { isManualOnlyUrl } from './domain-tags';
 import { webext } from './extension';
@@ -46,7 +47,7 @@ export async function videoThumbnailInTab(
   }
 }
 
-// 投稿日時とニコニコの投稿者をまとめて取得する。作品タグは保存時だけ読み取る。
+// 投稿日時とニコニコの投稿者・静画の画像候補をまとめて取得する。作品タグは保存時だけ読み取る。
 // 一覧ページや移動先の情報が混ざらないよう、取得後に投稿の URL を照合する。
 export async function postInfoInTab(
   tabId: number,
@@ -56,10 +57,11 @@ export async function postInfoInTab(
   if (isManualOnlyUrl(expected)) return;
 
   try {
+    const seiga = isSeigaPage(expected);
     const [frame] = await webext().scripting.executeScript({
       target: { tabId, ...(documentId ? { documentIds: [documentId] } : {}) },
       func: readPageMetadata,
-      args: [null, true, !revisit, true],
+      args: [null, true, !revisit, true, seiga],
     });
 
     const page = frame?.result;
@@ -71,10 +73,20 @@ export async function postInfoInTab(
     )
       return;
 
+    let pageImage: string | undefined;
+    if (seiga && Array.isArray(page.seigaThumbnails)) {
+      for (const candidate of page.seigaThumbnails) {
+        const image = normalizeSeigaThumbnail(page.url, candidate);
+        if (image) pageImage = normalizeSeigaThumbnail(expected, image);
+        if (pageImage) break;
+      }
+    }
+
     return {
       postedAt: firstPublication(page.publicationDates),
       nicoTags: page.nicoTags,
       nicoAuthor: page.nicoAuthor,
+      ...(pageImage && { pageImage }),
     };
   } catch {
     /* タブを読み取れなくてもリンクは保持する。 */

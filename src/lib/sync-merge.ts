@@ -3,7 +3,7 @@ import { readDaily, sameDaily } from './daily-fields';
 import { youtubeVideoId } from './social';
 import type { Bookmark, DailyFields, Favorite, NoteLink } from './types';
 import { canKeepPageImage } from './validation';
-import { isVideoPage } from './video-thumbnail';
+import { isSocialThumbnailPage } from './page-image';
 
 // ここでは比較結果だけを返す。書き込みと通知は repository.ts が順に行う。
 // 旧版では未指定、利用者が外したときは空文字になる欄をメモとは独立して比較する。
@@ -260,7 +260,7 @@ function videoCoverCleared(local: Favorite, remote: MemoBase, base: MemoBase) {
     local.pageImage !== undefined &&
     remote.pageImage !== undefined &&
     (local.pageImage === '') !== (remote.pageImage === '') &&
-    isVideoPage(local.url)
+    isSocialThumbnailPage(local.url)
   );
 }
 

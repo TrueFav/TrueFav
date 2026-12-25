@@ -756,6 +756,12 @@ export async function choosePendingMemo(
   await owner.chooseMemo(conflict, choice);
 }
 
+// 画面からバックグラウンドへ引き継ぐとき、進行中の1回だけを待つ。
+// 接続時の照合も対象にし、完了済みなら新たな通信は始めない。
+export function currentSync(): Promise<void> | undefined {
+  return owner?.busy;
+}
+
 export async function syncNow(): Promise<void> {
   if (!owner)
     throw new UserError(uiText('同期を担当する管理画面で操作してください。', 'Use the tab handling sync.'));

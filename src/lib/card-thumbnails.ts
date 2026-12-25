@@ -5,6 +5,7 @@ import { phixivAvailable, phixivImagePath, phixivLink } from './phixiv';
 import { pixivMasterPath, pixivPreviewUrls } from './pixiv';
 import { pixivArtworkId } from './pixiv-url';
 import type { Favorite, Post } from './types';
+import { nicoThumbnails } from '../integrations/niconico/thumbnail';
 
 export type ThumbnailAccess = { web: boolean; x: boolean; linked: boolean; phixiv: boolean };
 
@@ -46,6 +47,27 @@ export function phixivDisplayId(card: Favorite) {
   )
     return;
   return pixivArtworkId(card.url);
+}
+
+// URLからの照会は保存済みの画像とは別の許可。表示を解除した作品も除外する。
+export function missingNicoThumbnail(
+  card: Favorite,
+  allowed: boolean,
+  plugin: typeof nicoThumbnails | null = nicoThumbnails,
+) {
+  if (
+    !allowed ||
+    card.kind !== 'bookmark' ||
+    card.pageImage !== undefined ||
+    card.file ||
+    card.pixiv ||
+    card.deletedAt ||
+    card.trashedAt ||
+    card.purged ||
+    attachmentSummary(card)
+  )
+    return;
+  return plugin?.target(card.url);
 }
 
 // 一覧・詳細は同じ保存情報から候補を選ぶ。ここでは接続やカードの書き換えを行わない。

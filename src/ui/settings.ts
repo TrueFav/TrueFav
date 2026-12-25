@@ -22,6 +22,8 @@ import { isDemo, library, sampleBodies, web, type LibraryView } from './library-
 import { languageSelector, policyLinks } from './preferences';
 import { showAiSettings } from './settings-ai';
 import { socialSettings } from './social-panel';
+import { socialFeedsPanel, socialFeedsTitle, revealSocialFeeds } from './social-feeds';
+import { browserFeeds } from '../lib/feed-session';
 import { webSharing } from './web-sharing';
 import { createStoragePanel } from './storage-panel';
 import { handoffButton, releaseButton } from './web-handoff';
@@ -185,6 +187,7 @@ export function showSettings(view: LibraryView, tab: SettingsTab, suggested?: Cl
         break;
       case 'social':
         platform.supports('browserSharing') ? webSharing(panel) : socialSettings(panel);
+        if (platform.supports('socialFeeds')) panel.prepend(socialFeedsPanel(browserFeeds, refresh));
         break;
       case 'storage': {
         const transfer = handoffButton(view, (provider) => showSettings(view, 'storage', provider));
@@ -362,6 +365,13 @@ export function showSettings(view: LibraryView, tab: SettingsTab, suggested?: Cl
     if (articles.search || articles.capture || library.indexes.size) showSavedArticles();
     if (!isDemo) recoveryControls(panel, view, automations.backups);
     backupControls(panel, view);
+    if (platform.supports('socialFeeds'))
+      jumps.append(
+        button(socialFeedsTitle(), 'text-button', () => {
+          renderTab('social');
+          revealSocialFeeds();
+        }),
+      );
     jump(uiText('自動バックアップ', 'Automatic backups'), '.recovery-panel');
     jump(uiText('コレクションのバックアップ', 'Library backup'), '.backup-heading');
     jump(uiText('データを取り込む', 'Import data'), '.import-heading');

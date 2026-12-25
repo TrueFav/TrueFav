@@ -15,5 +15,6 @@ const compiled = new Function(bundle.outputFiles[0].text + '\nreturn fixture.rea
 export const isolatedMetadata = new Function(
   'document',
   'tags',
-  'return (' + compiled.toString() + ')(null,true,tags)',
-) as (doc: unknown, tags?: boolean) => ReturnType<typeof readPageMetadata>;
+  'thumbnail',
+  'return (' + compiled.toString() + ')(null,true,tags,undefined,thumbnail)',
+) as (doc: unknown, tags?: boolean, thumbnail?: boolean) => ReturnType<typeof readPageMetadata>;

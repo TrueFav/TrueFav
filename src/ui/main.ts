@@ -14,6 +14,8 @@ import { articles } from '../integrations/articles';
 import { automations } from '../integrations/automation';
 import { createJobs } from '../integrations/automation/jobs';
 import { browserPlatform } from './app-platform';
+import { startFeedChecks } from '../lib/feed-watch';
+import { browserFeeds } from '../lib/feed-session';
 import { libraryFeatures } from '../integrations/features';
 import { createLibraryFeatures } from '../integrations/features/library';
 import { cardLayouts } from '../integrations/layouts';
@@ -843,6 +845,8 @@ async function init() {
   // 初回の読み込みが長くても、その間に他のタブで保存したカードを見落とさない。
   watchLibrary();
   await refresh();
+  if (!library.loadFailed && browserPlatform().supports('socialFeeds'))
+    startFeedChecks(browserFeeds, refresh);
   if (!web && !library.loadFailed) watchExtensionVisits();
   if (web && !library.loadFailed && !callback && !unavailable && !location.hash) offerWebIcons(main);
   if (!web && !library.loadFailed)

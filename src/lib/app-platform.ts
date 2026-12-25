@@ -8,10 +8,12 @@ export type Capability =
   | 'linkChecks'
   | 'browserSharing'
   | 'socialCapture'
+  | 'socialFeeds'
   | 'aiSettings'
   | 'cloudSync'
   | 'profileSync'
   | 'widgets'
+  | 'deviceNotifications'
   | 'fileHandoff'
   | 'homeWidget'
   | 'quickWidget';
@@ -40,6 +42,7 @@ export function appPlatform(target: AppTarget, environment: Environment = {}): A
   }
   if (!environment.demo && (browser || (native && environment.cloudBridge))) capabilities.add('profileSync');
   if (!environment.demo && !environment.profile) {
+    if (browser || (native && environment.mobileBridge)) capabilities.add('socialFeeds');
     capabilities.add('libraryPlugins');
     if (browser || native) capabilities.add('linkChecks');
     if (browser || (native && environment.cloudBridge)) capabilities.add('cloudSync');
@@ -47,6 +50,7 @@ export function appPlatform(target: AppTarget, environment: Environment = {}): A
     if (native && environment.mobileBridge) {
       capabilities.add('widgets');
       if (target === 'android') {
+        capabilities.add('deviceNotifications');
         capabilities.add('quickWidget');
         capabilities.add('homeWidget');
         capabilities.add('fileHandoff');

@@ -28,6 +28,7 @@ function authorKey(item: Favorite): string | null {
 export function authorFilter(item: Favorite): Author | undefined {
   const key = authorKey(item);
   if (!key) return;
+  if (item.kind === 'bookmark' && item.authorOverride === '' && key.startsWith('https://x.com/')) return;
   const label = postAuthor(item).trim() || key.split('/').filter(Boolean).at(-1)!;
   return { key, label };
 }

@@ -34,13 +34,17 @@ function emit(name, text) {
 const visited = new Set();
 const { translations } = await tsImport('../src/lib/translations.ts', import.meta.url);
 
+// カードの読み取りで参照する変換処理だけを許可する。SNSの認証・取得処理は含めない。
+const cardModules = new Set([
+  'src/integrations/phixiv/link.ts',
+  'src/integrations/phixiv/urls.ts',
+  'src/integrations/niconico/thumbnail.ts',
+  'src/integrations/x/permalink.ts',
+]);
+
 function compile(name) {
   if (visited.has(name)) return;
-  if (
-    !/^(?:mcp\/library|src\/(?:integrations\/phixiv\/(?:link|urls)|lib\/[\w-]+|ui\/demo(?:-cover)?))\.ts$/.test(
-      name,
-    )
-  )
+  if (!cardModules.has(name) && !/^(?:mcp\/library|src\/(?:lib\/[\w-]+|ui\/demo(?:-cover)?))\.ts$/.test(name))
     throw new Error('Unexpected dependency ' + name);
   visited.add(name);
 

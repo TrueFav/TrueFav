@@ -4,6 +4,7 @@ import { detailVisit, isDetailVisit, type DetailVisit } from './library-visit';
 import { sidePanelCandidates, type SidePanelMode } from './side-panel';
 import type { Favorite } from './types';
 import type { SearchLink } from './quick-search';
+import { quickCardSearch } from './quick-card-search';
 
 // 解除のたびに変わるsessionも照合し、同じ一覧を開き直しても以前の選択を復活させない。
 export type OpenLibrary = { id: string; name: string; session: string };
@@ -47,6 +48,7 @@ export function profileLinks(
   const quick = query.page === undefined;
   const start = (query.page ?? 0) * 50;
   if (!Number.isSafeInteger(start) || start < 0 || query.text.length > 512) throw Error('Invalid search');
+  if (quick && query.withDetails) return { ...quickCardSearch(posts, query.text, pins), tags: [] };
   const result = sidePanelCandidates(
     posts,
     { mode: query.mode, tag: query.tag },

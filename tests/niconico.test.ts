@@ -4,6 +4,7 @@ import 'fake-indexeddb/auto';
 import { Window } from 'happy-dom';
 import { createBookmark } from '../src/lib/bookmark';
 import { isolatedMetadata } from './isolated-metadata';
+import { attached } from './image-fixture';
 import { firstPublication } from '../src/lib/publication';
 import { filterPosts, tagSuggestions } from '../src/lib/query';
 import {
@@ -26,12 +27,12 @@ const movie = 'https://www.nicovideo.jp/watch/sm714032';
 const drawing = 'https://seiga.nicovideo.jp/seiga/im714032';
 
 // Recreate the isolated-world function without imports or module state.
-async function capture(url: string, body: string, head = '', includeTags = true) {
+async function capture(url: string, body: string, head = '', includeTags = true, thumbnail = false) {
   const win = new Window({ url, settings: { disableJavaScriptEvaluation: true } });
   try {
     win.document.head.innerHTML = head;
     win.document.body.innerHTML = body;
-    return isolatedMetadata(win.document, includeTags);
+    return isolatedMetadata(win.document, includeTags, thumbnail);
   } finally {
     await win.happyDOM.close();
   }
@@ -154,10 +155,47 @@ test('Nico review, edits, Cloud, CSV and JSON keep bylines independent from pers
   await removePosts([saved.id]);
 });
 
-test('revisit fills only saved Nico bylines and dates, preserving tags, cleared fields and concurrent changes', async () => {
+test('静画は同じ作品の共有用画像、構造化データ、作品欄だけを候補にし、署名や原画は読まない', async () => {
+  const image = 'https://lohas.nicoseiga.jp/thumb/714032i';
+  const read = async (head: string, body = '', url = drawing) =>
+    (await capture(url, body, head, false, true)).seigaThumbnails;
+  const meta = `<meta property="og:image" content="${image}">`;
+  const signed = `<meta property="og:image" content="${image}?sig=private">`;
+  const card = `<meta name="twitter:image" content="${image}">`;
+  assert.deepEqual(await read(signed + card, '', drawing + '?ref=home'), [image]);
+  assert.deepEqual(await read(meta + card), [image]);
+  assert.deepEqual(await read(meta.replace('714032', '714033') + card), [image]);
+  assert.equal((await capture(drawing, '', meta)).seigaThumbnails, undefined);
+  assert.equal(await read(meta + '<link rel="canonical" href="/seiga/im3">'), undefined);
+  for (const page of [movie, drawing.replace('/seiga/im', '/tag/im'), drawing.replace('https:', 'http:')])
+    assert.equal(await read(meta, '', page), undefined);
+
+  const node = (url: string) =>
+    '<script type="application/ld+json">' +
+    JSON.stringify({ '@type': 'VisualArtwork', url, thumbnailUrl: [image] }) +
+    '</script>';
+  assert.deepEqual(await read(node(drawing)), [image]);
+  assert.equal(await read(node(drawing + '1')), undefined);
+
+  const preview = `<img data-src="${image.slice(6)}">`;
+  assert.deepEqual(await read('', `<div id="illust_image">${preview}</div>`), [image]);
+  assert.deepEqual(await read('', `<div id="login_im"><div id="illust_area">${preview}</div></div>`), [
+    image,
+  ]);
+  assert.equal(await read('', `<aside id="illust_image">${preview}</aside>`), undefined);
+  assert.equal(await read('', `<div data-illust-id="34" id="illust_image">${preview}</div>`), undefined);
+  assert.equal(await read(signed + meta.replace('/thumb/', '/priv/'), `<main>${preview}</main>`), undefined);
+});
+
+test('静画の再訪では未設定の画像、投稿者、日付だけを補い、作品タグや手動解除を保つ', async () => {
   const signal = new AbortController().signal;
   const url = drawing + '2';
-  const info = { nicoAuthor: { name: '花の人', id: '31' }, postedAt: '2026-07-01', nicoTags: ['新しいタグ'] };
+  const info = {
+    nicoAuthor: { name: '花の人', id: '31' },
+    postedAt: '2026-07-01',
+    nicoTags: ['新しいタグ'],
+    pageImage: 'https://lohas.nicoseiga.jp/thumb/7140322i',
+  };
   let reads = 0;
   const read = async () => {
     reads++;
@@ -174,6 +212,7 @@ test('revisit fills only saved Nico bylines and dates, preserving tags, cleared 
   assert.ok(filled?.kind === 'bookmark');
   assert.equal(filled.savedAt, first.savedAt);
   assert.equal(filled.postedAt, info.postedAt);
+  assert.equal(filled.pageImage, info.pageImage);
   assert.deepEqual(filled.nicoTags, first.nicoTags);
   assert.deepEqual(filled.nicoAuthor, info.nicoAuthor);
   const cleared = await saveBookmark({
@@ -182,6 +221,7 @@ test('revisit fills only saved Nico bylines and dates, preserving tags, cleared 
     text: '',
     authorOverride: '',
     postedAt: info.postedAt,
+    pageImage: '',
   });
   await fillSavedNico(cleared.url, read, signal);
   assert.equal(reads, 1);
@@ -199,6 +239,37 @@ test('revisit fills only saved Nico bylines and dates, preserving tags, cleared 
     false,
   );
   await removePosts([cleared.id, first.id]);
+});
+
+test('静画の再訪中に追加された添付を優先し、別作品の画像や手動で外した画像を補わない', async (t) => {
+  const signal = new AbortController().signal;
+  const url = drawing + '5';
+  const pageImage = 'https://lohas.nicoseiga.jp/thumb/7140325i';
+  const card = await saveBookmark({
+    url,
+    title: '手動のタイトル',
+    text: '',
+    postedAt: '2026-01-01',
+    nicoAuthor: { name: '水彩の人', id: '345' },
+  });
+  t.after(() => removePosts([card.id]));
+  await markSynced(card.id, card.updatedAt);
+  await fillSavedNico(url, async () => ({ pageImage: pageImage.replace('7140325', '714032') }), signal);
+  assert.ok(!(await listPending()).some((p) => p.id === card.id));
+  await fillSavedNico(
+    url,
+    async () => {
+      await updateAnnotations(card.id, { attachments: attached() });
+      return { pageImage };
+    },
+    signal,
+  );
+  await fillSavedNico(url, async () => assert.fail(), signal);
+  const updated = (await listPosts()).find((p) => p.id === card.id);
+  assert.ok(updated?.kind === 'bookmark' && updated.attachments);
+  assert.equal(updated.pageImage, undefined);
+  await updateAnnotations(card.id, { attachments: { images: [] } });
+  await fillSavedNico(url, async () => assert.fail(), signal);
 });
 
 test('Nico watch captures ordered work tags alongside dates and skips unrelated links', async () => {

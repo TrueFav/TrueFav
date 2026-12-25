@@ -5,7 +5,7 @@ import { api, field, type PublicPost } from '../public-api';
 const xrpc = 'https://public.api.bsky.app/xrpc/';
 
 // 取り消し済みか期限切れと確認できるまで、非ログイン時の表示を控える指定を尊重する。
-function hiddenFromVisitors(labels: unknown): boolean {
+export function hiddenFromVisitors(labels: unknown): boolean {
   if (!Array.isArray(labels)) return false;
   return labels.some((label) => {
     if (label?.val !== '!no-unauthenticated' || label.neg === true) return false;

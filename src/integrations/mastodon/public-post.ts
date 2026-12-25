@@ -16,7 +16,7 @@ export async function verifyMastodon(origin: string): Promise<boolean> {
 
 // 拡張のサービスワーカーでは DOMParser を使えないため、HTML から文字列を取り出す。
 // リンク内の文字も残し、画面上で短縮された URL の省略部分も拾う。
-function statusText(html: string): string {
+export function statusText(html: string): string {
   const entities: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
   let hidden = '';
   return html

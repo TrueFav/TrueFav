@@ -2,7 +2,8 @@ import { domainTag } from './domain-tags';
 import { fileType, isFileService } from './file-links';
 import { checkTarget } from './link-check';
 import { captureOrigins, mastodonStatus } from './social';
-import { normalizeVideoThumbnail } from './video-thumbnail';
+import { isVideoPage, normalizeVideoThumbnail } from './video-thumbnail';
+import { isSeigaPage, normalizeSeigaThumbnail } from '../integrations/niconico/thumbnail';
 
 const socialSites = [...Object.values(captureOrigins).map(domainTag), 'twitter.com'];
 
@@ -55,9 +56,14 @@ export function pageImageTarget(pageUrl: string): URL | undefined {
   return url;
 }
 
+export function isSocialThumbnailPage(url: string) {
+  return isVideoPage(url) || isSeigaPage(url);
+}
+
 // 同期や取り込みでも同じ検査を行う。空文字は自動の表紙を外した利用者の選択。
 export function normalizePageImage(pageUrl: string, input: unknown): string | undefined {
   if (typeof input !== 'string' || input.length > 4096) return;
+  if (isSeigaPage(pageUrl)) return normalizeSeigaThumbnail(pageUrl, input);
   const page = pageImageTarget(pageUrl);
   if (!page) return normalizeVideoThumbnail(pageUrl, input);
   if (input === '') return '';

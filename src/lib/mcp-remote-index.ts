@@ -6,7 +6,7 @@ import { excerpt, matchesRemoteCard, requiresFilePermission, sharedCard } from '
 import { isNoteUrl } from './note-url';
 import { pixivArtworkId } from './pixiv-url';
 import { artworkGranted, phixivImagePath, validPhixivImagePath } from './phixiv';
-import { postAuthor, postText } from './post-details';
+import { recordedAuthor, postText } from './post-details';
 import { listLibraryPosts } from './repository';
 import type { Favorite } from './types';
 import { safeUrl } from './validation';
@@ -88,7 +88,7 @@ export function projectRemote(
   const file = card.kind === 'bookmark' ? describeFile(card) : undefined;
   const note = isNoteUrl(card.url);
   const site = domainTag(card.url);
-  const author = postAuthor(card);
+  const author = recordedAuthor(card);
   const text = postText(card);
   const allowed = artworkGranted(post, scope);
   const imagePath = allowed && scope.phixivImages === true && phixivImagePath(post);

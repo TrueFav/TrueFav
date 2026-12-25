@@ -1,11 +1,11 @@
-import { domainTag, manualOnlyDomains, siteName } from './domain-tags';
+import { manualOnlyDomains, siteName } from './domain-tags';
 import { journalScope } from './journal-filter';
 import { isNoteUrl } from './note-url';
 import { isSocialBookmark } from './post-details';
 import { filterPosts, fold, searchTerms, searchText, tagSuggestions } from './query';
 import { quickMatcher } from './quick-match';
 import { savedLinkKey } from './saved-link';
-import { captureOrigins } from './social';
+import { captureServiceForUrl } from './social';
 import type { Favorite } from './types';
 import { safeUrl } from './validation';
 
@@ -67,7 +67,6 @@ export function normalizeSidePanelSettings(value?: unknown): SidePanelSettings {
   return settings;
 }
 
-const services = new Map(Object.entries(captureOrigins).map(([id, origin]) => [domainTag(origin), id]));
 const textCache = new WeakMap<Favorite, string>();
 
 // 本体と同じ条件で投稿と判定した後に、短縮URLやモバイル版を同じSNSにまとめる。
@@ -77,7 +76,7 @@ function networkFor(item: Favorite, href: string): string | undefined {
   if (item.social?.network) return item.social.network;
   if (item.pixiv) return 'pixiv';
   if (!isSocialBookmark({ url: href })) return;
-  const known = services.get(domainTag(href));
+  const known = captureServiceForUrl(href);
   if (known) return known;
   const host = new URL(href).hostname.replace(/\.$/, '');
   const manual = manualOnlyDomains.find((name) => host === name || host.endsWith('.' + name));
@@ -151,7 +150,8 @@ function indexLinks(posts: readonly Favorite[]) {
     if (network) services.set(item, network);
     rows.push(item);
   }
-  const ordered = filterPosts(rows, { sort: 'saved-desc' });
+  let ordered: Favorite[] | undefined;
+  let libraryRows: Favorite[] | undefined;
   const networks = [...new Set(services.values())].sort();
   const modes = new Map<SidePanelMode, { rows: Favorite[]; tags: string[]; available: Set<string> }>();
   const extra = new WeakMap<Favorite, string>();
@@ -172,12 +172,12 @@ function indexLinks(posts: readonly Favorite[]) {
     const normalized = normalizeSidePanelSettings(settings);
     const { mode, network } = normalized;
     const selected = panelTags(normalized);
-    const words = searchTerms(options.query);
     if (!modes.has(mode)) {
-      const rows =
+      ordered ??= filterPosts(rows, { sort: 'saved-desc' });
+      const filtered =
         mode === 'all' ? ordered : ordered.filter((item) => services.has(item) === (mode === 'social'));
-      const tags = tagSuggestions(rows);
-      modes.set(mode, { rows, tags, available: new Set(tags) });
+      const tags = tagSuggestions(filtered);
+      modes.set(mode, { rows: filtered, tags, available: new Set(tags) });
     }
     const indexed = modes.get(mode)!;
     const pinnedNotes =
@@ -187,12 +187,24 @@ function indexLinks(posts: readonly Favorite[]) {
     // 固定欄を開いたときは本人が選んだメモを残す。検索・絞り込みではタグ候補も一覧と同じ対象にする。
     const filtering = !!options.query?.trim() || selected.length > 0;
     const visibleNotes = filtering ? journalScope(pinnedNotes, 'exclude') : pinnedNotes;
-    const rows = visibleNotes.length ? [...visibleNotes, ...indexed.rows] : indexed.rows;
+    const visibleRows = visibleNotes.length ? [...visibleNotes, ...indexed.rows] : indexed.rows;
     const tags = visibleNotes.length
       ? [...new Set([...indexed.tags, ...tagSuggestions(visibleNotes)])]
       : indexed.tags;
     const available = visibleNotes.length ? new Set(tags) : indexed.available;
     const pinned = [...new Set(options.pinned)].filter((t) => available.has(t));
+    return { ...match(visibleRows, options, selected, network), pinned, tags, networks };
+  }
+
+  // ショートカットの入力後は選択中の一覧から探す。固定していないメモも
+  // リンクと同じ順で並べ、「今日のメモ」は通常の一覧と同様に除外する。
+  function library(options: Options) {
+    libraryRows ??= filterPosts([...rows, ...notes.values()], { sort: 'saved-desc' });
+    return match(libraryRows, options, []);
+  }
+
+  function match(rows: Favorite[], options: Options, selected: string[], network?: string) {
+    const words = searchTerms(options.query);
     const limit =
       options.limit !== undefined && Number.isFinite(options.limit)
         ? Math.max(0, Math.floor(options.limit))
@@ -256,9 +268,9 @@ function indexLinks(posts: readonly Favorite[]) {
       total += approximate.length;
       first ??= items[0];
     }
-    return { items, first, total, pinned, tags, networks, matchingTabs };
+    return { items, first, total, matchingTabs };
   }
-  return { find, candidates };
+  return { find, candidates, library };
 }
 const indexes = new WeakMap<readonly Favorite[], ReturnType<typeof indexLinks>>();
 function panelIndex(posts: readonly Favorite[]) {
@@ -279,4 +291,11 @@ export function sidePanelCandidates(
   options: Options = {},
 ) {
   return panelIndex(posts).candidates(settings, options);
+}
+
+export function quickCardCandidates(
+  posts: readonly Favorite[],
+  options: Pick<Options, 'query' | 'links' | 'ranking' | 'limit'>,
+) {
+  return panelIndex(posts).library({ ...options, suggestSimilar: true });
 }

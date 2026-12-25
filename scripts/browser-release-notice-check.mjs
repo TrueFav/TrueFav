@@ -12,10 +12,17 @@ const context = await launchFixture('', resolve(process.env.TRUEFAV_BUILD || 'di
   height: 900,
 });
 const errors = [];
-const version = '0.24.1';
+const version = '0.25.0';
 const noticeKey = 'truefav:notice:' + version;
 const previousChromeKey = 'truefav:notice:0.20.1';
-const previousWebKey = 'truefav:notice:0.24.0';
+const previousWebKey = 'truefav:notice:0.24.1';
+const feedTerms = {
+  ja: ['自動取り込み', 'マイタグ', 'サムネイル'],
+  en: ['automatic imports', 'default tags', 'thumbnails'],
+  ko: ['자동 가져오기', '기본 태그', '썸네일'],
+  'zh-CN': ['自动导入', '默认标签', '缩略图'],
+  'zh-TW': ['自動匯入', '預設標籤', '縮圖'],
+};
 const currentTerms = {
   ja: ['今日', 'あとで見る', '再表示'],
   en: ['Today', 'For later', 'reminders'],
@@ -175,7 +182,19 @@ async function checkNotice(page, lang, extension) {
   assert.equal(await page.evaluate((k) => localStorage.getItem(k), noticeKey), '1');
   const latest = dialog.locator(current);
   const guidance = await latest.innerText();
-  const [nameChange, recent] = guidance.split('0.24.0');
+  const [social, history] = guidance.split('0.24.1');
+  for (const word of [
+    'Bluesky',
+    'Mastodon',
+    'Misskey',
+    'Google Takeout',
+    'Android',
+    '0.14.0',
+    ...feedTerms[lang],
+  ])
+    assert.ok(social.includes(word), lang + ' ' + word);
+  assert.equal(await latest.locator('.release-feeds').count(), 1);
+  const [nameChange, recent] = history.split('0.24.0');
   const messages = JSON.parse(
     await readFile('public/_locales/' + lang.replace('-', '_') + '/messages.json', 'utf8'),
   );
@@ -285,6 +304,13 @@ async function returnToHistory(page) {
   await page.locator('#settings-panel button.release-open').click();
   await waitForUpdates(page);
 }
+async function checkSocialImportLink(page) {
+  await page.locator(current + ' .release-feeds').click();
+  await leaveUpdates(page);
+  await page.locator('#settings-tab-social[aria-selected=true]').waitFor();
+  await page.locator('#settings-panel details.social-feeds[open] select:visible').first().waitFor();
+  await returnToHistory(page);
+}
 try {
   context.on('weberror', (e) => errors.push(e.error().message));
   await context.setOffline(true);
@@ -334,9 +360,11 @@ try {
     localStorage.setItem('truefav:notice:0.23.2', '1');
     localStorage.setItem('truefav:notice:0.23.3', '1');
     localStorage.setItem('truefav:notice:0.24.0', '1');
+    localStorage.setItem('truefav:notice:0.24.1', '1');
   }, noticeKey);
   await web.goto(fixture + '/index.html');
   for (const lang of Object.keys(phrases)) await checkNotice(web, lang, false);
+  await checkSocialImportLink(web);
   await web.locator(current + ' .release-storage').click();
   await leaveUpdates(web);
   await web.locator('#settings-tab-storage[aria-selected=true]').waitFor();
@@ -380,6 +408,7 @@ try {
     [version, previousChromeKey],
   );
   for (const lang of Object.keys(phrases)) await checkNotice(page, lang, true);
+  await checkSocialImportLink(page);
   await page.locator('.release-sidebar summary').click();
   await checkSidebarLink(page, '.release-sidebar');
   assert.equal(await page.evaluate((k) => localStorage.getItem(k), previousChromeKey), '1');

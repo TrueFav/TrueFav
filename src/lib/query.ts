@@ -4,7 +4,7 @@ import { isPixivWorkBookmark } from './pixiv';
 import { clipPost, hasPostAuthor, mediaPost, pixivArtworkId, socialLabel, youtubeVideoId } from './social';
 import { inlineLinks } from './text-links';
 import { domainTag, isSiteTag, siteName, sourceSite, unorganized } from './domain-tags';
-import { postAuthor, postText } from './post-details';
+import { postText, recordedAuthor, searchableHandle } from './post-details';
 import { dropboxReferenceId, fileLink } from './file-links';
 import { describeFile } from './file-card';
 import { isNoteUrl } from './note-url';
@@ -56,8 +56,8 @@ export function bookmarkSearchText(p: Bookmark) {
       file?.local || dropboxReferenceId(p.url) ? '' : p.url,
       ...(file ? [file.name, file.label, file.source, file.format] : []),
       p.social ? socialLabel(p.social) : '',
-      postAuthor(p),
-      p.social?.author ? '@' + p.social.author.handle : (p.youtubeChannel ?? ''),
+      recordedAuthor(p),
+      searchableHandle(p) ?? p.youtubeChannel ?? '',
       p.pixiv?.title ?? '',
       ...(p.pixiv?.tags ?? p.nicoTags ?? []).map((tag) => '#' + tag),
       clipPost(p.url)?.title ?? '',
@@ -112,7 +112,7 @@ export function searchText(p: Favorite, cache?: SearchCache) {
   let text =
     p.kind === 'bookmark'
       ? bookmarkSearchText(p)
-      : fold([p.text, p.memo ?? '', postAuthor(p), p.author.handle, ...p.links].join(' '));
+      : fold([p.text, p.memo ?? '', recordedAuthor(p), searchableHandle(p), ...p.links].join(' '));
 
   // 一覧と記事本文の候補選びで、画面固有の検索語も同じように照合する。
   const extra = cache?.extraTerms?.(p);

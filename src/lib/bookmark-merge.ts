@@ -1,13 +1,12 @@
 // 保存済みカードに今回の入力を重ねる規則。取得処理を外した版でも、既存の項目は保持する。
 // page は今回作った候補、old は比較元。変更するのは候補だけで、ここでは保存しない。
 import type { Attachments } from './attachments';
-import { normalizePageImage } from './page-image';
+import { isSocialThumbnailPage, normalizePageImage } from './page-image';
 import { canRefreshPixivPreview, normalizePixivWork, preferredPixivPreview } from './pixiv';
 import { isSocialBookmark } from './post-details';
 import { pixivArtworkId } from './social';
 import type { Bookmark, BookmarkDraft, Favorite } from './types';
 import { canKeepPageImage, normalizeFileCloudUrl } from './validation';
-import { isVideoPage } from './video-thumbnail';
 
 export type BookmarkMode = 'capture' | 'new' | 'edit' | 'append-description' | 'youtube-channel' | 'later';
 
@@ -91,7 +90,8 @@ export function mergeBookmark(page: Bookmark, old: Bookmark, input: BookmarkDraf
   // 再取得した候補で利用者が選んだ画像や「画像なし」の指定を置き換えない。
   if (old.url === page.url && old.pageImage !== undefined && (!editing || page.pageImage === undefined))
     page.pageImage = old.pageImage;
-  else if (!editing && old.attachments && page.pageImage && isVideoPage(page.url)) delete page.pageImage;
+  else if (!editing && old.attachments && page.pageImage && isSocialThumbnailPage(page.url))
+    delete page.pageImage;
   if (old.authorOverride !== undefined && (!editing || input.authorOverride === undefined)) {
     page.authorOverride = old.authorOverride;
   }

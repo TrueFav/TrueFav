@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { launchFixture } from './extension-fixture.mjs';
+import { sampleRecord } from './sample-library.mjs';
 
 const temp = await mkdtemp(join(tmpdir(), 'truefav-quick-search-'));
 const dir = join(temp, 'extension');
@@ -13,6 +14,8 @@ const home = 'https://walk.example/guide';
 const saved = 'https://books.example/forest';
 const newer = 'https://shelf.example/river';
 const direct = 'https://walk.example/map';
+const noteTitle = '冬の星座早見表';
+const post = { ...sampleRecord(1), text: '河原で流星群を観測しました。' };
 const tabKey = 'truefav:quick-search:tabs';
 const webKey = 'truefav:quick-search:web';
 const suggestionsKey = 'truefav:new-tab:suggestions';
@@ -78,6 +81,31 @@ try {
   const library = await context.newPage();
   await library.goto(new URL('/index.html', worker.url()).href);
   await library.locator('.empty-state').waitFor();
+  // Xでの保存だけを架空の既存カードで再現し、実サイトには接続しない。
+  await library.evaluate(
+    (entry) =>
+      new Promise((resolve, reject) => {
+        const request = indexedDB.open('truefav');
+        request.onerror = () => reject(request.error);
+        request.onsuccess = () => {
+          const db = request.result;
+          const tx = db.transaction('posts', 'readwrite');
+          tx.onabort = () => reject(tx.error);
+          tx.oncomplete = () => resolve();
+          tx.objectStore('posts').add(entry);
+          db.close();
+        };
+      }),
+    post,
+  );
+  await library.reload();
+  await library.locator('.post-grid .post-card').filter({ hasText: post.text }).waitFor();
+  await library.locator('.heading-actions .add-note').click();
+  const note = library.locator('#note-form');
+  await note.locator('input[name=title]').fill(noteTitle);
+  await note.locator('textarea[name=memo]').fill('観察場所の候補');
+  await library.locator('button[form=note-form]').click();
+  await note.waitFor({ state: 'detached' });
   await library.getByRole('button', { name: 'URLを追加', exact: true }).click();
   const form = library.locator('#bookmark-form');
   await form.locator('input[type=url]').fill(saved);
@@ -196,6 +224,42 @@ try {
     assert.deepEqual(await searches(), []);
   }
   console.log('PASS クイック検索の詳細ボタンとAlt+Enter、元の検索条件と外部への非送信');
+
+  // サイドバーは初期の「ブックマーク」のまま。固定していないメモも一覧の詳細で読む。
+  for (const action of ['Enter', 'Alt+Enter', 'click']) {
+    const memo = await open();
+    await memo.input.fill('星座早見');
+    await memo.result.filter({ hasText: noteTitle }).waitFor();
+    assert.equal(await memo.result.count(), 1);
+    assert.doesNotMatch((await memo.result.getAttribute('title')) ?? '', /truefav\.invalid/);
+    assert.doesNotMatch(await memo.result.innerText(), /truefav\.invalid/);
+    if (action === 'click') await memo.result.click();
+    else {
+      await memo.input.press('Tab');
+      if (action === 'Alt+Enter') await site.keyboard.down('Alt');
+      await closeWithKey('Enter');
+      if (action === 'Alt+Enter') await site.keyboard.up('Alt');
+    }
+    await detail.locator('.detail-title').filter({ hasText: noteTitle }).waitFor();
+    await detail.locator('.detail-read').filter({ hasText: '観察場所の候補' }).waitFor();
+    await library.keyboard.press('Escape');
+    await detail.waitFor({ state: 'hidden' });
+  }
+
+  // 投稿者名、タグ、URLには含まれない本文だけの語で一致した投稿を確認する。
+  const tweet = await open();
+  await tweet.input.fill('流星群');
+  await tweet.result.filter({ hasText: '流星群' }).waitFor();
+  assert.equal(await tweet.result.getAttribute('title'), post.url);
+  assert.ok((await tweet.result.innerText()).includes(post.author.name));
+  await tweet.result.locator('..').locator('.quick-detail').click();
+  await detail.locator('.detail-original').filter({ hasText: post.text }).waitFor();
+  assert.equal(await detail.locator('.detail-external').getAttribute('href'), post.url);
+  await library.keyboard.press('Escape');
+  await detail.waitFor({ state: 'hidden' });
+  await lookup('古書');
+  assert.deepEqual(await searches(), []);
+  console.log('PASS クイック検索で未固定のメモのタイトルとXの投稿本文から詳細を開く');
 
   // Chromeのタブ権限の確認画面だけを模擬する。最初は拒否、その後に許可する。
   await library.bringToFront();
@@ -338,6 +402,7 @@ try {
     );
   const enter = (text) =>
     worker.evaluate((query) => self.quickFixture.entered(query, 'newForegroundTab'), text);
+  assert.deepEqual(await suggest('星座早見'), [], 'tf にメモの候補を渡さない');
   assert.deepEqual(
     (await suggest('森の')).map((row) => row.content),
     [saved, newer],
@@ -509,6 +574,14 @@ try {
   const tabSuggestions = await askTabs();
   assert.equal(tabSuggestions.length, 1);
   assert.equal('detail' in tabSuggestions[0], false, '専用拡張に詳細用の識別情報は渡さない');
+  assert.deepEqual(
+    await newtab.evaluate(
+      (id) => chrome.runtime.sendMessage(id, { type: 'truefav.new-tab.suggest', text: '星座早見' }),
+      mainId,
+    ),
+    [],
+    '専用拡張の入力候補にメモを渡さない',
+  );
   assert.equal(await newtab.locator('.quick-detail').count(), 0);
   await candidate.click();
   await switched();

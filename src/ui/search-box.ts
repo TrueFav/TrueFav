@@ -93,22 +93,50 @@ export function bindSearch(input: HTMLInputElement, menu: HTMLElement, options: 
       error.textContent =
         failure ?? uiText('検索またはページを開けませんでした。', 'Couldn’t complete the search.');
   }
-  function add(link: SearchLink) {
-    if (typeof link?.url !== 'string' || !URL.canParse(link.url)) return;
-    const url = new URL(link.url);
-    if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password) return;
+  function resultButton(label: string) {
     const row = el('button', 'quick-result');
     row.type = 'button';
     row.id = 'quick-row-' + rows.length;
     row.tabIndex = -1;
-    row.title = url.href;
     row.setAttribute('role', 'option');
     row.setAttribute('aria-selected', 'false');
-    const title = el('strong', '', link.title || url.hostname);
+    const title = el('strong', '', label);
     title.dir = 'auto';
+    rows.push(row);
+    return { row, title };
+  }
+  function add(link: SearchLink) {
+    if (typeof link?.url !== 'string') return;
+    const detail = link.detail;
+    const openDetail = options.detail;
+    const showDetails =
+      openDetail && isDetailVisit(detail)
+        ? () =>
+            void execute(
+              () => openDetail(detail),
+              uiText('一覧を開けませんでした。', 'Couldn’t open the library.'),
+            )
+        : undefined;
+    if (link.url === '') {
+      if (!showDetails || link.tabId != null) return;
+      const note = uiText('メモ', 'Note');
+      const { row, title } = resultButton(link.title || note);
+      row.classList.add('quick-note');
+      row.title = detailLabel.details();
+      row.append(icon('file'), title, el('small', '', note));
+      row.onclick = () => {
+        if (list.contains(row)) showDetails();
+      };
+      return list.append(row);
+    }
+    if (!URL.canParse(link.url)) return;
+    const url = new URL(link.url);
+    if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password) return;
     const { tabId } = link;
+    if (tabId != null && (!Number.isInteger(tabId) || tabId < 0)) return;
+    const { row, title } = resultButton(link.title || url.hostname);
+    row.title = url.href;
     if (tabId != null) {
-      if (!Number.isInteger(tabId) || tabId < 0) return;
       row.classList.add('quick-tab');
       row.append(icon('external'), title, el('small', '', url.hostname), el('span', '', openTabLabel()));
       row.onclick = () =>
@@ -119,10 +147,7 @@ export function bindSearch(input: HTMLInputElement, menu: HTMLElement, options: 
         if (list.contains(row)) void execute(() => options.open(url.href));
       };
     }
-    rows.push(row);
-    const detail = link.detail;
-    const openDetail = options.detail;
-    if (!openDetail || !isDetailVisit(detail)) return list.append(row);
+    if (!showDetails) return list.append(row);
     const group = el('div', 'quick-choice');
     const alternate = el('button', 'quick-detail');
     alternate.type = 'button';
@@ -134,11 +159,7 @@ export function bindSearch(input: HTMLInputElement, menu: HTMLElement, options: 
     alternate.append(icon('file'), el('span', '', detailLabel.details()), el('kbd', '', 'Alt+Enter'));
     alternate.onclick = () => {
       // 選択後に対象プロファイルが閉じたり切り替わったりしたら元の候補を使わない。
-      if (list.contains(row))
-        void execute(
-          () => openDetail(detail),
-          uiText('一覧を開けませんでした。', 'Couldn’t open the library.'),
-        );
+      if (list.contains(row)) showDetails();
     };
     group.append(row, alternate);
     list.append(group);
@@ -243,7 +264,9 @@ export function bindSearch(input: HTMLInputElement, menu: HTMLElement, options: 
       if (event.repeat) return;
       if (event.altKey && options.detail) {
         // 詳細がない候補でも Web 検索やURL移動へ切り替えない。
-        rows[selected]?.closest('.quick-choice')?.querySelector<HTMLButtonElement>('.quick-detail')?.click();
+        const row = rows[selected];
+        if (row?.classList.contains('quick-note')) row.click();
+        else row?.closest('.quick-choice')?.querySelector<HTMLButtonElement>('.quick-detail')?.click();
       } else submit(event.shiftKey);
     } else if (event.key === 'Tab' && !event.altKey && !event.ctrlKey && !event.metaKey) {
       // 候補が見えている間だけ使う。前後の端では通常の Tab 移動に戻す。
@@ -272,7 +295,12 @@ export function bindSearch(input: HTMLInputElement, menu: HTMLElement, options: 
     web = allowWeb;
     suggest = allowSuggestions;
     input.placeholder = web
-      ? uiText('保存したリンク・Web検索・URL', 'Search saved links or the web, or enter a URL')
+      ? options.detail
+        ? uiText(
+            'リンク・メモ・SNS投稿・Web検索・URL',
+            'Search links, notes, posts or the web, or enter a URL',
+          )
+        : uiText('保存したリンク・Web検索・URL', 'Search saved links or the web, or enter a URL')
       : uiText('保存したカードを検索', 'Search saved cards');
     input.setAttribute('aria-label', input.placeholder);
     if (changed || !value) update();
