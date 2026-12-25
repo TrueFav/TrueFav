@@ -49,22 +49,39 @@ export function webSharing(panel: HTMLElement) {
 
 function androidGuide() {
   const android = el('section', 'sharing-guide');
+  const test = el(
+    'a',
+    'button primary small android-test',
+    uiText('クローズドテストの参加手順', 'How to join the closed test'),
+  );
+  test.href = helpPath('about') + '#android-test';
+  test.target = '_blank';
+  test.rel = 'noopener noreferrer';
   android.append(
     el('h4', '', uiText('Android・PC', 'Android and desktop')),
     el(
       'p',
       '',
       uiText(
-        'ChromeのメニューからTrueFavをインストールして一度開きます。ほかのアプリで「共有」を押し、TrueFavを選んでください。',
-        'Install TrueFav from the Chrome menu and open it once. In another app, tap Share and choose TrueFav.',
+        'Android版のテスターを募集中です。ホーム画面のウィジェットで「今日のメモ」を試せます。',
+        'Help test the Android app. Try today’s note in a home screen widget.',
+      ),
+    ),
+    test,
+    el(
+      'p',
+      'web-install',
+      uiText(
+        'Web版を使う場合は、Chromeのメニューからインストールして一度開きます。ほかのアプリで「共有」を押し、TrueFavを選んでください。',
+        'To use the web app, install it from the Chrome menu and open it once. In another app, tap Share and choose TrueFav.',
       ),
     ),
   );
 
   if (installPrompt) {
     const install = button(
-      uiText('TrueFavをインストール', 'Install TrueFav'),
-      'button primary small',
+      uiText('Web版をインストール', 'Install the web app'),
+      'button secondary small',
       () =>
         void action(async () => {
           const prompt = installPrompt;

@@ -32,7 +32,10 @@ async function serve(route) {
   const path = url.pathname.slice('/sub/'.length);
   if (request.method() === 'GET' && url.href.startsWith(base)) {
     const file = path === '' || path.endsWith('/') ? path + 'index.html' : path;
-    if (/^(?:(?:about|guide|assets|icons)\/|guide\/(?:en|ko|zh-CN|zh-TW)\/)?[\w-][\w.-]*$/.test(file)) {
+    if (
+      file === 'about/android/ja.png' ||
+      /^(?:(?:about|guide|assets|icons)\/|guide\/(?:en|ko|zh-CN|zh-TW)\/)?[\w-][\w.-]*$/.test(file)
+    ) {
       try {
         return await route.fulfill({ path: resolve(root, file) });
       } catch {
@@ -169,10 +172,14 @@ async function checkImportGuides(browser) {
       '顯示網站圖示',
     ],
   ]) {
-    const url = guide + (lang === 'ja' ? '' : lang + '/');
+    const localePath = lang === 'ja' ? '' : lang + '/';
+    const url = guide + localePath;
     await page.setViewportSize(viewport(320));
     await checkStart(page, url, lang);
     assert.equal(await page.locator('html').getAttribute('lang'), lang);
+    const androidTest = page.locator('#mobile a[href$="#android-test"]');
+    assert.ok(await androidTest.isVisible(), lang);
+    assert.equal(await androidTest.evaluate((a) => a.href), base + 'about/' + localePath + '#android-test');
     await page.locator('#contents a[href="#migration"]').click();
     await page.waitForURL(url + '#migration');
     const migration = page.locator('#migration');
@@ -411,6 +418,10 @@ async function checkPhoneSetup(browser, width) {
     assert.ok(await page.locator('#iphone .install-shortcut').isVisible());
   } else await page.locator('#iphone summary').click();
   await page.locator('#iphone a[href="../index.html#phone-setup"]').click();
+  const android = page.locator('dialog[open] .sharing-guide a.android-test');
+  await android.waitFor();
+  assert.equal(await android.evaluate((a) => a.href), base + 'about/#android-test');
+  assert.ok(await android.evaluate((a) => a.getBoundingClientRect().right <= innerWidth));
   const ios = page.locator('dialog[open] .shortcut-guide');
   await ios.waitFor();
   assert.equal(page.url(), base + 'index.html');

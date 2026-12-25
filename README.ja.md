@@ -6,7 +6,9 @@
 
 TrueFavは、SNSの投稿やWeb記事、クラウドのファイルへのリンク、メモをひとまとめに保存できるツールです。気になったら、まず保存。整理はあとからで大丈夫です。ブラウザ内での保存と検索にアカウント登録は不要です。
 
-**[Web版を開く](https://truefav.github.io/)** · **[Chromeに追加](https://chromewebstore.google.com/detail/truefav/fccbmenenimjnpoimmbdpjmdbelmikeo?hl=ja&utm_source=github&utm_medium=referral&utm_campaign=chrome_extension)** · [3ステップで試す](https://truefav.github.io/index.html?demo=1&tour=1&lang=ja) · [TrueFavとは](https://truefav.github.io/about/) · [画面で見る使い方](https://truefav.github.io/guide/)
+**[Web版を開く](https://truefav.github.io/)** · **[Chromeに追加](https://chromewebstore.google.com/detail/truefav/fccbmenenimjnpoimmbdpjmdbelmikeo?hl=ja&utm_source=github&utm_medium=referral&utm_campaign=chrome_extension)** · **[Android版のテストに参加](https://truefav.github.io/about/#android-test)** · [3ステップで試す](https://truefav.github.io/index.html?demo=1&tour=1&lang=ja) · [TrueFavとは](https://truefav.github.io/about/) · [画面で見る使い方](https://truefav.github.io/guide/)
+
+> Android版のクローズドテスターを募集しています。Google Playと同じアカウントでGoogleグループに参加し、Google Playでテストへの参加を確定してからインストールしてください。14日間以上の継続参加と、使ってみた感想をお待ちしています。
 
 - **カードやメモの内容を公式サーバーに保管しません。** 端末のブラウザに保存し、同期する場合はご自身のクラウドに直接送ります。
 - **TrueFavの配信終了後も、保存した情報を読めます。** [閲覧用HTML](docs/continuity.md)を書き出しておけば、ブラウザでメモや記事を検索し、添付画像も見られます。復元用のJSONLも取り出せます。

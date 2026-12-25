@@ -150,6 +150,14 @@ for (const [dir, images] of Object.entries({
       await writeFile(new URL(path + file, out), await readFile('web/' + path + file));
   }
 }
+await mkdir(new URL('about/android/', out), { recursive: true });
+for (const lang of pageLocales) {
+  const extensions = lang === 'ja' || lang === 'en' ? ['mp4', 'png', 'vtt'] : ['vtt'];
+  for (const ext of extensions) {
+    const path = 'about/android/' + lang + '.' + ext;
+    await writeFile(new URL(path, out), await readFile('web/' + path));
+  }
+}
 await writeLibraryPages(out, site);
 await writeFile(new URL('android-privacy.html', out), await androidPrivacyPage());
 for (const [name, data] of shell) await writeFile(new URL(name, out), data);

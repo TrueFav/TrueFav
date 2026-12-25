@@ -5,7 +5,7 @@
     <meta name="referrer" content="no-referrer" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'"
+      content="default-src 'none'; style-src 'self'; img-src 'self'; media-src 'self'; base-uri 'none'; form-action 'none'"
     />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#faf7f0" />
@@ -54,6 +54,9 @@
               target="_blank"
               rel="noopener noreferrer"
               >Chrome に追加 <span aria-hidden="true">↗</span></a
+            >
+            <a class="extension-link" href="#android-test"
+              >Android版を試す <span aria-hidden="true">↓</span></a
             >
             <a href="../guide/#chrome">拡張版の使い方 <span aria-hidden="true">→</span></a>
             <a href="../videos/">30秒でわかるTrueFav <span aria-hidden="true">→</span></a>
@@ -169,6 +172,65 @@
             >夕焼け<span>1 件</span>
           </div>
         </div>
+      </section>
+      <section id="android-test" aria-labelledby="android-heading">
+        <div>
+          <p class="label" lang="en">Android · Closed test</p>
+          <h2 id="android-heading">Android版のテスター募集</h2>
+          <p>
+            共有メニューから記事を保存したり、ホーム画面のウィジェットでメモにチェックを入れたり。公開前のアプリを試してみませんか？
+          </p>
+          <p class="test-account">すべての手順で、AndroidのGoogle Playと同じアカウントを使ってください。</p>
+          <ol>
+            <li>
+              <a
+                href="https://groups.google.com/g/truefav-android-testers"
+                target="_blank"
+                rel="noopener noreferrer"
+                >Google グループに参加 <span aria-hidden="true">↗</span></a
+              >
+            </li>
+            <li>
+              <a
+                href="https://play.google.com/apps/testing/io.github.truefav.mobile"
+                target="_blank"
+                rel="noopener noreferrer"
+                >Google Playでテストに参加 <span aria-hidden="true">↗</span></a
+              >
+            </li>
+            <li>
+              <a
+                href="https://play.google.com/store/apps/details?id=io.github.truefav.mobile"
+                target="_blank"
+                rel="noopener noreferrer"
+                >Androidにインストール <span aria-hidden="true">↗</span></a
+              >
+            </li>
+          </ol>
+          <p>
+            できれば14日間以上、続けてご参加ください。使いにくいところはGoogle
+            Playの非公開フィードバックで教えてください。
+          </p>
+          <details>
+            <summary>アプリが見つからないとき</summary>
+            <p>
+              グループへの参加後、手順2でテスター登録を済ませてください。配信開始前や登録直後は表示されないことがあります。時間を置いて再度お試しください。内部テストに参加中の方は、先に内部テストを終了してください。
+            </p>
+          </details>
+        </div>
+        <figure>
+          <video
+            controls
+            playsinline
+            preload="none"
+            aria-labelledby="android-preview"
+            poster="./android/ja.png"
+            src="./android/ja.mp4"
+          >
+            <track kind="captions" label="日本語" srclang="ja" src="./android/ja.vtt" />
+          </video>
+          <figcaption id="android-preview">30秒で見るAndroid版</figcaption>
+        </figure>
       </section>
       <section id="features" aria-label="保存と検索の例">
         <div class="example">

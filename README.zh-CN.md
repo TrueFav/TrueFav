@@ -6,7 +6,9 @@
 
 用 TrueFav 把社交平台的帖子、网页文章、云端文件链接和自己的笔记收在一起。看到感兴趣的内容就先保存，打标签、整理都可以留到以后。在浏览器里保存和搜索，无需注册账号。
 
-**[打开网页版](https://truefav.github.io/)** · **[添加至 Chrome](https://chromewebstore.google.com/detail/truefav/fccbmenenimjnpoimmbdpjmdbelmikeo?hl=zh-CN&utm_source=github&utm_medium=referral&utm_campaign=chrome_extension)** · [三步体验](https://truefav.github.io/index.html?demo=1&tour=1&lang=zh-CN) · [了解 TrueFav](https://truefav.github.io/about/zh-CN/) · [使用指南](https://truefav.github.io/guide/zh-CN/)
+**[打开网页版](https://truefav.github.io/)** · **[添加至 Chrome](https://chromewebstore.google.com/detail/truefav/fccbmenenimjnpoimmbdpjmdbelmikeo?hl=zh-CN&utm_source=github&utm_medium=referral&utm_campaign=chrome_extension)** · **[参加 Android 版测试](https://truefav.github.io/about/zh-CN/#android-test)** · [三步体验](https://truefav.github.io/index.html?demo=1&tour=1&lang=zh-CN) · [了解 TrueFav](https://truefav.github.io/about/zh-CN/) · [使用指南](https://truefav.github.io/guide/zh-CN/)
+
+> 我们正在招募 Android 版封闭式测试人员。请用同一个 Google 账号加入 Google 群组，在 Google Play 上确认参加测试，然后安装应用。希望你能连续参加至少 14 天，并告诉我们你的使用感受。
 
 - **TrueFav 官方服务器不保存卡片和笔记的内容。** 这些内容保存在本机浏览器中。开启同步后，浏览器会直接将它们发送到你自己的云端存储空间。
 - **即使官方服务停止，仍可阅读保存的内容。** 提前导出[离线阅读 HTML](docs/continuity.md)，就能在浏览器中搜索笔记和文章，查看附加的图片。还可从中提取用于恢复的 JSONL 文件。

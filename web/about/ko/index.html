@@ -5,7 +5,7 @@
     <meta name="referrer" content="no-referrer" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'"
+      content="default-src 'none'; style-src 'self'; img-src 'self'; media-src 'self'; base-uri 'none'; form-action 'none'"
     />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#faf7f0" />
@@ -53,6 +53,9 @@
               target="_blank"
               rel="noopener noreferrer"
               >Chrome에 추가 <span aria-hidden="true">↗</span></a
+            >
+            <a class="extension-link" href="#android-test"
+              >Android 버전 체험하기 <span aria-hidden="true">↓</span></a
             >
             <a href="../../guide/ko/#chrome">확장 프로그램 사용법 <span aria-hidden="true">→</span></a>
             <a href="../../videos/ko/">30초로 보는 TrueFav <span aria-hidden="true">→</span></a>
@@ -175,6 +178,70 @@
         </div>
       </section>
 
+      <section id="android-test" aria-labelledby="android-heading">
+        <div>
+          <p class="label" lang="en">Android · Closed test</p>
+          <h2 id="android-heading">Android 버전 테스터 모집</h2>
+          <p>
+            공유 메뉴에서 글을 저장하거나 홈 화면 위젯에서 할 일을 체크해 보세요. 정식 출시 전에 앱을 사용해
+            볼 수 있습니다.
+          </p>
+          <p class="test-account">
+            세 단계 모두 Android 기기의 Google Play에서 사용하는 계정으로 진행해 주세요.
+          </p>
+          <ol>
+            <li>
+              <a
+                href="https://groups.google.com/g/truefav-android-testers"
+                target="_blank"
+                rel="noopener noreferrer"
+                >Google 그룹 가입하기 <span aria-hidden="true">↗</span></a
+              >
+            </li>
+            <li>
+              <a
+                href="https://play.google.com/apps/testing/io.github.truefav.mobile"
+                target="_blank"
+                rel="noopener noreferrer"
+                >Google Play에서 테스트 참여하기 <span aria-hidden="true">↗</span></a
+              >
+            </li>
+            <li>
+              <a
+                href="https://play.google.com/store/apps/details?id=io.github.truefav.mobile"
+                target="_blank"
+                rel="noopener noreferrer"
+                >Android에 설치하기 <span aria-hidden="true">↗</span></a
+              >
+            </li>
+          </ol>
+          <p>
+            가능하면 14일 이상 참여를 유지해 주세요. 사용 중 불편했던 점은 Google Play의 비공개 의견으로 알려
+            주세요.
+          </p>
+          <details>
+            <summary>앱이 보이지 않나요?</summary>
+            <p>
+              그룹에 가입한 뒤 2단계에서 테스터로 등록해 주세요. 테스트 시작 전이나 등록 직후에는 앱이 보이지
+              않을 수 있습니다. 잠시 후 다시 시도해 주세요. 내부 테스트에 참여 중이라면 먼저 내부 테스트에서
+              나와 주세요.
+            </p>
+          </details>
+        </div>
+        <figure>
+          <video
+            controls
+            playsinline
+            preload="none"
+            aria-labelledby="android-preview"
+            poster="../android/en.png"
+            src="../android/en.mp4"
+          >
+            <track kind="captions" label="한국어" srclang="ko" src="../android/ko.vtt" default />
+          </video>
+          <figcaption id="android-preview">30초로 보는 Android 버전</figcaption>
+        </figure>
+      </section>
       <section id="features" aria-label="저장과 검색">
         <div class="example">
           <div>
@@ -216,6 +283,9 @@
             </p>
             <p>
               제목과 작성자, 저장한 게시물 내용, 내 메모를 한 번에 검색하세요. PC의
+              <a class="extension-link" href="#android-test"
+                >Android 버전 체험하기 <span aria-hidden="true">↓</span></a
+              >
               <a href="../../guide/ko/#chrome">Chrome 확장 프로그램</a>으로 가져온 기사 본문은 웹 버전에서도
               검색할 수 있어요.
             </p>
@@ -354,6 +424,9 @@
           <summary>웹 앱과 확장 프로그램은 같은 라이브러리를 쓰나요?</summary>
           <p>
             각각 별도의 저장 공간을 사용합니다. 웹 앱에서 확장 프로그램으로
+            <a class="extension-link" href="#android-test"
+              >Android 버전 체험하기 <span aria-hidden="true">↓</span></a
+            >
             <a href="../../guide/ko/#chrome">카드를 한 번 복사</a>하거나 양쪽을 같은 동기화 계정에 연결할 수
             있습니다. 기본 라이브러리를 선택하는 것만으로 카드는 이동하지 않습니다.
           </p>

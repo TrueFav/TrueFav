@@ -5,7 +5,7 @@
     <meta name="referrer" content="no-referrer" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'"
+      content="default-src 'none'; style-src 'self'; img-src 'self'; media-src 'self'; base-uri 'none'; form-action 'none'"
     />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#faf7f0" />
@@ -54,6 +54,9 @@
               target="_blank"
               rel="noopener noreferrer"
               >添加至 Chrome <span aria-hidden="true">↗</span></a
+            >
+            <a class="extension-link" href="#android-test"
+              >试用 Android 版 <span aria-hidden="true">↓</span></a
             >
             <a href="../../guide/zh-CN/#chrome">扩展使用指南 <span aria-hidden="true">→</span></a>
             <a href="../../videos/zh-CN/">30 秒了解 TrueFav <span aria-hidden="true">→</span></a>
@@ -171,6 +174,61 @@
         </div>
       </section>
 
+      <section id="android-test" aria-labelledby="android-heading">
+        <div>
+          <p class="label" lang="en">Android · Closed test</p>
+          <h2 id="android-heading">招募 Android 版测试用户</h2>
+          <p>从分享菜单保存文章，或在主屏幕小组件上勾选待办事项。欢迎在正式发布前试用。</p>
+          <p class="test-account">以下三步请使用与 Android 设备上 Google Play 相同的 Google 账号。</p>
+          <ol>
+            <li>
+              <a
+                href="https://groups.google.com/g/truefav-android-testers"
+                target="_blank"
+                rel="noopener noreferrer"
+                >加入 Google 群组 <span aria-hidden="true">↗</span></a
+              >
+            </li>
+            <li>
+              <a
+                href="https://play.google.com/apps/testing/io.github.truefav.mobile"
+                target="_blank"
+                rel="noopener noreferrer"
+                >在 Google Play 上加入测试 <span aria-hidden="true">↗</span></a
+              >
+            </li>
+            <li>
+              <a
+                href="https://play.google.com/store/apps/details?id=io.github.truefav.mobile"
+                target="_blank"
+                rel="noopener noreferrer"
+                >在 Android 设备上安装 <span aria-hidden="true">↗</span></a
+              >
+            </li>
+          </ol>
+          <p>如果方便，请连续参与测试至少 14 天。有任何使用不便之处，欢迎通过 Google Play 发送私密反馈。</p>
+          <details>
+            <summary>找不到应用？</summary>
+            <p>
+              加入群组后，请完成第 2
+              步的测试注册。测试开始前或刚注册时，应用可能还不会显示，请稍后再试。如果正在参加内部测试，请先退出内部测试。
+            </p>
+          </details>
+        </div>
+        <figure>
+          <video
+            controls
+            playsinline
+            preload="none"
+            aria-labelledby="android-preview"
+            poster="../android/en.png"
+            src="../android/en.mp4"
+          >
+            <track kind="captions" label="简体中文" srclang="zh-CN" src="../android/zh-CN.vtt" default />
+          </video>
+          <figcaption id="android-preview">30 秒了解 Android 版</figcaption>
+        </figure>
+      </section>
       <section id="features" aria-label="保存与搜索">
         <div class="example">
           <div>
@@ -210,6 +268,9 @@
             </p>
             <p>
               一次就能搜索标题、作者、保存的帖子内容和自己的笔记。用电脑上的
+              <a class="extension-link" href="#android-test"
+                >试用 Android 版 <span aria-hidden="true">↓</span></a
+              >
               <a href="../../guide/zh-CN/#chrome">Chrome 扩展程序</a>提取的文章正文，在网页版里也能搜到。
             </p>
             <p>

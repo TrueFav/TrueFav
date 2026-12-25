@@ -1,6 +1,6 @@
 {
   "version": "0.13.0",
-  "date": "2026-12-24",
+  "date": "2026-12-25",
   "contact": "truefav-support@googlegroups.com",
   "locales": {
     "ja": {
@@ -17,7 +17,7 @@
         ],
         [
           "画像やサイトへの通信",
-          "新規導入時のメインではWebページ・動画・Xのサムネイルが初期オンです。表示時に画像の配信元に接続します。設定の「画像とサイトアイコン」で変更できます。アイコン、pixivのプレビュー、画像直リンクやphixivは個別の設定によります。リンク確認や画像の取得では、接続先にIPアドレス、時刻、要求したパスや作品IDなどが伝わります。更新確認を有効にするとGitHub Pagesに接続します。Androidでは、phixivによる表紙表示に加えて画像情報の照会もオンにした場合だけ、画像情報がないか読み込めなかった表示中の作品のIDをphixivに送ります。接続元のIPアドレスも伝わります。照会結果は一時的に使い、カードへの保存、同期、AI共有には使いません。"
+          "新規導入時のメインではWebページ・動画・Xのサムネイルが初期オンです。表示時に画像の配信元に接続します。設定の「画像とサイトアイコン」で変更できます。アイコン、pixivのプレビュー、画像直リンクやphixivは個別の設定によります。リンク確認や画像の取得では、接続先にIPアドレス、時刻、要求したパスや作品IDなどが伝わります。更新確認を有効にするとGitHub Pagesに接続します。Androidでphixivの表示を有効にすると、作品IDを使った照会を別途許可できます。アプリ内では、表示中の作品の画像情報がない場合や読み込めない場合に照会します。ウィジェットごとに自動取得を許可すると、アプリを開いている間に「再発見」に選ばれた最大3件の画像情報を、作品を開かなくても必要に応じて照会します。phixivには作品ID、画像のパス、IPアドレスが伝わります。ウィジェット用の縮小画像は端末内に残ります。照会結果はカードに保存せず、同期やAI共有にも使いません。"
         ],
         [
           "下書きとオフライン用のコピー",
@@ -44,8 +44,25 @@
           "AIと共有する場合は、選んだ内容を自分のクラウドに保存し、接続したAIに検索結果などを渡します。公式MCPサーバーは検索や変更依頼のために内容を一時処理し、カード・メモ本文を保管せず、接続に必要な認証情報や期限などを保管します。個別に許可した画像リンクをAIが開くとphixivなどにも通信します。AI側での履歴保存や学習への利用は提供元と設定によります。独自サーバーを選ぶ場合はその管理者の方針をご確認ください。"
         ],
         [
-          "保存期間と削除方法",
-          "端末の内容は削除するまで残ります。ゴミ箱のカードは30日間復元でき、期限後の一覧更新時に削除を処理します。同期中は他端末にも反映されます。アプリのデータ消去前に、必要なデータを退避し、同期とAI連携を解除してください。公式MCPは解除を受けると接続情報を削除し、検索用ファイルの削除を試みます。解除に失敗したら再試行し、必要に応じてクラウド側の許可を取り消してください。クラウドの残存ファイル、変更依頼、バックアップ、書き出したファイルやAIの履歴はそれぞれの保存先で削除してください。"
+          "カードやメモを完全に削除する手順",
+          "一覧で削除したいカードやメモを長押しし、「ゴミ箱に移す」を選んで確認します。検索欄の下にある「ゴミ箱」のアイコンを押し、対象の「完全に削除」を選んで確認します。本文、添付画像、端末内のオフライン用コピーも削除され、ゴミ箱からは復元できなくなります。",
+          "delete"
+        ],
+        [
+          "保存期間と同期先への反映",
+          "端末に保存したカードは削除するまで残ります。ゴミ箱に移しただけなら30日間は復元できます。その後は一覧を次に読み込んだときに削除を処理します。削除は同期が成功すると同じ保存先の他の端末にも順次反映されます。同期の解除だけではデータは消えません。古いコピーからの復活を防ぐため、種類、ID、削除日時の記録が残ります。Xの投稿はIDから元の投稿を特定できる場合があります。"
+        ],
+        [
+          "カードを削除しても残るもの",
+          "端末やクラウドのファイル原本、他のアプリに渡したファイル、別のプロファイルのコピー、作成済みのバックアップや書き出し、クラウドの変更履歴やゴミ箱は別に管理してください。端末内の自動バックアップは最大3世代で、自動バックアップを停止しても消えません。"
+        ],
+        [
+          "AIに共有したデータを削除するには",
+          "ゴミ箱に移したカードは、次にAI共有の更新が成功すると検索対象から外れます。共有全体をやめるには、メインで「設定」→「クラウドでAIと共有（MCP）」→「接続を解除」を選びます。公式MCPサーバーは解除要求を受けると接続情報を削除し、クラウドの検索用ファイルの削除を試みます。失敗した場合は再試行し、必要に応じてクラウド側でも許可を取り消してください。残ったファイル、変更依頼、AIの会話履歴は各保存先で削除してください。"
+        ],
+        [
+          "アプリのデータを消去する前に",
+          "必要なデータを退避し、同期先にも削除を反映したい場合は同期の完了を確認してから、同期とAI連携を解除してください。端末のアプリデータの消去やアンインストールだけではクラウドのデータは削除されません。"
         ],
         [
           "運営・お問い合わせ",
@@ -67,7 +84,7 @@
         ],
         [
           "Images and websites",
-          "On a new installation, the main profile loads web, video and X thumbnails from their hosts by default. Change this under Images and site icons. Separate options cover site icons, pixiv previews, direct images and phixiv. Loading images and checking links can reveal your IP address, request time, path or artwork ID to the destination. Optional update checks contact GitHub Pages. On Android, if you enable both phixiv covers and the separate lookup option, the app sends phixiv the ID of a visible work when image details are missing or loading fails. phixiv also sees your IP address. Lookup results are temporary and are never added to cards, synced or shared with AI."
+          "On a new installation, the main profile loads web, video and X thumbnails from their hosts by default. Change this under Images and site icons. Separate options cover site icons, pixiv previews, direct images and phixiv. Loading images and checking links can reveal your IP address, request time, path or artwork ID to the destination. Optional update checks contact GitHub Pages. With phixiv covers enabled on Android, you can separately allow lookups by artwork ID. In the app, this checks visible works when image information is missing or loading fails. If you enable automatic lookup for a widget, the app can also look up missing images for up to three works in that widget’s Rediscover selection while the app is open, even if you never open those works. phixiv receives artwork IDs, image paths and your IP address. Widget thumbnails stay on the device. Lookup results are never added to cards, synced or shared with AI."
         ],
         [
           "Drafts and offline copies",
@@ -94,8 +111,25 @@
           "Selected content is stored in your cloud and search results can reach your connected AI. The official MCP service temporarily processes searches and change requests. It stores credentials and expiration information for connections without retaining card or note content. If an AI opens an individually authorized image link, it may contact phixiv or other image hosts. AI history and training practices depend on your provider and settings. Check the operator’s policy if you select a custom server."
         ],
         [
-          "Retention and deletion",
-          "Local data stays until you delete it. Cards in Trash can be restored for 30 days. A library refresh after that period processes their deletion. These changes can sync across devices. Back up what you need and disconnect sync and AI before clearing app data. On receiving a disconnect request, the official MCP service deletes connection information and attempts to delete search files. If this fails, retry and revoke cloud access as needed. Remove remaining cloud files, requests, backups, exports and AI history separately at their respective locations."
+          "How to permanently delete cards and notes",
+          "Touch and hold a card or note in the list, select “Move to trash” and confirm. Tap the “Trash” icon below the search box, select “Delete forever” for that item and confirm. This removes its text, attached images and local offline copy. You can no longer restore it from the trash.",
+          "delete"
+        ],
+        [
+          "Retention and sync",
+          "Cards stay on your device until deleted. You can restore an item for 30 days after moving it to the trash. After that, TrueFav processes deletion the next time the list loads. Deletions reach other devices using the same storage as each sync succeeds. Disconnecting sync leaves the data in place. To prevent old copies from returning, TrueFav keeps the item type, ID and deletion time. A post ID can identify the original post on X."
+        ],
+        [
+          "What remains after deletion",
+          "Manage original files on your device or in the cloud, files sent to other apps, copies in other profiles, existing backups and exports, and cloud version history and trash separately. Your device keeps up to three automatic backups. Turning off automatic backups leaves existing copies in place."
+        ],
+        [
+          "How to remove data shared with AI",
+          "Items in the trash drop out of AI search after the next successful sharing update. To stop sharing altogether, in your main profile open Settings → Share with AI via cloud storage (MCP) → Disconnect. When the official MCP server receives the request, it deletes the connection details and attempts to remove the search files from your cloud storage. If this fails, try again and revoke cloud access if necessary. Delete any remaining files, change requests and AI chat history where they are stored."
+        ],
+        [
+          "Before clearing app data",
+          "Save anything you need. If you want deletions to reach your cloud storage, wait for sync to finish. Then disconnect sync and AI sharing. Clearing app data or uninstalling the app leaves cloud data in place."
         ],
         [
           "Operator and contact",
@@ -117,7 +151,7 @@
         ],
         [
           "이미지와 웹사이트",
-          "새로 설치한 기본 프로필에서는 웹페이지, 동영상, X 썸네일을 기본으로 해당 서버에서 불러옵니다. 이미지 및 사이트 아이콘 설정에서 변경할 수 있습니다. 사이트 아이콘, pixiv 미리보기, 직접 연결 이미지와 phixiv는 별도로 설정합니다. 이미지 로드와 링크 확인 시 IP 주소, 요청 시각, 경로나 작품 ID 등이 해당 사이트에 전달될 수 있습니다. 업데이트 확인을 켜면 GitHub Pages에 접속합니다. Android에서는 phixiv 표지 표시와 별도의 이미지 정보 조회를 모두 켠 경우에만 이미지 정보가 없거나 불러오지 못한 화면 속 작품의 ID를 phixiv에 보냅니다. IP 주소도 전달됩니다. 조회 결과는 일시적으로만 사용하며 카드에 저장하거나 동기화하거나 AI에 공유하지 않습니다."
+          "새로 설치한 기본 프로필에서는 웹페이지, 동영상, X 썸네일을 기본으로 해당 서버에서 불러옵니다. 이미지 및 사이트 아이콘 설정에서 변경할 수 있습니다. 사이트 아이콘, pixiv 미리보기, 직접 연결 이미지와 phixiv는 별도로 설정합니다. 이미지 로드와 링크 확인 시 IP 주소, 요청 시각, 경로나 작품 ID 등이 해당 사이트에 전달될 수 있습니다. 업데이트 확인을 켜면 GitHub Pages에 접속합니다. Android에서 phixiv 표지 표시를 켜면 작품 ID 조회를 별도로 허용할 수 있습니다. 앱에서는 화면에 보이는 작품의 이미지 정보가 없거나 로드에 실패한 경우에 조회합니다. 위젯별로 자동 조회를 허용하면 앱이 열려 있는 동안 해당 위젯의 ‘다시 발견’에 선정된 작품을 직접 열지 않아도 최대 3개까지 필요한 이미지 정보를 조회합니다. phixiv에 작품 ID, 이미지 경로, IP 주소가 전달됩니다. 위젯 썸네일은 기기에만 보관됩니다. 조회 결과는 카드에 저장하거나 동기화하거나 AI와 공유하지 않습니다."
         ],
         [
           "임시 저장본 및 오프라인 사본",
@@ -144,8 +178,25 @@
           "공유할 내용을 내 클라우드에 저장하며 검색 결과 등이 연결한 AI에 전달됩니다. 공식 MCP 서버는 검색과 변경 요청을 위해 일시적으로 내용을 처리합니다. 카드나 메모 본문은 보관하지 않으며 연결에 필요한 인증 정보와 만료일 등을 보관합니다. AI가 개별 허용된 이미지 링크를 열면 phixiv 등에 접속할 수 있습니다. 기록 보관과 학습에 이용되는지는 AI 제공업체와 설정에 따라 다릅니다. 별도 서버를 이용하면 운영자의 정책을 확인하세요."
         ],
         [
-          "보관 및 삭제",
-          "기기 데이터는 삭제할 때까지 남습니다. 휴지통의 카드는 30일간 복원할 수 있으며 이후 목록을 새로 고칠 때 삭제 처리됩니다. 변경 내용은 다른 기기에도 동기화될 수 있습니다. 앱 데이터를 지우기 전에 필요한 내용을 백업하고 동기화와 AI 연결을 해제하세요. 공식 MCP는 해제 요청을 받으면 연결 정보를 삭제하고 검색 파일 삭제를 시도합니다. 실패하면 다시 시도하고 필요시 클라우드 접근 권한을 취소하세요. 남은 클라우드 파일, 변경 요청, 백업, 내보낸 파일과 AI 기록은 각 저장 위치에서 삭제하세요."
+          "카드와 메모를 영구 삭제하는 방법",
+          "목록에서 카드나 메모를 길게 누르고 “휴지통으로 이동”을 선택한 뒤 확인하세요. 검색창 아래의 “휴지통” 아이콘을 누르고 해당 항목의 “영구 삭제”를 선택한 뒤 확인하세요. 본문과 첨부 이미지, 기기에 저장된 오프라인 사본도 삭제되며 휴지통에서 복원할 수 없습니다.",
+          "delete"
+        ],
+        [
+          "보관 기간과 동기화",
+          "기기에 저장된 카드는 삭제할 때까지 남습니다. 휴지통으로 옮긴 뒤 30일 동안 복원할 수 있습니다. 이후에는 다음에 목록을 불러올 때 삭제를 처리합니다. 같은 저장소를 사용하는 다른 기기에도 동기화가 성공할 때마다 삭제가 반영됩니다. 동기화 연결을 해제해도 데이터는 남습니다. 이전 사본이 다시 나타나지 않도록 종류, ID, 삭제 시각을 기록합니다. X 게시물의 ID로 원본 게시물을 식별할 수 있습니다."
+        ],
+        [
+          "카드를 삭제해도 남는 데이터",
+          "기기나 클라우드의 원본 파일, 다른 앱으로 보낸 파일, 다른 프로필의 사본, 기존 백업과 내보낸 파일, 클라우드 버전 기록과 휴지통은 각각 별도로 관리하세요. 기기에 자동 백업이 최대 3개까지 남으며 자동 백업을 꺼도 기존 백업은 삭제되지 않습니다."
+        ],
+        [
+          "AI와 공유한 데이터 삭제 방법",
+          "휴지통으로 옮긴 카드는 다음에 AI 공유 업데이트가 성공하면 검색 대상에서 제외됩니다. 공유를 모두 중단하려면 메인 프로필에서 설정 → 클라우드로 AI와 공유(MCP) → 연결 해제를 선택하세요. 공식 MCP 서버가 요청을 받으면 연결 정보를 삭제하고 클라우드의 검색용 파일 삭제를 시도합니다. 실패하면 다시 시도하고 필요한 경우 클라우드에서도 권한을 취소하세요. 남은 파일, 변경 요청, AI 대화 기록은 각 저장소에서 삭제하세요."
+        ],
+        [
+          "앱 데이터를 지우기 전에",
+          "필요한 데이터를 따로 보관하세요. 클라우드에도 삭제를 반영하려면 동기화가 끝날 때까지 기다린 뒤 동기화와 AI 연결을 해제하세요. 앱 데이터를 지우거나 앱을 제거해도 클라우드 데이터는 남습니다."
         ],
         [
           "운영자 및 문의",
@@ -167,7 +218,7 @@
         ],
         [
           "图片和网站",
-          "首次安装时，主配置默认从相应服务器加载网页、视频和 X 的缩略图。您可以在图片与网站图标设置中更改。网站图标、pixiv 预览、图片直链和 phixiv 可分别设置。加载图片或检查链接会向目标网站提供 IP 地址、请求时间、路径或作品 ID 等信息。启用更新检查后会连接 GitHub Pages。在 Android 上，同时开启 phixiv 封面和单独的图片信息查询后，仅当屏幕上显示的作品缺少图片信息或加载失败时，才会将作品 ID 发送给 phixiv。phixiv 也会收到您的 IP 地址。查询结果仅供临时显示，不会存入卡片、同步或分享给 AI。"
+          "首次安装时，主配置默认从相应服务器加载网页、视频和 X 的缩略图。您可以在图片与网站图标设置中更改。网站图标、pixiv 预览、图片直链和 phixiv 可分别设置。加载图片或检查链接会向目标网站提供 IP 地址、请求时间、路径或作品 ID 等信息。启用更新检查后会连接 GitHub Pages。在 Android 上启用 phixiv 封面后，可以单独允许通过作品 ID 查询。应用内的查询仅针对缺少图片信息或加载失败的屏幕可见作品。若为某个小组件开启自动获取，应用打开期间，即使您没有打开作品，也会按需查询该小组件“重新发现”选中的最多 3 件作品的图片信息。phixiv 会收到作品 ID、图片路径和 IP 地址。小组件缩略图仅保留在设备上。查询结果不会存入卡片、同步或分享给 AI。"
         ],
         [
           "草稿与离线副本",
@@ -194,8 +245,25 @@
           "选择分享的内容保存在您的云端，搜索结果等会传给您连接的 AI。官方 MCP 服务临时处理搜索和更改请求，不保留卡片和笔记正文，仅保存连接所需的凭据和有效期等。AI 打开单独授权的图片链接时可能会访问 phixiv 等网站。是否保留历史记录或用于训练取决于 AI 服务商及设置。使用自定义服务器时请查看其运营方政策。"
         ],
         [
-          "保留与删除",
-          "设备数据保留至您主动删除。回收站中的卡片可在30天内恢复，到期后刷新列表时会处理删除操作。所做更改可能会同步到其他设备。清除应用数据前，请备份所需内容，并断开同步和 AI 连接。官方 MCP 收到断开请求后会删除连接信息，并尝试删除搜索文件。若失败请重试，必要时撤销云端授权。其余云端文件、更改请求、备份、导出文件和 AI 历史记录需分别到对应位置删除。"
+          "如何永久删除卡片和笔记",
+          "在列表中长按卡片或笔记，选择“移到回收站”并确认。点按搜索框下方的“回收站”图标，在目标条目上选择“永久删除”并确认。正文、附加图片和本机离线副本也会被删除，无法再从回收站恢复。",
+          "delete"
+        ],
+        [
+          "保存期限与同步",
+          "本机卡片会一直保留到删除为止。移到回收站后可在 30 天内恢复。到期后，TrueFav 会在下次加载列表时处理删除。使用同一存储位置的其他设备会在各自同步成功后应用删除操作。断开同步不会删除数据。为防止旧副本重新出现，TrueFav 会保留条目类型、ID 和删除时间。通过 X 帖子的 ID 可能识别出原帖。"
+        ],
+        [
+          "删除卡片后仍保留的数据",
+          "请分别管理本机或云端的原始文件、发送给其他应用的文件、其他配置文件中的副本、已有备份和导出文件，以及云端版本历史记录和回收站。本机最多保留 3 份自动备份，关闭自动备份不会删除已有备份。"
+        ],
+        [
+          "如何删除与 AI 共享的数据",
+          "移到回收站的卡片将在下次 AI 共享更新成功后从搜索范围中移除。如要停止全部共享，请在主配置文件中选择“设置”→“通过云端与 AI 共享（MCP）”→“断开连接”。官方 MCP 服务器收到请求后会删除连接信息，并尝试删除云端的搜索文件。若失败，请重试，必要时在云端撤销授权。请在各自的存储位置删除剩余文件、修改请求和 AI 对话记录。"
+        ],
+        [
+          "清除应用数据前",
+          "请先另存需要保留的数据。如需将删除操作同步到云端，请等同步完成后再断开同步和 AI 连接。仅清除应用数据或卸载应用不会删除云端数据。"
         ],
         [
           "运营方和联系方式",
@@ -217,7 +285,7 @@
         ],
         [
           "圖片和網站",
-          "首次安裝時，主要設定檔預設會從來源網站載入網頁、影片和 X 的縮圖。您可在圖片與網站圖示設定中變更。網站圖示、pixiv 預覽、圖片直連和 phixiv 可個別設定。載入圖片或檢查連結會向目的地提供 IP 位址、請求時間、路徑或作品 ID 等資訊。啟用更新檢查後會連線至 GitHub Pages。在 Android 上，同時開啟 phixiv 封面和獨立的圖片資訊查詢後，只有在畫面上的作品缺少圖片資訊或載入失敗時，才會將作品 ID 傳送給 phixiv。phixiv 也會收到您的 IP 位址。查詢結果僅供暫時顯示，不會存入卡片、同步或分享給 AI。"
+          "首次安裝時，主要設定檔預設會從來源網站載入網頁、影片和 X 的縮圖。您可在圖片與網站圖示設定中變更。網站圖示、pixiv 預覽、圖片直連和 phixiv 可個別設定。載入圖片或檢查連結會向目的地提供 IP 位址、請求時間、路徑或作品 ID 等資訊。啟用更新檢查後會連線至 GitHub Pages。在 Android 上啟用 phixiv 封面後，可另外允許透過作品 ID 查詢。應用程式內的查詢僅適用於缺少圖片資訊或載入失敗的畫面上可見作品。若為個別小工具開啟自動取得功能，應用程式開啟期間，即使您沒有開啟作品，也會視需要查詢該小工具「重新探索」選出的最多 3 件作品的圖片資訊。phixiv 會收到作品 ID、圖片路徑和 IP 位址。小工具的縮圖只保留在裝置上。查詢結果不會存入卡片、同步或分享給 AI。"
         ],
         [
           "草稿與離線副本",
@@ -244,8 +312,25 @@
           "選擇分享的內容會儲存在您的雲端，搜尋結果等會傳給您連線的 AI。官方 MCP 服務會暫時處理搜尋和變更要求，不保留卡片及筆記內文，會儲存連線所需的憑證及有效期限等。AI 開啟個別授權的圖片連結時可能會連線至 phixiv 等網站。是否保留紀錄或用於訓練，取決於 AI 服務供應商及設定。使用自訂伺服器時請查閱營運者的政策。"
         ],
         [
-          "保留和刪除",
-          "裝置資料會保留至您刪除為止。垃圾桶內的卡片可在30天內還原，期限過後重新整理清單時會處理刪除作業。變更可能會同步到其他裝置。清除應用程式資料前，請備份所需內容並中斷同步和 AI 連線。官方 MCP 收到中斷要求後會刪除連線資訊，並嘗試刪除搜尋檔案。若失敗請重試，必要時撤銷雲端授權。其餘雲端檔案、變更要求、備份、匯出檔案及 AI 紀錄需至各自的儲存位置刪除。"
+          "如何永久刪除卡片和筆記",
+          "在清單中長按卡片或筆記，選擇「移到資源回收筒」並確認。點選搜尋欄下方的「資源回收筒」圖示，在目標項目上選擇「永久刪除」並確認。內文、附加圖片和裝置上的離線副本也會一併刪除，無法再從資源回收筒還原。",
+          "delete"
+        ],
+        [
+          "保存期限與同步",
+          "裝置上的卡片會保留到刪除為止。移到資源回收筒後可在 30 天內還原。到期後，TrueFav 會在下次載入清單時處理刪除。使用同一儲存位置的其他裝置會在各自同步成功後套用刪除操作。中斷同步不會刪除資料。為避免舊副本重新出現，TrueFav 會保留項目類型、ID 和刪除時間。透過 X 貼文的 ID 可能辨識出原始貼文。"
+        ],
+        [
+          "刪除卡片後仍保留的資料",
+          "請分別管理裝置或雲端的原始檔案、傳送給其他應用程式的檔案、其他設定檔中的副本、既有備份與匯出檔案，以及雲端版本記錄和資源回收筒。裝置最多保留 3 份自動備份，關閉自動備份不會刪除現有備份。"
+        ],
+        [
+          "如何刪除與 AI 共享的資料",
+          "移到資源回收筒的卡片會在下次成功更新 AI 共享資料後從搜尋範圍移除。如要停止所有共享，請在主要設定檔中選擇「設定」→「透過雲端與 AI 共享（MCP）」→「斷開連接」。官方 MCP 伺服器收到要求後會刪除連線資訊，並嘗試刪除雲端的搜尋檔案。若失敗，請重試，必要時在雲端撤銷授權。請在各自的儲存位置刪除剩餘檔案、變更要求和 AI 對話記錄。"
+        ],
+        [
+          "清除應用程式資料前",
+          "請先另存需要保留的資料。如需將刪除操作同步到雲端，請等同步完成後再中斷同步與 AI 連線。僅清除應用程式資料或解除安裝不會刪除雲端資料。"
         ],
         [
           "營運者和聯絡方式",

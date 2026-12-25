@@ -171,12 +171,19 @@ export const settingsMessages: TranslationTable = {
     '檢查分享的網址，可選填筆記，然後點「儲存」。也可在「新增網址」中貼上連結。',
   ],
   'Android and desktop': ['Android 및 데스크톱', 'Android 和电脑', 'Android 和電腦'],
-  'Install TrueFav from the Chrome menu and open it once. In another app, tap Share and choose TrueFav.': [
-    'Chrome 메뉴에서 TrueFav를 설치하고 한 번 여세요. 다른 앱에서 공유를 눌러 TrueFav를 선택하세요.',
-    '从 Chrome 菜单安装 TrueFav 并打开一次。在其他应用中点「分享」，选择 TrueFav。',
-    '從 Chrome 選單安裝 TrueFav 并打開一次。在其他應用程式中點「分享」，選擇 TrueFav。',
+  'Help test the Android app. Try today’s note in a home screen widget.': [
+    'Android 앱 테스터를 모집합니다. 홈 화면 위젯에서 오늘의 메모를 사용해 보세요.',
+    '正在招募 Android 版测试人员。你可以在主屏幕小组件中体验「今日笔记」。',
+    '正在招募 Android 版測試人員。你可以在主畫面小工具中體驗「今日筆記」。',
   ],
-  'Install TrueFav': ['TrueFav 설치', '安装 TrueFav', '安裝 TrueFav'],
+  'How to join the closed test': ['비공개 테스트 참여 방법', '如何加入封闭式测试', '如何加入封閉測試'],
+  'To use the web app, install it from the Chrome menu and open it once. In another app, tap Share and choose TrueFav.':
+    [
+      '웹 버전을 사용하려면 Chrome 메뉴에서 설치한 뒤 한 번 여세요. 다른 앱에서 공유를 눌러 TrueFav를 선택하세요.',
+      '如需使用网页版，请从 Chrome 菜单安装并打开一次。在其他应用中点「分享」，选择 TrueFav。',
+      '如要使用網頁版，請從 Chrome 選單安裝並開啟一次。在其他應用程式中點「分享」，選擇 TrueFav。',
+    ],
+  'Install the web app': ['웹 앱 설치', '安装网页版', '安裝網頁版'],
   'In Shortcuts, tap + and name it “Save to TrueFav”. In Details, turn on Show in Share Sheet.': [
     '단축어에서 +를 탭하고 이름을 ‘TrueFav에 저장’으로 지정하세요. 세부사항에서 ‘공유 시트에서 보기’를 켜세요.',
     '在「快捷指令」中轻点「+」，命名为「保存到 TrueFav」。在详细信息中开启「在共享表单中显示」。',

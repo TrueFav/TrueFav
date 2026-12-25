@@ -394,6 +394,78 @@ h2 {
   font-size: clamp(27px, 3vw, 40px);
   text-wrap: balance;
 }
+#android-test {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(200px, 29%);
+  gap: clamp(28px, 6vw, 80px);
+  align-items: center;
+  border-top: 1px solid var(--line);
+  padding: clamp(36px, 5vw, 68px) 0;
+}
+#android-test h2 {
+  margin: 12px 0 16px;
+}
+#android-test .test-account {
+  margin-top: 20px;
+  font-weight: 600;
+}
+#android-test ol {
+  padding-left: 2.5em;
+  margin: 12px 0 18px;
+  list-style-type: decimal-leading-zero;
+  border-bottom: 1px solid var(--line);
+}
+#android-test li {
+  border-top: 1px solid var(--line);
+}
+#android-test li::marker {
+  color: #756455;
+  font:
+    600 14px/1 system-ui,
+    sans-serif;
+}
+#android-test li a {
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 4px;
+  gap: 12px;
+  line-height: 1.5;
+  font-weight: 600;
+}
+#android-test details {
+  margin-top: 10px;
+  font-size: 0.95rem;
+}
+#android-test summary {
+  cursor: pointer;
+  padding: 8px 0;
+  font-weight: 600;
+}
+#android-test figure {
+  width: min(100%, 262px);
+  margin: 0 auto;
+  text-align: center;
+}
+#android-test video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 9 / 16;
+  background: #261d19;
+  border-radius: 18px;
+  box-shadow: 0 8px 25px #432b161c;
+}
+#android-test figcaption {
+  margin-top: 12px;
+  font-size: 14px;
+  color: #68574c;
+}
+@media (max-width: 760px) {
+  #android-test {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 .guide-link {
   display: inline-block;
   margin-top: 24px;

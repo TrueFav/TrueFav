@@ -1,6 +1,6 @@
 # TrueFav Privacy Policy
 
-This policy covers the web app and browser extensions for TrueFav 0.24.1, 0.24.0, 0.23.3, 0.23.2, 0.23.1, 0.23.0, 0.22.4, 0.22.3, 0.22.2, 0.22.1, 0.22.0, 0.21.5, 0.21.4, 0.21.3, 0.21.2, 0.21.1, 0.21.0, 0.20.6, 0.20.5, 0.20.4, 0.20.3, 0.20.2, 0.20.1 and 0.20.0, as well as the optional TrueFav New Tab 1.2.0, 1.1.5, 1.1.4, 1.1.3, 1.1.2, 1.1.1, 1.1.0 and 1.0.0 extension. It also covers the web app and browser extensions for TrueFav 0.19.9, 0.19.8, 0.19.7, 0.19.6, 0.19.5, 0.19.4, 0.19.3, 0.19.2, 0.19.1 and 0.19.0, the Chrome extensions for TrueFav 0.18.5, 0.18.4 and 0.18.3, the browser extensions for TrueFav 0.18.2, the live web app and PWA, the standalone demo and TrueFav MCP. Created 2026-12-15. Updated 2026-12-24.
+This policy covers the web app and browser extensions for TrueFav 0.24.1, 0.24.0, 0.23.3, 0.23.2, 0.23.1, 0.23.0, 0.22.4, 0.22.3, 0.22.2, 0.22.1, 0.22.0, 0.21.5, 0.21.4, 0.21.3, 0.21.2, 0.21.1, 0.21.0, 0.20.6, 0.20.5, 0.20.4, 0.20.3, 0.20.2, 0.20.1 and 0.20.0, as well as the optional TrueFav New Tab 1.2.0, 1.1.5, 1.1.4, 1.1.3, 1.1.2, 1.1.1, 1.1.0 and 1.0.0 extension. It also covers the web app and browser extensions for TrueFav 0.19.9, 0.19.8, 0.19.7, 0.19.6, 0.19.5, 0.19.4, 0.19.3, 0.19.2, 0.19.1 and 0.19.0, the Chrome extensions for TrueFav 0.18.5, 0.18.4 and 0.18.3, the browser extensions for TrueFav 0.18.2, the live web app and PWA, the standalone demo and TrueFav MCP. Created 2026-12-15. Updated 2026-12-25.
 
 **When you save items normally or search your library, TrueFav does not send the contents of your cards or notes, or your search terms, to the developer.** Your browser stores your cards and the article text used for search. Cloud sync, automatic backups, AI sharing, automatic MCP file updates and weekly link checks are off by default. Recent cards is off by default. When enabled, your profile on this device keeps references to up to 30 cards. You can clear this history at any time. It is excluded from sync, backups and AI sharing.
 
@@ -267,6 +267,10 @@ Supported versions from 0.19.1 offer “Split search data into files”. This is
 When creating a new split storage file, the official MCP server (0.19.2 and later) writes a random verification marker to your cloud and confirms that it can identify the file before saving content. If the connection drops just after creation, a verification file containing no cards or notes may remain.
 
 ## Retention and deletion
+
+**Permanently deleting a card or note** Select the trash icon on the card in the list and choose “Move to trash”. Open “Trash” in the sidebar, choose “Delete forever” for that item and confirm. This cannot be undone. Other devices using the same storage reflect the deletion once they sync.
+
+**What remains after deletion** Deleting a card leaves the original files on your device or in cloud storage, copies in other profiles, existing backups and exports, cloud version history, AI chat history and pending change requests. Delete these separately where they are stored if needed.
 
 1. Cards stay in the browser until deleted. Clearing browser or OS data can remove them. You can restore cards from Trash, including text, notes and attached images, for 30 days. After that, the management screen permanently deletes them the next time it checks. You can also permanently delete them sooner.
 2. Even after permanent deletion, records such as type, ID, date and time remain on your device and in sync storage to prevent another device from restoring the item. An X ID can identify the original post. “Remove all article text” keeps cards and summaries intact and does not remove article text from cards in Trash. Regular card and article text deletions also sync when connected.

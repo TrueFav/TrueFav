@@ -53,6 +53,8 @@ WEB_GUIDES = {
 }
 WEB_MEDIA = {
     'collections.css',
+    *(f'about/android/{lang}.{ext}' for lang in ('ja', 'en') for ext in ('mp4', 'png')),
+    *(f'about/android/{lang}.vtt' for lang in ('ja', *DOC_LANGUAGES)),
     *(f'videos/{n}-{lang}.{ext}' for n in range(1,5) for lang in ('ja','en') for ext in ('mp4','png','vtt')),
     *(f'videos/{n}-{lang}.vtt' for n in range(1,5) for lang in ('ko','zh-CN','zh-TW')),
 }

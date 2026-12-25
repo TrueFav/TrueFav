@@ -151,7 +151,7 @@ function catalog() {
       'social',
       uiText('Android・PC', 'Android and desktop'),
       '.sharing-guide:not(.shortcut-guide)',
-      'PWA インストール 共有',
+      'PWA インストール 共有 テスター Google Play test 테스트 测试 測試',
     );
   } else {
     add(

@@ -12,6 +12,8 @@ const base = 'https://example.invalid/sub/';
 const localResources = new Set(['about/style.css', 'languages.css', 'icons/192.png']);
 for (const lang of pageLocales) {
   const path = localePath(lang);
+  localResources.add('about/android/' + (lang === 'ja' ? 'ja' : 'en') + '.png');
+  localResources.add('about/android/' + lang + '.vtt');
   localResources.add('about/' + path);
   localResources.add('about/' + path + 'gallery.png');
   localResources.add('guide/' + path + 'search.png');
@@ -126,6 +128,19 @@ try {
           assert.match(await notice.innerText(), /一時的に処理.*認証情報.*照合情報/);
         }
         await toggle.click();
+        await page.locator('.hero a[href="#android-test"]').click();
+        await page.waitForURL(base + 'about/' + localePath(lang) + '#android-test');
+        const android = page.locator('#android-test');
+        await android.locator('h2').waitFor();
+        const steps = android.locator('ol a');
+        assert.equal(await steps.count(), 3);
+        for (const link of await steps.all()) {
+          const box = await link.boundingBox();
+          assert.ok(box.height >= 44 && box.x >= 0 && box.x + box.width <= width + 1, lang + width);
+        }
+        assert.equal(await android.locator('video').evaluate((v) => v.paused && v.currentTime === 0), true);
+        if (width === 390 || width === 1280)
+          await android.screenshot({ path: resolve(results, 'android-' + lang + '-' + width + '.png') });
         const continuity = page.locator('#continuity');
         await continuity.locator('summary').click();
         assert.match(await continuity.innerText(), /JSONL/);

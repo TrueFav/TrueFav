@@ -26,10 +26,15 @@ const locales = { ja: 'ja_JP', en: 'en_US', ko: 'ko_KR', 'zh-CN': 'zh_CN', 'zh-T
       assert.equal(item.lang, lang);
       assert.equal(doc.querySelector('nav a[href="#' + lang + '"]').textContent, copy.name);
       assert.equal(item.querySelector('h2').textContent, copy.title);
-      assert.equal(item.querySelector('a').getAttribute('href'), 'mailto:' + policy.contact);
+      assert.equal(item.querySelector('a[href^="mailto:"]').getAttribute('href'), 'mailto:' + policy.contact);
+      const id = lang === 'ja' ? 'delete' : 'delete-' + lang;
+      const target = item.querySelector('h3#' + id);
+      assert.equal(doc.querySelectorAll('#' + id).length, 1);
+      assert.equal(item.querySelector('a[href="#' + id + '"]').textContent, target.textContent);
+      assert.equal(target.textContent, copy.sections.find(([, , anchor]) => anchor === 'delete')[0]);
       assert.deepEqual(
         [...item.querySelectorAll('h3')].map((h) => [h.textContent, h.nextElementSibling.textContent]),
-        copy.sections,
+        copy.sections.map(([heading, text]) => [heading, text]),
       );
     }
   } finally {
@@ -207,6 +212,33 @@ async function checkPageHead(file, expectedRules) {
         assert.equal(install.rel, 'noopener noreferrer');
         const prefix = language ? '../../' : '../';
         if (page === 'about') {
+          // グループへの参加、Playでの参加登録、インストールの順序を全言語でそろえる。
+          assert.ok(doc.querySelector('.hero a[href="#android-test"]'), file);
+          const steps = [...doc.querySelectorAll('#android-test ol li a')];
+          assert.deepEqual(
+            steps.map((a) => a.href),
+            [
+              'https://groups.google.com/g/truefav-android-testers',
+              'https://play.google.com/apps/testing/io.github.truefav.mobile',
+              'https://play.google.com/store/apps/details?id=io.github.truefav.mobile',
+            ],
+            file,
+          );
+          for (const step of steps) {
+            assert.equal(step.rel, 'noopener noreferrer');
+            assert.equal(step.target, '_blank');
+          }
+          const video = doc.querySelector(
+            '#android-test video[controls][playsinline][preload="none"]:not([autoplay])',
+          );
+          const media = (language ? '../' : './') + 'android/';
+          const clip = media + (lang === 'ja' ? 'ja' : 'en');
+          assert.equal(video?.getAttribute('src'), clip + '.mp4', file);
+          assert.equal(video.getAttribute('poster'), clip + '.png');
+          const captions = video.querySelector('track[kind="captions"]');
+          assert.equal(captions.getAttribute('src'), media + lang + '.vtt');
+          assert.equal(captions.getAttribute('srclang'), lang);
+          assert.equal(captions.hasAttribute('default'), !['ja', 'en'].includes(lang));
           const note = doc.querySelector('.hero .privacy-note');
           const title = note?.querySelector('#privacy-promise')?.textContent.trim();
           assert.ok(title && !note.querySelector('details #privacy-promise'), file);
@@ -370,9 +402,11 @@ for (const lang of pageLocales)
       "style-src 'self'",
       "base-uri 'none'",
       "form-action 'none'",
-      ...(page === 'videos' ? ["media-src 'self'"] : []),
+      ...(page === 'videos' || page === 'about' ? ["media-src 'self'"] : []),
     ]);
 for (const path of [
+  ...pageLocales.map((lang) => 'about/android/' + lang + '.vtt'),
+  ...['ja', 'en'].flatMap((lang) => ['about/android/' + lang + '.png', 'about/android/' + lang + '.mp4']),
   'about/style.css',
   'about/preview.png',
   'about/gallery.png',

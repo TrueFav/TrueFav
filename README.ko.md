@@ -6,7 +6,9 @@
 
 TrueFav에 SNS 게시물, 웹 문서, 클라우드 파일 링크와 내 메모를 한곳에 모아 보세요. 눈에 띄면 바로 저장하고 태그를 달거나 정리하는 일은 나중에 해도 됩니다. 브라우저에서 저장하고 검색할 때는 회원 가입이 필요 없습니다.
 
-**[웹 앱 열기](https://truefav.github.io/)** · **[Chrome에 추가](https://chromewebstore.google.com/detail/truefav/fccbmenenimjnpoimmbdpjmdbelmikeo?hl=ko&utm_source=github&utm_medium=referral&utm_campaign=chrome_extension)** · [3단계로 체험하기](https://truefav.github.io/index.html?demo=1&tour=1&lang=ko) · [TrueFav 소개](https://truefav.github.io/about/ko/) · [사용 방법](https://truefav.github.io/guide/ko/)
+**[웹 앱 열기](https://truefav.github.io/)** · **[Chrome에 추가](https://chromewebstore.google.com/detail/truefav/fccbmenenimjnpoimmbdpjmdbelmikeo?hl=ko&utm_source=github&utm_medium=referral&utm_campaign=chrome_extension)** · **[Android 테스트 참여하기](https://truefav.github.io/about/ko/#android-test)** · [3단계로 체험하기](https://truefav.github.io/index.html?demo=1&tour=1&lang=ko) · [TrueFav 소개](https://truefav.github.io/about/ko/) · [사용 방법](https://truefav.github.io/guide/ko/)
+
+> Android 비공개 테스트에 참여할 분을 찾습니다. Google Play에서 사용하는 계정으로 Google 그룹에 가입한 뒤 Google Play에서 테스트 참여를 확정하고 앱을 설치해 주세요. 14일 이상 연속으로 참여하고 사용 소감을 들려주세요.
 
 - **TrueFav 공식 서버는 카드와 메모의 내용을 보관하지 않습니다.** 기기의 브라우저에 저장하며, 동기화를 켜면 브라우저에서 내 클라우드로 직접 보냅니다.
 - **공식 서비스가 종료돼도 저장한 내용을 읽을 수 있습니다.** [오프라인 열람용 HTML](docs/continuity.md)을 미리 저장하면 브라우저에서 메모와 기사를 검색하고 첨부 이미지를 볼 수 있습니다. 복원용 JSONL도 추출할 수 있습니다.

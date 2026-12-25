@@ -163,8 +163,14 @@
 .sharing-guide li + li {
   margin-top: 7px;
 }
-.sharing-guide .primary {
+.sharing-guide .primary,
+.sharing-guide .web-install + button {
   margin-top: 12px;
+}
+.sharing-guide .web-install {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
 }
 .sharing-guide input {
   margin: 12px 0 8px;
@@ -208,15 +214,18 @@
     display: none;
   }
 }
-.shortcut-guide .shortcut-actions .button {
+.shortcut-guide .shortcut-actions .button,
+.sharing-guide .android-test {
   max-width: 100%;
   height: auto;
   overflow-wrap: anywhere;
   min-height: 44px;
-  margin: 0;
   text-decoration: none;
   text-align: center;
   white-space: normal;
+}
+.shortcut-guide .shortcut-actions .button {
+  margin: 0;
 }
 .shortcut-guide .shortcut-example {
   display: flex;

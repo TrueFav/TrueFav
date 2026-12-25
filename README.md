@@ -6,7 +6,9 @@
 
 Save social posts, articles, cloud file links and notes in one place with TrueFav. Organize them whenever you’re ready. No account is needed to save and search in your browser.
 
-**[Open the web app](https://truefav.github.io/)** · **[Add to Chrome](https://chromewebstore.google.com/detail/truefav/fccbmenenimjnpoimmbdpjmdbelmikeo?hl=en&utm_source=github&utm_medium=referral&utm_campaign=chrome_extension)** · [Take the guided tour](https://truefav.github.io/index.html?demo=1&tour=1&lang=en) · [About TrueFav](https://truefav.github.io/about/en/) · [User guide](https://truefav.github.io/guide/en/)
+**[Open the web app](https://truefav.github.io/)** · **[Add to Chrome](https://chromewebstore.google.com/detail/truefav/fccbmenenimjnpoimmbdpjmdbelmikeo?hl=en&utm_source=github&utm_medium=referral&utm_campaign=chrome_extension)** · **[Join the Android test](https://truefav.github.io/about/en/#android-test)** · [Take the guided tour](https://truefav.github.io/index.html?demo=1&tour=1&lang=en) · [About TrueFav](https://truefav.github.io/about/en/) · [User guide](https://truefav.github.io/guide/en/)
+
+> We’re looking for Android testers. Use the same Google account to join the Google Group, opt in to the closed test on Google Play, and install the app. Please stay enrolled for at least 14 consecutive days and tell us how it went.
 
 - **TrueFav’s servers don’t store the contents of your cards or notes.** Your browser saves them on your device. If you enable sync, it sends them directly to your own cloud storage.
 - **You can still read your cards if TrueFav goes offline.** Save [an offline HTML file](docs/continuity.md) to search notes and articles and view attached images in a browser. You can also extract a JSONL backup from the file.
