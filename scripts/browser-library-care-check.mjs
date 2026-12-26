@@ -23,7 +23,12 @@ async function check(page, url) {
   const memo = active.locator('textarea[name=memo]');
   const notes = page.locator('.post-grid .note-card');
   const undo = page.locator('.toast-action');
-  await empty.locator('.guide-transfer').click();
+  async function openTransfer() {
+    const restore = empty.locator('.empty-restore');
+    if (!(await restore.evaluate((node) => node.open))) await restore.locator('summary').click();
+    await restore.locator('.guide-transfer').click();
+  }
+  await openTransfer();
   await active.locator('.transfer-guide').waitFor();
   assert.equal(await active.locator('.transfer-guide ol').count(), 2);
   assert.equal(await active.evaluate((e) => e.scrollWidth > e.clientWidth + 1), false);
@@ -39,7 +44,7 @@ async function check(page, url) {
   await active.locator('.settings-jumps .open-drafts').click();
   await active.locator('.local-drafts strong').filter({ hasText: '0 / 20' }).waitFor();
   await close();
-  await empty.locator('.guide-transfer').click();
+  await openTransfer();
   await active.locator('.transfer-guide .care-step button').last().click();
   await active.locator('#settings-tab-general').click();
   await active.locator('.guide-connections').click();

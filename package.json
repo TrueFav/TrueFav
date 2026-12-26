@@ -1,6 +1,6 @@
 {
   "name": "truefav",
-  "version": "0.25.3",
+  "version": "0.25.4",
   "license": "MIT",
   "private": true,
   "type": "module",
@@ -65,7 +65,7 @@
     "check:markdown-tools": "node scripts/browser-markdown-tools-check.mjs",
     "check:mcp-write": "node scripts/browser-mcp-write-check.mjs",
     "mcp": "node mcp/server.mjs",
-    "dev": "vite --host 127.0.0.1",
+    "dev": "vite --config scripts/guide-index.mjs --host 127.0.0.1",
     "build": "tsc --noEmit && node --import tsx scripts/build.mjs",
     "build:new-tab": "node scripts/build-new-tab.mjs",
     "check:quick-search": "node scripts/browser-quick-search-check.mjs",

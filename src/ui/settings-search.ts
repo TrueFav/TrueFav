@@ -14,6 +14,7 @@ import { el, button } from './elements';
 import { isDemo, web, providerNames, library } from './library-state';
 import { availableCaptureServices } from './social-options';
 import { feedbackLabel } from './diagnostics';
+import { guideResults, guideSearchLabel, noSettingsOrHelp, settingsHeading } from './guide-results';
 import type { SettingsTab } from './settings';
 
 type Section = readonly [SettingsTab, string, string];
@@ -184,6 +185,37 @@ function catalog() {
   return items;
 }
 
+// 既存の設定一覧から、説明に対応する箇所を探す。版にない項目の説明はタブまで。
+function guideSelector(key: string) {
+  switch (key) {
+    case 'storage-size':
+      return '.storage-size';
+    case 'local-care':
+      return '.guide-transfer';
+    case 'storage-restore':
+    case 'migration':
+      return '.import-heading';
+    case 'backup':
+      return '.backup-heading';
+    case 'profiles':
+      return '.profile-menu';
+    case 'side-panel':
+      return '.side-panel-preferences';
+    case 'quick-search':
+    case 'new-tab':
+      return '.quick-search-settings';
+    case 'iphone':
+      return '.shortcut-guide';
+    case 'cloud-mcp':
+      return '.mcp-remote';
+    case 'pin-order':
+      return '.pin-display';
+    case 'pixiv-covers':
+      return '[data-setting=artworkCovers]';
+    case 'advanced':
+      return '[data-setting=domainTags]';
+  }
+}
 export function settingsSearch(
   options: readonly Section[],
   panel: HTMLElement,
@@ -194,15 +226,49 @@ export function settingsSearch(
   const field = el('input', 'text-input');
   field.type = 'search';
   field.autocomplete = 'off';
-  field.placeholder = uiText('設定を検索', 'Search settings');
+  field.placeholder = guideSearchLabel();
+  field.spellcheck = false;
+  field.autocomplete = 'off';
   field.setAttribute('aria-label', field.placeholder);
   const list = el('div', 'settings-matches');
-  const empty = el('p', 'field-hint', uiText('一致する設定がありません', 'No matching settings'));
+  const empty = el('p', 'field-hint', noSettingsOrHelp());
   empty.setAttribute('role', 'status');
+
+  // 設定項目と説明文中のリンクは同じ経路で移動する。値や権限は変えない。
+  function reveal(index: number, tab: SettingsTab, selector?: string) {
+    field.value = '';
+    render();
+    select(index);
+    if (!selector) return;
+    const target = panel.querySelector<HTMLElement>(selector);
+    if (!target) return;
+    // 接続ボタンを押さず、選択したサービスの説明タブだけを表示する。
+    if (tab === 'storage' && target.matches('.provider-card[role=tab]')) target.click();
+    for (let node: HTMLElement | null = target; node && node !== panel; node = node.parentElement)
+      if (node instanceof HTMLDetailsElement) node.open = true;
+    if (target.tabIndex < 0 && !target.hasAttribute('tabindex')) target.tabIndex = -1;
+    target.focus({ preventScroll: true });
+    target.scrollIntoView({ block: 'center' });
+    target.classList.add('settings-found');
+    setTimeout(() => target.classList.remove('settings-found'), 2600);
+  }
+
+  const help = guideResults(web ? 'web' : 'extension', (tab, entry, target) => {
+    const index = options.findIndex(([id]) => id === tab);
+    if (index < 0 || (isDemo && (tab === 'storage' || tab === 'ai'))) return;
+    const selector = guideSelector(target) ?? guideSelector(entry.anchor) ?? guideSelector(entry.section);
+    const topic = selector && catalog().find((item) => item.tab === tab && item.selector === selector);
+    return {
+      textContent: topic ? topic.label : options[index][1],
+      click: () => reveal(index, tab, topic ? topic.selector : undefined),
+    };
+  });
   container.append(field, list);
   function render() {
     list.replaceChildren();
+    list.scrollTop = 0;
     const query = normalize(field.value);
+    const count = help.update(query);
     if (!query) return;
     const words = query.split(/\s+/);
     // 報告・提案はどのタブからでも開ける。入力途中の設定や接続画面は維持する。
@@ -243,32 +309,18 @@ export function settingsSearch(
       // 「バックアップ」だけで同じタブの全項目が候補になるのを避ける。
       const section = normalize(group);
       if (!matchesSetting(words, topic, section)) continue;
-      const entry = button(label, 'settings-match', () => {
-        field.value = '';
-        render();
-        select(index);
-        if (!selector) return;
-        const target = panel.querySelector<HTMLElement>(selector);
-        if (!target) return;
-        // 接続ボタンを押さず、選択したサービスの説明タブだけを表示する。
-        if (tab === 'storage' && target.matches('.provider-card[role=tab]')) target.click();
-        for (let node: HTMLElement | null = target; node && node !== panel; node = node.parentElement)
-          if (node instanceof HTMLDetailsElement) node.open = true;
-        if (target.tabIndex < 0 && !target.hasAttribute('tabindex')) target.tabIndex = -1;
-        target.focus({ preventScroll: true });
-        target.scrollIntoView({ block: 'center' });
-        target.classList.add('settings-found');
-        setTimeout(() => target.classList.remove('settings-found'), 2600);
-      });
+      const entry = button(label, 'settings-match', () => reveal(index, tab, selector));
       if (selector) entry.append(el('small', '', group));
       list.append(entry);
     }
+    if (list.childElementCount) list.prepend(el('h3', 'guide-group-title', settingsHeading()));
+    if (count) list.append(help.panel);
     if (!list.childElementCount) list.append(empty);
   }
   field.addEventListener('input', render);
   container.addEventListener('keydown', (event) => {
     if (event.isComposing || !field.value) return;
-    const buttons = [...list.querySelectorAll('button')];
+    const buttons = [...list.querySelectorAll('button')].filter((btn) => !btn.closest('[hidden]'));
     const i = buttons.indexOf(document.activeElement as HTMLButtonElement);
     if (event.key === 'Escape') {
       event.preventDefault();

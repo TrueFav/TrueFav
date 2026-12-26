@@ -1,0 +1,98 @@
+/* 設定画面の中でガイドを読む。外枠のスクロールを使い、本文には高さ制限を設けない。 */
+.guide-results {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+}
+.guide-results [hidden],
+.guide-results[hidden] {
+  display: none;
+}
+.guide-group-title {
+  font-size: 14px;
+  color: var(--ink);
+  margin: 8px 10px 4px;
+  text-align: start;
+}
+.guide-hit {
+  border-top: 1px solid var(--line);
+}
+.guide-results .guide-toggle {
+  width: 100%;
+  min-height: 44px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.5;
+  gap: 4px 8px;
+  padding: 10px;
+  border: 0;
+  border-radius: 8px;
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  background: none;
+  color: inherit;
+}
+.guide-toggle > svg {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  width: 18px;
+  height: 18px;
+}
+.guide-toggle[aria-expanded='true'] > svg {
+  transform: rotate(90deg);
+}
+.guide-toggle > span,
+.guide-toggle > small {
+  grid-column: 1;
+}
+.guide-toggle > .guide-snippet {
+  grid-column: 1 / -1;
+  font-weight: 400;
+  font-size: 14px;
+}
+.guide-chapter {
+  color: var(--accent-strong);
+  font-size: 12px;
+}
+.guide-body {
+  padding: 0 10px 8px;
+  font-size: 15px;
+  line-height: 1.65;
+}
+.guide-body p {
+  margin: 8px 0;
+  white-space: pre-line;
+}
+.guide-results .guide-match-line {
+  padding-inline-start: 10px;
+  border-inline-start: 3px solid var(--accent-strong);
+}
+.guide-results :is(.guide-action, .guide-more) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--accent-strong);
+  min-height: 44px;
+  font-size: 14px;
+  font-weight: 600;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  white-space: normal;
+  text-align: start;
+}
+.guide-results .guide-more {
+  margin: 8px auto;
+}
+.guide-results button:is(:focus-visible, :hover) {
+  background: var(--accent-surface);
+  color: var(--accent-strong);
+}
+.guide-results button:focus-visible {
+  outline: 2px solid var(--accent-strong);
+  outline-offset: -2px;
+}

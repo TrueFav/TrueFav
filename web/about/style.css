@@ -141,7 +141,8 @@ footer a:hover {
   display: grid;
   grid-template-columns: 49% 51%;
   align-items: center;
-  padding: clamp(64px, 6vw, 96px) 0 90px;
+  padding: clamp(48px, 5vw, 72px) 0 28px;
+  row-gap: clamp(32px, 5vw, 64px);
 }
 p,
 h1,
@@ -185,18 +186,28 @@ em {
   line-height: 1.95;
   color: #564d45;
 }
-.summary a {
-  display: block;
-  width: fit-content;
-  text-wrap: balance;
-}
 .lead small {
   display: block;
   text-wrap: pretty;
 }
 .actions {
-  margin: 31px 0 10px;
-  gap: 30px;
+  margin: 26px 0 10px;
+  gap: 12px;
+  flex-wrap: wrap;
+  align-items: stretch;
+}
+.actions a:not(.primary) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 9px 20px;
+  color: var(--ink);
+  border: 1px solid #a89c8c;
+  border-radius: 9px;
+  text-decoration: none;
+}
+.actions a:not(.primary):hover {
+  background: #f5e9db;
 }
 .primary {
   padding: 11px 24px;
@@ -221,28 +232,32 @@ small {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px 20px;
-  margin-top: 16px;
+  gap: 0 18px;
+  margin-top: 12px;
   font-size: 14px;
 }
-.extension-link {
-  padding: 7px 16px;
-  border: 1px solid currentColor;
-  border-radius: 8px;
-  font-weight: 600;
+.extension-links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 44px;
+  color: #564d45;
   text-decoration: none;
 }
-.extension-link:hover {
-  background: #f5e9db;
+.extension-links a:hover {
+  text-decoration: underline;
+}
+.extension-links .install-link {
+  color: var(--red);
+  font-weight: 600;
 }
 .privacy-note {
+  grid-column: 1 / -1;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   align-items: start;
-  gap: 10px;
-  max-width: min(475px, 94%);
-  margin-top: 24px;
-  padding-top: 18px;
+  gap: 12px;
+  padding-top: 26px;
   border-top: 1px solid var(--line);
   font-size: 14px;
   line-height: 1.7;
@@ -260,19 +275,22 @@ small {
   margin-bottom: 5px;
 }
 .privacy-note ul {
-  padding-inline-start: 1.15em;
-  margin: 8px 0 4px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+  list-style: none;
+  padding: 0;
+  margin: 12px 0 4px;
   text-wrap: pretty;
 }
 .privacy-note li + li {
-  margin-top: 4px;
-}
-.privacy-note li::marker {
-  color: #46766b;
+  border-inline-start: 1px solid var(--line);
+  padding-inline-start: 24px;
 }
 .privacy-note details {
   border: 0;
   padding: 0;
+  max-width: 52em;
   font-size: inherit;
 }
 .privacy-note summary {
@@ -281,7 +299,7 @@ small {
   align-items: center;
   gap: 8px;
   width: fit-content;
-  padding-top: 4px;
+  min-height: 44px;
 }
 .privacy-note details p {
   padding: 6px 0;
@@ -409,6 +427,10 @@ h2 {
   margin-top: 20px;
   font-weight: 600;
 }
+#android-test .test-feedback {
+  margin-top: 8px;
+  color: #564d45;
+}
 #android-test ol {
   padding-left: 2.5em;
   margin: 12px 0 18px;
@@ -490,6 +512,52 @@ h2 {
 }
 .example p + p {
   margin-top: 12px;
+}
+.example .label {
+  font-family: inherit;
+  font-size: 14px;
+  letter-spacing: 0.02em;
+  text-transform: none;
+}
+.example .label span {
+  font:
+    600 18px Georgia,
+    serif;
+}
+.use-cases {
+  margin-top: clamp(44px, 6vw, 72px);
+  padding: clamp(22px, 3vw, 36px);
+  background: #f3eee3;
+  border-radius: 14px;
+}
+.use-cases h2 {
+  font-size: clamp(22px, 2.2vw, 30px);
+}
+.use-cases dl {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 32px;
+  margin: 24px 0 16px;
+}
+.use-cases dt {
+  font-size: 17px;
+  color: #295d57;
+  font-weight: 700;
+}
+.use-cases dd {
+  margin: 4px 0 0;
+  font-size: 15px;
+  color: #514944;
+}
+.use-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 24px;
+}
+.use-links a {
+  padding-block: 8px;
+  font-weight: 600;
+  font-size: 15px;
 }
 .screen {
   display: block;
@@ -610,7 +678,7 @@ summary::after {
   font-size: 20px;
   line-height: 1.5;
 }
-details[open] summary::after {
+details[open] > summary::after {
   content: '−';
 }
 details p {
@@ -666,6 +734,13 @@ footer strong {
   max-width: 52em;
   color: #514944;
 }
+#developers .plugins {
+  margin: 20px 0 24px;
+  border-top: 1px solid var(--line);
+}
+#developers .plugins .guides {
+  margin: 18px 0 8px;
+}
 .guides {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -684,7 +759,6 @@ article a,
   font-size: 15px;
 }
 body[data-preview] nav,
-body[data-preview] .summary a,
 body[data-preview] .actions,
 body[data-preview] .extension-links,
 body[data-preview] .privacy-note,
@@ -733,10 +807,22 @@ body[data-preview] .brand img {
     margin-bottom: 28px;
   }
   .hero {
-    padding: 54px 0;
+    padding-top: 44px;
   }
   .summary {
     max-width: 95%;
+  }
+  .use-cases dl {
+    gap: 18px;
+  }
+  .privacy-note ul {
+    gap: 14px;
+  }
+  .privacy-note li + li {
+    padding-inline-start: 14px;
+  }
+  .extension-links {
+    gap: 0 14px;
   }
 }
 @media (max-width: 379px), (min-width: 761px) and (max-width: 970px) {
@@ -744,13 +830,7 @@ body[data-preview] .brand img {
     display: none;
   }
 }
-@media (min-width: 621px) and (max-width: 800px) {
-  header nav a[href='#developers'] {
-    display: none;
-  }
-}
-@media (max-width: 1000px) {
-  nav a[href='#features'],
+@media (min-width: 621px) and (max-width: 820px), (max-width: 360px) {
   nav a[href='#faq'] {
     display: none;
   }
@@ -769,10 +849,6 @@ body[data-preview] .brand img {
   }
   .actions {
     margin-top: 22px;
-  }
-  .privacy-note {
-    margin-top: 18px;
-    padding-top: 14px;
   }
 }
 @media (max-width: 760px) {
@@ -812,16 +888,18 @@ body[data-preview] .brand img {
   }
   .hero {
     grid-template-columns: 1fr;
-    gap: 32px;
-    padding: 42px 0 48px;
+    gap: 26px;
+    padding: 32px 0 20px;
   }
   h1 {
     font-size: clamp(37px, 10.5vw, 55px);
     margin: 16px 0;
   }
   .actions {
-    gap: 23px;
     margin-top: 22px;
+  }
+  .actions a:not(.primary) {
+    padding-inline: 14px;
   }
   .primary {
     gap: 14px;
@@ -837,8 +915,21 @@ body[data-preview] .brand img {
     width: min(98%, 480px);
     margin: auto;
   }
-  .privacy-note {
-    max-width: 100%;
+  .privacy-note ul,
+  .use-cases dl {
+    grid-template-columns: 1fr;
+  }
+  .privacy-note ul {
+    gap: 6px;
+    padding-inline-start: 1.15em;
+    list-style: disc;
+  }
+  .privacy-note li + li {
+    border: 0;
+    padding: 0;
+  }
+  .privacy-note li::marker {
+    color: #46766b;
   }
   #features,
   .mcp-intro,
@@ -905,7 +996,7 @@ body[data-preview] .brand img {
     font-size: 23px;
   }
   .actions {
-    gap: 12px;
+    gap: 8px;
   }
   .primary {
     padding: 8px 13px;

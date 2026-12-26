@@ -373,7 +373,33 @@ try {
   await web.locator('#launcher-web').click();
   await web.locator('.empty-state').waitFor();
   assert.equal(await choice(web), 'web');
+  await shot(web, 'switch-library');
+  const [other] = await Promise.all([
+    context.waitForEvent('page'),
+    web.locator('.empty-existing button').click(),
+  ]);
+  await other.waitForURL(library);
+  const webLink = other.locator('.empty-existing a');
+  assert.equal(await webLink.getAttribute('rel'), 'noopener noreferrer');
+  const [once] = await Promise.all([context.waitForEvent('page'), webLink.click()]);
+  await once.locator('.empty-state').waitFor();
+  assert.equal(await choice(once), 'web');
+  assert.equal(await once.locator('#launcher-choice, #launcher-opened').count(), 0);
+  assert.equal(await once.evaluate(() => window.opener), null);
+  await once.close();
+  await other.close();
+  await web.bringToFront();
   await saveWebNote(web);
+  if (await web.locator('meta[name="truefav-google-client"]').getAttribute('content')) {
+    const hint = web.locator('.first-save-hint');
+    await hint.waitFor();
+    assert.match(await hint.innerText(), /Web版/);
+    await hint.getByRole('button', { name: 'ほかの端末でも使う' }).click();
+    await web.locator('#settings-tab-storage[aria-selected=true]').waitFor();
+    assert.ok(await web.locator('dialog .handoff-actions button').isVisible());
+    await web.keyboard.press('Escape');
+    await hint.waitFor({ state: 'hidden' });
+  }
   await web.reload();
   await cards(web).waitFor();
   assert.ok(await prompt.isHidden());
@@ -410,6 +436,16 @@ try {
   assert.equal(await choice(web), 'extension');
   await shot(web, 'opened');
   await checkManageLink(context, ext);
+  // 拡張版が既定のときも、元のWeb版を別タブで読める。既定やカードは変更しない。
+  await ext.bringToFront();
+  const [original] = await Promise.all([
+    context.waitForEvent('page'),
+    ext.locator('.empty-existing a').click(),
+  ]);
+  await cards(original).waitFor();
+  assert.equal(await choice(original), 'extension');
+  assert.equal(await cards(ext).count(), 0);
+  await original.close();
   await ext.locator('.heading-actions .add-note').click();
   const draft = ext.locator('#note-form textarea[name=memo]');
   await draft.fill('入力を続ける');

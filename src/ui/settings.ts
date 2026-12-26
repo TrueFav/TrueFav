@@ -27,7 +27,7 @@ import { browserFeeds } from '../lib/feed-session';
 import { webSharing } from './web-sharing';
 import { createStoragePanel } from './storage-panel';
 import { handoffButton, releaseButton } from './web-handoff';
-import { launcherSettings } from './library-launcher';
+import { launcherSettings, otherLibraryButton } from './library-launcher';
 import { showAdvancedSettings } from './settings-advanced';
 import { releaseHistory } from './release-notice';
 import type { CloudProvider } from '../lib/cloud-auth';
@@ -41,14 +41,16 @@ export type { SettingsTab } from './settings-sections';
 function guides() {
   const links = el('div', 'settings-guides');
   const start = guideLink(uiText('はじめての使い方', 'Getting started'));
+  const examples = guideLink(uiText('目的別の使い方を見る', 'Explore ways to use TrueFav'));
   const reference = guideLink(uiText('詳しい使い方', 'Detailed reference'));
   // Web版は設置先、ガイドを同梱しない拡張版は公式サイトを開く。
   const href = web ? helpPath('guide') : new URL(helpPath('guide'), officialSite).href;
   start.href = href;
+  examples.href = href + '#use-cases';
   reference.href = href + '#contents';
   start.classList.add('settings-start');
   reference.classList.add('settings-reference');
-  links.append(start, reference, sampleLink());
+  links.append(start, examples, reference, sampleLink());
   return links;
 }
 
@@ -192,9 +194,12 @@ export function showSettings(view: LibraryView, tab: SettingsTab, suggested?: Cl
       case 'storage': {
         const transfer = handoffButton(view, (provider) => showSettings(view, 'storage', provider));
         const cleanup = releaseButton(view);
-        if (transfer && cleanup) {
+        const other = otherLibraryButton();
+        if (other || transfer) {
           const actions = el('div', 'handoff-actions');
-          actions.append(transfer, cleanup);
+          if (other) actions.append(other);
+          if (transfer) actions.append(transfer);
+          if (cleanup) actions.append(cleanup);
           panel.append(actions);
         }
         showStorage(panel);

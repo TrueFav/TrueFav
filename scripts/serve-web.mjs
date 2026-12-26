@@ -30,6 +30,7 @@ const pages = new Set([
   'about/style.css',
   'about/preview.png',
   'guide/style.css',
+  'guide/search.js',
   'guide/save.png',
   'guide/sync.png',
 ]);

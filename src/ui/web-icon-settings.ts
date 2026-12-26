@@ -1,6 +1,7 @@
 import { uiText } from '../lib/i18n';
 import { toast } from './dialogs';
 import { button, el } from './elements';
+import { foldInitialOptions } from './first-use';
 
 // ブックマークの同期やバックアップでは、別の端末の外部通信を有効にしない。
 export function webIconPreferences(key: string, description?: () => string) {
@@ -77,7 +78,7 @@ export function webIconPreferences(key: string, description?: () => string) {
     return iconChoice(false).row;
   }
 
-  function offerWebIcons(main: HTMLElement) {
+  function offerWebIcons(main: HTMLElement, compact = false) {
     if (choice() !== null) return;
     const panel = el('section', 'social-start web-icons-start');
     panel.id = 'web-site-icons-start';
@@ -102,6 +103,7 @@ export function webIconPreferences(key: string, description?: () => string) {
       apply,
     );
     panel.append(row, footer);
+    if (compact) foldInitialOptions(panel, uiText('サイトのアイコンを表示', 'Show site icons'), later);
     main.querySelector('.topbar')?.after(panel);
   }
 

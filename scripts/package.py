@@ -59,7 +59,7 @@ WEB_MEDIA = {
     *(f'videos/{n}-{lang}.vtt' for n in range(1,5) for lang in ('ko','zh-CN','zh-TW')),
 }
 WEB_FILES = {
-    'android-privacy.html', 'mobile-release.json',
+    'android-privacy.html', 'mobile-release.json', 'guide/search.js',
     *WEB_MEDIA,
     *(f'{section}/{lang}index.html' for section in ('migrate','videos') for lang in ('','en/','ko/','zh-CN/','zh-TW/')),
     'manifest.webmanifest', 'sw.js', 'handoff.html', 'icons/180.png', 'icons/192.png', 'icons/512.png',
@@ -225,6 +225,9 @@ def source_files():
         'src/lib/video-thumbnail.ts', 'tests/video-thumbnail.test.ts', 'scripts/browser-video-thumbnail-check.mjs',
         'src/lib/extension-launcher.ts', 'tests/extension-launcher.test.ts',
         'scripts/browser-about-check.mjs', 'scripts/browser-guide-check.mjs', 'scripts/web-metadata.mjs',
+        'scripts/guide-index.mjs', 'scripts/browser-help-search-check.mjs', 'src/guide/search.ts',
+        'src/lib/guide-search.ts', 'src/lib/guide-settings.ts', 'src/ui/guide-results.ts',
+        'src/ui/styles/guide-results.css', 'tests/guide-search.test.ts', 'tests/guide-settings.test.ts',
         'scripts/browser-attachment-check.mjs', 'scripts/browser-dialog-check.mjs',
         'scripts/browser-page-image-check.mjs', 'src/lib/page-image.ts', 'src/ui/page-image-choice.ts',
         'src/ui/page-image-editor.ts', 'tests/page-image.test.ts', 'tests/page-image-storage.test.ts',

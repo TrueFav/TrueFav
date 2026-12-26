@@ -5,6 +5,7 @@ import {
   officialSite,
   openLibrary,
   storeId,
+  webLibraryUrl,
   preferredLibraryKey as key,
 } from '../lib/launcher-protocol';
 import { getMeta } from '../lib/repository';
@@ -196,6 +197,10 @@ function landing(app: HTMLElement, opened: boolean, resume: (failed: boolean) =>
 // 先に行き先を決める。拡張版を使うときは、裏に残ったWeb版で同期・AI共有を起動しない。
 export async function chooseStartupLibrary(app: HTMLElement): Promise<boolean> {
   if (window !== window.top || mobile()) return false;
+  if (location.href === webLibraryUrl) {
+    history.replaceState(null, '', location.pathname);
+    return false;
+  }
   const manage = location.href === manageUrl;
   if (manage) history.replaceState(null, '', location.pathname);
   if (!isHome()) return false;
@@ -251,7 +256,7 @@ export async function chooseStartupLibrary(app: HTMLElement): Promise<boolean> {
 
 type OpenRecoverySettings = (tab: 'storage' | 'data') => void;
 
-function recoveryOptions(notice: HTMLElement, openSettings: OpenRecoverySettings) {
+function extensionButton(onOpen?: () => void) {
   const retry = button(
     uiText('拡張版の一覧を開く', 'Open the extension library'),
     'button primary small',
@@ -259,12 +264,34 @@ function recoveryOptions(notice: HTMLElement, openSettings: OpenRecoverySettings
       retry.disabled = true;
       const opened = await requestExtension(openLibrary);
       retry.disabled = false;
-      if (!notice.isConnected) return;
-      if (opened) notice.remove();
+      if (!retry.isConnected) return;
+      if (opened) onOpen?.();
       else toast(unavailable(), true);
     },
     'external',
   );
+  return retry;
+}
+
+// 他方の一覧を開くだけ。既定の変更・同期・コピーはそれぞれ明示的に選ぶ。
+// 認証や共有のURL、スマホ、デモからは拡張版を呼び出さない。
+export function otherLibraryButton() {
+  if (isDemo || window !== window.top) return;
+  if (location.origin === 'chrome-extension://' + storeId)
+    return launcherLink('', webLibraryUrl, uiText('Web版の一覧を開く', 'Open the web library'));
+  if (
+    web &&
+    launchAllowed &&
+    isHome() &&
+    preferred() &&
+    !mobile() &&
+    typeof window.chrome?.runtime?.sendMessage === 'function'
+  )
+    return extensionButton();
+}
+
+function recoveryOptions(notice: HTMLElement, openSettings: OpenRecoverySettings) {
+  const retry = extensionButton(() => notice.remove());
   retry.id = 'launcher-retry-extension';
   const storage = button(
     uiText('保存先と同期', 'Storage & sync'),
@@ -340,7 +367,7 @@ export async function showLauncherFallback(main: HTMLElement, openSettings: Open
 
 function launcherLink(id: string, href: string, label: string) {
   const link = el('a', 'button secondary small');
-  link.id = id;
+  if (id) link.id = id;
   link.href = href;
   link.target = '_blank';
   link.rel = 'noopener noreferrer';

@@ -3,6 +3,7 @@ import test, { type TestContext } from 'node:test';
 import { Window } from 'happy-dom';
 import { currentLanguage, setLanguage } from '../src/lib/i18n';
 import { emptyLibrary } from '../src/ui/empty-library';
+import { firstSaveHint, foldInitialOptions } from '../src/ui/first-use';
 
 function fixture(t: TestContext) {
   const window = new Window();
@@ -85,6 +86,78 @@ test('初回はブラウザへの保存とデモの扱いを案内し、Web版�
     assert.match(transfer.textContent!, /JSONL/);
     [...transfer.querySelectorAll('button')].find((button) => button.textContent === '保存先と同期')!.click();
     assert.deepEqual(options.openSettings.mock.calls.at(-1)!.arguments, ['storage']);
+  }
+});
+
+test('別の一覧を開く操作は引き継ぎ・クラウド設定を開始しない', (t) => {
+  const options = fixture(t);
+  const otherLibrary = document.createElement('button');
+  const handoff = document.createElement('button');
+  const open = t.mock.fn(() => {});
+  const copy = t.mock.fn(() => {});
+  otherLibrary.onclick = open;
+  handoff.onclick = copy;
+  const screen = emptyLibrary({ ...options, otherLibrary, handoff });
+  assert.ok(screen.querySelector('.empty-existing')?.contains(otherLibrary));
+  assert.equal(screen.querySelector('#handoff-open'), handoff);
+  assert.equal(screen.querySelector('details')?.open, false);
+  otherLibrary.click();
+  assert.equal(open.mock.callCount(), 1);
+  assert.equal(copy.mock.callCount(), 0);
+  assert.equal(options.openSettings.mock.callCount(), 0);
+});
+
+test('初回設定は開閉と適用を分け、折りたたんでも選択を保つ', (t) => {
+  fixture(t);
+  const panel = document.createElement('section');
+  panel.id = 'first-settings';
+  const apply = document.createElement('button');
+  const later = document.createElement('button');
+  const pick = document.createElement('input');
+  pick.type = 'checkbox';
+  const change = t.mock.fn(() => {});
+  apply.onclick = later.onclick = change;
+  panel.append(pick, later, apply);
+  foldInitialOptions(panel, 'Options', later);
+  const toggle = panel.querySelector<HTMLButtonElement>('[aria-expanded]')!;
+  const body = panel.querySelector<HTMLElement>('#' + toggle.getAttribute('aria-controls'))!;
+  assert.ok(body.hidden && body.contains(apply) && !body.contains(later));
+  toggle.click();
+  assert.ok(!body.hidden);
+  pick.click();
+  toggle.click();
+  assert.ok(body.hidden && pick.checked);
+  assert.equal(change.mock.callCount(), 0);
+});
+
+test('最初の1件にだけ同期を案内し、操作するまでは設定を開かない', (t) => {
+  fixture(t);
+  for (const surface of ['web', 'extension', 'mobile'] as const) {
+    const open = t.mock.fn(() => {});
+    const hint = firstSaveHint(surface, open);
+    hint.update(0, true, false);
+    assert.ok(hint.panel.hidden);
+    hint.update(1, true, false);
+    assert.ok(hint.panel.hidden);
+    hint.update(1, true, true);
+    assert.equal(hint.panel.hidden, false);
+    assert.match(hint.panel.textContent!, { web: /Web版/, extension: /拡張版/, mobile: /この端末/ }[surface]);
+    assert.equal(open.mock.callCount(), 0);
+    hint.panel.querySelector<HTMLButtonElement>('button.secondary')!.click();
+    hint.update(1, true, true);
+    assert.equal(open.mock.callCount(), 1);
+    assert.ok(hint.panel.hidden);
+  }
+  for (const [initial, count, eligible] of [
+    [1, 1, true],
+    [0, 3, true],
+    [0, 1, false],
+  ] as const) {
+    const hint = firstSaveHint('web', () => assert.fail());
+    hint.update(initial, true, true);
+    hint.update(count, eligible, true);
+    hint.update(1, true, true);
+    assert.ok(hint.panel.hidden);
   }
 });
 

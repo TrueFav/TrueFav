@@ -44,7 +44,8 @@ import { createDemoTour } from './demo-tour';
 import { action, currentDialog, dialog, toast, toastNode } from './dialogs';
 import { button, el, icon, iconButton } from './elements';
 import { emptyLibrary } from './empty-library';
-import { chooseStartupLibrary, showLauncherFallback } from './library-launcher';
+import { chooseStartupLibrary, otherLibraryButton, showLauncherFallback } from './library-launcher';
+import { webSettingsTab } from '../lib/guide-settings';
 import { detailTarget } from '../lib/card-detail-target';
 import { isDetailVisit, listenForVisits, type DetailVisit } from '../lib/library-visit';
 import { openCardDetail, setupCardDetails } from './card-detail';
@@ -82,6 +83,7 @@ import { watchWebUpdates } from './web-update';
 import './style.css';
 import './styles/library-care.css';
 import './styles/settings.css';
+import './styles/guide-results.css';
 import './styles/migration.css';
 import { openMigrationLink } from './migration-picker';
 import './styles/author-filter.css';
@@ -407,6 +409,7 @@ function buildLayout() {
     search.buildSearchArea(searchInput),
     filters.filterRow,
     buildToolbar(),
+    sync.firstSave,
     grid,
     cards.emptyArea,
     cards.loadMoreArea,
@@ -490,6 +493,7 @@ function renderGrid() {
     for (const id of selected) if (!visible.has(id)) selected.delete(id);
   }
   cards.showMatches(result.matches, result.queryKey);
+  sync.updateFirstSave(!query.text && unfiltered() && result.matches.length === 1 && !selected.size);
   if (!result.matches.length) renderEmptyState(cards.emptyArea);
   renderSelection();
 }
@@ -527,6 +531,7 @@ function renderEmptyState(emptyArea: HTMLElement) {
         transfer: () => showLibraryGuide(view, 'transfer'),
         openTrash,
         openSettings,
+        otherLibrary: inProfile() ? undefined : otherLibraryButton(),
         handoff: inProfile()
           ? undefined
           : handoffButton(view, (provider) => showSettings(view, 'storage', provider)),
@@ -769,7 +774,15 @@ function watchWebLinks({ profileLogin, login }: { profileLogin?: WebLogin; login
     // 使い方ガイドから設定画面に直接案内する。再読込時には一覧に戻す。
     history.replaceState(null, '', location.pathname + location.search);
     openSettings('social');
-  } else openMigration();
+  } else {
+    const tab = webSettingsTab(location.hash);
+    if (!tab || location.search || window !== window.top || currentDialog?.open || inProfile()) {
+      openMigration();
+      return;
+    }
+    history.replaceState(null, '', location.pathname);
+    openSettings(tab);
+  }
 }
 
 function registerOfflineWorker() {
@@ -848,7 +861,8 @@ async function init() {
   if (!library.loadFailed && browserPlatform().supports('socialFeeds'))
     startFeedChecks(browserFeeds, refresh);
   if (!web && !library.loadFailed) watchExtensionVisits();
-  if (web && !library.loadFailed && !callback && !unavailable && !location.hash) offerWebIcons(main);
+  if (web && !library.loadFailed && !callback && !unavailable && !location.hash)
+    offerWebIcons(main, !library.posts.length);
   if (!web && !library.loadFailed)
     void showSocialStart(main).catch(() => {
       // SNSの初回案内を出せない環境でも、一覧と通常の設定は利用できる。

@@ -8,6 +8,41 @@
   line-height: 1.6;
   overflow-wrap: anywhere;
 }
+.social-start.initial-options {
+  margin-block: 10px 0;
+  padding: 5px 12px;
+  border-radius: 12px;
+}
+.initial-options-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.initial-options-toggle {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-height: 44px;
+  gap: 8px;
+  text-align: start;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-weight: 600;
+  cursor: pointer;
+}
+.initial-options-toggle .icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+.initial-options-toggle[aria-expanded='true'] .icon {
+  transform: rotate(90deg);
+}
+.initial-options-body {
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
 .social-start h2 {
   margin: 0;
   font-size: 19px;

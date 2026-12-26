@@ -157,8 +157,15 @@ async function checkPageHead(file, expectedRules) {
         assert.equal(doc.querySelector('link[hreflang],meta[name=robots]'), null);
       }
       if (directory) {
-        assert.equal(doc.querySelector('script, iframe, form, meta[name=truefav-google-client]'), null);
         const [page, language] = directory.split('/');
+        assert.equal(doc.querySelector('iframe, form, meta[name=truefav-google-client]'), null);
+        const scripts = doc.querySelectorAll('script');
+        assert.equal(scripts.length, page === 'guide' ? 1 : 0, file);
+        if (page === 'guide') {
+          assert.equal(scripts[0].getAttribute('src'), (language ? '../' : './') + 'search.js');
+          assert.ok(scripts[0].hasAttribute('defer'));
+          assert.equal(scripts[0].textContent.trim(), '');
+        }
         const shortcut = page === 'guide' && process.env.TRUEFAV_IOS_SHORTCUT_URL?.trim();
         const installs = doc.querySelectorAll('a[href^="https://www.icloud.com/shortcuts/"]');
         assert.equal(installs.length, shortcut ? 1 : 0, file + ' shortcut');
@@ -403,6 +410,7 @@ for (const lang of pageLocales)
       "base-uri 'none'",
       "form-action 'none'",
       ...(page === 'videos' || page === 'about' ? ["media-src 'self'"] : []),
+      ...(page === 'guide' ? ["script-src 'self'"] : []),
     ]);
 for (const path of [
   ...pageLocales.map((lang) => 'about/android/' + lang + '.vtt'),
@@ -424,6 +432,13 @@ for (const path of [
   'guide/sync.png',
 ])
   assert.deepEqual(readFileSync('web-dist/' + path), readFileSync('web/' + path));
+// ガイドの検索コードのみ、HTMLと異なりTypeScriptから生成される。
+const guideScript = read('guide/search.js');
+assert.ok(guideScript.includes('find-help') && guideScript.includes('guide-match'));
+assert.doesNotMatch(
+  guideScript,
+  /\b(fetch|sendBeacon|XMLHttpRequest|WebSocket|localStorage|sessionStorage)\b/,
+);
 for (const invalid of [
   'http://site.test/',
   'https://a:b@site.test/',

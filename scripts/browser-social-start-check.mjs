@@ -148,10 +148,11 @@ try {
       const stored = await chrome.storage.local.get([filter, placement]);
       return [stored[filter]?.mode ?? null, stored[placement] ?? null];
     });
-  const reoffer = async () => {
+  const reoffer = async (configure = true) => {
     await page.evaluate((key) => chrome.storage.local.set({ [key]: true }), key);
     await page.reload();
     await page.locator('.empty-state').waitFor();
+    if (configure) await panel.locator('.initial-options-toggle').click();
   };
   const initial = { pending: true, x: true, sites: [], requests: [], registered: [] };
   await page.goto(index + '?demo=1');
@@ -161,6 +162,14 @@ try {
   assert.deepEqual(await readState(page), initial);
   await page.goto(index);
   await panel.waitFor();
+  const configure = panel.locator('.initial-options-toggle');
+  assert.equal(await configure.getAttribute('aria-expanded'), 'false');
+  assert.ok(await apply.isHidden());
+  assert.ok(await page.locator('.empty-state .first-note').isVisible());
+  if (process.env.TRUEFAV_SOCIAL_START_SHOTS)
+    await page.screenshot({ path: 'test-results/first-extension.png' });
+  await configure.press('Enter');
+  assert.equal(await configure.getAttribute('aria-expanded'), 'true');
   assert.match(await panel.locator('#first-toolbar-hint').innerText(), /TrueFavを固定/);
   assert.equal(await tips.isVisible(), false, '初回の選択中には同じ設定へ別の場所から誘導しない');
   const values = async (selector) =>
@@ -297,7 +306,7 @@ try {
   assert.deepEqual(await readState(page), applied);
   assert.deepEqual(await panelChoice(), ['all', true]);
   // 設定済みなら未処理の印が残った場合も案内と権限要求を繰り返さない。
-  await reoffer();
+  await reoffer(false);
   await page.waitForFunction(async (key) => (await chrome.storage.local.get(key))[key] !== true, key);
   assert.equal(await panel.count(), 0);
   assert.deepEqual(await readState(page), applied);

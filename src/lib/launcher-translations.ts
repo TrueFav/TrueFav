@@ -1,5 +1,44 @@
 // 引き継ぎ時の更新確認と、引き継ぎ後に拡張版を開けない場合の案内。
 export const launcherTranslations: Readonly<Record<string, readonly [string, string, string]>> = {
+  'Choose social sites to save from (X is on)': [
+    '저장할 SNS 설정(X 켜짐)',
+    '设置要保存的社交平台（X 已开启）',
+    '設定要儲存的社群平台（X 已開啟）',
+  ],
+  'Open the web library': ['웹 버전 목록 열기', '打开网页版列表', '開啟網頁版清單'],
+  'Saved something in the extension?': [
+    '확장 프로그램에서 저장하셨나요?',
+    '在扩展程序里保存过内容？',
+    '在擴充功能裡儲存過內容嗎？',
+  ],
+  'Saved something in the web app?': [
+    '웹 버전에서 저장하셨나요?',
+    '在网页版里保存过内容？',
+    '在網頁版裡儲存過內容嗎？',
+  ],
+  'You can open the original library without copying or syncing.': [
+    '복사하거나 동기화하지 않아도 원래 목록을 열 수 있습니다.',
+    '直接打开原来的列表即可，无需复制或同步。',
+    '直接開啟原來的清單即可，無須複製或同步。',
+  ],
+  'Saved in this web app.': [
+    '이 웹 버전에 저장했습니다.',
+    '已保存在当前网页版中。',
+    '已儲存在目前的網頁版中。',
+  ],
+  'Saved in this extension.': [
+    '이 확장 프로그램에 저장했습니다.',
+    '已保存在当前扩展程序中。',
+    '已儲存在目前的擴充功能中。',
+  ],
+  'Use on other devices': ['다른 기기에서도 사용', '在其他设备上使用', '在其他裝置上使用'],
+  'Saved on this device.': ['이 기기에 저장했습니다.', '已保存在这台设备上。', '已儲存在這部裝置上。'],
+  'Explore ways to use TrueFav': ['활용 예시 보기', '查看使用示例', '查看使用範例'],
+  'Restore a backup or import from another app': [
+    '백업 복원 또는 다른 앱에서 가져오기',
+    '恢复备份或从其他应用导入',
+    '還原備份或從其他應用程式匯入',
+  ],
   'Not in the extension library': [
     '확장 프로그램의 목록에 없습니다',
     '扩展程序的列表中没有这张卡片',

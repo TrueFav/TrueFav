@@ -52,7 +52,7 @@ async function checkWidth(page, width) {
   const overflow = await page.evaluate(async () => {
     await document.fonts.ready;
     const nodes = document.querySelectorAll(
-      'html, header, main, nav, section, footer, .empty-state, .guide-link',
+      'html, header, main, nav, section, article, .guide-examples li, footer, .empty-state, .guide-link',
     );
     return [...nodes]
       .filter((node) => node.clientWidth && node.scrollWidth > node.clientWidth + 1)
@@ -67,11 +67,121 @@ async function capture(page, name, width) {
   await page.screenshot({ path: resolve(output, name + '-' + width + '.png'), animations: 'disabled' });
 }
 
+async function checkExamples(page, url, lang) {
+  const examples = page.locator('#use-cases');
+  assert.equal(await examples.isVisible(), false);
+  await page.locator('.guide-views a[href="#use-cases"]').click();
+  await page.waitForURL(url + '#use-cases');
+  // 紹介ページから直接開いた場合も、入門画面や詳細の目次に戻らない。
+  await page.reload();
+  await examples.waitFor();
+  assert.equal(await page.locator('#start, .layout').filter({ visible: true }).count(), 0);
+  assert.equal(await examples.locator('li h2').count(), 3);
+  for (const width of [1280, 320]) {
+    await page.setViewportSize(viewport(width));
+    await checkWidth(page, width);
+    if (lang === 'ja') await capture(page, 'examples', width);
+  }
+  for (const hash of ['#social', '#board', '#card-detail-open', '#cloud-mcp']) {
+    await examples.locator(`a[href="${hash}"]`).click();
+    await page.waitForURL(url + hash);
+    await page.locator(hash).waitFor();
+    assert.equal(await examples.isVisible(), false);
+    await page.goBack();
+    await examples.waitFor();
+  }
+  await page.locator('.guide-views a[href="#start"]').click();
+  await page.locator('#start').waitFor();
+}
+
+async function checkGuideSearch(page, url, lang) {
+  const field = page.locator('#guide-keyword');
+  const results = page.locator('#guide-results a');
+  const back = page.locator('.guide-reading button');
+  const settings = page.locator('.guide-reading a');
+  const [likes, sync] = {
+    ja: ['いいねが保存されない', '同期'],
+    en: ['likes not saving', 'sync'],
+    ko: ['좋아요가 저장되지 않아요', '동기화'],
+    'zh-CN': ['点赞未保存', '同步'],
+    'zh-TW': ['按讚未儲存', '同步'],
+  }[lang];
+
+  // 閉じた説明の本文を直接開く。変換中の Enter では移動せず、入力は URL に含めない。
+  await field.fill('--callback-port');
+  await results.first().waitFor();
+  assert.match(await results.first().innerText(), /--callback-port/);
+  await field.dispatchEvent('keydown', { key: 'Enter', isComposing: true });
+  assert.equal(page.url(), url);
+  await field.press('Enter');
+  const target = page.locator('#cli[open] .guide-match');
+  await target.waitFor();
+  assert.match(await target.innerText(), /--callback-port/);
+  const hash = await target.getAttribute('id');
+  assert.equal(page.url(), url + '#' + hash);
+  const bar = await page.locator('.guide-reading').boundingBox();
+  const box = await target.boundingBox();
+  assert.ok(box.y >= bar.y + bar.height && box.y < 900, lang + ' 検索結果が見えません');
+  assert.equal(await settings.evaluate((a) => a.href), base + 'index.html#help-settings-ai');
+  await checkWidth(page, 320);
+  await back.click();
+  await page.locator('#guide-keyword:focus').waitFor();
+  assert.equal(await field.inputValue(), '--callback-port');
+  await field.press('Escape');
+  assert.equal(await results.count(), 0);
+  await page.reload();
+  await page.locator('#cli[open] #' + hash).waitFor();
+
+  // 拡張専用の案内から、Web版の別の設定には誘導しない。
+  await field.fill(likes);
+  await field.press('ArrowDown');
+  await page.locator('#guide-results a:focus').press('Enter');
+  await page.locator('#capture-check[open]').waitFor();
+  assert.equal(await settings.isVisible(), false);
+  await page.goBack();
+  await page.waitForURL(url + '#' + hash);
+  await back.waitFor({ state: 'hidden' });
+
+  await field.fill(sync);
+  const more = page.locator('.guide-more');
+  assert.equal(await results.count(), 6);
+  await more.click();
+  assert.ok((await results.count()) > 6);
+  assert.equal(await more.isVisible(), false);
+  for (const width of [320, 1280]) {
+    await page.setViewportSize(viewport(width));
+    await checkWidth(page, width);
+    if (lang === 'ja') await capture(page, 'search', width);
+  }
+  await results.first().click();
+  await settings.waitFor();
+  assert.equal(await settings.evaluate((a) => a.href), base + 'index.html#help-settings-storage');
+  await back.click();
+
+  const example = page.locator('#use-cases h2').first();
+  await field.fill((await example.textContent()).trim());
+  await field.press('Enter');
+  await example.waitFor();
+  await page.keyboard.press('Escape');
+  await page.locator('#guide-keyword:focus').waitFor();
+  await field.fill('no_such_help_topic_254');
+  assert.equal(await results.count(), 0);
+  assert.ok(await page.locator('#find-help [role="status"]').textContent());
+  await page.locator('.guide-field button').click();
+  assert.equal(await field.inputValue(), '');
+  await page.setViewportSize(viewport(320));
+}
+
 async function checkStart(page, url, lang) {
   // 最初の画面では、必要な操作だけが見える。詳細は従来のブックマークからも直接開ける。
   await page.goto(url);
   await page.locator('#start').waitFor();
+  await checkGuideSearch(page, url, lang);
+  await page.goto(url);
+  await page.reload();
+  await page.locator('#start').waitFor();
   assert.equal(await page.locator('.chapters').isVisible(), false);
+  await checkExamples(page, url, lang);
   assert.deepEqual(
     await page.locator('.guide-steps li > a').evaluateAll((links) => links.map((a) => a.hash)),
     ['#save', '#search', '#sync'],
@@ -102,6 +212,8 @@ async function checkStart(page, url, lang) {
   await page.locator('.guide-views a[href="#contents"]').click();
   await page.locator('#contents').waitFor();
   assert.equal(await page.locator('#contents li a').count(), sections.length);
+  assert.equal(await page.locator('#chrome #use-once strong').count(), 2);
+  assert.ok(await page.locator('#backup #storage-restore').isVisible());
   assert.match(await page.locator('#split').innerText(), /240/);
 }
 
@@ -114,6 +226,7 @@ async function checkImportGuides(browser) {
   });
   context.setDefaultTimeout(8000);
   await context.route('**/*', serve);
+  context.on('weberror', (error) => errors.push(error.error().message));
   const page = await context.newPage();
   for (const [lang, importLabel, manualSave, check, review, notion, hatena, undo, siteIcons] of [
     [
@@ -259,7 +372,7 @@ async function checkImportGuides(browser) {
     assert.ok((await page.locator('#backup').innerText()).replace(/\s+/g, ' ').includes(backup), lang);
     assert.match(await page.locator('#profiles').innerText(), /0\.21\.4/);
     assert.match(await page.locator('#note-history').innerText(), /20/);
-    const cardLinks = page.locator('a[href="#card-detail-open"]');
+    const cardLinks = page.locator('.chapters a[href="#card-detail-open"]');
     assert.equal(await cardLinks.count(), 2, lang);
     assert.match(await cardLinks.last().locator('..').innerText(), /Alt\+Enter/);
     await cardLinks.last().click();
@@ -580,6 +693,10 @@ const browser = await chromium.launch({
 });
 try {
   await checkImportGuides(browser);
+  console.log(
+    'PASS: local guide search, aliases, hidden paragraphs, IME, return and settings in five languages.',
+  );
+  console.log('PASS: examples, direct links, return navigation and board help in five languages.');
   console.log('PASS: sync recovery, profile search, backup age, note history and links in five languages.');
   console.log('PASS: import guidance and auto-save warnings in five languages at 320/1280px.');
   for (const width of [320, 390, 768]) await checkPhoneSetup(browser, width);

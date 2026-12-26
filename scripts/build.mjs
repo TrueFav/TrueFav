@@ -7,6 +7,7 @@ import { copyFile, readFile, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { configureDrive, scopeDriveAdapter } from './drive-build.mjs';
 import { publicConfig } from './public-config.ts';
+import { guideDefines } from './guide-index.mjs';
 
 // ビルドに含めてよいのは公開用の識別子だけ。秘密の値が混ざっていたら出力前に止める。
 const { googleClientId, dropboxAppKey } = publicConfig(
@@ -16,6 +17,7 @@ const { googleClientId, dropboxAppKey } = publicConfig(
 // 最初に拡張と Web 版で共用する一覧画面を作る。
 await viteBuild({
   base: './',
+  define: await guideDefines(),
   build: { target: ['chrome116', 'firefox140', 'safari17'], sourcemap: false },
   plugins: [
     { name: 'truefav-drive-file', enforce: 'pre', transform: scopeDriveAdapter },

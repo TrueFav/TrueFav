@@ -26,9 +26,8 @@
         <a href="#features">Features</a>
         <a href="../../guide/en/">Guide</a>
         <a href="#faq">FAQ</a>
-        <a href="#developers">Developers</a>
         <a class="language" lang="ja" hreflang="ja" href="../">日本語</a>
-        <a class="open" href="../../">Open app <span aria-hidden="true">↗</span></a>
+        <a class="open" href="../../">Open web app <span aria-hidden="true">↗</span></a>
       </nav>
     </header>
     <main>
@@ -38,69 +37,27 @@
           <h1 id="intro"><em>Where</em> did I<br />see that?</h1>
           <p class="summary">
             Save social posts, articles and your own notes in TrueFav. Search them all with the words you
-            remember.<a href="#mcp">Ask AI what your favorites have in common.</a>
+            remember.
           </p>
           <div class="actions">
             <a class="primary" href="../../index.html?demo=1&amp;tour=1&amp;lang=en"
               >Try the tour <span aria-hidden="true">→</span></a
-            ><a href="../../">Open app</a>
+            >
+            <a href="../../">Open web app</a>
           </div>
           <small>No account needed. Save a sample café and search for “window seat”.</small>
           <div class="extension-links">
             <a
-              class="extension-link"
+              class="install-link"
               href="https://chromewebstore.google.com/detail/truefav/fccbmenenimjnpoimmbdpjmdbelmikeo?hl=en&amp;utm_source=truefav_about&amp;utm_medium=referral&amp;utm_campaign=chrome_extension"
               target="_blank"
               rel="noopener noreferrer"
-              >Add to Chrome <span aria-hidden="true">↗</span></a
-            >
-            <a class="extension-link" href="#android-test"
-              >Try it on Android <span aria-hidden="true">↓</span></a
+              >Add to desktop Chrome <span aria-hidden="true">↗</span></a
             >
             <a href="../../guide/en/#chrome">Extension guide <span aria-hidden="true">→</span></a>
-            <a href="../../videos/en/">TrueFav in 30 seconds <span aria-hidden="true">→</span></a>
+            <a href="#android-test">Android test <span aria-hidden="true">↓</span></a>
+            <a href="#mcp">Ask AI <span aria-hidden="true">↓</span></a>
           </div>
-          <aside class="privacy-note" aria-labelledby="privacy-promise">
-            <svg
-              aria-hidden="true"
-              width="23"
-              height="24"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.7"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            >
-              <path d="M12 2 3.5 5.5V11c0 5.1 3.1 8.5 8.5 11 5.4-2.5 8.5-5.9 8.5-11V5.5Z" />
-              <path d="m8 11.5 2.6 2.6L16 8.7" />
-            </svg>
-            <div>
-              <strong id="privacy-promise">Your favorites stay with you.</strong>
-              <ul>
-                <li>Your browser stores your cards and notes. TrueFav’s servers don’t keep a copy.</li>
-                <li>
-                  You can read <a href="../../guide/en/#backup">exported notes</a> even if this site closes.
-                </li>
-                <li>
-                  Anyone can keep developing TrueFav with the <a href="#developers">open source code</a>.
-                </li>
-              </ul>
-              <details>
-                <summary>What changes with sync or AI?</summary>
-                <p>
-                  Sync sends cards and notes straight from your browser to your own cloud storage. They never
-                  pass through TrueFav servers during sync.
-                </p>
-                <p>
-                  If you enable cloud AI sharing, our server briefly processes what you share. Shared files
-                  stay in your cloud. We keep connection details such as credentials, expiry dates and data
-                  used to verify the files. Your AI app may keep results in chat history.
-                </p>
-                <a href="../../privacy.html#privacy-en" hreflang="en">Privacy policy</a>
-              </details>
-            </div>
-          </aside>
         </div>
         <div class="album" aria-hidden="true">
           <div class="paper"></div>
@@ -178,79 +135,55 @@
             >sunset<span>1 match</span>
           </div>
         </div>
+        <aside class="privacy-note" aria-labelledby="privacy-promise">
+          <svg
+            aria-hidden="true"
+            width="23"
+            height="24"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M12 2 3.5 5.5V11c0 5.1 3.1 8.5 8.5 11 5.4-2.5 8.5-5.9 8.5-11V5.5Z" />
+            <path d="m8 11.5 2.6 2.6L16 8.7" />
+          </svg>
+          <div>
+            <strong id="privacy-promise">Your favorites stay with you.</strong>
+            <ul>
+              <li>Your browser stores your cards and notes. TrueFav’s servers don’t keep a copy.</li>
+              <li>
+                You can read <a href="../../guide/en/#backup">exported notes</a> even if this site closes.
+              </li>
+              <li>Anyone can keep developing TrueFav with the <a href="#developers">open source code</a>.</li>
+            </ul>
+            <details>
+              <summary>What changes with sync or AI?</summary>
+              <p>
+                Sync sends cards and notes straight from your browser to your own cloud storage. They never
+                pass through TrueFav servers during sync.
+              </p>
+              <p>
+                If you enable cloud AI sharing, our server briefly processes what you share. Shared files stay
+                in your cloud. We keep connection details such as credentials, expiry dates and data used to
+                verify the files. Your AI app may keep results in chat history.
+              </p>
+              <a href="../../privacy.html#privacy-en" hreflang="en">Privacy policy</a>
+            </details>
+          </div>
+        </aside>
       </section>
 
-      <section id="android-test" aria-labelledby="android-heading">
-        <div>
-          <p class="label" lang="en">Android · Closed test</p>
-          <h2 id="android-heading">Help test TrueFav for Android</h2>
-          <p>
-            Save an article from the share menu or check off a task right on your home screen. Try the app
-            before its public release.
-          </p>
-          <p class="test-account">
-            Use the same Google account you use for Google Play on Android for all three steps.
-          </p>
-          <ol>
-            <li>
-              <a
-                href="https://groups.google.com/g/truefav-android-testers"
-                target="_blank"
-                rel="noopener noreferrer"
-                >Join the Google Group <span aria-hidden="true">↗</span></a
-              >
-            </li>
-            <li>
-              <a
-                href="https://play.google.com/apps/testing/io.github.truefav.mobile"
-                target="_blank"
-                rel="noopener noreferrer"
-                >Join the test on Google Play <span aria-hidden="true">↗</span></a
-              >
-            </li>
-            <li>
-              <a
-                href="https://play.google.com/store/apps/details?id=io.github.truefav.mobile"
-                target="_blank"
-                rel="noopener noreferrer"
-                >Install on Android <span aria-hidden="true">↗</span></a
-              >
-            </li>
-          </ol>
-          <p>
-            If you can, stay enrolled for at least 14 days. Tell us what felt awkward or confusing using
-            private feedback on Google Play.
-          </p>
-          <details>
-            <summary>Can’t find the app?</summary>
-            <p>
-              After joining the group, opt in using step 2. The app may not appear until the test goes live or
-              your enrollment takes effect. Try again later. If you’re in the internal test, leave it first.
-            </p>
-          </details>
-        </div>
-        <figure>
-          <video
-            controls
-            playsinline
-            preload="none"
-            aria-labelledby="android-preview"
-            poster="../android/en.png"
-            src="../android/en.mp4"
-          >
-            <track kind="captions" label="English" srclang="en" src="../android/en.vtt" />
-          </video>
-          <figcaption id="android-preview">Android in 30 seconds</figcaption>
-        </figure>
-      </section>
       <section id="features" aria-label="Saving and searching">
         <div class="example">
           <div>
-            <p class="label">Your library</p>
+            <p class="label"><span>01</span> Save a card</p>
             <h2 id="steps">Save it now.<br />Sort it out later.</h2>
             <p>
-              A lakeside video in your feed, a travel story about the coast, a link to your itinerary in the
-              cloud. Save each as you find it. You can give them all a <strong>Travel</strong> tag later.
+              Paste a link in the web app to save it. A lakeside video, a travel story and your itinerary in
+              the cloud can all get a <strong>Travel</strong> tag later.
             </p>
             <p>
               On supported sites, the Chrome extension can save a post when you like it. On your phone, use
@@ -277,16 +210,16 @@
         </div>
         <div class="example">
           <div>
-            <p class="label">Search</p>
+            <p class="label"><span>02</span> Find it again</p>
             <h2>Forgot the café’s name?</h2>
             <p>
               You remember reading about the coffee. Was it a post or a travel guide? Try
               <strong>coffee</strong> in the demo to see three matches from across the collection.
             </p>
             <p>
-              Search titles, authors, saved post text and your own notes together. The web app can also search
-              article text captured with the <a href="../../guide/en/#chrome">Chrome extension</a> on your
-              computer.
+              Search titles, authors, saved posts and notes together.
+              <a href="../../guide/en/#sync">Sync</a> to search articles captured with the
+              <a href="../../guide/en/#chrome">Chrome extension</a> in the web app too.
             </p>
             <p>
               When you save and search locally, your cards, notes and queries stay out of the developer’s
@@ -305,6 +238,31 @@
               alt="A search for coffee narrows the collection to three saved cards."
             /><span>A search for coffee <b>Enlarge ↗</b></span></a
           >
+        </div>
+        <div class="use-cases">
+          <h2>Three ways to start</h2>
+          <dl>
+            <div>
+              <dt>Find a café from a post</dt>
+              <dd>
+                Write “window seat” on the post you save. Search for those words when the name slips your
+                mind.
+              </dd>
+            </div>
+            <div>
+              <dt>Read on your own time</dt>
+              <dd>Mark an article for later on your commute. Open it from your board at home.</dd>
+            </div>
+            <div>
+              <dt>Plan a trip</dt>
+              <dd>Link your Kyoto itinerary note to the cards for places to stay and sights to visit.</dd>
+            </div>
+          </dl>
+          <div class="use-links">
+            <a href="../../guide/en/#use-cases"
+              >See all three walkthroughs <span aria-hidden="true">→</span></a
+            ><a href="../../videos/en/">TrueFav in 30 seconds <span aria-hidden="true">→</span></a>
+          </div>
         </div>
       </section>
       <div id="mcp">
@@ -384,55 +342,131 @@
           </p>
         </section>
       </div>
+      <section id="android-test" aria-labelledby="android-heading">
+        <div>
+          <p class="label" lang="en">Android · Closed test</p>
+          <h2 id="android-heading">Help test TrueFav for Android</h2>
+          <p>
+            Save an article from the share menu or check off a task right on your home screen. Try the app
+            before its public release.
+          </p>
+          <p class="test-account">
+            Use the same Google account you use for Google Play on Android for all three steps.
+          </p>
+          <ol>
+            <li>
+              <a
+                href="https://groups.google.com/g/truefav-android-testers"
+                target="_blank"
+                rel="noopener noreferrer"
+                >Join the Google Group <span aria-hidden="true">↗</span></a
+              >
+            </li>
+            <li>
+              <a
+                href="https://play.google.com/apps/testing/io.github.truefav.mobile"
+                target="_blank"
+                rel="noopener noreferrer"
+                >Join the test on Google Play <span aria-hidden="true">↗</span></a
+              >
+            </li>
+            <li>
+              <a
+                href="https://play.google.com/store/apps/details?id=io.github.truefav.mobile"
+                target="_blank"
+                rel="noopener noreferrer"
+                >Install on Android <span aria-hidden="true">↗</span></a
+              >
+            </li>
+          </ol>
+          <p>If you can, stay enrolled for at least 14 days.</p>
+          <p class="test-feedback">
+            If you get stuck, use private feedback on Google Play to tell us what you tried, which screen you
+            were on and what happened. Leave out personal details, saved URLs and notes.
+          </p>
+          <details>
+            <summary>Can’t find the app?</summary>
+            <p>
+              After joining the group, opt in using step 2. The app may not appear until the test goes live or
+              your enrollment takes effect. Try again later. If you’re in the internal test, leave it first.
+            </p>
+          </details>
+        </div>
+        <figure>
+          <video
+            controls
+            playsinline
+            preload="none"
+            aria-labelledby="android-preview"
+            poster="../android/en.png"
+            src="../android/en.mp4"
+          >
+            <track kind="captions" label="English" srclang="en" src="../android/en.vtt" />
+          </video>
+          <figcaption id="android-preview">Android in 30 seconds</figcaption>
+        </figure>
+      </section>
       <section id="faq" aria-labelledby="questions">
-        <p class="label">FAQ</p>
-        <h2 id="questions">Before you start</h2>
-        <details open>
-          <summary>Where are my cards saved?</summary>
-          <p>
-            They start in this browser profile. Clearing site data or removing the extension can erase local
-            copies. Sync is optional. To get started, we recommend
-            <a href="../../guide/en/#sync">syncing with Google Drive or Dropbox</a>. You can use the same
-            cards on your phone and other devices. If your computer fails, connect to the same account on a
-            new device to recover cards you’ve already synced.
-          </p>
-          <p>
-            Your browser sends cards directly to your storage provider. Deletions sync too, so keep a separate
-            <a href="../../guide/en/#backup">backup</a>. Original files don’t sync.
-          </p>
-        </details>
-        <details id="continuity">
-          <summary>Could I still read my notes if TrueFav shut down?</summary>
-          <p>
-            Yes. <a href="../../guide/en/#backup">Export a backup</a> in advance. You can open the JSONL file
-            in a text editor to read your notes and URLs without this site. Include saved article text in the
-            export if you want to keep it too.
-          </p>
-          <p>
-            Linked pages and external images may disappear if the original site removes them. Keep separate
-            copies of the original files.
-          </p>
-        </details>
-        <details>
-          <summary>What does the developer receive?</summary>
-          <p>
-            Local saving and searching send no card content, notes or queries to the developer. Link previews
-            can contact the linked site or image host. The official cloud MCP server processes the selected
-            content temporarily. It keeps credentials, expiry dates and file verification data but does not
-            store card or note content. Your AI provider may retain results in chat history.
-          </p>
-        </details>
-        <details>
-          <summary>Do the web app and extension share a library?</summary>
-          <p>
-            Each has its own storage. You can <a href="../../guide/en/#chrome">copy cards once</a> or connect
-            both to the same sync account. Choosing which library opens does not move cards.
-          </p>
-        </details>
-        <details>
-          <summary>Do I have to pay?</summary>
-          <p>TrueFav is free. Your storage or AI provider may charge for its own services.</p>
-        </details>
+        <div>
+          <p class="label">FAQ</p>
+          <h2 id="questions">Before you start</h2>
+        </div>
+        <div>
+          <details open>
+            <summary>Where are my cards saved?</summary>
+            <p>
+              They start in this browser profile. Clearing site data or removing the extension can erase local
+              copies. Sync is optional. To get started, we recommend
+              <a href="../../guide/en/#sync">syncing with Google Drive or Dropbox</a>. You can use the same
+              cards on your phone and other devices. If your computer fails, connect to the same account on a
+              new device to recover cards you’ve already synced.
+            </p>
+            <p>
+              Your browser sends cards directly to your storage provider. Deletions sync too, so keep a
+              separate
+              <a href="../../guide/en/#backup">backup</a>. Original files don’t sync.
+            </p>
+          </details>
+          <details>
+            <summary>Do the web app and extension share a library?</summary>
+            <p>
+              <strong>Each library has its own storage.</strong> Check the extension for cards saved with a
+              right-click or a like. Changing the default library does not move your cards.
+            </p>
+            <p>
+              In the extension, go to
+              <a href="../../guide/en/#chrome">Storage &amp; sync → Transfer from the web app</a> to copy your
+              web cards once or <a href="../../guide/en/#sync">sync both libraries</a> with the same cloud
+              storage.
+            </p>
+          </details>
+          <details id="continuity">
+            <summary>Could I still read my notes if TrueFav shut down?</summary>
+            <p>
+              Yes. <a href="../../guide/en/#backup">Export a backup</a> in advance. You can open the JSONL
+              file in a text editor to read your notes and URLs without this site. Include saved article text
+              in the export if you want to keep it too.
+            </p>
+            <p>
+              Linked pages and external images may disappear if the original site removes them. Keep separate
+              copies of the original files.
+            </p>
+          </details>
+          <details>
+            <summary>What does the developer receive?</summary>
+            <p>
+              Local saving and searching send no card content, notes or queries to the developer. Link
+              previews can contact the linked site or image host. The official cloud MCP server processes the
+              selected content temporarily. It keeps credentials, expiry dates and file verification data but
+              does not store card or note content. Your AI provider may retain results in chat history.
+            </p>
+          </details>
+
+          <details>
+            <summary>Do I have to pay?</summary>
+            <p>TrueFav is free. Your storage or AI provider may charge for its own services.</p>
+          </details>
+        </div>
       </section>
       <section id="developers" aria-labelledby="dev">
         <p class="label">Open source</p>
@@ -441,28 +475,31 @@
           We release TrueFav’s own code under the MIT license. Anyone can modify and redistribute it, even if
           we stop maintaining it.
         </p>
-        <p>
-          TrueFav has a plug-in architecture. Add a source or a library feature to your own build, then run
-          the tests. The developer guides are in Japanese.
-        </p>
-        <div class="guides">
-          <article>
-            <h3>Add a social site</h3>
-            <p>Define which URLs you support and how to read a post when someone saves it.</p>
-            <a href="https://github.com/TrueFav/TrueFav/blob/main/docs/integrations.md">Integration guide</a
-            ><a href="https://github.com/TrueFav/TrueFav/blob/main/src/integrations/example/capture.ts"
-              >Example source</a
-            >
-          </article>
-          <article>
-            <h3>Extend the library</h3>
-            <p>Hook into the library to add actions or display information on cards.</p>
-            <a href="https://github.com/TrueFav/TrueFav/blob/main/docs/features.md">Feature guide</a
-            ><a href="https://github.com/TrueFav/TrueFav/blob/main/src/integrations/features/example.ts"
-              >Example feature</a
-            >
-          </article>
-        </div>
+        <details class="plugins">
+          <summary>Add a social site or library feature</summary>
+          <p>
+            TrueFav has a plug-in architecture. Add a source or a library feature to your own build, then run
+            the tests. The developer guides are in Japanese.
+          </p>
+          <div class="guides">
+            <article>
+              <h3>Add a social site</h3>
+              <p>Define which URLs you support and how to read a post when someone saves it.</p>
+              <a href="https://github.com/TrueFav/TrueFav/blob/main/docs/integrations.md">Integration guide</a
+              ><a href="https://github.com/TrueFav/TrueFav/blob/main/src/integrations/example/capture.ts"
+                >Example source</a
+              >
+            </article>
+            <article>
+              <h3>Extend the library</h3>
+              <p>Hook into the library to add actions or display information on cards.</p>
+              <a href="https://github.com/TrueFav/TrueFav/blob/main/docs/features.md">Feature guide</a
+              ><a href="https://github.com/TrueFav/TrueFav/blob/main/src/integrations/features/example.ts"
+                >Example feature</a
+              >
+            </article>
+          </div>
+        </details>
         <h3>How we use AI</h3>
         <p>
           TrueFav is designed and built with help from generative AI and checked with automated and browser
@@ -477,7 +514,7 @@
     <footer>
       <strong>TrueFav.</strong><a href="../../guide/en/">Guide</a><a href="#developers">Developers</a
       ><a href="../../privacy.html#privacy-en" hreflang="en">Privacy</a
-      ><a href="../" lang="ja" hreflang="ja">日本語</a><a href="../../">Open app ↗</a>
+      ><a href="../" lang="ja" hreflang="ja">日本語</a><a href="../../">Open web app ↗</a>
     </footer>
   </body>
 </html>

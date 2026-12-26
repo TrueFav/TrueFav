@@ -103,7 +103,10 @@ try {
   page.on('filechooser', () => {
     pickerOpened = true;
   });
-  await empty.getByRole('button', { name: 'バックアップを取り込む' }).click();
+  const restore = empty.locator('.empty-restore');
+  assert.ok(await restore.getByRole('button', { name: 'バックアップを取り込む' }).isHidden());
+  await restore.locator('summary').click();
+  await restore.getByRole('button', { name: 'バックアップを取り込む' }).click();
   await page.locator('dialog .upload-area:focus-within').waitFor();
   assert.equal(pickerOpened, false);
   await page.keyboard.press('Escape');

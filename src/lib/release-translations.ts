@@ -1,4 +1,10 @@
 export const releaseTranslations: Readonly<Record<string, readonly [string, string, string]>> = {
+  'Open your other library from an empty list in Chrome. Save a link or note before setting up social sites or sync. Search settings and help together in Settings. The guide also includes examples for different tasks.':
+    [
+      'Chrome에서 목록이 비어 있으면 다른 버전의 목록을 바로 열 수 있습니다. SNS나 동기화를 설정하기 전에 링크나 메모부터 저장해 보세요. 설정 화면에서 설정 항목과 도움말을 함께 검색할 수 있습니다. 가이드에 활용 예시도 추가했습니다.',
+      '在 Chrome 中，列表为空时可以直接打开另一个版本的列表。无需先设置社交平台或同步，就能保存链接或笔记。在设置中可同时搜索设置项和使用说明。指南新增了不同用途的示例。',
+      '在 Chrome 中，清單空白時可以直接開啟另一個版本的清單。無須先設定社群平台或同步，就能儲存連結或筆記。在設定中可同時搜尋設定項目和使用說明。指南新增了不同用途的範例。',
+    ],
   'Regular sync now applies the AI changes you allow, including new URLs and tags. Use Review changes for text replacements or conflicts. See AI change history for applied changes.':
     [
       '일반 동기화 중에도 허용한 AI 변경 사항을 반영합니다. URL과 태그 추가도 지원합니다. 본문 교체와 충돌은 변경 사항 검토에서 처리하고 반영된 내용은 AI 변경 기록에서 확인하세요.',

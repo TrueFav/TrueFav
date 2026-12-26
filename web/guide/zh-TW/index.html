@@ -5,7 +5,7 @@
     <meta name="referrer" content="no-referrer" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'"
+      content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'"
     />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#faf7f0" />
@@ -16,6 +16,7 @@
     <title>TrueFav 使用指南｜儲存、搜尋、同步與連接 AI 助理</title>
     <link rel="icon" href="../../icons/192.png" />
     <link rel="stylesheet" href="../style.css" />
+    <script src="../search.js" defer></script>
   </head>
   <body id="top">
     <header>
@@ -83,8 +84,33 @@
           <path fill="#dca34f" d="M298 22Q298 39 314 41Q298 43 298 60Q295 44 282 41Q296 38 298 22Z" />
         </svg>
       </div>
+      <div id="find-help" role="search" hidden>
+        <label for="guide-keyword">搜尋使用指南</label>
+        <div class="guide-field">
+          <input
+            id="guide-keyword"
+            type="search"
+            placeholder="換手機、同步、圖片未顯示"
+            aria-controls="guide-results"
+            autocomplete="off"
+            spellcheck="false"
+            enterkeyhint="search"
+          />
+          <button type="button" aria-label="清除搜尋" hidden>×</button>
+        </div>
+        <p role="status" data-count="找到 {n} 筆結果" data-empty="找不到相關內容，請試試其他關鍵字。"></p>
+        <ol id="guide-results"></ol>
+        <button type="button" class="guide-more" hidden>顯示其餘結果</button>
+      </div>
+      <div class="guide-reading" hidden>
+        <button type="button">↑ 返回搜尋結果</button>
+        <a target="_blank" rel="noopener noreferrer" hidden
+          >開啟網頁版設定 <span aria-hidden="true">↗</span></a
+        >
+      </div>
       <nav class="guide-views" aria-label="選擇指南">
         <a href="#start">快速入門</a>
+        <a href="#use-cases">使用情境</a>
         <a href="#contents">詳細指南</a>
       </nav>
       <article id="start" aria-label="快速入門">
@@ -106,7 +132,7 @@
           <li>
             <h2>跨裝置同步（選用）</h2>
             <p>
-              卡片會儲存在這個瀏覽器中。若想在手機上查看，請先更新所有裝置並備份，再到「儲存與同步」連線至相同的
+              卡片會儲存在這個瀏覽器中。首次儲存後按下「在其他裝置上使用」即可開啟「儲存與同步」。請先更新所有裝置並備份，再連線至相同的
               Google Drive 或 Dropbox 帳號。
             </p>
             <a href="#sync">開始同步前的注意事項 <span aria-hidden="true">→</span></a>
@@ -117,6 +143,33 @@
             >備份</a
           >。
         </p>
+      </article>
+      <article id="use-cases" aria-label="依使用情境查看範例">
+        <ul class="guide-examples">
+          <li>
+            <h2>找回看過的貼文</h2>
+            <p>
+              將 X
+              上介紹咖啡館的貼文連結貼到網頁版，在「我的筆記」寫下<strong>靠窗看書</strong>並儲存。就算忘了店名，在同一份清單搜尋「靠窗」也能找到這則貼文。
+            </p>
+            <a href="#social">用 Chrome 擴充功能儲存按讚的貼文 <span aria-hidden="true">→</span></a>
+          </li>
+          <li>
+            <h2>週末再讀文章</h2>
+            <p>
+              儲存感興趣的文章網址，在卡片詳細資料中加入<strong>「稍後查看」</strong>。週末開啟「看板」→「稍後查看」，就能從收集的文章中挑一篇來讀。
+            </p>
+            <a href="#board">整理讀完的文章，回顧舊卡片 <span aria-hidden="true">→</span></a>
+          </li>
+          <li>
+            <h2>整理旅行資料</h2>
+            <p>
+              儲存幾家想去的咖啡館，按一下「新增筆記」，標題填「京都旅行」。用<strong>「連結卡片」</strong>選取一家咖啡館並儲存筆記。旅行時就能從筆記裡的連結開啟這家店的卡片。
+            </p>
+            <a href="#card-detail-open">從筆記開啟並編輯連結的卡片 <span aria-hidden="true">→</span></a>
+          </li>
+        </ul>
+        <p>想請 AI 找出這些咖啡館的共通點嗎？請先<a href="#cloud-mcp">選擇要分享的卡片</a>。</p>
       </article>
       <div class="layout">
         <nav id="contents" aria-label="本頁目錄">
@@ -162,8 +215,7 @@
               連結可以另外儲存。若卡片在垃圾桶中，請先還原。
             </p>
             <p>
-              <strong>網頁版的「顯示網站圖示」</strong
-              >在首次設定時已預先勾選，按下「套用選擇」後才會取得圖示。選擇「稍後」會維持關閉狀態。可在每台裝置的「進階設定」中變更。
+              網頁版的<strong>「顯示網站圖示」</strong>一開始會收合。展開時可看到選項已勾選，按下「套用選擇」後才會取得圖示。選擇「稍後」會維持關閉狀態。可在每台裝置的「進階設定」中變更。
             </p>
             <p>
               啟用後，當一般網頁卡片出現在螢幕上時，裝置會直接向對應的公開 HTTPS 網站要求
@@ -214,7 +266,7 @@
               TrueFav
               會在這台裝置上自動儲存草稿，重新編輯時可以還原。草稿不會傳送到外部，也不會同步。儲存筆記後，草稿會自動刪除。
             </p>
-            <p>
+            <p id="checklist">
               試著在第一行輸入 <code>## 旅行準備</code>，下一行輸入
               <code>- [ ] 買車票</code>。輸入欄正下方的預覽區會即時顯示標題和清單。
             </p>
@@ -366,6 +418,13 @@
                 擴充功能中關閉「<strong>儲存可搜尋的文章正文</strong>」，即可停止擷取新正文及再次造訪時的更新。已儲存的正文仍可搜尋。若只想停止某個網站的更新，請在「<strong>重新打開文章時更新</strong>」移除該網站。
               </p>
             </details>
+            <h3 id="board">整理讀完的文章，回顧舊卡片</h3>
+            <p>
+              在卡片詳細資料中展開「稍後查看、繼續查看和提醒」，選取「稍後查看」。讀完後，在「看板」→「稍後查看」按一下「完成」，文章會從該清單移除，原卡片仍會保留。
+            </p>
+            <p>
+              在手機網頁版中，從選單開啟「看板」。「重新探索」每天會從至少一週前儲存的卡片中選出最多 3 張。
+            </p>
           </section>
           <section id="chrome">
             <h2>使用 Chrome 擴充功能</h2>
@@ -602,12 +661,16 @@
             </p>
             <p>如需恢復原本的新分頁，只要在 Chrome 的擴充功能管理頁面停用 TrueFav New Tab 即可。</p>
 
-            <h3>選擇平常使用的收藏庫</h3>
+            <h3 id="library-choice">選擇平常使用的收藏庫</h3>
             <p>
               當兩邊的版本都是 0.19.2
               以上時，就能從官方網頁版開啟商店版擴充功能的收藏庫。初次造訪時，可選擇擴充功能，或繼續使用網頁版。日後可到「<strong
                 >常規 → 預設收藏庫</strong
               >」變更選擇。若臨時需要網頁版，可使用原來分頁上的連結。單純選擇收藏庫不會移動卡片。
+            </p>
+            <p id="use-once">
+              找不到卡片時，可從空白清單或「儲存與同步」開啟另一個收藏庫。在 Chrome
+              線上應用程式商店版中按下<strong>「開啟網頁版清單」</strong>。選好預設收藏庫後，也能在官方網頁版首頁按下<strong>「開啟擴充功能的收藏庫」</strong>。只切換這一次，預設收藏庫和卡片的儲存位置均不變。
             </p>
             <h3>從網頁版移轉</h3>
             <p>
@@ -711,14 +774,15 @@
           <section id="social">
             <h2>收藏社群貼文</h2>
             <p>
-              全新安裝 Chrome 擴充功能 0.20.1
-              後，首次開啟收藏庫時可選擇側邊欄顯示的內容。「<strong>以書籤為主</strong>」會關閉所有社群網站（包括
-              X）的自動儲存。「<strong>以社群貼文為主</strong>」顯示社群貼文，「<strong>兩者都用</strong>」同時顯示書籤和社群貼文。你還可以另外選擇按下工具列圖示時要開啟頁面內側邊欄或
-              TrueFav 收藏庫。
+              首次使用 Chrome
+              擴充功能時，不必設定就能儲存網址和筆記。若要設定社群平台，請展開清單頂端的<strong
+                >「設定要儲存的社群平台（X 已開啟）」</strong
+              >。
             </p>
+            <p>「選擇常用的社交網站」預設只啟用 X。只展開設定不會要求額外權限。更新時會保留原有設定。</p>
             <p>
-              若要儲存社群貼文，請在「<strong>選擇常用的社交網站</strong>」中選取網站。預設只啟用
-              X。單純開啟清單不會要求額外權限。從舊版更新時會保留原有設定。
+              「以書籤為主」會關閉所有社群網站（包括
+              X）的自動儲存。「以社群貼文為主」會在側邊欄顯示社群貼文，「兩者都用」同時顯示書籤和社群貼文。也可以選擇按下工具列圖示時要開啟的畫面。
             </p>
             <p>
               可選擇 X、pixiv、YouTube、Bluesky、misskey.io、TikTok、Niconico 動畫、Niconico 靜畫和
@@ -783,7 +847,7 @@
               擴充功能 0.20.0 起，若看到「<strong>檢視貼文</strong>」，請按一下。TrueFav
               會開啟現有卡片，或填入網址，讓你確認後再儲存。如果無法確定是哪篇貼文，請按「<strong>開啟收藏庫</strong>」。找不到貼文時，請將連結貼到「新增網址」。不必收回讚。
             </p>
-            <details>
+            <details id="capture-check">
               <summary>關閉了通知，或儲存時沒有反應怎麼辦？</summary>
               <p>
                 保持原本的分頁開啟，<strong>先別重新整理</strong>，在擴充功能中選擇「<strong
@@ -1147,6 +1211,23 @@
                 AI 分享的影響後，點選「使用所選版本繼續同步」。未選取的版本會從雲端移除。
               </p>
             </details>
+            <details id="sync-backup">
+              <summary>同步與備份有什麼不同？</summary>
+              <p>
+                同步會將最新變更（包括刪除操作）套用至其他裝置。備份保留建立當時的資料副本，可用來還原資料。建議將備份另存到同步位置以外的地方，以防誤刪卡片。
+              </p>
+              <p><a href="#backup">如何備份</a></p>
+            </details>
+            <details id="sync-check">
+              <summary>變更未同步時怎麼辦？</summary>
+              <p>
+                <strong>儲存正在編輯的筆記，然後關閉其他所有 TrueFav 分頁。</strong>
+                這個分頁接手同步後，請開啟「儲存與同步」，選取「立即同步」。
+              </p>
+              <p>
+                如果授權已過期，請先儲存筆記再重新連線。授權後，請等候返回的分頁完成操作，不要重新整理頁面。
+              </p>
+            </details>
           </section>
           <section id="profiles">
             <h2>分開管理工作與個人卡片</h2>
@@ -1372,7 +1453,10 @@
           </section>
           <section id="backup">
             <h2>備份與還原</h2>
-            <p>
+            <p id="storage-restore">
+              在空白清單中展開<strong>「還原備份或從其他應用程式匯入」</strong>，再按「匯入備份」。
+            </p>
+            <p id="storage-size">
               在要查看的收藏庫中，按下「<strong>備份與資料管理 → 儲存空間使用明細 → 查看用量</strong
               >」，即可查看卡片和筆記、附圖、文章正文和索引、檔案封面和搜尋資訊、自動備份所占的空間。估計值包含資源回收筒，可能與實際釋放的空間不同。
             </p>

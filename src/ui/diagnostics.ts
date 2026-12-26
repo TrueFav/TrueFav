@@ -3,6 +3,7 @@ import { pendingKind } from '../lib/client';
 import { uiText } from '../lib/i18n';
 import { diagnosticReport, usesSync } from '../lib/storage-health';
 import { button, el, icon } from './elements';
+import { feedbackPreview } from './feedback-preview';
 import { library, web } from './library-state';
 import { browserUsage, checkStatus } from './storage-health';
 import { edition } from './edition';
@@ -30,28 +31,13 @@ export function issuePreview(
   section.hidden = true;
   const heading = el('h3', 'panel-title', feedbackLabel());
   heading.tabIndex = -1;
-  const preview = el('textarea', 'text-input');
-  preview.rows = 10;
-  preview.readOnly = true;
-  preview.spellcheck = false;
   const diagnosticLabel = uiText('不具合報告用の診断情報', 'Diagnostics for bug reports');
-  preview.setAttribute('aria-label', diagnosticLabel);
-  const result = el('p', 'field-hint');
-  result.setAttribute('role', 'status');
+  const { preview, copy, result, display } = feedbackPreview(
+    diagnosticLabel,
+    uiText('診断情報をコピー', 'Copy diagnostics'),
+  );
+  preview.rows = 10;
   const actions = el('div', 'health-actions');
-  const copy = button(uiText('診断情報をコピー', 'Copy diagnostics'), 'button primary small', async () => {
-    const current = revision;
-    try {
-      await navigator.clipboard.writeText(report);
-      if (current !== revision || !section.isConnected) return;
-      result.textContent = uiText('コピーしました。', 'Copied.');
-    } catch {
-      if (current !== revision || !section.isConnected) return;
-      preview.focus();
-      preview.select();
-      result.textContent = uiText('選択した内容を手動でコピーしてください。', 'Copy the selection manually.');
-    }
-  });
   actions.append(
     issueLink('bug_report', uiText('GitHubで不具合を報告', 'Report an issue on GitHub')),
     issueLink('feature_request', uiText('GitHubで改善を提案', 'Suggest an improvement on GitHub')),
@@ -81,7 +67,6 @@ export function issuePreview(
     result,
   );
 
-  let report = '';
   let revision = 0;
   const trigger = button(feedbackLabel(), 'button secondary small issue-trigger', () => {
     if (!section.hidden) return close();
@@ -93,9 +78,7 @@ export function issuePreview(
     ++revision;
     section.hidden = true;
     trigger.setAttribute('aria-expanded', 'false');
-    report = preview.value = '';
-    preview.style.height = '';
-    result.textContent = '';
+    display('');
   }
   async function show() {
     const current = ++revision;
@@ -103,7 +86,7 @@ export function issuePreview(
     trigger.setAttribute('aria-expanded', 'true');
     heading.focus();
     heading.scrollIntoView({ block: 'start' });
-    copy.disabled = true;
+    display('');
     preview.placeholder = uiText('確認中…', 'Checking…');
     const sync = mobileSync ? mobileSync() : library.sync;
     const [backup, percent, pending] = await Promise.all([
@@ -112,7 +95,7 @@ export function issuePreview(
       usesSync(sync) ? checkStatus(pendingKind) : undefined,
     ]);
     if (current !== revision || !section.isConnected) return;
-    report = diagnosticReport({
+    const report = diagnosticReport({
       version,
       mobile: !!mobileSync,
       web,
@@ -125,10 +108,7 @@ export function issuePreview(
       percent,
       loadFailed: library.loadFailed,
     });
-    preview.value = report;
-    // 狭い画面でも、コピーされる最後の行まで隠れないようにする。
-    preview.style.height = preview.scrollHeight + 2 + 'px';
-    copy.disabled = false;
+    display(report);
   }
   return { section, trigger, show, close };
 }

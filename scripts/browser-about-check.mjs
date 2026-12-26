@@ -103,12 +103,41 @@ try {
     // 保存先の説明は展開前から読め、同期とクラウドAIの説明も同じ画面で確認できる。
     for (const lang of pageLocales) {
       await page.goto(base + 'about/' + localePath(lang));
+      // 保存と検索の実例を先に見せ、同じ言語の使い方へつなぐ。参加手順を初回操作に混ぜない。
+      assert.equal(await page.locator('main > .hero + #features .example').count(), 2);
+      assert.equal(await page.locator('#features .use-cases dl dt').count(), 3);
+      assert.equal(
+        await page.locator('#features a[href$="#use-cases"]').evaluate((a) => a.href),
+        base + 'guide/' + localePath(lang) + '#use-cases',
+      );
+      assert.equal(await page.locator('#features ~ #android-test .test-feedback').count(), 1);
+      assert.equal(await page.locator('a[href="#android-test"]').count(), 1);
+      assert.equal(await page.locator('header a[href="#developers"],header a[href="#support"]').count(), 0);
+      assert.ok(await page.locator('footer a[href="#developers"]').isVisible());
+      const plugins = page.locator('#developers details.plugins');
+      assert.equal(await plugins.locator('article a:visible').count(), 0);
+      await plugins.locator('summary').focus();
+      await page.keyboard.press('Enter');
+      assert.equal(await plugins.locator('article a:visible').count(), 4);
+      await plugins.locator('summary').click();
+      assert.equal(await page.locator('#faq > div > details[open]').count(), 1);
+      assert.equal(await page.locator('#faq > div > details:nth-child(2) a[href$="#sync"]').count(), 1);
       const notice = page.locator('.hero .privacy-note');
       const toggle = notice.locator('summary');
       const policy = notice.locator('details a');
       for (const width of [320, 390, 768, 1280]) {
         await page.setViewportSize({ width, height: 860 });
         await page.evaluate(() => window.scrollTo(0, 0));
+        const start = page.locator('.hero .actions a');
+        assert.deepEqual(await start.evaluateAll((links) => links.map((link) => link.href)), [
+          base + 'index.html?demo=1&tour=1&lang=' + lang,
+          base,
+        ]);
+        for (const action of await start.all()) {
+          const box = await action.boundingBox();
+          assert.ok(box.height >= 44 && box.y + box.height <= 700, lang + width);
+        }
+        assert.ok(await page.locator('#features .use-cases').isVisible());
         assert.ok(await notice.locator('#privacy-promise').isVisible());
         assert.equal(await notice.locator('ul > li:visible').count(), 3);
         assert.ok(await notice.locator('li a[href$="#backup"]').isVisible());
@@ -152,7 +181,7 @@ try {
     for (const width of [320, 390, 511, 621, 761, 768, 931, 1061, 1280]) {
       await page.setViewportSize({ width, height: 860 });
       assert.ok(await page.locator('header a[href="../guide/"]').isVisible());
-      assert.ok(await page.locator('header a[href="#support"]').isVisible());
+      assert.ok(await page.locator('footer a[href="#support"]').isVisible());
       assert.ok(await page.locator('header .open').isVisible());
       const brand = await page.locator('header .brand').boundingBox();
       const open = await page.locator('header .open').boundingBox();
@@ -170,8 +199,7 @@ try {
         'wrapped header ' + width,
       );
       if (width === 390 || width === 1280) {
-        const source = width === 390 ? 'header' : 'footer';
-        await page.locator(source + ' a[href="#support"]').click();
+        await page.locator('footer a[href="#support"]').click();
         await page.waitForURL(base + 'about/#support');
         await support.screenshot({ path: resolve(results, 'support-' + width + '.png') });
         const summary = support.locator('summary');
@@ -197,7 +225,7 @@ try {
         await page.evaluate(() => window.scrollTo(0, 0));
       }
     }
-    await page.locator('nav a[href="#developers"]').click();
+    await page.locator('footer a[href="#developers"]').click();
     assert.ok(page.url().endsWith('#developers'));
     assert.ok(await page.locator('#developers h2').isVisible());
     assert.equal(await page.locator('#developers a[href^="https://github.com/TrueFav/TrueFav"]').count(), 7);

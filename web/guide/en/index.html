@@ -5,7 +5,7 @@
     <meta name="referrer" content="no-referrer" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'"
+      content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'"
     />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#faf7f0" />
@@ -16,6 +16,7 @@
     <title>TrueFav user guide | Save, search, sync and connect an AI assistant</title>
     <link rel="icon" href="../../icons/192.png" />
     <link rel="stylesheet" href="../style.css" />
+    <script src="../search.js" defer></script>
   </head>
   <body id="top">
     <header>
@@ -82,8 +83,33 @@
           <path fill="#dca34f" d="M298 22Q298 39 314 41Q298 43 298 60Q295 44 282 41Q296 38 298 22Z" />
         </svg>
       </div>
+      <div id="find-help" role="search" hidden>
+        <label for="guide-keyword">Search the guide</label>
+        <div class="guide-field">
+          <input
+            id="guide-keyword"
+            type="search"
+            placeholder="New phone, sync, images"
+            aria-controls="guide-results"
+            autocomplete="off"
+            spellcheck="false"
+            enterkeyhint="search"
+          />
+          <button type="button" aria-label="Clear search" hidden>×</button>
+        </div>
+        <p role="status" data-count="Guide results ({n})" data-empty="No matches. Try a different word."></p>
+        <ol id="guide-results"></ol>
+        <button type="button" class="guide-more" hidden>Show remaining results</button>
+      </div>
+      <div class="guide-reading" hidden>
+        <button type="button">↑ Back to results</button>
+        <a target="_blank" rel="noopener noreferrer" hidden
+          >Open web app settings <span aria-hidden="true">↗</span></a
+        >
+      </div>
       <nav class="guide-views" aria-label="Choose a guide">
         <a href="#start">Getting started</a>
+        <a href="#use-cases">Examples</a>
         <a href="#contents">Detailed reference</a>
       </nav>
       <article id="start" aria-label="Getting started">
@@ -107,8 +133,9 @@
           <li>
             <h2>Sync devices (optional)</h2>
             <p>
-              Your cards live in this browser. To see them on your phone, update all devices, make a backup,
-              then connect the same Google Drive or Dropbox account under Storage &amp; sync.
+              Cards stay in this browser. After your first save, choose Use on other devices to open Storage
+              &amp; sync. Update all devices and make a backup before connecting them to the same Google Drive
+              or Dropbox account.
             </p>
             <a href="#sync">Before you start syncing <span aria-hidden="true">→</span></a>
           </li>
@@ -116,6 +143,42 @@
         <p>
           TrueFav may contact the site for a preview when you paste. Deletions sync too. Keep a separate
           <a href="#backup">backup</a> of important cards.
+        </p>
+      </article>
+      <article id="use-cases" aria-label="Everyday examples">
+        <ul class="guide-examples">
+          <li>
+            <h2>Find a post again</h2>
+            <p>
+              Paste the link to a café post from X into the web app. Type
+              <strong>reading by the window</strong> in My note and save. If you forget the café’s name,
+              search that library for “window”.
+            </p>
+            <a href="#social"
+              >Save posts you like with the Chrome extension <span aria-hidden="true">→</span></a
+            >
+          </li>
+          <li>
+            <h2>Save a weekend read</h2>
+            <p>
+              Save the URL of an article and mark it <strong>For later</strong> in Card details. On Saturday,
+              open Board → For later to pick something from your reading list.
+            </p>
+            <a href="#board">Finish a read and revisit older cards <span aria-hidden="true">→</span></a>
+          </li>
+          <li>
+            <h2>Plan a trip</h2>
+            <p>
+              Save a few cafés, then choose Add note and name it “Kyoto trip”. Use
+              <strong>Link a card</strong> to pick a café and save the note. On your trip, follow the link in
+              the note to open its card.
+            </p>
+            <a href="#card-detail-open">Open and edit a linked card <span aria-hidden="true">→</span></a>
+          </li>
+        </ul>
+        <p>
+          Want to ask AI what your favorite cafés have in common?
+          <a href="#cloud-mcp">Choose which cards to share</a> first.
         </p>
       </article>
       <div class="layout">
@@ -168,9 +231,9 @@
               restore it first.
             </p>
             <p>
-              <strong>Show site icons in the web app.</strong> This option is preselected during setup. Icons
-              load only after you choose <strong>Apply selection</strong>. <strong>Not now</strong> leaves it
-              off. You can change it in Advanced on each device.
+              In the web app, <strong>Show site icons</strong> starts collapsed. The box is preselected, but
+              icons load only after you choose Apply selection. Not now leaves it off. Change it under
+              Advanced on each device.
             </p>
             <p>
               When enabled, your device requests <code>/favicon.ico</code> directly from public HTTPS sites as
@@ -228,7 +291,7 @@
               TrueFav automatically keeps a draft on this device that you can restore when you resume editing.
               Drafts never leave the device or sync. Saving your note deletes the draft.
             </p>
-            <p>
+            <p id="checklist">
               Type <code>## Trip plans</code> on one line and <code>- [ ] Buy tickets</code> on the next. The
               preview directly below the text shows the heading and checklist as you type.
             </p>
@@ -412,6 +475,16 @@
                 stop updates for one site, remove it under <strong>Update articles when reopened</strong>.
               </p>
             </details>
+            <h3 id="board">Finish a read and revisit older cards</h3>
+            <p>
+              In Card details, expand “For later, continue and reminders” and select For later. When you
+              finish reading, open Board → For later and choose Done. The article leaves the reading list and
+              stays in your library.
+            </p>
+            <p>
+              On a phone, open Board from the web app’s menu. Rediscover shows up to three cards each day from
+              those you saved at least a week ago.
+            </p>
           </section>
           <section id="chrome">
             <h2>Use the Chrome extension</h2>
@@ -685,12 +758,19 @@
               manager.
             </p>
 
-            <h3>Choose your usual library</h3>
+            <h3 id="library-choice">Choose your usual library</h3>
             <p>
               With version 0.19.2 or later on both sides, the official web app can open the store extension’s
               library. On your first visit, select the extension or keep using the web app. Change your choice
               under <strong>General → Default library</strong>. If you temporarily need the web app, use the
               link in the original tab. Choosing a library never moves cards.
+            </p>
+            <p id="use-once">
+              Missing a card? Look in your other library from the empty screen or Storage &amp; sync. In the
+              Chrome Web Store extension, choose <strong>Open the web library</strong>. On the official web
+              app’s home page, once you’ve picked a default, choose
+              <strong>Open the extension library</strong>. This opens the other library just once, leaving
+              your default and cards in place.
             </p>
             <h3>Transfer from the web app</h3>
             <p>
@@ -820,15 +900,17 @@
           <section id="social">
             <h2>Keep a social post</h2>
             <p>
-              On a fresh install of TrueFav for Chrome 0.20.1, open your library to choose what the sidebar
-              shows. <strong>Bookmarks first</strong> turns off automatic saving from all social sites,
-              including X. <strong>Social posts first</strong> shows social posts, and
-              <strong>Use both</strong> shows bookmarks and social posts together. Separately, choose whether
-              the toolbar icon opens the in-page sidebar or your TrueFav library.
+              You can save links and notes in the Chrome extension without any setup. To configure social
+              saving, expand <strong>Choose social sites to save from (X is on)</strong> above the library.
             </p>
             <p>
-              For social posts, start with <strong>Choose your social sites</strong>. Only X is on by default.
-              Opening the library does not request extra permissions. Upgrades keep your existing settings.
+              Under Choose your social sites, only X is enabled by default. Opening the panel requests no
+              extra permissions. Upgrades keep your settings.
+            </p>
+            <p>
+              Bookmarks first disables automatic saving from all social sites, including X. Social posts first
+              shows posts in the sidebar. Use both shows bookmarks and posts. You can also choose what the
+              toolbar icon opens.
             </p>
             <p>
               Choose from X, pixiv, YouTube, Bluesky, misskey.io, TikTok, Niconico Video, Niconico Seiga and
@@ -903,7 +985,7 @@
               identify the post, select <strong>Open library</strong>. If the post is missing, paste its link
               into Add URL. You can keep your like in place.
             </p>
-            <details>
+            <details id="capture-check">
               <summary>What if I closed the warning or nothing happened?</summary>
               <p>
                 Keep the original tab open. <strong>Before reloading</strong>, go to
@@ -1319,6 +1401,26 @@
                 selected copies”. The other copies will be removed from cloud storage.
               </p>
             </details>
+            <details id="sync-backup">
+              <summary>How do sync and backups differ?</summary>
+              <p>
+                Sync sends changes, including deletions, to your other devices. A backup lets you restore a
+                copy from a specific point in time. Keep a separate backup in case you accidentally delete a
+                card.
+              </p>
+              <p><a href="#backup">How to make a backup</a></p>
+            </details>
+            <details id="sync-check">
+              <summary>What if my changes aren’t syncing?</summary>
+              <p>
+                <strong>Save your edits and close the other TrueFav tabs.</strong>
+                When this tab takes over, open Storage &amp; sync and select “Sync now”.
+              </p>
+              <p>
+                If your session has expired, save your notes and reconnect. Wait for the sign-in tab to finish
+                without reloading it.
+              </p>
+            </details>
           </section>
           <section id="profiles">
             <h2>Keep work and personal cards separate</h2>
@@ -1575,7 +1677,11 @@
           </section>
           <section id="backup">
             <h2>Back up and restore</h2>
-            <p>
+            <p id="storage-restore">
+              From an empty library, expand <strong>Restore a backup or import from another app</strong> and
+              choose Import backup.
+            </p>
+            <p id="storage-size">
               In the library you want to check, select
               <strong>Backups &amp; data → Storage breakdown → Check storage</strong>. This estimates space
               used by cards and notes, attached images, article text and indexes, file covers and search data,

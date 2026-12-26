@@ -1,4 +1,5 @@
 import { androidPrivacyPage } from './android-privacy.mjs';
+import { build } from 'esbuild';
 import { writeLibraryPages } from './library-pages.mjs';
 // Web 版の公開先には画面に必要なものだけを出す。拡張専用のファイルや設定は含めない。
 
@@ -150,6 +151,14 @@ for (const [dir, images] of Object.entries({
       await writeFile(new URL(path + file, out), await readFile('web/' + path + file));
   }
 }
+// ガイド本文はこのページのDOMから読む。検索語や閲覧箇所をサーバーに送らない。
+await build({
+  entryPoints: ['src/guide/search.ts'],
+  outfile: 'web-dist/guide/search.js',
+  bundle: true,
+  minify: true,
+  target: 'es2022',
+});
 await mkdir(new URL('about/android/', out), { recursive: true });
 for (const lang of pageLocales) {
   const extensions = lang === 'ja' || lang === 'en' ? ['mp4', 'png', 'vtt'] : ['vtt'];

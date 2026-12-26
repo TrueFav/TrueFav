@@ -25,8 +25,6 @@
       <nav aria-label="ページ内とアプリへのリンク">
         <a class="language" href="./en/" hreflang="en" lang="en">English</a>
         <a href="#features">できること</a><a href="../guide/">使い方</a><a href="#faq">よくある質問</a>
-        <a href="#developers">開発者の方へ</a>
-        <a href="#support">開発を支援</a>
         <a class="open" href="../">Web版を開く <span aria-hidden="true">↗</span></a>
       </nav>
     </header>
@@ -38,7 +36,7 @@
           <p class="summary">
             SNSの投稿も、Web記事も、自分のメモも。<br class="wide" />TrueFavにまとめて保存して、<br
               class="wide"
-            />覚えている言葉で探せます。<a href="#mcp">集めた「好き」を、AIとの相談にも。</a>
+            />覚えている言葉で探せます。
           </p>
           <div class="actions">
             <a class="primary" href="../index.html?demo=1&amp;tour=1&amp;lang=ja"
@@ -46,55 +44,19 @@
             >
             <a href="../">Web版を開く</a>
           </div>
-          <small>登録不要。架空の喫茶店を保存して「窓際」で探すデモです。</small>
+          <small>登録不要。架空の喫茶店を保存して「窓際」で探してみましょう。</small>
           <div class="extension-links">
             <a
-              class="extension-link"
+              class="install-link"
               href="https://chromewebstore.google.com/detail/truefav/fccbmenenimjnpoimmbdpjmdbelmikeo?hl=ja&amp;utm_source=truefav_about&amp;utm_medium=referral&amp;utm_campaign=chrome_extension"
               target="_blank"
               rel="noopener noreferrer"
-              >Chrome に追加 <span aria-hidden="true">↗</span></a
-            >
-            <a class="extension-link" href="#android-test"
-              >Android版を試す <span aria-hidden="true">↓</span></a
+              >PC版Chromeに追加 <span aria-hidden="true">↗</span></a
             >
             <a href="../guide/#chrome">拡張版の使い方 <span aria-hidden="true">→</span></a>
-            <a href="../videos/">30秒でわかるTrueFav <span aria-hidden="true">→</span></a>
+            <a href="#android-test">Android版のテスト <span aria-hidden="true">↓</span></a>
+            <a href="#mcp">AIに相談する <span aria-hidden="true">↓</span></a>
           </div>
-          <aside class="privacy-note" aria-labelledby="privacy-promise">
-            <svg
-              aria-hidden="true"
-              width="23"
-              height="24"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.7"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            >
-              <path d="M12 2 3.5 5.5V11c0 5.1 3.1 8.5 8.5 11 5.4-2.5 8.5-5.9 8.5-11V5.5Z" />
-              <path d="m8 11.5 2.6 2.6L16 8.7" />
-            </svg>
-            <div>
-              <strong id="privacy-promise">あなたのお気に入りを、私たちは預かりません。</strong>
-              <ul>
-                <li>カードやメモはブラウザに保存。公式サーバーには残しません。</li>
-                <li><a href="../guide/#backup">書き出したメモ</a>は、公式サイトが閉じても読めます。</li>
-                <li><a href="#developers">ソースコードを公開</a>。誰でも開発を引き継げます。</li>
-              </ul>
-              <details>
-                <summary>同期やAI連携を使うときは？</summary>
-                <p>
-                  同期先はご自身のクラウドです。カードやメモはTrueFavのサーバーを経由せず、ブラウザから直接送ります。
-                </p>
-                <p>
-                  公式のクラウドAI連携では、共有する内容をサーバーで一時的に処理します。共有ファイルはご自身のクラウドに保存し、サーバーには接続に必要な認証情報・有効期限・ファイルの照合情報などを保管します。AIの会話履歴に検索結果が残る場合があります。
-                </p>
-                <a href="../privacy.html#privacy" hreflang="ja">プライバシーポリシー</a>
-              </details>
-            </div>
-          </aside>
         </div>
         <div class="album" aria-hidden="true">
           <div class="paper"></div>
@@ -172,73 +134,49 @@
             >夕焼け<span>1 件</span>
           </div>
         </div>
-      </section>
-      <section id="android-test" aria-labelledby="android-heading">
-        <div>
-          <p class="label" lang="en">Android · Closed test</p>
-          <h2 id="android-heading">Android版のテスター募集</h2>
-          <p>
-            共有メニューから記事を保存したり、ホーム画面のウィジェットでメモにチェックを入れたり。公開前のアプリを試してみませんか？
-          </p>
-          <p class="test-account">すべての手順で、AndroidのGoogle Playと同じアカウントを使ってください。</p>
-          <ol>
-            <li>
-              <a
-                href="https://groups.google.com/g/truefav-android-testers"
-                target="_blank"
-                rel="noopener noreferrer"
-                >Google グループに参加 <span aria-hidden="true">↗</span></a
-              >
-            </li>
-            <li>
-              <a
-                href="https://play.google.com/apps/testing/io.github.truefav.mobile"
-                target="_blank"
-                rel="noopener noreferrer"
-                >Google Playでテストに参加 <span aria-hidden="true">↗</span></a
-              >
-            </li>
-            <li>
-              <a
-                href="https://play.google.com/store/apps/details?id=io.github.truefav.mobile"
-                target="_blank"
-                rel="noopener noreferrer"
-                >Androidにインストール <span aria-hidden="true">↗</span></a
-              >
-            </li>
-          </ol>
-          <p>
-            できれば14日間以上、続けてご参加ください。使いにくいところはGoogle
-            Playの非公開フィードバックで教えてください。
-          </p>
-          <details>
-            <summary>アプリが見つからないとき</summary>
-            <p>
-              グループへの参加後、手順2でテスター登録を済ませてください。配信開始前や登録直後は表示されないことがあります。時間を置いて再度お試しください。内部テストに参加中の方は、先に内部テストを終了してください。
-            </p>
-          </details>
-        </div>
-        <figure>
-          <video
-            controls
-            playsinline
-            preload="none"
-            aria-labelledby="android-preview"
-            poster="./android/ja.png"
-            src="./android/ja.mp4"
+        <aside class="privacy-note" aria-labelledby="privacy-promise">
+          <svg
+            aria-hidden="true"
+            width="23"
+            height="24"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+            stroke-linecap="round"
+            stroke-linejoin="round"
           >
-            <track kind="captions" label="日本語" srclang="ja" src="./android/ja.vtt" />
-          </video>
-          <figcaption id="android-preview">30秒で見るAndroid版</figcaption>
-        </figure>
+            <path d="M12 2 3.5 5.5V11c0 5.1 3.1 8.5 8.5 11 5.4-2.5 8.5-5.9 8.5-11V5.5Z" />
+            <path d="m8 11.5 2.6 2.6L16 8.7" />
+          </svg>
+          <div>
+            <strong id="privacy-promise">あなたのお気に入りを、私たちは預かりません。</strong>
+            <ul>
+              <li>カードやメモはブラウザに保存。公式サーバーには残しません。</li>
+              <li><a href="../guide/#backup">書き出したメモ</a>は、公式サイトが閉じても読めます。</li>
+              <li><a href="#developers">ソースコードを公開</a>。誰でも開発を引き継げます。</li>
+            </ul>
+            <details>
+              <summary>同期やAI連携を使うときは？</summary>
+              <p>
+                同期先はご自身のクラウドです。カードやメモはTrueFavのサーバーを経由せず、ブラウザから直接送ります。
+              </p>
+              <p>
+                公式のクラウドAI連携では、共有する内容をサーバーで一時的に処理します。共有ファイルはご自身のクラウドに保存し、サーバーには接続に必要な認証情報・有効期限・ファイルの照合情報などを保管します。AIの会話履歴に検索結果が残る場合があります。
+              </p>
+              <a href="../privacy.html#privacy" hreflang="ja">プライバシーポリシー</a>
+            </details>
+          </div>
+        </aside>
       </section>
+
       <section id="features" aria-label="保存と検索の例">
         <div class="example">
           <div>
-            <p class="label" lang="en">Your library</p>
+            <p class="label"><span>01</span> 最初の1件を保存</p>
             <h2 id="steps">気になったら保存。<br />整理はあとで。</h2>
             <p>
-              SNSで見つけた湖の動画、海辺の旅行記、クラウドにある旅程表へのリンク。どれもその場で保存して、あとからまとめて<strong>「旅」のタグ</strong>を付けられます。
+              Web版で気になるページのURLを貼り付けて保存。SNSの投稿、旅行記、クラウドにある旅程表へのリンクに、あとからまとめて<strong>「旅」のタグ</strong>を付けられます。
             </p>
             <p>
               PCではChrome拡張で連携したSNSの「いいね」から、スマホでは<a href="../guide/#mobile"
@@ -267,17 +205,15 @@
         </div>
         <div class="example">
           <div>
-            <p class="label" lang="en">Search</p>
+            <p class="label"><span>02</span> 覚えている言葉で検索</p>
             <h2>店名を忘れても、<br />淹れ方は覚えてる。</h2>
             <p>
               あの喫茶店を知ったのは、記事？ それとも誰かの投稿？
               デモで<strong>「ネルドリップ」</strong>と検索してみてください。記事の一節が見つかり、そこからこの記事を紹介した2件の投稿もたどれます。
             </p>
             <p>
-              タイトルや投稿者名、保存した投稿文、自分のメモをまとめて検索できます。PCの<a
-                href="../guide/#chrome"
-                >Chrome拡張</a
-              >で取り込んだ記事本文は、Web版でも探せます。
+              タイトルや投稿者名、投稿文、メモをまとめて検索。<a href="../guide/#chrome">Chrome拡張</a
+              >で取り込んだ記事本文は、<a href="../guide/#sync">同期</a>するとWeb版でも探せます。
             </p>
             <p>
               保存も検索も、お使いのブラウザで行います。<strong
@@ -300,6 +236,27 @@
               >デモの検索結果 <b>画像を拡大 <span aria-hidden="true">↗</span></b></span
             >
           </a>
+        </div>
+        <div class="use-cases">
+          <h2>こんな使い方も</h2>
+          <dl>
+            <div>
+              <dt>SNSで見たお店を探す</dt>
+              <dd>投稿に「窓際」とひと言。店名を忘れても、その言葉で見つかります。</dd>
+            </div>
+            <div>
+              <dt>記事をあとで読む</dt>
+              <dd>通勤中に気になった記事を「あとで見る」に入れて、帰宅後にボードから開きます。</dd>
+            </div>
+            <div>
+              <dt>旅の計画を立てる</dt>
+              <dd>京都の旅程を書いたメモから、宿の候補や行きたい場所のカードへリンクします。</dd>
+            </div>
+          </dl>
+          <div class="use-links">
+            <a href="../guide/#use-cases">3つの使い方を手順で見る <span aria-hidden="true">→</span></a
+            ><a href="../videos/">30秒でわかるTrueFav <span aria-hidden="true">→</span></a>
+          </div>
         </div>
       </section>
       <div id="mcp">
@@ -387,6 +344,66 @@
           </p>
         </section>
       </div>
+      <section id="android-test" aria-labelledby="android-heading">
+        <div>
+          <p class="label" lang="en">Android · Closed test</p>
+          <h2 id="android-heading">Android版のテスター募集</h2>
+          <p>
+            共有メニューから記事を保存したり、ホーム画面のウィジェットでメモにチェックを入れたり。公開前のアプリを試してみませんか？
+          </p>
+          <p class="test-account">すべての手順で、AndroidのGoogle Playと同じアカウントを使ってください。</p>
+          <ol>
+            <li>
+              <a
+                href="https://groups.google.com/g/truefav-android-testers"
+                target="_blank"
+                rel="noopener noreferrer"
+                >Google グループに参加 <span aria-hidden="true">↗</span></a
+              >
+            </li>
+            <li>
+              <a
+                href="https://play.google.com/apps/testing/io.github.truefav.mobile"
+                target="_blank"
+                rel="noopener noreferrer"
+                >Google Playでテストに参加 <span aria-hidden="true">↗</span></a
+              >
+            </li>
+            <li>
+              <a
+                href="https://play.google.com/store/apps/details?id=io.github.truefav.mobile"
+                target="_blank"
+                rel="noopener noreferrer"
+                >Androidにインストール <span aria-hidden="true">↗</span></a
+              >
+            </li>
+          </ol>
+          <p>できれば14日間以上、続けてご参加ください。</p>
+          <p class="test-feedback">
+            使いにくいところがあれば、Google
+            Playの非公開フィードバックで「やりたかったこと」「止まった画面」「実際の動き」を教えてください。個人情報や保存したURL・メモは書かないでください。
+          </p>
+          <details>
+            <summary>アプリが見つからないとき</summary>
+            <p>
+              グループへの参加後、手順2でテスター登録を済ませてください。配信開始前や登録直後は表示されないことがあります。時間を置いて再度お試しください。内部テストに参加中の方は、先に内部テストを終了してください。
+            </p>
+          </details>
+        </div>
+        <figure>
+          <video
+            controls
+            playsinline
+            preload="none"
+            aria-labelledby="android-preview"
+            poster="./android/ja.png"
+            src="./android/ja.mp4"
+          >
+            <track kind="captions" label="日本語" srclang="ja" src="./android/ja.vtt" />
+          </video>
+          <figcaption id="android-preview">30秒で見るAndroid版</figcaption>
+        </figure>
+      </section>
       <section id="faq" aria-labelledby="questions">
         <h2 id="questions">よくある質問</h2>
         <div>
@@ -413,6 +430,21 @@
               >を残してください。ブラウザのデータを消す前に「バックアップとデータ管理」（旧版では「データ管理」）から書き出せます。
             </p>
           </details>
+          <details>
+            <summary>Chrome拡張を入れるとWeb版のカードも表示されますか？</summary>
+            <p>
+              <strong>Web版と拡張版は保存先が別です。</strong
+              >右クリックやSNS連携で保存したカードは拡張版の一覧にあります。<a href="../guide/#library-choice"
+                >いつも開く一覧を選ぶ</a
+              >だけではカードは移動しません。
+            </p>
+            <p>
+              Web版のカードを拡張版でも使うには、拡張版の「保存先と同期」から「Web版から引き継ぐ」を選びます。一度だけコピーするか、両方を同じクラウドに接続して<a
+                href="../guide/#sync"
+                >同期</a
+              >できます。
+            </p>
+          </details>
           <details id="continuity">
             <summary>TrueFavの提供が終わっても、保存した内容を読めますか？</summary>
             <p>
@@ -431,15 +463,7 @@
               >をご案内しています。
             </p>
           </details>
-          <details>
-            <summary>Chrome拡張を入れるとWeb版のカードも表示されますか？</summary>
-            <p>
-              同じブラウザでも、拡張版とWeb版は別々に保存します。拡張版が空でも、まず<a href="../"
-                >Web版の一覧</a
-              >を確認してください。両方で使うには、同じ保存先で<a href="../guide/#sync">同期</a
-              >するか、元の一覧から<a href="../guide/#backup">バックアップを書き出して取り込みます</a>。
-            </p>
-          </details>
+
           <details>
             <summary>スマホや別のパソコンでも使えますか？</summary>
             <p>
@@ -520,29 +544,34 @@
         <p>
           TrueFav独自のコードはMITライセンスで公開しています。開発が止まっても、誰でもコードを改良し、再配布できます。
         </p>
-        <p>
-          普段使っているSNSに対応させたい。保存したカードを自分なりに集計したい。TrueFavでは、こうした機能をプラグインとして作れます。ソースにモジュールを登録し、本体と一緒にビルドする方式です。インストール後に外部のコードを読み込む仕組みはありません。
-        </p>
-        <div class="guides">
-          <article>
-            <h3>SNSを追加する</h3>
-            <p>
-              投稿URLの規則と、いいねや保存を見分ける処理を作ります。架空のSNSを使った例から始められます。
-            </p>
-            <a href="https://github.com/TrueFav/TrueFav/blob/main/docs/integrations.md">連携の手順</a>
-            <a href="https://github.com/TrueFav/TrueFav/blob/main/src/integrations/example/capture.ts"
-              >操作検出のひな形</a
-            >
-          </article>
-          <article>
-            <h3>一覧に機能を追加する</h3>
-            <p>サイドバーに新しい操作を追加できます。例では、選んだカードを保存元のサイト別に集計します。</p>
-            <a href="https://github.com/TrueFav/TrueFav/blob/main/docs/features.md">追加の手順</a>
-            <a href="https://github.com/TrueFav/TrueFav/blob/main/src/integrations/features/example.ts"
-              >集計機能のひな形</a
-            >
-          </article>
-        </div>
+        <details class="plugins">
+          <summary>SNS連携や一覧の機能を追加する</summary>
+          <p>
+            普段使っているSNSに対応させたい。保存したカードを自分なりに集計したい。TrueFavでは、こうした機能をプラグインとして作れます。ソースにモジュールを登録し、本体と一緒にビルドする方式です。インストール後に外部のコードを読み込む仕組みはありません。
+          </p>
+          <div class="guides">
+            <article>
+              <h3>SNSを追加する</h3>
+              <p>
+                投稿URLの規則と、いいねや保存を見分ける処理を作ります。架空のSNSを使った例から始められます。
+              </p>
+              <a href="https://github.com/TrueFav/TrueFav/blob/main/docs/integrations.md">連携の手順</a>
+              <a href="https://github.com/TrueFav/TrueFav/blob/main/src/integrations/example/capture.ts"
+                >操作検出のひな形</a
+              >
+            </article>
+            <article>
+              <h3>一覧に機能を追加する</h3>
+              <p>
+                サイドバーに新しい操作を追加できます。例では、選んだカードを保存元のサイト別に集計します。
+              </p>
+              <a href="https://github.com/TrueFav/TrueFav/blob/main/docs/features.md">追加の手順</a>
+              <a href="https://github.com/TrueFav/TrueFav/blob/main/src/integrations/features/example.ts"
+                >集計機能のひな形</a
+              >
+            </article>
+          </div>
+        </details>
         <h3>開発におけるAIの利用</h3>
         <p>
           TrueFavは生成AIと対話しながら設計や実装を進め、自動テストやブラウザで動作を確認しています。開発のために、あなたのお気に入りやメモをAIに送ることはありません。利用者が自分で設定する<a

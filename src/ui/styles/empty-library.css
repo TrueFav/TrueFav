@@ -59,9 +59,68 @@
 .empty-demo small {
   font-size: 12px;
 }
+.empty-existing {
+  margin: 16px auto 12px;
+  max-width: 490px;
+  padding: 14px;
+  border-radius: 14px;
+  background: #fff4e6;
+  overflow-wrap: anywhere;
+}
+.empty-existing h3 {
+  font-size: 15px;
+  margin: 0;
+}
+.empty-existing p {
+  color: #705d50;
+  margin: 4px 0;
+  line-height: 1.6;
+  font-size: 13px;
+}
+.empty-existing .empty-actions {
+  margin: 8px 0 0;
+  flex-wrap: wrap;
+}
+.empty-existing .button,
+.handoff-actions .button,
+.first-save-hint .button {
+  height: auto;
+  min-height: 42px;
+  max-width: 100%;
+  white-space: normal;
+  text-decoration: none;
+  line-height: 1.4;
+}
+.empty-restore summary {
+  padding-block: 12px;
+  margin-top: 12px;
+  border-top: 1px solid var(--line);
+  cursor: pointer;
+  color: #705d50;
+  font-size: 13px;
+}
+.first-save-hint:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin: 0 0 14px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--white);
+  font-size: 14px;
+}
+.first-save-hint strong {
+  flex: 1 1 180px;
+}
+.first-save-hint .icon-button {
+  margin-inline-start: auto;
+}
 
 /* 用途を選んでいる間は、同じ設定を別の場所から変更する導線を出さない。 */
-#social-start ~ .content .empty-chrome-tips {
+#social-start ~ .content .empty-chrome-tips,
+#social-start ~ .content .empty-social-setup {
   display: none;
 }
 .empty-chrome-tips {
@@ -192,14 +251,7 @@
   line-height: 1.4;
 }
 .empty-transfer .empty-import-note {
-  margin-top: 14px;
-  padding-top: 12px;
-  border-top: 1px solid var(--line);
-}
-.empty-transfer .handoff-open {
-  color: #903f27;
-  border-color: #dca689;
-  background: #fff4e6;
+  margin-top: 2px;
 }
 .handoff-actions {
   display: flex;

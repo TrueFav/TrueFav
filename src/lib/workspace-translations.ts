@@ -1,5 +1,15 @@
 import type { TranslationTable } from './messages/table';
 export const workspaceTranslations: TranslationTable = {
+  'Search settings and help': ['설정 및 도움말 검색', '搜索设置和帮助', '搜尋設定與說明'],
+  'Matching settings': ['관련 설정', '相关设置', '相關設定'],
+  'Help topics': ['사용 방법', '使用说明', '使用說明'],
+  'More help topics': ['도움말 더 보기', '显示更多帮助', '顯示更多說明'],
+  'Open “{0}”': ['‘{0}’ 열기', '打开“{0}”', '開啟「{0}」'],
+  'No matching settings or help. Try another word.': [
+    '일치하는 설정이나 도움말이 없습니다. 다른 단어로 검색해 보세요.',
+    '没有找到相关设置或帮助。请换个词试试。',
+    '找不到相關設定或說明。請換個詞試試。',
+  ],
   'Search settings': ['설정 검색', '搜索设置', '搜尋設定'],
   'No matching settings': ['일치하는 설정이 없습니다', '没有匹配的设置', '找不到相符的設定'],
   'Links to this note ({0})': [

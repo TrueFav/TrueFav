@@ -26,9 +26,8 @@
         <a href="#features">功能</a>
         <a href="../../guide/zh-CN/">使用指南</a>
         <a href="#faq">常见问题</a>
-        <a href="#developers">开发者</a>
         <a class="language" lang="ja" hreflang="ja" href="../">日本語</a>
-        <a class="open" href="../../">打开应用 <span aria-hidden="true">↗</span></a>
+        <a class="open" href="../../">打开网页版 <span aria-hidden="true">↗</span></a>
       </nav>
     </header>
     <main>
@@ -36,65 +35,26 @@
         <div class="lead">
           <p class="label">你的私藏</p>
           <h1 id="intro">上次在<em>哪儿</em><br />看到的？</h1>
-          <p class="summary">
-            把社交平台的帖子、文章和自己的笔记都存进 TrueFav。只记得几个字，也能一起搜。<a href="#mcp"
-              >问问 AI，你的收藏有什么共同点。</a
-            >
-          </p>
+          <p class="summary">把社交平台的帖子、文章和自己的笔记都存进 TrueFav。只记得几个字，也能一起搜。</p>
           <div class="actions">
             <a class="primary" href="../../index.html?demo=1&amp;tour=1&amp;lang=zh-CN"
               >体验导览 <span aria-hidden="true">→</span></a
-            ><a href="../../">打开应用</a>
+            >
+            <a href="../../">打开网页版</a>
           </div>
           <small>无需注册。试着收藏一家虚构的咖啡馆，再搜“窗边”找到它。</small>
           <div class="extension-links">
             <a
-              class="extension-link"
+              class="install-link"
               href="https://chromewebstore.google.com/detail/truefav/fccbmenenimjnpoimmbdpjmdbelmikeo?hl=zh-CN&amp;utm_source=truefav_about&amp;utm_medium=referral&amp;utm_campaign=chrome_extension"
               target="_blank"
               rel="noopener noreferrer"
-              >添加至 Chrome <span aria-hidden="true">↗</span></a
-            >
-            <a class="extension-link" href="#android-test"
-              >试用 Android 版 <span aria-hidden="true">↓</span></a
+              >添加至电脑版 Chrome <span aria-hidden="true">↗</span></a
             >
             <a href="../../guide/zh-CN/#chrome">扩展使用指南 <span aria-hidden="true">→</span></a>
-            <a href="../../videos/zh-CN/">30 秒了解 TrueFav <span aria-hidden="true">→</span></a>
+            <a href="#android-test">Android 版测试 <span aria-hidden="true">↓</span></a>
+            <a href="#mcp">向 AI 提问 <span aria-hidden="true">↓</span></a>
           </div>
-          <aside class="privacy-note" aria-labelledby="privacy-promise">
-            <svg
-              aria-hidden="true"
-              width="23"
-              height="24"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.7"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            >
-              <path d="M12 2 3.5 5.5V11c0 5.1 3.1 8.5 8.5 11 5.4-2.5 8.5-5.9 8.5-11V5.5Z" />
-              <path d="m8 11.5 2.6 2.6L16 8.7" />
-            </svg>
-            <div>
-              <strong id="privacy-promise">你的收藏，由你保管。</strong>
-              <ul>
-                <li>卡片和笔记保存在浏览器中，TrueFav 服务器不留存副本。</li>
-                <li>即使官网关闭，你也能阅读<a href="../../guide/zh-CN/#backup">事先导出的笔记</a>。</li>
-                <li><a href="#developers">源代码公开</a>，任何人都能接手开发。</li>
-              </ul>
-              <details>
-                <summary>开启同步或 AI 共享后会怎样？</summary>
-                <p>同步时，浏览器将卡片和笔记直接发送到你自己的云端存储空间，无需经过 TrueFav 服务器。</p>
-                <p>
-                  使用官方云端 AI
-                  共享时，服务器会临时处理你共享的内容。共享文件保存在你自己的云端。服务器会保留连接所需的凭据、有效期和文件校验信息等。搜索结果可能会留在
-                  AI 应用的聊天记录中。
-                </p>
-                <a href="../../privacy.html#privacy-zh-CN" hreflang="zh-CN">隐私政策</a>
-              </details>
-            </div>
-          </aside>
         </div>
         <div class="album" aria-hidden="true">
           <div class="paper"></div>
@@ -172,70 +132,49 @@
             >晚霞<span>1 条结果</span>
           </div>
         </div>
+        <aside class="privacy-note" aria-labelledby="privacy-promise">
+          <svg
+            aria-hidden="true"
+            width="23"
+            height="24"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M12 2 3.5 5.5V11c0 5.1 3.1 8.5 8.5 11 5.4-2.5 8.5-5.9 8.5-11V5.5Z" />
+            <path d="m8 11.5 2.6 2.6L16 8.7" />
+          </svg>
+          <div>
+            <strong id="privacy-promise">你的收藏，由你保管。</strong>
+            <ul>
+              <li>卡片和笔记保存在浏览器中，TrueFav 服务器不留存副本。</li>
+              <li>即使官网关闭，你也能阅读<a href="../../guide/zh-CN/#backup">事先导出的笔记</a>。</li>
+              <li><a href="#developers">源代码公开</a>，任何人都能接手开发。</li>
+            </ul>
+            <details>
+              <summary>开启同步或 AI 共享后会怎样？</summary>
+              <p>同步时，浏览器将卡片和笔记直接发送到你自己的云端存储空间，无需经过 TrueFav 服务器。</p>
+              <p>
+                使用官方云端 AI
+                共享时，服务器会临时处理你共享的内容。共享文件保存在你自己的云端。服务器会保留连接所需的凭据、有效期和文件校验信息等。搜索结果可能会留在
+                AI 应用的聊天记录中。
+              </p>
+              <a href="../../privacy.html#privacy-zh-CN" hreflang="zh-CN">隐私政策</a>
+            </details>
+          </div>
+        </aside>
       </section>
 
-      <section id="android-test" aria-labelledby="android-heading">
-        <div>
-          <p class="label" lang="en">Android · Closed test</p>
-          <h2 id="android-heading">招募 Android 版测试用户</h2>
-          <p>从分享菜单保存文章，或在主屏幕小组件上勾选待办事项。欢迎在正式发布前试用。</p>
-          <p class="test-account">以下三步请使用与 Android 设备上 Google Play 相同的 Google 账号。</p>
-          <ol>
-            <li>
-              <a
-                href="https://groups.google.com/g/truefav-android-testers"
-                target="_blank"
-                rel="noopener noreferrer"
-                >加入 Google 群组 <span aria-hidden="true">↗</span></a
-              >
-            </li>
-            <li>
-              <a
-                href="https://play.google.com/apps/testing/io.github.truefav.mobile"
-                target="_blank"
-                rel="noopener noreferrer"
-                >在 Google Play 上加入测试 <span aria-hidden="true">↗</span></a
-              >
-            </li>
-            <li>
-              <a
-                href="https://play.google.com/store/apps/details?id=io.github.truefav.mobile"
-                target="_blank"
-                rel="noopener noreferrer"
-                >在 Android 设备上安装 <span aria-hidden="true">↗</span></a
-              >
-            </li>
-          </ol>
-          <p>如果方便，请连续参与测试至少 14 天。有任何使用不便之处，欢迎通过 Google Play 发送私密反馈。</p>
-          <details>
-            <summary>找不到应用？</summary>
-            <p>
-              加入群组后，请完成第 2
-              步的测试注册。测试开始前或刚注册时，应用可能还不会显示，请稍后再试。如果正在参加内部测试，请先退出内部测试。
-            </p>
-          </details>
-        </div>
-        <figure>
-          <video
-            controls
-            playsinline
-            preload="none"
-            aria-labelledby="android-preview"
-            poster="../android/en.png"
-            src="../android/en.mp4"
-          >
-            <track kind="captions" label="简体中文" srclang="zh-CN" src="../android/zh-CN.vtt" default />
-          </video>
-          <figcaption id="android-preview">30 秒了解 Android 版</figcaption>
-        </figure>
-      </section>
       <section id="features" aria-label="保存与搜索">
         <div class="example">
           <div>
-            <p class="label">你的收藏库</p>
+            <p class="label"><span>01</span> 保存第一张卡片</p>
             <h2 id="steps">看到就存，<br />有空再整理。</h2>
             <p>
-              刷到的湖畔视频、海边游记、云端行程表的链接，随手存下来。等有空了，再一起打上<strong>“旅行”</strong>标签。
+              在网页版粘贴链接就能收藏。湖畔视频、海边游记、云端行程表，等有空了再一起打上<strong>“旅行”</strong>标签。
             </p>
             <p>
               用 Chrome 扩展程序连接支持的社交平台后，点赞时就能收藏。手机上可以用<a
@@ -261,17 +200,17 @@
         </div>
         <div class="example">
           <div>
-            <p class="label">搜索</p>
+            <p class="label"><span>02</span> 用记得的词搜索</p>
             <h2>忘了咖啡馆的名字？</h2>
             <p>
               记得有人推荐过那里的咖啡，想不起是在帖子还是游记里看到的？在演示版搜<strong>“咖啡”</strong>，就能找到三张相关卡片。
             </p>
             <p>
-              一次就能搜索标题、作者、保存的帖子内容和自己的笔记。用电脑上的
-              <a class="extension-link" href="#android-test"
-                >试用 Android 版 <span aria-hidden="true">↓</span></a
-              >
-              <a href="../../guide/zh-CN/#chrome">Chrome 扩展程序</a>提取的文章正文，在网页版里也能搜到。
+              一次搜索标题、作者、已保存的帖子和自己的笔记。用
+              <a href="../../guide/zh-CN/#chrome">Chrome 扩展程序</a>提取的文章正文，<a
+                href="../../guide/zh-CN/#sync"
+                >同步</a
+              >后在网页版里也能搜到。
             </p>
             <p>
               在本机保存和搜索时，TrueFav 不会把卡片内容、笔记或搜索词发送给开发者。<a href="#faq"
@@ -291,6 +230,27 @@
               alt="在收藏库中搜索“咖啡”，筛选出三张卡片。"
             /><span>搜索“咖啡” <b>放大 ↗</b></span></a
           >
+        </div>
+        <div class="use-cases">
+          <h2>试试这三种用法</h2>
+          <dl>
+            <div>
+              <dt>找回帖子里的咖啡馆</dt>
+              <dd>在收藏的帖子上记下“窗边”。忘了店名，也能用这个词搜到。</dd>
+            </div>
+            <div>
+              <dt>有空再读文章</dt>
+              <dd>上班路上把感兴趣的文章加入“稍后查看”，回家后再从看板打开。</dd>
+            </div>
+            <div>
+              <dt>规划旅行</dt>
+              <dd>在京都行程笔记中添加卡片链接，随时查看备选旅馆和想去的景点。</dd>
+            </div>
+          </dl>
+          <div class="use-links">
+            <a href="../../guide/zh-CN/#use-cases">查看三种用法的详细步骤 <span aria-hidden="true">→</span></a
+            ><a href="../../videos/zh-CN/">30 秒了解 TrueFav <span aria-hidden="true">→</span></a>
+          </div>
         </div>
       </section>
       <div id="mcp">
@@ -363,80 +323,151 @@
           </p>
         </section>
       </div>
+      <section id="android-test" aria-labelledby="android-heading">
+        <div>
+          <p class="label" lang="en">Android · Closed test</p>
+          <h2 id="android-heading">招募 Android 版测试用户</h2>
+          <p>从分享菜单保存文章，或在主屏幕小组件上勾选待办事项。欢迎在正式发布前试用。</p>
+          <p class="test-account">以下三步请使用与 Android 设备上 Google Play 相同的 Google 账号。</p>
+          <ol>
+            <li>
+              <a
+                href="https://groups.google.com/g/truefav-android-testers"
+                target="_blank"
+                rel="noopener noreferrer"
+                >加入 Google 群组 <span aria-hidden="true">↗</span></a
+              >
+            </li>
+            <li>
+              <a
+                href="https://play.google.com/apps/testing/io.github.truefav.mobile"
+                target="_blank"
+                rel="noopener noreferrer"
+                >在 Google Play 上加入测试 <span aria-hidden="true">↗</span></a
+              >
+            </li>
+            <li>
+              <a
+                href="https://play.google.com/store/apps/details?id=io.github.truefav.mobile"
+                target="_blank"
+                rel="noopener noreferrer"
+                >在 Android 设备上安装 <span aria-hidden="true">↗</span></a
+              >
+            </li>
+          </ol>
+          <p>如果方便，请连续参与测试至少 14 天。</p>
+          <p class="test-feedback">
+            如果遇到困难，请通过 Google Play
+            的私密反馈告诉我们你想做什么、在哪个页面遇到问题、实际发生了什么。请勿填写个人信息、保存的网址或笔记。
+          </p>
+          <details>
+            <summary>找不到应用？</summary>
+            <p>
+              加入群组后，请完成第 2
+              步的测试注册。测试开始前或刚注册时，应用可能还不会显示，请稍后再试。如果正在参加内部测试，请先退出内部测试。
+            </p>
+          </details>
+        </div>
+        <figure>
+          <video
+            controls
+            playsinline
+            preload="none"
+            aria-labelledby="android-preview"
+            poster="../android/en.png"
+            src="../android/en.mp4"
+          >
+            <track kind="captions" label="简体中文" srclang="zh-CN" src="../android/zh-CN.vtt" default />
+          </video>
+          <figcaption id="android-preview">30 秒了解 Android 版</figcaption>
+        </figure>
+      </section>
       <section id="faq" aria-labelledby="questions">
-        <p class="label">常见问题</p>
-        <h2 id="questions">开始使用前</h2>
-        <details open>
-          <summary>我的卡片保存在哪里？</summary>
-          <p>
-            卡片最初保存在当前浏览器的个人资料中。清除网站数据或卸载扩展可能会删除本地副本。同步是可选的。初次使用时，建议<a
-              href="../../guide/zh-CN/#sync"
-              >通过 Google Drive 或 Dropbox 同步</a
-            >，这样就能在手机等其他设备上使用同一批卡片。即使电脑故障，也能在新设备上连接同一账号，恢复已同步的卡片。
-          </p>
-          <p>
-            浏览器会将卡片直接发送到你选择的存储服务。删除操作也会同步，请另行<a
-              href="../../guide/zh-CN/#backup"
-              >备份</a
-            >。原文件不会同步。
-          </p>
-        </details>
-        <details id="continuity">
-          <summary>如果 TrueFav 停止服务，我还能查看保存的内容吗？</summary>
-          <p>
-            可以。请提前<a href="../../guide/zh-CN/#backup">导出备份</a
-            >。即使无法访问官网，用文本编辑器打开本地的 JSONL
-            文件，仍然能查看笔记和网址。如果还想保留已保存的文章正文，请在导出时选择包含正文。
-          </p>
-          <p>如果原网站删除了网页或外部图片，你可能就无法再查看这些内容。请另行保管原始文件。</p>
-        </details>
-        <details>
-          <summary>开发者会收到哪些信息？</summary>
-          <p>
-            在本机保存和搜索时，TrueFav
-            不会将卡片内容、笔记或搜索词发送给开发者。预览链接时，浏览器可能会访问目标网站或图片提供方。官方云端
-            MCP 服务器会临时处理你选择的内容，保存身份验证信息和有效期等，但不保存卡片或笔记的内容。AI
-            服务提供方可能会在对话历史中保留搜索结果。
-          </p>
-        </details>
-        <details>
-          <summary>网页版和扩展版共用一个收藏库吗？</summary>
-          <p>
-            两者分别存储数据。你可以<a href="../../guide/zh-CN/#chrome">一次性复制卡片</a
-            >，也可以将两者连接到同一个同步账号。选择默认打开哪个收藏库不会移动卡片。
-          </p>
-        </details>
-        <details>
-          <summary>需要付费吗？</summary>
-          <p>TrueFav 免费使用。存储服务或 AI 服务提供方可能会对其服务收费。</p>
-        </details>
+        <div>
+          <p class="label">常见问题</p>
+          <h2 id="questions">开始使用前</h2>
+        </div>
+        <div>
+          <details open>
+            <summary>我的卡片保存在哪里？</summary>
+            <p>
+              卡片最初保存在当前浏览器的个人资料中。清除网站数据或卸载扩展可能会删除本地副本。同步是可选的。初次使用时，建议<a
+                href="../../guide/zh-CN/#sync"
+                >通过 Google Drive 或 Dropbox 同步</a
+              >，这样就能在手机等其他设备上使用同一批卡片。即使电脑故障，也能在新设备上连接同一账号，恢复已同步的卡片。
+            </p>
+            <p>
+              浏览器会将卡片直接发送到你选择的存储服务。删除操作也会同步，请另行<a
+                href="../../guide/zh-CN/#backup"
+                >备份</a
+              >。原文件不会同步。
+            </p>
+          </details>
+          <details>
+            <summary>网页版和扩展版共用一个收藏库吗？</summary>
+            <p>
+              <strong>两者分别存储数据。</strong
+              >通过右键或社交平台点赞保存的卡片，请到扩展程序的收藏库中查看。更改默认打开的收藏库不会移动卡片。
+            </p>
+            <p>
+              你可以在扩展程序中<a href="../../guide/zh-CN/#chrome">一次性复制网页版的卡片</a
+              >，也可以将两者连接到同一个云端账号进行<a href="../../guide/zh-CN/#sync">同步</a>。
+            </p>
+          </details>
+          <details id="continuity">
+            <summary>如果 TrueFav 停止服务，我还能查看保存的内容吗？</summary>
+            <p>
+              可以。请提前<a href="../../guide/zh-CN/#backup">导出备份</a
+              >。即使无法访问官网，用文本编辑器打开本地的 JSONL
+              文件，仍然能查看笔记和网址。如果还想保留已保存的文章正文，请在导出时选择包含正文。
+            </p>
+            <p>如果原网站删除了网页或外部图片，你可能就无法再查看这些内容。请另行保管原始文件。</p>
+          </details>
+          <details>
+            <summary>开发者会收到哪些信息？</summary>
+            <p>
+              在本机保存和搜索时，TrueFav
+              不会将卡片内容、笔记或搜索词发送给开发者。预览链接时，浏览器可能会访问目标网站或图片提供方。官方云端
+              MCP 服务器会临时处理你选择的内容，保存身份验证信息和有效期等，但不保存卡片或笔记的内容。AI
+              服务提供方可能会在对话历史中保留搜索结果。
+            </p>
+          </details>
+
+          <details>
+            <summary>需要付费吗？</summary>
+            <p>TrueFav 免费使用。存储服务或 AI 服务提供方可能会对其服务收费。</p>
+          </details>
+        </div>
       </section>
       <section id="developers" aria-labelledby="dev">
         <p class="label">开源</p>
         <h2 id="dev">参与 TrueFav 开发</h2>
         <p>TrueFav 自行编写的代码以 MIT 许可证发布。即使我们停止维护，任何人仍可修改和再分发这些代码。</p>
-        <p>
-          TrueFav
-          采用插件架构。你可以在自己的构建版本中添加新的内容来源或收藏库功能，然后运行测试。开发者指南目前为日语版。
-        </p>
-        <div class="guides">
-          <article>
-            <h3>添加社交网站</h3>
-            <p>定义支持哪些网址，以及用户保存帖子时如何读取内容。</p>
-            <a href="https://github.com/TrueFav/TrueFav/blob/main/docs/integrations.md">接入指南</a
-            ><a href="https://github.com/TrueFav/TrueFav/blob/main/src/integrations/example/capture.ts"
-              >来源插件示例</a
-            >
-          </article>
-          <article>
-            <h3>扩展收藏库功能</h3>
-            <p>通过收藏库提供的接口新增操作，或在卡片上显示更多信息。</p>
-            <a href="https://github.com/TrueFav/TrueFav/blob/main/docs/features.md">功能开发指南</a
-            ><a href="https://github.com/TrueFav/TrueFav/blob/main/src/integrations/features/example.ts"
-              >功能插件示例</a
-            >
-          </article>
-        </div>
+        <details class="plugins">
+          <summary>添加社交平台或收藏库功能</summary>
+          <p>
+            TrueFav
+            采用插件架构。你可以在自己的构建版本中添加新的内容来源或收藏库功能，然后运行测试。开发者指南目前为日语版。
+          </p>
+          <div class="guides">
+            <article>
+              <h3>添加社交网站</h3>
+              <p>定义支持哪些网址，以及用户保存帖子时如何读取内容。</p>
+              <a href="https://github.com/TrueFav/TrueFav/blob/main/docs/integrations.md">接入指南</a
+              ><a href="https://github.com/TrueFav/TrueFav/blob/main/src/integrations/example/capture.ts"
+                >来源插件示例</a
+              >
+            </article>
+            <article>
+              <h3>扩展收藏库功能</h3>
+              <p>通过收藏库提供的接口新增操作，或在卡片上显示更多信息。</p>
+              <a href="https://github.com/TrueFav/TrueFav/blob/main/docs/features.md">功能开发指南</a
+              ><a href="https://github.com/TrueFav/TrueFav/blob/main/src/integrations/features/example.ts"
+                >功能插件示例</a
+              >
+            </article>
+          </div>
+        </details>
         <h3>我们如何使用 AI</h3>
         <p>
           TrueFav 的设计和开发有生成式 AI 参与，并经过自动化测试和浏览器测试。我们不会将你的卡片或笔记发送给
@@ -451,7 +482,7 @@
     <footer>
       <strong>TrueFav.</strong><a href="../../guide/zh-CN/">使用指南</a><a href="#developers">开发者</a
       ><a href="../../privacy.html#privacy-zh-CN" hreflang="zh-CN">隐私政策</a
-      ><a href="../" lang="ja" hreflang="ja">日本語</a><a href="../../">打开应用 ↗</a>
+      ><a href="../" lang="ja" hreflang="ja">日本語</a><a href="../../">打开网页版 ↗</a>
     </footer>
   </body>
 </html>

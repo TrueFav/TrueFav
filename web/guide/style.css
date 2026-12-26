@@ -44,6 +44,7 @@ a:hover {
   text-decoration-thickness: 2px;
 }
 a:focus-visible,
+button:focus-visible,
 summary:focus-visible {
   outline: 3px solid #356b79;
   outline-offset: 4px;
@@ -191,8 +192,156 @@ h1 {
 .demo span {
   font-size: 19px;
 }
-/* 旧来の章リンクを開いた場合は、該当する詳細と目次を最初から表示する。
-   :has に未対応の環境と印刷時には両方の本文を残す。 */
+/* 本文と目次は検索を使わない場合もそのまま読めるようにする。 */
+#find-help {
+  max-width: 720px;
+  margin: 24px auto 0;
+  scroll-margin-top: 20px;
+}
+#find-help label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 15px;
+  font-weight: bold;
+}
+.guide-field {
+  display: flex;
+  align-items: center;
+  padding-inline: 16px 4px;
+  border: 1px solid #ac9f90;
+  background: #fffdf8;
+  border-radius: 12px;
+  position: relative;
+}
+.guide-field:focus-within {
+  outline: 2px solid #356b79;
+  outline-offset: 2px;
+}
+.guide-field::before,
+.guide-field::after {
+  content: '';
+  color: var(--accent);
+}
+.guide-field::before {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  border: 2px solid;
+  border-radius: 50%;
+  margin: -3px 15px 0 0;
+}
+.guide-field::after {
+  position: absolute;
+  left: 28px;
+  top: calc(50% + 6px);
+  width: 8px;
+  border-top: 2px solid;
+  transform: rotate(45deg);
+}
+.guide-field input {
+  font: inherit;
+  font-size: 16px;
+  color: var(--ink);
+  background: transparent;
+  border: 0;
+  outline: 0;
+  padding: 8px 0;
+  flex: 1;
+  min-width: 0;
+}
+.guide-field input::-webkit-search-cancel-button {
+  display: none;
+}
+.guide-field input::placeholder {
+  color: var(--muted);
+}
+#find-help button,
+.guide-reading button {
+  border: 0;
+  background: none;
+  color: var(--accent);
+  cursor: pointer;
+  min-height: 44px;
+  font: inherit;
+  font-weight: 600;
+}
+#find-help .guide-field button {
+  font-size: 22px;
+  min-width: 44px;
+}
+#find-help [role='status']:not(:empty) {
+  margin-top: 14px;
+  color: var(--muted);
+  font-size: 14px;
+}
+#guide-results {
+  list-style: none;
+  padding: 0;
+  font-size: 14px;
+}
+#guide-results a {
+  display: block;
+  line-height: 1.65;
+  padding: 14px 8px;
+  text-decoration: none;
+  border-bottom: 1px solid var(--line);
+}
+#guide-results strong {
+  display: block;
+  color: var(--accent);
+  margin-bottom: 4px;
+  font-size: 16px;
+}
+#guide-results a:hover,
+#guide-results a:focus-visible {
+  background: #fffdf8;
+}
+#guide-results a:hover strong,
+.guide-reading button:hover,
+#find-help .guide-more:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+#guide-results span {
+  color: var(--ink);
+}
+.guide-reading:not([hidden]) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  font-size: 14px;
+  background: var(--paper);
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  border-block: 1px solid var(--line);
+}
+.guide-reading a {
+  padding: 10px 6px;
+}
+.guide-reading:not([hidden]) ~ .layout #contents {
+  top: 68px;
+  max-height: calc(100dvh - 84px);
+}
+main .guide-match {
+  scroll-margin-top: 120px;
+  outline: 2px solid var(--accent);
+  outline-offset: 5px;
+  border-radius: 2px;
+}
+@media print {
+  #find-help,
+  .guide-reading:not([hidden]) {
+    display: none;
+  }
+  main .guide-match {
+    outline: none;
+  }
+}
+/* 章への直リンクでは目次と該当する詳細を開く。
+   :has に未対応の環境と印刷時は、すべての本文を残す。 */
 .guide-views {
   display: flex;
   justify-content: center;
@@ -212,26 +361,33 @@ h1 {
 }
 @media screen {
   main:not(:has(.layout :target)) .layout,
-  main:has(.layout :target) #start {
+  main:not(:has(#use-cases:target, #use-cases :target)) #use-cases,
+  main:has(.layout :target, #use-cases:target, #use-cases :target) #start {
     display: none;
   }
-  main:not(:has(.layout :target)) .guide-views a[href='#start'],
+  main:not(:has(.layout :target, #use-cases:target, #use-cases :target)) .guide-views a[href='#start'],
+  main:has(#use-cases:target, #use-cases :target) .guide-views a[href='#use-cases'],
   main:has(.layout :target) .guide-views a[href='#contents'] {
     color: var(--accent);
     border-color: currentColor;
   }
 }
-#start {
+#start,
+#use-cases {
   scroll-margin-top: 104px;
   margin-top: 26px;
 }
-#start > p {
+#start > p,
+#use-cases > p {
   margin-top: 16px;
   font-size: 14px;
   color: var(--muted);
 }
 .guide-steps {
   counter-reset: lesson;
+}
+.guide-steps,
+.guide-examples {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 24px;
@@ -240,6 +396,10 @@ h1 {
 }
 .guide-steps li {
   counter-increment: lesson;
+}
+.guide-steps li,
+.guide-examples li {
+  margin: 0;
   display: flex;
   flex-direction: column;
   padding: 20px;
@@ -247,18 +407,23 @@ h1 {
   background: #fffdf8;
   border-radius: 12px;
 }
-.guide-steps h2 {
+.guide-steps h2,
+.guide-examples h2 {
   margin-bottom: 12px;
   font-size: 20px;
   gap: 9px;
 }
-.guide-steps li > a {
+.guide-steps li > a,
+.guide-examples li > a {
   margin-top: auto;
   padding-top: 16px;
   font-size: 14px;
 }
 .guide-steps li > h2::before {
   content: counter(lesson, decimal-leading-zero);
+}
+.guide-examples h2::before {
+  content: none;
 }
 .guide-feedback {
   margin: 32px 0;
@@ -526,7 +691,8 @@ footer strong {
   }
 }
 @media (max-width: 800px) {
-  .guide-steps {
+  .guide-steps,
+  .guide-examples {
     grid-template-columns: minmax(0, 1fr);
     gap: 12px;
   }
@@ -575,6 +741,10 @@ footer strong {
   }
 }
 @media (max-width: 640px) {
+  .guide-views {
+    gap: 6px 14px;
+    font-size: clamp(13px, 3.5vw, 16px);
+  }
   body {
     font-size: 15px;
   }

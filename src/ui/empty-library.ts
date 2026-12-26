@@ -9,6 +9,7 @@ interface EmptyLibraryOptions {
   web: boolean;
   loadFailed: boolean;
   trashCount: number;
+  otherLibrary?: HTMLButtonElement | HTMLAnchorElement;
   handoff?: HTMLButtonElement;
   addBookmark(): void;
   addNote(): void;
@@ -193,7 +194,7 @@ export function emptyLibrary(options: EmptyLibraryOptions) {
     );
   }
 
-  if (guide) empty.append(guide);
+  if (guide && trashCount) empty.append(guide);
   actions.append(
     button(
       uiText('URLを貼り付ける', 'Paste a URL'),
@@ -210,7 +211,7 @@ export function emptyLibrary(options: EmptyLibraryOptions) {
     actions.append(
       button(
         uiText('SNS連携を設定', 'Set up social sites'),
-        'button secondary',
+        'button secondary empty-social-setup',
         () => openSettings('social'),
         'link',
       ),
@@ -230,6 +231,34 @@ export function emptyLibrary(options: EmptyLibraryOptions) {
   empty.append(actions);
 
   if (!trashCount) {
+    if (options.otherLibrary || options.handoff) {
+      const existing = el('section', 'empty-existing');
+      existing.append(
+        el(
+          'h3',
+          '',
+          web
+            ? uiText('拡張版で保存しましたか？', 'Saved something in the extension?')
+            : uiText('Web版で保存しましたか？', 'Saved something in the web app?'),
+        ),
+        el(
+          'p',
+          '',
+          uiText(
+            '元の一覧を開くだけなら、コピーも同期も不要です。',
+            'You can open the original library without copying or syncing.',
+          ),
+        ),
+      );
+      const links = el('div', 'empty-actions');
+      if (options.otherLibrary) links.append(options.otherLibrary);
+      if (options.handoff) {
+        options.handoff.id = 'handoff-open';
+        links.append(options.handoff);
+      }
+      existing.append(links);
+      empty.append(existing);
+    }
     const demo = el('div', 'empty-demo');
     const tour = el(
       'a',
@@ -243,8 +272,9 @@ export function emptyLibrary(options: EmptyLibraryOptions) {
       el('small', '', uiText('デモでの変更は保存されません。', 'Changes in the demo won’t be saved.')),
     );
     empty.append(demo);
+    if (guide) demo.append(guide);
     // 開いた時点ではクラウドに接続しない。引き継ぎ方法は利用者が選ぶ。
-    const { recommendation } = syncGuidance(web);
+    const { recommendation, benefits } = syncGuidance(web);
     const transfer = el('section', 'empty-transfer');
     const connect = el('div', 'empty-actions');
     connect.append(
@@ -259,28 +289,19 @@ export function emptyLibrary(options: EmptyLibraryOptions) {
     transfer.append(
       el('h3', '', recommendation ?? uiText('すでにTrueFavをお使いですか？', 'Already using TrueFav?')),
     );
-    if (recommendation)
-      transfer.append(
-        el(
-          'p',
-          '',
-          uiText(
-            'スマホの共有メニューを設定し、PCとスマホの両方で同じアカウントに接続します。同期済みのカードはPCが故障しても引き継げます。',
-            'Set up sharing on your phone, then connect both devices to the same cloud account. If your computer breaks, you can recover your synced cards on a new one.',
-          ),
-        ),
-      );
+    if (recommendation) transfer.append(el('p', '', benefits));
     const choices = el('div', 'empty-actions');
-    if (options.handoff) {
-      options.handoff.id = 'handoff-open';
-      choices.append(options.handoff);
-    }
     choices.append(
       backup,
       button(transferTitle(), 'button secondary guide-transfer', options.transfer, 'arrow'),
     );
-    transfer.append(
-      connect,
+    const more = el('details', 'empty-restore');
+    more.append(
+      el(
+        'summary',
+        '',
+        uiText('バックアップの復元・他サービスからの移行', 'Restore a backup or import from another app'),
+      ),
       el(
         'p',
         'empty-import-note',
@@ -296,6 +317,7 @@ export function emptyLibrary(options: EmptyLibraryOptions) {
       ),
       choices,
     );
+    transfer.append(connect, more);
     empty.append(transfer);
     if (!web && hasPagePanel(webext())) empty.append(chromeTips(webext(), openSettings));
     empty.append(privacyNotice());

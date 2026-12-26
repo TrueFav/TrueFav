@@ -8,6 +8,7 @@ import { enableInitialSites, listSocialSites, socialStartKey } from '../lib/soci
 import { userErrorMessage } from '../lib/user-error';
 import { toast } from './dialogs';
 import { button, el } from './elements';
+import { foldInitialOptions } from './first-use';
 import { isDemo, library, web } from './library-state';
 import { filterKey } from './side-panel-filters';
 import { availableCaptureServices, siteLabel, siteTerms } from './social-options';
@@ -219,6 +220,11 @@ export async function showSocialStart(main: HTMLElement) {
     apply,
   );
   panel.append(sites, notice, footer);
+  foldInitialOptions(
+    panel,
+    uiText('SNSの保存を設定する（Xはオン）', 'Choose social sites to save from (X is on)'),
+    later,
+  );
 
   function hide() {
     api.storage.onChanged.removeListener(changed);

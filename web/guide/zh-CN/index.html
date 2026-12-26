@@ -5,7 +5,7 @@
     <meta name="referrer" content="no-referrer" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'"
+      content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'"
     />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#faf7f0" />
@@ -16,6 +16,7 @@
     <title>TrueFav 使用指南｜保存、搜索、同步与连接 AI 助手</title>
     <link rel="icon" href="../../icons/192.png" />
     <link rel="stylesheet" href="../style.css" />
+    <script src="../search.js" defer></script>
   </head>
   <body id="top">
     <header>
@@ -83,8 +84,33 @@
           <path fill="#dca34f" d="M298 22Q298 39 314 41Q298 43 298 60Q295 44 282 41Q296 38 298 22Z" />
         </svg>
       </div>
+      <div id="find-help" role="search" hidden>
+        <label for="guide-keyword">搜索使用指南</label>
+        <div class="guide-field">
+          <input
+            id="guide-keyword"
+            type="search"
+            placeholder="换手机、同步、图片不显示"
+            aria-controls="guide-results"
+            autocomplete="off"
+            spellcheck="false"
+            enterkeyhint="search"
+          />
+          <button type="button" aria-label="清除搜索" hidden>×</button>
+        </div>
+        <p role="status" data-count="找到 {n} 条结果" data-empty="没有找到相关内容，请换个词试试。"></p>
+        <ol id="guide-results"></ol>
+        <button type="button" class="guide-more" hidden>显示其余结果</button>
+      </div>
+      <div class="guide-reading" hidden>
+        <button type="button">↑ 返回搜索结果</button>
+        <a target="_blank" rel="noopener noreferrer" hidden
+          >打开网页版设置 <span aria-hidden="true">↗</span></a
+        >
+      </div>
       <nav class="guide-views" aria-label="选择指南">
         <a href="#start">快速入门</a>
+        <a href="#use-cases">使用场景</a>
         <a href="#contents">详细指南</a>
       </nav>
       <article id="start" aria-label="快速入门">
@@ -106,7 +132,7 @@
           <li>
             <h2>跨设备同步（可选）</h2>
             <p>
-              卡片保存在当前浏览器中。如需在手机上查看，请先更新所有设备并备份，再到“存储与同步”中连接同一个
+              卡片保存在当前浏览器中。首次保存后点击“在其他设备上使用”，即可打开“存储与同步”。请先更新所有设备并备份，再连接同一个
               Google Drive 或 Dropbox 账号。
             </p>
             <a href="#sync">开始同步前的注意事项 <span aria-hidden="true">→</span></a>
@@ -117,6 +143,33 @@
             >备份</a
           >。
         </p>
+      </article>
+      <article id="use-cases" aria-label="按使用场景查看示例">
+        <ul class="guide-examples">
+          <li>
+            <h2>找回看过的帖子</h2>
+            <p>
+              把 X
+              上介绍咖啡馆的帖子链接粘贴到网页版，在“我的笔记”中写下<strong>靠窗看书</strong>并保存。即使忘了店名，在同一列表里搜索“靠窗”也能找到这条帖子。
+            </p>
+            <a href="#social">用 Chrome 扩展保存点赞的帖子 <span aria-hidden="true">→</span></a>
+          </li>
+          <li>
+            <h2>周末再读文章</h2>
+            <p>
+              保存感兴趣的文章网址，在卡片详情中加入<strong>“稍后查看”</strong>。周末打开“看板”→“稍后查看”，就能从收集的文章中挑一篇来读。
+            </p>
+            <a href="#board">整理读完的文章，重温旧卡片 <span aria-hidden="true">→</span></a>
+          </li>
+          <li>
+            <h2>整理旅行资料</h2>
+            <p>
+              保存几家想去的咖啡馆，点击“添加笔记”，标题填“京都旅行”。用<strong>“关联卡片”</strong>选中一家咖啡馆并保存笔记。旅行时就能从笔记里的链接打开这家店的卡片。
+            </p>
+            <a href="#card-detail-open">从笔记打开并编辑关联的卡片 <span aria-hidden="true">→</span></a>
+          </li>
+        </ul>
+        <p>想让 AI 找出这些咖啡馆的共同点？请先<a href="#cloud-mcp">选择要共享的卡片</a>。</p>
       </article>
       <div class="layout">
         <nav id="contents" aria-label="本页目录">
@@ -161,8 +214,7 @@
               链接可以单独保存。若卡片在回收站中，请先恢复。
             </p>
             <p>
-              <strong>网页版的“显示网站图标”</strong
-              >在首次设置时已预先勾选，点击“应用选择”后才会获取图标。选择“稍后”会保持关闭状态。可在每台设备的“高级设置”中更改。
+              网页版的<strong>“显示网站图标”</strong>最初处于折叠状态。展开后可见选项已勾选，点击“应用选择”后才会获取图标。选择“稍后”会保持关闭状态。可在每台设备的“高级设置”中更改。
             </p>
             <p>
               启用后，当普通网页卡片出现在屏幕上时，设备会直接向相应的公开 HTTPS 网站请求
@@ -213,7 +265,7 @@
               TrueFav
               会在此设备上自动保存草稿，重新编辑时可以恢复。草稿不会发送到外部，也不会同步。保存笔记后，草稿会自动删除。
             </p>
-            <p>
+            <p id="checklist">
               试着在第一行输入 <code>## 旅行准备</code>，在下一行输入
               <code>- [ ] 买车票</code>。输入框正下方的预览区会实时显示标题和清单。
             </p>
@@ -365,6 +417,11 @@
                 扩展程序中关闭<strong>“保存可搜索的文章正文”</strong>，即可停止获取新正文和重新访问时的更新。已保存的正文仍可搜索。如只想停止某个网站的更新，请在<strong>“重新打开文章时更新”</strong>中移除该网站。
               </p>
             </details>
+            <h3 id="board">整理读完的文章，重温旧卡片</h3>
+            <p>
+              在卡片详情中展开“稍后查看、继续查看和提醒”，选择“稍后查看”。读完后，在“看板”→“稍后查看”中点击“完成”，文章会从该列表中移除，原卡片仍会保留。
+            </p>
+            <p>在手机网页版中，从菜单打开“看板”。“重新发现”每天会从至少一周前保存的卡片中选出最多 3 张。</p>
           </section>
           <section id="chrome">
             <h2>使用 Chrome 扩展</h2>
@@ -601,12 +658,16 @@
             </p>
             <p>如需恢复原来的新标签页，只需在 Chrome 的扩展程序管理页面停用 TrueFav New Tab。</p>
 
-            <h3>选择默认收藏库</h3>
+            <h3 id="library-choice">选择默认收藏库</h3>
             <p>
               如果官方网页版和商店版扩展都是 0.19.2
               或更高版本，就可以从官方网页版打开扩展版的收藏库。首次访问时，选择扩展版或继续使用网页版。以后可以在<strong
                 >常规 → 默认收藏库</strong
               >中更改。如果只是临时需要使用网页版，请点击原标签页中的链接。选择收藏库不会移动卡片。
+            </p>
+            <p id="use-once">
+              找不到卡片时，可从空列表或“存储与同步”打开另一个收藏库。在 Chrome
+              应用商店版扩展中点击<strong>“打开网页版列表”</strong>。选好默认收藏库后，也可从官方网页版首页点击<strong>“打开扩展程序的收藏库”</strong>。只切换这一次，默认收藏库和卡片的保存位置均不变。
             </p>
             <h3>从网页版迁移</h3>
             <p>
@@ -710,14 +771,14 @@
           <section id="social">
             <h2>保存社交网站的帖子</h2>
             <p>
-              全新安装 Chrome 扩展版 0.20.1
-              后，首次打开收藏库时可选择侧边栏显示的内容。<strong>“以书签为主”</strong>会关闭包括 X
-              在内的所有社交网站的自动保存。<strong>“以社交帖子为主”</strong>显示社交帖子，<strong>“两者都用”</strong>同时显示书签和社交帖子。你还可以单独选择点击工具栏图标时打开页内侧边栏还是
-              TrueFav 收藏库。
+              首次使用 Chrome 扩展时，无需设置即可保存网址和笔记。要设置社交平台，请展开列表顶部的<strong
+                >“设置要保存的社交平台（X 已开启）”</strong
+              >。
             </p>
+            <p>“选择常用的社交网站”默认只启用 X。仅展开设置不会请求额外权限。更新时会保留原有设置。</p>
             <p>
-              若要保存社交帖子，请在<strong>“选择常用的社交网站”</strong>中选择网站。默认只启用
-              X。仅打开列表不会请求额外权限。从旧版更新时会保留原有设置。
+              “以书签为主”会关闭包括 X
+              在内的所有社交网站的自动保存。“以社交帖子为主”会在侧边栏显示社交帖子，“两者都用”同时显示书签和社交帖子。也可以选择点击工具栏图标时打开的界面。
             </p>
             <p>
               可选择 X、pixiv、YouTube、Bluesky、misskey.io、TikTok、Niconico 动画、Niconico 静画和
@@ -782,7 +843,7 @@
               0.20.0 起，如看到<strong>“查看帖子”</strong>，请点击它。TrueFav
               会打开已有卡片，或者自动填入网址，供你确认后保存。如果无法确定是哪一条帖子，请点击<strong>“打开收藏库”</strong>。找不到帖子时，将链接粘贴到“添加网址”中。无需取消点赞。
             </p>
-            <details>
+            <details id="capture-check">
               <summary>关闭了提示，或保存时没有反应怎么办？</summary>
               <p>
                 保持原标签页打开，<strong>先别刷新</strong>，在扩展版中选择<strong
@@ -1144,6 +1205,23 @@
                 AI 共享的影响后，点击“使用所选版本继续同步”。未选择的版本会从云端移除。
               </p>
             </details>
+            <details id="sync-backup">
+              <summary>同步和备份有什么区别？</summary>
+              <p>
+                同步会将最新更改（包括删除操作）应用到其他设备。备份保留了创建时的数据副本，可用来恢复数据。建议将备份另存到同步位置以外的地方，以防误删卡片。
+              </p>
+              <p><a href="#backup">如何备份</a></p>
+            </details>
+            <details id="sync-check">
+              <summary>更改没有同步怎么办？</summary>
+              <p>
+                <strong>保存正在编辑的笔记，然后关闭其他所有 TrueFav 标签页。</strong>
+                此标签页接管同步后，打开“存储与同步”，选择“立即同步”。
+              </p>
+              <p>
+                如果授权已过期，请先保存笔记再重新连接。授权后，请等待返回的标签页完成操作，不要刷新页面。
+              </p>
+            </details>
           </section>
           <section id="profiles">
             <h2>分开管理工作和个人卡片</h2>
@@ -1370,7 +1448,10 @@
           </section>
           <section id="backup">
             <h2>备份与还原</h2>
-            <p>
+            <p id="storage-restore">
+              在空列表中展开<strong>“恢复备份或从其他应用导入”</strong>，再点击“导入备份”。
+            </p>
+            <p id="storage-size">
               在要查看的收藏库中，点击<strong>“备份与数据管理 → 存储空间使用明细 → 查看用量”</strong
               >，即可查看卡片和笔记、附图、文章正文和索引、文件封面和搜索信息、自动备份的占用空间。估算值包含回收站，可能与实际释放的空间不同。
             </p>

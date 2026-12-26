@@ -281,8 +281,10 @@
   padding: 5px;
   border: 1px solid var(--line);
   border-radius: 12px;
-  max-height: 32vh;
+  max-height: min(48vh, 480px);
   overflow: auto;
+  overflow-anchor: none;
+  overscroll-behavior: contain;
 }
 .settings-match {
   display: flex;

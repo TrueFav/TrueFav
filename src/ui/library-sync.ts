@@ -5,6 +5,8 @@ import { userErrorMessage } from '../lib/user-error';
 import type { WebLogin } from '../lib/web-auth';
 import { action, panelUpdates } from './dialogs';
 import { button, el, icon } from './elements';
+import { firstSaveHint } from './first-use';
+import { syncGuidance } from './sync-guidance';
 import { isDemo, library, providerNames, web } from './library-state';
 import { connectFromLibrary } from './storage-panel';
 import { otherTabInfo, reconnectLabel, syncingLabel, tabGuidance } from './sync-status';
@@ -28,6 +30,20 @@ export function offlineLabel() {
 
 // 上部のボタン、サイドバー、複数タブの案内を同じ状態から更新する。
 export function createLibrarySync(openStorage: () => void) {
+  const firstSave = firstSaveHint(web ? 'web' : 'extension', openStorage);
+  const canSuggestSync = !isDemo && !inProfile() && !!syncGuidance(web).recommendation;
+  let showingFirstCard = false;
+  function updateFirstSave(visible: boolean) {
+    showingFirstCard = visible;
+    // 起動直後は同期担当のタブが決まるまで待機中。未接続が確定するまでは表示だけ保留する。
+    const { status, provider } = library.sync;
+    const local = !provider && (status === 'local' || status === 'standby');
+    firstSave.update(
+      library.posts.length,
+      canSuggestSync && local && !library.loadFailed && !library.transferring && !library.trash.length,
+      visible && status === 'local',
+    );
+  }
   const syncPill = button(
     uiText('この端末に保存', 'On this device'),
     'sync-pill',
@@ -126,6 +142,7 @@ export function createLibrarySync(openStorage: () => void) {
   function update(next: SyncState) {
     const progressOnly = library.sync.status === 'syncing' && next.status === 'syncing' && next.progress;
     library.sync = next;
+    if (!progressOnly) updateFirstSave(showingFirstCard);
     // 件数の更新では、設定全体の再描画や保護状態の再集計を繰り返さない。
     if (progressOnly && !isDemo) {
       const label = syncingLabel(next);
@@ -153,5 +170,13 @@ export function createLibrarySync(openStorage: () => void) {
     }
   }
 
-  return { syncPill, statusPanel, tabNotice, renderStatus, start };
+  return {
+    syncPill,
+    statusPanel,
+    tabNotice,
+    firstSave: firstSave.panel,
+    updateFirstSave,
+    renderStatus,
+    start,
+  };
 }

@@ -5,7 +5,7 @@
     <meta name="referrer" content="no-referrer" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'"
+      content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'"
     />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#faf7f0" />
@@ -16,6 +16,7 @@
     <title>TrueFavの使い方｜最初の保存から検索・同期・バックアップまで</title>
     <link rel="icon" href="../icons/192.png" />
     <link rel="stylesheet" href="./style.css" />
+    <script src="./search.js" defer></script>
   </head>
   <body id="top">
     <header>
@@ -86,8 +87,37 @@
           <path fill="#dca34f" d="M298 22Q298 39 314 41Q298 43 298 60Q295 44 282 41Q296 38 298 22Z" />
         </svg>
       </div>
+      <div id="find-help" role="search" hidden>
+        <label for="guide-keyword">使い方を検索</label>
+        <div class="guide-field">
+          <input
+            id="guide-keyword"
+            type="search"
+            placeholder="機種変更、同期、画像が出ない"
+            aria-controls="guide-results"
+            autocomplete="off"
+            spellcheck="false"
+            enterkeyhint="search"
+          />
+          <button type="button" aria-label="検索をクリア" hidden>×</button>
+        </div>
+        <p
+          role="status"
+          data-count="検索結果 {n}件"
+          data-empty="見つかりませんでした。別の言葉でお試しください。"
+        ></p>
+        <ol id="guide-results"></ol>
+        <button type="button" class="guide-more" hidden>残りの結果を表示</button>
+      </div>
+      <div class="guide-reading" hidden>
+        <button type="button">↑ 検索結果に戻る</button>
+        <a target="_blank" rel="noopener noreferrer" hidden
+          >Web版の設定を開く <span aria-hidden="true">↗</span></a
+        >
+      </div>
       <nav class="guide-views" aria-label="使い方を選ぶ">
         <a href="#start">はじめての使い方</a>
+        <a href="#use-cases">目的別</a>
         <a href="#contents">詳しい使い方</a>
       </nav>
       <article id="start" aria-label="はじめての使い方">
@@ -109,7 +139,7 @@
           <li>
             <h2>別の端末でも使う（任意）</h2>
             <p>
-              保存先はこのブラウザです。スマホでも見たいときは、全端末を更新してバックアップを取り、「保存先と同期」で同じGoogle
+              保存先はこのブラウザです。最初の保存後に「ほかの端末でも使う」を押すと「保存先と同期」が開きます。全端末を更新し、バックアップを取ってから同じGoogle
               DriveかDropboxに接続します。
             </p>
             <a href="#sync">同期を始める前に <span aria-hidden="true">→</span></a>
@@ -118,6 +148,35 @@
         <p>
           貼り付け時に画像を探すため、リンク先に接続する場合があります。
           同期は削除も反映します。大切なカードは別に<a href="#backup">バックアップ</a>を残しましょう。
+        </p>
+      </article>
+      <article id="use-cases" aria-label="目的別の使い方">
+        <ul class="guide-examples">
+          <li>
+            <h2>SNSの投稿を探し直す</h2>
+            <p>
+              Xで喫茶店を紹介する投稿を見つけたら、リンクをWeb版に貼り付けます。「自分のメモ」に<strong>窓際で読書</strong>と書いて保存。店名を忘れても、同じ一覧で「窓際」と検索すれば見つかります。
+            </p>
+            <a href="#social">Chrome拡張で「いいね」から保存する <span aria-hidden="true">→</span></a>
+          </li>
+          <li>
+            <h2>週末に記事を読む</h2>
+            <p>
+              気になる記事のURLを保存し、カードの詳細で<strong>「あとで見る」</strong>に追加。週末に「ボード」→「あとで見る」を開けば、読みたかった記事が並びます。
+            </p>
+            <a href="#board">読んだ記事の整理と再発見 <span aria-hidden="true">→</span></a>
+          </li>
+          <li>
+            <h2>旅の資料をまとめる</h2>
+            <p>
+              お店のページを保存したら、「メモを追加」で「京都旅行」というメモを作ります。<strong>「カードを関連付ける」</strong>でお店を選んで保存。旅先ではメモのリンクからお店のカードを開けます。
+            </p>
+            <a href="#card-detail-open">メモからカードを開いて編集する <span aria-hidden="true">→</span></a>
+          </li>
+        </ul>
+        <p>
+          保存したお店の共通点をAIに聞くなら、<a href="#cloud-mcp">共有するカードを選ぶ手順</a
+          >を確認してください。
         </p>
       </article>
       <div class="layout">
@@ -194,8 +253,7 @@
               >　0.20.0以降は、すでにカードがあればそのカードを使います。例えば、同じXの投稿は投稿者の名前が変わっても同じ投稿IDで判別します。YouTubeで再生位置を指定したリンクは、動画の先頭へのリンクとは別に保存できます。ゴミ箱にある場合は、先に復元してください。
             </p>
             <p>
-              <strong>Web版でサイトのアイコンを表示する</strong
-              >　初回はチェック済みです。「選択を反映」を押すまで取得せず、「あとで」を選ぶとオフのままです。端末ごとに「詳細設定」で変更できます。
+              Web版の<strong>「サイトのアイコンを表示」</strong>は初回は折りたたまれています。開くとチェック済みですが、「選択を反映」を押すまで取得しません。「あとで」を選ぶとオフのままです。端末ごとに「詳細設定」で変更できます。
             </p>
             <p>
               オンにすると、一般ページのカードが画面に入ったときに、端末から公開HTTPSサイトの
@@ -238,7 +296,7 @@
             <p>
               書きかけのメモはこの端末に下書きとして自動保存されます。編集を再開するときに復元できます。下書きは外部に送信されず、同期もされません。メモを保存すると下書きは削除されます。
             </p>
-            <p>
+            <p id="checklist">
               <code>## 旅の準備</code> と書き、次の行に
               <code>- [ ] 切符を買う</code>
               と入力してみましょう。入力欄のすぐ下に、見出しとチェックリストが表示されます。
@@ -389,6 +447,13 @@
                 Chrome拡張で「記事の保存時に本文も取得する」をオフにすると、本文の新規取得と再訪時の更新が止まります。取得済みの本文は引き続き検索できます。特定のサイトだけ更新を止めるには、「記事を開いたときに本文を更新」でそのサイトを解除します。
               </p>
             </details>
+            <h3 id="board">読み終えた記事を整理する・以前のカードを見返す</h3>
+            <p>
+              記事の「カードの詳細」で「あとで見る・続きから・再表示」を開き、「あとで見る」を選びます。読み終えたら「ボード」→「あとで見る」で「完了」を押すと、この一覧からだけ外れます。元のカードは残ります。
+            </p>
+            <p>
+              スマホのWeb版ではメニューから「ボード」を開きます。「再発見」には、1週間以上前に保存したカードが日替わりで最大3件並びます。
+            </p>
           </section>
           <section id="chrome">
             <h2>PCでChrome拡張を使う</h2>
@@ -617,6 +682,9 @@
             <p>
               選び直すには「設定とデータ管理」→「基本設定」→「いつも開く一覧」で「開く一覧を変更」を押します。元のタブから「今後はWeb版を使う」も選べます。
             </p>
+            <p id="use-once">
+              カードが見つからないときは、空の一覧か「保存先と同期」から別の一覧を開けます。ストア版では<strong>「Web版の一覧を開く」</strong>、いつも開く一覧を選んだ後の公式Web版トップでは<strong>「拡張版の一覧を開く」</strong>を押します。今回だけの切り替えで、既定の一覧もカードの保存先も変わりません。
+            </p>
             <details>
               <summary>拡張版を選んだのにWeb版が開いたとき</summary>
               <p>
@@ -763,10 +831,13 @@
             </p>
             <h3>Chrome拡張で「いいね」などをきっかけに保存する</h3>
             <p>
-              Chrome拡張0.20.1を新しく入れて一覧を初めて開くと、サイドバーに表示する内容を選べます。<strong>「ブックマーク中心」</strong>ではXを含むSNSの自動保存がオフになります。<strong>「SNS中心」</strong>はSNSの投稿、<strong>「両方使う」</strong>はブックマークとSNSの投稿を表示します。ツールバーのアイコンで開く画面は、表示内容とは別に「ページ内サイドバー」と「TrueFavの一覧」から選べます。
+              Chrome拡張では初回から、設定を開かずにURLやメモを保存できます。連携先を選ぶときは、一覧上部の<strong>「SNSの保存を設定する（Xはオン）」</strong>を開きます。
             </p>
             <p>
-              SNSを使う場合は<strong>「よく使うSNSを選ぶ」</strong>でサイトを選びます。最初はXだけがオンです。開いただけでは追加の権限を求めません。旧版からの更新時は、これまでの設定を引き継ぎます。
+              「よく使うSNSを選ぶ」では最初はXだけがオンです。開くだけで権限を求められることはありません。更新時は以前の設定が残ります。
+            </p>
+            <p>
+              「ブックマーク中心」ではXを含むSNSの自動保存がオフになります。「SNS中心」はサイドバーにSNSの投稿を、「両方使う」はブックマークとSNSの投稿を表示します。ツールバーのアイコンで開く画面も選べます。
             </p>
             <ol class="steps">
               <li>
@@ -830,7 +901,7 @@
             <p>
               SNSで「いいね」などが選択済みになっても保存が始まらない場合の通知です。Chrome拡張0.20.0以降で<strong>「投稿を確認」</strong>が出たら、押してリンクを確認します。保存済みならそのカードを開きます。未保存ならURLが入った追加画面が開くので、内容を確かめてから保存します。投稿を特定できないときは、<strong>「一覧を開く」</strong>で確認し、見当たらなければ「URLを追加」にリンクを貼り付けてください。「いいね」を外す必要はありません。
             </p>
-            <details>
+            <details id="capture-check">
               <summary>警告を閉じたときや、保存に反応しないとき</summary>
               <p>
                 元のタブを開いたまま、<strong>「設定とデータ管理」→「SNS連携」→「状態を再確認」</strong>を押します。<strong>再読み込みの前</strong>に確認してください。警告は最長10分間で、同じタブで同じ操作を正常に検知したり、連携をオフにしたり、ページを再読み込みしたりすると消えます。前の投稿は自動で再保存されません。
@@ -1458,7 +1529,14 @@
                 新形式でも編集日時が古い場合があります。カードごとに残す版を選び、削除やタグによるAI共有への影響を確認して「選んだ版で同期を再開」を押します。選ばなかった版はクラウドから取り除かれます。必要な内容は先に控えてください。
               </p>
             </details>
-            <details>
+            <details id="sync-backup">
+              <summary>同期とバックアップの違いは？</summary>
+              <p>
+                同期は、削除も含めて最新の変更をほかの端末に反映します。バックアップは、作成した時点のデータを復元するためのコピーです。誤って削除したときに備え、同期先とは別の場所にも残しましょう。
+              </p>
+              <p><a href="#backup">バックアップの手順</a></p>
+            </details>
+            <details id="sync-check">
               <summary>変更が反映されないときは？</summary>
               <p>
                 <strong>このタブで同期を管理するには、ほかのTrueFavタブをすべて閉じてください。</strong>
@@ -1676,7 +1754,10 @@
           </section>
           <section id="backup">
             <h2>バックアップと復元</h2>
-            <p>
+            <p id="storage-restore">
+              空の一覧から復元するには、<strong>「バックアップの復元・他サービスからの移行」</strong>を開き、「バックアップを取り込む」を押します。
+            </p>
+            <p id="storage-size">
               調べたい一覧の<strong>「バックアップとデータ管理」→「保存容量の内訳」→「容量を調べる」</strong>で、カード・メモ、添付画像、記事本文・索引、ファイルの表紙・検索情報、自動バックアップの容量を確認できます。ゴミ箱も含む概算で、実際に空く容量とは異なります。
             </p>
             <details id="local-care">
