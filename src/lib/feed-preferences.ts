@@ -3,7 +3,10 @@ import { socialInfo, type CaptureService } from './social';
 import { normalizeTags } from './validation';
 import { requireMain } from './feed-session';
 
-type Preferences = { tags: Partial<Record<CaptureService, string[]>>; lookup: boolean };
+type Preferences = {
+  tags: Partial<Record<CaptureService, string[]>>;
+  lookup: boolean;
+};
 const key = 'truefav:feed-preferences-v1';
 
 export async function feedPreferences(): Promise<Preferences> {

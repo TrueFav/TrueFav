@@ -1,5 +1,6 @@
 import { encode } from '@stacksjs/ts-webp';
 import { canvasWebP } from '../lib/canvas-webp';
+import { attachmentTotal, linkedImageHint, manualImageLabel, xImageLabel } from '../lib/attachment-labels';
 import { uiText } from '../lib/i18n';
 import { UserError, userErrorMessage } from '../lib/user-error';
 import {
@@ -151,7 +152,8 @@ function node<T extends keyof HTMLElementTagNameMap>(tag: T, cls: string, label 
 // 管理画面のダイアログと拡張の手動保存画面で、同じ添付欄を使う。
 const styles = `
 .tf-images{font:inherit;margin:15px 0 4px;color:#64584f;min-width:0}
-.tf-images .tf-heading{display:flex;align-items:center;justify-content:space-between;font-size:12px;font-weight:650;margin-bottom:7px}
+.tf-images .tf-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 10px;font-size:12px;font-weight:650;margin-bottom:7px}
+.tf-images .tf-linked{font-size:12px;line-height:1.6;overflow-wrap:anywhere;margin:0 0 8px}
 .tf-images .tf-count{font-variant-numeric:tabular-nums;color:#847569;font-weight:400}
 .tf-images .tf-picker{display:none}
 .tf-images .tf-drop[hidden],.tf-images .tf-note[hidden]{display:none}
@@ -177,12 +179,13 @@ export function attachmentEditor(
   host: HTMLElement,
   initial: Attachments | undefined,
   save: HTMLButtonElement,
-  { allowSharing = true, canAdd = () => !save.disabled } = {},
+  { allowSharing = true, canAdd = () => !save.disabled, linkedImages = 0 } = {},
 ) {
   const panel = node('section', 'tf-images');
-  const heading = node('div', 'tf-heading', uiText('添付画像', 'Attachments'));
+  const heading = node('div', 'tf-heading');
+  const title = node('span', 'tf-total', uiText('添付画像', 'Attachments'));
   const count = node('span', 'tf-count');
-  heading.append(count);
+  heading.append(title, count);
 
   const picker = node('input', 'tf-picker');
   picker.type = 'file';
@@ -218,6 +221,11 @@ export function attachmentEditor(
   );
 
   panel.append(node('style', '', styles), heading, list, drop, picker, message, note);
+  if (linkedImages) {
+    const info = node('div', 'tf-linked', xImageLabel(linkedImages));
+    info.append(node('p', 'tf-note', linkedImageHint()));
+    heading.after(info);
+  }
   if (allowSharing) panel.append(sharing);
 
   // キャンセルで元に戻せるよう、共有のチェックも含めて画像ごとにコピーして編集する。
@@ -230,11 +238,10 @@ export function attachmentEditor(
   function render() {
     list.replaceChildren();
     const bytes = images.reduce((n, img) => n + img.data.length, 0);
+    if (linkedImages) title.textContent = attachmentTotal(linkedImages, images.length);
     count.textContent =
       (bytes ? uiText('保存時 約', 'Estimated size: ') + Math.ceil(bytes / 1024) + ' KiB　' : '') +
-      images.length +
-      ' / ' +
-      MAX_IMAGES;
+      (linkedImages ? manualImageLabel(images.length, MAX_IMAGES) : images.length + ' / ' + MAX_IMAGES);
 
     drop.disabled = busy || images.length >= MAX_IMAGES;
     drop.hidden = images.length >= MAX_IMAGES;

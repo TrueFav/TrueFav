@@ -4,6 +4,10 @@ import { currentLanguage, uiText } from '../lib/i18n';
 import { UserError, userErrorMessage } from '../lib/user-error';
 import type { Annotations, Reviewable } from '../lib/types';
 import { bodyLabel, postAuthor, postText } from '../lib/post-details';
+import { xImageCount } from '../integrations/x/images';
+import { thumbnailLabel, xImageLabel } from '../lib/attachment-labels';
+import { savedSocialThumbnail } from '../lib/card-thumbnails';
+import { isSocialThumbnailPage } from '../lib/page-image';
 import { domainTag, isSiteTag } from '../lib/domain-tags';
 import type { AuthorChoice } from '../lib/author-history';
 import { authorEditor } from '../ui/author-editor';
@@ -47,7 +51,28 @@ function captureTitle(post: Reviewable): string {
   return uiText('メインに投稿のリンクを保存しました', 'Post link saved to Main');
 }
 
-function appendHeading(panel: HTMLElement, post: Reviewable | string, close: () => void) {
+// SNS上の表示は操作中のサイトの投稿に限定する。別プロファイルの受領通知には使わない。
+function captureThumbnail(post: Reviewable, insideTrueFav: boolean) {
+  if (!insideTrueFav && new URL(post.url).origin !== document.location.origin) return;
+  return savedSocialThumbnail(post);
+}
+
+function appendThumbnail(panel: HTMLElement, url: string) {
+  const frame = element('div', 'tf-social-thumb');
+  const preview = element('img');
+  preview.alt = '';
+  preview.referrerPolicy = 'no-referrer';
+  preview.decoding = 'async';
+  preview.onerror = () => {
+    preview.hidden = true;
+  };
+  preview.src = url;
+  frame.append(preview, element('span', '', thumbnailLabel()));
+  panel.append(frame);
+  return frame;
+}
+
+function appendHeading(panel: HTMLElement, post: Reviewable | string, close: () => void, standalone = false) {
   const heading = element('div', 'heading');
   const heart = element('span', 'heart', '♥');
   heart.setAttribute('aria-hidden', 'true');
@@ -59,7 +84,8 @@ function appendHeading(panel: HTMLElement, post: Reviewable | string, close: () 
   heading.append(heart, element('span', '', typeof post === 'string' ? post : captureTitle(post)), dismiss);
   panel.append(heading);
 
-  if (typeof post !== 'string' && post.review) {
+  if (typeof post === 'string') return;
+  if (post.review) {
     panel.classList.add('review');
     const source = element('p', 'source', post.url);
     source.title = post.url;
@@ -67,7 +93,13 @@ function appendHeading(panel: HTMLElement, post: Reviewable | string, close: () 
       panel.append(element('p', 'source', post.title));
     }
     panel.append(source);
+    // 拡張機能の確認画面では、添付画像の欄にまとめて表示する。
+    if (standalone) return;
   }
+
+  // Xの投稿写真はサムネイルと分け、枚数だけを知らせる。
+  const count = xImageCount(post);
+  if (count) panel.append(element('p', 'linked-images', xImageLabel(count)));
 }
 
 function appendEditor(panel: HTMLElement, post: Reviewable, close: () => void, api: PopoverAPI) {
@@ -142,19 +174,29 @@ function appendEditor(panel: HTMLElement, post: Reviewable, close: () => void, a
   const done = element('button', 'done', review ? uiText('保存する', 'Save') : uiText('完了', 'Done'));
   done.type = 'button';
 
+  // 動画・静画は保存候補の時点で既にpageImageが付く。通常ページの未選択の候補とは区別する。
+  const insideTrueFav = !!(api.standalone || api.profileName);
+  const thumbnail = captureThumbnail(post, insideTrueFav);
+  const candidate = insideTrueFav && post.kind === 'bookmark' && post.review?.pageImageCandidate;
   const image =
-    (api.standalone || api.profileName) && post.kind === 'bookmark' && post.review?.pageImageCandidate
-      ? pageImageChoice(post.url, post.review.pageImageCandidate)
-      : undefined;
+    review && thumbnail && post.kind === 'bookmark' && isSocialThumbnailPage(post.url)
+      ? pageImageChoice(post.url, thumbnail, true)
+      : candidate
+        ? pageImageChoice(post.url, candidate)
+        : undefined;
+  const preview = image?.element ?? (thumbnail && appendThumbnail(panel, thumbnail));
   if (image) panel.append(image.element);
   panel.append(authorLabel, profile.element, textLabel, memoLabel, selected, input, suggestions);
 
   // カードへの画像添付は拡張機能の確認画面だけで行う。
-  const attachments = api.standalone && review ? attachmentEditor(panel, post.attachments, done) : undefined;
+  const attachments =
+    api.standalone && review
+      ? attachmentEditor(panel, post.attachments, done, { linkedImages: xImageCount(post) })
+      : undefined;
   if (attachments) panel.append(attachments.panel);
-  if (image && attachments) {
+  if (preview && attachments) {
     const update = () => {
-      image.element.hidden = attachments.hasImages();
+      preview.hidden = attachments.hasImages();
     };
     update();
     attachments.onImagesChange(update);
@@ -362,10 +404,14 @@ export class CapturePopover {
     );
   }
 
-  private notice(text: string, anchor?: Element) {
+  private notice(message: Reviewable | string, anchor?: Element) {
     let onClose: (() => void) | undefined;
     const { panel, close, isOpen } = this.frame(anchor, () => onClose?.());
-    appendHeading(panel, text, close);
+    appendHeading(panel, message, close);
+    if (typeof message !== 'string') {
+      const thumbnail = captureThumbnail(message, false);
+      if (thumbnail) appendThumbnail(panel, thumbnail);
+    }
 
     // 通知にポインターやキーボードのフォーカスがある間だけ自動で閉じるのを止める。
     let hovered = false;
@@ -394,10 +440,10 @@ export class CapturePopover {
 
   showCapture(post: Reviewable, anchor: Element | undefined, prompt: boolean) {
     const review = !!post.review;
-    if (!review && !prompt) return this.notice(captureTitle(post), anchor);
+    if (!review && !prompt) return this.notice(post, anchor);
     let onClose: (() => void) | undefined;
     const { panel, close, isOpen } = this.frame(anchor, () => onClose?.());
-    appendHeading(panel, post, close);
+    appendHeading(panel, post, close, this.api.standalone);
 
     const { author, profile, text, memo, tagFields, status, retry, done, attachments, image } = appendEditor(
       panel,
@@ -556,7 +602,7 @@ export class CapturePopover {
           );
         const draft =
           image && post.kind === 'bookmark'
-            ? { ...post, pageImage: image.element.hidden ? '' : image.value() }
+            ? { ...post, pageImage: image.element.hidden ? '' : (image.value() ?? post.pageImage) }
             : post;
         await this.api.confirm(draft, { ...pending, ...attachments?.changes() });
         close();

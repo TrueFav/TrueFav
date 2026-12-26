@@ -18,11 +18,15 @@ function bucket(key: string) {
 export function indexSavedLink(tx: IDBTransaction, post: Favorite, remove = false) {
   if (post.kind !== 'bookmark' || post.deletedAt) return;
   const key = savedLinkKey(post.url);
-  if (!key || key === post.url) return;
-  const meta = tx.objectStore('meta');
-  const entry = bucket(key) + post.id;
-  if (remove) meta.delete(entry);
-  else meta.put(true, entry);
+  function change(alias: string) {
+    if (!alias || alias === post.url) return;
+    const meta = tx.objectStore('meta');
+    const entry = bucket(alias) + post.id;
+    if (remove) meta.delete(entry);
+    else meta.put(true, entry);
+  }
+  change(key);
+  if (post.originalShortUrl) change(savedLinkKey(post.originalShortUrl));
 }
 
 // ハッシュ計算を待つとIDBが閉じるので、標準URL側のIDは先に計算する。
@@ -46,6 +50,8 @@ export async function otherSavedLink(
   const check = (post?: Favorite) => {
     if (!post || post.deletedAt || post.id === id || (hit && !hit.trashedAt)) return;
     if (savedLinkKey(post.url) === key) hit = post;
+    else if (post.kind === 'bookmark' && post.originalShortUrl && savedLinkKey(post.originalShortUrl) === key)
+      hit = post;
   };
 
   if (!(await request(meta.get(savedLinkReady)))) {

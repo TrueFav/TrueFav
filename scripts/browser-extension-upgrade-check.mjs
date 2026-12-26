@@ -54,6 +54,7 @@ const versions = [
   '0.25.2',
   '0.25.3',
   '0.25.4',
+  '0.25.5',
 ];
 const atLeast = (manifest, version) => versions.indexOf(manifest.version) >= versions.indexOf(version);
 const hasPanel = atLeast(after, '0.19.9');
@@ -79,7 +80,7 @@ if (hasPagePanel) {
   assert.deepEqual(
     after.optional_permissions,
     atLeast(after, '0.21.0')
-      ? ['favicon', 'tabs', 'bookmarks']
+      ? ['favicon', 'tabs', 'bookmarks', ...(atLeast(after, '0.25.5') ? ['webRequest'] : [])]
       : searchRequired
         ? ['favicon', 'tabs']
         : ['favicon', 'search', 'tabs'],
@@ -90,6 +91,8 @@ if (hasPagePanel) {
 const expectedGrants = before.permissions.filter((key) => key !== 'sidePanel');
 if (usesStandardPanel) expectedGrants.push('sidePanel');
 if (searchRequired && !expectedGrants.includes('search')) expectedGrants.push('search');
+if (atLeast(after, '0.25.5') && !expectedGrants.includes('declarativeNetRequestWithHostAccess'))
+  expectedGrants.push('declarativeNetRequestWithHostAccess');
 expectedGrants.sort();
 assert.deepEqual([...after.permissions].sort(), expectedGrants);
 for (const field of ['host_permissions', 'optional_host_permissions'])

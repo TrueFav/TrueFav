@@ -1,4 +1,6 @@
 import { feedPreferences } from './feed-preferences';
+import { bookmarkId } from './bookmark';
+import { originalShortUrl, type ShortLinkResolver } from './short-link';
 import { existingIncomingLink } from './incoming-link';
 import { publicationDate } from './publication';
 import { captureServiceForUrl, socialLink, socialOrigins } from './social';
@@ -17,11 +19,30 @@ export async function enrichSharedLink(
   page: Bookmark,
   check: () => void,
   allowLookup: () => boolean,
+  links?: ShortLinkResolver,
 ): Promise<Bookmark> {
   const service = captureServiceForUrl(page.url);
   if (!service) return page;
   const preferences = await feedPreferences().catch(() => undefined);
   const tagged = withTags(page, preferences?.tags[service]);
+  if (links?.service === service && links.matches(page.url)) {
+    if (!allowLookup() || (await existingIncomingLink(page, check))) return tagged;
+
+    // 共有時に案内した転送先確認だけを行う。本文や投稿者の取得設定とは独立。
+    const active = () => {
+      check();
+      return allowLookup();
+    };
+    const url = await links.resolve(page.url, active).catch(() => undefined);
+    if (!url || !originalShortUrl(url, page.url) || !active()) return tagged;
+    return {
+      ...tagged,
+      url,
+      id: await bookmarkId(url),
+      title: page.title === new URL(page.url).hostname ? new URL(url).hostname : page.title,
+      originalShortUrl: page.url,
+    };
+  }
   if (!preferences?.lookup || !allowLookup() || service === 'x' || !hasPublicReader(service)) return tagged;
 
   // 分類用の別名や未知のサーバーへは通信しない。クエリ・断片・メモ・画像はAPIに渡さない。

@@ -1,0 +1,88 @@
+truefav-preview.embed-slot {
+  gap: 0;
+  max-width: 100%;
+}
+truefav-preview .embed-inline {
+  justify-self: center;
+  width: min(100%, 550px);
+  /* 最初の高さ通知を待つ間と通知がない場合の予備。実際の表示は投稿の高さに従う。 */
+  height: 360px;
+}
+truefav-preview:is([data-site='instagram'], [data-site='tiktok']) .embed-inline {
+  height: auto;
+  aspect-ratio: 9 / 16;
+  width: min(100%, 385px);
+  max-height: min(78dvh, 680px);
+  min-height: 270px;
+}
+truefav-preview:is([data-site='youtube'], [data-site='niconico']) .embed-inline {
+  height: auto;
+  aspect-ratio: 16 / 9;
+  min-height: 200px;
+}
+truefav-preview .embed-inline .embed-frame {
+  height: 100%;
+  min-width: 0;
+  aspect-ratio: auto;
+  background: transparent;
+}
+truefav-preview .embed-actions [hidden],
+truefav-preview > [hidden] {
+  display: none;
+}
+truefav-preview .embed-actions .player-open {
+  max-width: calc(100% - 50px);
+  margin: 0;
+  gap: 8px;
+  min-height: 46px;
+  padding: 6px 10px;
+  overflow-wrap: anywhere;
+}
+truefav-preview .embed-automatic {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+truefav-preview[data-displayed] .embed-actions {
+  justify-content: flex-end;
+  justify-self: center;
+  width: min(100%, 550px);
+  gap: 0;
+}
+truefav-preview[data-displayed] .embed-actions :is(.embed-hide, .embed-automatic) {
+  color: inherit;
+  background: transparent;
+  box-shadow: none;
+  border: 0;
+  padding-inline: 5px;
+  font-size: 0.81rem;
+  min-height: 40px;
+}
+truefav-preview[data-displayed] .embed-info {
+  order: 2;
+}
+truefav-preview[data-displayed] .embed-actions button:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* 投稿の外枠はX側に任せ、保存したメモや編集操作は同じ列に残す。 */
+.post-grid .post-card:not(.selected):has(truefav-preview[data-displayed]) {
+  border-color: transparent;
+  box-shadow: none;
+  background: transparent;
+}
+.post-grid:not([data-layout='compact']) .post-card:has(truefav-preview[data-displayed]) {
+  padding-inline: 4px;
+}
+.post-card truefav-preview[data-displayed] {
+  margin-block: 6px 0;
+}
+/* 読み込み完了後だけ、重複するURLとサムネイルを隠す。解除・失敗時は同じ画像に戻す。 */
+.post-grid
+  .post-card:has(truefav-preview[data-loaded])
+  > :is(.embed-raw-url, .page-image-preview, .card-media, .thumbnail-failure),
+.detail-layout:has(.detail-read truefav-preview[data-loaded])
+  :is(.detail-title, .detail-original).embed-raw-url {
+  display: none;
+}

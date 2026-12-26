@@ -1,0 +1,128 @@
+.embed-slot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: 10px;
+  margin-block: 12px;
+  min-width: 0;
+}
+.embed-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  max-width: 100%;
+  gap: 4px 6px;
+}
+.embed-actions .embed-open {
+  max-width: calc(100% - 50px);
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.embed-actions .embed-info {
+  border: none;
+  background: transparent;
+  color: inherit;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  width: 44px;
+  min-height: 44px;
+  cursor: pointer;
+}
+.embed-actions .embed-info span {
+  box-sizing: border-box;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  font:
+    bold 15px/18px Georgia,
+    serif;
+  text-align: center;
+  width: 21px;
+  height: 21px;
+}
+.embed-actions .embed-notice {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 0.86rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+truefav-short-link {
+  display: contents;
+}
+.short-embed {
+  margin-block: 8px;
+  overflow-wrap: anywhere;
+}
+.short-embed label,
+.short-embed .embed-status {
+  width: 100%;
+  min-width: 0;
+  font-size: 0.9em;
+}
+.short-embed input[type='url'] {
+  margin-top: 4px;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+.short-embed button {
+  white-space: normal;
+  max-width: 100%;
+}
+.embed-dialog[open] {
+  display: flex;
+  flex-direction: column;
+  width: min(580px, calc(100vw - 16px));
+  max-height: calc(100dvh - 24px);
+  overflow: hidden;
+}
+.embed-dialog .dialog-body {
+  min-height: 0;
+  overflow: auto;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.embed-dialog .embed-link,
+.embed-slot .embed-link {
+  display: block;
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  padding-block: 8px;
+}
+.embed-dialog .dialog-footer {
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.embed-dialog .embed-permission {
+  display: flex;
+  align-items: start;
+  margin-block: 14px;
+  gap: 10px;
+  cursor: pointer;
+}
+.embed-dialog .embed-permission input[type='checkbox'] {
+  width: 1.3em;
+  height: 1.3em;
+  margin: 3px 0 0;
+  flex: none;
+}
+.embed-dialog .embed-status:empty {
+  display: none;
+}
+.embed-frame {
+  display: block;
+  border: 0;
+  width: 100%;
+  height: min(56dvh, 590px);
+  background: white;
+}
+.embed-frame.embed-video {
+  aspect-ratio: 16 / 9;
+  min-height: 200px;
+  min-width: 200px;
+  height: auto;
+}

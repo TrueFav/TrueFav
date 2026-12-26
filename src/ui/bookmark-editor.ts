@@ -1,4 +1,5 @@
 import { showSaveDestination } from './save-destination';
+import { xImageCount } from '../integrations/x/images';
 import { markdownEditor } from './markdown-note';
 import { memoRecovery } from './memo-draft';
 import { pageImageEditor } from './page-image-editor';
@@ -67,7 +68,9 @@ function showEditor(
   save.type = 'submit';
   save.setAttribute('form', form.id);
   const memoDraft = trackMemo(memo, save, item?.memo);
-  const attachments = attachmentEditor(modal.box, item?.attachments, save);
+  const attachments = attachmentEditor(modal.box, item?.attachments, save, {
+    linkedImages: xImageCount(item),
+  });
   const format = markdownEditor(memo, save, item);
   const clearDraft = memoRecovery(memo, format, { post: item, url, images: attachments });
   memo.parentElement!.after(format.root, attachments.panel);

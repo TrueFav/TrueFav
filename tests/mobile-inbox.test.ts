@@ -48,8 +48,11 @@ describe('モバイルの共有受信', () => {
     await importReceipt(sample({ text: 'https://x.com/Case_Name/status/123456789?s=20' }));
     const [card] = await listRecords();
     assert.equal(postAuthor(card), '@Case_Name');
+    assert.equal(card.text, '');
     assert.equal(recordedAuthor(card), '');
     assert.equal(card.authorOverride, undefined);
+    const next = await importReceipt(sample({ text: '共有された本文 https://x.com/demo/status/123456790' }));
+    assert.equal((await listRecords()).find((post) => post.id === next.id)?.text, '共有された本文');
     assert.equal(fetch.mock.callCount(), 0);
   });
 

@@ -71,7 +71,7 @@
 
 ## 從原始碼執行
 
-此原始碼對應 TrueFav **0.25.4**。Chrome 擴充功能本體和 TrueFav New Tab 分別接受審查，推出時間可能不同。移轉後若要釋放網頁版占用的空間，兩邊都必須是 0.19.4 以上版本。詳見[如何確認目前的版本](https://truefav.github.io/guide/zh-TW/#version) · [更新紀錄](CHANGELOG.md)。
+此原始碼對應 TrueFav **0.25.5**。Chrome 擴充功能本體和 TrueFav New Tab 分別接受審查，推出時間可能不同。移轉後若要釋放網頁版占用的空間，兩邊都必須是 0.19.4 以上版本。詳見[如何確認目前的版本](https://truefav.github.io/guide/zh-TW/#version) · [更新紀錄](CHANGELOG.md)。
 
 請使用 Node.js 22.18 以上版本，在專案根目錄執行以下指令。在本機儲存與搜尋時，連線設定可以留空。
 

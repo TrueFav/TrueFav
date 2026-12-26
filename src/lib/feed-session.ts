@@ -14,9 +14,11 @@ import {
 import { getMeta, setMeta } from './repository-state';
 import { inProfile } from './profile-context';
 import { webext } from './extension';
+import type { ShortLinkResolver } from './short-link';
 
 export type Session = { token: string } | BlueskySession;
 export type FeedDevice = {
+  shortLinks?: ShortLinkResolver;
   send: FeedTransport;
   load(key: string): Promise<string>;
   store(key: string, value: string): Promise<void>;

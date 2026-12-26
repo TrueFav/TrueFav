@@ -394,7 +394,7 @@ const appRules = [
   "base-uri 'none'",
   "form-action 'self'",
   "img-src 'self' https: data: blob:",
-  'frame-src https://www.instagram.com https://www.tiktok.com/player/v1/',
+  "frame-src https://www.instagram.com https://www.tiktok.com/player/v1/ 'self' https://www.youtube-nocookie.com/embed/ https://misskey.io/embed/notes/ https://mastodon.social https://embed.bsky.app/embed/ https://platform.twitter.com/embed/Tweet.html",
   "connect-src 'self' https:",
   "style-src 'self' 'unsafe-inline'",
   "media-src 'self' blob: https:",

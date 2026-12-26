@@ -1,5 +1,5 @@
 import { attachmentSummary } from './attachment-summary';
-import { directImageLink } from './page-image';
+import { directImageLink, isSocialThumbnailPage } from './page-image';
 import { savedPageThumbnail } from './page-thumbnail';
 import { phixivAvailable, phixivImagePath, phixivLink } from './phixiv';
 import { pixivMasterPath, pixivPreviewUrls } from './pixiv';
@@ -23,13 +23,27 @@ function xImageUrl(value?: string) {
   if (match[1] || args.some((arg) => arg.startsWith('format='))) return value;
 }
 
-function xThumbnail(post: Post) {
+function xThumbnail(post: Post, videoOnly = false) {
   const id = /^https:\/\/x\.com\/\w+\/status\/(\d+)$/.exec(post.url)?.[1];
   if (!id || id !== post.id) return;
   for (const item of post.media) {
+    if (videoOnly && item.type !== 'video') continue;
     const src = xImageUrl(item.previewUrl) ?? (item.type === 'image' ? xImageUrl(item.url) : undefined);
     if (src) return src;
   }
+}
+
+// 保存画面と詳細では、実際に記録されたプレビューだけを使う。
+// Xの写真は投稿内容として別に数える。URLからの推測や外部への補完依頼は行わない。
+export function savedSocialThumbnail(card: Favorite): string | undefined {
+  if (card.trashedAt || card.deletedAt || card.purged || attachmentSummary(card)) return;
+  if (card.kind === 'post') return xThumbnail(card, true);
+  if (card.file || card.pageImage === '' || card.pixiv?.coverCleared) return;
+  if (isSocialThumbnailPage(card.url)) return savedPageThumbnail(card);
+
+  const artwork = pixivArtworkId(card.url);
+  const preview = card.pixiv?.previewUrl;
+  if (artwork && preview && pixivPreviewUrls(artwork, preview).includes(preview)) return preview;
 }
 
 // 表紙を外したカードや添付を優先するカードは、作品番号の照会にも使わない。

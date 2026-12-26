@@ -819,6 +819,23 @@ function releaseContents(open: Open) {
       'p',
       '',
       uiText(
+        'メインでは、TikTokやYouTubeなどの投稿を一覧と詳細で自動表示するか、サイトごとに選べます。タイトルや自動取得した投稿者名・ID、投稿日だけでも表示できます。本文や画像を保存した場合や投稿情報を手動で修正・削除した場合は、保存内容を優先します。表示中もタイトル、メモ、マイタグは残ります。',
+        'In Main, choose sites such as TikTok or YouTube to preview automatically in lists and details. A title, an automatically detected author name or handle, and a post date still allow previews. Saved text or images and manual edits or deletions take priority over previews. Titles, notes and tags stay visible.',
+      ),
+    ),
+    el(
+      'p',
+      '',
+      uiText(
+        '対応するAndroid端末とChrome拡張では、対象のカードが画面に入ったときに、XやTikTokの短縮リンクの転送先を自動で確認して表示できます。通常の自動表示とは別で、サイトごとに初期オフです。Androidの共有メニューから新しく受け取ったTikTokの短縮リンクは、これまでどおりメインを開くと確認します。',
+        'On supported Android devices and in the Chrome extension, choose whether to check and preview X or TikTok short links automatically when cards come into view. These switches are separate from ordinary previews and are off by default. On Android, new TikTok links from the share menu are still checked when you open Main.',
+      ),
+    ),
+    el('h3', '', heading('0.25.4')),
+    el(
+      'p',
+      '',
+      uiText(
         'Chromeで一覧が空のときに、もう一方の一覧を開けます。SNS連携や同期は後回しにして、まずリンクやメモを保存できます。設定画面から、設定項目とガイドの説明をまとめて検索できます。ガイドには目的別の使い方も追加しました。',
         'Open your other library from an empty list in Chrome. Save a link or note before setting up social sites or sync. Search settings and help together in Settings. The guide also includes examples for different tasks.',
       ),

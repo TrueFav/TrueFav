@@ -16,6 +16,10 @@
           "一覧の取得を選ぶと、端末からBluesky、指定したMastodon・MisskeyのサーバーまたはGoogleのYouTube APIへ直接、認証情報と読み取り要求を送ります。通常のSNSパスワードは不要です。自動保存は初期オフです。有効にすると、YouTubeを除き、端末に接続情報を暗号化して保存し、接続先、前回の投稿IDのハッシュ、確認時刻、追加件数を記録します。解除すると端末の接続情報と確認記録を削除します。発行したトークンやアプリパスワードはSNSでも無効にできます。保存したカードは別に削除するまで残り、通常の同期・AI共有設定に従います。YouTube APIの一覧は一時表示のみで、再生リストCSVは端末で読み取ります。 Androidではバックグラウンドでも新着を確認します。アプリでの共有時の補完を別途オンにすると、前面でBluesky、misskey.io、mastodon.socialの該当先に投稿情報を問い合わせます。"
         ],
         [
+          "XとTikTokの短縮リンク",
+          "Androidの共有メニューからTrueFavに送ったTikTokの短縮リンクは、まず端末内で受け付けます。メインを開いて一覧に取り込むときに、端末からTikTokに転送先を自動で問い合わせます。この取り込みでは手入力したURLや既存のカードは照会せず、バックグラウンドでも問い合わせません。TikTokに短縮リンクの識別子、IPアドレス、接続時刻が伝わります。URLのクエリやフラグメント、メモ、認証情報は送りません。投稿の本文や画像は取得しません。変換できた場合は投稿URLと元の短縮リンクを保存し、同期やバックアップに含めます。AI連携には元の短縮リンクを別途渡しません。変換できなかった場合は、短縮リンクがカードのURLになり、通常のAI共有設定が適用されます。 短縮リンクの自動確認・表示は通常の自動表示と別で、初期オフです。対応端末のメインでX・TikTok別にオンにすると、対象のカードが一覧や詳細で画面に入ったときに転送先を確認し、対象の投稿を自動表示します。表示中のカードや確認に失敗したカードでオフにできます。保存済みの t.co、vt.tiktok.com、vm.tiktok.com、tiktok.com/t/ は手動でも確認できます。手動・自動とも、保存済みの短縮リンクの確認時にXまたはTikTokにリンクの識別子、IPアドレス、接続時刻が伝わります。Xの投稿かTikTokの動画・写真だけを表示します。カードのURLは変更せず、転送先はメモリ上だけで扱います。設定と確認結果は同期しません。"
+        ],
+        [
           "ウィジェットと本人確認",
           "ウィジェットを使うと、表示用のメモの抜粋などを端末内にも保存します。ホーム画面を見られる人にも内容が見えます。チェック操作はバックグラウンドで保存し、同期を設定した場合は同期します。端末認証にはAndroidの機能を使い、指紋や顔のデータをTrueFavは受け取りません。許可すると、固定タグや保存した検索の名前も表示します。保存した検索の検索語や条件をウィジェットには渡しません。ホームの「再発見」で画像を選ぶと、表示用の縮小画像を端末に保存します。許可済みの外部画像はアプリを開いたときに取得し、画像の配信元にIPアドレスと接続時刻が伝わります。"
         ],
@@ -25,7 +29,19 @@
         ],
         [
           "画像やサイトへの通信",
-          "新規導入時のメインではWebページ・動画・Xのサムネイルが初期オンです。表示時に画像の配信元に接続します。設定の「画像とサイトアイコン」で変更できます。アイコン、pixivのプレビュー、画像直リンクやphixivは個別の設定によります。リンク確認や画像の取得では、接続先にIPアドレス、時刻、要求したパスや作品IDなどが伝わります。更新確認を有効にするとGitHub Pagesに接続します。Androidの「ニコニコのURLからサムネイルを取得」は初期オフです。「Webページや動画のサムネイルを表示」と両方をオンにした場合だけ、画面に表示中で画像URLが未保存のカードを照会します。動画は ext.nicovideo.jp に動画IDを送ってサムネイルのURLを確認します。静画は lohas.nicoseiga.jp に作品番号を指定してサムネイルを表示します。接続先にはIPアドレスと接続時刻が伝わります。元のURLの署名や秘密情報、アカウント情報、メモは送りません。取得結果はカードに保存せず、同期やAI共有にも使いません。ウィジェットから新たに照会することはありません。Androidでphixivの表示を有効にすると、作品IDを使った照会を別途許可できます。アプリ内では、表示中の作品の画像情報がない場合や読み込めない場合に照会します。ウィジェットごとに自動取得を許可すると、アプリを開いている間に「再発見」に選ばれた最大3件の画像情報を、作品を開かなくても必要に応じて照会します。phixivには作品ID、画像のパス、IPアドレスが伝わります。ウィジェット用の縮小画像は端末内に残ります。照会結果はカードに保存せず、同期やAI共有にも使いません。「TikTokのプレーヤーを開く」を押すと、投稿番号を含むプレーヤーのURLを外部アプリに渡します。"
+          "新規導入時のメインではWebページ・動画・Xのサムネイルが初期オンです。表示時に画像の配信元に接続します。設定の「画像とサイトアイコン」で変更できます。アイコン、pixivのプレビュー、画像直リンクやphixivは個別の設定によります。リンク確認や画像の取得では、接続先にIPアドレス、時刻、要求したパスや作品IDなどが伝わります。更新確認を有効にするとGitHub Pagesに接続します。Androidの「ニコニコのURLからサムネイルを取得」は初期オフです。「Webページや動画のサムネイルを表示」と両方をオンにした場合だけ、画面に表示中で画像URLが未保存のカードを照会します。動画は ext.nicovideo.jp に動画IDを送ってサムネイルのURLを確認します。静画は lohas.nicoseiga.jp に作品番号を指定してサムネイルを表示します。接続先にはIPアドレスと接続時刻が伝わります。元のURLの署名や秘密情報、アカウント情報、メモは送りません。取得結果はカードに保存せず、同期やAI共有にも使いません。ウィジェットから新たに照会することはありません。Androidでphixivの表示を有効にすると、作品IDを使った照会を別途許可できます。アプリ内では、表示中の作品の画像情報がない場合や読み込めない場合に照会します。ウィジェットごとに自動取得を許可すると、アプリを開いている間に「再発見」に選ばれた最大3件の画像情報を、作品を開かなくても必要に応じて照会します。phixivには作品ID、画像のパス、IPアドレスが伝わります。ウィジェット用の縮小画像は端末内に残ります。照会結果はカードに保存せず、同期やAI共有にも使いません。カード内で表示できない端末で「TikTokのプレーヤーを開く」を押すと、投稿番号を含むプレーヤーのURLを外部アプリに渡します。"
+        ],
+        [
+          "投稿や動画の埋め込み表示",
+          "対応端末では、X、TikTok、YouTube、Instagram、Bluesky、misskey.io、mastodon.social、ニコニコ動画、Threads、Redditの投稿や動画をカード内で開けます。「表示」や「再生」などのボタンを押すと追加確認なしで接続します。事前に「i」から通信内容やXの広告設定を確認できます。自動表示は初期オフです。この端末のメインでサイトごとにオンにすると、対象のカードが一覧や詳細で画面に入ったときに、そのサイトに自動で接続します。いつでもオフにできます。設定は同期やバックアップに含めません。通常の投稿URLでも短縮リンクでも、タイトル、自動取得した投稿者名・ID、投稿日、作品タグや確認済みの動画サムネイルだけなら埋め込みを表示できます。URL以外の本文、写真、動画本体、手動添付がある場合や投稿情報を手動で修正・削除した場合は、保存内容を優先します。埋め込みの読み込み後は重複するURLやサムネイルを省き、タイトル、メモ、マイタグは残します。元のページも開けます。YouTubeには www.youtube.com 経由で動画IDと再生元のアプリ識別子が伝わります。表示先や配信元には投稿・動画のID、IPアドレス、接続時刻、ブラウザやOSの情報が伝わる場合があります。BlueskyのURLにハンドルが含まれる場合は、表示先を特定するためにそのハンドルを public.api.bsky.app に問い合わせます。メモやタグは送りません。専用画面とカード内の表示ではサードパーティCookieをブロックします。"
+        ],
+        [
+          "Xの埋め込みと広告設定",
+          "Xは埋め込みの表示時に、閲覧したページや投稿のID、IPアドレス、ブラウザやOSの情報、利用可能なCookie情報などを受け取る場合があります。Xの設定などに応じて、閲覧情報が表示内容のパーソナライズや興味・関心に基づく広告に使われる可能性があります。対応端末のメインで「一覧と詳細でXを自動表示」をオンにすると、対象のカードが画面に入るたびにXに接続します。初期設定はオフで、この端末でいつでも解除できます。接続を避けるには、Xの通常の自動表示と短縮リンクの自動確認・表示を両方オフにし、Xの投稿を表示したり転送先を確認したりしないでください。Xの広告設定でパーソナライズド広告をオフにできます。 Xが取得する情報 (https://help.x.com/en/x-for-websites-ads-info-and-privacy) · Xの広告設定と無効にする方法 (https://help.x.com/en/safety-and-security/privacy-controls-for-tailored-ads)"
+        ],
+        [
+          "YouTubeでのアプリと端末の確認",
+          "対応するAndroid端末でYouTubeの埋め込みを開くと、アプリと端末の正当性を確かめるため、アプリのパッケージ名、バージョン、署名証明書、Google Play開発者サービスが生成する端末確認用のトークンがYouTubeに送られることがあります。"
         ],
         [
           "下書きとオフライン用のコピー",
@@ -95,6 +111,10 @@
           "Loading a preview sends credentials and read requests directly to Bluesky, your chosen Mastodon or Misskey server, or the Google YouTube API. Do not use your usual password. Automatic saving is off by default. When enabled for a service other than YouTube, the device stores encrypted credentials, the server, hashed post IDs, last check and count. Disconnecting removes these records. You can also revoke tokens and app passwords at the service. Saved cards remain until separately deleted and follow your sync and AI sharing settings. YouTube API results are temporary. Playlist CSV files are read locally. Android also checks for new items in the background. If you separately enable enrichment for shared links, the foreground app requests post information from Bluesky, misskey.io or mastodon.social as applicable."
         ],
         [
+          "X and TikTok short links",
+          "TrueFav first keeps TikTok short links shared through the Android share menu on your device. When you open Main, your device automatically asks TikTok where those new links lead before adding them to your list. This import check skips manually entered URLs and existing cards and never runs in the background. TikTok receives the short link identifier, your IP address and the request time. TrueFav sends no query string, URL fragment, notes or credentials and does not retrieve post text or images. On success, the post URL and original short link are stored together and included in sync and backups. The extra short link is excluded from AI sharing. If conversion fails, the short link is the card URL and follows your usual AI sharing settings. Automatic short-link checks and previews are off by default, separate from previews of full links. In the main profile on a supported device, you can enable them separately for X and TikTok. When an eligible card comes into view in the list or details, TrueFav checks its destination and loads an eligible post. You can turn this off on a card showing a preview or a failed check. You can also check a saved t.co, vt.tiktok.com, vm.tiktok.com or tiktok.com/t/ link manually. Both manual and automatic checks send the short link identifier, your IP address and the request time to X or TikTok. Only X posts and TikTok video or photo posts are eligible. The card URL stays unchanged. Destinations are kept only in memory. Neither the preference nor the result is synced."
+        ],
+        [
           "Widgets and device authentication",
           "Widgets keep a local display copy of information such as note excerpts. Anyone who sees your home screen may see it. Checking a task saves it in the background and syncs it if enabled. Android handles device authentication. TrueFav does not receive your fingerprints or facial data. With your permission, widgets can also show pinned tags and saved search names. Widgets do not receive the search terms or filters for saved searches. If you turn on Rediscover thumbnails in a Home widget, the device stores small display copies. When the app is open, fetching permitted remote images shares your IP address and the time of access with the image host."
         ],
@@ -104,7 +124,19 @@
         ],
         [
           "Images and websites",
-          "On a new installation, the main profile loads web, video and X thumbnails from their hosts by default. Change this under Images and site icons. Separate options cover site icons, pixiv previews, direct images and phixiv. Loading images and checking links can reveal your IP address, request time, path or artwork ID to the destination. Optional update checks contact GitHub Pages. On Android, “Find thumbnails from Niconico links” is off by default. If you enable both this option and “Show web and video thumbnails”, TrueFav checks only cards on screen that have no saved image URL. For videos, it sends the video ID to ext.nicovideo.jp to find the thumbnail URL. For illustrations, it requests the image from lohas.nicoseiga.jp using the artwork ID. The hosts receive your IP address and the request time. TrueFav sends no signatures or secrets from the original URL, account information or notes. It does not save these results to cards, sync them or share them with AI. Widgets do not initiate these lookups. With phixiv covers enabled on Android, you can separately allow lookups by artwork ID. In the app, this checks visible works when image information is missing or loading fails. If you enable automatic lookup for a widget, the app can also look up missing images for up to three works in that widget’s Rediscover selection while the app is open, even if you never open those works. phixiv receives artwork IDs, image paths and your IP address. Widget thumbnails stay on the device. Lookup results are never added to cards, synced or shared with AI. When you tap “Open TikTok player,” TrueFav passes the player URL containing the post ID to an external app."
+          "On a new installation, the main profile loads web, video and X thumbnails from their hosts by default. Change this under Images and site icons. Separate options cover site icons, pixiv previews, direct images and phixiv. Loading images and checking links can reveal your IP address, request time, path or artwork ID to the destination. Optional update checks contact GitHub Pages. On Android, “Find thumbnails from Niconico links” is off by default. If you enable both this option and “Show web and video thumbnails”, TrueFav checks only cards on screen that have no saved image URL. For videos, it sends the video ID to ext.nicovideo.jp to find the thumbnail URL. For illustrations, it requests the image from lohas.nicoseiga.jp using the artwork ID. The hosts receive your IP address and the request time. TrueFav sends no signatures or secrets from the original URL, account information or notes. It does not save these results to cards, sync them or share them with AI. Widgets do not initiate these lookups. With phixiv covers enabled on Android, you can separately allow lookups by artwork ID. In the app, this checks visible works when image information is missing or loading fails. If you enable automatic lookup for a widget, the app can also look up missing images for up to three works in that widget’s Rediscover selection while the app is open, even if you never open those works. phixiv receives artwork IDs, image paths and your IP address. Widget thumbnails stay on the device. Lookup results are never added to cards, synced or shared with AI. On devices without inline previews, tapping “Open TikTok player” passes the player URL containing the post ID to an external app."
+        ],
+        [
+          "Embedded posts and videos",
+          "Supported devices can show posts and videos from X, TikTok, YouTube, Instagram, Bluesky, misskey.io, mastodon.social, Niconico Video, Threads and Reddit inside cards. Tapping a preview or play button connects immediately without another prompt. Tap “i” first to review what is sent and find X’s ad preferences. Automatic previews are off by default. Turn them on for a site in the main profile on this device. When an eligible card comes into view in the list or details, TrueFav will connect to that site automatically. You can turn this off at any time. These preferences are excluded from sync and backups. Full and short links can show embeds even with a title, an automatically detected author name or handle, a post date, site tags or a verified video thumbnail. TrueFav shows saved content without an embed if a card includes post text beyond the URL, photos, actual video files or manual attachments, or if you edited or removed post details. After the embed loads, the duplicate URL and thumbnail are hidden. The title, notes, tags and option to open the original page remain. YouTube receives the video ID and app identifier via www.youtube.com. The service and its content providers may receive post or video IDs, your IP address, the time of access and information about your browser and operating system. When a Bluesky URL contains a handle, TrueFav asks public.api.bsky.app to resolve that handle for display. TrueFav does not send your notes or tags. Both the separate viewer and inline previews block third-party cookies."
+        ],
+        [
+          "X embeds and ad preferences",
+          "When you load an X embed, X may receive the page viewed, the post ID, your IP address, browser and operating system details, and any available cookie information. Depending on your settings, X may use browsing activity for personalization and interest-based advertising. On supported devices, enabling “Auto-load X in lists and details” in the main profile connects to X as eligible cards come into view. This option is off by default and can be turned off at any time on this device. To avoid connecting, disable both automatic previews and automatic short-link checks for X. Do not open X previews or check short links manually. You can disable personalized ads in your X ad preferences. Data collected by X (https://help.x.com/en/x-for-websites-ads-info-and-privacy) · X ad preferences and how to opt out (https://help.x.com/en/safety-and-security/privacy-controls-for-tailored-ads)"
+        ],
+        [
+          "YouTube app and device checks",
+          "On supported Android devices, loading an embedded YouTube video may send the app’s package name, version, signing certificate and a device attestation token generated by Google Play services to YouTube to verify the integrity of the app and device."
         ],
         [
           "Drafts and offline copies",
@@ -174,6 +206,10 @@
           "미리보기를 요청하면 기기에서 Bluesky, 선택한 Mastodon 또는 Misskey 서버, Google의 YouTube API로 인증 정보와 읽기 요청을 직접 전송합니다. 평소 비밀번호는 입력하지 마세요. 자동 저장은 기본적으로 꺼져 있습니다. YouTube 외의 서비스에서 켜면 기기에 인증 정보를 암호화해 저장하고 서버, 게시물 ID 해시, 확인 시각과 추가 건수를 기록합니다. 연결 해제 시 이 기록을 삭제합니다. SNS에서도 토큰과 앱 비밀번호를 폐기할 수 있습니다. 저장된 카드는 별도 삭제 시까지 남고 동기화 및 AI 공유 설정을 따릅니다. YouTube API 결과는 임시로 표시하고 재생목록 CSV는 기기에서 읽습니다. Android는 백그라운드에서도 확인합니다. 공유 링크 보완을 별도로 켜면 앱이 화면에 있을 때 Bluesky, misskey.io 또는 mastodon.social에 게시물 정보를 요청합니다."
         ],
         [
+          "X와 TikTok 단축 링크",
+          "Android 공유 메뉴에서 TrueFav로 보낸 TikTok 단축 링크는 먼저 기기에 보관합니다. 기본 프로필을 열면 새 링크를 목록에 추가하기 전에 기기가 TikTok에 이동할 주소를 자동으로 요청합니다. 공유를 통해 가져오는 과정에서는 직접 입력한 URL이나 기존 카드를 조회하지 않으며 백그라운드에서도 조회하지 않습니다. TikTok에 단축 링크 식별자, IP 주소, 접속 시각이 전달됩니다. URL의 쿼리와 프래그먼트, 메모, 인증 정보는 보내지 않으며 게시물 본문이나 이미지는 가져오지 않습니다. 변환에 성공하면 게시물 URL과 원래 단축 링크를 함께 저장하며 동기화와 백업에 포함합니다. 별도로 보관한 단축 링크는 AI와 공유하지 않습니다. 변환에 실패하면 단축 링크가 카드 URL이 되며 기존 AI 공유 설정을 따릅니다. 단축 링크 자동 확인 및 표시는 일반 게시물 자동 표시와 별개이며 기본적으로 꺼져 있습니다. 지원 기기의 메인 프로필에서 X와 TikTok 각각에 대해 켤 수 있습니다. 해당 카드가 목록이나 상세 화면에 보이면 이동할 주소를 확인하고 지원되는 게시물을 자동으로 표시합니다. 미리보기가 표시되거나 확인에 실패한 카드에서 끌 수 있습니다. 저장된 t.co, vt.tiktok.com, vm.tiktok.com, tiktok.com/t/ 링크는 직접 확인할 수도 있습니다. 수동 또는 자동으로 확인할 때 X 또는 TikTok에 단축 링크 식별자, IP 주소, 접속 시각이 전달됩니다. X 게시물이나 TikTok 동영상·사진 게시물만 표시합니다. 카드 URL은 변경하지 않으며 확인한 주소는 메모리에만 보관합니다. 설정과 확인 결과는 동기화하지 않습니다."
+        ],
+        [
           "위젯과 기기 인증",
           "위젯은 메모 일부 등 표시할 내용을 기기에 별도로 보관합니다. 홈 화면을 보는 사람도 읽을 수 있습니다. 항목을 체크하면 백그라운드에서 저장하며 동기화를 설정한 경우 동기화합니다. 인증은 Android에서 처리하며 TrueFav는 지문이나 얼굴 정보를 받지 않습니다. 허용하면 고정 태그와 저장한 검색의 이름도 표시합니다. 저장한 검색어와 조건은 위젯에 전달하지 않습니다. 홈 위젯에서 다시 발견의 미리보기 이미지를 켜면 기기에 작은 이미지를 저장합니다. 앱이 열려 있을 때 허용한 외부 이미지를 가져오면 이미지 제공자에게 IP 주소와 접속 시각이 전달됩니다."
         ],
@@ -183,7 +219,19 @@
         ],
         [
           "이미지와 웹사이트",
-          "새로 설치한 기본 프로필에서는 웹페이지, 동영상, X 썸네일을 기본으로 해당 서버에서 불러옵니다. 이미지 및 사이트 아이콘 설정에서 변경할 수 있습니다. 사이트 아이콘, pixiv 미리보기, 직접 연결 이미지와 phixiv는 별도로 설정합니다. 이미지 로드와 링크 확인 시 IP 주소, 요청 시각, 경로나 작품 ID 등이 해당 사이트에 전달될 수 있습니다. 업데이트 확인을 켜면 GitHub Pages에 접속합니다. Android에서 ‘니코니코 링크로 썸네일 가져오기’는 기본적으로 꺼져 있습니다. ‘웹페이지 및 동영상 썸네일 표시’와 이 기능을 모두 켜면 화면에 보이는 카드 중 이미지 URL이 저장되지 않은 카드만 조회합니다. 동영상은 ext.nicovideo.jp에 동영상 ID를 보내 이미지 URL을 확인하고, 일러스트는 작품 ID로 lohas.nicoseiga.jp에서 이미지를 불러옵니다. 접속한 서버에 IP 주소와 요청 시각이 전달됩니다. 원본 URL의 서명이나 비밀 정보, 계정 정보, 메모는 보내지 않습니다. 조회 결과는 카드에 저장하거나 동기화하거나 AI와 공유하지 않습니다. 위젯은 새로 조회하지 않습니다. Android에서 phixiv 표지 표시를 켜면 작품 ID 조회를 별도로 허용할 수 있습니다. 앱에서는 화면에 보이는 작품의 이미지 정보가 없거나 로드에 실패한 경우에 조회합니다. 위젯별로 자동 조회를 허용하면 앱이 열려 있는 동안 해당 위젯의 ‘다시 발견’에 선정된 작품을 직접 열지 않아도 최대 3개까지 필요한 이미지 정보를 조회합니다. phixiv에 작품 ID, 이미지 경로, IP 주소가 전달됩니다. 위젯 썸네일은 기기에만 보관됩니다. 조회 결과는 카드에 저장하거나 동기화하거나 AI와 공유하지 않습니다. “TikTok 플레이어 열기”를 누르면 게시물 ID가 포함된 플레이어 URL이 외부 앱으로 전달됩니다."
+          "새로 설치한 기본 프로필에서는 웹페이지, 동영상, X 썸네일을 기본으로 해당 서버에서 불러옵니다. 이미지 및 사이트 아이콘 설정에서 변경할 수 있습니다. 사이트 아이콘, pixiv 미리보기, 직접 연결 이미지와 phixiv는 별도로 설정합니다. 이미지 로드와 링크 확인 시 IP 주소, 요청 시각, 경로나 작품 ID 등이 해당 사이트에 전달될 수 있습니다. 업데이트 확인을 켜면 GitHub Pages에 접속합니다. Android에서 ‘니코니코 링크로 썸네일 가져오기’는 기본적으로 꺼져 있습니다. ‘웹페이지 및 동영상 썸네일 표시’와 이 기능을 모두 켜면 화면에 보이는 카드 중 이미지 URL이 저장되지 않은 카드만 조회합니다. 동영상은 ext.nicovideo.jp에 동영상 ID를 보내 이미지 URL을 확인하고, 일러스트는 작품 ID로 lohas.nicoseiga.jp에서 이미지를 불러옵니다. 접속한 서버에 IP 주소와 요청 시각이 전달됩니다. 원본 URL의 서명이나 비밀 정보, 계정 정보, 메모는 보내지 않습니다. 조회 결과는 카드에 저장하거나 동기화하거나 AI와 공유하지 않습니다. 위젯은 새로 조회하지 않습니다. Android에서 phixiv 표지 표시를 켜면 작품 ID 조회를 별도로 허용할 수 있습니다. 앱에서는 화면에 보이는 작품의 이미지 정보가 없거나 로드에 실패한 경우에 조회합니다. 위젯별로 자동 조회를 허용하면 앱이 열려 있는 동안 해당 위젯의 ‘다시 발견’에 선정된 작품을 직접 열지 않아도 최대 3개까지 필요한 이미지 정보를 조회합니다. phixiv에 작품 ID, 이미지 경로, IP 주소가 전달됩니다. 위젯 썸네일은 기기에만 보관됩니다. 조회 결과는 카드에 저장하거나 동기화하거나 AI와 공유하지 않습니다. 카드 내 미리보기를 지원하지 않는 기기에서 ‘TikTok 플레이어 열기’를 누르면 게시물 ID가 포함된 플레이어 URL이 외부 앱으로 전달됩니다."
+        ],
+        [
+          "게시물 및 동영상 삽입 표시",
+          "지원 기기에서는 X, TikTok, YouTube, Instagram, Bluesky, misskey.io, mastodon.social, 니코니코 동화, Threads, Reddit의 게시물과 동영상을 카드 안에서 볼 수 있습니다. 표시 또는 재생 버튼을 누르면 추가 확인 없이 바로 연결됩니다. 누르기 전에 ‘i’에서 전송 정보와 X 광고 설정을 확인할 수 있습니다. 자동 표시는 기본적으로 꺼져 있습니다. 이 기기의 메인 프로필에서 사이트별로 켜면 해당 카드가 목록이나 상세 화면에 보일 때 해당 사이트에 자동으로 연결합니다. 언제든지 끌 수 있습니다. 이 설정은 동기화나 백업에 포함되지 않습니다. 일반 URL과 단축 링크 모두 제목, 자동으로 가져온 작성자 이름이나 ID, 게시일, 작품 태그나 확인된 동영상 썸네일만 있으면 미리보기를 표시할 수 있습니다. URL 이외의 본문, 사진, 동영상 파일이나 직접 첨부한 이미지가 있거나 게시물 정보를 직접 수정하거나 삭제한 경우에는 저장한 내용을 우선합니다. 미리보기가 로드되면 중복된 URL과 썸네일을 숨기고 제목, 메모, 내 태그는 그대로 표시합니다. 원래 페이지도 열 수 있습니다. YouTube에는 www.youtube.com을 통해 동영상 ID와 앱 식별자가 전달됩니다. 서비스와 콘텐츠 제공업체에 게시물 또는 동영상 ID, IP 주소, 접속 시각, 브라우저 및 운영체제 정보가 전달될 수 있습니다. Bluesky URL에 핸들이 있으면 표시할 게시물을 식별하기 위해 public.api.bsky.app에 해당 핸들을 조회합니다. 메모와 태그는 보내지 않습니다. 전용 화면과 카드 내 미리보기에서 서드 파티 쿠키를 차단합니다."
+        ],
+        [
+          "X 삽입 콘텐츠와 광고 설정",
+          "X 삽입 콘텐츠를 열면 X가 방문한 페이지, 게시물 ID, IP 주소, 브라우저와 운영체제 정보, 이용 가능한 쿠키 정보를 받을 수 있습니다. 설정에 따라 X는 웹 탐색 활동을 맞춤형 콘텐츠와 관심사 기반 광고에 사용할 수 있습니다. 지원 기기의 메인 프로필에서 ‘목록과 상세 화면에서 X 자동 표시’를 켜면 해당 카드가 화면에 들어올 때 X에 연결됩니다. 기본값은 꺼짐이며 이 기기에서 언제든지 끌 수 있습니다. 연결을 피하려면 X 자동 표시와 X 단축 링크 자동 확인 및 표시를 모두 끄고, X 미리보기를 열거나 단축 링크를 직접 확인하지 마세요. X 광고 설정에서 맞춤형 광고를 끌 수 있습니다. X가 수집하는 정보 (https://help.x.com/en/x-for-websites-ads-info-and-privacy) · X 광고 설정 및 해제 방법 (https://help.x.com/en/safety-and-security/privacy-controls-for-tailored-ads)"
+        ],
+        [
+          "YouTube의 앱 및 기기 확인",
+          "지원되는 Android 기기에서 삽입된 YouTube 동영상을 열면 앱과 기기의 무결성을 확인하기 위해 앱 패키지 이름, 버전, 서명 인증서 및 Google Play 서비스에서 생성한 기기 인증 토큰이 YouTube로 전송될 수 있습니다."
         ],
         [
           "임시 저장본 및 오프라인 사본",
@@ -253,6 +301,10 @@
           "请求预览时，设备直接向 Bluesky、所选 Mastodon 或 Misskey 服务器或 Google 的 YouTube API 发送凭据和读取请求。请勿使用登录密码。自动保存默认关闭。启用后（YouTube 除外），设备将加密保存凭据，并记录服务器、帖子 ID 的哈希、检查时间和新增数量。断开后删除这些记录。也可以在平台撤销令牌或应用密码。已保存的卡片需单独删除，并遵循同步和 AI 共享设置。YouTube API 结果仅临时显示，播放列表 CSV 在本机读取。 Android 也会在后台检查新项目。如果另外启用分享链接补充，应用在前台时将向相应的 Bluesky、misskey.io 或 mastodon.social 请求帖子信息。"
         ],
         [
+          "X 和 TikTok 短链接",
+          "通过 Android 分享菜单发送到 TrueFav 的 TikTok 短链接会先保存在设备上。打开主配置后，设备会自动向 TikTok 查询新链接的目标网址，再将卡片添加到列表。这项导入操作不会查询手动输入的网址或已有卡片，也不会在后台查询。TikTok 会收到短链接标识符、IP 地址和请求时间。TrueFav 不发送网址的查询参数和片段、笔记或身份验证信息，也不获取帖子正文或图片。转换成功后，原帖网址和原来的短链接会一起保存，并包含在同步和备份中。额外保留的短链接不会分享给 AI。若转换失败，短链接将作为卡片网址，遵循现有的 AI 分享设置。 短链接的自动查询和显示与普通链接的自动显示分开设置，默认关闭。在支持设备的主配置中，可分别为 X 和 TikTok 开启。符合条件的卡片进入列表或详情的可见区域时，TrueFav 会查询目标网址并自动显示支持的帖子。可在显示预览或查询失败的卡片上关闭。已保存的 t.co、vt.tiktok.com、vm.tiktok.com 和 tiktok.com/t/ 链接也可手动查询。手动和自动查询都会将短链接标识符、IP 地址和访问时间发送给 X 或 TikTok。仅显示 X 帖子或 TikTok 视频、照片帖子。卡片网址不变，目标网址仅保存在内存中。设置和查询结果均不同步。"
+        ],
+        [
           "小组件和身份验证",
           "小组件会在设备上另存笔记摘录等显示内容。能看到主屏幕的人也能读到这些内容。勾选任务后会在后台保存，如已启用同步还会进行同步。Android 负责验证身份，TrueFav 不会获取指纹或面部数据。经您允许，还会显示置顶标签和已保存搜索的名称。小组件不会收到已保存搜索的搜索词或筛选条件。如果在主屏幕小组件的“重新发现”中开启缩略图，设备会保存缩略图副本。打开应用后获取已获允许的外部图片时，图片提供方会收到你的 IP 地址和访问时间。"
         ],
@@ -262,7 +314,19 @@
         ],
         [
           "图片和网站",
-          "首次安装时，主配置默认从相应服务器加载网页、视频和 X 的缩略图。您可以在图片与网站图标设置中更改。网站图标、pixiv 预览、图片直链和 phixiv 可分别设置。加载图片或检查链接会向目标网站提供 IP 地址、请求时间、路径或作品 ID 等信息。启用更新检查后会连接 GitHub Pages。Android 默认关闭“从 Niconico 链接获取缩略图”。只有同时开启此功能和“显示网页和视频缩略图”时，TrueFav 才会查询屏幕上未保存图片网址的卡片。对于视频，应用会向 ext.nicovideo.jp 发送视频 ID 以查询图片网址。对于插画，应用会使用作品 ID 从 lohas.nicoseiga.jp 加载图片。相关服务器会收到 IP 地址和请求时间。应用不会发送原网址中的签名或机密信息、账号信息或笔记。查询结果不会存入卡片、同步或分享给 AI。小组件不会发起此类查询。在 Android 上启用 phixiv 封面后，可以单独允许通过作品 ID 查询。应用内的查询仅针对缺少图片信息或加载失败的屏幕可见作品。若为某个小组件开启自动获取，应用打开期间，即使您没有打开作品，也会按需查询该小组件“重新发现”选中的最多 3 件作品的图片信息。phixiv 会收到作品 ID、图片路径和 IP 地址。小组件缩略图仅保留在设备上。查询结果不会存入卡片、同步或分享给 AI。点按“打开 TikTok 播放器”后，应用会将包含帖子编号的播放器网址传给外部应用。"
+          "首次安装时，主配置默认从相应服务器加载网页、视频和 X 的缩略图。您可以在图片与网站图标设置中更改。网站图标、pixiv 预览、图片直链和 phixiv 可分别设置。加载图片或检查链接会向目标网站提供 IP 地址、请求时间、路径或作品 ID 等信息。启用更新检查后会连接 GitHub Pages。Android 默认关闭“从 Niconico 链接获取缩略图”。只有同时开启此功能和“显示网页和视频缩略图”时，TrueFav 才会查询屏幕上未保存图片网址的卡片。对于视频，应用会向 ext.nicovideo.jp 发送视频 ID 以查询图片网址。对于插画，应用会使用作品 ID 从 lohas.nicoseiga.jp 加载图片。相关服务器会收到 IP 地址和请求时间。应用不会发送原网址中的签名或机密信息、账号信息或笔记。查询结果不会存入卡片、同步或分享给 AI。小组件不会发起此类查询。在 Android 上启用 phixiv 封面后，可以单独允许通过作品 ID 查询。应用内的查询仅针对缺少图片信息或加载失败的屏幕可见作品。若为某个小组件开启自动获取，应用打开期间，即使您没有打开作品，也会按需查询该小组件“重新发现”选中的最多 3 件作品的图片信息。phixiv 会收到作品 ID、图片路径和 IP 地址。小组件缩略图仅保留在设备上。查询结果不会存入卡片、同步或分享给 AI。在不支持卡片内预览的设备上，点按“打开 TikTok 播放器”会将包含帖子编号的播放器网址传给外部应用。"
+        ],
+        [
+          "嵌入的帖子和视频",
+          "在支持的设备上，可在卡片内查看X、TikTok、YouTube、Instagram、Bluesky、misskey.io、mastodon.social、Niconico 视频、Threads 和 Reddit的帖子和视频。点按显示或播放等按钮即会连接，无需再次确认。连接前可点按“i”查看传输内容和 X 广告设置。自动显示默认关闭。在此设备的主配置中按网站开启后，符合条件的卡片进入列表或详情的可见区域时，TrueFav 会自动连接相应网站。你可以随时关闭。该设置不参与同步或备份。普通帖子网址和短链接都可显示预览，即使卡片已有标题、自动获取的作者名称、账号、发布日期、作品标签或经核实的视频缩略图。如果有网址以外的正文、照片、视频文件或手动添加的附件，或你手动修改或删除过帖子信息，TrueFav 会优先显示已保存的内容。预览加载后会隐藏重复的网址和缩略图，保留标题、笔记和我的标签，仍可打开原页面。YouTube 会通过 www.youtube.com 收到视频 ID 和应用标识符。相关服务及内容提供商可能收到帖子或视频 ID、IP 地址、访问时间、浏览器和操作系统信息。如果 Bluesky 网址中包含账号名（handle），TrueFav 会将该账号名发送给 public.api.bsky.app，以确定要显示的帖子。不会发送笔记或标签。专用窗口和卡片内的预览都会阻止第三方 Cookie。"
+        ],
+        [
+          "X 嵌入内容和广告设置",
+          "当你加载 X 嵌入内容时，X 可能收到所访问的页面、帖子 ID、IP 地址、浏览器和操作系统信息，以及可用的 Cookie 信息。根据你的设置，X 可能将浏览活动用于内容个性化和基于兴趣的广告。在支持的设备上，为主配置开启“在列表和详情中自动显示 X”后，符合条件的卡片进入屏幕时就会连接 X。此选项默认关闭，可随时在本设备上关闭。要避免连接，请关闭 X 的自动显示和短链接自动查询与显示，也不要手动打开 X 预览或查询短链接。你可以在 X 的广告偏好设置中关闭个性化广告。 X 收集的信息 (https://help.x.com/en/x-for-websites-ads-info-and-privacy) · X 广告偏好设置和关闭方法 (https://help.x.com/en/safety-and-security/privacy-controls-for-tailored-ads)"
+        ],
+        [
+          "YouTube 对应用和设备的验证",
+          "在支持此功能的 Android 设备上加载嵌入的 YouTube 视频时，应用的软件包名称、版本号、签名证书及 Google Play 服务生成的设备验证令牌可能会发送给 YouTube，以验证应用和设备的完整性。"
         ],
         [
           "草稿与离线副本",
@@ -332,6 +396,10 @@
           "要求預覽時，裝置會直接向 Bluesky、所選 Mastodon 或 Misskey 伺服器或 Google 的 YouTube API 傳送憑證和讀取要求。請勿使用登入密碼。自動儲存預設關閉。啟用後（YouTube 除外），裝置會加密儲存憑證，並記錄伺服器、貼文 ID 的雜湊、檢查時間及新增數量。中斷連線後會刪除這些記錄。也能在平台撤銷權杖或應用程式密碼。已儲存的卡片須另行刪除，並遵循同步和 AI 分享設定。YouTube API 結果僅暫時顯示，播放清單 CSV 會在裝置上讀取。 Android 也會在背景檢查新項目。如果另外啟用分享連結補充，應用程式在前景時會向相應的 Bluesky、misskey.io 或 mastodon.social 要求貼文資訊。"
         ],
         [
+          "X 和 TikTok 短連結",
+          "透過 Android 分享選單傳送至 TrueFav 的 TikTok 短連結會先儲存在裝置上。開啟主要設定檔後，裝置會自動向 TikTok 查詢新連結的目標網址，再將卡片加入清單。這項匯入操作不會查詢手動輸入的網址或既有卡片，也不會在背景查詢。TikTok 會收到短連結識別碼、IP 位址和連線時間。TrueFav 不會傳送網址的查詢參數和片段、筆記或驗證資訊，也不會取得貼文內文或圖片。轉換成功後，原貼文網址和原本的短連結會一起儲存，並包含在同步和備份中。額外保留的短連結不會分享給 AI。若轉換失敗，短連結會成為卡片網址，並遵循既有的 AI 分享設定。 短連結的自動查詢與顯示和一般連結的自動顯示分開設定，預設關閉。支援的裝置可在主要設定檔中分別為 X 和 TikTok 開啟。符合條件的卡片出現在清單或詳細資料的可見範圍時，TrueFav 會查詢目的地並自動顯示支援的貼文。可在顯示預覽或查詢失敗的卡片上關閉。已儲存的 t.co、vt.tiktok.com、vm.tiktok.com 和 tiktok.com/t/ 連結也可手動查詢。手動和自動查詢都會將短連結識別碼、IP 位址和連線時間傳給 X 或 TikTok。僅顯示 X 貼文或 TikTok 影片、相片貼文。卡片網址維持不變，目的地只保留在記憶體中。設定與查詢結果都不會同步。"
+        ],
+        [
           "小工具和身分驗證",
           "小工具會在裝置上另存筆記摘錄等顯示內容。看得到主畫面的人也能讀到這些內容。勾選工作後會在背景儲存，若已啟用同步也會進行同步。Android 負責身分驗證，TrueFav 不會取得指紋或臉部資料。經您允許，還會顯示置頂標籤與已儲存搜尋的名稱。小工具不會收到已儲存搜尋的搜尋字詞或篩選條件。如果在主畫面小工具的「重新探索」中開啟縮圖，裝置會儲存縮圖副本。開啟應用程式後取得已允許的外部圖片時，圖片提供者會收到你的 IP 位址和存取時間。"
         ],
@@ -341,7 +409,19 @@
         ],
         [
           "圖片和網站",
-          "首次安裝時，主要設定檔預設會從來源網站載入網頁、影片和 X 的縮圖。您可在圖片與網站圖示設定中變更。網站圖示、pixiv 預覽、圖片直連和 phixiv 可個別設定。載入圖片或檢查連結會向目的地提供 IP 位址、請求時間、路徑或作品 ID 等資訊。啟用更新檢查後會連線至 GitHub Pages。Android 預設關閉「從 Niconico 連結取得縮圖」。只有同時開啟這項功能及「顯示網頁和影片縮圖」時，TrueFav 才會查詢畫面上尚未儲存圖片網址的卡片。針對影片，應用程式會將影片 ID 傳送至 ext.nicovideo.jp 以查詢圖片網址。針對插畫，應用程式會以作品 ID 從 lohas.nicoseiga.jp 載入圖片。相關伺服器會收到 IP 位址和請求時間。應用程式不會傳送原網址中的簽章或機密資訊、帳戶資訊或筆記。查詢結果不會存入卡片、同步或分享給 AI。小工具不會發起這類查詢。在 Android 上啟用 phixiv 封面後，可另外允許透過作品 ID 查詢。應用程式內的查詢僅適用於缺少圖片資訊或載入失敗的畫面上可見作品。若為個別小工具開啟自動取得功能，應用程式開啟期間，即使您沒有開啟作品，也會視需要查詢該小工具「重新探索」選出的最多 3 件作品的圖片資訊。phixiv 會收到作品 ID、圖片路徑和 IP 位址。小工具的縮圖只保留在裝置上。查詢結果不會存入卡片、同步或分享給 AI。點選「開啟 TikTok 播放器」後，會將含有貼文編號的播放器網址傳給外部應用程式。"
+          "首次安裝時，主要設定檔預設會從來源網站載入網頁、影片和 X 的縮圖。您可在圖片與網站圖示設定中變更。網站圖示、pixiv 預覽、圖片直連和 phixiv 可個別設定。載入圖片或檢查連結會向目的地提供 IP 位址、請求時間、路徑或作品 ID 等資訊。啟用更新檢查後會連線至 GitHub Pages。Android 預設關閉「從 Niconico 連結取得縮圖」。只有同時開啟這項功能及「顯示網頁和影片縮圖」時，TrueFav 才會查詢畫面上尚未儲存圖片網址的卡片。針對影片，應用程式會將影片 ID 傳送至 ext.nicovideo.jp 以查詢圖片網址。針對插畫，應用程式會以作品 ID 從 lohas.nicoseiga.jp 載入圖片。相關伺服器會收到 IP 位址和請求時間。應用程式不會傳送原網址中的簽章或機密資訊、帳戶資訊或筆記。查詢結果不會存入卡片、同步或分享給 AI。小工具不會發起這類查詢。在 Android 上啟用 phixiv 封面後，可另外允許透過作品 ID 查詢。應用程式內的查詢僅適用於缺少圖片資訊或載入失敗的畫面上可見作品。若為個別小工具開啟自動取得功能，應用程式開啟期間，即使您沒有開啟作品，也會視需要查詢該小工具「重新探索」選出的最多 3 件作品的圖片資訊。phixiv 會收到作品 ID、圖片路徑和 IP 位址。小工具的縮圖只保留在裝置上。查詢結果不會存入卡片、同步或分享給 AI。在不支援卡片內預覽的裝置上，點選「開啟 TikTok 播放器」會將含有貼文編號的播放器網址傳給外部應用程式。"
+        ],
+        [
+          "嵌入的貼文和影片",
+          "在支援的裝置上，可在卡片內查看X、TikTok、YouTube、Instagram、Bluesky、misskey.io、mastodon.social、Niconico 影片、Threads 和 Reddit的貼文和影片。點選顯示或播放等按鈕就會連線，不會再次詢問。連線前可點選「i」查看傳送的資訊和 X 廣告設定。自動顯示預設關閉。在這部裝置的主要設定檔中依網站開啟後，符合條件的卡片出現在清單或詳細資料的可見範圍時，TrueFav 就會自動連線至該網站。你可以隨時關閉。這項設定不會同步或備份。一般貼文網址和短連結都能顯示預覽，即使卡片已有標題、自動取得的作者名稱、帳號、發文日期、作品標籤或經確認的影片縮圖。如果有網址以外的內文、相片、影片檔或手動加入的附件，或你手動修改或刪除過貼文資訊，TrueFav 會優先顯示已儲存的內容。預覽載入後會隱藏重複的網址和縮圖，保留標題、筆記和我的標籤，仍可開啟原始頁面。YouTube 會透過 www.youtube.com 收到影片 ID 和應用程式識別碼。相關服務及內容供應商可能會收到貼文或影片 ID、IP 位址、存取時間、瀏覽器和作業系統資訊。如果 Bluesky 網址中包含帳號代稱（handle），TrueFav 會將該代稱傳送給 public.api.bsky.app，以確認要顯示的貼文。不會傳送筆記或標籤。專用視窗和卡片內的預覽都會封鎖第三方 Cookie。"
+        ],
+        [
+          "X 嵌入內容和廣告設定",
+          "載入 X 嵌入內容時，X 可能會收到你瀏覽的頁面、貼文 ID、IP 位址、瀏覽器和作業系統資訊，以及可用的 Cookie 資訊。依據你的設定，X 可能會利用瀏覽活動提供個人化內容及符合你興趣的廣告。在支援的裝置上，為主要設定檔開啟「在清單與詳細資料中自動顯示 X」後，符合條件的卡片出現在螢幕上時就會連線至 X。此選項預設關閉，可隨時在這部裝置上關閉。若要避免連線，請關閉 X 的自動顯示和短連結自動查詢與顯示，也不要手動開啟 X 預覽或查詢短連結。你可以在 X 的廣告偏好設定中關閉個人化廣告。 X 收集的資訊 (https://help.x.com/en/x-for-websites-ads-info-and-privacy) · X 廣告偏好設定和關閉方式 (https://help.x.com/en/safety-and-security/privacy-controls-for-tailored-ads)"
+        ],
+        [
+          "YouTube 驗證應用程式和裝置的方式",
+          "在支援此功能的 Android 裝置上載入嵌入的 YouTube 影片時，應用程式的套件名稱、版本號碼、簽署憑證及 Google Play 服務產生的裝置驗證權杖可能會傳送給 YouTube，以驗證應用程式和裝置的完整性。"
         ],
         [
           "草稿與離線副本",

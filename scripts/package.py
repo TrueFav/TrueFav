@@ -28,7 +28,7 @@ DOC_LANGUAGES = ('en', 'ko', 'zh-CN', 'zh-TW')
 READMES = ('README.md', *(f'README.{lang}.md' for lang in ('ja', 'ko', 'zh-CN', 'zh-TW')))
 PRIVACY_DOCS = ('docs/privacy.md', *(f'docs/privacy.{lang}.md' for lang in DOC_LANGUAGES))
 COMMON = {
-    'index.html', 'instagram-demo.mp4', 'privacy.html', *NOTICES,
+    'index.html', 'embed.html', 'instagram-demo.mp4', 'privacy.html', *NOTICES,
     'assets/pdf-reader.js', 'assets/pdf-worker.js',
 }
 # 本体には利用者向けの手順だけを入れる。開発資料や掲載文案はソースZIPで配布する。

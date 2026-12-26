@@ -9,6 +9,7 @@ Save as you browse. Forgot where you saw it? Search posts, saved article text an
 Type “window seat” in TrueFav to search your saved posts, captured articles and notes together. Save and search on your device without an account.
 
 • Right-click a page to save it. On connected social sites, liking or bookmarking a post can save it too.
+• Preview posts in cards with just a link or basic details like the title and author. Choose which sites to contact for automatic previews and short-link checks. Both options are off by default.
 • Press Alt+Shift+F and pick a suggestion to open a saved page. Type a query and press Shift+Enter to search TrueFav. On a fresh install, Enter without a selection searches the web using Chrome’s default search engine. You can turn this off.
 • Import Chrome bookmarks by folder, filter by tag in the sidebar and open pinned pages and notes.
 • Write Markdown notes, check off tasks in your library and revisit earlier versions of a note.

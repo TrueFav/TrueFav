@@ -1,4 +1,5 @@
 import { hasCaptureAdapter } from '../src/integrations/available.ts';
+import { widgetSandbox } from './build-embed.mjs';
 import { readFile, readdir } from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import { runInNewContext } from 'node:vm';
@@ -15,6 +16,7 @@ function checkPermissions(manifest, target) {
   const required = ['storage', 'activeTab', 'scripting', 'contextMenus'];
   if (target !== 'safari') required.push('identity');
   if (target === 'chrome') required.push('search');
+  if (target === 'chrome' || target === 'chromium') required.push('declarativeNetRequestWithHostAccess');
   assert.equal(manifest.manifest_version, 3);
   assert.deepEqual([...manifest.permissions].sort(), required.sort(), target + ' 必須権限');
   assert.equal(manifest.side_panel, undefined);
@@ -34,7 +36,11 @@ function checkPermissions(manifest, target) {
   );
   assert.deepEqual(
     manifest[unused],
-    target === 'chrome' ? ['favicon', 'tabs', 'bookmarks'] : undefined,
+    target === 'chrome'
+      ? ['favicon', 'tabs', 'bookmarks', 'webRequest']
+      : target === 'chromium'
+        ? ['webRequest']
+        : undefined,
     target + ' ' + unused,
   );
   assert.equal(manifest.host_permissions, undefined);
@@ -67,9 +73,12 @@ function checkPermissions(manifest, target) {
       : undefined,
     target + ' 自動実行するサイトとスクリプト',
   );
+  const hasSandbox = target === 'chrome' || target === 'chromium';
+  assert.deepEqual(manifest.sandbox?.pages, hasSandbox ? ['embed.html'] : undefined);
   assert.deepEqual(
     manifest.content_security_policy,
     {
+      ...(hasSandbox ? { sandbox: widgetSandbox } : {}),
       extension_pages: "script-src 'self'; object-src 'none'; base-uri 'none'",
     },
     target + ' 拡張ページの CSP',

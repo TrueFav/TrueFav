@@ -71,7 +71,7 @@ Ask your AI assistant to save a summary of your conversation as a note. When you
 
 ## Run from source
 
-This source tree is for TrueFav **0.25.4**. Chrome reviews the main extension and TrueFav New Tab separately, so their release dates may differ. Freeing up space in the web app after transfer requires 0.19.4 or later in both apps. [Check which version is open](https://truefav.github.io/guide/en/#version) · [changelog](CHANGELOG.md).
+This source tree is for TrueFav **0.25.5**. Chrome reviews the main extension and TrueFav New Tab separately, so their release dates may differ. Freeing up space in the web app after transfer requires 0.19.4 or later in both apps. [Check which version is open](https://truefav.github.io/guide/en/#version) · [changelog](CHANGELOG.md).
 
 Use Node.js 22.18 or later. From the project root, run the following commands. Leave the connection settings blank for local saving and search.
 

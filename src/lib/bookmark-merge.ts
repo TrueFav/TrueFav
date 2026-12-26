@@ -31,6 +31,7 @@ function mergeWorkDetails(page: Bookmark, old: Bookmark, input: BookmarkDraft, e
     if (editing || !page.nicoAuthor || missingAuthorId) page.nicoAuthor = old.nicoAuthor;
   }
   if (old.nicoTags && (!page.nicoTags || editing)) page.nicoTags = old.nicoTags;
+  if (old.originalShortUrl && page.url === old.url) page.originalShortUrl = old.originalShortUrl;
 
   if (old.instagram) {
     if (!editing || input.instagram === undefined) page.instagram = old.instagram;
@@ -147,6 +148,7 @@ export function sameBookmarkContent(page: Bookmark, old: Bookmark): boolean {
     JSON.stringify(page.nicoAuthor) === JSON.stringify(old.nicoAuthor) &&
     JSON.stringify(page.nicoTags) === JSON.stringify(old.nicoTags) &&
     JSON.stringify(page.instagram) === JSON.stringify(old.instagram) &&
+    page.originalShortUrl === old.originalShortUrl &&
     JSON.stringify(page.social) === JSON.stringify(old.social) &&
     JSON.stringify(page.pixiv) === JSON.stringify(old.pixiv)
   );

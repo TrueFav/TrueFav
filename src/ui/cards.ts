@@ -13,6 +13,8 @@ import { presentationFor } from '../integrations/presentation';
 import { cardHeading } from '../lib/card-heading';
 import { bookmarkCardTitle, isPixivWorkBookmark } from '../lib/pixiv';
 import { authorProfile, postAuthor, postText } from '../lib/post-details';
+import { appendEmbed } from './social-embeds';
+import { isRepeatedLink } from '../lib/card-external';
 import { appendSearchReasons, highlightText } from './search-match';
 import { bookmarkKind, workTagGroup } from '../lib/query';
 import { clipPost, socialName, socialLabel } from '../lib/social';
@@ -299,9 +301,10 @@ export function createCards({
         title.rel = 'noopener noreferrer';
       }
       title.title = cardTitle;
+      if (cardTitle === post.url) title.classList.add('embed-raw-url');
       if (!preview) highlightText(title.querySelector('span') ?? title, query.text ?? '');
 
-      if (site?.afterTitle) {
+      if (site?.afterTitle && isDemo) {
         if (!site.hideTitle) card.append(title);
         card.append(site.afterTitle({ demo: isDemo, showSample: () => showSample(post), dialog }));
       } else if (!post.social?.author || !post.text || cardTitle !== post.url) card.append(title);
@@ -327,22 +330,23 @@ export function createCards({
 
     if (!note && postText(post)) {
       const openSample = sampleInlineLink(post);
-      card.append(
-        cardText(
-          (preview ? 'preview-' : '') + post.id,
-          post.text,
-          preview ? '' : (query.text ?? ''),
-          page
-            ? undefined
-            : {
-                post,
-                sample: openSample,
-                preview: (url, label) => postLink(url, openSample, label),
-              },
-        ),
+      const body = cardText(
+        (preview ? 'preview-' : '') + post.id,
+        post.text,
+        preview ? '' : (query.text ?? ''),
+        page
+          ? undefined
+          : {
+              post,
+              sample: openSample,
+              preview: (url, label) => postLink(url, openSample, label),
+            },
       );
+      if (isRepeatedLink(post)) body.classList.add('embed-raw-url');
+      card.append(body);
     }
 
+    if (!preview && !isDemo && !note) appendEmbed(card, post);
     const excerpt = showBody && page && !preview && library.bodyHits.get(post.id)?.excerpt;
     if (excerpt) card.append(searchExcerpt(excerpt, query.text ?? '', uiText('記事本文', 'Article text')));
     if (!page) postAttachments(post, card, attached?.cover !== undefined);

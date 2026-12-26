@@ -84,7 +84,7 @@ const app = (await readFile('dist/index.html', 'utf8'))
     '<head>\n    ' +
       [
         '<meta name="referrer" content="no-referrer">',
-        "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'self'; script-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; img-src 'self' https: data: blob:; frame-src https://www.instagram.com https://www.tiktok.com/player/v1/; connect-src 'self' https:; style-src 'self' 'unsafe-inline'; media-src 'self' blob: https:\">",
+        "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'self'; script-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; img-src 'self' https: data: blob:; frame-src https://www.instagram.com https://www.tiktok.com/player/v1/ 'self' https://www.youtube-nocookie.com/embed/ https://misskey.io/embed/notes/ https://mastodon.social https://embed.bsky.app/embed/ https://platform.twitter.com/embed/Tweet.html; connect-src 'self' https:; style-src 'self' 'unsafe-inline'; media-src 'self' blob: https:\">",
         '<meta name="truefav-google-client" content="' + webClient + '">',
         ...(shortcut ? [`<meta name="truefav-ios-shortcut" content="${shortcut}"${shortcutQr}>`] : []),
         '<link rel="manifest" href="./manifest.webmanifest">',
@@ -96,6 +96,7 @@ const app = (await readFile('dist/index.html', 'utf8'))
   .replace('</title>', '（Web版）</title>');
 const html = withMetadata(app, site, '');
 shell.set('index.html', html);
+shell.set('embed.html', await readFile('dist/embed.html'));
 
 for (const name of await readdir('dist/assets')) {
   if (/^[\w.-]+\.(js|css|woff2|png|svg)$/.test(name))

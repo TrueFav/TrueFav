@@ -932,6 +932,54 @@
               add tags and notes first. Removing a like on the original site leaves your TrueFav card in
               place.
             </p>
+            <p>
+              When you save an X post by liking it in Chrome, the extension counts image links from the post
+              along with images you attach. The editor shows the total and the breakdown. Expand the link list
+              in card details to see the URLs. TrueFav saves only the links, so they use none of your four
+              manual attachment slots or image storage and do not count as attached images in backups.
+            </p>
+            <p>
+              When you save from YouTube, Niconico Video or Niconico Seiga in Chrome, verified thumbnails are
+              selected by default. Uncheck one to skip it. If you skip confirmation, the thumbnail appears in
+              the save notification. X video and pixiv previews appear as links, and X photos as a count.
+              Receipt notifications for additional profiles omit these details.
+            </p>
+            <details id="social-embeds">
+              <summary>How can I view a saved post or video in TrueFav?</summary>
+              <p>
+                In the web app, Chrome extension or Android app, choose Show or Play in the list or card
+                details to connect immediately. There is no second prompt. Before loading, use the adjacent
+                “i” to review what is sent, including the post ID and your IP address, and find X’s ad
+                preferences. The Chrome extension may ask for site access when you play a YouTube video.
+              </p>
+              <p>
+                In the web app, Chrome extension or on supported Android devices, you can see posts inside
+                cards. For example, choose <strong>Auto-load TikTok in lists and details</strong> on a TikTok
+                card. TrueFav does not request autoplay.
+              </p>
+              <p>
+                Automatic previews are off by default. Turn them on for a site in the main profile on this
+                device. When an eligible card comes into view in the list or details, TrueFav will connect to
+                that site automatically. You can turn this off at any time. These preferences are excluded
+                from sync and backups. If you previously allowed previews only in details, that choice does
+                not enable previews in the list.
+              </p>
+              <p>
+                Full and short links can show embeds even with a title, an automatically detected author name
+                or handle, a post date, site tags or a verified video thumbnail. TrueFav shows saved content
+                without an embed if a card includes post text beyond the URL, photos, actual video files or
+                manual attachments, or if you edited or removed post details. After the embed loads, the
+                duplicate URL and thumbnail are hidden. The title, notes, tags and option to open the original
+                page remain.
+              </p>
+              <p>
+                Supported sites include X, TikTok, YouTube, Instagram, Bluesky, misskey.io, mastodon.social,
+                Niconico Video, Threads and Reddit. The notice beside the X button explains how X may use
+                browsing data for ads and personalization and may use cookies. In additional profiles, open
+                each preview manually. Previews are never saved to the card text. If a post is private or
+                unavailable, try the original link.
+              </p>
+            </details>
             <details id="video-thumbnails">
               <summary>How do I show thumbnails for saved videos?</summary>
               <p>
@@ -1036,6 +1084,51 @@
               TrueFav from your phone, then search for it in the app. Please stay enrolled for at least 14
               consecutive days and tell us what worked and what got in your way.
             </p>
+            <details>
+              <summary>What happens when I share a TikTok short link on Android?</summary>
+              <p>
+                Share a TikTok short link such as vt.tiktok.com to TrueFav from the Android share menu.
+                TrueFav keeps the link on your device, so you can return to the app you shared it from.
+              </p>
+              <p>
+                When you open Main in TrueFav, your device automatically checks the destination of each new
+                share before adding it to your list. TikTok receives the short link identifier, your IP
+                address and the request time. This import check skips manually entered URLs and existing cards
+                and never runs in the background.
+              </p>
+              <p>
+                If TrueFav finds a video or photo post URL, you can open the player from the card and copy the
+                original short link from its details. If conversion fails, TrueFav saves the short link as is.
+              </p>
+            </details>
+            <details>
+              <summary>How can I preview a saved X or TikTok short link?</summary>
+              <p>
+                In the Chrome extension or on a supported Android device, choose automatic checks and previews
+                on a short-link card. The option is available for X (t.co) and TikTok (vt.tiktok.com,
+                vm.tiktok.com and tiktok.com/t/).
+              </p>
+              <p>
+                Automatic short-link checks and previews are off by default, separate from previews of full
+                links. In the main profile on a supported device, you can enable them separately for X and
+                TikTok. When an eligible card comes into view in the list or details, TrueFav checks its
+                destination and loads an eligible post. You can turn this off on a card showing a preview or a
+                failed check.
+              </p>
+              <p>
+                In the web app, enter the full post URL. The Chrome extension allows the same without
+                permissions. To check redirects, Chrome requests <code>webRequest</code> and access to the
+                relevant short-link hosts on first use. Automatic checks need access to t.co for X, or
+                vt.tiktok.com, vm.tiktok.com, www.tiktok.com and tiktok.com for TikTok. TrueFav inspects only
+                its own lookup requests.
+              </p>
+              <p>
+                Both manual and automatic checks send the short link identifier, your IP address and the
+                request time to X or TikTok. Only X posts and TikTok video or photo posts are eligible. The
+                card URL stays unchanged. Destinations are kept only in memory. Neither the preference nor the
+                result is synced.
+              </p>
+            </details>
             <h3>Use the web app from the share menu</h3>
             <p>
               On any phone you can copy a link and paste it into <strong>Add URL</strong>. For a direct route,

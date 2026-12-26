@@ -14,18 +14,23 @@ export function hiddenFromVisitors(labels: unknown): boolean {
   });
 }
 
+// blueskyPost で検証済みのハンドルだけを問い合わせる。埋め込みには投稿本文の取得は不要。
+export async function resolveBlueskyDid(actor: string, signal: AbortSignal): Promise<string | undefined> {
+  if (blueskyDid.test(actor)) return actor;
+  const result = await api(
+    xrpc + 'com.atproto.identity.resolveHandle?handle=' + encodeURIComponent(actor),
+    signal,
+  );
+  const did = result?.did;
+  if (!signal.aborted && typeof did === 'string' && did.length <= 253 && blueskyDid.test(did)) return did;
+}
+
 export async function readBluesky(url: URL, signal: AbortSignal): Promise<PublicPost | undefined> {
   const post = blueskyPost(url.pathname);
   if (!post) return;
-
-  // Bluesky の URL がハンドル名を使っている場合は、投稿の取得に必要な識別子（DID）を調べる。
   const { actor, key } = post;
-  const byDid = blueskyDid.test(actor);
-  const did = byDid
-    ? actor
-    : (await api(xrpc + 'com.atproto.identity.resolveHandle?handle=' + encodeURIComponent(actor), signal))
-        ?.did;
-  if (typeof did !== 'string' || !blueskyDid.test(did)) return;
+  const did = await resolveBlueskyDid(actor, signal);
+  if (!did) return;
 
   const uri = 'at://' + did + '/app.bsky.feed.post/' + key;
   const result = await api(xrpc + 'app.bsky.feed.getPosts?uris=' + encodeURIComponent(uri), signal);
@@ -34,7 +39,7 @@ export async function readBluesky(url: URL, signal: AbortSignal): Promise<Public
   if (hiddenFromVisitors(view.author.labels) || hiddenFromVisitors(view.labels)) return;
 
   const handle = field(view.author.handle, 253);
-  if (!handle || (!byDid && handle.toLowerCase() !== actor)) return;
+  if (!handle || (actor !== did && handle.toLowerCase() !== actor)) return;
 
   return {
     author: { name: field(view.author.displayName) || handle, handle },

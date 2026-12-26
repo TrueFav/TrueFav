@@ -8,13 +8,18 @@ export function browserManifest(chromeManifest, target) {
   delete m.oauth2;
   // サイドパネルを同梱するのはChrome版のみ。
   m.permissions = m.permissions.filter((p) => p !== 'search');
-  delete m.optional_permissions;
+  // 短縮リンクを選んだときの転送先確認は Chromium 版でも利用できる。
+  m.optional_permissions = m.optional_permissions.filter((p) => p === 'webRequest');
   delete m.omnibox;
   delete m.commands['quick-search'];
   delete m.web_accessible_resources;
   // 公式Web版を入口にするのはChromeウェブストア版だけ。
   delete m.externally_connectable;
   if (target === 'chromium') return m;
+  delete m.optional_permissions;
+  m.permissions = m.permissions.filter((p) => p !== 'declarativeNetRequestWithHostAccess');
+  delete m.sandbox;
+  delete m.content_security_policy.sandbox;
 
   delete m.key;
   delete m.minimum_chrome_version;

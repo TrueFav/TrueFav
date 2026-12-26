@@ -85,6 +85,8 @@ export interface LocalFileInfo {
 export interface Bookmark extends SavedItem {
   kind: 'bookmark';
   title: string;
+  /** 共有時に投稿URLへ変換した元のリンク。通常のURLと分け、AIの共有項目には加えない。 */
+  originalShortUrl?: string;
   /** ページの共有画像または動画に対応するサムネイルのURL。空文字は利用者による解除。 */
   pageImage?: string;
   file?: LocalFileInfo;
@@ -132,6 +134,7 @@ export type Annotations = Partial<
 export type BookmarkDraft = Pick<
   Bookmark,
   | 'url'
+  | 'originalShortUrl'
   | 'title'
   | 'pageImage'
   | 'file'

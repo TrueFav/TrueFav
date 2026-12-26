@@ -8,6 +8,7 @@ import { noteUrl } from './note-url';
 import { inProfile, openedProfile } from './profile-context';
 import { importPost } from './repository';
 import { enrichSharedLink } from './share-enrichment';
+import type { ShortLinkResolver } from './short-link';
 import { prepareSharedImageNote } from './shared-image-note';
 import type { Bookmark, Favorite } from './types';
 import { normalizeMemo, normalizeNoteFields, normalizeTags } from './validation';
@@ -142,6 +143,7 @@ export async function importReceipt(
   profileId?: string,
   onCreated?: (card: Bookmark) => void,
   allowLookup: () => boolean = () => true,
+  shortLinks?: ShortLinkResolver,
 ): Promise<ImportResult> {
   const destination = (input as MobileReceipt | null)?.destination;
   if (destination !== undefined || profileId !== undefined) {
@@ -170,7 +172,8 @@ export async function importReceipt(
     });
     original.savedAt = original.updatedAt = receivedAt;
     const check = () => requireTarget(profileId);
-    const page = editor || profileId ? original : await enrichSharedLink(original, check, allowLookup);
+    const page =
+      editor || profileId ? original : await enrichSharedLink(original, check, allowLookup, shortLinks);
     const old = await insertIncomingLink(page, check);
     // 追加されたタグや公開情報だけの違いは、本人が入力した変更と区別する。
     if (old) return { status: existingStatus(old, original, !!name, !!editor), id: old.id };

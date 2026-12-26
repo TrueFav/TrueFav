@@ -59,6 +59,8 @@ export function findSavedLink(posts: readonly Favorite[], url: string, trash = f
       keys.set(post, cached);
     }
     if (cached.key === key) alias = post;
+    else if (post.kind === 'bookmark' && post.originalShortUrl && savedLinkKey(post.originalShortUrl) === key)
+      alias = post;
   }
   return alias;
 }

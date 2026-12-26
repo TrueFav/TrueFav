@@ -18,6 +18,9 @@ const articles = posts
       '<div data-testid="tweetText">' +
       text +
       '</div>' +
+      (index < 2
+        ? '<div data-testid="tweetPhoto"><img src="https://pbs.twimg.com/media/sample.jpg"></div>'
+        : '') +
       '<button data-testid="like" onclick="this.dataset.testid=&quot;unlike&quot;;this.textContent=&quot;いいね済み&quot;">いいね</button></article>',
   )
   .join('');
@@ -55,6 +58,12 @@ async function save(page, index, withEditor) {
       panel.some((node) => node.nodeValue === 'TrueFavのメインに保存しました'),
       'saved without a review prompt',
     );
+    assert.equal(
+      panel.some((node) => node.nodeValue === 'Xの画像1枚（リンク）'),
+      index < 2,
+      'report linked images in both notifications and editors, only for posts with images',
+    );
+    assert.ok(!panel.some((node) => node.nodeName === 'IMG'), 'do not load the media in the save panel');
     const fields = panel.filter((node) => ['INPUT', 'TEXTAREA'].includes(node.nodeName));
     if (withEditor)
       assert.ok(
@@ -146,6 +155,28 @@ async function run(restart) {
       await verify(false, false);
       await closeSocial();
       await save(page, 0, false);
+      const card = page.locator('.post-card').filter({ hasText: posts[0] });
+      await card.locator('.card-detail-open').click();
+      const images = page.locator('.detail-read .linked-image-details');
+      const summary = images.locator('summary');
+      await summary.waitFor();
+      assert.match(await summary.textContent(), /添付画像 1枚.*Xの画像1枚（リンク）/);
+      await summary.click();
+      assert.equal(await images.locator('a').getAttribute('href'), 'https://pbs.twimg.com/media/sample.jpg');
+      assert.equal(await images.locator('img').count(), 0);
+      await page
+        .locator('dialog.card-detail[open]')
+        .getByRole('button', { name: '閉じる', exact: true })
+        .click();
+      await images.waitFor({ state: 'detached' });
+      await card.getByRole('button', { name: '投稿を編集' }).click();
+      const form = page.locator('#bookmark-form');
+      await form.locator('.tf-linked').waitFor();
+      assert.equal(await form.locator('.tf-total').textContent(), '添付画像 1枚');
+      assert.match(await form.locator('.tf-count').textContent(), /手動添付 0 \/ 4枚/);
+      await page.keyboard.press('Escape');
+      await form.waitFor({ state: 'detached' });
+      console.log('PASS: X image links are counted and visible in card details and the editor.');
       await openSocial();
       await editor.check();
       await verify(false, true);

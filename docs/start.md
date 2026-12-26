@@ -1,10 +1,10 @@
-# TrueFav 0.25.4
+# TrueFav 0.25.5
 
 [Web版を開く](https://truefav.github.io/) ・ [PCのChromeに追加](https://chromewebstore.google.com/detail/truefav/fccbmenenimjnpoimmbdpjmdbelmikeo?hl=ja&utm_source=truefav_docs&utm_medium=referral&utm_campaign=chrome_extension) ・ [使い方と引き継ぎ](https://truefav.github.io/guide/#chrome)
 
 ## まず試す
 
-[3ステップのデモ](https://truefav.github.io/index.html?demo=1&tour=1&lang=ja)を開きます。本体ZIPを使う場合は、展開したフォルダーにある TrueFav-demo-0.25.4.html をChromeで開きます。
+[3ステップのデモ](https://truefav.github.io/index.html?demo=1&tour=1&lang=ja)を開きます。本体ZIPを使う場合は、展開したフォルダーにある TrueFav-demo-0.25.5.html をChromeで開きます。
 サンプル24件で検索、メモ、ゴミ箱からの復元を試せます。再読み込みで元に戻ります。
 
 ## 最初の1件を保存する

@@ -12,10 +12,10 @@ const context = await launchFixture('', resolve(process.env.TRUEFAV_BUILD || 'di
   height: 900,
 });
 const errors = [];
-const version = '0.25.4';
+const version = '0.25.5';
 const noticeKey = 'truefav:notice:' + version;
 const previousChromeKey = 'truefav:notice:0.20.1';
-const previousWebKey = 'truefav:notice:0.25.3';
+const previousWebKey = 'truefav:notice:0.25.4';
 const feedTerms = {
   ja: ['自動取り込み', 'マイタグ', 'サムネイル'],
   en: ['automatic imports', 'default tags', 'thumbnails'],
@@ -182,6 +182,17 @@ async function checkNotice(page, lang, extension) {
   assert.equal(await page.evaluate((k) => localStorage.getItem(k), noticeKey), '1');
   const latest = dialog.locator(current);
   const guidance = await latest.innerText();
+  const shortLink = {
+    ja: '短縮リンク',
+    en: 'short link',
+    ko: '단축 링크',
+    'zh-CN': '短链接',
+    'zh-TW': '短連結',
+  };
+  const [android, previousUpdates] = guidance.split('0.25.4');
+  assert.ok(previousUpdates?.includes('0.25.3'));
+  for (const word of ['TikTok', 'Android', 'YouTube', shortLink[lang]])
+    assert.ok(android.includes(word), lang + ' ' + word);
   const board = { ja: 'ボード', en: 'Board', ko: '보드', 'zh-CN': '看板', 'zh-TW': '看板' };
   const [ai, earlier] = guidance.split('0.25.1');
   for (const word of ['AI', 'Markdown', 'Google Drive', 'Dropbox', 'MCP'])
@@ -369,6 +380,7 @@ try {
     localStorage.setItem('truefav:notice:0.24.0', '1');
     localStorage.setItem('truefav:notice:0.24.1', '1');
     localStorage.setItem('truefav:notice:0.25.3', '1');
+    localStorage.setItem('truefav:notice:0.25.4', '1');
   }, noticeKey);
   await web.goto(fixture + '/index.html');
   for (const lang of Object.keys(phrases)) await checkNotice(web, lang, false);

@@ -76,9 +76,9 @@ function kindName(site: FeedSite, kind: FeedKind) {
 }
 
 type Task = (action: () => Promise<void>, failure?: string) => void;
-function optionsPanel(mobile: boolean, task: Task) {
+function optionsPanel(mobile: boolean, task: Task, resolver?: FeedDevice['shortLinks']) {
   const section = el('details');
-  section.append(el('summary', t('options')));
+  section.append(el('summary', t(resolver ? 'shareOptions' : 'options')));
   const fields = el('div', '', 'feed-fields');
   const sites = mobile ? Object.keys(socialInfo) : feeds.map((f) => f.site);
   const site = select(sites, (id) => socialInfo[id as CaptureService].name);
@@ -111,6 +111,10 @@ function optionsPanel(mobile: boolean, task: Task) {
     ),
   );
   section.append(fields);
+  if (resolver) {
+    const name = socialInfo[resolver.service].name;
+    section.append(el('p', t('shortLinkNotice').replace('{site}', name), 'short-link-notice'));
+  }
   return section;
 }
 
@@ -413,7 +417,7 @@ export function socialFeedsPanel(device: FeedDevice, refresh: () => Promise<unkn
     );
   }
   site.onchange = setup;
-  fields.append(watches, optionsPanel(mobile, task), form, preview);
+  fields.append(watches, optionsPanel(mobile, task, mobile ? device.shortLinks : undefined), form, preview);
   root.append(fields, notice);
   setup();
   void list().catch(() => {

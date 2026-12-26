@@ -1,11 +1,19 @@
 {
   "manifest_version": 3,
   "name": "__MSG_appName__",
-  "version": "0.25.4",
+  "version": "0.25.5",
   "description": "__MSG_appDescription__",
   "minimum_chrome_version": "116",
-  "permissions": ["storage", "identity", "activeTab", "scripting", "contextMenus", "search"],
-  "optional_permissions": ["favicon", "tabs", "bookmarks"],
+  "permissions": [
+    "storage",
+    "identity",
+    "activeTab",
+    "scripting",
+    "contextMenus",
+    "search",
+    "declarativeNetRequestWithHostAccess"
+  ],
+  "optional_permissions": ["favicon", "tabs", "bookmarks", "webRequest"],
   "omnibox": { "keyword": "tf" },
   "optional_host_permissions": ["https://*/*", "http://*/*"],
   "web_accessible_resources": [

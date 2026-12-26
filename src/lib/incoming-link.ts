@@ -1,4 +1,5 @@
 import { withDomainTag } from './domain-tags';
+import { bookmarkId } from './bookmark';
 import { commitWrites, request } from './indexed-db';
 import { libraryDatabase } from './profile-context';
 import { domainTagsEnabled, notify } from './repository-state';
@@ -8,12 +9,18 @@ import type { Bookmark, Favorite } from './types';
 
 async function lookup(page: Bookmark, check: () => void, mode: 'readonly' | 'readwrite') {
   const link = await prepareSavedLink(page.url);
+  // 転送先を確認している間に、元のリンクが別の保存経路から届くこともある。
+  const original = page.originalShortUrl && {
+    id: await bookmarkId(page.originalShortUrl),
+    link: await prepareSavedLink(page.originalShortUrl),
+  };
   const database = await libraryDatabase();
   check();
   const tx = database.transaction(['posts', 'pending', 'meta'], mode);
-  const old =
-    (await request<Favorite | undefined>(tx.objectStore('posts').get(page.id))) ??
-    (await otherSavedLink(tx, page.id, link));
+  const find = async (id: string, key: typeof link) =>
+    (await request<Favorite | undefined>(tx.objectStore('posts').get(id))) ??
+    (await otherSavedLink(tx, id, key));
+  const old = (await find(page.id, link)) ?? (original ? await find(original.id, original.link) : undefined);
   return { tx, old };
 }
 

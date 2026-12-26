@@ -58,6 +58,10 @@ function editor(
       panel.showCapture(post, anchor, prompt);
       return root;
     },
+    receipt(routed: 'review' | 'saved') {
+      panel.showReceipt({ routed }, anchor);
+      return root;
+    },
     write(value: string, composing = false) {
       const field = root.querySelector<HTMLTextAreaElement>('[name="memo"]')!;
       field.value = value;
@@ -73,6 +77,117 @@ const posts = demoPosts();
 const reel = posts.find((p) => p.url.includes('instagram.com/reel/'))!;
 const tweet = posts.find((p) => p.kind === 'post')!;
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+for (const standalone of [false, true]) {
+  test(
+    (standalone ? '独立画面' : '動画ページ') + 'で取得済みのサムネイルを選択済みにし、保存と解除を区別する',
+    async (t) => {
+      const pageImage = 'https://i.ytimg.com/vi/Yt_Mock-123/hqdefault.jpg';
+      const page = {
+        kind: 'bookmark' as const,
+        id: 'v',
+        title: '動画',
+        text: '',
+        tags: [],
+        savedAt: '',
+        updatedAt: '',
+        url: 'https://www.youtube.com/watch?v=Yt_Mock-123',
+        pageImage,
+        review: { base: null },
+      };
+      const saved: (string | undefined)[] = [];
+      const { open, win } = editor(
+        t,
+        async () => assert.fail('unexpected write'),
+        [],
+        async (card) => {
+          if (card.kind === 'bookmark') saved.push(card.pageImage);
+        },
+        standalone,
+      );
+      if (!standalone) {
+        assert.equal(open(page).querySelector('.tf-page-image'), null);
+        win.happyDOM.setURL(page.url);
+      }
+      for (const keep of [true, false]) {
+        const root = open(page);
+        const img = root.querySelector<HTMLImageElement>('.tf-page-image img')!;
+        assert.equal(img.src, pageImage);
+        assert.equal(img.referrerPolicy, 'no-referrer');
+        const choice = root.querySelector<HTMLInputElement>('.tf-page-image input')!;
+        assert.ok(choice.checked && !choice.disabled);
+        if (!keep) choice.click();
+        root.querySelector<HTMLButtonElement>('.done')!.click();
+        await tick();
+      }
+      assert.deepEqual(saved, [pageImage, '']);
+      const invalid = open({ ...page, pageImage: pageImage.replace('Yt_Mock-123', 'TFmock-4567') });
+      assert.equal(invalid.querySelector('.tf-page-image'), null);
+    },
+  );
+}
+
+const tweetWithImages = {
+  ...tweet,
+  media: [
+    { type: 'image' as const, url: 'https://pbs.twimg.com/media/photo1.jpg' },
+    { type: 'video' as const, url: tweet.url, previewUrl: 'https://pbs.twimg.com/media/video.jpg' },
+    { type: 'image' as const, url: 'https://pbs.twimg.com/media/photo2.jpg' },
+  ],
+};
+
+test('Xの確認と保存通知では画像リンクの枚数だけを示し、動画や手元の添付画像を含めない', (t) => {
+  const { open, receipt } = editor(t, async () => assert.fail('unexpected write'));
+  const post = { ...tweetWithImages, attachments: attached() };
+  for (const source of ['like', 'bookmark'] as const) {
+    const draft = open({ ...post, source, review: { base: null } }, false);
+    assert.match(draft.querySelector('.heading')!.textContent!, /TrueFavに保存しますか？/);
+    assert.equal(draft.querySelector('.linked-images')!.textContent, 'Xの画像2枚（リンク）');
+    assert.ok(draft.querySelector('.cancel'));
+    assert.equal(draft.querySelector('img, .tf-picker'), null);
+    assert.doesNotMatch(draft.querySelector('.panel')!.innerHTML, /pbs\.twimg\.com/);
+
+    for (const prompt of [false, true]) {
+      const saved = open({ ...post, source }, prompt);
+      assert.match(saved.querySelector('.heading')!.textContent!, /TrueFavのメインに保存しました/);
+      assert.equal(saved.querySelector('.linked-images')!.textContent, 'Xの画像2枚（リンク）');
+      assert.equal(!!saved.querySelector('textarea'), prompt);
+      assert.equal(saved.querySelector('img, .source, .cancel'), null);
+      assert.doesNotMatch(saved.querySelector('.panel')!.innerHTML, /pbs\.twimg\.com/);
+    }
+  }
+
+  for (const root of [
+    open({ ...tweet, media: [] }, false),
+    open(reel),
+    receipt('review'),
+    receipt('saved'),
+  ]) {
+    assert.equal(root.querySelector('.linked-images'), null);
+  }
+});
+
+test('Xの独立した確認画面では画像リンクの枚数を添付画像欄だけに示す', (t) => {
+  const { open } = editor(t, async () => assert.fail('unexpected write'), [], undefined, true);
+  const root = open({ ...tweetWithImages, review: { base: null } });
+  assert.equal(root.querySelector('.linked-images'), null);
+  assert.match(root.querySelector('.tf-images')!.textContent!, /Xの画像2枚（リンク）/);
+  assert.equal(root.querySelector('.tf-images img'), null);
+  assert.equal(root.querySelector('.tf-total')!.textContent, '添付画像 2枚');
+  assert.match(root.querySelector('.tf-count')!.textContent!, /手動添付 0 \/ 4枚/);
+});
+
+test('Xの画像リンクと手動添付を合計し、削除できるのは手動添付だけ', (t) => {
+  const { open } = editor(t, async () => assert.fail('unexpected write'), [], undefined, true);
+  const root = open({ ...tweetWithImages, attachments: attached(), review: { base: null } });
+  assert.equal(root.querySelector('.tf-total')!.textContent, '添付画像 4枚');
+  assert.equal(root.querySelectorAll('.tf-remove').length, 2);
+  assert.equal(root.querySelector<HTMLButtonElement>('.tf-drop')!.disabled, false);
+  root.querySelector<HTMLButtonElement>('.tf-remove')!.click();
+  assert.equal(root.querySelector('.tf-total')!.textContent, '添付画像 3枚');
+  assert.match(root.querySelector('.tf-count')!.textContent!, /手動添付 1 \/ 4枚/);
+  assert.equal(root.querySelectorAll('.tf-remove').length, 1);
+});
 
 test('保存済みURLは再読み込みや再試行を促さず、既存カードの情報を表示しない', (t) => {
   const { error } = editor(t, async () => assert.fail('unexpected save'));

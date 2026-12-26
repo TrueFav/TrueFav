@@ -155,6 +155,27 @@ export const popoverStyle = /* CSS */ `
     overflow: hidden;
     text-overflow: ellipsis;
   }
+  .linked-images {
+    margin: 6px 0 0;
+    color: #68534a;
+    overflow-wrap: anywhere;
+  }
+  .tf-social-thumb:not([hidden]) {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 8px;
+    color: #68534a;
+    font-size: 13px;
+    overflow-wrap: anywhere;
+  }
+  .tf-social-thumb img {
+    object-fit: contain;
+    width: 92px;
+    height: 58px;
+    border-radius: 6px;
+    background: #f2ebe5;
+  }
   .review .footer {
     position: sticky;
     bottom: -18px;

@@ -204,6 +204,26 @@ html:has(.card-detail[open]) {
   cursor: pointer;
   margin-bottom: 10px;
 }
+.detail-read .linked-image-details {
+  margin-block: 12px;
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+.detail-read .linked-image-details summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding-block: 8px;
+}
+.detail-read .linked-image-details ul {
+  padding-inline-start: 1.2em;
+  margin-block: 0;
+}
+.detail-read .linked-image-details a {
+  display: block;
+  padding-block: 6px;
+  color: var(--accent);
+  text-decoration: underline;
+}
 .detail-gallery {
   display: flex;
   flex-wrap: wrap;

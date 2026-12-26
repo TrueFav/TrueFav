@@ -7,6 +7,7 @@ import { mediaPost, readSavedSocial, youtubeVideoId } from './social';
 import { youtubeChannelUrl } from './youtube';
 import { normalizePixivWork } from './pixiv';
 import { normalizeInstagram } from './instagram';
+import { originalShortUrl } from './short-link';
 import { normalizeAttachments, validateAvatarImage } from './attachments';
 import { fileLink } from './file-links';
 import { isSocialThumbnailPage, normalizePageImage } from './page-image';
@@ -285,6 +286,7 @@ export function normalizeBookmark(input: unknown): BookmarkDraft {
   const fileCloudUrl = normalizeFileCloudUrl(file, v.fileCloudUrl);
   const pixiv = normalizePixivWork(url, v.pixiv, v.deletedAt || file ? undefined : v.pageImage);
   const instagram = normalizeInstagram(url, v.instagram);
+  const short = !v.deletedAt && !file && originalShortUrl(url, v.originalShortUrl);
   const nicoTags = normalizeNicoTags(url, v.nicoTags);
   const nicoAuthor = normalizeNicoAuthor(url, v.nicoAuthor);
   const youtubeChannel = v.deletedAt ? undefined : normalizeYoutubeChannel(url, v.youtubeChannel);
@@ -304,6 +306,7 @@ export function normalizeBookmark(input: unknown): BookmarkDraft {
     ...(nicoAuthor && { nicoAuthor }),
     ...(nicoTags ? { nicoTags } : {}),
     ...(instagram ? { instagram } : {}),
+    ...(short && { originalShortUrl: short }),
     ...(youtubeChannel !== undefined && { youtubeChannel }),
   };
 }

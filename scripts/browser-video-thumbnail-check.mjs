@@ -17,6 +17,56 @@ const shorts = yt + '/shorts/TFmock-4567';
 const nextImage = 'https://i.ytimg.com/vi/TFmock-4567/maxresdefault.jpg';
 let old = true;
 let context;
+
+// SNS上の保存パネルは閉じたShadow DOMのまま、試験用タブから画像と選択状態だけを確認する。
+async function youtubePanel(page, review) {
+  const panel = page.locator('#truefav-capture-panel');
+  await panel.waitFor();
+  const cdp = await page.context().newCDPSession(page);
+  try {
+    const { root } = await cdp.send('DOM.getDocument');
+    const { nodeId } = await cdp.send('DOM.querySelector', {
+      nodeId: root.nodeId,
+      selector: '#truefav-capture-panel',
+    });
+    const { node } = await cdp.send('DOM.describeNode', { nodeId, depth: 1, pierce: true });
+    const shadow = node.shadowRoots?.find((item) => item.shadowRootType === 'closed');
+    assert.ok(shadow, 'closed capture panel');
+    const { object } = await cdp.send('DOM.resolveNode', { backendNodeId: shadow.backendNodeId });
+    const { result, exceptionDetails } = await cdp.send('Runtime.callFunctionOn', {
+      objectId: object.objectId,
+      functionDeclaration: `async function () {
+        const choice = this.querySelector('.tf-page-image');
+        const notice = this.querySelector('.tf-social-thumb');
+        const image = (choice || notice)?.querySelector('img');
+        if (!image) return;
+        await image.decode();
+        return {
+          url: image.src,
+          visible: image.naturalWidth > 0 && image.getBoundingClientRect().width > 0,
+          review: !!choice,
+          checked: !!choice?.querySelector('input[type=checkbox]:checked'),
+          notice: !!notice,
+          saveButton: !!this.querySelector('.done'),
+        };
+      }`,
+      returnByValue: true,
+      awaitPromise: true,
+    });
+    assert.equal(exceptionDetails, undefined);
+    assert.deepEqual(result.value, {
+      url: ytImage,
+      visible: true,
+      review,
+      checked: review,
+      notice: !review,
+      saveButton: review,
+    });
+  } finally {
+    await cdp.detach();
+  }
+}
+
 try {
   // 試験用のコピーでだけ、サイトの許可とメニュー操作を再現する。
   await cp(resolve(process.env.TRUEFAV_BUILD || 'dist'), extension, { recursive: true });
@@ -32,6 +82,7 @@ const listen=menu.addListener.bind(menu);
 menu.addListener=fn=>{globalThis.manualSave=fn;listen(fn)};\n` + (await readFile(file, 'utf8')),
   );
   context = await launchFixture(join(root, 'profile'), extension, { width: 1366, height: 920 });
+  await context.setOffline(true);
   const errors = [],
     images = [];
   context.on('weberror', (e) => errors.push(e.error().message));
@@ -63,8 +114,7 @@ menu.addListener=fn=>{globalThis.manualSave=fn;listen(fn)};\n` + (await readFile
   await ui.goto(new URL('/index.html', worker.url()).href);
   await ui.getByRole('button', { name: '設定とデータ管理' }).click();
   await ui.getByRole('tab', { name: 'SNS連携' }).click();
-  await ui.getByLabel(/保存前に内容を確認/).uncheck();
-  await ui.getByText('設定を保存しました').waitFor();
+  assert.equal(await ui.getByLabel(/保存前に内容を確認/).isChecked(), true);
   await ui.getByLabel('YouTubeと連携', { exact: true }).check();
   await ui.getByText('YouTubeの連携を開始しました').waitFor();
   await ui.keyboard.press('Escape');
@@ -90,8 +140,24 @@ menu.addListener=fn=>{globalThis.manualSave=fn;listen(fn)};\n` + (await readFile
   }
   await page.goto(watch + '&list=unshared');
   await page.getByText('高評価').click();
+  await youtubePanel(page, true);
+  await page.keyboard.press('Escape');
+  await page.locator('#truefav-capture-panel').waitFor({ state: 'detached' });
+  await ui.bringToFront();
+  assert.equal(await card(watch).count(), 0, 'review cancelled without saving');
+
+  await ui.getByRole('button', { name: '設定とデータ管理' }).click();
+  await ui.getByRole('tab', { name: 'SNS連携' }).click();
+  await ui.getByLabel(/保存前に内容を確認/).uncheck();
+  await ui.getByText('設定を保存しました').waitFor();
+  await ui.keyboard.press('Escape');
+  await page.bringToFront();
+  await page.reload();
+  await page.getByText('高評価').click();
+  await youtubePanel(page, false);
   await card(watch).getByText('YouTube · 高評価').waitFor();
   await thumbnail(watch, ytImage);
+  console.log('PASS YouTube thumbnail in review, cancellation, immediate-save notification and saved card');
   await manual(nicoPage);
   await thumbnail(nicoPage, nicoImage);
   // 遷移先に前の動画の画像が残る。正しいメタ情報で開き直したときに初めて補完する。

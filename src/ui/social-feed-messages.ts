@@ -197,6 +197,20 @@ const messages = {
     '請檢查播放清單 CSV。',
   ],
   options: ['自動で付けるマイタグ', 'Automatic tags', '자동으로 붙일 태그', '自动添加标签', '自動加入標籤'],
+  shareOptions: [
+    '共有リンクと自動タグ',
+    'Shared links and automatic tags',
+    '공유 링크 및 자동 태그',
+    '分享链接与自动标签',
+    '分享連結與自動標籤',
+  ],
+  shortLinkNotice: [
+    'メインで新しく共有された{site}の短縮リンクは、メインを開くと自動で投稿URLに変換します。転送先の確認時にリンクの識別子、IPアドレス、接続時刻が先方に伝わります。変換できなくても元のリンクは残ります。',
+    'When you open Main, TrueFav automatically resolves newly shared {site} short links to post URLs. The service receives the link ID, your IP address and the time of the request. The original link is kept even if the lookup fails.',
+    '기본 프로필을 열면 새로 공유한 {site} 단축 링크를 자동으로 게시물 URL로 변환합니다. 서비스에 링크 ID, IP 주소와 접속 시간이 전달됩니다. 변환에 실패해도 원본 링크는 남습니다.',
+    '打开主配置时，TrueFav 会自动将新分享的 {site} 短链接转换为帖子网址。对方会收到链接标识、IP 地址和连接时间。即使转换失败也会保留原链接。',
+    '開啟主要設定檔時，TrueFav 會自動將新分享的 {site} 短連結轉換為貼文網址。對方會收到連結識別碼、IP 位址和連線時間。即使轉換失敗也會保留原始連結。',
+  ],
   tags: [
     'マイタグ（カンマ区切り）',
     'Tags (comma-separated)',

@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { Window } from 'happy-dom';
 import { externalCardUrl, shareableCardLink, singleBodyLink } from '../src/lib/card-external';
+import { currentLanguage, setLanguage } from '../src/lib/i18n';
 import { noteUrl } from '../src/lib/note-url';
 import type { Bookmark, Post } from '../src/lib/types';
 
@@ -85,4 +87,70 @@ test('資格情報・内部キー・ファイルの共有リンクを外部コ�
     shareableCardLink({ ...note, url: body, fileCloudUrl: file, file: { name: 'a', size: 0, modified: 0 } }),
     undefined,
   );
+});
+
+test('投稿の詳細だけで元の短縮URLも選べる。コピーを拒否されても選択したURLだけを表示する', async (t) => {
+  const win = new Window();
+  const language = currentLanguage();
+  const copied: string[] = [];
+  const clipboard = {
+    async writeText(text: string) {
+      copied.push(text);
+      throw new Error('Clipboard unavailable');
+    },
+  };
+  for (const [key, value] of Object.entries({ document: win.document, navigator: { clipboard } })) {
+    const previous = Object.getOwnPropertyDescriptor(globalThis, key);
+    Object.defineProperty(globalThis, key, { configurable: true, value });
+    t.after(() => {
+      if (previous) Object.defineProperty(globalThis, key, previous);
+      else Reflect.deleteProperty(globalThis, key);
+    });
+  }
+  t.after(() => {
+    setLanguage(language);
+    return win.happyDOM.close();
+  });
+  const { appendDetailCopyButtons, copyUrlButton } = await import('../src/ui/copy-card-link');
+  const link = {
+    ...note,
+    url: 'https://www.tiktok.com/@artist/video/1234567890123456789',
+    originalShortUrl: 'https://vt.tiktok.com/ZTest123/',
+  };
+  const tools = document.createElement('div');
+  document.body.append(tools);
+  for (const lang of ['ja', 'en', 'ko', 'zh-CN', 'zh-TW']) {
+    setLanguage(lang);
+    tools.replaceChildren();
+    appendDetailCopyButtons(tools, link);
+    const labels = Array.from(tools.querySelectorAll('button'), (button) => button.textContent);
+    assert.equal(labels.length, 2);
+    assert.notEqual(labels[0], labels[1]);
+  }
+  assert.deepEqual(copied, []);
+  for (const [selector, expected] of [
+    ['.copy-short-url', link.originalShortUrl],
+    ['.copy-url', link.url],
+  ]) {
+    tools.querySelector<HTMLButtonElement>(selector)!.click();
+    await Promise.resolve();
+    assert.equal(copied.at(-1), expected);
+    assert.equal(tools.querySelectorAll('input').length, 1);
+    assert.equal(tools.querySelector('input')!.value, expected);
+  }
+  assert.ok(copyUrlButton(link, true)?.matches('.copy-url:not(.copy-short-url)'));
+  for (const card of [
+    { ...link, originalShortUrl: undefined },
+    { ...link, originalShortUrl: 'https://vt.tiktok.com.example/ZTest123/' },
+    { ...link, url: note.url },
+    { ...link, deletedAt: 'deleted' },
+    { ...link, trashedAt: 'trashed' },
+    { ...link, purged: true as const },
+    { ...link, file: { name: 'a', size: 0, modified: 0 } },
+    post,
+  ]) {
+    tools.replaceChildren();
+    appendDetailCopyButtons(tools, card);
+    assert.equal(tools.querySelector('.copy-short-url'), null);
+  }
 });

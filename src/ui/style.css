@@ -12,6 +12,8 @@
 @import url('./styles/readability.css');
 @import url('./styles/storage.css');
 @import url('./styles/bookmarks.css');
+@import url('./styles/embeds.css');
+@import url('./styles/inline-embed.css');
 @import url('./styles/demo.css');
 @import url('./styles/social.css');
 @import url('./styles/attachments.css');

@@ -15,6 +15,7 @@ TrueFav — いいねとメモとブックマーク
 TrueFavなら「窓際」のひと言で、保存したSNSの投稿、取り込んだ記事本文、自分のメモをまとめて検索。端末内での保存と検索に登録は不要です。
 
 ・右クリックでページを保存。連携したSNSでは「いいね」やブックマークで投稿も保存できます。
+・タイトルや投稿者などの基本情報だけのカードでも投稿を表示。配信元に接続する自動表示と短縮リンクの自動確認は、サイトごとに選べます（初期オフ）。
 ・Alt＋Shift＋Fで検索窓を開き、候補から保存したページへ。検索語を入れてShift＋EnterでTrueFav内を検索。候補を選ばずEnterでChromeの既定のWeb検索も使えます（新規インストール時はオン）。
 ・Chromeのブックマークをフォルダー単位で取り込めます。サイドバーではタグで絞り込み、ピン留めしたページやメモをすぐ開けます。
 ・Markdownでメモを書き、一覧でタスクにチェック。変更履歴から以前の内容も見返せます。
@@ -45,7 +46,7 @@ AIによる書き込みは初期オフ。新規接続で書き込みを許可す
 
 ### 掲載準備中の版
 
-本体0.25.4は0.25.3から権限変更なし。初回のSNS選択は折りたたんで表示します。名称・短い紹介は維持し、別項目のTrueFav New Tabは変更しません。
+本体0.25.5では、保存した短縮リンクの転送先を調べる任意の `webRequest` と、YouTube再生元の識別用に `declarativeNetRequestWithHostAccess` を追加しました。初回のSNS選択は折りたたんで表示します。名称・短い紹介は維持し、別項目のTrueFav New Tabは変更しません。
 
 ### 原稿と掲載先
 
@@ -67,6 +68,8 @@ AIによる書き込みは初期オフ。新規接続で書き込みを許可す
 
 | 申請項目 | 利用する機能と範囲 |
 | --- | --- |
+| `declarativeNetRequestWithHostAccess`（YouTubeへのアクセスは任意） | Chrome拡張からYouTubeの動画を埋め込む場合、再生元を識別する情報が通常送られません。利用者が許可した場合に限り、TrueFav自身からYouTubeの公式プレーヤーへのフレーム要求だけに、拡張名とIDをRefererとして設定します。他のタブでの通常の閲覧には適用しません。許可しなくても元のページを開けます。 |
+| `webRequest`（任意） | 保存済みの短縮リンクの転送先を調べるため、手動時は選んだリンクの短縮元、自動確認を有効にするときは選んだサービスの短縮元（Xは `t.co`、TikTokは `vt.tiktok.com`、`vm.tiktok.com`、`www.tiktok.com`、`tiktok.com`）へのアクセスとこの権限を求めます。自動確認はサービス別に初期オフで、メインの一覧や詳細で画面に入った対象カードに限ります。TrueFav自身の確認リクエストだけを対象とし、通常の閲覧は調べません。表示対象はXの投稿またはTikTokの動画・写真に限ります。確認結果はメモリ内のみで、保存したURLは変更しません。許可せず通常の投稿URLを指定することもできます。 |
 | `storage` | 表示言語、保存確認の設定、連携サイトと対象操作を拡張内で共有します。カード本体はIndexedDBに保存します。 |
 | `identity` | 利用者が選んだクラウドに接続します。Google Driveは `drive.file` で認証し、DropboxとremoteStorageはブラウザの認可画面を使います。 |
 | `activeTab` | 右クリックやショートカットで保存を指示したタブからURL、タイトルなどを取得します。拡張アイコンを押したタブではURLを保存済みのリンクと照合し、保存を指示されたときにページ情報を取得します。ページ内サイドバーやショートカットで呼び出す検索窓の表示にも、この一時的なアクセスを使います。 |
@@ -79,6 +82,8 @@ AIによる書き込みは初期オフ。新規接続で書き込みを許可す
 | 任意のサイト権限 | `http://*/*` と `https://*/*` を宣言します。「全サイトでサイドバーを自動で開く」は初期オフです。有効にすると対応ページにサイドバーを自動表示するため、両方の範囲のアクセスを求めます。オフにすると自動表示を停止し、他の機能も使う権限は残します。追加SNS、再訪時の記事更新、リンク確認には対象サイトの許可を求めます。個別のリンク確認にはHTTPも使います。pixiv作品の表紙にphixivを使うときは `https://www.phixiv.net/*` の許可を求め、画像の場所が不明なら作品IDから1枚目の画像の場所を調べます。 |
 | 同期先のサイト権限 | Driveは `*.googleapis.com` と `*.googleusercontent.com`、Dropboxは `api.dropboxapi.com` と `content.dropboxapi.com` のHTTPS接続です。remoteStorageは利用者ごとに接続先が異なるため、接続時にすべてのHTTPSサイトへの許可を求めます。 |
 
+**英語での `webRequest` 権限理由**　TrueFav needs this permission to check redirects for saved short links. For a manual check it requests access to the selected link’s host. For automatic checks it requests access to the chosen service’s hosts (t.co for X, or vt.tiktok.com, vm.tiktok.com, www.tiktok.com and tiktok.com for TikTok). Automatic checks are off by default and limited to eligible cards visible in Main. TrueFav examines only its own lookup requests, never normal browsing. Only X posts and TikTok video or photo posts are eligible for preview. Results stay in memory. The saved URL does not change. You can also enter the full post URL without granting access.
+
 **英語での `tabs` 権限理由**　TrueFav requests this permission only if you enable “Suggest open tabs” in Quick search. It matches titles and URLs of other HTTP and HTTPS tabs in regular windows on this device and switches to the tab you choose. It excludes incognito tabs and does not store, sync or send your tab list off the device.
 
 **英語での `search` 権限理由**　TrueFav uses Chrome’s default search engine when you submit a query without choosing a suggestion in Quick search, the sidebar, tf mode in the address bar or the optional TrueFav New Tab extension. It opens regular URLs directly. Web search is on for new installations and can be turned off in Advanced settings. TrueFav does not send queries off the device as you type or change your default search engine.
@@ -87,7 +92,9 @@ AIによる書き込みは初期オフ。新規接続で書き込みを許可す
 
 **公式Web版との通信**　拡張の導入確認と一覧の起動は公式Web版だけを対象とし、カード・検索語・認証情報は渡しません。利用者が別途引き継ぎを始めたときのみ、専用の画面からサービス名を渡すか、確認のうえ端末内でカードをコピーします。容量解放ではカードと保存済み記事本文を端末内で照合し、利用者が削除を選ぶと再照合してからこのPCのWeb版だけを整理します。カードの共有プレビューと不具合報告用の診断表示は端末内で行います。
 
-**リモートコード**　拡張の処理に使うJavaScriptとPDF.jsのワーカーは同梱します。外部APIの応答はデータとして扱います。Instagramは利用者がプレビューを開いたときだけ外部の埋め込みページをiframeに表示し、拡張はフレーム内を読み取りません。提出版の依存ライブラリも含めて[Manifest V3の要件](https://developer.chrome.com/docs/webstore/program-policies/mv3-requirements)と照合します。
+**リモートコード**　拡張機能の処理は同梱し、外部APIの応答はデータとして扱います。Threads、Reddit、ニコニコ動画は手動で開いたときか、自動表示を許可したカードが画面に入ったときに、拡張APIや保存データにアクセスできない隔離ページ `embed.html` で各社の公式埋め込みスクリプトを読み込みます。Xは投稿IDと表示言語、`dnt=true` を指定し、Xが配信する表示用ページをカード内の別オリジンのフレームで直接開きます。Xの表示枠からの通知は高さの調整だけに使います。ほかの公式プレーヤーや投稿も外部フレームで表示します。表示枠内の投稿内容を取り出したり、外部から拡張機能の操作を受け付けたりしません。審査では[Manifest V3の要件](https://developer.chrome.com/docs/webstore/program-policies/mv3-requirements)に沿って隔離ページを含む読み込み先と機能を説明します。
+
+**埋め込みの通信**　表示・再生ボタンで接続します。通信内容は事前に隣の「i」で確認でき、Xには閲覧情報の利用とCookieの告知も添えます。自動表示は初期オフです。この端末のメインでサイトごとにオンにすると、対象のカードが一覧や詳細で画面に入ったときに、そのサイトに自動で接続します。いつでもオフにできます。設定は同期やバックアップに含めません。以前、詳細だけで許可したサイトは、一覧での表示を別途選ぶまで詳細だけで接続します。通常の投稿URLでも短縮リンクでも、タイトル、自動取得した投稿者名・アカウントID、投稿日、作品タグ、確認済みの動画サムネイルだけなら埋め込みを表示できます。URL以外の本文、写真、動画本体や手動添付がある場合や、投稿情報を手動で修正・削除した場合は保存内容を優先し、埋め込みは表示しません。読み込み後は重複するURLやサムネイルを省き、タイトル、メモ、マイタグは残します。元のページも開けます。
 
 ### データ申告の判断メモ
 
@@ -99,6 +106,7 @@ AIによる書き込みは初期オフ。新規接続で書き込みを許可す
 | クラウド参照型MCP | 指定したマイタグを初期設定として、既存のタグ指定が維持されること、「すべてのカード」を選ぶと今後の追加分も対象になることを確認します。メモとファイルの個別許可、ゴミ箱・添付・原本の除外、通常の4 MiB上限、分割時の詳細と本文の個別許可、認証情報の管理、解除後のクラウドとAIサービスの履歴も照合します。 |
 | クラウドAIの変更 | 書き込みは初期オフです。端末・接続ごとに同意した操作だけを自動で反映します。メモの追加・追記、チェック変更、対応サーバーでのURLやタグの追加を、一覧の表示中や同期時に照合します。本文の書き換えや競合は確認が必要です。変更後も通常の同期・共有設定に従います。 |
 | クイック検索 | Web検索と新しいタブでの保存済みリンクの候補表示は本体0.20.5以降の新規導入時に初期オン。更新時は未設定を含めて従来の動作を維持します。候補を選ばずに確定した検索語の送信先はChromeの既定の検索エンジンです。アドレスバー自体の挙動はChromeの設定に従います。新しいタブの候補表示がオンの場合のみ、TrueFav New Tab 1.1.0以降の入力中の検索語を端末内で受け取り、保存済みリンクのタイトルとURLを専用拡張に渡します。タブの候補も許可した場合に限り、該当するタブのタイトル・URLと切り替え用のタブ番号も渡します。 |
+| 投稿・動画の埋め込み | 手動で開いた場合と、自動表示をサイトごとに許可した場合の両方で、投稿や動画の識別子、接続元情報、ブラウザの設定に応じたCookieの取り扱いを確認します。自動表示をオフにした後に、新しく画面に入ったカードが埋め込み用の通信を始めないことを確認します。 短縮リンクの転送先の自動確認・表示は別に許可し、オフのままでは一覧の表示だけで問い合わせないことも確認します。 |
 | ウェブ履歴・ユーザーのアクティビティ | 保存対象のURL、タイトル、保存日時、いいねや保存の操作。閲覧履歴全体は取得しません。再訪時の更新、投稿の照会、リンク確認でどのURLや識別子を送るか照合します。 |
 | pixiv作品の表紙とAI用リンク | 表紙の許可後、過去と今後の作品を表示するときの直接照会と画像取得でphixivに伝わる作品ID、画像のパス、IPアドレスを確認します。表紙とAI用リンクは別々に初期オフです。AI用リンクを有効にしただけでは閲覧ページも画像URLも渡しません。作品ごとの許可と取り消しを確認します。AIがリンクを開くとphixivに作品IDが、画像の場合はパスも伝わります。 |
 | ウェブサイトのコンテンツ | 投稿本文、選択文、ログイン後の記事、メモ、画像、ファイルの内容。任意の同期、利用者が指定したGoogle Drive・Dropboxへの原本アップロード、AIクライアント用のファイル出力を分けて確認します。 |

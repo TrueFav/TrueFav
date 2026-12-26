@@ -1,4 +1,16 @@
 export const releaseTranslations: Readonly<Record<string, readonly [string, string, string]>> = {
+  'In Main, choose sites such as TikTok or YouTube to preview automatically in lists and details. A title, an automatically detected author name or handle, and a post date still allow previews. Saved text or images and manual edits or deletions take priority over previews. Titles, notes and tags stay visible.':
+    [
+      '메인 프로필에서는 TikTok과 YouTube 등 사이트별로 목록과 상세 화면에서 자동 표시를 켤 수 있습니다. 제목, 자동으로 가져온 작성자 이름이나 ID, 게시일만 있어도 미리보기를 볼 수 있습니다. 본문이나 이미지를 저장하거나 게시물 정보를 직접 수정 또는 삭제하면 저장한 내용이 우선됩니다. 미리보기에서도 제목, 메모, 내 태그는 그대로 표시됩니다.',
+      '在主配置中，可按网站选择是否在列表和详情中自动显示 TikTok、YouTube 等网站的帖子。仅有标题、自动获取的作者名称、账号或发布日期时也能预览。已保存正文或图片，或手动修改或删除过帖子信息时，优先显示已保存的内容。预览时仍会显示标题、笔记和我的标签。',
+      '在主要設定檔中，可依網站選擇是否在清單和詳細資料中自動顯示 TikTok、YouTube 等網站的貼文。僅有標題、自動取得的作者名稱、帳號或發文日期時也能預覽。已儲存內文或圖片，或手動修改或刪除過貼文資訊時，優先顯示已儲存的內容。預覽時仍會顯示標題、筆記和我的標籤。',
+    ],
+  'On supported Android devices and in the Chrome extension, choose whether to check and preview X or TikTok short links automatically when cards come into view. These switches are separate from ordinary previews and are off by default. On Android, new TikTok links from the share menu are still checked when you open Main.':
+    [
+      '지원되는 Android 기기와 Chrome 확장 프로그램에서는 해당 카드가 화면에 보일 때 X나 TikTok 단축 링크를 자동으로 확인하고 표시할 수 있습니다. 일반 자동 표시와 별개이며 사이트별로 기본값은 꺼짐입니다. Android 공유 메뉴로 새로 받은 TikTok 단축 링크는 기존과 같이 메인 프로필을 열면 확인합니다.',
+      '在支持的 Android 设备和 Chrome 扩展中，符合条件的卡片出现在屏幕上时，可自动查询并显示 X 或 TikTok 短链接。这与普通链接的自动显示分开设置，按网站默认关闭。通过 Android 分享菜单新收到的 TikTok 短链接仍会在打开主配置时查询。',
+      '在支援的 Android 裝置與 Chrome 擴充功能中，符合條件的卡片出現在螢幕上時，可自動查詢並顯示 X 或 TikTok 短連結。這項設定與一般連結的自動顯示分開，依網站預設關閉。透過 Android 分享選單新收到的 TikTok 短連結仍會在開啟主要設定檔時查詢。',
+    ],
   'Open your other library from an empty list in Chrome. Save a link or note before setting up social sites or sync. Search settings and help together in Settings. The guide also includes examples for different tasks.':
     [
       'Chrome에서 목록이 비어 있으면 다른 버전의 목록을 바로 열 수 있습니다. SNS나 동기화를 설정하기 전에 링크나 메모부터 저장해 보세요. 설정 화면에서 설정 항목과 도움말을 함께 검색할 수 있습니다. 가이드에 활용 예시도 추가했습니다.',

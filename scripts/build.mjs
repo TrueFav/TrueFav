@@ -3,6 +3,7 @@ import { buildTargets } from './browser-targets.mjs';
 import { buildPolicies } from './policies.mjs';
 import { build as viteBuild } from 'vite';
 import { build } from 'esbuild';
+import { buildEmbed, widgetSandbox } from './build-embed.mjs';
 import { copyFile, readFile, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { configureDrive, scopeDriveAdapter } from './drive-build.mjs';
@@ -41,6 +42,9 @@ await copyFile(pdfDir + 'pdf.min.mjs', 'dist/assets/pdf-reader.js');
 await copyFile(pdfDir + 'pdf.worker.min.mjs', 'dist/assets/pdf-worker.js');
 
 const manifest = JSON.parse(await readFile('dist/manifest.json', 'utf8'));
+await buildEmbed(build, 'dist/embed.html');
+manifest.sandbox = { pages: ['embed.html'] };
+manifest.content_security_policy.sandbox = widgetSandbox;
 // X は常時注入する宣言があるため、非同梱の版では宣言も除く。
 if (!hasCaptureAdapter('x')) delete manifest.content_scripts;
 configureDrive(manifest, googleClientId);

@@ -75,6 +75,8 @@ export function sharedCard(
 
   // ファイルの共有を許可しても、クラウドへの副リンクと照合用ハッシュは渡さない。
   if (selected.kind === 'bookmark') {
+    // 投稿URLだけを共有し、端末でのコピー用に残した短縮URLは含めない。
+    delete selected.originalShortUrl;
     delete selected.fileCloudUrl;
     delete selected.pageImage;
     // 投稿者の表示名を共有する場合も、手動で登録したチャンネルのリンクは含めない。
