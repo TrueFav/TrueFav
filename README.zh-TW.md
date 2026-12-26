@@ -63,7 +63,7 @@
 
 分享範圍內的 pixiv 作品在逐件授權前，AI 只會收到原始網址與基本資訊。phixiv 瀏覽連結和第一張圖片網址需要在雲端和電腦上分別授權。
 
-允許寫入請求後，可以請 AI 把對話重點整理成筆記。預設會由你在 TrueFav 中逐筆確認。使用雲端分享時，只有新增筆記、附加內容和切換 Markdown 核取方塊這三種操作可以[分別設定為自動套用](https://truefav.github.io/guide/zh-TW/#ai-auto-apply)。改寫原文仍需每次確認。
+可以請 AI 把對話重點整理成筆記。允許雲端寫入時，你可以[選擇要自動套用的變更](https://truefav.github.io/guide/zh-TW/#ai-auto-apply)。設定分享的裝置會在開啟清單和一般同步時接收變更。Android 也可另外開啟背景套用變更。改寫內文或發生衝突時需要你確認。
 
 [常見問題](https://truefav.github.io/about/zh-TW/#faq) · [離線指南（日文）](docs/start.md) · [支援的瀏覽器（日文）](docs/browsers.md)
 
@@ -71,7 +71,7 @@
 
 ## 從原始碼執行
 
-此原始碼對應 TrueFav **0.25.2**。Chrome 擴充功能本體和 TrueFav New Tab 分別接受審查，推出時間可能不同。移轉後若要釋放網頁版占用的空間，兩邊都必須是 0.19.4 以上版本。詳見[如何確認目前的版本](https://truefav.github.io/guide/zh-TW/#version) · [更新紀錄](CHANGELOG.md)。
+此原始碼對應 TrueFav **0.25.3**。Chrome 擴充功能本體和 TrueFav New Tab 分別接受審查，推出時間可能不同。移轉後若要釋放網頁版占用的空間，兩邊都必須是 0.19.4 以上版本。詳見[如何確認目前的版本](https://truefav.github.io/guide/zh-TW/#version) · [更新紀錄](CHANGELOG.md)。
 
 請使用 Node.js 22.18 以上版本，在專案根目錄執行以下指令。在本機儲存與搜尋時，連線設定可以留空。
 

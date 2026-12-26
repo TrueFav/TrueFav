@@ -93,7 +93,7 @@ export function showConnection(body: HTMLElement, state: Remote, enabled: boolea
       const { requests, open } = remoteRequests(state, controls);
       if (state.allowed.length) {
         reviewNow = open;
-        actions.append(task(uiText('依頼を確認', 'Check requests'), open));
+        actions.append(task(uiText('変更を確認', 'Review changes'), open));
       }
       body.append(actions, requests, automaticControls(state, controls), ...inviteControls(key, task));
     }

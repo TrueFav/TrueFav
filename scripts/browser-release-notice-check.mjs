@@ -12,10 +12,10 @@ const context = await launchFixture('', resolve(process.env.TRUEFAV_BUILD || 'di
   height: 900,
 });
 const errors = [];
-const version = '0.25.2';
+const version = '0.25.3';
 const noticeKey = 'truefav:notice:' + version;
 const previousChromeKey = 'truefav:notice:0.20.1';
-const previousWebKey = 'truefav:notice:0.25.1';
+const previousWebKey = 'truefav:notice:0.25.2';
 const feedTerms = {
   ja: ['自動取り込み', 'マイタグ', 'サムネイル'],
   en: ['automatic imports', 'default tags', 'thumbnails'],
@@ -368,7 +368,7 @@ try {
     localStorage.setItem('truefav:notice:0.23.3', '1');
     localStorage.setItem('truefav:notice:0.24.0', '1');
     localStorage.setItem('truefav:notice:0.24.1', '1');
-    localStorage.setItem('truefav:notice:0.25.1', '1');
+    localStorage.setItem('truefav:notice:0.25.2', '1');
   }, noticeKey);
   await web.goto(fixture + '/index.html');
   for (const lang of Object.keys(phrases)) await checkNotice(web, lang, false);

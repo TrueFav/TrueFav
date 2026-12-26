@@ -1,6 +1,22 @@
 import type { TranslationTable } from './table';
 
 export const aiSetupMessages: TranslationTable = {
+  '{0} changes need review. Open AI integration and select Review changes.': [
+    '검토할 변경 사항이 {0}개 있습니다. AI 연동에서 ‘변경 사항 검토’를 선택하세요.',
+    '有 {0} 项更改需要确认。请在“AI 连接”中选择“查看更改”。',
+    '有 {0} 項變更需要確認。請在「AI 連線」中選擇「檢視變更」。',
+  ],
+  'Connected, but automatic changes could not start. Use Review changes to apply them manually. Check server support and your connection.':
+    [
+      '연결되었지만 자동 반영을 시작할 수 없습니다. ‘변경 사항 검토’에서 직접 반영하세요. 서버 지원 여부와 연결 상태를 확인하세요.',
+      '已连接，但无法启用自动应用。请在“查看更改”中手动应用，并确认服务器是否支持此功能及网络连接是否正常。',
+      '已連線，但無法啟用自動套用。請在「檢視變更」中手動套用，並確認伺服器是否支援此功能及網路連線是否正常。',
+    ],
+  'Clear a checkbox to review each change. Automatic changes follow your sync and sharing settings.': [
+    '체크를 해제하면 변경할 때마다 검토합니다. 자동으로 반영된 변경 사항도 동기화 및 공유 설정을 따릅니다.',
+    '取消勾选即可逐项确认。自动应用的更改也按照您的设置同步和共享。',
+    '取消勾選即可逐項確認。自動套用的變更也依照您的設定同步和分享。',
+  ],
   'Search index': ['검색 색인', '搜索索引', '搜尋索引'],
   'Start with a few cards selected by tag. Supported servers split a large index into up to 8 files and use a catalog to load only the files needed. The selection of shared cards stays the same.':
     [
@@ -113,16 +129,12 @@ export const aiSetupMessages: TranslationTable = {
   'Storage used': ['사용한 용량', '已用容量', '已用容量'],
   'Last shared': ['마지막 업데이트', '上次更新', '上次更新'],
   'Search until': ['검색 만료일', '搜索截止时间', '搜尋截止時間'],
-  'Pending: {0} (checked {1}, up to 20 shown)': [
-    '승인 대기 {0}건 ({1} 확인, 최대 20건 표시)',
-    '待批准 {0} 项（{1} 查看，最多显示 20 项）',
-    '待核准 {0} 項（{1} 查看，最多顯示 20 項）',
+  'Changes to review: {0} (as of {1}, up to 20 shown)': [
+    '검토할 변경 사항 {0}개({1} 기준, 최대 20개 표시)',
+    '待确认的更改 {0} 项（截至 {1}，最多显示 20 项）',
+    '待確認的變更 {0} 項（截至 {1}，最多顯示 20 項）',
   ],
-  'Pending requests not checked yet. Select Check requests to load them.': [
-    '아직 확인하지 않았습니다. 요청 확인을 눌러 불러오세요.',
-    '尚未检查待批准的请求。请选择“检查请求”加载。',
-    '尚未檢查待核准的要求。請選取「檢查要求」載入。',
-  ],
+  'Review changes manually.': ['변경 사항을 직접 검토합니다.', '手动确认更改。', '手動確認變更。'],
   'Could not verify support for this period. Select 7 days or check the server.': [
     '이 기간을 지원하는지 확인할 수 없습니다. 7일을 선택하거나 서버를 확인하세요.',
     '无法确认服务器是否支持此期限。请选择 7 天或检查服务器。',
@@ -222,19 +234,18 @@ export const aiSetupMessages: TranslationTable = {
     '含共享链接的文件卡片',
     '含共享連結的檔案卡片',
   ],
-  'Allowed write requests': ['허용할 쓰기 요청', '允许的写入请求', '允許的寫入請求'],
-  'Leave all off for read-only access. By default, you review each request on this device. You can set up automatic changes after connecting.':
-    [
-      '모두 끄면 읽기 전용입니다. 기본 설정에서는 이 기기에서 요청을 하나씩 확인합니다. 연결 후 자동 반영을 설정할 수 있습니다.',
-      '全部关闭即为只读。默认情况下，请在此设备上逐一确认请求。连接后可设置自动应用。',
-      '全部關閉即為唯讀。預設情況下，請在此裝置上逐一確認請求。連線後可設定自動套用。',
-    ],
+  'Allowed actions': ['허용할 작업', '允许的操作', '允許的操作'],
+  'Leave all off for read-only access. Select actions to choose which changes to apply automatically.': [
+    '모두 끄면 읽기 전용입니다. 허용할 작업을 선택한 후 자동으로 반영할 항목을 고를 수 있습니다.',
+    '全部关闭即为只读。选择允许的操作后，可指定自动应用哪些更改。',
+    '全部關閉即為唯讀。選擇允許的操作後，可指定自動套用哪些變更。',
+  ],
   'Changing sharing settings turns off automatic changes on this device.': [
     '공유 설정을 변경하면 이 기기에서 자동 반영이 꺼집니다.',
     '更改共享设置后，此设备将停止自动应用请求。',
     '變更分享設定後，此裝置會停止自動套用請求。',
   ],
-  'Apply AI requests automatically': ['AI 요청 자동 반영', '自动应用 AI 请求', '自動套用 AI 請求'],
+  'Apply AI changes automatically': ['AI 변경 사항 자동 반영', '自动应用 AI 更改', '自動套用 AI 變更'],
   'Share notes to allow replacements. Rewriting text always requires review. Only changes to Markdown checkboxes can be applied automatically as replacements.':
     [
       '메모 바꾸기를 허용하려면 메모를 공유하세요. 본문을 다시 쓰려면 항상 확인이 필요합니다. 바꾸기 요청 중 Markdown 체크박스 변경만 자동으로 반영할 수 있습니다.',
@@ -248,16 +259,16 @@ export const aiSetupMessages: TranslationTable = {
     '勾選或取消勾選 Markdown 工作項目',
   ],
   'Save automatic approval settings': ['자동 반영 설정 저장', '保存自动应用设置', '儲存自動套用設定'],
-  'Apply these new requests from all AI apps on this connection without asking?\n{0}': [
-    '이 연결을 사용하는 모든 AI 앱에서 보내는 다음 유형의 새 요청을 확인 없이 반영할까요?\n{0}',
-    '对于使用此连接的所有 AI 应用发来的以下新请求，是否跳过确认直接应用？\n{0}',
-    '對於使用此連線的所有 AI 應用程式送出的下列新請求，要略過確認直接套用嗎？\n{0}',
+  'Apply these new changes from all AI apps on this connection without asking?\n{0}': [
+    '이 연결을 사용하는 모든 AI 앱의 다음 새 변경 사항을 확인 없이 반영할까요?\n{0}',
+    '要跳过确认，自动应用使用此连接的所有 AI 应用发来的以下新更改吗？\n{0}',
+    '要略過確認，自動套用使用此連線的所有 AI 應用程式送出的以下新變更嗎？\n{0}',
   ],
-  'This applies to new requests from all AI apps on this connection, only while the TrueFav library or app is visible on this device. Review earlier requests manually.':
+  'This device applies new changes when you open your library or sync. Earlier changes, conflicts and unverified changes need your review.':
     [
-      '이 기기에서 TrueFav 목록이나 앱이 화면에 표시될 때만 이 연결을 사용하는 모든 AI 앱의 새 요청을 반영합니다. 이전에 받은 요청은 직접 확인하세요.',
-      '仅当此设备正在显示 TrueFav 列表或应用时，才会自动应用使用此连接的所有 AI 应用发来的新请求。请手动确认之前收到的请求。',
-      '僅當此裝置正在顯示 TrueFav 清單或應用程式時，才會自動套用使用此連線的所有 AI 應用程式送出的新請求。請手動確認先前收到的請求。',
+      '이 기기에서 목록을 열거나 동기화할 때 새 변경 사항을 반영합니다. 이전 변경 사항, 충돌 또는 출처를 확인할 수 없는 변경 사항은 직접 검토해야 합니다.',
+      '在此设备打开列表或同步时应用新更改。之前的更改、有冲突或未经验证的更改需手动确认。',
+      '在此裝置開啟清單或同步時套用新變更。先前的變更、有衝突或未經驗證的變更需手動確認。',
     ],
   'Only operations allowed in Edit sharing settings are available. Checking or unchecking tasks requires permission to replace notes.':
     [
@@ -448,10 +459,10 @@ export const aiSetupMessages: TranslationTable = {
     '无法确认服务器是否支持图片 URL 共享。请检查服务器或取消勾选图片 URL。',
     '無法確認伺服器是否支援圖片 URL 分享。請檢查伺服器或取消勾選圖片 URL。',
   ],
-  'Review or dismiss pending requests under Check requests before reducing write permissions.': [
-    '쓰기 권한을 줄이기 전에 ‘요청 확인’에서 대기 중인 요청을 승인하거나 거절하세요.',
-    '缩减写入权限前，请在“查看请求”中批准或拒绝待处理的请求。',
-    '縮減寫入權限前，請在「查看要求」中核准或拒絕待處理的要求。',
+  'Use Review changes to apply or skip remaining changes before reducing write permissions.': [
+    '쓰기 권한을 줄이기 전에 ‘변경 사항 검토’에서 남은 변경 사항을 반영하거나 건너뛰세요.',
+    '请先在“查看更改”中应用或跳过剩余的更改，再减少写入权限。',
+    '請先在「檢視變更」中套用或略過剩餘的變更，再減少寫入權限。',
   ],
   'The new settings were saved on this device. Select Update now to retry. Previous content may still be shared.':
     [

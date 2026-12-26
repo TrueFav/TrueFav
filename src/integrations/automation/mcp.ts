@@ -40,11 +40,23 @@ async function updateRemote() {
 function scheduleMcpExport() {
   if (isDemo || !navigator.locks || mcpTimer) return;
   stopAutoApply ??= startRemoteAutoApply(
-    (count) => {
-      toast(uiText('AIの変更を{0}件反映しました。', 'Applied {0} AI changes.', count));
-      panelUpdates.remote?.();
-    },
+    () => panelUpdates.remote?.(),
     () => !library.loadFailed && !library.transferring && !document.querySelector('dialog[open]'),
+    (count) => {
+      if (count)
+        toast(
+          uiText(
+            '確認が必要な変更が{0}件あります。「AI連携」→「変更を確認」を開いてください。',
+            '{0} changes need review. Open AI integration and select Review changes.',
+            count,
+          ),
+        );
+    },
+    // 保存先の設定から「今すぐ同期」を実行できる。編集・確認中のダイアログは中断しない。
+    () =>
+      !library.loadFailed &&
+      !library.transferring &&
+      !document.querySelector('dialog[open]:not(:has(.storage-actions))'),
   );
 
   // 最後の1件を共有対象から外したときも、古いカードがファイルに残らないよう更新する。
@@ -227,8 +239,8 @@ function showLocalSettings(
           'p',
           'field-hint',
           uiText(
-            '受信箱の利用中はマイタグを変更できません。メモの置き換えを許可している場合はメモの共有も必要です。',
-            'The shared tag is fixed while the inbox is active. Allowing note replacement also requires sharing notes.',
+            'このPCで書き込みを許可している間はマイタグを変更できません。メモの置き換えを許可している場合はメモの共有も必要です。',
+            'The shared tag is fixed while writing on this PC is enabled. Allowing note replacement also requires sharing notes.',
           ),
         ),
       );

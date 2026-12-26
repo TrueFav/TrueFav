@@ -39,6 +39,7 @@ import { MAX_MERGE_ATTEMPTS, ongoingChanges, SyncCards } from './sync-cards';
 import { readSyncSummary, SYNC_SUMMARY_KEY, SyncChanges, type SyncSummary } from './sync-changes';
 import { SyncReporter, type SyncState } from './sync-progress';
 import { watchBackgroundSync } from './sync-background';
+import { receiveSyncInput } from './sync-input';
 import { watchSyncTab } from './sync-tabs';
 import { CYCLE_TIMEOUT, errorMessage, SyncTransport } from './sync-transport';
 import type { Favorite } from './types';
@@ -356,6 +357,12 @@ class SyncOwner {
       const articleStamp = await articleChangeStamp();
       await this.syncDetails(posts);
       this.transport.checkTransfer();
+      // 先にほかの端末の編集を取り込んでから変更前の版を照合する。
+      // 保存があれば commitSyncResult が未送信分を検出し、同じ同期の次の周回で送る。
+      if (attempt === 0 && !this.memoConflicts.size) {
+        await receiveSyncInput(() => !this.stopped && owner === this && !this.memoConflicts.size);
+        this.transport.checkTransfer();
+      }
       this.reporter.report({ phase: 'finishing' });
       if (await this.saveSyncResult(articleStamp, changes, posts)) return;
     }

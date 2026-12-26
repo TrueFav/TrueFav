@@ -120,12 +120,7 @@ function catalog() {
         'ChatGPT Claude Codex 接続コード',
       );
     if (automations.mcp)
-      add(
-        'ai',
-        uiText('AIの受信箱（PC）と変更履歴', 'Local AI inbox and change history'),
-        '.mcp-inbox',
-        'MCP 承認 受信箱 inbox',
-      );
+      add('ai', uiText('AIの変更履歴', 'AI change history'), '.mcp-inbox', 'MCP 承認 受信箱 inbox');
   }
   add(
     'advanced',

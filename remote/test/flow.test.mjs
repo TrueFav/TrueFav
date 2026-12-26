@@ -794,7 +794,7 @@ test('Cloudflare Worker, プロバイダー認証、MCP OAuth、検索、承認�
   const date = '2026-12-16T00:00:00.000Z';
   const data = {
     version: 1,
-    scope: { tag: 'AI用', memos: true, files: false, allowed: ['note'] },
+    scope: { tag: 'AI用', memos: true, files: false, allowed: ['note', 'bookmark', 'tags'] },
     items: [
       {
         kind: 'note',
@@ -859,6 +859,18 @@ test('Cloudflare Worker, プロバイダー認証、MCP OAuth、検索、承認�
   assert.deepEqual((await checked()).verified, []);
   assert.equal((await waiting())[0].memo, 'cloud-inbox');
   assert.equal((await publish(token, 'remove', { id: requestId })).status, 200);
+  assert.deepEqual(await waiting(), []);
+  for (const [name, args] of [
+    ['create_bookmark', { url: 'https://example.org/book' }],
+    ['add_tags', { id: data.items[0].id, tags: ['資料'] }],
+  ]) {
+    const added = await call(writer, 'tools/call', { name, arguments: args });
+    const item = (await added.json()).result.structuredContent;
+    assert.equal(item.status, 'queued');
+    assert.deepEqual((await checked()).verified, [item.requestId]);
+    assert.equal((await waiting())[0].receipt, undefined);
+    assert.equal((await publish(token, 'remove', { id: item.requestId })).status, 200);
+  }
   assert.deepEqual(await waiting(), []);
   const state = JSON.stringify(await db.prepare('SELECT * FROM connections').all());
   for (const secret of ['favorite-blue', 'cloud-inbox', 'cloud-refresh', writer, first, token, code])

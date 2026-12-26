@@ -47,7 +47,7 @@ export function remoteRequests(state: Remote, { task, tell, status, recordCount,
     const rows = await inspectRemote(key);
     recordCount({ key, count: rows.length, time: Date.now() });
     panelUpdates.remote?.();
-    requests.replaceChildren(hint(uiText('確認待ちの依頼 {0}件', 'Pending requests ({0})', rows.length)));
+    requests.replaceChildren(hint(uiText('確認が必要な変更 {0}件', 'Changes to review ({0})', rows.length)));
     if (rows.length)
       requests.append(
         reviewRequests(rows, {

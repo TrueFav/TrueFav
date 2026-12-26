@@ -108,6 +108,7 @@ export function showSetup(
         selection.scope,
         selection.days,
         selection.details,
+        selection.auto,
       );
       await draw();
       // 短い接続済み画面に切り替わると、次の操作が表示範囲の上に隠れることがある。

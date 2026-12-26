@@ -22,7 +22,7 @@ export function showSharingEditor(body: HTMLElement, current: Remote, { task, te
       if (library.loadFailed || library.transferring) return;
       const selection = options.read();
       if (!sharingChanged(current, selection) || !confirmSettings(selection)) return;
-      await changeRemoteSettings(current, selection.scope, selection.days, selection.details);
+      await changeRemoteSettings(current, selection.scope, selection.days, selection.details, selection.auto);
       await draw();
       tell(
         uiText(

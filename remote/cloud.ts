@@ -637,8 +637,8 @@ export async function openCloud(
       const name = rowName(row.requestId);
       const text = JSON.stringify(row);
       check(encoder.encode(text).length <= MAX_REQUEST_BYTES && !(await existing(name)));
-      const receipt =
-        receipts && ['note', 'append', 'replace'].includes(row.op) ? await receipts.issue(text) : undefined;
+      // URLやタグの追加も、利用者が許可した端末で発行元と内容を照合できるようにする。
+      const receipt = await receipts?.issue(text);
       await directory.save(name, receipt ? JSON.stringify({ ...row, receipt }) : text);
     },
     async pending(id, verified) {

@@ -30,6 +30,7 @@ import {
 } from '../src/lib/repository';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { articleDigest, searchArticles } from '../src/lib/article-search';
+import { registerSyncInput } from '../src/lib/sync-input';
 
 const profile = {
   links: [
@@ -452,6 +453,33 @@ test(
         }
       });
 
+      await context.test(
+        '照合後の取り込みは1回だけ。同じ同期内に送信し、受信先の停止時も通常の同期は継続する',
+        async () => {
+          const id = '9602';
+          const file = 'truefav/posts/9602.json';
+          let pulls = 0;
+          const stop = registerSyncInput(async (active) => {
+            if (!active()) return;
+            pulls++;
+            if (pulls > 1) throw new Error('AI offline');
+            await updateMemo(id, '自動で反映した追記');
+          });
+          try {
+            await Promise.all([syncNow(), syncNow()]);
+            assert.equal(pulls, 1);
+            assert.deepEqual(await listPending(), []);
+            assert.equal((files.get(file)!.value as { memo: string }).memo, '自動で反映した追記');
+            await updateMemo(id, '通常の編集');
+            await syncNow();
+            assert.equal(pulls, 2);
+            assert.equal((files.get(file)!.value as { memo: string }).memo, '通常の編集');
+            assert.equal(status.status, 'connected');
+          } finally {
+            stop();
+          }
+        },
+      );
       await context.test('キャッシュと送信内容が一致しても直接確認で別のメモが届けば両方を残す', async () => {
         const id = '9606';
         const file = 'truefav/posts/' + id + '.json';

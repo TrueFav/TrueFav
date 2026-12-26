@@ -113,7 +113,7 @@ try {
       await stream.close();
     }, added);
     if (automatic && name === 'create_note') return;
-    await btn(inbox, '依頼を確認').click();
+    await btn(inbox, '変更を確認').click();
     await review.filter({ hasText: args.memo }).waitFor();
     await ready.waitFor();
   };
@@ -163,8 +163,9 @@ try {
   await btn(share, '新しいファイルを選んで開始').click();
   await btn(share, '自動更新を停止').waitFor();
   await snapshot(null);
-  await inbox.locator('summary').click();
-  const start = btn(inbox, '新しい受信箱を作る');
+  await inbox.locator(':scope > summary').filter({ hasText: 'AIの変更履歴' }).click();
+  await inbox.locator('.mcp-local-write > summary').click();
+  const start = btn(inbox, '書き込み用ファイルを作る');
   await start.waitFor();
   assert.equal(await inbox.locator('input:checked').count(), 0);
   assert.ok(await start.isDisabled());
@@ -172,7 +173,7 @@ try {
   await inbox.getByLabel('メモを置き換え（毎回確認）', { exact: true }).check();
   if (automatic) await inbox.getByLabel('追加と追記は確認せずに反映する').check();
   await start.click();
-  await btn(inbox, '依頼を確認').waitFor();
+  await btn(inbox, '変更を確認').waitFor();
   const args = await inbox.locator('code').innerText();
   assert.match(args, /--inbox .*truefav-inbox\.jsonl.*--allow-create.*--allow-replace/);
   assert.doesNotMatch(args, /--allow-tags|--allow-append/);
@@ -255,7 +256,7 @@ try {
   await history.first().waitFor({ state: 'detached' });
   await saved.first().waitFor({ state: 'detached' });
   await snapshot(null);
-  await btn(inbox, '依頼を確認').click();
+  await btn(inbox, '変更を確認').click();
   await ready.waitFor();
   assert.equal(await review.count(), 0);
   await btn(inbox, '受信を停止').click();

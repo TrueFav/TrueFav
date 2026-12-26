@@ -164,15 +164,15 @@ async function check(browser, width, large = false, paged = false) {
     assert.ok(await page.locator('.settings-dialog').evaluate((el) => el.scrollWidth <= el.clientWidth + 2));
   const approve = async (notes) => {
     const before = mock.published.length;
-    await press('依頼を確認');
-    await stats.getByText(/承認待ち 1件/).waitFor();
+    await press('変更を確認');
+    await stats.getByText(/確認が必要な変更 1件/).waitFor();
     await box.locator('.inbox-review .inbox-card').waitFor();
     assert.match(await box.locator('.inbox-sharing').innerText(), /先頭240文字.*更新後.*詳細.*全文/);
     assert.equal(mock.published.length, before);
     assert.equal(await box.locator('.inbox-add-share-tag').count(), 0);
     await fit();
     await press('反映する');
-    await stats.getByText(/承認待ち 0件/).waitFor();
+    await stats.getByText(/確認が必要な変更 0件/).waitFor();
     await stats.getByText(notes.length + ' / ' + notes.length, { exact: true }).waitFor();
     assert.equal(mock.pending.length, 0);
     assert.equal(mock.published.length, before + 1);
@@ -241,6 +241,7 @@ async function check(browser, width, large = false, paged = false) {
     await option('articles').check();
     await option('all').check();
     await option('allow-note').check();
+    await option('setup-auto-note').uncheck();
     await option('usage').filter({ hasText: '索引' }).filter({ hasText: '詳細' }).waitFor();
     const alert = option('usage').getByText(/サーバーの処理時間/);
     if (paged) {
@@ -311,7 +312,7 @@ async function check(browser, width, large = false, paged = false) {
     assert.deepEqual(mock.calls, ['capabilities']);
     mock.supported = true;
     await press('共有を開始');
-    await stats.getByText(/承認待ちは未確認/).waitFor();
+    await stats.getByText(/変更は手動で確認します/).waitFor();
     assert.deepEqual(mock.calls, ['capabilities', 'capabilities', 'pair', 'split-start', 'split-finish']);
     verify(mock.published[0], []);
     await approve([first]);

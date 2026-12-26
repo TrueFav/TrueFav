@@ -3,9 +3,15 @@ import type { RemotePublisher } from './mcp-remote';
 import type { McpRequest, WriteOp } from './mcp-request';
 
 // 「チェック」は置き換え権限の一部。本文を書き換える自動承認は用意しない。
-export type AutoOp = 'note' | 'append' | 'check';
+export type AutoOp = 'note' | 'append' | 'check' | 'bookmark' | 'tags';
 export type AutoPolicy = Partial<Record<AutoOp, number>>;
-const permissions = { note: 'note', append: 'append', check: 'replace' } as const;
+const permissions = {
+  note: 'note',
+  append: 'append',
+  check: 'replace',
+  bookmark: 'bookmark',
+  tags: 'tags',
+} as const;
 export function supportedAutoOps(allowed: readonly WriteOp[]) {
   return (Object.keys(permissions) as AutoOp[]).filter((op) => allowed.includes(permissions[op]));
 }
@@ -39,7 +45,6 @@ export function mayApplyAutomatically(
   )
     return false;
   const op = change.op === 'replace' ? 'check' : change.op;
-  if (op !== 'note' && op !== 'append' && op !== 'check') return false;
   const since = entry.inbox.autoApply?.[op];
   const sent = Date.parse(change.createdAt);
   if (!since || !automaticOps(entry).includes(op) || !(since < sent && sent <= delivery.serverTime))

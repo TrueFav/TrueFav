@@ -18,6 +18,6 @@ Type “window seat” in TrueFav to search your saved posts, captured articles 
 
 Cards are saved on your device. You can sync them to your phone via your own cloud storage or ask AI what your favorite cafés have in common. You choose what to share. Sync and AI sharing are off by default. The official MCP server processes shared content temporarily and does not store the contents of your cards or notes.
 
-By default, you review each change requested through cloud AI sharing. You can enable automatic updates separately for creating notes, appending text and toggling checkboxes. Rewriting existing text always requires your approval.
+AI writes are off by default. When setting up a new connection, review and confirm which changes to apply automatically. You can allow new notes, appended text, checkbox changes and, on compatible servers, new URLs and tags. Rewriting existing text always requires review. See the results in AI change history.
 
 Image previews can contact the image host before you save. If you use phixiv to display pixiv covers, this third-party service receives the artwork ID. Sharing phixiv viewing links or image URLs with AI requires separate approval for each artwork. If an AI service retrieves an image, its policies and settings determine how it handles the image and whether it uses it for model training.

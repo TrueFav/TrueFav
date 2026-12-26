@@ -91,8 +91,8 @@ export function showAiSettings(panel: HTMLElement) {
     'memo',
     uiText('会話をメモに保存', 'Save a chat as a note'),
     uiText(
-      '初期設定では、AIからのメモ追加依頼をTrueFavで確認してから保存します。',
-      'By default, you review the AI’s request in TrueFav before saving a note.',
+      'AIが作成したメモを自動で保存するか、確認してから保存するか選べます。',
+      'Save notes created by AI automatically or review them first.',
     ),
   );
   if ('showSaveFilePicker' in window && typeof window.showSaveFilePicker === 'function')

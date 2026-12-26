@@ -93,6 +93,9 @@ try {
       assert.equal(await box.locator('input[type=checkbox]:checked').count(), 0);
       await box.locator('#remote-memos').check();
       await box.locator('#remote-allow-note').check();
+      // 新規接続だけは許可した操作が候補になる。旧サーバーの手動経路を試すので外す。
+      assert.ok(await box.locator('#remote-setup-auto-note').isChecked());
+      await box.locator('#remote-setup-auto-note').uncheck();
       await box.locator('#remote-days').selectOption('90');
       await fit();
       await shot('scope');
@@ -102,7 +105,7 @@ try {
       assert.deepEqual(calls, ['capabilities']);
       await box.locator('#remote-days').selectOption('7');
       await press('共有を開始');
-      await stats.getByText(/承認待ちは未確認/).waitFor();
+      await stats.getByText(/変更は手動で確認します/).waitFor();
       assert.deepEqual(calls, ['capabilities', 'pair', 'publish']);
       assert.deepEqual(published[0].scope.allowed, ['note']);
       assert.ok(!Object.hasOwn(published[0].scope, 'phixiv'));
@@ -115,8 +118,8 @@ try {
       await fit();
       await shot('claude');
       assert.deepEqual(calls, ['capabilities', 'pair', 'publish']);
-      await press('依頼を確認');
-      await stats.getByText(/承認待ち 2件/).waitFor();
+      await press('変更を確認');
+      await stats.getByText(/確認が必要な変更 2件/).waitFor();
       const review = box.locator('.inbox-review');
       await review.locator('.inbox-select-all').check();
       assert.equal(await review.locator('.inbox-add-share-tag:checked').count(), 0);
@@ -124,13 +127,13 @@ try {
       await fit();
       await shot('review');
       await review.locator('.inbox-apply-selected').click();
-      await stats.getByText(/承認待ち 0件/).waitFor();
+      await stats.getByText(/確認が必要な変更 0件/).waitFor();
       await stats.getByText('1 / 2', { exact: true }).waitFor();
       assert.equal(published.at(-1).items.length, 1);
       assert.equal(published.at(-1).items[0].memo, '共有するメモ');
       assert.ok(!JSON.stringify(published).includes('手元だけのメモ'));
       pending = [note('再試行のメモ')];
-      await press('依頼を確認');
+      await press('変更を確認');
       await review.locator('.inbox-add-share-tag').check();
       fail = true;
       await press('反映する');

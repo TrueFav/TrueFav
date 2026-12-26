@@ -19,6 +19,9 @@ import {
   pairRemote,
   refreshRemote,
   receiveRemoteAuto,
+  remoteAutoScope,
+  AutoApplyUnavailable,
+  startRemoteAutoApply,
   setRemoteAutoApply,
   remoteOrigin,
   remoteState,
@@ -26,6 +29,8 @@ import {
   UnsupportedSharingPeriod,
   type RemotePublisher,
 } from '../src/lib/mcp-remote';
+import { officialServer } from '../src/lib/mcp-publisher';
+import { receiveSyncInput } from '../src/lib/sync-input';
 import { maxBytes, previewRemoteBytes } from '../src/lib/mcp-remote-index';
 import { parseMcpRequest, type McpRequest } from '../src/lib/mcp-request';
 import {
@@ -275,6 +280,152 @@ test('自動反映は新しい検証済みの依頼だけ。操作別の開始�
   assert.equal(await receive(), 0);
   await assert.rejects(setRemoteAutoApply(state.key, ['note']));
   assert.equal((await remoteState())?.automaticOps, undefined);
+});
+
+test('初回に選んだURL・タグだけを通常の同期で反映し、確認が必要なものだけ通知する', async (t) => {
+  const mock = await mockRemote(t);
+  await pairRemote(server, code, { ...scope, allowed: ['bookmark', 'tags', 'note'] }, 7, undefined, [
+    'bookmark',
+    'tags',
+  ]);
+  const state = (await remoteState())!;
+  assert.deepEqual(state.automaticOps, ['bookmark', 'tags']);
+  const page = new EventTarget();
+  const doc = Object.getOwnPropertyDescriptor(globalThis, 'document');
+  Object.defineProperty(globalThis, 'document', {
+    configurable: true,
+    value: Object.assign(page, { visibilityState: 'visible' }),
+  });
+  const alerts: number[] = [];
+  const applied: number[] = [];
+  const stop = startRemoteAutoApply(
+    (n) => applied.push(n),
+    () => false,
+    (n) => alerts.push(n),
+    () => true,
+  );
+  t.after(() => {
+    stop();
+    if (doc) Object.defineProperty(globalThis, 'document', doc);
+    else Reflect.deleteProperty(globalThis, 'document');
+  });
+  function add(fields: object, signed = true) {
+    const row = parseMcpRequest({
+      ...fields,
+      createdAt: new Date(++mock.time).toISOString(),
+      requestId: crypto.randomUUID(),
+    });
+    mock.rows.push(row);
+    if (signed) mock.verified.push(row.requestId);
+    return row.requestId;
+  }
+  const url = 'https://ai-changes.example.org/book';
+  add({ op: 'note', memo: '手動確認のまま' });
+  add({ op: 'bookmark', url: url + '2' }, false);
+  const bookmark = add({ op: 'bookmark', url, tags: [scope.tag] });
+  await receiveSyncInput(() => true);
+  assert.deepEqual(applied, [1]);
+  assert.deepEqual(alerts, [2]);
+  const id = (await mcpHistory()).find((change) => change.requestId === bookmark)!.id;
+  t.after(() => removePosts([id]));
+  const read = async () => (await listPosts()).find((post) => post.id === id)!;
+  assert.equal((await read()).url, url);
+  const base = (await read()).updatedAt;
+  const tag = add({ op: 'tags', id, base, tags: ['旅行'] });
+  await receiveSyncInput(() => true);
+  assert.ok((await read()).tags.includes('旅行'));
+  assert.deepEqual(alerts, [2]);
+  add({ op: 'tags', id, base, tags: ['古い版'] });
+  add({ op: 'bookmark', url });
+  await receiveSyncInput(() => true);
+  assert.deepEqual(alerts, [2, 4]);
+  assert.deepEqual(applied, [1, 1]);
+  assert.equal((await read()).tags.includes('古い版'), false);
+  await undoMcpChanges([tag]);
+  assert.equal((await read()).tags.includes('旅行'), false);
+  stop();
+  const calls = mock.calls.length;
+  await receiveSyncInput(() => true);
+  assert.equal(mock.calls.length, calls);
+});
+
+test('サーバーの時刻を確認できない場合、共有開始後も自動反映はオフ', async (t) => {
+  const mock = await mockRemote(t);
+  mock.fail = 'pending';
+  await assert.rejects(
+    pairRemote(server, code, { ...scope, allowed: ['note'] }, 7, undefined, ['note']),
+    AutoApplyUnavailable,
+  );
+  const state = await remoteState();
+  assert.ok(state && !state.automaticOps && !state.problem);
+});
+
+test('Androidのバックグラウンドでは公式接続、端末の同意、発行元を確認し、再配信でも一度だけ反映', async (t) => {
+  const mock = await mockRemote(t);
+  await pairRemote(server, code, { ...scope, allowed: ['note'] }, 7, undefined, ['note']);
+  assert.equal(await remoteAutoScope(), undefined);
+  const entry = (await getMeta<RemotePublisher>(key))!;
+  await setMeta(key, { ...entry, origin: officialServer });
+  const { connection, scope: before } = (await remoteAutoScope())!;
+  const row = parseMcpRequest({
+    op: 'note',
+    memo: '背景取り込み試験',
+    requestId: crypto.randomUUID(),
+    createdAt: new Date(++mock.time).toISOString(),
+  });
+  let allowed = false,
+    revoke = false,
+    removes = 0,
+    reads = 0;
+  let waiting: string[] | undefined;
+  const background = {
+    connection,
+    authorized: async () => allowed && (await remoteAutoScope())?.scope === before,
+    onReview: (ids: string[]) => {
+      waiting = ids;
+    },
+    post: async (bearer: string, id?: string) => {
+      assert.equal(bearer, token);
+      if (id) {
+        assert.equal(id, row.requestId);
+        removes++;
+        return { status: removes === 1 ? 503 : 200, body: JSON.stringify({ ok: true }) };
+      }
+      reads++;
+      if (revoke) allowed = false;
+      return {
+        status: 200,
+        body: JSON.stringify({ rows: [row], verified: [row.requestId], serverTime: mock.time }),
+      };
+    },
+  };
+  const pull = () => receiveRemoteAuto(() => true, background);
+  assert.equal(await pull(), 0);
+  allowed = true;
+  assert.equal(await receiveRemoteAuto(() => true, { ...background, connection: 'different' }), 0);
+  assert.equal(reads, 0);
+  revoke = true;
+  assert.equal(await pull(), 0);
+  assert.equal(removes, 0);
+  assert.equal(waiting, undefined);
+  revoke = false;
+  allowed = true;
+  assert.equal(await pull(), 1);
+  assert.equal(await pull(), 0);
+  assert.deepEqual(waiting, []);
+  assert.equal(removes, 2);
+  const saved = (await mcpHistory()).filter((x) => x.requestId === row.requestId);
+  assert.equal(saved.length, 1);
+  t.after(() => removePosts([saved[0].id]));
+  await setRemoteAutoApply(entry.inbox.key, []);
+  assert.equal(await remoteAutoScope(), undefined);
+  await setMeta(key, { ...entry, origin: server });
+  await setRemoteAutoApply(entry.inbox.key, []);
+  await setRemoteAutoApply(entry.inbox.key, ['note']);
+  await setMeta(key, { ...(await getMeta<RemotePublisher>(key)), origin: officialServer });
+  assert.notEqual((await remoteAutoScope())?.scope, before);
+  assert.equal(await pull(), 0);
+  assert.equal(reads, 3);
 });
 
 test('自動反映を許可できるのは書込可能な操作のみ。共有範囲の変更後には引き継がない', async (t) => {
@@ -723,11 +874,11 @@ test('共有先エラー中はコードを発行せず、解除を確認でき�
   box.open = true;
   box.dispatchEvent(new window.Event('toggle') as unknown as Event);
   await wait('今すぐ更新');
-  assert.doesNotMatch(box.textContent!, /AI接続コード|依頼を確認|DO NOT EXPOSE/);
+  assert.doesNotMatch(box.textContent!, /AI接続コード|変更を確認|DO NOT EXPOSE/);
   mock.fail = '';
   click('今すぐ更新');
   await wait('AI接続コードを発行');
-  assert.match(box.textContent!, /依頼を確認/);
+  assert.match(box.textContent!, /変更を確認/);
   const guide = box.querySelector('.mcp-invite-guide')!;
   assert.match(guide.textContent!, /初回接続.*カスタム MCP サーバーを追加/);
   assert.match(guide.textContent!, /再接続.*アカウント.*「再接続」/);

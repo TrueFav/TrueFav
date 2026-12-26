@@ -819,6 +819,15 @@ function releaseContents(open: Open) {
       'p',
       '',
       uiText(
+        '「AI連携」で自動反映を許可した変更を、通常の同期時にも取り込みます。URLやタグの追加にも対応しました。本文の書き換えや競合は「変更を確認」で判断し、反映した内容は「AIの変更履歴」で確認できます。',
+        'Regular sync now applies the AI changes you allow, including new URLs and tags. Use Review changes for text replacements or conflicts. See AI change history for applied changes.',
+      ),
+    ),
+    el('h3', '', heading('0.25.2')),
+    el(
+      'p',
+      '',
+      uiText(
         '「AI連携」で、クラウド経由のメモの追加・追記・Markdownのチェック変更を個別に自動反映できます。初期設定はすべてオフです。チェック以外の本文の書き換えは毎回確認します。',
         'In AI integration, you can automatically apply new notes, additions to notes and Markdown checkbox changes from connected AI apps. Each option is off by default. Other text replacements always need your approval.',
       ),

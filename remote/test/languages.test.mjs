@@ -234,7 +234,7 @@ test('AI同意画面では言語を変更しても承認操作・コード入力
       );
       assert.ok(html.includes(inviteLabels[index]));
       assert.match(html, /name="invite"[^>]*autocapitalize="none"[^>]*spellcheck="false"/);
-      assert.ok(html.includes('You review each request by default.'));
+      assert.ok(html.includes('If you enable automatic updates in TrueFav'));
       assert.ok(html.includes('Other text replacements always need your approval.'));
       assert.ok(html.includes('Sample &#60;AI&#62;'));
       assert.equal(html.includes('on this computer'), redirect.startsWith('http:'));

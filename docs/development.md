@@ -168,7 +168,7 @@ python3 scripts/make-demo-video.py
 | `npm run check:phixiv` | AI連携でのpixiv閲覧用リンクの設定と共有プレビューを確認。外部サービスでの画像表示は別に確認する |
 | `npm run check:pixiv-cover` | Web版と拡張で架空のpixiv作品を表示し、phixivを使うかの選択、一覧の表示、旧カードの補完、読み込みに失敗した場合の動作を確認する |
 | `npm run check:notes` | URLなしメモの追加、編集、検索、タグ、ゴミ箱からの復元をWeb版と拡張で確認 |
-| `npm run check:mcp-write` | 共有用ファイル・受信箱を隔離し、MCPサーバーへの依頼から確認、反映、一括取消までを検査。`npm run check:mcp-write -- --auto` は自動反映も確認 |
+| `npm run check:mcp-write` | 共有用と書き込み用のファイルを隔離し、MCPサーバーへの依頼から確認、反映、一括取消までを検査。`npm run check:mcp-write -- --auto` は自動反映も確認 |
 | `npm run verify` | 書式検査、自動テスト、ビルド、Web・拡張・MCPの検査をまとめて実行 |
 | `python3 scripts/package.py` | 本体ZIP、ソースZIP、単体デモ、SHA-256一覧を生成。`--check` を付けると再検査のみ |
 

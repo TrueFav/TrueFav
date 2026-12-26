@@ -98,15 +98,14 @@ export function renderStats(summary: HTMLElement, state?: Remote, checked?: Requ
       hint(
         checked?.key === state.key
           ? uiText(
-              '承認待ち {0}件（{1} 確認・最大20件表示）',
-              'Pending: {0} (checked {1}, up to 20 shown)',
+              '確認が必要な変更 {0}件（{1} 時点・最大20件表示）',
+              'Changes to review: {0} (as of {1}, up to 20 shown)',
               checked.count,
               date(checked.time),
             )
-          : uiText(
-              '承認待ちは未確認です。「依頼を確認」で取得できます。',
-              'Pending requests not checked yet. Select Check requests to load them.',
-            ),
+          : state.automaticOps?.length
+            ? uiText('AIの変更を自動で反映', 'Apply AI changes automatically') + ' · ' + uiText('オン', 'On')
+            : uiText('変更は手動で確認します。', 'Review changes manually.'),
       ),
     );
   } else summary.append(hint(uiText('読み取り専用', 'Read-only access')));

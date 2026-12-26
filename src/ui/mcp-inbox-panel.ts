@@ -14,13 +14,13 @@ let notice = '';
 let localWaiting = 0;
 const errorText = () =>
   uiText(
-    '受信箱を確認できません。ファイルとアクセス許可を確認してください。',
-    'Check the inbox file and its permissions.',
+    '変更を読み込めません。書き込み用ファイルとアクセス許可を確認してください。',
+    'Could not load changes. Check the file for changes and its permissions.',
   );
 const waitingText = (n: number) =>
   uiText(
-    'AIの依頼が{0}件あります。「AI連携」の「AIの受信箱」で確認できます。',
-    '{0} AI requests pending. Open AI inbox in AI integration.',
+    'このPCで確認が必要な変更が{0}件あります。「AI連携」→「AIの変更履歴」を開いてください。',
+    '{0} local changes need review. Open AI integration and select AI change history.',
     n,
   );
 
@@ -31,9 +31,7 @@ export async function pollInbox() {
     const report = await receiveMcpRequests();
     localWaiting = report?.waiting ?? 0;
     const next = report?.waiting ? waitingText(report.waiting) : '';
-    if (report?.applied)
-      toast(uiText('AIの変更を{0}件反映しました。', 'Applied {0} AI changes.', report.applied));
-    else if (next && next !== notice) toast(next);
+    if (next && next !== notice) toast(next);
     if (next !== notice || report?.applied) panelUpdates.inbox?.();
     notice = next;
   } catch {
@@ -60,28 +58,29 @@ const flags: [WriteOp[], string][] = [
 
 export function mcpInboxControls(panel: HTMLElement) {
   const box = el('details', 'recovery-panel mcp-inbox');
-  const summary = el(
-    'summary',
-    'panel-title',
-    uiText('AIの受信箱（PC）と変更履歴', 'Local AI inbox and change history'),
-  );
+  const summary = el('summary', 'panel-title', uiText('AIの変更履歴', 'AI change history'));
   const badge = el('span');
   summary.append(badge);
   const updateBadge = () => {
     badge.textContent = localWaiting
-      ? ' · ' + uiText('確認待ちの依頼 {0}件', 'Pending requests ({0})', localWaiting)
+      ? ' · ' + uiText('確認が必要な変更 {0}件', 'Changes to review ({0})', localWaiting)
       : '';
   };
   updateBadge();
   const status = hint('');
   status.setAttribute('role', 'status');
+  const content = el('div', 'inbox-body');
+  const details = el('details', 'mcp-local-write');
   const body = el('div', 'inbox-body');
-  box.append(summary, status, body);
+  details.append(el('summary', '', uiText('このPCでの書き込み', 'Writes on this PC')), body);
+  const history = el('div', 'inbox-body');
+  content.append(details, history);
+  box.append(summary, status, content);
   panel.append(box);
   let busy = false;
   function run(work: () => Promise<void>) {
     if (busy) return;
-    busy = body.inert = true;
+    busy = content.inert = true;
     status.textContent = '';
     void action(async () => {
       try {
@@ -89,7 +88,7 @@ export function mcpInboxControls(panel: HTMLElement) {
       } catch (error) {
         if (!(error instanceof DOMException && error.name === 'AbortError')) status.textContent = errorText();
       } finally {
-        busy = body.inert = false;
+        busy = content.inert = false;
       }
     });
   }
@@ -120,7 +119,7 @@ export function mcpInboxControls(panel: HTMLElement) {
       uiText('追加と追記は確認せずに反映する', 'Apply additions and appends without asking'),
     );
     const start = task(
-      uiText('新しい受信箱を作る', 'Create an inbox'),
+      uiText('書き込み用ファイルを作る', 'Create a file for changes'),
       async () => {
         const allowed = [...options].flatMap(([input, ops]) => (input.checked && !input.disabled ? ops : []));
         if (!allowed.length) return;
@@ -142,8 +141,8 @@ export function mcpInboxControls(panel: HTMLElement) {
     body.append(
       hint(
         uiText(
-          '許可する操作を選び、共有用とは別の空の .jsonl ファイルを作ります。受信箱に書き込めるアプリからの依頼が対象です。',
-          'Choose permissions and create a separate empty .jsonl file. Any app with write access can submit requests.',
+          '許可する操作を選び、共有用とは別の空の .jsonl ファイルを作ります。このファイルに書き込めるアプリはすべて対象です。',
+          'Choose permissions and create a separate empty .jsonl file. Any app that can write to this file can send changes.',
         ),
       ),
       group,
@@ -152,10 +151,16 @@ export function mcpInboxControls(panel: HTMLElement) {
   }
 
   async function draw(prompt = false) {
-    const source = await withMcpExport(async (entry) => entry);
-    const history = await mcpHistory();
+    // 共有を停止した後やPCのファイルが読めない場合も、変更履歴と取り消しは使える。
+    const entries = await mcpHistory();
+    history.replaceChildren();
+    if (entries.length) showHistory(history, entries, task, draw, status);
+    else history.append(hint(uiText('まだ変更履歴がありません。', 'No revisions yet.')));
     body.replaceChildren();
+    const source = await withMcpExport(async (entry) => entry);
     const inbox = source?.inbox;
+    details.hidden =
+      !inbox && !('showSaveFilePicker' in window && typeof window.showSaveFilePicker === 'function');
     if (!inbox) {
       localWaiting = 0;
       updateBadge();
@@ -182,8 +187,8 @@ export function mcpInboxControls(panel: HTMLElement) {
       body.append(
         hint(
           uiText(
-            'MCPの起動引数に受信箱のパスと許可を追加してください。',
-            'Add the inbox path and permissions to your MCP arguments.',
+            'MCPの起動引数に書き込み用ファイルのパスと許可を追加してください。',
+            'Add the file path for changes and permissions to your MCP arguments.',
           ),
         ),
         el(
@@ -200,13 +205,13 @@ export function mcpInboxControls(panel: HTMLElement) {
       );
       const buttons = el('div', 'recovery-actions');
       buttons.append(
-        task(uiText('依頼を確認', 'Check requests'), () => draw(true), true),
+        task(uiText('変更を確認', 'Review changes'), () => draw(true), true),
         task(uiText('受信を停止', 'Stop receiving'), async () => {
           await stopInbox(inbox.key);
           await draw();
           status.textContent = uiText(
-            'MCPの --inbox と書き込み許可を外して再起動し、不要な受信箱を削除してください。',
-            'Restart MCP without --inbox and write permissions. Delete the old inbox if no longer needed.',
+            'MCPの --inbox と書き込み許可を外して再起動し、不要な書き込み用ファイルを削除してください。',
+            'Restart MCP without --inbox and write permissions. Delete the file for changes if no longer needed.',
           );
         }),
       );
@@ -216,8 +221,9 @@ export function mcpInboxControls(panel: HTMLElement) {
         localWaiting = rows.length;
         updateBadge();
         if (rows.length) {
+          details.open = true;
           body.append(
-            hint(uiText('確認待ちの依頼 {0}件', 'Pending requests ({0})', rows.length)),
+            hint(uiText('確認が必要な変更 {0}件', 'Changes to review ({0})', rows.length)),
             hint(
               uiText(
                 'ここでは共有用ファイルの設定を表示します。AIが検索できるのは、PC側のMCPでも許可した情報だけです。',
@@ -247,12 +253,11 @@ export function mcpInboxControls(panel: HTMLElement) {
     body.append(
       hint(
         uiText(
-          '受信箱は暗号化されず、停止後も残ります。反映したカードは通常の同期・共有設定に従います。',
-          'The unencrypted inbox remains after stopping. Applied cards follow your sync and sharing settings.',
+          '書き込み用ファイルは暗号化されず、停止後も残ります。反映したカードは通常の同期・共有設定に従います。',
+          'The unencrypted file remains after stopping. Applied cards follow your sync and sharing settings.',
         ),
       ),
     );
-    showHistory(body, history, task, draw, status);
   }
   panelUpdates.inbox = () => {
     updateBadge();

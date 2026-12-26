@@ -253,6 +253,10 @@ try {
   await box.locator('#remote-tag').fill(tag);
   await box.locator('#remote-memos').check();
   await box.locator('#remote-allow-note').check();
+  // このシナリオでは毎回確認を選び、個別反映・一括反映・見送りを確かめる。
+  const automaticNote = box.locator('#remote-setup-auto-note');
+  assert.ok(await automaticNote.isChecked());
+  await automaticNote.uncheck();
   assert.ok(await box.evaluate((el) => el.scrollWidth <= el.clientWidth + 2));
   await page.screenshot({ path: resolve(out, 'settings-390.png') });
   await press('共有を開始');
@@ -365,7 +369,7 @@ try {
   // タグなしで届いたメモを検索対象にするか、承認する本人が1件ごとに選ぶ。
   assert.equal((await tool('create_note', { memo })).status, 'queued');
   assert.equal(cloudFiles().length, 2);
-  await press('依頼を確認');
+  await press('変更を確認');
   await box.locator('.inbox-card').getByText(memo).waitFor();
   const addTag = box.locator('.inbox-card .inbox-add-share-tag');
   const preview = box.locator('.inbox-card .inbox-sharing [role=status]');
@@ -379,7 +383,7 @@ try {
   await box.locator('.inbox-card').scrollIntoViewIfNeeded();
   await page.screenshot({ path: resolve(out, 'review.png'), mask: [page.locator('#remote-invite')] });
   await press('反映する');
-  await box.getByText('確認待ちの依頼 0件').waitFor();
+  await box.getByText('確認が必要な変更 0件').waitFor();
   const updated = await queryUntilReady();
   assert.equal(updated.items[0].kind, 'note');
   assert.equal(updated.items[0].url, undefined);
@@ -387,10 +391,10 @@ try {
   assert.deepEqual(updated.items[0].tags, [tag]);
   assert.equal(cloudFiles().length, 1);
   await tool('create_note', { memo: dismissed });
-  await press('依頼を確認');
+  await press('変更を確認');
   assert.equal(await addTag.isChecked(), false);
   await press('見送る');
-  await box.getByText('確認待ちの依頼 0件').waitFor();
+  await box.getByText('確認が必要な変更 0件').waitFor();
 
   // 1件だけの選択と表示分の全選択を区別する。選択後に届いた依頼は承認しない。
   await page.setViewportSize({ width: 390, height: 844 });
@@ -400,8 +404,8 @@ try {
     assert.equal((await tool('create_note', { memo, tags: [tag] })).status, 'queued');
   };
   for (const entry of equipment) await enqueue(entry);
-  await press('依頼を確認');
-  await box.getByText('確認待ちの依頼 3件').waitFor();
+  await press('変更を確認');
+  await box.getByText('確認が必要な変更 3件').waitFor();
   const requests = box.locator('.inbox-card');
   const select = (item) => requests.filter({ hasText: item }).locator('input.inbox-select');
   const all = box.locator('.inbox-batch input.inbox-select-all');
@@ -415,7 +419,7 @@ try {
     page.on('dialog', accept);
     try {
       await batch.click();
-      await box.getByText('確認待ちの依頼 ' + pending + '件').waitFor();
+      await box.getByText('確認が必要な変更 ' + pending + '件').waitFor();
       await box.locator(':scope > .inbox-body:not([inert])').waitFor();
     } finally {
       page.off('dialog', accept);
@@ -430,7 +434,7 @@ try {
   assert.ok(await batch.isDisabled());
   await select(equipment[1]).check();
   assert.ok(await all.evaluate((el) => el.indeterminate));
-  assert.equal(await batch.textContent(), '選択した依頼を反映（1件）');
+  assert.equal(await batch.textContent(), '選択した変更を反映（1件）');
   assert.ok(await box.evaluate((el) => el.scrollWidth <= el.clientWidth + 2));
   await page.screenshot({ path: resolve(out, 'batch-390.png'), mask: [page.locator('#remote-invite')] });
   await approve(1, 2);
@@ -448,7 +452,7 @@ try {
   assert.deepEqual(approved.items.map((item) => item.excerpt).sort(), [...equipment].sort());
   assert.equal(await page.locator('.post-grid .note-card').filter({ hasText: late }).count(), 0);
   await press('見送る');
-  await box.getByText('確認待ちの依頼 0件').waitFor();
+  await box.getByText('確認が必要な変更 0件').waitFor();
   assert.equal(cloudFiles().length, 1);
   await page.close();
   // 一覧を開いていない間も、承認済みのメモだけを検索できる。

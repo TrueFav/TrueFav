@@ -26,11 +26,7 @@ export const aiSharingMessages: TranslationTable = {
     '原笔记超过普通搜索涵盖的 240 个字符，无法应用 AI 的替换请求。',
     '原筆記超過一般搜尋涵蓋的 240 個字元，無法套用 AI 的取代請求。',
   ],
-  'Local AI inbox and change history': [
-    'PC의 AI 받은 요청 및 변경 기록',
-    '本地 AI 收件箱与更改历史',
-    '本機 AI 收件匣與變更記錄',
-  ],
+  'Writes on this PC': ['이 PC에서 쓰기', '在这台电脑上写入', '在這台電腦上寫入'],
   'These previews use the shared file settings. AI can only search data also allowed by your local MCP server.':
     [
       '여기에는 공유 파일 설정이 표시됩니다. AI는 로컬 MCP 서버에서도 허용한 정보만 검색할 수 있습니다.',
@@ -57,10 +53,10 @@ export const aiSharingMessages: TranslationTable = {
     '通过 Google 云端硬盘或 Dropbox 与 AI 共享所选卡片。',
     '透過 Google 雲端硬碟或 Dropbox 與 AI 分享所選卡片。',
   ],
-  'By default, you review the AI’s request in TrueFav before saving a note.': [
-    '기본 설정에서는 TrueFav에서 AI의 메모 추가 요청을 확인한 후 저장합니다.',
-    '默认情况下，请先在 TrueFav 中确认 AI 的添加请求，再保存笔记。',
-    '預設情況下，請先在 TrueFav 中確認 AI 的新增要求，再儲存筆記。',
+  'Save notes created by AI automatically or review them first.': [
+    'AI가 만든 메모를 자동으로 저장하거나 검토 후 저장할 수 있습니다.',
+    '自动保存 AI 创建的笔记，或先确认再保存。',
+    '自動儲存 AI 建立的筆記，或先確認再儲存。',
   ],
   'Use a local MCP server': ['이 PC에서만 연동', '使用本机 MCP 服务器', '使用本機 MCP 伺服器'],
   'Your MCP server reads a file on this PC. The connected AI can see what you share.': [
@@ -68,10 +64,10 @@ export const aiSharingMessages: TranslationTable = {
     'MCP 服务器读取这台电脑上的文件。已连接的 AI 也能看到你共享的内容。',
     'MCP 伺服器會讀取這台電腦上的檔案。已連線的 AI 也能看到你分享的內容。',
   ],
-  '{0} AI requests pending. Open AI inbox in AI integration.': [
-    '대기 중인 AI 요청이 {0}건 있습니다. AI 연동에서 AI 받은 요청을 열어 보세요.',
-    '有 {0} 条 AI 请求待处理。请在 AI 连接中打开 AI 收件箱。',
-    '有 {0} 筆 AI 請求待處理。請在 AI 連線中開啟 AI 收件匣。',
+  '{0} local changes need review. Open AI integration and select AI change history.': [
+    '이 PC에서 검토할 변경 사항이 {0}개 있습니다. AI 연동에서 ‘AI 변경 내역’을 선택하세요.',
+    '这台电脑上有 {0} 项更改需要确认。请在“AI 连接”中选择“AI 更改历史记录”。',
+    '這台電腦上有 {0} 項變更需要確認。請在「AI 連線」中選擇「AI 變更記錄」。',
   ],
   'All cards are shared. AI can search this card after the shared data updates.': [
     '모든 카드를 공유하고 있습니다. 공유 데이터가 업데이트되면 AI가 이 카드를 검색할 수 있습니다.',
@@ -134,27 +130,27 @@ export const aiSharingMessages: TranslationTable = {
     '将为所选卡片中的 {0} 张添加共享标签“{1}”。',
     '將為所選卡片中的 {0} 張新增分享標籤「{1}」。',
   ],
-  'Select all displayed requests': ['표시된 요청 모두 선택', '全选当前显示的请求', '全選目前顯示的要求'],
+  'Select all displayed changes': ['표시된 변경 사항 모두 선택', '全选当前显示的更改', '全選目前顯示的變更'],
   'Apply selected ({0})': ['선택한 요청 적용({0}건)', '应用所选请求（{0} 项）', '套用所選要求（{0} 項）'],
-  'Apply {0} selected requests? Changed requests and duplicates will be skipped.': [
-    '선택한 요청 {0}건을 적용할까요? 변경되거나 중복된 요청은 건너뜁니다.',
-    '要应用选中的 {0} 项请求吗？将跳过已更改或重复的请求。',
-    '要套用選取的 {0} 項要求嗎？將略過已變更或重複的要求。',
+  'Apply {0} selected changes? Modified or duplicate entries will be skipped.': [
+    '선택한 변경 사항 {0}개를 반영할까요? 수정되거나 중복된 항목은 건너뜁니다.',
+    '应用选中的 {0} 项更改吗？已修改或重复的项目将跳过。',
+    '要套用選取的 {0} 項變更嗎？將略過已修改或重複的項目。',
   ],
-  'Applying requests ({0} / {1})': [
-    '요청 적용 중({0} / {1})',
-    '正在应用请求（{0} / {1}）',
-    '正在套用要求（{0} / {1}）',
+  'Applying changes ({0} / {1})': [
+    '변경 사항 반영 중({0} / {1})',
+    '正在应用更改（{0} / {1}）',
+    '正在套用變更（{0} / {1}）',
   ],
   'Applied {0}. Skipped {1} due to changes, duplicates or conflicts.': [
     '{0}건을 적용했습니다. 변경, 중복 또는 충돌로 {1}건을 건너뛰었습니다.',
     '已应用 {0} 项。因内容已更改、重复或冲突，跳过了 {1} 项。',
     '已套用 {0} 項。因內容已變更、重複或衝突，略過了 {1} 項。',
   ],
-  'Stopped. Applied {0}, skipped {1}, unprocessed {2}. Check requests again.': [
-    '처리가 중단되었습니다. 적용 {0}건, 건너뜀 {1}건, 미처리 {2}건입니다. 요청을 다시 확인하세요.',
-    '操作已中断。已应用 {0} 项，跳过 {1} 项，未处理 {2} 项。请再次检查请求。',
-    '操作已中斷。已套用 {0} 項，略過 {1} 項，未處理 {2} 項。請再次檢查要求。',
+  'Stopped. Applied {0}, skipped {1}, unprocessed {2}. Select Review changes again.': [
+    '중단되었습니다. 반영 {0}개, 건너뜀 {1}개, 미처리 {2}개. ‘변경 사항 검토’를 다시 선택하세요.',
+    '已停止。已应用 {0} 项，跳过 {1} 项，待处理 {2} 项。请再次选择“查看更改”。',
+    '已停止。已套用 {0} 項，略過 {1} 項，待處理 {2} 項。請再次選擇「檢視變更」。',
   ],
   'Your cloud stores URLs, titles, authors, personal tags and excerpts for the selected cards (up to 4 MiB). Article text, attachments and original files are excluded.':
     [
@@ -163,10 +159,10 @@ export const aiSharingMessages: TranslationTable = {
       '將所選卡片的網址、標題、作者、個人標籤和摘錄儲存至自己的雲端（上限 4 MiB）。不傳送文章內文、附件和原始檔案。',
     ],
   'Last shared {0}': ['마지막 공유 {0}', '上次共享于 {0}', '上次共享於 {0}'],
-  'Check the inbox file and its permissions.': [
-    '받은 요청 파일과 접근 권한을 확인하세요.',
-    '请检查收件箱文件及其访问权限。',
-    '請檢查收件匣檔案及其存取權限。',
+  'Could not load changes. Check the file for changes and its permissions.': [
+    '변경 사항을 불러올 수 없습니다. 변경 사항 파일과 접근 권한을 확인하세요.',
+    '无法载入更改。请检查更改文件及其访问权限。',
+    '無法載入變更。請檢查變更檔案及其存取權限。',
   ],
   'Applied {0} AI changes.': [
     'AI 변경 사항 {0}건을 반영했습니다.',
@@ -182,18 +178,17 @@ export const aiSharingMessages: TranslationTable = {
     '请检查共享范围、卡片最新内容和重复项。',
     '請檢查分享範圍、最新卡片內容和重複項目。',
   ],
-  'AI inbox': ['AI 받은 요청', 'AI 收件箱', 'AI 收件匣'],
   'Apply additions and appends without asking': [
     '추가 및 덧붙이기를 확인 없이 반영',
     '自动应用新增和追加的内容',
     '自動套用新增和附加的內容',
   ],
-  'Create an inbox': ['새 받은 요청 파일 만들기', '新建收件箱', '建立收件匣'],
-  'Choose permissions and create a separate empty .jsonl file. Any app with write access can submit requests.':
+  'Create a file for changes': ['변경 사항을 저장할 파일 만들기', '创建更改文件', '建立變更檔案'],
+  'Choose permissions and create a separate empty .jsonl file. Any app that can write to this file can send changes.':
     [
-      '권한을 선택하고 별도의 빈 .jsonl 파일을 만드세요. 이 파일에 쓸 수 있는 모든 앱이 요청을 보낼 수 있습니다.',
-      '请选择权限并单独创建空的 .jsonl 文件。有写入权限的任何应用都可以提交请求。',
-      '請選擇權限並另外建立空白的 .jsonl 檔案。有寫入權限的任何應用程式都可提交請求。',
+      '권한을 선택하고 공유 파일과 별도로 빈 .jsonl 파일을 만드세요. 이 파일에 쓸 수 있는 모든 앱에서 변경 사항을 보낼 수 있습니다.',
+      '选择权限并单独创建空的 .jsonl 文件。能写入此文件的任何应用都可以发送更改。',
+      '請選擇權限並另外建立空白的 .jsonl 檔案。能寫入此檔案的任何應用程式都可傳送變更。',
     ],
   'Current note': ['현재 메모', '当前笔记', '目前的筆記'],
   After: ['변경 후', '更改后', '變更後'],
@@ -222,21 +217,21 @@ export const aiSharingMessages: TranslationTable = {
     '请先启用 MCP 文件自动更新并选择要共享的标签。',
     '請先啟用 MCP 檔案自動更新並選擇要分享的標籤。',
   ],
-  'Add the inbox path and permissions to your MCP arguments.': [
-    'MCP 실행 인수에 받은 요청 파일 경로와 권한을 추가하세요.',
-    '请将收件箱路径和权限添加到 MCP 启动参数中。',
-    '請將收件匣路徑和權限加到 MCP 啟動參數中。',
+  'Add the file path for changes and permissions to your MCP arguments.': [
+    'MCP 실행 인수에 변경 사항 파일 경로와 권한을 추가하세요.',
+    '请将更改文件路径和权限添加到 MCP 启动参数。',
+    '請將變更檔案路徑與權限加入 MCP 啟動參數。',
   ],
   'Stop receiving': ['수신 중지', '停止接收', '停止接收'],
-  'Restart MCP without --inbox and write permissions. Delete the old inbox if no longer needed.': [
-    '--inbox와 쓰기 권한을 제거하고 MCP를 다시 시작하세요. 이전 파일이 불필요하면 삭제하세요.',
-    '移除 --inbox 和写入权限后重启 MCP。不再需要的旧收件箱请手动删除。',
-    '移除 --inbox 和寫入權限後重新啟動 MCP。不再需要的舊收件匣請手動刪除。',
+  'Restart MCP without --inbox and write permissions. Delete the file for changes if no longer needed.': [
+    '--inbox와 쓰기 권한을 제거하고 MCP를 다시 시작하세요. 변경 사항 파일이 더 이상 필요하지 않으면 삭제하세요.',
+    '请移除 --inbox 和写入权限，然后重启 MCP。不再需要更改文件时请将其删除。',
+    '請移除 --inbox 和寫入權限，再重啟 MCP。不再需要變更檔案時請將其刪除。',
   ],
-  'The unencrypted inbox remains after stopping. Applied cards follow your sync and sharing settings.': [
-    '수신을 중지해도 암호화되지 않은 파일은 남습니다. 반영한 카드는 동기화 및 공유 설정을 따릅니다.',
-    '停止接收后仍会保留未加密的收件箱。已应用的卡片遵循同步与共享设置。',
-    '停止接收後仍會保留未加密的收件匣。已套用的卡片遵循同步與分享設定。',
+  'The unencrypted file remains after stopping. Applied cards follow your sync and sharing settings.': [
+    '이 파일은 암호화되지 않으며 중지 후에도 남습니다. 반영된 카드는 동기화 및 공유 설정을 따릅니다.',
+    '此文件未加密，停止后仍会保留。更改后的卡片遵循同步和共享设置。',
+    '此檔案未加密，停止後仍會保留。變更後的卡片遵循同步和分享設定。',
   ],
   'File cards': ['파일 카드', '文件卡片', '檔案卡片'],
   'AI can see shared links. Local file contents and paths stay private. Also use --files in MCP.': [

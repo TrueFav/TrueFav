@@ -234,7 +234,7 @@ test('クラウドMCP設定の表示と共有範囲の変更', async (t) => {
     };
     const input = (op: string) => body.querySelector<HTMLInputElement>('#remote-auto-' + op)!;
     const readOnly = render({ ...connected, allowed: [] });
-    assert.equal(readOnly.querySelectorAll('input:disabled').length, 3);
+    assert.equal(readOnly.querySelectorAll('input:disabled').length, 5);
     assert.equal(readOnly.querySelectorAll('input:checked').length, 0);
     assert.equal(readOnly.querySelector<HTMLButtonElement>('button')!.disabled, true);
     render({ ...connected, memos: false });
@@ -243,10 +243,11 @@ test('クラウドMCP設定の表示と共有範囲の変更', async (t) => {
     assert.equal(input('append').checked, true);
     assert.equal(input('note').disabled, true);
     assert.equal(input('check').disabled, true);
-    assert.equal(
-      body.querySelectorAll('#remote-auto-tags, #remote-auto-bookmark, #remote-auto-replace').length,
-      0,
-    );
+    assert.equal(input('tags').disabled, false);
+    assert.equal(input('bookmark').disabled, false);
+    assert.equal(input('tags').checked, false);
+    assert.equal(input('bookmark').checked, false);
+    assert.equal(body.querySelector('#remote-auto-replace'), null);
 
     const work = new Map<HTMLButtonElement, () => Promise<void>>();
     const state: Remote = { ...connected, automaticOps: ['note'] };

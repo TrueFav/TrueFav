@@ -13,6 +13,7 @@ import { commitMcpRequest, getMeta, setMeta, readBackupBatch } from './repositor
 import { normalizeTags } from './validation';
 import { automaticOps, supportedAutoOps, type AutoOp, type AutoPolicy } from './mcp-auto';
 import { inProfile } from './profile-context';
+import { registerSyncInput } from './sync-input';
 export { supportedAutoOps, type AutoOp } from './mcp-auto';
 
 const key = 'truefav-mcp-remote';
@@ -49,7 +50,14 @@ export type RemotePublisher = {
     problem: boolean;
     unverified: boolean;
   };
-  inbox: { key: string; allowed: WriteOp[]; automatic: false; done: string[]; autoApply?: AutoPolicy };
+  inbox: {
+    key: string;
+    allowed: WriteOp[];
+    automatic: false;
+    done: string[];
+    autoApply?: AutoPolicy;
+    autoRevision?: string;
+  };
 };
 
 // 同じタブの連打と他のタブからの共有・停止を直列化する。メタデータ取得はロック後に行う。
@@ -329,6 +337,7 @@ export class UnsupportedPhixivImages extends Error {}
 export class UnsupportedSettingsChange extends Error {}
 export class StaleRemoteSettings extends Error {}
 export class PendingRemoteRequests extends Error {}
+export class AutoApplyUnavailable extends Error {}
 
 // 初回と変更の両方で、新しい形式を送る前に接続先の対応を確認する。
 async function prepareSharing(
@@ -422,8 +431,10 @@ export function changeRemoteSettings(
   input: RemoteScope,
   shareDays: ShareDays,
   details?: SplitOptions,
+  auto: readonly AutoOp[] = [],
 ) {
   const split = details === undefined ? undefined : { ...details };
+  const requested = requestedAutoOps(auto, input);
   return exclusive(async () => {
     const old = await requireEntry(current.key, false);
     if (
@@ -480,6 +491,7 @@ export function changeRemoteSettings(
     };
     await setMeta(key, entry);
     await publish(entry, true, body);
+    await enableOnConnection(entry, requested);
   });
 }
 
@@ -489,8 +501,10 @@ export function pairRemote(
   input: RemoteScope,
   shareDays: ShareDays = 7,
   details?: SplitOptions,
+  auto: readonly AutoOp[] = [],
 ) {
   const split = details === undefined ? undefined : { ...details };
+  const requested = requestedAutoOps(auto, input);
   return exclusive(async () => {
     if (input.phixiv && !phixivAvailable) throw new UnsupportedPhixiv();
     if (await getMeta(key)) throw new Error('MCP already connected');
@@ -524,6 +538,7 @@ export function pairRemote(
     await setMeta(key, entry);
     sessionStorage.removeItem(storage);
     await publish(entry, true, body);
+    await enableOnConnection(entry, requested);
   });
 }
 
@@ -533,6 +548,53 @@ export function refreshRemote(id?: string, force = !!id) {
     if (id && entry?.state.paused) throw new Error('MCP not active');
     if (entry) await publish(entry, force);
   });
+}
+
+function requestedAutoOps(ops: readonly AutoOp[], scope: Pick<RemoteScope, 'allowed' | 'memos'>) {
+  const requested = [...new Set(ops)];
+  const permitted = supportedAutoOps(scope.allowed);
+  if (requested.some((op) => !permitted.includes(op) || (op === 'check' && !scope.memos)))
+    throw new Error('Operation not permitted');
+  return requested;
+}
+
+// 接続が完了した時点より前の変更を、自動反映の対象に繰り上げない。
+async function enableOnConnection(entry: RemotePublisher, requested: AutoOp[]) {
+  if (!requested.length) return;
+  try {
+    await saveAutoPolicy(entry, requested);
+  } catch {
+    // 既に共有は始まっているので、再接続を促さず自動反映だけをオフにして知らせる。
+    throw new AutoApplyUnavailable();
+  }
+}
+
+async function saveAutoPolicy(entry: RemotePublisher, requested: AutoOp[]) {
+  const current = automaticOps(entry);
+  const policy: AutoPolicy = {};
+  let since = 0;
+  if (requested.some((op) => !current.includes(op))) {
+    if (!activeSharing(entry) || entry.settingChange || inProfile()) throw new Error('MCP not active');
+    const { serverTime } = await send(entry.origin, 'pending', '{"clock":true}', entry.token);
+    if (
+      typeof serverTime !== 'number' ||
+      !Number.isSafeInteger(serverTime) ||
+      serverTime <= 0 ||
+      !activeSharing(entry) ||
+      inProfile()
+    )
+      throw new AutoApplyUnavailable();
+    since = serverTime;
+  }
+  for (const op of requested) policy[op] = current.includes(op) ? entry.inbox.autoApply![op] : since;
+  if (requested.length) {
+    entry.inbox.autoApply = policy;
+    entry.inbox.autoRevision = crypto.randomUUID();
+  } else {
+    delete entry.inbox.autoApply;
+    delete entry.inbox.autoRevision;
+  }
+  await setMeta(key, entry);
 }
 
 // 自動反映はこの端末・この接続専用。オフにするだけなら通信の復旧を待たない。
@@ -549,82 +611,147 @@ export function setRemoteAutoApply(id: string, ops: readonly AutoOp[], expected?
           (expected.automaticOps ?? []).join() !== current.join()))
     )
       throw new StaleRemoteSettings();
-    const permitted = supportedAutoOps(entry.inbox.allowed);
-    if (requested.some((op) => !permitted.includes(op) || (op === 'check' && !entry.state.memos)))
-      throw new Error('Operation not permitted');
-    const additions = requested.some((op) => !current.includes(op));
-    const policy: AutoPolicy = {};
-    let since = 0;
-    if (additions) {
-      if (!activeSharing(entry) || entry.settingChange) throw new Error('MCP not active');
-      const { serverTime } = await send(entry.origin, 'pending', '{"clock":true}', entry.token);
-      if (
-        typeof serverTime !== 'number' ||
-        !Number.isSafeInteger(serverTime) ||
-        serverTime <= 0 ||
-        !activeSharing(entry)
-      )
-        throw new Error('Automatic approval unavailable');
-      since = serverTime;
-    }
-    for (const op of requested) policy[op] = current.includes(op) ? entry.inbox.autoApply![op] : since;
-    if (requested.length) entry.inbox.autoApply = policy;
-    else delete entry.inbox.autoApply;
-    await setMeta(key, entry);
+    await saveAutoPolicy(
+      entry,
+      requestedAutoOps(requested, { allowed: entry.inbox.allowed, memos: entry.state.memos }),
+    );
   });
 }
 
-// 自動反映の経路だけサーバーで発行された依頼かを照合する。通知用の読み取りは変更しない。
-export function receiveRemoteAuto(canRun: () => boolean) {
+// 通知だけの許可を、自動反映や処理済みファイルの削除には使わない。
+export interface BackgroundDelivery {
+  connection: string;
+  authorized: () => Promise<boolean>;
+  post?: (token: string, id?: string) => Promise<{ status: number; body: string }>;
+  onReview?: (ids: string[]) => void;
+}
+type ReviewAlert = (count: number, ids: string[], connection: string) => void;
+
+async function fingerprints(connection: string, rows: McpRequest[]) {
+  return (await Promise.all(rows.map((row) => splitDigest(connection + ':' + row.requestId)))).sort();
+}
+
+const connectionId = (entry: RemotePublisher) => splitDigest('truefav:notification:inbox:' + entry.inbox.key);
+
+// Androidの非表示画面には、公式接続への検証付きの受信と処理済み1件の削除だけを渡す。
+async function deliveryRequest(entry: RemotePublisher, background?: BackgroundDelivery, id?: string) {
+  if (background?.post) {
+    const response = await background.post(secret(entry.token), id);
+    if (response.status !== 200 || typeof response.body !== 'string')
+      throw new Error('MCP connection failed');
+    const data = JSON.parse(response.body);
+    if (id && data.ok !== true) throw new Error('MCP command failed');
+    return data as Record<string, unknown>;
+  }
+  if (background && !hasMobilePublisher()) throw new Error('Mobile publisher unavailable');
+  return id ? remove(entry, id) : send(entry.origin, 'pending', '{"verify":true}', entry.token);
+}
+
+export function receiveRemoteAuto(
+  ready: () => boolean,
+  background?: BackgroundDelivery,
+  onReview?: ReviewAlert,
+) {
   return exclusive(async () => {
-    if (inProfile() || !canRun()) return 0;
-    const entry = await getMeta<RemotePublisher>(key);
+    if (inProfile() || !ready()) return 0;
+    const current = background ? await notificationEntry() : undefined;
+    if (background && (!current || current.connection !== background.connection)) return 0;
+    const entry = current?.entry ?? (await getMeta<RemotePublisher>(key));
     if (!entry || !activeSharing(entry) || entry.settingChange || !automaticOps(entry).length) return 0;
-    const { rows, verified, serverTime } = await send(
-      entry.origin,
-      'pending',
-      '{"verify":true}',
-      entry.token,
-    );
-    if (!Array.isArray(verified) || typeof serverTime !== 'number' || !canRun()) return 0;
-    const delivery = { verified: new Set<string>(verified), serverTime, canRun };
+    const canRun = () => !inProfile() && ready() && activeSharing(entry);
+    const authorized = async () => canRun() && (!background || (await background.authorized())) && canRun();
+    if (!(await authorized())) return 0;
+    const { rows, verified, serverTime } = await deliveryRequest(entry, background);
+    if (!(await authorized())) return 0;
+
+    // 旧版・照合できない変更は確認画面に残す。チェックの変更だけは本文の差分も照合する。
+    const changes = parsePending(rows);
+    const delivery = {
+      verified: new Set<string>(Array.isArray(verified) ? verified : []),
+      serverTime: typeof serverTime === 'number' ? serverTime : 0,
+      canRun,
+    };
+    const waiting: McpRequest[] = [];
+    const done = new Set(entry.inbox.done);
     let applied = 0;
-    for (const row of parsePending(rows)) {
-      if (!canRun()) break;
-      if (!delivery.verified.has(row.requestId)) continue;
-      const result = await commitMcpRequest(entry.inbox.key, row, 'auto', 'remote', undefined, delivery);
-      if (result === 'applied') applied++;
-      // 削除に失敗しても、反映と同じ取引で残した処理済み番号で二重適用を防ぐ。
-      if (result !== 'conflict') await remove(entry, row.requestId).catch(() => {});
+    for (const row of changes) {
+      if (!(await authorized())) return applied;
+      if (!done.has(row.requestId)) {
+        if (!entry.inbox.allowed.includes(row.op)) continue;
+        if (!delivery.verified.has(row.requestId)) {
+          waiting.push(row);
+          continue;
+        }
+        const result = await commitMcpRequest(entry.inbox.key, row, 'auto', 'remote', undefined, delivery);
+        if (result === 'conflict') {
+          waiting.push(row);
+          continue;
+        }
+        if (result === 'applied') applied++;
+      }
+      // 保存と同じ取引に処理済み番号を記録している。通信が途切れたら次回は削除だけを再試行。
+      if (!(await authorized())) return applied;
+      await deliveryRequest(entry, background, row.requestId).catch(() => {});
+    }
+    if (background?.onReview || onReview) {
+      const connection = current?.connection ?? (await connectionId(entry));
+      const ids = await fingerprints(connection, waiting);
+      if (await authorized()) {
+        background?.onReview?.(ids);
+        onReview?.(ids.length, ids, connection);
+      }
     }
     return applied;
   });
 }
 
-// 起動・復帰とその後の1分ごとに、前面の一覧だけで確認する。履歴・再共有は手動承認と共通。
-export function startRemoteAutoApply(onApplied?: (n: number) => void, ready: () => boolean = () => true) {
-  let stopped = false,
-    busy = false;
-  const canRun = () => !stopped && document.visibilityState === 'visible' && ready();
-  async function check() {
-    if (busy || !canRun()) return;
-    busy = true;
-    try {
-      const count = await receiveRemoteAuto(canRun);
-      if (count && !stopped) onApplied?.(count);
-    } catch {
-      // オフラインや旧サーバーでは依頼を残す。手動での確認も可能。
-    } finally {
-      busy = false;
-    }
+// 一覧を表示中は通常の同期で取り込む。同期しない人にも起動・復帰と1分ごとの確認を残す。
+export function startRemoteAutoApply(
+  onApplied?: (n: number) => void,
+  ready: () => boolean = () => true,
+  onReview?: ReviewAlert,
+  canSync = ready,
+) {
+  let stopped = false;
+  let busy: Promise<void> | undefined;
+  let previousReview = '';
+  let lastSync = 0;
+  const visible = () => !stopped && document.visibilityState === 'visible';
+  function review(count: number, ids: string[], connection: string) {
+    const marker = connection + ':' + ids.join(',');
+    if (marker === previousReview) return;
+    previousReview = marker;
+    onReview?.(count, ids, connection);
   }
-  const timer = setInterval(check, 60_000);
-  document.addEventListener('visibilitychange', check);
-  void check();
+  async function check(active?: () => boolean) {
+    const canRun = () => visible() && (active ? active() && canSync() : ready());
+    if (!canRun()) return;
+    if (active) lastSync = Date.now();
+    if (busy) return busy;
+    busy = receiveRemoteAuto(canRun, undefined, onReview ? review : undefined)
+      .then((count) => {
+        if (count && !stopped) onApplied?.(count);
+      })
+      .catch(() => {
+        // 接続先が応答しなくても通常同期は継続し、未取得分は次回に残す。
+      })
+      .finally(() => {
+        busy = undefined;
+      });
+    return busy;
+  }
+  const unregister = registerSyncInput(check);
+  const resume = () => void check();
+  const timer = setInterval(() => {
+    if (!lastSync || Date.now() - lastSync >= 55_000) resume();
+  }, 60_000);
+  document.addEventListener('visibilitychange', resume);
+  resume();
   return () => {
     stopped = true;
+    unregister();
     clearInterval(timer);
-    document.removeEventListener('visibilitychange', check);
+    document.removeEventListener('visibilitychange', resume);
   };
 }
 
@@ -670,12 +797,30 @@ async function notificationEntry() {
     !entry.inbox.allowed.some((op) => operations.includes(op))
   )
     return;
-  const connection = await splitDigest('truefav:notification:inbox:' + entry.inbox.key);
+  const connection = await connectionId(entry);
   return { entry, connection };
 }
 
 export async function remoteNotificationConnection() {
   return (await notificationEntry())?.connection;
+}
+
+// 通知用の識別子と区別する。自動反映を同じ操作で再設定しても以前の端末許可を再利用しない。
+export async function remoteAutoScope() {
+  if (inProfile()) return;
+  const current = await notificationEntry();
+  if (!current || !automaticOps(current.entry).length) return;
+  const { entry, connection } = current;
+  const scope = await splitDigest(
+    JSON.stringify([
+      'truefav:background-apply',
+      connection,
+      entry.state.settingsRevision,
+      entry.inbox.autoRevision,
+      entry.inbox.autoApply,
+    ]),
+  );
+  if (!inProfile()) return { connection, scope };
 }
 
 type BackgroundInbox = (token: string) => Promise<{ status: number; body: string }>;
@@ -708,8 +853,7 @@ export function remotePendingFingerprints(
     if (!latest || latest.connection !== connection) throw new Error('MCP not active');
     const { allowed, done } = latest.entry.inbox;
     const waiting = requests.filter((row) => allowed.includes(row.op) && !done.includes(row.requestId));
-    const hashes = await Promise.all(waiting.map((row) => splitDigest(connection + ':' + row.requestId)));
-    return hashes.sort();
+    return fingerprints(connection, waiting);
   });
 }
 

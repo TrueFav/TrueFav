@@ -63,7 +63,7 @@ With TrueFav MCP (Model Context Protocol), an AI assistant can search the cards 
 
 For shared pixiv artwork, AI gets only the original URL and basic details until you approve the work. Access to phixiv viewing links and first image URLs requires separate approval for cloud and local sharing.
 
-If you allow write requests, ask your assistant to save a chat summary as a note. By default, you review each request in TrueFav. With cloud sharing, you can [choose which changes to apply automatically](https://truefav.github.io/guide/en/#ai-auto-apply) when creating notes, appending text or toggling Markdown checkboxes. Rewriting existing text always requires review.
+Ask your AI assistant to save a summary of your conversation as a note. When you allow cloud writes, [choose which changes to apply automatically](https://truefav.github.io/guide/en/#ai-auto-apply). The device that set up sharing checks when you open the library and during regular sync. Android offers a separate background option. Rewriting text and resolving conflicts require your review.
 
 [FAQ](https://truefav.github.io/about/en/#faq) · [Offline guides in Japanese](docs/start.md) · [Supported browsers](docs/browsers.md)
 
@@ -71,7 +71,7 @@ If you allow write requests, ask your assistant to save a chat summary as a note
 
 ## Run from source
 
-This source tree is for TrueFav **0.25.2**. Chrome reviews the main extension and TrueFav New Tab separately, so their release dates may differ. Freeing up space in the web app after transfer requires 0.19.4 or later in both apps. [Check which version is open](https://truefav.github.io/guide/en/#version) · [changelog](CHANGELOG.md).
+This source tree is for TrueFav **0.25.3**. Chrome reviews the main extension and TrueFav New Tab separately, so their release dates may differ. Freeing up space in the web app after transfer requires 0.19.4 or later in both apps. [Check which version is open](https://truefav.github.io/guide/en/#version) · [changelog](CHANGELOG.md).
 
 Use Node.js 22.18 or later. From the project root, run the following commands. Leave the connection settings blank for local saving and search.
 

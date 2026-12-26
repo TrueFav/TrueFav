@@ -1,6 +1,7 @@
 import type { TranslationTable } from './table';
 
 export const commonMessages: TranslationTable = {
+  On: ['켜짐', '开启', '開啟'],
   'You can close this tab. Your web app cards are still here.': [
     '이 탭을 닫아도 됩니다. 웹 앱에 저장한 카드는 그대로 남아 있습니다.',
     '可以关闭此标签页。网页版中保存的卡片仍会保留。',
@@ -13,14 +14,14 @@ export const commonMessages: TranslationTable = {
   'Search expired': ['검색 기간 만료', '搜索期限已过', '搜尋期限已過'],
   Back: ['뒤로', '返回', '返回'],
   Reconnect: ['다시 연결', '重新连接', '重新連線'],
-  'Pending requests ({0})': ['대기 중인 요청 ({0})', '待处理的请求（{0}）', '待處理的請求（{0}）'],
+  'Changes to review ({0})': ['검토할 변경 사항 ({0})', '待确认的更改（{0}）', '待確認的變更（{0}）'],
   'Add note': ['메모 추가', '添加笔记', '新增筆記'],
   'Share notes to enable replacement.': [
     '메모를 공유해야 바꿀 수 있습니다.',
     '要替换笔记，请先允许共享笔记。',
     '要取代筆記，請先允許分享筆記。',
   ],
-  'Check requests': ['요청 확인', '查看请求', '檢查請求'],
+  'Review changes': ['변경 사항 검토', '查看更改', '檢視變更'],
   'This browser can’t save this preference.': [
     '이 브라우저에 설정을 저장할 수 없습니다.',
     '此浏览器无法保存该设置。',

@@ -129,8 +129,8 @@ function resultText(result: BatchResult, total: number) {
   const { applied, skipped, interrupted } = result;
   if (interrupted)
     return uiText(
-      '処理を中断しました。反映 {0}件、スキップ {1}件、未処理 {2}件です。もう一度「依頼を確認」を押してください。',
-      'Stopped. Applied {0}, skipped {1}, unprocessed {2}. Check requests again.',
+      '処理を中断しました。反映 {0}件、スキップ {1}件、未処理 {2}件です。もう一度「変更を確認」を押してください。',
+      'Stopped. Applied {0}, skipped {1}, unprocessed {2}. Select Review changes again.',
       applied,
       skipped,
       total - applied - skipped,
@@ -170,9 +170,9 @@ export function reviewRequests(rows: McpRequest[], review: Review) {
   const all = el('input', 'inbox-select-all');
   all.type = 'checkbox';
   const toggle = el('label', 'inbox-choice');
-  toggle.append(all, el('span', '', uiText('表示中の依頼をすべて選択', 'Select all displayed requests')));
+  toggle.append(all, el('span', '', uiText('表示中の変更をすべて選択', 'Select all displayed changes')));
   const selected = () => [...choices].filter(([input]) => input.checked).map(([, choice]) => choice);
-  const caption = (n: number) => uiText('選択した依頼を反映（{0}件）', 'Apply selected ({0})', n);
+  const caption = (n: number) => uiText('選択した変更を反映（{0}件）', 'Apply selected ({0})', n);
   const apply = task(
     caption(0),
     async () => {
@@ -185,8 +185,8 @@ export function reviewRequests(rows: McpRequest[], review: Review) {
         if (tag) shareTags.set(row.requestId, tag);
       }
       let question = uiText(
-        '選択した{0}件を反映しますか？ 変更済みの依頼や重複はスキップします。',
-        'Apply {0} selected requests? Changed requests and duplicates will be skipped.',
+        '選択した{0}件を反映しますか？ 内容が変わったものや重複はスキップします。',
+        'Apply {0} selected changes? Modified or duplicate entries will be skipped.',
         pending.length,
       );
       if (shareTags.size)
@@ -201,8 +201,8 @@ export function reviewRequests(rows: McpRequest[], review: Review) {
       if (!window.confirm(question)) return;
       const progress: BatchProgress = (done, total) => {
         status.textContent = uiText(
-          '依頼を反映中（{0} / {1}件）',
-          'Applying requests ({0} / {1})',
+          '変更を反映中（{0} / {1}件）',
+          'Applying changes ({0} / {1})',
           done,
           total,
         );

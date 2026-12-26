@@ -179,11 +179,11 @@ async function checkImportGuides(browser) {
     assert.equal(await page.locator('html').getAttribute('lang'), lang);
     const automatic = page.locator('#cloud-mcp #ai-auto-apply');
     const autoTitle = {
-      ja: 'AIの依頼を自動で反映',
-      en: 'Apply AI requests automatically',
-      ko: 'AI 요청 자동 반영',
-      'zh-CN': '自动应用 AI 请求',
-      'zh-TW': '自動套用 AI 請求',
+      ja: 'AIの変更を自動で反映',
+      en: 'Apply AI changes automatically',
+      ko: 'AI 변경 사항 자동 반영',
+      'zh-CN': '自动应用 AI 更改',
+      'zh-TW': '自動套用 AI 變更',
     }[lang];
     assert.ok((await automatic.locator('strong').textContent()).includes(autoTitle), lang);
     assert.match(await automatic.textContent(), /Markdown/);

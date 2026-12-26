@@ -21,7 +21,7 @@
         ],
         [
           "通知箱と端末への通知",
-          "通知箱の既読・通知済みの記録は端末内に保存します。Androidの通知は初期オフです。オンにすると、アプリを閉じていても端末内で再表示の日付を確認します。通知にカード名や本文は載せません。AIの依頼の通知も別途オンにした場合は、バックグラウンドでも公式MCPサーバーに接続し、承認待ちの依頼を確認します。通知のための確認では依頼を承認せず、通知の記録に依頼本文は残しません。通知は一覧上部のベルからオフにできます。"
+          "通知箱の既読・通知済みの記録は端末内に保存します。Androidの通知は初期オフです。オンにすると、アプリを閉じていても端末内で再表示の日付を確認します。通知にカード名や本文は載せません。AIの変更通知を許可すると、公式MCPサーバーに接続して確認が必要な変更を調べます。通知の許可だけでは変更を反映しません。通知の記録に本文は残しません。通知は一覧上部のベルからオフにできます。"
         ],
         [
           "画像やサイトへの通信",
@@ -49,7 +49,11 @@
         ],
         [
           "AI連携は任意です",
-          "AIと共有する場合は、選んだ内容を自分のクラウドに保存し、接続したAIに検索結果などを渡します。AIからの変更依頼は、初期設定では毎回確認します。許可した操作のうち、メモの追加、追記、Markdownのチェックの切り替えは個別に自動反映を選べます。アプリを前面で使用中に受け取る新しい依頼が対象です。それ以外の本文の置き換えは毎回確認します。公式MCPサーバーは検索や変更依頼のために内容を一時処理し、カード・メモ本文を保管せず、接続に必要な認証情報や期限などを保管します。個別に許可した画像リンクをAIが開くとphixivなどにも通信します。AI側での履歴保存や学習への利用は提供元と設定によります。独自サーバーを選ぶ場合はその管理者の方針をご確認ください。"
+          "選んだ情報は自分のクラウドに保存され、接続したAIに検索結果などが渡ります。AIの書き込みは初期オフです。新規接続で書き込みを許可すると、対応する操作は自動反映の候補として選択されています。毎回確認したい操作のチェックを外し、対象を確認して同意します。許可した操作のうち、メモの追加・追記・Markdownのチェック変更、対応サーバーではURLやタグの追加も個別に自動反映を選べます。共有元の端末でアプリを開いたときや通常の同期時に、設定後に届いた変更を確認します。この接続で書き込みを許可したすべてのAIが対象です。本文の書き換えや競合は確認が必要です。公式MCPサーバーは検索や変更依頼のために内容を一時処理し、カード・メモ本文を保管せず、接続に必要な認証情報や期限などを保管します。個別に許可した画像リンクをAIが開くとphixivなどにも通信します。AI側での履歴保存や学習への利用は提供元と設定によります。独自サーバーを選ぶ場合はその管理者の方針をご確認ください。"
+        ],
+        [
+          "AIの変更をバックグラウンドで反映する場合",
+          "「AI連携」で別途オンにすると、アプリを閉じていても公式MCPサーバーに接続し、許可済みの変更を検証して自動反映します。モバイル通信を使う場合があります。約1時間ごとやウィジェットの更新時に確認します。端末の状態により遅れる場合があります。共有設定や対象の操作を変えるとオフに戻ります。処理した変更ファイルはクラウドからの削除を試みます。誤った変更でも通常の設定に従って同期やAI共有の対象になります。取り消しのため、変更前のメモなどを含む直近100件の変更履歴を端末に保存します。"
         ],
         [
           "カードやメモを完全に削除する手順",
@@ -96,7 +100,7 @@
         ],
         [
           "Inbox and device notifications",
-          "Read and delivery history stays on this device. Android notifications are off by default. When enabled, TrueFav checks reminder dates locally even when the app is closed. Device notifications omit card titles and content. If you also enable AI request alerts, TrueFav contacts the official MCP server in the background to check pending requests. These notification checks never approve requests or save their content in the notification history. Turn alerts off using the bell above the list."
+          "Read and delivery history stays on this device. Android notifications are off by default. When enabled, TrueFav checks reminder dates locally even when the app is closed. Device notifications omit card titles and content. If you enable AI change alerts, TrueFav contacts the official MCP server to check for changes that need review. Alerts alone do not authorize changes. Notification history excludes the content of changes. Turn alerts off using the bell above the list."
         ],
         [
           "Images and websites",
@@ -124,7 +128,11 @@
         ],
         [
           "Optional AI connections",
-          "Selected content is stored in your cloud and search results can reach your connected AI. By default, you review each AI change request. You can turn on automatic updates separately for creating notes, appending text and toggling Markdown checkboxes. Only actions you have allowed and new requests received while the app is in the foreground qualify. Other text replacements always require your approval. The official MCP service temporarily processes searches and change requests. It stores credentials and expiration information for connections without retaining card or note content. If an AI opens an individually authorized image link, it may contact phixiv or other image hosts. AI history and training practices depend on your provider and settings. Check the operator’s policy if you select a custom server."
+          "Selected content is stored in your cloud. Search results may reach connected AI apps. AI writes are off by default. When you allow writes on a new connection, eligible actions are preselected for automatic updates. Clear the ones you want to review each time, then confirm. You can enable automatic updates separately for permitted actions such as creating notes, appending text and toggling Markdown checkboxes. Compatible servers also support adding URLs and tags. On the device that set up sharing, TrueFav checks for new changes when you open the app and during regular sync. This applies to all AI apps with write access on that connection. Rewriting existing text and resolving conflicts require review. The official MCP service temporarily processes searches and change requests. It stores credentials and expiration information for connections without retaining card or note content. If an AI opens an individually authorized image link, it may contact phixiv or other image hosts. AI history and training practices depend on your provider and settings. Check the operator’s policy if you select a custom server."
+        ],
+        [
+          "Applying AI changes in the background",
+          "If you turn this on separately in AI integration, TrueFav contacts the official MCP server even when the app is closed to verify and apply changes you authorized. This may use mobile data. Checks run about once an hour and when widgets refresh. Android may delay them. Changing the sharing settings or selected actions turns this option off. TrueFav tries to remove processed change files from your cloud. Even incorrect changes may sync or be shared with AI under your usual settings. For undo, TrueFav keeps the last 100 changes on the device, including previous note text where applicable."
         ],
         [
           "How to permanently delete cards and notes",
@@ -171,7 +179,7 @@
         ],
         [
           "알림함과 기기 알림",
-          "읽음 및 알림 전송 기록은 이 기기에만 저장합니다. Android 알림은 기본적으로 꺼져 있습니다. 켜면 앱이 닫혀 있을 때도 기기에서 다시 표시할 날짜를 확인합니다. 알림에는 카드 제목이나 본문을 표시하지 않습니다. AI 요청 알림도 별도로 켜면 백그라운드에서 공식 MCP 서버에 연결해 승인 대기 중인 요청을 확인합니다. 알림을 확인하는 과정에서는 요청을 승인하지 않으며 알림 기록에 요청 본문을 남기지 않습니다. 목록 상단의 종 아이콘에서 알림을 끌 수 있습니다."
+          "읽음 및 알림 전송 기록은 이 기기에만 저장합니다. Android 알림은 기본적으로 꺼져 있습니다. 켜면 앱이 닫혀 있을 때도 기기에서 다시 표시할 날짜를 확인합니다. 알림에는 카드 제목이나 본문을 표시하지 않습니다. AI 변경 알림을 켜면 공식 MCP 서버에 연결해서 검토할 변경을 확인합니다. 알림만 허용하면 변경을 반영하지 않습니다. 알림 기록에 변경 본문은 남기지 않습니다. 목록 상단의 종 아이콘에서 알림을 끌 수 있습니다."
         ],
         [
           "이미지와 웹사이트",
@@ -199,7 +207,11 @@
         ],
         [
           "선택 사항인 AI 연결",
-          "공유할 내용을 내 클라우드에 저장하며 검색 결과 등이 연결한 AI에 전달됩니다. 기본적으로 AI의 변경 요청은 매번 직접 확인합니다. 허용한 작업 중 새 메모 추가, 메모에 내용 덧붙이기, Markdown 체크박스 선택 및 해제는 각각 자동 반영을 켤 수 있습니다. 앱을 화면에 열어 둔 동안 새로 받은 요청에만 적용됩니다. 그 밖의 본문 교체는 매번 승인이 필요합니다. 공식 MCP 서버는 검색과 변경 요청을 위해 일시적으로 내용을 처리합니다. 카드나 메모 본문은 보관하지 않으며 연결에 필요한 인증 정보와 만료일 등을 보관합니다. AI가 개별 허용된 이미지 링크를 열면 phixiv 등에 접속할 수 있습니다. 기록 보관과 학습에 이용되는지는 AI 제공업체와 설정에 따라 다릅니다. 별도 서버를 이용하면 운영자의 정책을 확인하세요."
+          "선택한 내용을 내 클라우드에 저장하고 연결한 AI에 검색 결과 등을 전달합니다. AI 쓰기는 기본적으로 꺼져 있습니다. 새 연결에서 쓰기를 허용하면 자동으로 반영할 수 있는 작업이 미리 선택됩니다. 매번 확인할 작업은 선택을 해제하고 동의하세요. 허용한 작업 중 새 메모, 내용 덧붙이기, Markdown 체크 상태 변경과 지원 서버에서의 URL 및 태그 추가에 대해 각각 자동 반영을 켤 수 있습니다. 공유를 설정한 기기에서 앱을 열 때와 일반 동기화 시 설정 후 발행된 변경을 확인합니다. 이 연결에서 쓰기를 허용한 모든 AI 앱이 대상입니다. 본문 교체나 충돌은 직접 확인해야 합니다. 공식 MCP 서버는 검색과 변경 요청을 위해 일시적으로 내용을 처리합니다. 카드나 메모 본문은 보관하지 않으며 연결에 필요한 인증 정보와 만료일 등을 보관합니다. AI가 개별 허용된 이미지 링크를 열면 phixiv 등에 접속할 수 있습니다. 기록 보관과 학습에 이용되는지는 AI 제공업체와 설정에 따라 다릅니다. 별도 서버를 이용하면 운영자의 정책을 확인하세요."
+        ],
+        [
+          "백그라운드에서 AI 변경 사항 반영",
+          "AI 연동에서 이 기능을 별도로 켜면 앱을 닫아도 공식 MCP 서버에 연결하여 허용한 변경을 검증한 후 자동으로 반영합니다. 모바일 데이터를 사용할 수 있습니다. 약 1시간마다, 위젯을 새로고칠 때 등에 확인합니다. 기기 상태에 따라 늦어질 수 있습니다. 공유 설정이나 적용할 작업을 바꾸면 이 옵션이 꺼집니다. 처리한 변경 파일은 클라우드에서 삭제를 시도합니다. 잘못된 변경도 평소 설정에 따라 동기화되거나 AI와 공유될 수 있습니다. 실행 취소를 위해 수정 전의 메모 등을 포함한 최근 변경 내역 100건을 기기에 저장합니다."
         ],
         [
           "카드와 메모를 영구 삭제하는 방법",
@@ -246,7 +258,7 @@
         ],
         [
           "通知中心和设备通知",
-          "已读和通知发送记录仅保存在此设备上。Android 通知默认关闭。开启后，即使应用已关闭，TrueFav 也会在设备上检查提醒日期。设备通知不显示卡片标题和正文。如果还单独开启了 AI 请求通知，TrueFav 会在后台连接官方 MCP 服务器以检查待批准的请求。检查通知时不会批准请求，也不会在通知记录中保存请求正文。可通过列表顶部的铃铛关闭通知。"
+          "已读和通知发送记录仅保存在此设备上。Android 通知默认关闭。开启后，即使应用已关闭，TrueFav 也会在设备上检查提醒日期。设备通知不显示卡片标题和正文。开启 AI 更改通知后，TrueFav 会连接官方 MCP 服务器以检查需要确认的更改。仅开启通知不会应用更改，通知记录中不会保存更改内容。可通过列表顶部的铃铛关闭通知。"
         ],
         [
           "图片和网站",
@@ -274,7 +286,11 @@
         ],
         [
           "可选的 AI 连接",
-          "选择分享的内容保存在您的云端，搜索结果等会传给您连接的 AI。默认情况下，您需要逐一确认 AI 的更改请求。在已授权的操作中，您可以分别开启自动新建笔记、追加内容和切换 Markdown 复选框状态。此设置仅适用于应用在前台运行时收到的新请求。其他正文替换仍需逐一确认。官方 MCP 服务临时处理搜索和更改请求，不保留卡片和笔记正文，仅保存连接所需的凭据和有效期等。AI 打开单独授权的图片链接时可能会访问 phixiv 等网站。是否保留历史记录或用于训练取决于 AI 服务商及设置。使用自定义服务器时请查看其运营方政策。"
+          "所选内容保存在您的云端，搜索结果等会传给您连接的 AI。AI 写入默认关闭。新建连接时，若允许写入，可自动应用的操作会预先勾选。请取消勾选需要每次确认的操作，核对后同意。已授权的操作中，可分别为新建笔记、追加内容、切换 Markdown 复选框状态开启自动应用。兼容服务器还支持添加网址和标签。在设置共享的设备上打开应用或进行常规同步时，TrueFav 会检查开启后发出的更改。此设置适用于通过该连接获准写入的所有 AI 应用。改写正文或发生冲突时需要您确认。官方 MCP 服务临时处理搜索和更改请求，不保留卡片和笔记正文，仅保存连接所需的凭据和有效期等。AI 打开单独授权的图片链接时可能会访问 phixiv 等网站。是否保留历史记录或用于训练取决于 AI 服务商及设置。使用自定义服务器时请查看其运营方政策。"
+        ],
+        [
+          "在后台应用 AI 更改",
+          "如果在“AI 连接”中单独开启此功能，应用关闭时 TrueFav 也会连接官方 MCP 服务器，验证并自动应用已获授权的更改。这可能会使用移动数据。设备约每小时以及刷新微件时检查更改，实际时间可能推迟。修改共享设置或更换自动应用的操作后，此选项会关闭。TrueFav 会尝试从云端删除已处理的更改文件。即使更改有误，也可能按现有设置同步或与 AI 共享。为便于撤销，设备上会保留最近 100 条更改记录，其中可能包含更改前的笔记正文。"
         ],
         [
           "如何永久删除卡片和笔记",
@@ -321,7 +337,7 @@
         ],
         [
           "通知中心與裝置通知",
-          "已讀及通知傳送紀錄僅儲存在此裝置上。Android 通知預設為關閉。開啟後，即使應用程式已關閉，TrueFav 也會在裝置上檢查提醒日期。裝置通知不顯示卡片標題和內文。若另行開啟 AI 請求通知，TrueFav 會在背景連線至官方 MCP 伺服器以確認待核准的請求。檢查通知時不會核准請求，也不會在通知紀錄中保留請求內文。可透過清單頂端的鈴鐺關閉通知。"
+          "已讀及通知傳送紀錄僅儲存在此裝置上。Android 通知預設為關閉。開啟後，即使應用程式已關閉，TrueFav 也會在裝置上檢查提醒日期。裝置通知不顯示卡片標題和內文。啟用 AI 變更通知後，TrueFav 會連線至官方 MCP 伺服器以確認需要檢視的變更。僅啟用通知不會套用變更，通知紀錄不會儲存變更內容。可透過清單頂端的鈴鐺關閉通知。"
         ],
         [
           "圖片和網站",
@@ -349,7 +365,11 @@
         ],
         [
           "選用的 AI 連線",
-          "選擇分享的內容會儲存在您的雲端，搜尋結果等會傳給您連線的 AI。預設情況下，您需要逐一確認 AI 的變更請求。在已授權的操作中，您可以分別開啟自動新增筆記、附加內容和切換 Markdown 核取方塊狀態。此設定僅適用於應用程式在前景執行時收到的新請求。其他內文替換仍須逐一確認。官方 MCP 服務會暫時處理搜尋和變更要求，不保留卡片及筆記內文，會儲存連線所需的憑證及有效期限等。AI 開啟個別授權的圖片連結時可能會連線至 phixiv 等網站。是否保留紀錄或用於訓練，取決於 AI 服務供應商及設定。使用自訂伺服器時請查閱營運者的政策。"
+          "選擇分享的內容會儲存在您的雲端，搜尋結果等會傳給您連線的 AI。AI 寫入預設關閉。建立連線時，若允許寫入，可自動套用的操作會預先勾選。請取消勾選需要每次確認的操作，核對後同意。已授權的操作中，可分別為新增筆記、附加內容、切換 Markdown 核取方塊狀態啟用自動套用。相容的伺服器也支援新增網址及標籤。在設定分享的裝置上開啟應用程式或進行一般同步時，TrueFav 會檢查啟用後發出的變更。此設定適用於透過該連線獲准寫入的所有 AI 應用程式。改寫內文或發生衝突時需要您確認。官方 MCP 服務會暫時處理搜尋和變更要求，不保留卡片及筆記內文，會儲存連線所需的憑證及有效期限等。AI 開啟個別授權的圖片連結時可能會連線至 phixiv 等網站。是否保留紀錄或用於訓練，取決於 AI 服務供應商及設定。使用自訂伺服器時請查閱營運者的政策。"
+        ],
+        [
+          "在背景套用 AI 變更",
+          "如果在「AI 連線」中另外啟用這項功能，應用程式關閉時 TrueFav 也會連線至官方 MCP 伺服器，驗證並自動套用已授權的變更。這可能使用行動數據。裝置大約每小時及重新整理小工具時檢查變更，實際時間可能延後。修改分享設定或變更自動套用的操作後，這項功能會關閉。TrueFav 會嘗試從雲端刪除已處理的變更檔案。即使變更有誤，也可能依現有設定同步或分享給 AI。為了讓您復原變更，裝置會保留最近 100 筆變更紀錄，其中可能包含變更前的筆記內文。"
         ],
         [
           "如何永久刪除卡片和筆記",

@@ -1109,25 +1109,35 @@
             <p>
               Try “Look at my Reading cards. Which authors do I keep returning to? Link each example to the
               original.” To save a conclusion, allow note requests in TrueFav and on the authorization page.
-              Ask for a new note. By default, you review requests in TrueFav. You can approve several
-              additions together.
+              Ask for a new note. You can let TrueFav save it automatically or review it first.
             </p>
             <details id="ai-auto-apply">
-              <summary>How can I apply some note changes automatically?</summary>
+              <summary>How do I apply AI changes automatically?</summary>
               <p>
-                On the device you share from, open AI integration →
-                <strong>Apply AI requests automatically</strong>. Select any combination of new notes,
-                appended text and Markdown checkbox changes. Choose “Save automatic approval settings”. For
+                On the device where you set up sharing, go to AI integration →
+                <strong>Apply AI changes automatically</strong>. Choose which actions to allow without review,
+                then select “Save automatic approval settings”. You can choose new notes, appended text and
+                Markdown checkbox changes. Compatible servers also support adding URLs and tags. To change
                 checkboxes, share notes and allow “Replace note”.
               </p>
               <p>
-                All options start off. Each applies to new requests from all AI apps on this connection.
-                TrueFav checks when you open or return to the library and about once a minute while it is
-                visible. Earlier requests and edits to existing text still need your review.
+                When you first allow writing on a new connection, eligible actions are preselected for
+                automatic updates. Clear the ones you want to review each time, then confirm. Once enabled,
+                they cover new changes from all AI apps with write access on this connection. TrueFav checks
+                when you open the library and during regular sync. A change accepted by the server may take
+                time to reach your device.
               </p>
               <p>
-                Your usual sync and sharing settings apply. You can undo changes in the AI change history if
-                you haven’t edited the card since. Changing sharing settings turns automatic updates off.
+                On Android with the official server, save your automatic updates first, then turn on “Apply AI
+                changes in the background”. Notifications alone do not enable this feature. Checks run about
+                once an hour and when widgets refresh. Android may delay them. Changing the sharing settings
+                or selected actions turns this option off.
+              </p>
+              <p>
+                Select “Review changes” for text replacements, conflicts with local edits and changes sent
+                before you opted in. Normal sync and sharing settings apply. You can undo changes in “AI
+                change history” if the card has not been edited since. Check your automatic updates again
+                after editing sharing settings.
               </p>
             </details>
             <p>
@@ -1227,8 +1237,8 @@
             <p>
               Set up Node.js and the
               <a href="https://github.com/TrueFav/TrueFav/blob/main/mcp/README.md">local MCP server</a> with
-              the same file, tag and allowed fields. Start read-only. To allow requests, configure a separate
-              inbox and review each change in TrueFav.
+              the same file, tag and allowed fields. Start read-only. To enable local writes, select “AI
+              change history” → “Writes on this PC” and create a separate file for changes.
             </p>
             <p>
               The official cloud server is not involved. Your AI app can still send search results to its

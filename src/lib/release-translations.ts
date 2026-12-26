@@ -1,4 +1,10 @@
 export const releaseTranslations: Readonly<Record<string, readonly [string, string, string]>> = {
+  'Regular sync now applies the AI changes you allow, including new URLs and tags. Use Review changes for text replacements or conflicts. See AI change history for applied changes.':
+    [
+      '일반 동기화 중에도 허용한 AI 변경 사항을 반영합니다. URL과 태그 추가도 지원합니다. 본문 교체와 충돌은 변경 사항 검토에서 처리하고 반영된 내용은 AI 변경 기록에서 확인하세요.',
+      '常规同步时也会应用你允许的 AI 更改，包括新增网址和标签。请在“查看更改”中处理正文替换和冲突，在“AI 更改历史”中查看已应用的内容。',
+      '一般同步時也會套用你允許的 AI 變更，包括新增網址和標籤。請在「檢視變更」中處理內文替換和衝突，在「AI 變更記錄」中查看已套用的內容。',
+    ],
   'In AI integration, you can automatically apply new notes, additions to notes and Markdown checkbox changes from connected AI apps. Each option is off by default. Other text replacements always need your approval.':
     [
       'AI 연동에서 클라우드를 통한 메모 추가, 메모에 내용 덧붙이기, Markdown 체크 상태 변경을 각각 자동 반영하도록 설정할 수 있습니다. 기본값은 모두 꺼짐입니다. 그 외 본문 변경은 매번 승인이 필요합니다.',

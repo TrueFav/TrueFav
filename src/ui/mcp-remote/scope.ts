@@ -2,12 +2,14 @@ import { phixivPlugin } from '../../integrations/artwork';
 import { currentLanguage, uiText } from '../../lib/i18n';
 import { shareDaysOptions, type ShareDays } from '../../lib/mcp-duration';
 import type { RemoteScope } from '../../lib/mcp-remote-index';
+import type { AutoOp } from '../../lib/mcp-remote';
 import type { WriteOp } from '../../lib/mcp-request';
 import { matchesRemoteCard } from '../../lib/mcp-scope';
 import type { SplitOptions } from '../../lib/mcp-split';
 import { el } from '../elements';
 import { library } from '../library-state';
 import { label } from '../mcp-review';
+import { automaticConsent, setupAutomaticOptions } from './automatic';
 import {
   articleLabel,
   field,
@@ -26,6 +28,7 @@ export interface ShareSelection {
   scope: RemoteScope;
   details?: SplitOptions;
   days: ShareDays;
+  auto?: AutoOp[];
 }
 
 export function sharingOptions(onChange: () => void, current?: Remote) {
@@ -116,11 +119,11 @@ export function sharingOptions(onChange: () => void, current?: Remote) {
   const splitDetails = (): SplitOptions | undefined =>
     split.checked ? { fullMemos: memos.checked && full.checked, articles: articles.checked } : undefined;
   options.append(
-    el('strong', '', uiText('許可する書き込み依頼', 'Allowed write requests')),
+    el('strong', '', uiText('許可する操作', 'Allowed actions')),
     hint(
       uiText(
-        'すべてオフなら読み取り専用です。初期設定では、許可した依頼もこの端末で確認してから反映します。自動反映は接続後に設定できます。',
-        'Leave all off for read-only access. By default, you review each request on this device. You can set up automatic changes after connecting.',
+        'すべてオフなら読み取り専用です。操作を許可すると、自動で反映する項目を選べます。',
+        'Leave all off for read-only access. Select actions to choose which changes to apply automatically.',
       ),
     ),
   );
@@ -130,11 +133,13 @@ export function sharingOptions(onChange: () => void, current?: Remote) {
   options.append(
     hint(
       uiText(
-        'メモの置き換えには「メモ」の共有が必要です。本文の書き換えは毎回確認します。置き換え依頼のうち、自動反映できるのはMarkdownのチェックの変更だけです。',
+        'メモの置き換えには「メモ」の共有が必要です。本文の書き換えは毎回確認します。置き換えのうち、自動反映できるのはMarkdownのチェックの変更だけです。',
         'Share notes to allow replacements. Rewriting text always requires review. Only changes to Markdown checkboxes can be applied automatically as replacements.',
       ),
     ),
   );
+  const auto = setupAutomaticOptions(!!current);
+  options.append(auto.group);
   const periodLabel = el('label', 'field-label', uiText('検索できる期間', 'Search access period'));
   const period = el('select', 'text-input');
   period.id = periodLabel.htmlFor = 'remote-days';
@@ -175,13 +180,14 @@ export function sharingOptions(onChange: () => void, current?: Remote) {
     if (articles.disabled) articles.checked = false;
     replace.disabled = !memos.checked;
     if (replace.disabled) replace.checked = false;
+    return auto.update(allowedOps(), memos.checked);
   }
 
   // 見積もり・確認・送信のすべてで同じ選択条件を使う。
   function read(): ShareSelection {
-    syncOptions();
+    const automatic = syncOptions();
     const selectedTag = tagged.checked ? tag.input.value.trim().normalize('NFC') : '';
-    return {
+    const result: ShareSelection = {
       scope: {
         ...(all.checked ? { all: true, tag: '' } : { tag: selectedTag }),
         files: files.checked,
@@ -192,8 +198,12 @@ export function sharingOptions(onChange: () => void, current?: Remote) {
       details: splitDetails(),
       days: days(),
     };
+    // 範囲を変更するときだけ、従来の自動反映を引き継がず、本人が新たに選ぶ。
+    if (current && !sharingChanged(current, result)) auto.group.hidden = true;
+    if (!auto.group.hidden && automatic.length) result.auto = automatic;
+    return result;
   }
-  syncOptions();
+  read();
   selection.onchange = options.onchange = tag.input.oninput = onChange;
   const fields = [
     choicesLabel,
@@ -262,7 +272,7 @@ export function scopeSummary({ scope, details }: ShareSelection) {
     scope.memos && uiText('メモの抜粋と単独メモ', 'Note excerpts and standalone notes'),
     scope.files && uiText('共有リンクを含むファイルカード', 'File cards including shared links'),
     scope.allowed.length
-      ? uiText('許可する書き込み依頼', 'Allowed write requests') + ' ' + scope.allowed.map(label).join(' / ')
+      ? uiText('許可する操作', 'Allowed actions') + ' ' + scope.allowed.map(label).join(' / ')
       : uiText('読み取り専用', 'Read-only access'),
   ]
     .filter(Boolean)
@@ -290,11 +300,13 @@ export function confirmSettings(selection: ShareSelection, existing = true) {
       scope.phixiv && phixivPlugin?.mcp.notice(),
       scope.phixiv && phixivPlugin?.mcp.trainingNotice(),
       existing && scope.phixiv && phixivPlugin?.mcp.resetNotice(),
-      existing &&
-        uiText(
-          '共有設定を変更すると、この端末の自動反映はオフになります。',
-          'Changing sharing settings turns off automatic changes on this device.',
-        ),
+      selection.auto?.length
+        ? automaticConsent(selection.auto)
+        : existing &&
+          uiText(
+            '共有設定を変更すると、この端末の自動反映はオフになります。',
+            'Changing sharing settings turns off automatic changes on this device.',
+          ),
       existing &&
         uiText(
           '未使用のAI接続コードは無効になります。読み取り専用で接続したAIには書き込みを許可しません。',
@@ -350,5 +362,5 @@ export function confirmSharing(selection: ShareSelection, noteGoal: boolean) {
     )
   )
     return false;
-  return true;
+  return !selection.auto?.length || window.confirm(automaticConsent(selection.auto));
 }

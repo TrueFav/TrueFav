@@ -4,6 +4,7 @@ import { uiText } from '../lib/i18n';
 import { sharingExpiresAt } from '../lib/mcp-duration';
 import {
   remoteState,
+  AutoApplyUnavailable,
   DropboxStorageFull,
   UnsupportedPhixiv,
   UnsupportedSettingsChange,
@@ -29,6 +30,11 @@ const storeOrigin = 'chrome-extension://fccbmenenimjnpoimmbdpjmdbelmikeo';
 const siteOrigin = 'https://truefav.github.io';
 
 function failureMessage(error: unknown, split: boolean) {
+  if (error instanceof AutoApplyUnavailable)
+    return uiText(
+      '接続は有効ですが、自動反映を開始できませんでした。「変更を確認」から手動で反映できます。サーバーの対応状況と通信を確認してください。',
+      'Connected, but automatic changes could not start. Use Review changes to apply them manually. Check server support and your connection.',
+    );
   if (error instanceof UnsupportedSettingsChange)
     return uiText(
       'このサーバーは接続中の設定変更に対応していません。現在の設定は維持されます。',
@@ -46,8 +52,8 @@ function failureMessage(error: unknown, split: boolean) {
     );
   if (error instanceof PendingRemoteRequests)
     return uiText(
-      '未処理の依頼があるため、書き込みの許可を減らせません。「依頼を確認」から承認または却下してやり直してください。',
-      'Review or dismiss pending requests under Check requests before reducing write permissions.',
+      '書き込みの許可を減らす前に「変更を確認」で、残っている変更を反映するか見送ってください。',
+      'Use Review changes to apply or skip remaining changes before reducing write permissions.',
     );
   if (error instanceof DropboxStorageFull)
     return uiText(
@@ -147,8 +153,8 @@ export function remoteControls(panel: HTMLElement, enabled: boolean, mobile = fa
       checked = undefined;
     renderStats(summary, entry, checked);
     if (enabled && entry?.allowed.length && !summary.classList.contains('is-warning')) {
-      const quick = task(uiText('依頼を確認', 'Check requests'), async () => {
-        // 折りたたまれた状態からでも、利用者が押したときだけ依頼を読み込む。
+      const quick = task(uiText('変更を確認', 'Review changes'), async () => {
+        // パネルを開いただけではクラウドから未確認の内容を読み込まない。
         if (!box.open || !reviewNow) {
           box.open = true;
           await draw();
@@ -156,6 +162,7 @@ export function remoteControls(panel: HTMLElement, enabled: boolean, mobile = fa
         await reviewNow?.();
       });
       quick.id = 'remote-quick-review';
+      if (checked?.count) quick.classList.replace('secondary', 'primary');
       summary.append(quick);
     }
   }
@@ -281,7 +288,7 @@ export function remoteControls(panel: HTMLElement, enabled: boolean, mobile = fa
       if (!body.childElementCount)
         run(async () => {
           await draw();
-          // 通知箱から「依頼を確認」を選んだときだけ、通常の確認画面へ直接進む。
+          // 通知箱から「変更を確認」を選んだときだけ、通常の確認画面へ直接進む。
           if (reviewOnOpen && box.open && box.isConnected) {
             reviewOnOpen = false;
             await reviewNow?.();
