@@ -23,6 +23,7 @@ export type IconName =
   | 'arrow'
   | 'image'
   | 'link'
+  | 'copy'
   | 'text'
   | 'download'
   | 'upload'
@@ -67,6 +68,7 @@ const paths: Record<IconName, string[]> = {
   arrow: ['M5 12h14m-5-5 5 5-5 5'],
   image: ['M3 3h18v18H3z', 'M3 16l5-5 4 4 4-6 5 7', 'M7 7h.01'],
   link: ['M10 13a5 5 0 0 0 7 .4l3-3a5 5 0 0 0-7-7l-2 2', 'M14 11a5 5 0 0 0-7-.4l-3 3a5 5 0 0 0 7 7l2-2'],
+  copy: ['M8 8h12v13H8z', 'M16 5V3H4v13h1'],
   text: ['M4 5h16M12 5v15M8 20h8'],
   download: ['M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5'],
   upload: ['M12 16V4m-5 5 5-5 5 5M4 16v5h16v-5'],

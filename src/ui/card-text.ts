@@ -1,4 +1,5 @@
 import { releaseMarkdown } from './markdown-note';
+import { externalCardUrl } from '../lib/card-external';
 import { uiText } from '../lib/i18n';
 import { highlightRanges, matchContext } from '../lib/search-context';
 import { inlineLinks } from '../lib/text-links';
@@ -45,6 +46,7 @@ export function fillText(body: HTMLElement, value: string, query: string, post?:
   }
 
   for (const { start, end, url } of inlineLinks(value, post)) {
+    if (!sample && !externalCardUrl(url)) continue;
     appendUntil(body, start);
     const link = document.createElement(sample ? 'button' : 'a');
     link.className = 'inline-link';

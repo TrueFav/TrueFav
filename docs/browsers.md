@@ -1,4 +1,4 @@
-# TrueFav 0.25.0 の導入とリンク確認
+# TrueFav 0.25.1 の導入とリンク確認
 
 PCのChromeでは、[Chrome ウェブストアからTrueFavを追加](https://chromewebstore.google.com/detail/truefav/fccbmenenimjnpoimmbdpjmdbelmikeo?hl=ja&utm_source=truefav_docs&utm_medium=referral&utm_campaign=chrome_extension)できます。ストア版は自動更新されます。Web版や手動で読み込んだ拡張とは保存場所が異なります。[インストールと引き継ぎの手順](https://truefav.github.io/guide/#chrome)を確認し、引き継ぎが済むまで元のデータを残してください。
 

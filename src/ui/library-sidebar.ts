@@ -148,11 +148,11 @@ export function createLibrarySidebar(
     }
   }
 
-  // 開くボタンは一つだけ。再表示件数とキーボード操作は幅が変わっても共通。
+  // メモとボードの入口は同じ部品を移動する。再表示件数とキーボード操作は共通。
   function installToday(topbar: HTMLElement) {
     if (isDemo) return;
     function place() {
-      today.item.classList.toggle('nav-item', narrow.matches);
+      for (const entry of today.item.children) entry.classList.toggle('nav-item', narrow.matches);
       if (narrow.matches) sideNav.firstElementChild?.after(today.item);
       else topbar.querySelector('.breadcrumbs')!.after(today.item);
     }

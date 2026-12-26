@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Window } from 'happy-dom';
 import { presentationFor } from '../src/integrations/presentation';
+import { tiktokPlayer } from '../src/integrations/tiktok/player';
 import { bookmarkCardTitle } from '../src/lib/pixiv';
 import type { Bookmark } from '../src/lib/types';
 import { bookmarkOptions } from '../src/ui/bookmark-options';
@@ -45,6 +46,77 @@ test('表示部品は投稿URLで選ぶ。登録を外しても編集したタ�
   assert.equal(presentationFor(post.url, {}), undefined);
   assert.equal(bookmarkCardTitle(post), '編集した見出し');
   assert.equal(post.text, '本文');
+});
+
+test('TikTokの正式な動画・写真URLから投稿番号だけを渡し、短縮URLの展開や他サイトへの接続はしない', () => {
+  for (const type of ['video', 'photo']) {
+    const url = 'https://www.tiktok.com/@artist/' + type + '/7234567890123456789';
+    const saved = url.replace('www.', '') + '/?share=private&autoplay=1#fragment';
+    assert.deepEqual(tiktokPlayer(saved), {
+      video: type === 'video',
+      url,
+      src: 'https://www.tiktok.com/player/v1/7234567890123456789?autoplay=0&description=1&music_info=1',
+    });
+    assert.equal(presentationFor(saved, {}), undefined);
+  }
+  for (const href of [
+    'https://www.tiktok.com/@artist',
+    'https://www.tiktok.com/@artist/video/123/embed',
+    'https://www.tiktok.com/@artist/video/0',
+    'https://www.tiktok.com/@artist/video/123%2f',
+    'https://www.tiktok.com@other.test/@artist/video/123',
+    'https://www.tiktok.com.other.test/@artist/video/123',
+    'http://www.tiktok.com/@artist/video/123',
+    'https://vm.tiktok.com/Test/',
+    'https://www.tiktok.com/t/Test/',
+    instagram,
+    nico,
+  ])
+    assert.equal(tiktokPlayer(href), undefined);
+});
+
+test('一覧・詳細のプレーヤーは押すまで接続せず、デモでは通信せず、閉じるとフレームも破棄する', async (t) => {
+  const win = new Window({ settings: { disableIframePageLoading: true } });
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'document');
+  Object.defineProperty(globalThis, 'document', { configurable: true, value: win.document });
+  t.after(() => {
+    if (previous) Object.defineProperty(globalThis, 'document', previous);
+    else Reflect.deleteProperty(globalThis, 'document');
+    return win.happyDOM.close();
+  });
+  for (const url of [instagram, 'https://www.tiktok.com/@creator/video/123?key=private']) {
+    const post = Object.freeze(page(url));
+    const render = presentationFor(url)?.card?.(post)?.afterTitle;
+    assert.ok(render);
+    const box = document.createElement('dialog');
+    const body = document.createElement('div');
+    const footer = document.createElement('div');
+    const close = () => box.dispatchEvent(new win.Event('close') as unknown as Event);
+    let opens = 0;
+    const dialog = (_title: string, _description?: string, options?: { stack?: boolean }) => {
+      opens++;
+      assert.equal(options?.stack, true);
+      return { box, body, footer, close, setDismissible: () => {} };
+    };
+    const demo = render({ demo: true, dialog, showSample: () => {} });
+    demo.click();
+    const action = render({ demo: false, dialog });
+    assert.equal(opens, 0);
+    assert.equal(body.querySelector('iframe'), null);
+    action.click();
+    assert.equal(opens, 1);
+    const frame = body.querySelector('iframe');
+    assert.ok(frame);
+    assert.equal(new URL(frame.src).host, new URL(url).host);
+    assert.equal(frame.referrerPolicy, 'no-referrer');
+    assert.equal(frame.src.includes('private'), false);
+    assert.doesNotMatch(frame.getAttribute('sandbox') ?? '', /top-navigation|allow-forms/);
+    assert.equal(footer.querySelector('a')?.rel, 'noopener noreferrer');
+    assert.equal(footer.querySelector('a')?.href.includes('private'), false);
+    assert.equal(body.querySelector('script'), null);
+    close();
+    assert.equal(body.querySelector('iframe'), null);
+  }
 });
 
 test('編集画面の補足だけを追加できる。投稿と一覧ページ、他サイトの設定は混ざらない', () => {

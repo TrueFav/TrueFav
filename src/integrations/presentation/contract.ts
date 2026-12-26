@@ -12,7 +12,7 @@ export interface SitePresentation {
 
 export interface PreviewActions {
   demo: boolean;
-  showSample(): void;
+  showSample?(): void;
   dialog: typeof dialog;
 }
 

@@ -154,7 +154,7 @@ async function check(page, url) {
   await close();
   await detail.waitFor({ state: 'detached' });
   // 元のURLやタイトルの上書きなしで、記事にも追記できる。
-  const source = 'https://truefav.invalid/test-article';
+  const source = 'https://example.invalid/test-article?q=one#part';
   await page.locator('.heading-actions').getByRole('button', { name: 'URLを追加' }).click();
   const bookmark = page.locator('#bookmark-form');
   await bookmark.locator('input[type=url]').fill(source);
@@ -164,6 +164,8 @@ async function check(page, url) {
   await article.click();
   const title = await detail.locator('.detail-title').textContent();
   assert.equal(await detail.locator('.detail-external').getAttribute('href'), source);
+  await detail.locator('.copy-url').click();
+  assert.equal(await page.evaluate(() => window.link), source);
   await edit();
   assert.equal(await text.inputValue(), '**営業時間**');
   await text.fill('**木曜定休**');
@@ -231,6 +233,52 @@ async function check(page, url) {
   await detail.locator('input[name=title]').fill(longTitle);
   await save();
   assert.equal(await detail.locator('.detail-title').innerText(), longTitle);
+  await close();
+  // 外部へのリンク操作は通常の本文だけに付け、内部参照のコピーと区別する。
+  const destination = 'https://example.org/read?a=1&b=2#part';
+  await add('本文のリンク', destination);
+  const linked = note('本文のリンク');
+  assert.equal(await linked.locator('.markdown-body a').getAttribute('href'), destination);
+  await linked.locator('.copy-url').click();
+  assert.equal(await page.evaluate(() => window.link), destination);
+  await open('本文のリンク');
+  await detail.locator('.detail-copy').click();
+  assert.match(await page.evaluate(() => window.link), /^\[\[truefav-card:/);
+  await detail.locator('.copy-url').click();
+  assert.equal(await page.evaluate(() => window.link), destination);
+  await width();
+  await close();
+  assert.equal(await note(first).locator('.copy-url').count(), 0);
+  // 外部の応答はテスト内で置き換える。一覧・詳細を開くだけでは読み込まない。
+  const player = 'https://www.tiktok.com/player/v1/123?autoplay=0&description=1&music_info=1';
+  const embeds = [];
+  await page.route('https://www.tiktok.com/**', (route) => {
+    embeds.push(route.request().url());
+    return route.fulfill({ contentType: 'text/html', body: '<p>Sample</p>' });
+  });
+  await page.locator('.heading-actions').getByRole('button', { name: 'URLを追加' }).click();
+  await bookmark.locator('input[type=url]').fill('https://www.tiktok.com/@artist/photo/123?share=private');
+  await page.locator('dialog[open]').getByRole('button', { name: '保存する', exact: true }).click();
+  const clip = page.locator('.post-grid .bookmark-card').filter({ has: page.locator('.tiktok-open') });
+  await clip.waitFor();
+  for (const from of [clip, detail]) {
+    if (from === detail) await clip.locator('.card-detail-open').click();
+    const preview = from.locator('.tiktok-open');
+    await preview.waitFor();
+    assert.equal(await page.locator('.player-frame').count(), 0);
+    assert.deepEqual(embeds, []);
+    await preview.click();
+    const modal = page.locator('.tiktok-dialog[open]');
+    await modal.frameLocator('.tiktok-frame').getByText('Sample').waitFor();
+    assert.deepEqual(embeds.splice(0), [player]);
+    assert.equal(
+      await modal.locator('.dialog-footer a').getAttribute('href'),
+      'https://www.tiktok.com/@artist/photo/123',
+    );
+    await modal.getByRole('button', { name: '閉じる', exact: true }).click();
+    await modal.waitFor({ state: 'detached' });
+  }
+  await width();
   await close();
   assert.deepEqual(errors, []);
   console.log(

@@ -1,4 +1,4 @@
-import { dailyModel, dailySections, localDay, shiftDay, type DailySection } from '../lib/daily';
+import { dailyModel, localDay, shiftDay, type DailySection } from '../lib/daily';
 import { appendJournal, changeDaily } from '../lib/daily-store';
 import { dailyText as t } from '../lib/daily-text';
 import { detailTarget } from '../lib/card-detail-target';
@@ -8,6 +8,7 @@ import { listLibraryPosts, subscribe, updateAnnotations } from '../lib/repositor
 import type { Favorite } from '../lib/types';
 import { userErrorMessage } from '../lib/user-error';
 import { button, el } from './elements';
+import { dailyNavigation, dailyTitle, type DailyPage } from './daily-navigation';
 import {
   cardButton,
   dayLabel,
@@ -25,7 +26,7 @@ type Options = {
   thumbnail: DailyThumbnail;
   changed?: () => unknown;
   initial?: readonly Favorite[];
-  section?: DailySection;
+  section?: DailyPage;
   focus?: boolean;
 };
 
@@ -41,13 +42,12 @@ export function mountDailyHome(host: HTMLElement, options: Options) {
   let saving = false;
   let discovery: ReturnType<typeof discoveryRows> | undefined;
   const root = el('div', 'daily-home');
-  const heading = el('div', 'daily-heading');
-  const nav = el('nav', 'daily-nav');
-  nav.setAttribute('aria-label', t('today'));
+  const title = dialog?.querySelector('h2');
+  const navigation = dailyNavigation(select);
   const status = el('div', 'daily-message');
   status.setAttribute('role', 'status');
   const body = el('section', 'daily-content');
-  root.append(heading, nav, status, body);
+  root.append(navigation.heading, navigation.nav, status, body);
   host.replaceChildren(root);
 
   // 画面を切り替えても入力中のメモは同じ要素に保持する。日付をまたぐ場合も記入開始日のまま。
@@ -88,7 +88,7 @@ export function mountDailyHome(host: HTMLElement, options: Options) {
     return root.isConnected && (!dialog || dialog.open) && profile === openedProfile();
   }
   function open(post: Favorite) {
-    if (active() && !saving) options.open(post, section);
+    if (active() && !saving && section !== 'board') options.open(post, section);
   }
 
   async function save(operation: () => Promise<unknown>) {
@@ -108,17 +108,15 @@ export function mountDailyHome(host: HTMLElement, options: Options) {
     }
   }
 
-  const tabs = new Map<DailySection, HTMLButtonElement>();
-  for (const key of dailySections) {
-    const tab = button(t(key), 'daily-chip', () => {
-      if (!model || saving || key === section) return;
-      section = key;
-      status.textContent = '';
-      render();
-    });
-    tab.dataset.section = key;
-    tabs.set(key, tab);
-    nav.append(tab);
+  function select(key: DailyPage) {
+    if (!model || saving || key === section) return;
+    section = key;
+    status.textContent = '';
+    render();
+    if (key === 'journal') draft.focus({ preventScroll: true });
+    else if (key === 'board')
+      navigation.nav.querySelector<HTMLButtonElement>('button:not([hidden])')?.focus({ preventScroll: true });
+    navigation.heading.scrollIntoView({ block: 'nearest' });
   }
   const help = (message: string) => el('p', 'daily-help', message);
   const cards = (items: Favorite[]) => rows(items, (p) => cardButton(p, open));
@@ -182,20 +180,16 @@ export function mountDailyHome(host: HTMLElement, options: Options) {
     return row;
   }
   function render() {
-    const counts: Partial<Record<DailySection, number>> = {
-      tasks: model.tasks.length,
-      later: model.later.length,
-      reminders: model.due.length,
-    };
-    for (const [key, tab] of tabs) {
-      tab.setAttribute('aria-pressed', String(section === key));
-      tab.querySelector('span')!.textContent = t(key) + (counts[key] ? ' · ' + counts[key] : '');
-    }
-    heading.textContent = dayLabel(day);
+    if (title) title.textContent = dailyTitle(section);
+    navigation.update(section, dayLabel(day), model, day);
     discovery?.dispose();
     discovery = undefined;
-    body.replaceChildren(el('h3', '', t(section)));
+    body.replaceChildren();
+    body.hidden = section === 'board';
+    if (section !== 'journal' && section !== 'board') body.append(el('h3', '', t(section)));
     switch (section) {
+      case 'board':
+        break;
       case 'journal':
         journal();
         break;
@@ -271,5 +265,8 @@ export function mountDailyHome(host: HTMLElement, options: Options) {
   }
   dialog?.addEventListener('close', cleanup, { once: true });
   void load(options.initial);
-  return { canClose: () => !saving && (!draft.value.trim() || window.confirm(t('discard'))) };
+  return {
+    canClose: (askBeforeDiscard = true) =>
+      !saving && (!draft.value.trim() || (askBeforeDiscard && window.confirm(t('discard')))),
+  };
 }

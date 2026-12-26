@@ -3,6 +3,8 @@ import { unpack } from '../lib/article-search';
 import { attachmentSummary } from '../lib/attachment-summary';
 import { imageSrc } from '../lib/attachments';
 import { detailLabel } from '../lib/card-detail-labels';
+import { singleBodyLink } from '../lib/card-external';
+import { copyUrlButton } from './copy-card-link';
 import { cardHeading, cardSource } from '../lib/card-heading';
 import { loadAttachments, readArticleBodies } from '../lib/client';
 import { journalTag } from '../lib/journal-filter';
@@ -15,6 +17,7 @@ import { postAuthor, postText } from '../lib/post-details';
 import type { Favorite } from '../lib/types';
 import { safeUrl } from '../lib/validation';
 import { dateTimeLabel } from './dates';
+import { dialog } from './dialogs';
 import { el, icon } from './elements';
 import { isDemo, library, sampleBodies, type LibraryView } from './library-state';
 import { savedMarkdown } from './markdown-note';
@@ -89,20 +92,35 @@ export function readCard(post: Favorite, view: LibraryView, visit: Visit, readon
         el('p', 'detail-author', [file.source, file.label, file.name].filter(Boolean).join(' · ')),
       );
     const text = postText(post);
-    if (text) content.append(el('p', 'detail-original', text));
+    if (text) {
+      const original = el('p', 'detail-original', text);
+      const href = !file && !isDemo && singleBodyLink(post);
+      if (href) {
+        const link = el('a', 'inline-link', text);
+        link.href = link.title = href;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        original.replaceChildren(link);
+      }
+      content.append(original);
+    }
     const url = safeUrl(file?.local && post.kind === 'bookmark' ? (post.fileCloudUrl ?? '') : post.url);
     if (dropboxReferenceId(url)) {
       if (!isDemo && !readonly) content.append(dropboxDownloadButton(url, 'button secondary'));
     } else if (url && !isDemo) {
-      const label =
-        post.kind === 'bookmark' ? presentationFor(post.url)?.card?.(post)?.originalLabel : undefined;
-      const link = el('a', 'detail-external', label || detailLabel.original());
+      const site = post.kind === 'bookmark' ? presentationFor(post.url)?.card?.(post) : undefined;
+      if (site?.afterTitle) content.append(site.afterTitle({ demo: false, dialog }));
+      const link = el('a', 'detail-external', site?.originalLabel || detailLabel.original());
       link.href = url;
       link.target = '_blank';
       link.rel = 'noopener noreferrer';
       link.append(icon('external'));
       content.append(link);
     }
+  }
+  if (!isDemo) {
+    const copy = copyUrlButton(post);
+    if (copy) content.append(copy);
   }
   if (attachmentSummary(post)) {
     const gallery = el('div', 'detail-gallery');

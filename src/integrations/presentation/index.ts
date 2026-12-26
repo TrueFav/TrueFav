@@ -2,6 +2,7 @@ import { uiText } from '../../lib/i18n';
 import { isPixivWorkBookmark } from '../../lib/pixiv';
 import { clipPost, networkForOrigin, socialLink, youtubeVideoId, type SocialNetwork } from '../../lib/social';
 import { instagram } from '../instagram/presentation';
+import { tiktok } from '../tiktok/presentation';
 import { pixiv } from '../pixiv/presentation';
 import type { SitePresentation } from './contract';
 import { niconico, seiga, youtube } from './video';
@@ -11,6 +12,7 @@ type Registry = Partial<Record<SocialNetwork, SitePresentation>>;
 // 自動保存とは別に選べる、一覧・編集画面の追加表示。登録を外しても保存済みデータは共通画面で読める。
 const sites: Registry = {
   instagram,
+  tiktok,
   pixiv,
   niconico,
   seiga,

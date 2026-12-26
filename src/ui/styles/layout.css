@@ -772,21 +772,29 @@ h1 {
   }
 }
 
-/* 右側の同期・プロファイルの幅にかかわらず、一覧領域の中央に「今日」を置く。 */
+.sidebar .daily-launchers {
+  display: grid;
+  gap: 4px;
+}
+/* 同期・プロファイルの幅にかかわらず、2つの入口を一覧領域の中央に置く。 */
 @media (width > 600px) {
-  .topbar:has(> .daily-open) {
+  .topbar:has(> .daily-launchers) {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     column-gap: 12px;
   }
-  .topbar > .daily-open {
+  .topbar > .daily-launchers {
+    display: flex;
+    gap: 6px;
+  }
+  .topbar > .daily-launchers button {
     display: inline-flex;
     justify-content: center;
     align-items: center;
     gap: 8px;
     min-width: 104px;
     min-height: 42px;
-    padding: 7px 18px;
+    padding: 7px 14px;
     font-size: 15px;
     font-weight: 650;
     color: var(--accent-strong);
@@ -795,14 +803,17 @@ h1 {
     border-radius: 999px;
     white-space: nowrap;
   }
-  .topbar > .daily-open:is(:hover, :focus-visible) {
+  .topbar > .daily-launchers .board-open {
+    background: var(--white);
+  }
+  .topbar > .daily-launchers button:is(:hover, :focus-visible) {
     border-color: var(--accent-strong);
   }
-  .topbar > .daily-open .icon {
+  .topbar > .daily-launchers .icon {
     width: 19px;
     height: 19px;
   }
-  .daily-open .nav-count:not([hidden]) {
+  .board-open .nav-count:not([hidden]) {
     min-width: 21px;
     border-radius: 12px;
     color: var(--white);
@@ -813,49 +824,52 @@ h1 {
     padding-inline: 6px;
     margin: 0;
   }
-  .topbar:has(> .daily-open) .offline-label {
+  .topbar:has(> .daily-launchers) .offline-label {
     flex: none;
     white-space: nowrap;
   }
-  .topbar:has(> .daily-open) .topbar-utilities {
+  .topbar:has(> .daily-launchers) .topbar-utilities {
     justify-content: flex-end;
     min-width: 0;
     max-width: 100%;
   }
-  .topbar:has(> .daily-open) .breadcrumbs > span {
+  .topbar:has(> .daily-launchers) .breadcrumbs > span {
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
   }
-  .topbar:has(> .daily-open) .sync-pill {
+  .topbar:has(> .daily-launchers) .sync-pill {
     min-width: 0;
   }
-  .topbar:has(> .daily-open) .sync-pill span {
+  .topbar:has(> .daily-launchers) .sync-pill span {
     overflow: hidden;
     text-overflow: ellipsis;
   }
 }
 @media (600px < width <= 960px) {
-  .topbar:has(> .daily-open) .breadcrumbs > :is(.icon, span:not(.breadcrumb-active)) {
+  .topbar:has(> .daily-launchers) .breadcrumbs > :is(.icon, span:not(.breadcrumb-active)) {
     display: none;
   }
   /* 小さいウィンドウでは、同期状態とアカウント名を読める幅で次の行に並べる。 */
-  .topbar:has(> .daily-open) {
+  .topbar:has(> .daily-launchers) {
     height: auto;
     padding-block: 10px;
     row-gap: 6px;
   }
-  .topbar:has(> .daily-open) .topbar-utilities {
+  .topbar:has(> .daily-launchers) .topbar-utilities {
     grid-column: 1 / -1;
     justify-content: center;
     gap: 10px;
   }
-  .topbar:has(> .daily-open) .profile-exit {
+  .topbar:has(> .daily-launchers) .profile-exit {
     min-width: 0;
     flex-shrink: 1;
   }
-  .topbar > .daily-open {
-    padding-inline: 12px;
+  .topbar > .daily-launchers button {
+    padding-inline: 8px;
     min-width: 0;
+  }
+  .topbar > .daily-launchers .icon {
+    display: none;
   }
 }

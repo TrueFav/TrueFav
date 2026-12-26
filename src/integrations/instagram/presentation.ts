@@ -3,6 +3,7 @@ import { instagramEmbed, instagramItem } from '../../lib/instagram';
 import { postAuthor } from '../../lib/post-details';
 import type { Bookmark } from '../../lib/types';
 import { button, el, icon } from '../../ui/elements';
+import { appendPlayer } from '../presentation/player';
 import type { PreviewActions, SitePresentation } from '../presentation/contract';
 
 export const instagram: SitePresentation = {
@@ -34,9 +35,9 @@ function instagramPreview(
   const label = embed.video ? uiText('リールを再生', 'Play reel') : uiText('投稿を表示', 'Show post');
   const open = button(
     label,
-    'instagram-open',
+    'player-open instagram-open',
     () => {
-      if (isDemo && !post.id.startsWith('demo-')) return showSample();
+      if (isDemo && !post.id.startsWith('demo-')) return showSample?.();
       const modal = dialog(
         isDemo
           ? uiText('リールのサンプル', 'Sample reel')
@@ -44,8 +45,9 @@ function instagramPreview(
             ? uiText('Instagram リール', 'Instagram reel')
             : uiText('Instagram 投稿', 'Instagram post'),
         postAuthor(post),
+        { stack: true },
       );
-      modal.box.classList.add('instagram-dialog');
+      modal.box.classList.add('player-dialog', 'instagram-dialog');
 
       if (isDemo) {
         const clip = el('video', 'instagram-sample');
@@ -68,40 +70,15 @@ function instagramPreview(
         return;
       }
 
-      // 利用者が開いたときに初めて Instagram に接続する。
-      // 再生と説明文の表示は iframe に任せ、拡張側からその中身を読まない。
-      const frame = el('iframe', 'instagram-frame');
-      frame.title = embed.video
-        ? uiText('投稿者とキャプション付きのInstagramリール', 'Instagram reel with creator and caption')
-        : uiText('キャプション付きのInstagram投稿', 'Instagram post with caption');
-      frame.referrerPolicy = 'no-referrer';
-      frame.allowFullscreen = true;
-      frame.allow = 'fullscreen; picture-in-picture; encrypted-media';
-      frame.setAttribute(
-        'sandbox',
-        'allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox',
+      appendPlayer(
+        modal,
+        'instagram',
+        embed,
+        embed.video
+          ? uiText('投稿者とキャプション付きのInstagramリール', 'Instagram reel with creator and caption')
+          : uiText('キャプション付きのInstagram投稿', 'Instagram post with caption'),
+        uiText('Instagramで開く', 'Open on Instagram'),
       );
-      frame.src = embed.src;
-
-      const external = el('a', 'button secondary small', uiText('Instagramで開く', 'Open on Instagram'));
-      external.href = embed.url;
-      external.target = '_blank';
-      external.rel = 'noopener noreferrer';
-      external.append(icon('external'));
-      modal.body.append(frame);
-      modal.footer.append(
-        el(
-          'span',
-          'field-hint',
-          uiText(
-            '再生や表示ができない場合は元の投稿を開いてください。',
-            'If the preview doesn’t load, open the original post.',
-          ),
-        ),
-        external,
-      );
-
-      modal.box.addEventListener('close', () => frame.remove(), { once: true });
     },
     embed.video ? 'play' : 'image',
   );

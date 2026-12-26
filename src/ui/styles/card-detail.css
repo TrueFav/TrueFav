@@ -144,6 +144,14 @@ html:has(.card-detail[open]) {
   text-underline-offset: 3px;
   font-size: 0.94rem;
 }
+.detail-external + .copy-url {
+  margin-inline-start: 12px;
+}
+.detail-read .copy-url {
+  max-width: 100%;
+  white-space: normal;
+  margin-block: 4px;
+}
 .detail-title {
   font-size: clamp(1.38rem, 2.8vw, 1.9rem);
   line-height: 1.45;

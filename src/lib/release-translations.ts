@@ -1,4 +1,21 @@
 export const releaseTranslations: Readonly<Record<string, readonly [string, string, string]>> = {
+  'Start writing in Daily note. Switch to the Board to check counts for eight sections, including open tasks and reminders, without losing your draft.':
+    [
+      '오늘의 메모에서 바로 작성하세요. 작성 중인 내용을 유지한 채 보드로 이동해 미완료와 다시 보기를 포함한 8개 항목의 개수를 확인할 수 있습니다.',
+      '打开“今日笔记”即可开始记录。切换到看板可查看待办、提醒等 8 项的数量，草稿会保留。',
+      '開啟「今日筆記」即可開始記錄。切換到看板可查看待辦、提醒等 8 項的數量，草稿會保留。',
+    ],
+  'Open a link directly when it is the entire text. Copy just the original URL or choose a TikTok or Instagram post to preview.':
+    [
+      '본문이 URL 하나라면 바로 열 수 있습니다. 원본 URL만 복사하거나 TikTok 및 Instagram 게시물을 선택해 미리 볼 수 있습니다.',
+      '正文只有一个网址时可直接打开。也可以只复制原始网址，或选择预览 TikTok 或 Instagram 帖子。',
+      '內文只有一個網址時可直接開啟。也可以只複製原始網址，或選擇預覽 TikTok 或 Instagram 貼文。',
+    ],
+  'Pending changes start syncing when you switch tabs. Keep the library open until sync finishes.': [
+    '다른 탭으로 전환할 때도 미전송 변경 사항의 동기화를 시작합니다. 완료될 때까지 목록을 닫지 마세요.',
+    '切换标签页时也会开始同步待发送的更改。同步完成前请勿关闭收藏库。',
+    '切換分頁時也會開始同步待傳送的變更。同步完成前請勿關閉收藏庫。',
+  ],
   'Choose posts you liked or bookmarked on Bluesky, Mastodon or Misskey and save them to Main. You can set default tags for each site.':
     [
       'Bluesky, Mastodon, Misskey에서 좋아요를 누르거나 북마크한 게시물을 골라 메인에 저장하세요. 사이트별로 기본 태그도 설정할 수 있습니다.',

@@ -387,7 +387,7 @@ const appRules = [
   "base-uri 'none'",
   "form-action 'self'",
   "img-src 'self' https: data: blob:",
-  'frame-src https://www.instagram.com',
+  'frame-src https://www.instagram.com https://www.tiktok.com/player/v1/',
   "connect-src 'self' https:",
   "style-src 'self' 'unsafe-inline'",
   "media-src 'self' blob: https:",

@@ -83,7 +83,7 @@ const app = (await readFile('dist/index.html', 'utf8'))
     '<head>\n    ' +
       [
         '<meta name="referrer" content="no-referrer">',
-        "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'self'; script-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; img-src 'self' https: data: blob:; frame-src https://www.instagram.com; connect-src 'self' https:; style-src 'self' 'unsafe-inline'; media-src 'self' blob: https:\">",
+        "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'self'; script-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; img-src 'self' https: data: blob:; frame-src https://www.instagram.com https://www.tiktok.com/player/v1/; connect-src 'self' https:; style-src 'self' 'unsafe-inline'; media-src 'self' blob: https:\">",
         '<meta name="truefav-google-client" content="' + webClient + '">',
         ...(shortcut ? [`<meta name="truefav-ios-shortcut" content="${shortcut}"${shortcutQr}>`] : []),
         '<link rel="manifest" href="./manifest.webmanifest">',

@@ -819,6 +819,31 @@ function releaseContents(open: Open) {
       'p',
       '',
       uiText(
+        '「今日のメモ」からすぐに書き始められます。書きかけを残したまま「ボード」に移ると、未完了や再表示など8項目の件数を確認できます。',
+        'Start writing in Daily note. Switch to the Board to check counts for eight sections, including open tasks and reminders, without losing your draft.',
+      ),
+    ),
+    el(
+      'p',
+      '',
+      uiText(
+        '本文がURLだけなら、一覧から直接開けます。元のURLだけをコピーしたり、TikTokやInstagramの投稿を選んで表示したりできます。',
+        'Open a link directly when it is the entire text. Copy just the original URL or choose a TikTok or Instagram post to preview.',
+      ),
+    ),
+    el(
+      'p',
+      '',
+      uiText(
+        '別のタブに移るときも、未送信の変更があれば同期を始めます。同期が終わるまで一覧は閉じないでください。',
+        'Pending changes start syncing when you switch tabs. Keep the library open until sync finishes.',
+      ),
+    ),
+    el('h3', '', heading('0.25.0')),
+    el(
+      'p',
+      '',
+      uiText(
         'Bluesky、Mastodon、Misskeyで「いいね」やブックマークなどをした投稿を選んで、メインに保存できます。SNSごとに付けるマイタグも設定できます。',
         'Choose posts you liked or bookmarked on Bluesky, Mastodon or Misskey and save them to Main. You can set default tags for each site.',
       ),

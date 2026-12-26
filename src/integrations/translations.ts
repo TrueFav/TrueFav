@@ -7,6 +7,7 @@ import { socialMessages } from './capture-translations';
 import { cloudMessages } from './cloud/translations';
 import { instagramMessages } from './instagram/translations';
 import { importMessages } from './migrations/messages';
+import { playerMessages } from './presentation/translations';
 import { pixivMessages } from './pixiv/translations';
 
 // プラグインの辞書だけを登録する。設定や画面の初期化はここから呼ばない。
@@ -20,4 +21,5 @@ export const integrationTranslations = {
   instagramMessages,
   importMessages,
   pixivMessages,
+  playerMessages,
 } satisfies Record<string, TranslationTable>;

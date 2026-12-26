@@ -17,17 +17,19 @@ async function check(page, url) {
   const home = page.locator('dialog.daily-dialog[open]');
   const sheet = page.locator('dialog.card-detail[open]');
   const today = page.locator('.daily-open');
+  const board = page.locator('.board-open');
   if (page.viewportSize().width > 600) {
     const header = page.locator('.topbar');
     const toggle = page.locator('.library-sidebar-toggle');
     const centered = async () => {
       const bar = await header.boundingBox();
-      const box = await today.boundingBox();
+      const box = await page.locator('.daily-launchers').boundingBox();
       assert.ok(
         box && Math.abs(box.x + box.width / 2 - bar.x - bar.width / 2) < 1,
-        'Today centered over the library',
+        'Daily note and board centered over the library',
       );
       assert.equal(await header.locator('.daily-open').count(), 1);
+      assert.equal(await header.locator('.board-open').count(), 1);
     };
     await centered();
     await page.setViewportSize({ width: 601, height: 780 });
@@ -56,12 +58,15 @@ async function check(page, url) {
     await centered();
   }
   const area = home.locator('.daily-entry');
-  const tab = async (key) => home.locator('[data-section="' + key + '"]').click();
-  const open = async () => {
+  const tab = async (key) => {
+    if (await area.isVisible()) await home.locator('.daily-switch[data-section=board]').click();
+    await home.locator('[data-section="' + key + '"]:visible').click();
+  };
+  const open = async (trigger = today) => {
     const menu = page.getByRole('button', { name: 'メニューを開く', exact: true });
     if (await menu.isVisible()) await menu.click();
-    await today.click();
-    await area.waitFor();
+    await trigger.click();
+    await (trigger === today ? area : home.locator('.daily-overview')).waitFor();
   };
   const geometry = async () =>
     assert.deepEqual(
@@ -85,6 +90,8 @@ async function check(page, url) {
       animations: 'disabled',
     });
   await open();
+  assert.equal(await home.locator('h2').innerText(), '今日のメモ');
+  assert.equal(await home.locator('.daily-nav').isVisible(), false);
   await geometry();
   await area.fill('架空の喫茶店とその周辺を散歩');
   await tab('tasks');
@@ -122,10 +129,20 @@ async function check(page, url) {
   await tab('journal');
   await item.filter({ hasText: '[x] 文庫本' }).waitFor();
   await page.reload();
-  await today.locator('.nav-count').filter({ hasText: '1' }).waitFor({ state: 'attached' });
-  await open();
+  await board.locator('.nav-count').filter({ hasText: '1' }).waitFor({ state: 'attached' });
+  await open(board);
+  assert.equal(await home.locator('h2').innerText(), 'ボード');
+  assert.equal(await home.locator('.daily-overview button:visible').count(), 8);
+  for (const key of ['reminders', 'later', 'resume', 'tasks']) {
+    const value = home.locator('.daily-overview [data-section="' + key + '"] .daily-total');
+    assert.equal(await value.innerText(), key === 'tasks' ? '0' : '1');
+  }
+  await geometry();
+  await shot('board');
   await tab('resume');
   await home.locator('.daily-done').waitFor();
+  await tab('board');
+  await home.locator('.daily-overview').waitFor();
   await tab('reminders');
   await home.locator('.daily-done').click();
   await home.locator('.daily-done').waitFor({ state: 'detached' });

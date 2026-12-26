@@ -38,6 +38,7 @@ import {
 import { MAX_MERGE_ATTEMPTS, ongoingChanges, SyncCards } from './sync-cards';
 import { readSyncSummary, SYNC_SUMMARY_KEY, SyncChanges, type SyncSummary } from './sync-changes';
 import { SyncReporter, type SyncState } from './sync-progress';
+import { watchBackgroundSync } from './sync-background';
 import { watchSyncTab } from './sync-tabs';
 import { CYCLE_TIMEOUT, errorMessage, SyncTransport } from './sync-transport';
 import type { Favorite } from './types';
@@ -640,6 +641,12 @@ function requestSyncOwnership(login?: WebLogin, device?: DeviceSession) {
       // この関数が終わるとロックが次のタブに渡る。
       // 初回同期の後も、画面が閉じるまで待ち、後片付けを終えてから返す。
       const unsubscribe = subscribe(() => current.changed());
+      const stopBackground = device
+        ? undefined
+        : watchBackgroundSync(
+            () => (current.stopped || current.changingConnection || current !== owner ? undefined : state),
+            { flush: () => current.retry() },
+          );
       const unsubscribePins = onPinsChanged((received) => {
         if (!received) current.pinsChanged();
       });
@@ -647,6 +654,7 @@ function requestSyncOwnership(login?: WebLogin, device?: DeviceSession) {
       await untilReleased;
 
       unsubscribe();
+      stopBackground?.();
       unsubscribePins();
       await current.close();
       if (owner === current) owner = undefined;

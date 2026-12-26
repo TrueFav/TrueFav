@@ -1,6 +1,10 @@
 import { translator } from './i18n';
 const t = translator({
   Today: ['오늘', '今天', '今天'],
+  Board: ['보드', '看板', '看板'],
+  'Nothing yet': ['아직 없음', '暂无', '暫無'],
+  'Saved today': ['오늘 저장', '今天保存', '今天儲存'],
+  'Saved in 7 days': ['최근 7일간 저장', '近 7 天保存', '近 7 天儲存'],
   'Daily note': ['오늘의 메모', '今日笔记', '今日筆記'],
   'For later': ['나중에 보기', '稍后查看', '稍後查看'],
   Continue: ['이어 보기', '继续查看', '繼續查看'],
@@ -49,10 +53,10 @@ const t = translator({
     '勾选后原笔记也会标为完成。',
     '勾選後原筆記也會標為完成。',
   ],
-  'Cards appear in Today from the selected date. No device notifications.': [
-    '지정한 날부터 오늘에 표시합니다. 기기 알림은 없습니다.',
-    '从指定日期起在今天中显示，不发送设备通知。',
-    '從指定日期起在今天中顯示，不傳送裝置通知。',
+  'Cards appear in Reminders on the board from the selected date.': [
+    '지정한 날부터 보드의 다시 보기에 표시됩니다.',
+    '从指定日期起，卡片会出现在看板的“提醒”中。',
+    '從指定日期起，卡片會出現在看板的「提醒」中。',
   ],
   'Show again on': ['다시 볼 날짜', '再次显示日期', '再次顯示日期'],
   Tomorrow: ['내일', '明天', '明天'],
@@ -104,6 +108,10 @@ const t = translator({
 });
 const phrases = {
   today: () => t('今日', 'Today'),
+  board: () => t('ボード', 'Board'),
+  none: () => t('該当なし', 'Nothing yet'),
+  savedToday: () => t('今日の保存分', 'Saved today'),
+  savedWeek: () => t('直近7日間の保存分', 'Saved in 7 days'),
   journal: () => t('今日のメモ', 'Daily note'),
   later: () => t('あとで見る', 'For later'),
   resume: () => t('続きから', 'Continue'),
@@ -145,8 +153,8 @@ const phrases = {
     ),
   remindHelp: () =>
     t(
-      '指定した日から「今日」に表示します。端末への通知はありません。',
-      'Cards appear in Today from the selected date. No device notifications.',
+      '指定した日からボードの「再表示」に表示します。',
+      'Cards appear in Reminders on the board from the selected date.',
     ),
   date: () => t('再表示する日', 'Show again on'),
   tomorrow: () => t('明日', 'Tomorrow'),

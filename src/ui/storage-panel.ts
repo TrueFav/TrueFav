@@ -351,8 +351,8 @@ export function createStoragePanel(
         'p',
         'field-hint storage-footnote',
         uiText(
-          '管理画面を開いている間に同期します。保存先を切り替えると、記事本文を含む手元のコレクションを新しい保存先にも同期します。',
-          'Sync runs while the library is open. Switching storage also sends your existing library and article text to the new provider.',
+          '一覧を開いている間に同期します。別のタブに移るときも未送信の変更があれば同期を始めます。同期が終わるまで一覧は閉じないでください。保存先を切り替えると、記事本文を含む手元のコレクションを新しい保存先にも同期します。',
+          'Sync runs while the library is open. Switching tabs starts sync if changes are pending. Keep the library open until sync finishes. Switching storage also sends your existing library and article text to the new provider.',
         ),
       ),
     );

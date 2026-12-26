@@ -22,11 +22,6 @@ export const instagramMessages: TranslationTable = {
     '含說明的 Instagram 貼文',
   ],
   'Open on Instagram': ['Instagram에서 열기', '在 Instagram 打开', '在 Instagram 打開'],
-  'If the preview doesn’t load, open the original post.': [
-    '미리보기가 안 되면 원본 게시물을 여세요.',
-    '如果预览无法加载，请打开原帖。',
-    '如果預覽無法載入，請打開原始貼文。',
-  ],
   'Watch sample video': ['예시 동영상 보기', '播放示例视频', '播放範例影片'],
   'Load this post and its caption from Instagram': [
     'Instagram에서 게시물 및 설명 불러오기',

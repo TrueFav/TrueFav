@@ -1,14 +1,13 @@
 import { artworkCovers } from '../integrations/artwork';
 import { presentationFor } from '../integrations/presentation';
 import { remoteCardThumbnails } from '../lib/card-thumbnails';
-import { dailyCounts, dailySections, localDay, type DailySection } from '../lib/daily';
-import { dailyText as t } from '../lib/daily-text';
+import { dailyCounts, dailySections, localDay } from '../lib/daily';
 import { openCardDetail } from './card-detail';
 import { createPreviewLink } from './card-preview';
 import { mountDailyHome } from './daily-home';
+import { dailyLaunchers, dailyTitle, type DailyPage } from './daily-navigation';
 import type { DailyThumbnail } from './daily-review';
 import { currentDialog, dialog } from './dialogs';
-import { button, el } from './elements';
 import { isDemo, library, type LibraryView } from './library-state';
 
 const previewLink = createPreviewLink('image');
@@ -33,10 +32,10 @@ const dailyThumbnail: DailyThumbnail = (host, post) => {
   if (urls.length) host.append(previewLink(post, '', 'page-image-preview', urls));
 };
 
-export function openDaily(view: LibraryView, section?: DailySection) {
+export function openDaily(view: LibraryView, section?: DailyPage) {
   if (isDemo || currentDialog?.open || library.loadFailed || library.transferring) return false;
-  if (section && !dailySections.includes(section)) return false;
-  const modal = dialog(t('today'), undefined, {
+  if (section && section !== 'board' && !dailySections.includes(section)) return false;
+  const modal = dialog(dailyTitle(section), undefined, {
     dismiss: () => {
       if (screen.canClose()) modal.close();
     },
@@ -57,18 +56,10 @@ export function openDaily(view: LibraryView, section?: DailySection) {
 }
 
 export function todayButton(view: LibraryView, sidebar: HTMLElement) {
-  const item = button(
-    t('today'),
-    'nav-item daily-open',
-    () => {
-      sidebar.classList.remove('open');
-      openDaily(view);
-    },
-    'sparkle',
-  );
-  item.setAttribute('aria-haspopup', 'dialog');
-  const badge = el('span', 'nav-count');
-  item.append(badge);
+  const { item, update } = dailyLaunchers((page) => {
+    sidebar.classList.remove('open');
+    openDaily(view, page);
+  });
   let day = '';
   let last: typeof library.posts | undefined;
   function refresh() {
@@ -76,9 +67,7 @@ export function todayButton(view: LibraryView, sidebar: HTMLElement) {
     day = localDay();
     last = library.posts;
     const { due } = dailyCounts(library.posts, day);
-    badge.hidden = !due;
-    badge.textContent = due > 99 ? '99+' : due ? String(due) : '';
-    item.setAttribute('aria-label', due ? [t('today'), t('reminders'), due].join(' · ') : t('today'));
+    update(due);
   }
   return { item, refresh };
 }

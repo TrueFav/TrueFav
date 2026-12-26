@@ -381,11 +381,11 @@ export const syncMessages: TranslationTable = {
     'TrueFav 只能访问它创建或你明确允许的文件。',
     'TrueFav 只能存取它建立或你明確允許的檔案。',
   ],
-  'Sync runs while the library is open. Switching storage also sends your existing library and article text to the new provider.':
+  'Sync runs while the library is open. Switching tabs starts sync if changes are pending. Keep the library open until sync finishes. Switching storage also sends your existing library and article text to the new provider.':
     [
-      '라이브러리가 열려 있는 동안 동기화합니다. 저장소 변경 시 기존 컬렉션과 본문도 새 저장소로 동기화됩니다.',
-      '收藏库打开时同步。切换存储空间后，现有收藏及文章正文也会同步到新位置。',
-      '收藏庫打開時同步。切換儲存空間後，現有收藏及文章正文也會同步到新位置。',
+      '라이브러리가 열려 있는 동안 동기화합니다. 다른 탭으로 전환할 때 대기 중인 변경 사항이 있으면 동기화를 시작합니다. 동기화가 끝날 때까지 라이브러리를 열어 두세요. 저장소를 변경하면 기존 컬렉션과 기사 본문도 새 저장소로 동기화됩니다.',
+      '收藏库打开时同步。切换标签页时，如有待发送的更改就会开始同步。同步完成前请勿关闭收藏库。切换存储空间后，现有收藏及文章正文也会同步到新位置。',
+      '收藏庫開啟時同步。切換分頁時，如有待傳送的變更就會開始同步。同步完成前請勿關閉收藏庫。切換儲存空間後，現有收藏及文章正文也會同步到新位置。',
     ],
   'Couldn’t start sync': ['동기화를 시작할 수 없습니다', '无法启动同步', '無法啟動同步'],
   'Couldn’t verify the remote article.': [

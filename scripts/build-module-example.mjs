@@ -60,6 +60,8 @@ try {
   await omit('src/integrations/presentation/index.ts', [
     "import { instagram } from '../instagram/presentation';",
     'instagram,',
+    "import { tiktok } from '../tiktok/presentation';",
+    'tiktok,',
   ]);
   await omit('src/integrations/translations.ts', [
     "import { instagramMessages } from './instagram/translations';",

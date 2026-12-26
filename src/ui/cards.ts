@@ -1,4 +1,5 @@
 import { detailLabel } from '../lib/card-detail-labels';
+import { copyUrlButton } from './copy-card-link';
 import { openCardDetail } from './card-detail';
 import { relatedLabel } from './card-navigation';
 import { appendBacklinks, savedMarkdown } from './markdown-note';
@@ -399,6 +400,10 @@ export function createCards({
     const details = iconButton(detailLabel.details(), 'text', () => openCardDetail(post, view));
     details.classList.add('card-detail-open');
     footActions.append(details);
+    if (!preview && !isDemo) {
+      const copy = copyUrlButton(post, true);
+      if (copy) footActions.append(copy);
+    }
     if (!preview && !isDemo && articles.capture && canReadPage(post)) {
       const label = uiText('ページ情報と本文を取得', 'Fetch page details and article');
       const read = iconButton(label, 'download', () => {

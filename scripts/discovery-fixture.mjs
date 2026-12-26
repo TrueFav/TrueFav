@@ -59,6 +59,11 @@ export async function checkDiscovery(page, open, mobile = false) {
   });
   await page.reload();
   await open();
+  if (await page.locator('.daily-entry').isVisible())
+    await page.locator('.daily-switch[data-section=board]').click();
+  // 背後の通常一覧も同じサムネイルを使う。概要内には画像を作らない。
+  await page.locator('.daily-overview').waitFor();
+  assert.equal(await page.locator('.daily-home img').count(), 0);
   const choose = (key) => page.locator('.daily-nav [data-section="' + key + '"]').click();
   await choose('discover');
   const row = (title) => page.locator('.daily-card').filter({ hasText: title });
