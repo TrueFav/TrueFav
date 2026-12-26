@@ -63,7 +63,7 @@ TrueFav MCP（Model Context Protocol）を使うと、新しい会話でもAIが
 
 共有対象のpixiv作品も、作品ごとに許可するまでは元のURLと基本情報だけを渡します。phixivの閲覧リンクと1枚目の画像URLは、クラウドとPCで別々に許可します。
 
-書き込み依頼を許可すると、AIに会話の要点をまとめてもらい、承認後にメモとして残せます。追加や追記はまとめて承認でき、メモの置き換えは1件ずつ確認します。
+書き込み依頼を許可すると、AIに会話の要点をまとめてメモに残すよう頼めます。初期設定ではTrueFavで内容を確認します。クラウド連携では、メモの追加・追記・Markdownのチェック変更だけ、操作ごとに[自動反映を設定](https://truefav.github.io/guide/#ai-auto-apply)できます。本文の書き換えは毎回確認します。
 
 [はじめに](docs/start.md) · [ブラウザ別の導入方法](docs/browsers.md) · [Web版の準備](docs/phase-2.md) · [操作ガイド](docs/guide.md) · [よくある質問](docs/faq.md)
 
@@ -71,7 +71,7 @@ TrueFav MCP（Model Context Protocol）を使うと、新しい会話でもAIが
 
 ## ソースから試す
 
-このソースのバージョンは **0.23.0** です。Chrome拡張の本体とTrueFav New Tabは別々に審査されるため、配信時期が異なる場合があります。引き継ぎ後にWeb版の容量を解放するには、両方で0.19.4以降が必要です。[今開いている版の確認方法](https://truefav.github.io/guide/#version) · [変更履歴](CHANGELOG.md)
+このソースのバージョンは **0.25.2** です。Chrome拡張の本体とTrueFav New Tabは別々に審査されるため、配信時期が異なる場合があります。引き継ぎ後にWeb版の容量を解放するには、両方で0.19.4以降が必要です。[今開いている版の確認方法](https://truefav.github.io/guide/#version) · [変更履歴](CHANGELOG.md)
 
 Node.js 22.18以上で、プロジェクトの直下から実行します。端末内での保存と検索は、接続設定を空欄のまま試せます。
 

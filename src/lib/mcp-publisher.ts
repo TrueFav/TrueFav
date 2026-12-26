@@ -9,19 +9,24 @@ export interface PublisherRequest {
   reuse: boolean;
 }
 type Publisher = (request: PublisherRequest) => Promise<{ status: number; body: string }>;
-let mobilePublisher: Publisher | undefined;
+let mobilePublisher: { post: Publisher; returnTo?: 'android' } | undefined;
 
-export function attachMobilePublisher(publish: Publisher) {
-  mobilePublisher = publish;
+export function attachMobilePublisher(post: Publisher, returnTo?: 'android') {
+  mobilePublisher = { post, returnTo };
 }
 
 export function hasMobilePublisher() {
   return !!mobilePublisher;
 }
 
+// アプリからの接続でも、独自サーバーには端末の情報を伝えない。
+export function pairingReturnTarget(origin: string) {
+  return origin === officialServer ? mobilePublisher?.returnTo : undefined;
+}
+
 export async function publishRequest(origin: string, request: PublisherRequest) {
   if (origin === officialServer && mobilePublisher) {
-    const response = await mobilePublisher(request);
+    const response = await mobilePublisher.post(request);
     return new Response(response.body, { status: response.status });
   }
 

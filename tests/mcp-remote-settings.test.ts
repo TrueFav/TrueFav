@@ -211,6 +211,78 @@ test('クラウドMCP設定の表示と共有範囲の変更', async (t) => {
     editor.dispose();
   });
 
+  await t.test('自動反映は接続が有効な間だけ表示し、許可済みの操作に限定する', async () => {
+    const body = document.createElement('div');
+    document.body.replaceChildren(body);
+    for (const entry of [
+      { ...connected, paused: true },
+      { ...connected, problem: true },
+      { ...connected, unverified: true },
+      { ...connected, updatedAt: Date.now() - (connected.shareDays! + 1) * 86400000 },
+    ]) {
+      body.replaceChildren();
+      showConnection(body, entry, true, controls);
+      assert.equal(body.querySelectorAll('#remote-auto-apply').length, 0);
+    }
+    const render = (entry: Remote) => {
+      body.replaceChildren();
+      showConnection(body, entry, true, controls);
+      const box = body.querySelector<HTMLDetailsElement>('#remote-auto-apply')!;
+      assert.equal(box.open, false);
+      box.open = true;
+      return box;
+    };
+    const input = (op: string) => body.querySelector<HTMLInputElement>('#remote-auto-' + op)!;
+    const readOnly = render({ ...connected, allowed: [] });
+    assert.equal(readOnly.querySelectorAll('input:disabled').length, 3);
+    assert.equal(readOnly.querySelectorAll('input:checked').length, 0);
+    assert.equal(readOnly.querySelector<HTMLButtonElement>('button')!.disabled, true);
+    render({ ...connected, memos: false });
+    assert.equal(input('check').disabled, true);
+    render({ ...connected, allowed: ['append', 'bookmark', 'tags'], automaticOps: ['append'] });
+    assert.equal(input('append').checked, true);
+    assert.equal(input('note').disabled, true);
+    assert.equal(input('check').disabled, true);
+    assert.equal(
+      body.querySelectorAll('#remote-auto-tags, #remote-auto-bookmark, #remote-auto-replace').length,
+      0,
+    );
+
+    const work = new Map<HTMLButtonElement, () => Promise<void>>();
+    const state: Remote = { ...connected, automaticOps: ['note'] };
+    body.replaceChildren();
+    showConnection(body, state, true, {
+      ...controls,
+      task(title, run) {
+        const button = document.createElement('button');
+        button.textContent = title;
+        work.set(button, run);
+        return button;
+      },
+    });
+    const save = body.querySelector<HTMLButtonElement>('#remote-save-auto')!;
+    assert.equal(save.disabled, true);
+    assert.equal(input('note').checked, true);
+    assert.equal(input('check').checked, false);
+    assert.equal(input('append').disabled, true);
+    input('check').click();
+    assert.equal(save.disabled, false);
+    let prompt = '';
+    Object.assign(window, {
+      confirm: (text: string) => {
+        prompt = text;
+        return false;
+      },
+    });
+    await work.get(save)!();
+    assert.match(prompt, /すべてのAI.*確認せず.*\n.*Markdown/);
+    assert.doesNotMatch(prompt, /メモを追加|メモを置き換え/);
+    assert.deepEqual(state.automaticOps, ['note']);
+    assert.deepEqual(state.allowed, ['replace', 'note']);
+    input('check').click();
+    assert.equal(save.disabled, true);
+  });
+
   await t.test('セットアップを閉じる際に入力済みのワンタイムコードを消す', () => {
     const body = document.createElement('div');
     document.body.replaceChildren(body);

@@ -18,8 +18,17 @@ const inviteLabels = [
   'TrueFav 產生的 AI 連線碼',
 ];
 const redirects = ['https://ai.example/oauth/return', 'http://127.0.0.1:47822/callback'];
+const returnLink = 'intent://mcp/return#Intent;scheme=truefav;package=io.github.truefav.mobile;end';
+const copyLabels = ['コードをコピー', 'Copy code', '코드 복사', '复制代码', '複製代碼'];
+const returnLabels = [
+  'TrueFavに戻る',
+  'Return to TrueFav',
+  'TrueFav로 돌아가기',
+  '返回 TrueFav',
+  '返回 TrueFav',
+];
 
-async function page(response, expected, status = 200) {
+async function page(response, expected, status = 200, pairing = false) {
   assert.equal(response.status, status);
   assert.equal(response.headers.get('Content-Language'), expected);
   assert.equal(response.headers.get('Cache-Control'), 'no-store');
@@ -29,7 +38,22 @@ async function page(response, expected, status = 200) {
   );
   const html = await response.text();
   assert.ok(html.includes('<html lang="' + expected + '">'));
-  assert.doesNotMatch(html, /<script|<iframe|<img|onchange=/i);
+  assert.doesNotMatch(html, /<iframe|<img|\son\w+=/i);
+  const csp = response.headers.get('Content-Security-Policy');
+  if (pairing) {
+    const nonce = csp.match(/; script-src 'nonce-([A-Za-z0-9+/]{24})'$/)?.[1];
+    assert.ok(nonce);
+    assert.equal(html.match(/<script\b/gi)?.length, 1);
+    assert.ok(html.includes('<script nonce="' + nonce + '">'));
+    assert.equal(response.headers.get('Referrer-Policy'), 'no-referrer');
+    assert.match(html, /navigator\.clipboard\.writeText\(/);
+    assert.doesNotMatch(html, /clipboard\.read|\bfetch\(|sendBeacon|XMLHttpRequest|\bsrc=/i);
+    const code = html.match(/<code>([\w-]{43})<\/code>/)?.[1];
+    assert.ok(code && html.split(code).length === 2);
+  } else {
+    assert.doesNotMatch(csp, /script-src/);
+    assert.doesNotMatch(html, /<script|<code>|intent:\/\/|id="copy-code"/i);
+  }
   assert.equal(html.match(/<input type="radio" name="lang"/g)?.length, 5);
   assert.equal(html.match(/<input type="radio" name="lang" value="([^"]+)"[^>]* checked>/)?.[1], expected);
   return html;
@@ -83,6 +107,7 @@ test('認証試行の上限を超えたら新しいコードを求めず、選�
 
 test('Google DriveとDropboxの往復で表示言語を引き継ぎ、コードの受け渡し・拒否・エラーに適用する', async (t) => {
   let googleExchanges = 0;
+  const nonces = new Set();
   const { send, close, db } = await setup({
     authLimit: 80,
     googleToken: async (req) => {
@@ -103,7 +128,10 @@ test('Google DriveとDropboxの往復で表示言語を引き継ぎ、コード�
   t.after(close);
   for (const provider of ['google', 'dropbox']) {
     for (const [index, lang] of locales.entries()) {
-      const start = await send('/connect/' + provider + '?challenge=' + digest(random()) + '&lang=' + lang);
+      const android = (index % 2 === 0) === (provider === 'google');
+      const params = new URLSearchParams({ challenge: digest(random()), lang });
+      if (android) params.set('returnTo', 'android');
+      const start = await send('/connect/' + provider + '?' + params);
       assert.equal(start.status, 302);
       const oauth = new URL(start.headers.get('Location'));
       assert.equal(
@@ -113,10 +141,18 @@ test('Google DriveとDropboxの往復で表示言語を引き継ぎ、コード�
       assert.equal(oauth.searchParams.get('redirect_uri'), origin + '/callback/' + provider);
       assert.equal(oauth.searchParams.get('code_challenge_method'), 'S256');
       assert.ok(!oauth.searchParams.has('lang'));
+      assert.ok(!oauth.searchParams.has('returnTo'));
       const cookie = start.headers.get('Set-Cookie');
       assert.match(cookie, /HttpOnly; Secure; SameSite=Lax; Max-Age=600/);
       const headers = { Cookie: cookie.split(';')[0], 'Accept-Language': lang === 'en' ? 'ko-KR' : 'en-US' };
-      const path = '/callback/' + provider + '?state=' + oauth.searchParams.get('state');
+      // コールバックに後付けした指定では、開始時に決めた戻り方を変更できない。
+      const path =
+        '/callback/' +
+        provider +
+        '?state=' +
+        oauth.searchParams.get('state') +
+        '&returnTo=' +
+        (android ? 'https://untrusted.example' : 'android');
       const denied = await page(await send(path + '&error=access_denied', { headers }), lang, 400);
       assert.doesNotMatch(denied, /<code>/);
       assert.ok(denied.includes('Cloud connection cancelled'));
@@ -128,16 +164,40 @@ test('Google DriveとDropboxの往復で表示言語を引き継ぎ、コード�
       assert.doesNotMatch(failure, /<code>|do-not-echo|Cloud connection cancelled/);
       assert.ok(failure.includes('Could not connect to cloud storage'));
       const result = await send(path + '&code=mock-authorization-code', { headers });
-      const html = await page(result, lang);
+      const html = await page(result, lang, 200, true);
+      nonces.add(html.match(/<script nonce="([^"]+)"/)[1]);
       assert.match(result.headers.get('Set-Cookie'), /Max-Age=0/);
       assert.equal(html.match(/<code>[\w-]{43}<\/code>/g)?.length, 1);
+      assert.equal(html.match(/id="copy-code"/g)?.length, 1);
+      assert.ok(html.includes(copyLabels[index]));
+      assert.equal(html.includes('>' + returnLabels[index] + '</span>'), android);
+      assert.deepEqual(
+        [...html.matchAll(/\shref="([^"]+)"/g)].map((m) => m[1]),
+        android ? [returnLink] : [],
+      );
+      assert.doesNotMatch(html, /untrusted\.example/);
       assert.ok(html.includes(provider === 'google' ? 'Google Drive' : 'Dropbox'));
       assert.ok(html.includes(cloudLabels[index]));
       assert.doesNotMatch(html, /mock-authorization-code|mock-refresh|mock-google-secret/);
     }
   }
   assert.equal(googleExchanges, 5);
+  assert.equal(nonces.size, 10);
   assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM connections').first()).n, 10);
+});
+
+test('開始時の任意のURLや重複した指定を戻り先として使わない', async (t) => {
+  const { send, close } = await setup();
+  t.after(close);
+  for (const invalid of ['https://untrusted.example', 'android&returnTo=android', 'Android']) {
+    const start = await send('/connect/dropbox?challenge=' + digest(random()) + '&returnTo=' + invalid);
+    assert.equal(start.status, 302);
+    const state = new URL(start.headers.get('Location')).searchParams.get('state');
+    const headers = { Cookie: start.headers.get('Set-Cookie').split(';')[0] };
+    const result = await send('/callback/dropbox?state=' + state + '&code=mock', { headers });
+    const html = await page(result, 'ja', 200, true);
+    assert.doesNotMatch(html, /intent:\/\/|untrusted\.example|\shref=/i);
+  }
 });
 
 test('AI同意画面では言語を変更しても承認操作・コード入力・拒否の戻り先は一つだけ', async (t) => {
@@ -173,6 +233,9 @@ test('AI同意画面では言語を変更しても承認操作・コード入力
           .includes("form-action 'self' " + new URL(redirect).origin + ';'),
       );
       assert.ok(html.includes(inviteLabels[index]));
+      assert.match(html, /name="invite"[^>]*autocapitalize="none"[^>]*spellcheck="false"/);
+      assert.ok(html.includes('You review each request by default.'));
+      assert.ok(html.includes('Other text replacements always need your approval.'));
       assert.ok(html.includes('Sample &#60;AI&#62;'));
       assert.equal(html.includes('on this computer'), redirect.startsWith('http:'));
       for (const field of ['handle', 'invite', 'write'])

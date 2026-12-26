@@ -89,8 +89,8 @@ function markdownTools() {
     return parts;
   }
 
-  // options がなければ DOM を一切使わず、取り込み・書き出しに必要な参照とタグだけを集める。
-  function read(source: string, options?: MarkdownOptions, unchecked?: { label: string; offset: number }[]) {
+  // options がなければ DOM を使わず、参照・タグ・チェック欄の位置を読み取る。
+  function read(source: string, options?: MarkdownOptions, taskAt?: (offset: number, label: string) => void) {
     const doc = options && (options.document ?? document);
     const root = doc?.createElement('div');
     if (root) root.className = 'markdown-body';
@@ -360,7 +360,7 @@ function markdownTools() {
         const task = /^\[([ xX])\](?:[ \t]+|$)/.exec(body);
         if (task) {
           const index = base + item[0].length + 1;
-          if (task[1] === ' ') unchecked?.push({ label: body.slice(task[0].length), offset: index });
+          taskAt?.(index, body.slice(task[0].length));
           const check = add(li, 'input');
           if (check) {
             li!.className = 'markdown-task';
@@ -479,9 +479,28 @@ export function markdownDetails(source: string) {
 }
 export function uncheckedTasks(source: string) {
   const tasks: { label: string; offset: number }[] = [];
-  if (source.includes('[ ]')) tools.read(source, undefined, tasks);
+  if (source.includes('[ ]'))
+    tools.read(source, undefined, (offset, label) => {
+      if (source[offset] === ' ') tasks.push({ label, offset });
+    });
   return tasks;
 }
+
+export function onlyChecklistChanges(before: string, after: string): boolean {
+  if (before.length !== after.length || before === after) return false;
+
+  // 本文の差分をすべて数え、元のメモで操作できるチェック欄の反転だけを差し引く。
+  let differences = 0;
+  for (let i = 0; i < before.length; i++) {
+    if (before[i] !== after[i]) differences++;
+  }
+  tools.read(before, undefined, (offset) => {
+    const next = after[offset];
+    if (before[offset] === ' ' ? next === 'x' || next === 'X' : next === ' ') differences--;
+  });
+  return differences === 0;
+}
+
 export function markdownReferences(source: string) {
   return tools.read(source).references;
 }

@@ -18,7 +18,7 @@ export type CloudStore = {
   clearPart(part: number, owner: string): Promise<void>;
   clearParts(owners: Record<number, string>, slots: number[]): Promise<void>;
   enqueue(row: McpRequest): Promise<void>;
-  pending(id?: string): Promise<McpRequest[]>;
+  pending(id?: string, verified?: Set<string>): Promise<McpRequest[]>;
   remove(id: string): Promise<void>;
 };
 
@@ -463,6 +463,10 @@ export async function openCloud(
   config: CloudConfig,
   refreshToken: string,
   namespace: string,
+  receipts?: {
+    issue(text: string): Promise<string>;
+    verify(text: string, receipt: string): Promise<boolean>;
+  },
 ): Promise<CloudStore> {
   check(typeof namespace === 'string' && uuid.test(namespace));
   const access = await token(provider, config, { grant_type: 'refresh_token', refresh_token: refreshToken });
@@ -633,9 +637,11 @@ export async function openCloud(
       const name = rowName(row.requestId);
       const text = JSON.stringify(row);
       check(encoder.encode(text).length <= MAX_REQUEST_BYTES && !(await existing(name)));
-      await directory.save(name, text);
+      const receipt =
+        receipts && ['note', 'append', 'replace'].includes(row.op) ? await receipts.issue(text) : undefined;
+      await directory.save(name, receipt ? JSON.stringify({ ...row, receipt }) : text);
     },
-    async pending(id) {
+    async pending(id, verified) {
       // 承認直前は対象の依頼だけを読み直す。一覧の取得範囲が変わっても確認できる。
       if (id !== undefined) check(typeof id === 'string' && uuid.test(id));
       const files = await directory.list(id === undefined ? undefined : rowName(id));
@@ -647,9 +653,23 @@ export async function openCloud(
       const start = (Math.floor(Date.now() / 60000) * limit) % files.length;
       const rows: McpRequest[] = [];
       async function read(file: Entry) {
-        const raw = await directory.read(file, MAX_REQUEST_BYTES);
-        const row = parseMcpRequest(decode(raw));
+        const raw = await directory.read(file, MAX_REQUEST_BYTES + 160);
+        const data = decode(raw);
+        const receipt = data?.receipt;
+        if (receipt !== undefined) delete data.receipt;
+        const row = parseMcpRequest(data);
         check(row.requestId === requestId(file.name));
+        const text = JSON.stringify(row);
+        check(encoder.encode(text).length <= MAX_REQUEST_BYTES);
+        // 旧形式や変更済みの依頼は、従来どおり本人の確認を待つ。
+        if (
+          verified &&
+          receipts &&
+          typeof receipt === 'string' &&
+          receipt.length <= 128 &&
+          (await receipts.verify(text, receipt))
+        )
+          verified.add(row.requestId);
         return row;
       }
       for (let i = 0; i < limit; i += 5) {

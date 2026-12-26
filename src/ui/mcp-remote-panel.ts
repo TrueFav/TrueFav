@@ -81,6 +81,7 @@ function failureMessage(error: unknown, split: boolean) {
 function settingsChanged(rendered?: Remote, entry?: Remote) {
   return (
     entry?.key !== rendered?.key ||
+    entry?.automaticOps?.join() !== rendered?.automaticOps?.join() ||
     entry?.paused !== rendered?.paused ||
     entry?.settingsRevision !== rendered?.settingsRevision ||
     (!!entry && !!rendered && sharingChanged(rendered, remoteSelection(entry)))

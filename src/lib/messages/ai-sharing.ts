@@ -57,10 +57,10 @@ export const aiSharingMessages: TranslationTable = {
     '通过 Google 云端硬盘或 Dropbox 与 AI 共享所选卡片。',
     '透過 Google 雲端硬碟或 Dropbox 與 AI 分享所選卡片。',
   ],
-  'Review and approve the AI’s request in TrueFav to save a note.': [
-    'TrueFav에서 AI의 메모 추가 요청을 검토하고 승인하면 메모가 저장됩니다.',
-    '在 TrueFav 中确认并批准 AI 的添加请求后，即可保存笔记。',
-    '在 TrueFav 中確認並核准 AI 的新增要求後，即可儲存筆記。',
+  'By default, you review the AI’s request in TrueFav before saving a note.': [
+    '기본 설정에서는 TrueFav에서 AI의 메모 추가 요청을 확인한 후 저장합니다.',
+    '默认情况下，请先在 TrueFav 中确认 AI 的添加请求，再保存笔记。',
+    '預設情況下，請先在 TrueFav 中確認 AI 的新增要求，再儲存筆記。',
   ],
   'Use a local MCP server': ['이 PC에서만 연동', '使用本机 MCP 服务器', '使用本機 MCP 伺服器'],
   'Your MCP server reads a file on this PC. The connected AI can see what you share.': [
@@ -174,6 +174,8 @@ export const aiSharingMessages: TranslationTable = {
     '已套用 {0} 項 AI 變更。',
   ],
   'Append to note': ['메모에 덧붙이기', '追加笔记内容', '附加筆記內容'],
+  'Replace note': ['메모 바꾸기', '替换笔记', '取代筆記'],
+  'AI change history': ['AI 변경 내역', 'AI 更改历史记录', 'AI 變更記錄'],
   'Replace note (always ask)': ['메모 바꾸기(항상 확인)', '替换笔记（每次询问）', '取代筆記（每次詢問）'],
   'Check the scope, latest card and duplicates.': [
     '공유 범위와 최신 카드, 중복 여부를 확인하세요.',

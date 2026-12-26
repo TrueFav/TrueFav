@@ -176,6 +176,12 @@ export const aiSetupMessages: TranslationTable = {
     '选择云存储服务并授权访问。请在 10 分钟内将显示的代码粘贴回此标签页。',
     '選擇雲端儲存服務並授權存取。請在 10 分鐘內將顯示的代碼貼回此分頁。',
   ],
+  'Choose a provider and allow access. Copy the code in your browser, tap “Return to TrueFav” and paste it below within 10 minutes. If the app restarts, select the provider again to get a new code.':
+    [
+      '저장할 서비스를 선택하고 연결을 허용하세요. 브라우저에서 코드를 복사한 후 ‘TrueFav로 돌아가기’를 누르고 10분 안에 아래 입력란에 붙여 넣으세요. 앱이 다시 시작되면 서비스를 다시 선택해 새 코드를 받으세요.',
+      '选择云存储服务并授权访问。在浏览器中复制代码，点按“返回 TrueFav”，然后在 10 分钟内将代码粘贴到下方输入框中。如果应用重启，请重新选择服务以获取新代码。',
+      '選擇雲端儲存服務並授權存取。在瀏覽器中複製代碼，點一下「返回 TrueFav」，然後在 10 分鐘內將代碼貼到下方輸入欄位。如果應用程式重新啟動，請重新選擇服務以取得新代碼。',
+    ],
   'One-time cloud pairing code': ['클라우드 연결용 일회용 코드', '云端一次性配对码', '雲端一次性配對碼'],
   'Cards with a specific personal tag': [
     '지정한 내 태그가 있는 카드',
@@ -217,11 +223,54 @@ export const aiSetupMessages: TranslationTable = {
     '含共享連結的檔案卡片',
   ],
   'Allowed write requests': ['허용할 쓰기 요청', '允许的写入请求', '允許的寫入請求'],
-  'Leave all off for read-only access. Even allowed requests require your approval on this device.': [
-    '모두 끄면 읽기 전용입니다. 허용한 요청도 이 기기에서 승인해야 반영됩니다.',
-    '全部关闭即为只读。允许的请求也须在此设备上批准。',
-    '全部關閉即為唯讀。允許的請求也須在此裝置上核准。',
+  'Leave all off for read-only access. By default, you review each request on this device. You can set up automatic changes after connecting.':
+    [
+      '모두 끄면 읽기 전용입니다. 기본 설정에서는 이 기기에서 요청을 하나씩 확인합니다. 연결 후 자동 반영을 설정할 수 있습니다.',
+      '全部关闭即为只读。默认情况下，请在此设备上逐一确认请求。连接后可设置自动应用。',
+      '全部關閉即為唯讀。預設情況下，請在此裝置上逐一確認請求。連線後可設定自動套用。',
+    ],
+  'Changing sharing settings turns off automatic changes on this device.': [
+    '공유 설정을 변경하면 이 기기에서 자동 반영이 꺼집니다.',
+    '更改共享设置后，此设备将停止自动应用请求。',
+    '變更分享設定後，此裝置會停止自動套用請求。',
   ],
+  'Apply AI requests automatically': ['AI 요청 자동 반영', '自动应用 AI 请求', '自動套用 AI 請求'],
+  'Share notes to allow replacements. Rewriting text always requires review. Only changes to Markdown checkboxes can be applied automatically as replacements.':
+    [
+      '메모 바꾸기를 허용하려면 메모를 공유하세요. 본문을 다시 쓰려면 항상 확인이 필요합니다. 바꾸기 요청 중 Markdown 체크박스 변경만 자동으로 반영할 수 있습니다.',
+      '允许替换笔记前需先共享笔记。改写正文时每次都需确认。替换请求中，只有 Markdown 复选框的勾选状态可以自动更改。',
+      '允許取代筆記前須先分享筆記。改寫內文時每次都須確認。取代請求中，只有 Markdown 核取方塊的勾選狀態可以自動變更。',
+    ],
+  Off: ['꺼짐', '关闭', '關閉'],
+  'Check or uncheck Markdown tasks': [
+    'Markdown 할 일 체크 또는 해제',
+    '勾选或取消勾选 Markdown 任务',
+    '勾選或取消勾選 Markdown 工作項目',
+  ],
+  'Save automatic approval settings': ['자동 반영 설정 저장', '保存自动应用设置', '儲存自動套用設定'],
+  'Apply these new requests from all AI apps on this connection without asking?\n{0}': [
+    '이 연결을 사용하는 모든 AI 앱에서 보내는 다음 유형의 새 요청을 확인 없이 반영할까요?\n{0}',
+    '对于使用此连接的所有 AI 应用发来的以下新请求，是否跳过确认直接应用？\n{0}',
+    '對於使用此連線的所有 AI 應用程式送出的下列新請求，要略過確認直接套用嗎？\n{0}',
+  ],
+  'This applies to new requests from all AI apps on this connection, only while the TrueFav library or app is visible on this device. Review earlier requests manually.':
+    [
+      '이 기기에서 TrueFav 목록이나 앱이 화면에 표시될 때만 이 연결을 사용하는 모든 AI 앱의 새 요청을 반영합니다. 이전에 받은 요청은 직접 확인하세요.',
+      '仅当此设备正在显示 TrueFav 列表或应用时，才会自动应用使用此连接的所有 AI 应用发来的新请求。请手动确认之前收到的请求。',
+      '僅當此裝置正在顯示 TrueFav 清單或應用程式時，才會自動套用使用此連線的所有 AI 應用程式送出的新請求。請手動確認先前收到的請求。',
+    ],
+  'Only operations allowed in Edit sharing settings are available. Checking or unchecking tasks requires permission to replace notes.':
+    [
+      '공유 설정 변경에서 허용한 작업만 선택할 수 있습니다. 할 일을 체크하거나 해제하려면 메모 바꾸기를 허용하세요.',
+      '只能选择在“更改共享设置”中允许的操作。勾选或取消勾选任务需要允许替换笔记。',
+      '只能選擇在「變更分享設定」中允許的操作。勾選或取消勾選工作項目需要允許取代筆記。',
+    ],
+  'Even mistaken requests can change cards without review. Normal sync and sharing settings apply. Rewriting text and conflicting requests still require review. You can undo changes in history if the card has not been edited since.':
+    [
+      'AI의 잘못된 요청도 확인 없이 반영되며 기존 설정에 따라 동기화되고 공유됩니다. 본문을 다시 쓰거나 충돌하는 요청은 확인이 필요합니다. 이후에 편집하지 않은 카드는 변경 내역에서 실행 취소할 수 있습니다.',
+      '即使 AI 请求有误，也会直接更改卡片，并按现有设置同步和共享。改写正文和有冲突的请求仍需确认。更改后未经编辑的卡片可从历史记录中撤销更改。',
+      '即使 AI 請求有誤，也會直接變更卡片，並依現有設定同步和分享。改寫內文和有衝突的請求仍須確認。變更後未經編輯的卡片可從變更記錄中復原。',
+    ],
   '{0} cards to share.': ['공유 대상은 {0}개입니다.', '将共享 {0} 张卡片。', '將共享 {0} 張卡片。'],
   'Start sharing': ['공유 시작', '开始共享', '開始共享'],
   'Updates are checked when the library opens or changes. Search expires {0} days after the last update. Your AI app may need to reconnect sooner.':

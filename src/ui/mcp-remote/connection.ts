@@ -6,6 +6,7 @@ import { button, el } from '../elements';
 import { library } from '../library-state';
 import { remoteSelection, scopeSummary } from './scope';
 import { remoteRequests } from './approvals';
+import { automaticControls } from './automatic';
 import {
   editSettingsLabel,
   hint,
@@ -94,7 +95,7 @@ export function showConnection(body: HTMLElement, state: Remote, enabled: boolea
         reviewNow = open;
         actions.append(task(uiText('依頼を確認', 'Check requests'), open));
       }
-      body.append(actions, requests, ...inviteControls(key, task));
+      body.append(actions, requests, automaticControls(state, controls), ...inviteControls(key, task));
     }
     const refresh = task(uiText('今すぐ更新', 'Update now'), async () => {
       if (library.loadFailed || library.transferring) return;

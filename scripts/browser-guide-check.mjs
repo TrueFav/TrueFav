@@ -177,6 +177,16 @@ async function checkImportGuides(browser) {
     await page.setViewportSize(viewport(320));
     await checkStart(page, url, lang);
     assert.equal(await page.locator('html').getAttribute('lang'), lang);
+    const automatic = page.locator('#cloud-mcp #ai-auto-apply');
+    const autoTitle = {
+      ja: 'AIの依頼を自動で反映',
+      en: 'Apply AI requests automatically',
+      ko: 'AI 요청 자동 반영',
+      'zh-CN': '自动应用 AI 请求',
+      'zh-TW': '自動套用 AI 請求',
+    }[lang];
+    assert.ok((await automatic.locator('strong').textContent()).includes(autoTitle), lang);
+    assert.match(await automatic.textContent(), /Markdown/);
     const androidTest = page.locator('#mobile a[href$="#android-test"]');
     assert.ok(await androidTest.isVisible(), lang);
     assert.equal(await androidTest.evaluate((a) => a.href), base + 'about/' + localePath + '#android-test');

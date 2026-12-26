@@ -63,7 +63,7 @@ TrueFav MCP(Model Context Protocol)를 연결하면 새 대화에서도 AI가 �
 
 공유 대상인 pixiv 작품도 개별적으로 허용하기 전에는 원래 URL과 기본 정보만 전달합니다. phixiv 감상용 링크와 첫 번째 이미지 URL은 클라우드와 PC에서 각각 허용합니다.
 
-쓰기 요청을 허용하면 AI에 대화를 요약해 메모로 남겨 달라고 할 수 있습니다. 내가 승인한 내용만 반영됩니다. 추가와 덧붙이기는 한꺼번에 승인할 수 있고, 기존 메모를 바꾸는 요청은 하나씩 확인합니다.
+쓰기 요청을 허용하면 AI에게 대화를 요약해 메모로 남겨 달라고 할 수 있습니다. 기본적으로 TrueFav에서 요청마다 확인합니다. 클라우드 공유에서는 새 메모 추가, 내용 덧붙이기, Markdown 체크박스 변경만 [항목별로 자동 반영](https://truefav.github.io/guide/ko/#ai-auto-apply)할 수 있습니다. 기존 본문을 고칠 때는 매번 확인합니다.
 
 [자주 묻는 질문](https://truefav.github.io/about/ko/#faq) · [오프라인 가이드(일본어)](docs/start.md) · [지원 브라우저(일본어)](docs/browsers.md)
 
@@ -71,7 +71,7 @@ TrueFav MCP(Model Context Protocol)를 연결하면 새 대화에서도 AI가 �
 
 ## 소스에서 실행하기
 
-이 소스의 버전은 **0.23.0**입니다. Chrome 확장 프로그램 본체와 TrueFav New Tab은 각각 심사를 받으므로 배포 시점이 다를 수 있습니다. 이전 후 웹 앱에서 저장 공간을 확보하려면 양쪽 모두 0.19.4 이상이어야 합니다. [현재 버전 확인 방법](https://truefav.github.io/guide/ko/#version) · [변경 기록](CHANGELOG.md)
+이 소스의 버전은 **0.25.2**입니다. Chrome 확장 프로그램 본체와 TrueFav New Tab은 각각 심사를 받으므로 배포 시점이 다를 수 있습니다. 이전 후 웹 앱에서 저장 공간을 확보하려면 양쪽 모두 0.19.4 이상이어야 합니다. [현재 버전 확인 방법](https://truefav.github.io/guide/ko/#version) · [변경 기록](CHANGELOG.md)
 
 Node.js 22.18 이상을 사용해 프로젝트 최상위 폴더에서 다음 명령을 실행하세요. 이 기기에서 저장하고 검색할 때는 연결 설정을 비워 두어도 됩니다.
 

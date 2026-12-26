@@ -1,4 +1,4 @@
-import { hasMobilePublisher, officialServer, publishRequest } from './mcp-publisher';
+import { hasMobilePublisher, officialServer, pairingReturnTarget, publishRequest } from './mcp-publisher';
 import { matchesRemoteCard } from './mcp-scope';
 import type { Favorite } from './types';
 import { artworkSharingId, changeArtworkGrants, phixivAvailable, validArtworkId } from './phixiv';
@@ -11,6 +11,9 @@ import type { Language } from './i18n';
 import { parseMcpRequest, type McpRequest, type WriteOp } from './mcp-request';
 import { commitMcpRequest, getMeta, setMeta, readBackupBatch } from './repository';
 import { normalizeTags } from './validation';
+import { automaticOps, supportedAutoOps, type AutoOp, type AutoPolicy } from './mcp-auto';
+import { inProfile } from './profile-context';
+export { supportedAutoOps, type AutoOp } from './mcp-auto';
 
 const key = 'truefav-mcp-remote';
 const day = 86_400_000;
@@ -46,7 +49,7 @@ export type RemotePublisher = {
     problem: boolean;
     unverified: boolean;
   };
-  inbox: { key: string; allowed: WriteOp[]; automatic: false; done: string[] };
+  inbox: { key: string; allowed: WriteOp[]; automatic: false; done: string[]; autoApply?: AutoPolicy };
 };
 
 // 同じタブの連打と他のタブからの共有・停止を直列化する。メタデータ取得はロック後に行う。
@@ -94,9 +97,12 @@ export async function connectRemoteLinks(server: string, language?: Language) {
   const challenge = base64url(new Uint8Array(hash));
   const query = new URLSearchParams({ challenge });
   if (language) query.set('lang', language);
+  const returnTo = pairingReturnTarget(origin);
+  if (returnTo) query.set('returnTo', returnTo);
   return {
     google: origin + '/connect/google?' + query,
     dropbox: origin + '/connect/dropbox?' + query,
+    ...(returnTo && { returnTo }),
   };
 }
 
@@ -154,7 +160,14 @@ async function command(entry: RemotePublisher, action: string, body = '{}', uplo
 }
 
 function view(entry: RemotePublisher) {
-  return { origin: entry.origin, key: entry.inbox.key, allowed: entry.inbox.allowed, ...entry.state };
+  const ops = automaticOps(entry);
+  return {
+    origin: entry.origin,
+    key: entry.inbox.key,
+    allowed: entry.inbox.allowed,
+    ...entry.state,
+    ...(ops.length > 0 && { automaticOps: ops }),
+  };
 }
 
 export async function remoteState() {
@@ -463,7 +476,7 @@ export function changeRemoteSettings(
         problem: false,
         unverified: true,
       },
-      inbox: { ...old.inbox, allowed },
+      inbox: { key: old.inbox.key, automatic: false, done: old.inbox.done, allowed },
     };
     await setMeta(key, entry);
     await publish(entry, true, body);
@@ -520,6 +533,99 @@ export function refreshRemote(id?: string, force = !!id) {
     if (id && entry?.state.paused) throw new Error('MCP not active');
     if (entry) await publish(entry, force);
   });
+}
+
+// 自動反映はこの端末・この接続専用。オフにするだけなら通信の復旧を待たない。
+export function setRemoteAutoApply(id: string, ops: readonly AutoOp[], expected?: RemoteView) {
+  const requested = [...new Set(ops)];
+  return exclusive(async () => {
+    const entry = await requireEntry(id, false);
+    const current = automaticOps(entry);
+    if (
+      inProfile() ||
+      (expected &&
+        (expected.key !== id ||
+          expected.settingsRevision !== entry.state.settingsRevision ||
+          (expected.automaticOps ?? []).join() !== current.join()))
+    )
+      throw new StaleRemoteSettings();
+    const permitted = supportedAutoOps(entry.inbox.allowed);
+    if (requested.some((op) => !permitted.includes(op) || (op === 'check' && !entry.state.memos)))
+      throw new Error('Operation not permitted');
+    const additions = requested.some((op) => !current.includes(op));
+    const policy: AutoPolicy = {};
+    let since = 0;
+    if (additions) {
+      if (!activeSharing(entry) || entry.settingChange) throw new Error('MCP not active');
+      const { serverTime } = await send(entry.origin, 'pending', '{"clock":true}', entry.token);
+      if (
+        typeof serverTime !== 'number' ||
+        !Number.isSafeInteger(serverTime) ||
+        serverTime <= 0 ||
+        !activeSharing(entry)
+      )
+        throw new Error('Automatic approval unavailable');
+      since = serverTime;
+    }
+    for (const op of requested) policy[op] = current.includes(op) ? entry.inbox.autoApply![op] : since;
+    if (requested.length) entry.inbox.autoApply = policy;
+    else delete entry.inbox.autoApply;
+    await setMeta(key, entry);
+  });
+}
+
+// 自動反映の経路だけサーバーで発行された依頼かを照合する。通知用の読み取りは変更しない。
+export function receiveRemoteAuto(canRun: () => boolean) {
+  return exclusive(async () => {
+    if (inProfile() || !canRun()) return 0;
+    const entry = await getMeta<RemotePublisher>(key);
+    if (!entry || !activeSharing(entry) || entry.settingChange || !automaticOps(entry).length) return 0;
+    const { rows, verified, serverTime } = await send(
+      entry.origin,
+      'pending',
+      '{"verify":true}',
+      entry.token,
+    );
+    if (!Array.isArray(verified) || typeof serverTime !== 'number' || !canRun()) return 0;
+    const delivery = { verified: new Set<string>(verified), serverTime, canRun };
+    let applied = 0;
+    for (const row of parsePending(rows)) {
+      if (!canRun()) break;
+      if (!delivery.verified.has(row.requestId)) continue;
+      const result = await commitMcpRequest(entry.inbox.key, row, 'auto', 'remote', undefined, delivery);
+      if (result === 'applied') applied++;
+      // 削除に失敗しても、反映と同じ取引で残した処理済み番号で二重適用を防ぐ。
+      if (result !== 'conflict') await remove(entry, row.requestId).catch(() => {});
+    }
+    return applied;
+  });
+}
+
+// 起動・復帰とその後の1分ごとに、前面の一覧だけで確認する。履歴・再共有は手動承認と共通。
+export function startRemoteAutoApply(onApplied?: (n: number) => void, ready: () => boolean = () => true) {
+  let stopped = false,
+    busy = false;
+  const canRun = () => !stopped && document.visibilityState === 'visible' && ready();
+  async function check() {
+    if (busy || !canRun()) return;
+    busy = true;
+    try {
+      const count = await receiveRemoteAuto(canRun);
+      if (count && !stopped) onApplied?.(count);
+    } catch {
+      // オフラインや旧サーバーでは依頼を残す。手動での確認も可能。
+    } finally {
+      busy = false;
+    }
+  }
+  const timer = setInterval(check, 60_000);
+  document.addEventListener('visibilitychange', check);
+  void check();
+  return () => {
+    stopped = true;
+    clearInterval(timer);
+    document.removeEventListener('visibilitychange', check);
+  };
 }
 
 export function inviteRemote(id: string) {

@@ -21,6 +21,18 @@ export interface ReviewActions extends PanelActions {
 
 export const editSettingsLabel = () => uiText('共有設定を変更', 'Edit sharing settings');
 export const hint = (message: string) => el('p', 'field-hint', message);
+
+export function remoteOption(parent: HTMLElement, title: string, id: string) {
+  const checkbox = el('input');
+  checkbox.type = 'checkbox';
+  checkbox.id = 'remote-' + id;
+  checkbox.autocomplete = 'off';
+  const row = el('label');
+  row.append(checkbox, el('span', '', title));
+  parent.append(row);
+  return checkbox;
+}
+
 export const interval = (days: ShareDays = 7) =>
   uiText(
     '一覧を開いたときと変更時に更新を確認します。AIが検索できるのは最終更新から{0}日間です。AI側で再認証が必要になる場合があります。',

@@ -63,7 +63,7 @@
 
 共享范围内的 pixiv 作品在逐件授权前，AI 只能收到原网址和基本信息。phixiv 查看链接和第一张图片网址需要在云端和电脑上分别授权。
 
-允许写入请求后，可以请 AI 把对话要点整理成笔记，经你批准后保存。新增笔记和追加内容的请求可以批量批准，替换现有笔记则需要逐条确认。
+允许写入请求后，可以请 AI 把对话要点整理成笔记。默认由你在 TrueFav 中逐条确认。使用云端共享时，仅新增笔记、追加内容和切换 Markdown 复选框这三种操作可以[分别设置为自动应用](https://truefav.github.io/guide/zh-CN/#ai-auto-apply)。改写原文仍需每次确认。
 
 [常见问题](https://truefav.github.io/about/zh-CN/#faq) · [离线指南（日语）](docs/start.md) · [支持的浏览器（日语）](docs/browsers.md)
 
@@ -71,7 +71,7 @@
 
 ## 从源码运行
 
-此源代码对应 TrueFav **0.23.0**。Chrome 主扩展程序和 TrueFav New Tab 分别接受审核，发布时间可能不同。迁移后要释放网页版占用的空间，双方版本均须为 0.19.4 或更高。详见[如何查看当前版本](https://truefav.github.io/guide/zh-CN/#version) · [更新日志](CHANGELOG.md)。
+此源代码对应 TrueFav **0.25.2**。Chrome 主扩展程序和 TrueFav New Tab 分别接受审核，发布时间可能不同。迁移后要释放网页版占用的空间，双方版本均须为 0.19.4 或更高。详见[如何查看当前版本](https://truefav.github.io/guide/zh-CN/#version) · [更新日志](CHANGELOG.md)。
 
 请使用 Node.js 22.18 或更高版本，在项目根目录运行以下命令。在本地保存和搜索时，连接设置可以留空。
 

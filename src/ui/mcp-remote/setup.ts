@@ -1,4 +1,5 @@
 import { currentLanguage, uiText } from '../../lib/i18n';
+import { officialServer } from '../../lib/mcp-publisher';
 import { connectRemoteLinks, pairRemote } from '../../lib/mcp-remote';
 import { button, el } from '../elements';
 import { library } from '../library-state';
@@ -6,7 +7,33 @@ import { capacityPreview } from './capacity';
 import { field, hint, type PanelActions } from './common';
 import { confirmSharing, sharingOptions } from './scope';
 
-import { officialServer } from '../../lib/mcp-publisher';
+// 接続リンクを開いた画面に戻った一度だけ、貼り付け先を示す。入力内容は変えない。
+function focusOnReturn(input: HTMLInputElement) {
+  const page = input.ownerDocument;
+  const controller = new AbortController();
+  const { signal } = controller;
+  const cancel = () => controller.abort();
+  let left = false;
+  page.addEventListener('pointerdown', cancel, { signal });
+  page.addEventListener('keydown', cancel, { signal });
+  page.addEventListener(
+    'visibilitychange',
+    () => {
+      if (page.hidden) {
+        left = true;
+        return;
+      }
+      if (!left) return;
+      cancel();
+      if (!input.isConnected || input.closest('[hidden], [inert], details:not([open]), dialog:not([open])'))
+        return;
+      input.focus({ preventScroll: true });
+      if (page.activeElement === input) input.scrollIntoView?.({ block: 'center' });
+    },
+    { signal },
+  );
+  return cancel;
+}
 
 export function showSetup(
   body: HTMLElement,
@@ -22,6 +49,12 @@ export function showSetup(
     void prepareLinks();
   });
   const links = el('div', 'recovery-actions');
+  const tabHint = uiText(
+    '保存先を選び、接続を許可します。表示されたコードを10分以内にこのタブに貼り付けてください。',
+    'Choose a provider and authorize access. Paste the code back into this tab within 10 minutes.',
+  );
+  const instructions = hint(tabHint);
+  let cancelReturn: (() => void) | undefined;
   const code = field(uiText('クラウド接続用のワンタイムコード', 'One-time cloud pairing code'), 'code');
   code.input.type = 'password';
   code.input.autocomplete = 'one-time-code';
@@ -46,6 +79,7 @@ export function showSetup(
   }
   updateGoal(noteGoal);
   const next = button(uiText('次へ', 'Next'), 'button primary small', () => {
+    cancelReturn?.();
     providerStep.hidden = true;
     scopeStep.hidden = false;
     preview();
@@ -94,6 +128,8 @@ export function showSetup(
   // 接続ボタンの作成は端末内だけで行う。サーバーの変更時は前のコードを引き継がない。
   async function prepareLinks() {
     const origin = server.input.value;
+    cancelReturn?.();
+    instructions.textContent = tabHint;
     reset.hidden = origin === officialServer;
     code.input.value = '';
     links.replaceChildren();
@@ -102,6 +138,11 @@ export function showSetup(
     try {
       const urls = await connectRemoteLinks(origin, currentLanguage());
       if (origin !== server.input.value) return;
+      if (urls.returnTo)
+        instructions.textContent = uiText(
+          '保存先を選んで接続を許可し、ブラウザでコードをコピーしてください。「TrueFavに戻る」をタップし、10分以内に下の欄に貼り付けます。アプリが再起動した場合は、保存先を選び直して新しいコードを取得してください。',
+          'Choose a provider and allow access. Copy the code in your browser, tap “Return to TrueFav” and paste it below within 10 minutes. If the app restarts, select the provider again to get a new code.',
+        );
       links.replaceChildren();
       for (const provider of ['google', 'dropbox'] as const) {
         const link = el('a', 'button secondary small', provider === 'google' ? 'Google Drive' : 'Dropbox');
@@ -109,6 +150,11 @@ export function showSetup(
         link.href = urls[provider];
         link.target = '_blank';
         link.rel = 'noopener noreferrer';
+        if (urls.returnTo)
+          link.addEventListener('click', () => {
+            cancelReturn?.();
+            cancelReturn = focusOnReturn(code.input);
+          });
         links.append(link);
       }
       preview();
@@ -144,12 +190,7 @@ export function showSetup(
     server.label,
     server.input,
     ...(official ? [reset] : []),
-    hint(
-      uiText(
-        '保存先を選び、接続を許可します。表示されたコードを10分以内にこのタブに貼り付けてください。',
-        'Choose a provider and authorize access. Paste the code back into this tab within 10 minutes.',
-      ),
-    ),
+    instructions,
     links,
     code.label,
     code.input,
@@ -164,6 +205,7 @@ export function showSetup(
   return {
     updateGoal,
     dispose() {
+      cancelReturn?.();
       capacity.cancel();
       code.input.value = '';
     },

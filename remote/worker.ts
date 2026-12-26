@@ -15,7 +15,7 @@ import {
   requireValid,
   type Env,
 } from './access';
-import { authorizationFailure, consent, html, redirects } from './consent';
+import { authorizationFailure, consent, html, pairingPage, redirects } from './consent';
 import { requestLanguage } from './languages';
 import { handleMcp } from './protocol';
 
@@ -161,14 +161,11 @@ async function dispatch(input: Request, env: Env, ctx: ExecutionContext) {
     requireValid(request.method === 'GET', 405);
     const provider = link[2] === 'google' ? 'google' : 'dropbox';
     if (link[1] === 'connect') return connect(env, url, provider, requestLanguage(request));
-    const { pair, cookie, language } = await callback(env, request, provider);
-    return html(
-      language ?? requestLanguage(request),
-      (t) => `<h1>${t('finish')}</h1>
-      <p>${t('pair', provider === 'google' ? 'Google Drive' : 'Dropbox')}</p>
-      <code>${pair}</code><p>${t('warning')}</p>
-      <small>${t('start')}</small>`,
-      new Headers({ 'Set-Cookie': cookie }),
+    const result = await callback(env, request, provider);
+    return pairingPage(
+      result.language ?? requestLanguage(request),
+      provider === 'google' ? 'Google Drive' : 'Dropbox',
+      result,
     );
   }
   if (path === '/') return html(requestLanguage(request), (t) => `<h1>TrueFav MCP</h1><p>${t('home')}</p>`);

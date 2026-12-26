@@ -1,4 +1,16 @@
 export const releaseTranslations: Readonly<Record<string, readonly [string, string, string]>> = {
+  'In AI integration, you can automatically apply new notes, additions to notes and Markdown checkbox changes from connected AI apps. Each option is off by default. Other text replacements always need your approval.':
+    [
+      'AI 연동에서 클라우드를 통한 메모 추가, 메모에 내용 덧붙이기, Markdown 체크 상태 변경을 각각 자동 반영하도록 설정할 수 있습니다. 기본값은 모두 꺼짐입니다. 그 외 본문 변경은 매번 승인이 필요합니다.',
+      '在“AI 集成”中，可以分别设置自动应用来自云端的新增笔记、追加内容和 Markdown 复选框状态更改。默认全部关闭。其他正文替换仍需逐次确认。',
+      '在「AI 整合」中，可以分別設定自動套用來自雲端的新增筆記、附加內容和 Markdown 核取方塊狀態變更。預設全部關閉。其他內文替換仍須逐次確認。',
+    ],
+  'After connecting Google Drive or Dropbox to the official MCP server, use the button to copy the one-time code. Paste it back into TrueFav where you started the connection.':
+    [
+      'Google Drive 또는 Dropbox를 공식 MCP 서버에 연결한 후 버튼을 눌러 일회용 코드를 복사하세요. 연결을 시작한 TrueFav 화면으로 돌아가 붙여 넣으세요.',
+      '将 Google Drive 或 Dropbox 连接到官方 MCP 服务器后，点击按钮复制一次性配对码。返回发起连接的 TrueFav 界面并粘贴。',
+      '將 Google Drive 或 Dropbox 連線到官方 MCP 伺服器後，按下按鈕複製一次性配對碼。返回開始連線的 TrueFav 畫面並貼上。',
+    ],
   'Start writing in Daily note. Switch to the Board to check counts for eight sections, including open tasks and reminders, without losing your draft.':
     [
       '오늘의 메모에서 바로 작성하세요. 작성 중인 내용을 유지한 채 보드로 이동해 미완료와 다시 보기를 포함한 8개 항목의 개수를 확인할 수 있습니다.',

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { mkdirSync } from 'node:fs';
-import { app, origin, setup } from './runtime.mjs';
+import { app, digest, origin, random, setup } from './runtime.mjs';
 const root = resolve(
   process.env.TRUEFAV_WEB_BUILD || fileURLToPath(new URL('../../web-dist', import.meta.url)),
 );
@@ -94,6 +94,79 @@ try {
     return tab;
   }
 
+  // 架空の接続を別の検査用Workerに閉じ込め、端末のクリップボードは使わない。
+  async function checkPairingPage() {
+    const fixture = await setup();
+    try {
+      for (const android of [false, true]) {
+        const params = new URLSearchParams({ challenge: digest(random()), lang: 'ja' });
+        if (android) params.set('returnTo', 'android');
+        const start = await fixture.send('/connect/dropbox?' + params);
+        const state = new URL(start.headers.get('Location')).searchParams.get('state');
+        const headers = { Cookie: start.headers.get('Set-Cookie').split(';')[0] };
+        const response = await fixture.send('/callback/dropbox?state=' + state + '&code=mock', { headers });
+        assert.equal(response.status, 200);
+        const tab = await context.newPage();
+        const target = origin + '/callback/dropbox';
+        const payload = { headers: Object.fromEntries(response.headers), body: await response.text() };
+        await tab.route(target, (route) => route.fulfill(payload));
+        await tab.addInitScript(() => {
+          window.attempts = 0;
+          Object.defineProperty(navigator, 'clipboard', {
+            value: {
+              async writeText(text) {
+                window.attempts++;
+                window.correct = text === document.querySelector('code').textContent;
+                if (window.attempts === 1) throw new DOMException('Denied', 'NotAllowedError');
+              },
+            },
+          });
+        });
+        await tab.setViewportSize({ width: 320, height: 760 });
+        await tab.goto(target);
+        const copy = tab.locator('#copy-code');
+        const manual = tab.locator('#manual');
+        const copied = tab.locator('#copied');
+        const link = tab.locator('a.return');
+        await copy.waitFor();
+        assert.equal(await link.count(), Number(android));
+        if (android)
+          assert.equal(
+            await link.getAttribute('href'),
+            'intent://mcp/return#Intent;scheme=truefav;package=io.github.truefav.mobile;end',
+          );
+        for (const lang of ['en', 'ko', 'zh-CN', 'zh-TW', 'ja']) {
+          await tab.locator('fieldset label[lang="' + lang + '"]').click();
+          assert.equal(await copy.locator('span:visible').getAttribute('lang'), lang);
+          if (android) assert.equal(await link.locator('span:visible').getAttribute('lang'), lang);
+          assert.ok(await tab.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+        }
+        assert.equal(await tab.evaluate(() => window.attempts), 0);
+        assert.ok(await manual.isHidden());
+        assert.ok(await copied.isHidden());
+        await copy.click();
+        await manual.waitFor();
+        assert.ok(await copied.isHidden());
+        assert.ok((await manual.innerText()).includes('長押し'));
+        assert.ok(await tab.locator('code').isVisible());
+        await copy.click();
+        await copied.waitFor();
+        assert.ok(await manual.isHidden());
+        assert.ok(await tab.evaluate(() => window.attempts === 2 && window.correct));
+        assert.equal(tab.url(), target);
+        await tab.screenshot({
+          path: resolve(out, android ? 'pair-android-320.png' : 'pair-browser-320.png'),
+          mask: [tab.locator('code')],
+          fullPage: true,
+        });
+        await tab.close();
+      }
+    } finally {
+      await fixture.close();
+    }
+  }
+  await checkPairingPage();
+
   // 公式版もローカルの成果物で再現する。接続先の変更だけでは外部と通信しない。
   async function checkOfficialDefaults() {
     const tab = await openLibrary(officialSite);
@@ -116,6 +189,7 @@ try {
         const link = new URL(href);
         assert.equal(link.origin + link.pathname, expected + '/connect/' + provider);
         assert.match(link.searchParams.get('challenge'), /^[\w-]{43}$/);
+        assert.equal(link.searchParams.has('returnTo'), false);
       }
     }
     await checkLinks(officialServer);

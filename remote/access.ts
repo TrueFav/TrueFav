@@ -132,10 +132,12 @@ export async function connect(env: Env, url: URL, provider: Provider, language: 
     verifier = token(),
     challenge = secret(url.searchParams.get('challenge'));
   const to = authorizeUrl(provider, config(env, provider), state, await hash(verifier));
+  // 戻り先のURLは受け取らない。接続開始時の選択だけを認証済みのCookieで引き継ぐ。
+  const androidReturn = url.searchParams.getAll('returnTo').join(',') === 'android';
   const box = await seal(
     env,
     'link ' + provider,
-    JSON.stringify({ state, verifier, challenge, until: Date.now() + 10 * minute, language }),
+    JSON.stringify({ state, verifier, challenge, until: Date.now() + 10 * minute, language, androidReturn }),
   );
   return new Response(null, { status: 302, headers: { Location: to, 'Set-Cookie': linkCookie(box) } });
 }
@@ -169,7 +171,7 @@ export async function callback(env: Env, request: Request, provider: Provider) {
     )
       .bind(id, provider, encrypted, await hash(pair), flow.challenge, expires, expires)
       .run();
-    return { pair, cookie: linkCookie(''), language };
+    return { pair, cookie: linkCookie(''), language, androidReturn: flow.androidReturn === true };
   } catch (error) {
     throw new LinkFailure(
       error instanceof Fault ? error.status : error instanceof SyntaxError ? 400 : 503,
@@ -180,7 +182,12 @@ export async function callback(env: Env, request: Request, provider: Provider) {
 
 export function cloud(env: Env, row: Connection) {
   return unseal(env, row.provider + ' ' + row.id, row.encrypted).then((refresh) =>
-    openCloud(row.provider, config(env, row.provider), refresh, row.id),
+    openCloud(row.provider, config(env, row.provider), refresh, row.id, {
+      // 本文をサーバーに記録せず、接続・依頼番号・発行時刻・本文を一緒に照合する。
+      issue: async (text) => seal(env, 'inbox ' + row.id, await hash(text)),
+      verify: async (text, receipt) =>
+        (await unseal(env, 'inbox ' + row.id, receipt).catch(() => null)) === (await hash(text)),
+    }),
   );
 }
 
@@ -678,12 +685,16 @@ export async function publisher(env: Env, request: Request, action: string, body
     return Response.json({ code });
   }
   if (action === 'pending') {
-    const { id } = JSON.parse(body);
+    const { id, clock, verify } = JSON.parse(body);
+    // 端末の時計が遅れていても、設定以前の依頼に遡って同意を適用しない。
+    if (clock === true) return Response.json({ serverTime: Date.now() });
     requireValid(
       id === undefined ||
         (typeof id === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(id)),
     );
-    return Response.json({ rows: await (await cloud(env, row)).pending(id) });
+    const verified = verify === true ? new Set<string>() : undefined;
+    const rows = await (await cloud(env, row)).pending(id, verified);
+    return Response.json({ rows, ...(verified && { verified: [...verified], serverTime: Date.now() }) });
   }
   if (action === 'remove') {
     const { id } = JSON.parse(body);

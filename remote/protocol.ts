@@ -74,7 +74,7 @@ function tool(
       name,
       description:
         description +
-        (op ? ' TrueFavでの承認待ちとなります。利用者の依頼がある時だけ送信してください。' : ''),
+        (op ? ' 利用者の依頼がある時だけ送信してください。TrueFavで個別に許可した操作は自動反映される場合があります。' : ''),
       inputSchema: { type: 'object', properties, required, additionalProperties: false },
       annotations: { readOnlyHint: !op, destructiveHint: op === 'replace', openWorldHint: false },
     },

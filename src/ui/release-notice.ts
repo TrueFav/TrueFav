@@ -819,6 +819,23 @@ function releaseContents(open: Open) {
       'p',
       '',
       uiText(
+        '「AI連携」で、クラウド経由のメモの追加・追記・Markdownのチェック変更を個別に自動反映できます。初期設定はすべてオフです。チェック以外の本文の書き換えは毎回確認します。',
+        'In AI integration, you can automatically apply new notes, additions to notes and Markdown checkbox changes from connected AI apps. Each option is off by default. Other text replacements always need your approval.',
+      ),
+    ),
+    el(
+      'p',
+      '',
+      uiText(
+        'Google DriveやDropboxを公式MCPに接続した後、画面のボタンでワンタイムコードをコピーできます。接続を始めたTrueFavに戻って貼り付けてください。',
+        'After connecting Google Drive or Dropbox to the official MCP server, use the button to copy the one-time code. Paste it back into TrueFav where you started the connection.',
+      ),
+    ),
+    el('h3', '', heading('0.25.1')),
+    el(
+      'p',
+      '',
+      uiText(
         '「今日のメモ」からすぐに書き始められます。書きかけを残したまま「ボード」に移ると、未完了や再表示など8項目の件数を確認できます。',
         'Start writing in Daily note. Switch to the Board to check counts for eight sections, including open tasks and reminders, without losing your draft.',
       ),

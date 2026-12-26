@@ -35,7 +35,7 @@ export function label(op: WriteOp) {
     case 'append':
       return uiText('メモに追記', 'Append to note');
     case 'replace':
-      return uiText('メモを置き換え（毎回確認）', 'Replace note (always ask)');
+      return uiText('メモを置き換え', 'Replace note');
   }
 }
 const hint = (value: string) => el('p', 'field-hint', value);

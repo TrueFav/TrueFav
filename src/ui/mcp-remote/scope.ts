@@ -14,6 +14,7 @@ import {
   fullMemoLabel,
   hint,
   interval,
+  remoteOption,
   singleSearchHint,
   splitLabel,
   splitSearchHint,
@@ -72,14 +73,7 @@ export function sharingOptions(onChange: () => void, current?: Remote) {
   for (const item of library.groups.tags) tags.append(el('option', '', item.tag));
   const options = el('div', 'inbox-options');
   function option(title: string, id: string, parent = options) {
-    const checkbox = el('input');
-    checkbox.type = 'checkbox';
-    checkbox.id = 'remote-' + id;
-    checkbox.autocomplete = 'off';
-    const row = el('label');
-    row.append(checkbox, el('span', '', title));
-    parent.append(row);
-    return checkbox;
+    return remoteOption(parent, title, id);
   }
   const memos = option(uiText('メモの抜粋と単独メモ', 'Note excerpts and standalone notes'), 'memos');
   const files = option(
@@ -125,8 +119,8 @@ export function sharingOptions(onChange: () => void, current?: Remote) {
     el('strong', '', uiText('許可する書き込み依頼', 'Allowed write requests')),
     hint(
       uiText(
-        'すべてオフなら読み取り専用です。許可した依頼もこの端末で確認してから反映します。',
-        'Leave all off for read-only access. Even allowed requests require your approval on this device.',
+        'すべてオフなら読み取り専用です。初期設定では、許可した依頼もこの端末で確認してから反映します。自動反映は接続後に設定できます。',
+        'Leave all off for read-only access. By default, you review each request on this device. You can set up automatic changes after connecting.',
       ),
     ),
   );
@@ -134,7 +128,12 @@ export function sharingOptions(onChange: () => void, current?: Remote) {
   for (const op of ['bookmark', 'note', 'tags', 'append', 'replace'] as const)
     choices.set(op, option(label(op), 'allow-' + op));
   options.append(
-    hint(uiText('メモの置き換えには「メモ」の共有が必要です。', 'Share notes to enable replacement.')),
+    hint(
+      uiText(
+        'メモの置き換えには「メモ」の共有が必要です。本文の書き換えは毎回確認します。置き換え依頼のうち、自動反映できるのはMarkdownのチェックの変更だけです。',
+        'Share notes to allow replacements. Rewriting text always requires review. Only changes to Markdown checkboxes can be applied automatically as replacements.',
+      ),
+    ),
   );
   const periodLabel = el('label', 'field-label', uiText('検索できる期間', 'Search access period'));
   const period = el('select', 'text-input');
@@ -291,6 +290,11 @@ export function confirmSettings(selection: ShareSelection, existing = true) {
       scope.phixiv && phixivPlugin?.mcp.notice(),
       scope.phixiv && phixivPlugin?.mcp.trainingNotice(),
       existing && scope.phixiv && phixivPlugin?.mcp.resetNotice(),
+      existing &&
+        uiText(
+          '共有設定を変更すると、この端末の自動反映はオフになります。',
+          'Changing sharing settings turns off automatic changes on this device.',
+        ),
       existing &&
         uiText(
           '未使用のAI接続コードは無効になります。読み取り専用で接続したAIには書き込みを許可しません。',

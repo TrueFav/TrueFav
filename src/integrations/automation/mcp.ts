@@ -6,7 +6,7 @@ import {
   refreshMcpExport,
   startMcpExport,
 } from '../../lib/mcp-export';
-import { refreshRemote } from '../../lib/mcp-remote';
+import { refreshRemote, startRemoteAutoApply } from '../../lib/mcp-remote';
 import { matchesMcpTag } from '../../lib/mcp-scope';
 import { panelUpdates, toast } from '../../ui/dialogs';
 import { button, el } from '../../ui/elements';
@@ -18,6 +18,7 @@ import { remoteWarning } from '../../ui/mcp-remote-panel';
 import type { McpJob } from './contract';
 
 let mcpTimer: ReturnType<typeof setTimeout> | undefined;
+let stopAutoApply: (() => void) | undefined;
 let mcpWriting = false,
   mcpReported = false,
   remoteReported = false;
@@ -38,6 +39,13 @@ async function updateRemote() {
 
 function scheduleMcpExport() {
   if (isDemo || !navigator.locks || mcpTimer) return;
+  stopAutoApply ??= startRemoteAutoApply(
+    (count) => {
+      toast(uiText('AIの変更を{0}件反映しました。', 'Applied {0} AI changes.', count));
+      panelUpdates.remote?.();
+    },
+    () => !library.loadFailed && !library.transferring && !document.querySelector('dialog[open]'),
+  );
 
   // 最後の1件を共有対象から外したときも、古いカードがファイルに残らないよう更新する。
   mcpTimer = setTimeout(async () => {

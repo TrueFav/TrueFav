@@ -1,12 +1,12 @@
-import { cardHeading } from '../lib/card-heading';
-import { currentLanguage, uiText } from '../lib/i18n';
+import { uiText } from '../lib/i18n';
 import { setupInbox, stopInbox, withMcpExport } from '../lib/mcp-export';
 import { approveInboxBatch, inspectInbox, decideMcpRequest, receiveMcpRequests } from '../lib/mcp-inbox';
 import type { WriteOp } from '../lib/mcp-request';
-import { mcpHistory, undoMcpChanges, type McpChange } from '../lib/repository';
+import { mcpHistory } from '../lib/repository';
 import { action, panelUpdates, toast } from './dialogs';
 import { button, el } from './elements';
 import { library, isDemo } from './library-state';
+import { showHistory } from './mcp-history';
 import { conflict, label, reviewRequests } from './mcp-review';
 
 let checking = false;
@@ -49,6 +49,8 @@ export async function pollInbox() {
 }
 
 const hint = (value: string) => el('p', 'field-hint', value);
+const permissionLabel = (op: WriteOp) =>
+  op === 'replace' ? uiText('メモを置き換え（毎回確認）', 'Replace note (always ask)') : label(op);
 const flags: [WriteOp[], string][] = [
   [['bookmark', 'note'], '--allow-create'],
   [['tags'], '--allow-tags'],
@@ -106,7 +108,7 @@ export function mcpInboxControls(panel: HTMLElement) {
       return checkbox;
     };
     for (const [ops] of flags) {
-      const control = toggle(ops.map(label).join(' / '));
+      const control = toggle(ops.map(permissionLabel).join(' / '));
       if (ops.includes('replace') && !memos) control.disabled = true;
       options.set(control, ops);
     }
@@ -149,47 +151,6 @@ export function mcpInboxControls(panel: HTMLElement) {
     );
   }
 
-  function showHistory(entries: McpChange[]) {
-    if (!entries.length) return;
-    const undo = async (edits: McpChange[]) => {
-      if (
-        !window.confirm(
-          uiText(
-            'AIの変更を{0}件取り消しますか？ 新しいカードはゴミ箱に移し、編集済みのカードは残します。',
-            'Undo {0} AI changes? New cards go to trash. Later edits are kept.',
-            edits.length,
-          ),
-        )
-      )
-        return;
-      const count = await undoMcpChanges(edits.map((edit) => edit.requestId));
-      await draw();
-      status.textContent = uiText('{0}件を取り消しました。', 'Undid {0} changes.', count);
-    };
-    body.append(
-      el(
-        'strong',
-        '',
-        uiText('この端末の変更履歴（最新100件）', 'Recent changes on this device (up to 100)'),
-      ),
-    );
-    if (entries.length > 1)
-      body.append(task(uiText('まとめて取り消す', 'Undo all listed changes'), () => undo(entries)));
-    const items = el('div', 'inbox-log');
-    const posts = new Map(library.posts.map((p) => [p.id, p]));
-    for (const entry of entries) {
-      const post = posts.get(entry.id);
-      const line = el('div', 'inbox-card');
-      const name = post ? (post.kind === 'bookmark' ? cardHeading(post).title : post.text).slice(0, 90) : '';
-      line.append(
-        el('div', '', name ? label(entry.op) + ' · ' + name : label(entry.op)),
-        hint(new Date(entry.applied).toLocaleString(currentLanguage())),
-        task(uiText('取り消す', 'Undo change'), () => undo([entry])),
-      );
-      items.append(line);
-    }
-    body.append(items);
-  }
   async function draw(prompt = false) {
     const source = await withMcpExport(async (entry) => entry);
     const history = await mcpHistory();
@@ -212,7 +173,7 @@ export function mcpInboxControls(panel: HTMLElement) {
     if (inbox && source) {
       body.append(
         el('strong', '', inbox.handle.name + ' · #' + source.state.tag),
-        hint(inbox.allowed.map(label).join(' / ')),
+        hint(inbox.allowed.map(permissionLabel).join(' / ')),
       );
       if (inbox.automatic)
         body.append(
@@ -291,7 +252,7 @@ export function mcpInboxControls(panel: HTMLElement) {
         ),
       ),
     );
-    showHistory(history);
+    showHistory(body, history, task, draw, status);
   }
   panelUpdates.inbox = () => {
     updateBadge();

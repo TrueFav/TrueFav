@@ -11,12 +11,33 @@ const switchRules = languages
   )
   .join('\n');
 
+// クラウドの接続成功画面だけで動かす。コードは表示している1か所から、押したときだけ取得する。
+const copyScript = `(() => {
+  const button = document.getElementById('copy-code');
+  const copied = document.getElementById('copied');
+  const manual = document.getElementById('manual');
+  button.addEventListener('click', async () => {
+    button.disabled = true;
+    copied.hidden = manual.hidden = true;
+    try {
+      await navigator.clipboard.writeText(document.querySelector('code').textContent);
+      copied.hidden = false;
+    } catch {
+      manual.hidden = false;
+    } finally {
+      button.disabled = false;
+    }
+  });
+  manual.hidden = true;
+  button.hidden = false;
+})();`;
+
 export function html(
   language: Language,
   render: (text: Text) => string,
   headers = new Headers(),
   status = 200,
-  returnOrigin = '',
+  { returnOrigin = '', copyCode = false }: { returnOrigin?: string; copyCode?: boolean } = {},
 ) {
   const text: Text = (key, service) =>
     languages
@@ -34,11 +55,13 @@ export function html(
   headers.set('Content-Language', language);
   headers.append('Vary', 'Accept-Language');
   headers.set('Content-Type', 'text/html; charset=utf-8');
+  const nonce = copyCode ? btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(18)))) : '';
   headers.set(
     'Content-Security-Policy',
     "default-src 'none'; style-src 'unsafe-inline'; form-action 'self' " +
       returnOrigin +
-      "; frame-ancestors 'none'; base-uri 'none'",
+      "; frame-ancestors 'none'; base-uri 'none'" +
+      (nonce ? `; script-src 'nonce-${nonce}'` : ''),
   );
   return new Response(
     `<!doctype html><html lang="${language}"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -51,9 +74,14 @@ export function html(
       p{margin:.6rem 0 1rem} small{display:block;font-size:.87rem;color:#615c70}
       label{display:block;font-weight:600;margin:1.2rem 0}
       input[type=password]{display:block;width:100%;border:1px solid #756f84;padding:.7rem;font:inherit;border-radius:.5rem;margin-top:.4rem}
-      code{display:block;padding:.8rem;background:#f6f5f9;user-select:all;font-size:1.05rem}
-      button{padding:.6rem 1rem;border:0;border-radius:.6rem;font:inherit;background:#96224d;color:white;cursor:pointer;margin:.4rem .4rem 0 0}
-      button:last-child{background:#f1eef4;color:#292737}strong{color:#832048}
+      .invite{margin-bottom:.4rem}input[type=checkbox]{width:1.15rem;height:1.15rem;vertical-align:middle;accent-color:#96224d}
+      code{display:block;padding:.8rem;background:#f6f5f9;border-radius:.5rem;-webkit-user-select:all;user-select:all;font-size:1.05rem;word-break:break-all}
+      .actions{display:flex;flex-wrap:wrap;gap:.6rem;margin:.8rem 0}
+      .actions>*{flex:auto;text-align:center}
+      button,.return{min-height:44px;padding:.6rem .85rem;border:0;border-radius:.6rem;font:inherit;font-weight:600;background:#96224d;color:white;cursor:pointer;text-decoration:none}
+      button[value=deny],.return{background:#f1eef4;color:#292737}strong{color:#832048}
+      button:hover,.return:hover{filter:brightness(.95)}:focus-visible{outline:3px solid #96224d;outline-offset:3px}
+      #copied{color:#166246;font-weight:600}#manual{font-weight:600}
       .copy,fieldset{display:none}.copy[lang="${language}"]{display:inline}
       @supports selector(main:has(input:checked)){
         fieldset{display:flex;flex-wrap:wrap;gap:.25rem;border:none;margin:.65rem 0 .85rem;padding:0;min-width:0}
@@ -68,13 +96,41 @@ export function html(
       }
       @media(max-width:30rem){main{margin:0 auto;padding:1.2rem;border:none;border-radius:0}fieldset label span{padding:.4rem}}
       @media(max-width:23rem){fieldset{gap:.125rem}fieldset label span{font-size:.79rem;padding:.55rem .22rem}}
-    </style><main><header>TrueFav</header><fieldset><legend>${text('language')}</legend>${picker}</fieldset>${render(text)}</main></html>`,
+    </style><main><header>TrueFav</header><fieldset><legend>${text('language')}</legend>${picker}</fieldset>${render(text)}</main>
+    ${nonce ? `<script nonce="${nonce}">${copyScript}</script>` : ''}</html>`,
     { headers, status },
   );
 }
 function escape(input: string) {
   return input.replace(/[&<>"'\u202a-\u202e\u2066-\u2069]/g, (c) => '&#' + c.charCodeAt(0) + ';');
 }
+
+// 復帰先は固定し、コード・認証情報・リクエスト由来の文字列をリンクに含めない。
+export function pairingPage(
+  language: Language,
+  service: 'Google Drive' | 'Dropbox',
+  { pair, cookie, androidReturn }: { pair: string; cookie: string; androidReturn: boolean },
+) {
+  const target = 'intent://mcp/return#Intent;scheme=truefav;package=io.github.truefav.mobile;end';
+  return html(
+    language,
+    (t) => `<h1>${t('finish')}</h1>
+      <p>${t(androidReturn ? 'pairAndroid' : 'pair', service)}</p>
+      <code>${escape(pair)}</code>
+      <div class="actions">
+        <button type="button" id="copy-code" hidden>${t('copy')}</button>
+        ${androidReturn ? `<a class="return" rel="noreferrer" href="${target}">${t('return')}</a>` : ''}
+      </div>
+      <small role="status"><span id="copied" hidden>${t('copied')}</span><span id="manual">${t('manual')}</span></small>
+      ${androidReturn ? `<small>${t('recents')}</small>` : ''}
+      <p><strong>${t('warning')}</strong></p>
+      <small>${t('start')}</small>`,
+    new Headers({ 'Set-Cookie': cookie }),
+    200,
+    { copyCode: true },
+  );
+}
+
 export function redirects(env: Env) {
   return env.CLIENT_REDIRECTS.split(/\s+/).filter(
     (v) => /^https:\/\//.test(v) || /^http:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?\//.test(v),
@@ -104,15 +160,15 @@ export async function consent(request: Request, env: Env) {
       <p>${t('scope')}</p>
       <form id="consent" method="post" action="/authorize" autocomplete="off">
       <input type="hidden" name="handle" value="${escape(handle)}">
-      <label>${t('invite')}<input type="password" name="invite" required maxlength="43" minlength="43" autocomplete="off" aria-describedby="instructions"></label>
+      <label class="invite">${t('invite')}<input type="password" name="invite" required maxlength="43" minlength="43" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" dir="ltr" aria-describedby="instructions"></label>
       <small id="instructions">${t('instructions')}</small>
       <label><input type="checkbox" name="write" value="yes" aria-describedby="review"> ${t('write')}</label>
       <small id="review">${t('review')}</small>
-      <button name="decision" value="approve">${t('approve')}</button>
-      <button name="decision" value="deny" formnovalidate>${t('deny')}</button></form>`,
+      <div class="actions"><button name="decision" value="approve">${t('approve')}</button>
+      <button name="decision" value="deny" formnovalidate>${t('deny')}</button></div></form>`,
         headers,
         200,
-        new URL(auth.redirectUri).origin,
+        { returnOrigin: new URL(auth.redirectUri).origin },
       );
     }
     requireValid(request.method === 'POST' && request.headers.get('Origin') === env.ORIGIN, 403);

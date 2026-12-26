@@ -12,10 +12,10 @@ const context = await launchFixture('', resolve(process.env.TRUEFAV_BUILD || 'di
   height: 900,
 });
 const errors = [];
-const version = '0.25.1';
+const version = '0.25.2';
 const noticeKey = 'truefav:notice:' + version;
 const previousChromeKey = 'truefav:notice:0.20.1';
-const previousWebKey = 'truefav:notice:0.25.0';
+const previousWebKey = 'truefav:notice:0.25.1';
 const feedTerms = {
   ja: ['自動取り込み', 'マイタグ', 'サムネイル'],
   en: ['automatic imports', 'default tags', 'thumbnails'],
@@ -183,7 +183,10 @@ async function checkNotice(page, lang, extension) {
   const latest = dialog.locator(current);
   const guidance = await latest.innerText();
   const board = { ja: 'ボード', en: 'Board', ko: '보드', 'zh-CN': '看板', 'zh-TW': '看板' };
-  const changes = guidance.split('0.25.0')[0];
+  const [ai, earlier] = guidance.split('0.25.1');
+  for (const word of ['AI', 'Markdown', 'Google Drive', 'Dropbox', 'MCP'])
+    assert.ok(ai.includes(word), lang + ' ' + word);
+  const changes = earlier.split('0.25.0')[0];
   for (const word of [board[lang], 'TikTok', 'Instagram'])
     assert.ok(changes.includes(word), lang + ' ' + word);
   const [social, history] = guidance.split('0.24.1');
@@ -365,7 +368,7 @@ try {
     localStorage.setItem('truefav:notice:0.23.3', '1');
     localStorage.setItem('truefav:notice:0.24.0', '1');
     localStorage.setItem('truefav:notice:0.24.1', '1');
-    localStorage.setItem('truefav:notice:0.25.0', '1');
+    localStorage.setItem('truefav:notice:0.25.1', '1');
   }, noticeKey);
   await web.goto(fixture + '/index.html');
   for (const lang of Object.keys(phrases)) await checkNotice(web, lang, false);

@@ -7,6 +7,7 @@ import { commitWrites, request } from './indexed-db';
 import { nextDate } from './library-record';
 import type { ExportRecord } from './mcp-export';
 import type { RemotePublisher } from './mcp-remote';
+import { mayApplyAutomatically, type Delivery } from './mcp-auto';
 import { sharingExpiresAt } from './mcp-duration';
 import { canAddMcpTag, matchesMcpTag, matchesRemoteCard, memoFitsIndex } from './mcp-scope';
 import { parseMcpRequest, type McpRequest, type WriteOp } from './mcp-request';
@@ -55,6 +56,7 @@ export async function commitMcpRequest(
   decision: 'approve' | 'auto' | 'dismiss',
   source: 'local' | 'remote' = 'local',
   shareTag?: string,
+  delivery?: Delivery,
 ) {
   const change = parseMcpRequest(input);
   const made =
@@ -79,7 +81,6 @@ export async function commitMcpRequest(
 
   await commitWrites(tx, async () => {
     // クラウドとローカルは同時に使える。表示元の受信箱の許可と処理済み番号だけを見る。
-    if (source === 'remote' && decision === 'auto') return;
     if (shareTag !== undefined && (decision !== 'approve' || !made)) return;
     const sourceKey = source === 'remote' ? 'truefav-mcp-remote' : 'truefav-mcp-export';
     const entry = await request<ExportRecord | RemotePublisher | undefined>(meta.get(sourceKey));
@@ -109,11 +110,17 @@ export async function commitMcpRequest(
     }
     if (
       !inbox.allowed.includes(change.op) ||
-      (decision === 'auto' && (!inbox.automatic || change.op === 'replace'))
+      (source === 'local' && decision === 'auto' && (!inbox.automatic || change.op === 'replace'))
     )
       return;
     const id = 'id' in change ? change.id : made!.id;
     const current = await request<Favorite | undefined>(store.get(id));
+    if (
+      source === 'remote' &&
+      decision === 'auto' &&
+      !mayApplyAutomatically(entry as RemotePublisher, change, current?.memo, delivery)
+    )
+      return;
     const history = (await request<McpChange[] | undefined>(meta.get(historyKey))) ?? [];
     if (history.some((row) => row.requestId === change.requestId)) return;
     const revision = nextDate(current?.updatedAt);
@@ -148,7 +155,7 @@ export async function commitMcpRequest(
         if (memo.length > 100000) return;
         next.memo = memo;
       } else {
-        if (!scope.memos || decision !== 'approve') return;
+        if (!scope.memos || (decision !== 'approve' && source !== 'remote')) return;
         if (artworkSharingId(current) && !artworkGranted(current, scope)) return;
         // 分割先の全文をAIが読んだ保証はないため、検索索引が抜粋なら置き換えを拒否する。
         if (source === 'remote' && !memoFitsIndex(current, scope)) return;

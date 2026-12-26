@@ -55,6 +55,13 @@ const ja = {
   home: 'TrueFavの「AI連携」（旧版では「データ管理」）でクラウド共有を設定し、AIの接続先にこのサイトの /mcp を指定してください。',
   finish: 'TrueFavに戻って接続を完了',
   pair: '{service}に接続しました。次のコードをコピーし、元のTrueFavのタブに戻って「クラウド接続用のワンタイムコード」欄に貼り付けてください。',
+  pairAndroid:
+    '{service}に接続しました。コードをコピーしてTrueFavアプリに戻り、「クラウド接続用のワンタイムコード」欄に貼り付けてください。',
+  copy: 'コードをコピー',
+  copied: 'コードをコピーしました。TrueFavに戻って貼り付けてください。',
+  manual: 'コードを長押しするか、全体を選択してコピーしてください。',
+  return: 'TrueFavに戻る',
+  recents: '戻れない場合は、最近使ったアプリの一覧からTrueFavを開いてください。',
   warning: '有効期限は10分です。AIや第三者には渡さないでください。',
   start:
     '共有範囲を確認して「共有を開始」を押すと、選んだ項目をクラウドの専用フォルダーに保存します。AIアプリの接続には別の「AI接続コード」を使います。',
@@ -74,7 +81,7 @@ const ja = {
     'TrueFavの「AI連携」（旧版では「データ管理」）で「AI接続コードを発行」を押し、10分以内にここに貼り付けてください。チャットには貼らないでください。',
   write: '書き込みの依頼も許可する',
   review:
-    'TrueFavで許可した操作に限ります。あなたが承認すると反映されます。接続はTrueFavでいつでも解除できます。',
+    'TrueFavで許可した操作に限ります。初期設定では依頼ごとに確認します。メモの追加・追記・Markdownのチェックの切り替えだけは、TrueFavで個別に自動反映を選べます。ほかの本文の置き換えは毎回確認します。接続はいつでも解除できます。',
   approve: '接続を許可',
   deny: 'キャンセル',
   authError: '接続できませんでした',
@@ -89,6 +96,13 @@ export const messages: Record<Language, typeof ja> = {
     home: 'Set up cloud sharing in TrueFav under AI integration (Data management in earlier versions). In your AI app, enter this site’s address followed by /mcp.',
     finish: 'Return to TrueFav to finish connecting',
     pair: 'Connected to {service}. Copy this code, return to the original TrueFav tab and paste it into “One-time cloud pairing code”.',
+    pairAndroid:
+      'Connected to {service}. Copy this code, return to the TrueFav app and paste it into “One-time cloud pairing code”.',
+    copy: 'Copy code',
+    copied: 'Code copied. Return to TrueFav and paste it.',
+    manual: 'Press and hold the code or select the entire code to copy it.',
+    return: 'Return to TrueFav',
+    recents: 'If the button doesn’t work, open TrueFav from your recent apps.',
     warning: 'This code expires in 10 minutes. Never share it with AI or anyone else.',
     start:
       'Review what you want to share. When you select “Start sharing”, TrueFav saves those items in a dedicated cloud folder. Use a separate AI connection code to connect your AI app.',
@@ -110,7 +124,7 @@ export const messages: Record<Language, typeof ja> = {
       'In TrueFav, open AI integration (Data management in earlier versions), select “Get an AI connection code” and paste it here within 10 minutes. Never paste it into chat.',
     write: 'Also allow requests to make changes',
     review:
-      'Only actions you enable in TrueFav can be requested. Each change needs your approval. You can disconnect at any time in TrueFav.',
+      'Only actions you allow in TrueFav can be requested. You review each request by default. You can opt in separately to automatic note creation, appending text and toggling Markdown checkboxes in TrueFav. Other text replacements always need your approval. You can disconnect at any time.',
     approve: 'Allow connection',
     deny: 'Cancel',
     authError: 'Could not connect',
@@ -122,6 +136,13 @@ export const messages: Record<Language, typeof ja> = {
     home: 'TrueFav의 ‘AI 연동’(이전 버전에서는 ‘데이터 관리’)에서 클라우드 공유를 설정하세요. AI 앱의 연결 주소에는 이 사이트 주소 뒤에 /mcp를 붙여 입력하세요.',
     finish: 'TrueFav로 돌아가 연결을 완료하세요',
     pair: '{service}에 연결했습니다. 아래 코드를 복사한 뒤 원래 TrueFav 탭으로 돌아가 ‘클라우드 연결용 일회용 코드’ 입력란에 붙여 넣으세요.',
+    pairAndroid:
+      '{service}에 연결했습니다. 코드를 복사한 뒤 TrueFav 앱으로 돌아가 ‘클라우드 연결용 일회용 코드’ 입력란에 붙여 넣으세요.',
+    copy: '코드 복사',
+    copied: '코드를 복사했습니다. TrueFav로 돌아가 붙여 넣으세요.',
+    manual: '코드를 길게 누르거나 전체 코드를 선택해 복사하세요.',
+    return: 'TrueFav로 돌아가기',
+    recents: '버튼이 작동하지 않으면 최근 앱 목록에서 TrueFav를 여세요.',
     warning: '코드는 10분 동안 유효합니다. AI나 다른 사람에게 전달하지 마세요.',
     start:
       '공유 범위를 확인하고 ‘공유 시작’을 누르면 선택한 항목이 클라우드 전용 폴더에 저장됩니다. AI 앱을 연결할 때는 별도의 ‘AI 연결 코드’를 사용하세요.',
@@ -141,7 +162,7 @@ export const messages: Record<Language, typeof ja> = {
       'TrueFav의 ‘AI 연동’(이전 버전에서는 ‘데이터 관리’)에서 ‘AI 연결 코드 발급’을 누르고 10분 이내에 여기에 붙여 넣으세요. 채팅창에는 절대 붙여 넣지 마세요.',
     write: '변경 요청도 허용',
     review:
-      'TrueFav에서 허용한 작업만 요청할 수 있으며 본인이 승인해야 반영됩니다. TrueFav에서 언제든지 연결을 해제할 수 있습니다.',
+      'TrueFav에서 허용한 작업만 요청할 수 있습니다. 기본적으로 요청을 매번 직접 확인합니다. 새 메모 추가, 메모에 내용 덧붙이기, Markdown 체크박스 선택 및 해제만 TrueFav에서 개별적으로 자동 반영을 켤 수 있습니다. 그 밖의 본문 교체는 매번 승인이 필요합니다. 언제든지 연결을 해제할 수 있습니다.',
     approve: '연결 허용',
     deny: '취소',
     authError: '연결할 수 없습니다',
@@ -153,6 +174,12 @@ export const messages: Record<Language, typeof ja> = {
     home: '请在 TrueFav 的“AI 连接”（旧版为“数据管理”）中设置云端共享。在 AI 应用中填写连接地址时，请在本站网址末尾加上 /mcp。',
     finish: '返回 TrueFav 完成连接',
     pair: '已连接到 {service}。请复制以下代码，返回原来的 TrueFav 标签页，粘贴到“云端一次性配对码”输入框中。',
+    pairAndroid: '已连接到 {service}。请复制以下代码，返回 TrueFav 应用，粘贴到“云端一次性配对码”输入框中。',
+    copy: '复制代码',
+    copied: '已复制代码。请返回 TrueFav 并粘贴。',
+    manual: '请长按代码或选中完整代码后复制。',
+    return: '返回 TrueFav',
+    recents: '如果按钮不起作用，请从最近使用的应用列表中打开 TrueFav。',
     warning: '此码在 10 分钟内有效。请勿将其提供给 AI 或其他人。',
     start:
       '确认共享范围并点击“开始共享”后，选中的内容将保存到云端专用文件夹中。连接 AI 应用时，请使用单独的“AI 连接码”。',
@@ -171,7 +198,8 @@ export const messages: Record<Language, typeof ja> = {
     instructions:
       '请在 TrueFav 的“AI 连接”（旧版为“数据管理”）中点击“获取 AI 连接码”，并在 10 分钟内将其粘贴到这里。切勿粘贴到聊天窗口。',
     write: '同时允许请求更改',
-    review: 'AI 只能请求你在 TrueFav 中允许的操作。你批准后更改才会生效。你可以随时在 TrueFav 中断开连接。',
+    review:
+      'AI 只能请求你在 TrueFav 中允许的操作。默认情况下，每条请求都需要你确认。你可以在 TrueFav 中分别开启自动新建笔记、追加内容和切换 Markdown 复选框状态。其他正文替换仍需逐一确认。你可以随时断开连接。',
     approve: '允许连接',
     deny: '取消',
     authError: '无法连接',
@@ -183,6 +211,13 @@ export const messages: Record<Language, typeof ja> = {
     home: '請在 TrueFav 的「AI 連線」（舊版為「資料管理」）中設定雲端共享。在 AI 應用程式中輸入連線網址時，請在本站網址末尾加上 /mcp。',
     finish: '返回 TrueFav 完成連線',
     pair: '已連線至 {service}。請複製下方的代碼，回到原來的 TrueFav 分頁，貼到「雲端一次性配對碼」欄位。',
+    pairAndroid:
+      '已連線至 {service}。請複製下方的代碼，回到 TrueFav 應用程式，貼到「雲端一次性配對碼」欄位。',
+    copy: '複製代碼',
+    copied: '已複製代碼。請返回 TrueFav 並貼上。',
+    manual: '請長按代碼或選取完整代碼後複製。',
+    return: '返回 TrueFav',
+    recents: '若按鈕沒有反應，請從最近使用的應用程式清單開啟 TrueFav。',
     warning: '此碼有效時間為 10 分鐘。請勿提供給 AI 或其他人。',
     start:
       '確認共享範圍並點選「開始共享」後，所選內容會儲存到雲端專用資料夾。連接 AI 應用程式時，請使用另一組「AI 連線碼」。',
@@ -202,7 +237,7 @@ export const messages: Record<Language, typeof ja> = {
       '請在 TrueFav 的「AI 連線」（舊版為「資料管理」）中點選「取得 AI 連線碼」，並在 10 分鐘內貼到這裡。請勿貼到聊天視窗。',
     write: '同時允許提出變更要求',
     review:
-      'AI 只能要求執行你在 TrueFav 中允許的操作。變更須經你核准才會生效。你可以隨時在 TrueFav 中中斷連線。',
+      'AI 只能要求執行你在 TrueFav 中允許的操作。預設情況下，每項請求都需要你確認。你可以在 TrueFav 中分別開啟自動新增筆記、附加內容和切換 Markdown 核取方塊狀態。其他內文替換仍須逐一確認。你可以隨時中斷連線。',
     approve: '允許連線',
     deny: '取消',
     authError: '無法連線',
