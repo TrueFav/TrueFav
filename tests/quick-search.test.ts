@@ -3,13 +3,19 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import 'fake-indexeddb/auto';
 import { storeId } from '../src/lib/launcher-protocol';
-import { newTabSuggestionsKey, searchIntent, webSearchEnabled, webSearchKey } from '../src/lib/quick-search';
+import {
+  historyKey,
+  newTabSuggestionsKey,
+  searchIntent,
+  webSearchEnabled,
+  webSearchKey,
+} from '../src/lib/quick-search';
 import { removePosts, saveBookmark } from '../src/lib/repository';
 import { initializeSearchSettings, registerSearch, runSearch } from '../src/lib/search-command';
 
 test('Chrome版を新しく入れた時だけWeb検索とNew Tabの保存済み候補をオンにする', async () => {
-  const initial = { [webSearchKey]: true, [newTabSuggestionsKey]: true };
-  const writes: Record<string, boolean>[] = [];
+  const initial = { [webSearchKey]: true, [newTabSuggestionsKey]: true, [historyKey]: 'offer' };
+  const writes: Record<string, unknown>[] = [];
   let bytes = 0;
   let chromeBuild = true;
   const api = {
@@ -24,7 +30,7 @@ test('Chrome版を新しく入れた時だけWeb検索とNew Tabの保存済み�
           if (bytes < 0) throw Error('unavailable');
           return bytes;
         },
-        async set(data: Record<string, boolean>) {
+        async set(data: Record<string, unknown>) {
           writes.push(data);
           bytes = 100;
         },

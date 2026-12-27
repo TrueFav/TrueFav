@@ -9,6 +9,7 @@ import { automations } from '../integrations/automation';
 import { webext } from '../lib/extension';
 import { uiText } from '../lib/i18n';
 import { hasPagePanel } from '../lib/page-panel';
+import { historyOption, offersHistory } from '../lib/search-permissions';
 import { pendingMigration } from '../lib/sync';
 import { socialInfo } from '../lib/social';
 import { el, button } from './elements';
@@ -99,6 +100,7 @@ function catalog() {
         settingTargets.quickSearch.browser,
         uiText('開いているタブを候補に表示', 'Suggest open tabs') +
           ' ' +
+          (offersHistory(webext()) ? historyOption() + ' ' : '') +
           uiText('Web検索と統合', 'Include web search') +
           ' ' +
           uiText('ショートカットを変更', 'Change shortcut') +

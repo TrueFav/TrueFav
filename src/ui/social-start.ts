@@ -3,9 +3,22 @@ import { sidebarSetupLabel } from '../lib/empty-library-text';
 import { webext } from '../lib/extension';
 import { uiText } from '../lib/i18n';
 import { hasPagePanel, pagePanelKey } from '../lib/page-panel';
+import { historyKey } from '../lib/quick-search';
+import {
+  enableGrantedSuggestions,
+  historyDenied,
+  historyDescription,
+  historyOption,
+  offersHistory,
+} from '../lib/search-permissions';
 import type { SidePanelMode } from '../lib/side-panel';
 import { captureOrigins, socialInfo, type CaptureService, type SocialNetwork } from '../lib/social';
-import { enableInitialSites, listSocialSites, socialStartKey } from '../lib/social-sites';
+import {
+  enableInitialSites,
+  InitialPermissionsDenied,
+  listSocialSites,
+  socialStartKey,
+} from '../lib/social-sites';
 import { userErrorMessage } from '../lib/user-error';
 import { toast } from './dialogs';
 import { button, el } from './elements';
@@ -42,6 +55,7 @@ export async function showSocialStart(main: HTMLElement) {
   const sites = el('div', 'social-start-sites');
   let sidebar: HTMLInputElement | undefined;
   let siteIcons: HTMLInputElement | undefined;
+  let history: HTMLInputElement | undefined;
   let mode: SidePanelMode = 'social';
   if (hasPanel) {
     const radio = (group: HTMLElement, id: string, checked: boolean, name: string, hint?: string) => {
@@ -119,34 +133,50 @@ export async function showSocialStart(main: HTMLElement) {
     const toolbarIntro = el('div');
     toolbarIntro.append(heading, hint);
     toolbar.append(toolbarIntro);
-    const inPage = (await api.storage.local.get(pagePanelKey))[pagePanelKey] !== false;
+    const setup = await api.storage.local.get([pagePanelKey, historyKey]);
+    const inPage = setup[pagePanelKey] !== false;
     sidebar = radio(toolbar, 'sidebar', inPage, uiText('ページ内サイドバー', 'In-page sidebar'));
     radio(toolbar, 'library', !inPage, uiText('TrueFavの一覧', 'TrueFav library'));
     panel.append(choices, toolbar);
     // SNSの選択やツールバーの動作にかかわらず、一覧でも使える。
-    const icons = el('div', 'social-start-options social-start-icons');
-    const row = el('label');
-    siteIcons = el('input');
-    siteIcons.type = 'checkbox';
-    siteIcons.value = 'favicon';
-    siteIcons.checked = true;
-    const label = uiText('サイトのアイコンを表示', 'Show site icons');
-    const description = el(
-      'small',
-      '',
+    const extras = el('div', 'social-start-options social-start-icons');
+    function extra(value: string, label: string, hint: string) {
+      const row = el('label');
+      const input = el('input');
+      input.type = 'checkbox';
+      input.value = value;
+      input.checked = true;
+      const description = el('small', '', hint);
+      description.id = 'first-' + value + '-hint';
+      input.setAttribute('aria-label', label);
+      input.setAttribute('aria-describedby', description.id);
+      const caption = el('span');
+      caption.append(el('strong', '', label), description);
+      row.append(input, caption);
+      extras.append(row);
+      return input;
+    }
+    siteIcons = extra(
+      'favicon',
+      uiText('サイトのアイコンを表示', 'Show site icons'),
       uiText(
         '「選択を反映」でChromeの許可を求め、端末内のアイコンを一覧とサイドバーに表示します。',
         'Apply selection to ask Chrome for permission to show icons from this device in your library and sidebar.',
       ),
     );
-    description.id = 'first-site-icons-hint';
-    siteIcons.setAttribute('aria-label', label);
-    siteIcons.setAttribute('aria-describedby', description.id);
-    const caption = el('span');
-    caption.append(el('strong', '', label), description);
-    row.append(siteIcons, caption);
-    icons.append(row);
-    panel.append(icons);
+    // 旧版で初回案内を保留していた場合や、設定画面で既に選択した場合には勧めない。
+    if (setup[historyKey] === 'offer' && offersHistory(api))
+      history = extra(
+        'history',
+        historyOption(),
+        uiText(
+          '「選択を反映」でChromeに履歴へのアクセス許可を求めます。',
+          'Apply selection to ask Chrome for access to browsing history.',
+        ) +
+          ' ' +
+          historyDescription(),
+      );
+    panel.append(extras);
     sites.append(el('h3', '', uiText('よく使うSNSを選ぶ', 'Choose your social sites')));
   }
   const prompt = el(
@@ -207,8 +237,8 @@ export async function showSocialStart(main: HTMLElement) {
       '',
       hasPanel
         ? uiText(
-            'サイドバーやアイコンの動作、SNS連携は後から設定で変更できます。',
-            'You can change the sidebar, toolbar icon and social sites later in Settings.',
+            'これらの項目は後から設定で変更できます。',
+            'You can change these options later in Settings.',
           )
         : uiText(
             '後から「SNS連携」でサイトや操作を変更できます。',
@@ -221,7 +251,9 @@ export async function showSocialStart(main: HTMLElement) {
   panel.append(sites, notice, footer);
   foldInitialOptions(
     panel,
-    uiText('SNSの保存を設定する（Xはオン）', 'Choose social sites to save from (X is on)'),
+    history
+      ? uiText('SNSとクイック検索を設定（Xはオン）', 'Set up social sites and quick search (X is on)')
+      : uiText('SNSの保存を設定する（Xはオン）', 'Choose social sites to save from (X is on)'),
     later,
   );
 
@@ -230,28 +262,51 @@ export async function showSocialStart(main: HTMLElement) {
     panel.remove();
   }
   function changed(changes: Record<string, chrome.storage.StorageChange>, area: string) {
-    if (area === 'local' && changes[socialStartKey] && changes[socialStartKey].newValue !== true) hide();
+    if (area !== 'local') return;
+    if (changes[socialStartKey] && changes[socialStartKey].newValue !== true) hide();
+    if (history && changes[historyKey] && changes[historyKey].newValue !== 'offer') {
+      history.closest('label')?.remove();
+      history = undefined;
+    }
   }
+  async function applyPermissions(selected: SocialNetwork[]) {
+    const includeHistory = history?.checked === true;
+    try {
+      await enableInitialSites(selected, { siteIcons: siteIcons?.checked, history: includeHistory });
+    } catch (error) {
+      if (!(error instanceof InitialPermissionsDenied) || !includeHistory) throw error;
+      // 一括許可が取り消されたら、履歴を外して他の選択をそのまま再試行できる。
+      if (history) history.checked = false;
+      if (selected.length || siteIcons?.checked) throw error;
+      return historyDenied();
+    }
+    if (includeHistory && history && !(await enableGrantedSuggestions(api, 'history')))
+      return historyDenied();
+    return '';
+  }
+
   async function finish(save: boolean) {
     if (apply.disabled || !panel.isConnected) return;
     notice.textContent = '';
     const inputs = panel.querySelectorAll('input');
     for (const input of inputs) input.disabled = true;
     apply.disabled = later.disabled = true;
+    let warning = '';
     try {
       if (save) {
         const selected: SocialNetwork[] = [];
         if (mode !== 'bookmarks')
           for (const [network, input] of picks) if (network !== 'x' && input.checked) selected.push(network);
-        // 選択前には権限要求・ページ取得をしない。拒否時はXを含めて設定を変えない。
-        await enableInitialSites(selected, siteIcons?.checked);
+        warning = await applyPermissions(selected);
         if ((mode === 'bookmarks' || picks.get('x')?.checked === false) && library.settings.captureEnabled)
           library.settings = await updateSettings({ captureEnabled: false });
         if (sidebar) await api.storage.local.set({ [filterKey]: { mode }, [pagePanelKey]: sidebar.checked });
       }
+      if (history && (await api.storage.local.get(historyKey))[historyKey] === 'offer')
+        await api.storage.local.set({ [historyKey]: false });
       await api.storage.local.remove(socialStartKey);
       hide();
-      if (save) toast(uiText('設定を保存しました', 'Settings saved'));
+      if (save) toast(warning || uiText('設定を保存しました', 'Settings saved'));
     } catch (error) {
       notice.textContent = userErrorMessage(
         error,

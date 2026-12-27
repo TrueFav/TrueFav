@@ -1,11 +1,12 @@
 import { articleVersionKey, changeArticle } from './article-store';
-import { dropCardPreferences, dropSearchChoices } from './card-local';
+import { dropCardPreferences } from './card-local';
 import { commitWrites, request } from './indexed-db';
 import { localFileUrl, nextDate } from './library-record';
 import { dropLocalFile } from './local-file-index';
 import { dropMcpHistory } from './mcp-changes';
 import { isNoteUrl } from './note';
 import { libraryDatabase as db } from './profile-context';
+import { dropRecentCards } from './recent-cards';
 import { notify } from './repository-state';
 import { indexSavedLink } from './saved-link-index';
 import { memoBase } from './sync-merge';
@@ -55,7 +56,7 @@ async function removeContent(
 
 // 配列で保存している履歴は1件ずつ読み直さず、まとめて更新する。
 async function removeHistory(tx: IDBTransaction, hidden: ReadonlySet<string>, removed: ReadonlySet<string>) {
-  await dropSearchChoices(tx, hidden);
+  await dropRecentCards(tx.objectStore('meta'), hidden);
   await dropMcpHistory(tx, removed);
 }
 

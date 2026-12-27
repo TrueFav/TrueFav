@@ -23,6 +23,7 @@ import { hasPagePanel, panelSender, registerPagePanel } from './lib/page-panel';
 import { watchPagePanelAuto } from './lib/page-panel-auto';
 import { openSearchWindow } from './lib/search-window';
 import { initializeSearchSettings, registerSearch } from './lib/search-command';
+import { removeLegacySearchRanking } from './lib/card-local';
 import { registerNewTab } from './lib/new-tab';
 import { validateCaptureRecovery } from './lib/capture-recovery';
 import { detailVisit, isDetailVisit, visitLibrary } from './lib/library-visit';
@@ -62,6 +63,8 @@ webext().permissions?.onRemoved?.addListener((removed) => {
   void dropRevokedSocialSites(removed).catch(reportSocialFailure);
 });
 webext().runtime.onStartup?.addListener(() => {
+  // 更新時に端末の終了などで集計を消せなかった場合も、次の起動で再試行する。
+  void removeLegacySearchRanking().catch(() => {});
   void restoreSocialSites().catch(reportSocialFailure);
 });
 
@@ -83,6 +86,7 @@ const languageReady = webext().storage?.local?.get
 webext().runtime.onInstalled.addListener((details) => {
   // 初回設定の書き込みが始まる前に、既存の保存領域が空か確認する。
   void initializeSearchSettings(webext(), details).catch(() => {});
+  if (details?.reason === 'update') void removeLegacySearchRanking().catch(() => {});
   if (details?.reason === 'update' && details.previousVersion && webext().storage?.local) {
     const current = webext().runtime.getManifest().version;
     if (details.previousVersion !== current)

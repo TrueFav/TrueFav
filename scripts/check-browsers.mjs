@@ -37,7 +37,7 @@ function checkPermissions(manifest, target) {
   assert.deepEqual(
     manifest[unused],
     target === 'chrome'
-      ? ['favicon', 'tabs', 'bookmarks', 'webRequest']
+      ? ['favicon', 'tabs', 'bookmarks', 'webRequest', 'history']
       : target === 'chromium'
         ? ['webRequest']
         : undefined,

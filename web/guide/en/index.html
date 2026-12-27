@@ -660,8 +660,8 @@
                 If the page doesn’t support it, the search box opens in a separate window.
               </li>
               <li>
-                The sidebar’s default filters still apply to saved links shown before you type, in TrueFav New
-                Tab and in the address bar. In the sidebar, Quick Search or a new tab, press
+                The sidebar’s default filters still apply to saved links in TrueFav New Tab and in the address
+                bar. In the sidebar, Quick Search or a new tab, press
                 <strong>Tab</strong> for the next suggestion or <strong>Shift+Tab</strong> for the previous
                 one. You can also use <strong>↑ ↓</strong>. Press <strong>Enter</strong> to confirm. In the
                 address bar, type <strong>tf</strong>, press <strong>Tab</strong> and use Chrome’s usual
@@ -687,24 +687,20 @@
               </li>
             </ol>
             <p>
-              In the Chrome extension 0.20.3, go to Advanced → Quick search and turn on “Prioritize frequent
-              and recent links”. If “café” matches several saved cafés, the ones you open often can move up
-              the list. Pinned links stay in order. This option is off by default. Turning it off clears the
-              records on this device.
+              To find a page you forgot to save, turn on
+              <strong>Suggest pages from Chrome history</strong> under Advanced → Quick search and grant
+              access in Chrome. The box is preselected during setup on a fresh install. Choosing Later or
+              upgrading leaves it off.
             </p>
             <p>
-              With this option on, TrueFav 0.23.2 or later shows up to five recent saved links from Main
-              before you type in Quick search. Press <strong>Tab</strong> to select a link and
-              <strong>Enter</strong> to open it. If “Show search suggestions on new tabs” is also on, TrueFav
-              New Tab 1.1.4 or later shows these links too. Saved links you open from those suggestions also
-              count.
+              In Main, Quick search shows up to five recent pages before you type. As you type, pages with
+              matching titles or URLs appear alongside saved results. Press <strong>Tab</strong> to select a
+              page and <strong>Enter</strong> to open it. If you also allow open tab suggestions, you can
+              switch to a tab with the same URL.
             </p>
             <p>
-              With “Suggest open tabs” on and tab access granted, suggestions shown before you type also favor
-              switching to an existing tab with the same URL. If usage tracking is on, TrueFav counts a tab
-              switch as an opening only when you select a TrueFav suggestion and successfully switch to a tab
-              matching a saved link’s URL. It does not record ordinary tab switches in Chrome or visits to
-              unsaved pages. TrueFav keeps usage records for up to 200 links on this device.
+              TrueFav searches history on your device and skips incognito windows and additional profiles.
+              Turning off “Suggest pages from Chrome history” revokes access and leaves Chrome history intact.
             </p>
             <p>
               To assign or change the shortcut, select
@@ -721,6 +717,14 @@
               Enable the optional <strong>TrueFav New Tab</strong> extension alongside TrueFav for Chrome
               0.20.0 or later to put a TrueFav search box on new tabs. With New Tab 1.0.0 or the main
               extension 0.20.0, searches still open in your library.
+            </p>
+            <p>
+              If you allow history access in TrueFav 0.26.2 or later and enable “Show search suggestions on
+              new tabs”, the main extension also sends matching titles and URLs to TrueFav New Tab 1.2.1 or
+              later on this device, only in the active regular tab. Before you type, you see up to 5 recent
+              pages. As you type, you see up to 6 suggestions in total from saved items, open tabs and
+              history. New Tab itself does not request history access. With “Show only search before typing”
+              on, recent pages stay hidden until you type.
             </p>
             <p>
               In <strong>TrueFav New Tab 1.1.3</strong>, press <strong>Tab</strong> after opening a new tab to
@@ -893,7 +897,8 @@
             <h2>Keep a social post</h2>
             <p>
               You can save links and notes in the Chrome extension without any setup. To configure social
-              saving, expand <strong>Choose social sites to save from (X is on)</strong> above the library.
+              saving, expand <strong>Set up social sites and quick search (X is on)</strong> above the
+              library.
             </p>
             <p>
               Under Choose your social sites, only X is enabled by default. Opening the panel requests no

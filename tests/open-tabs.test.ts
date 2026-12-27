@@ -1,9 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import 'fake-indexeddb/auto';
 import { activateTab, combineSuggestions, matchingTabs, preferOpenTabs } from '../src/lib/open-tabs';
 import { openTabsKey } from '../src/lib/quick-search';
-import { removePosts, saveBookmark, searchRanking, setSearchRanking } from '../src/lib/repository';
 
 const here = {
   id: 1,
@@ -111,7 +109,7 @@ test('候補が6件埋まっても先頭タブの詳細は同じURLの保存カ�
   assert.equal('detail' in tab, false);
 });
 
-test('入力前は保存した5件の順番と題を維持し、同じウィンドウの新しいタブを優先する', async () => {
+test('入力前は最近の履歴5件の順番と題を維持し、同じウィンドウの新しいタブを優先する', async () => {
   const { api, state } = fixture();
   const links = Array.from({ length: 5 }, (_, i) => ({ title: '保存 ' + i, url: target.url + '/' + i }));
   state.tabs = [
@@ -123,35 +121,33 @@ test('入力前は保存した5件の順番と題を維持し、同じウィン�
     { ...target, id: 24, url: links[1].url, lastAccessed: 600, pendingUrl: links[2].url },
     { ...target, id: 25, url: 'https://unrelated.example/' },
   ];
-  assert.deepEqual(await preferOpenTabs(api, here, []), []);
+  assert.deepEqual(await preferOpenTabs(api, here, { history: [] }), []);
   state.enabled = false;
-  assert.deepEqual(await preferOpenTabs(api, here, links), links);
+  assert.deepEqual(await preferOpenTabs(api, here, { history: links }), links);
   state.enabled = true;
   state.granted = false;
-  assert.deepEqual(await preferOpenTabs(api, here, links), links);
+  assert.deepEqual(await preferOpenTabs(api, here, { history: links }), links);
   assert.equal(state.reads, 0);
   state.granted = true;
   assert.deepEqual(
-    await preferOpenTabs(api, here, links),
+    await preferOpenTabs(api, here, { history: links }),
     links.map((link, i) => ({ ...link, tabId: i === 0 ? 20 : 10 + i })),
   );
 });
 
-test('保存済みURLへTrueFavから移動できた時だけ、記録オンなら利用順に加える', async (t) => {
+test('履歴にあるページのタイトルが変わっても、同じURLが開いていればそのタブへ移動する', async () => {
   const { api, state } = fixture();
-  const link = await saveBookmark(
-    { url: target.url, title: '保存した題', memo: '', text: '', tags: [] },
-    'new',
-  );
-  t.after(async () => {
-    await setSearchRanking(false);
-    await removePosts([link.id]);
-  });
+  const old = { title: '春の読書会', url: target.url, history: true as const };
+  assert.deepEqual(await preferOpenTabs(api, here, { history: [old], text: '読書会' }), [
+    { ...old, tabId: target.id },
+  ]);
+  assert.equal(state.reads, 1);
+});
+
+test('切り替え中にURLが変化した場合とウィンドウの移動に失敗した場合を判別する', async () => {
+  const { api, state } = fixture();
   const move = () => activateTab(api, here, target.id, target.url);
-  await setSearchRanking(false);
   assert.ok(await move());
-  assert.equal(await searchRanking(), undefined);
-  await setSearchRanking(true);
   state.redirected = true;
   assert.equal(await move(), false);
   state.redirected = false;
@@ -161,10 +157,7 @@ test('保存済みURLへTrueFavから移動できた時だけ、記録オンな�
   const other = { ...target, id: 3, url: target.url + '#other' };
   state.tabs.push(other);
   assert.ok(await activateTab(api, here, other.id, other.url));
-  await matchingTabs(api, '森', here);
-  assert.deepEqual(await searchRanking(), []);
   assert.ok(await move());
-  assert.deepEqual(await searchRanking(), [link.id]);
 });
 
 test('選んだ既存タブを再読み込みせずアクティブにし、所属ウィンドウにフォーカスを移す', async () => {

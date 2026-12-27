@@ -1,5 +1,6 @@
 import { currentLanguage, uiText } from '../lib/i18n';
 import {
+  historyKey,
   openTabsKey,
   searchFilterKey,
   switchOpenTab,
@@ -9,7 +10,6 @@ import {
 } from '../lib/quick-search';
 import { profilePicker, closedLibrary } from './profile-picker';
 import { bindSearch } from './search-box';
-import { rankingKey } from '../lib/search-ranking';
 import { el, button, icon } from './elements';
 import './styles/quick-search.css';
 
@@ -64,7 +64,6 @@ const box = bindSearch(input, menu, {
           type: 'truefav:quick-search:suggest',
           text: '',
           recent: true,
-          includeTabs: true,
         })
       : [],
   suggest: async (text) => {
@@ -85,9 +84,7 @@ const box = bindSearch(input, menu, {
   open: async (url) => {
     const privateSearch = picker.current !== undefined;
     if (privateSearch && !(await picker.send({ kind: 'check' }))?.ok) return false;
-    return (
-      (await chrome.runtime.sendMessage({ type: 'truefav:quick-search:open', url, privateSearch })) === true
-    );
+    return (await chrome.runtime.sendMessage({ type: 'truefav:quick-search:open', url })) === true;
   },
   close,
 });
@@ -128,20 +125,26 @@ async function configure() {
     input.focus();
   }
 }
-const changesToRanking = new BroadcastChannel(rankingKey);
-changesToRanking.onmessage = box.refreshRecent;
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) box.clear();
-  else box.refreshRecent();
+  else box.refresh();
 });
-window.addEventListener('pagehide', () => changesToRanking.close(), { once: true });
+// 表示中に履歴が消去されたら、古い候補と進行中の問い合わせを無効にする。
+chrome.history?.onVisitRemoved?.addListener(box.refresh);
 chrome.storage.onChanged.addListener((changes, area) => {
-  if (area === 'local' && (changes[webSearchKey] || changes[openTabsKey] || changes[searchFilterKey])) {
-    if (changes[openTabsKey]) box.clear();
+  if (
+    area === 'local' &&
+    (changes[webSearchKey] || changes[openTabsKey] || changes[historyKey] || changes[searchFilterKey])
+  ) {
+    if (changes[openTabsKey] || changes[historyKey]) box.clear();
     void configure();
   }
 });
-chrome.permissions.onRemoved.addListener(() => void configure());
+chrome.permissions.onRemoved.addListener((change) => {
+  if (change.permissions?.some((permission) => permission === 'history' || permission === 'tabs'))
+    box.clear();
+  void configure();
+});
 document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape' && !event.isComposing && event.target !== input) close();
 });

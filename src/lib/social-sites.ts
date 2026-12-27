@@ -193,9 +193,14 @@ export async function offerSocialStart(reason?: string) {
     await webext().storage.local.set({ [socialStartKey]: true });
 }
 
+export class InitialPermissionsDenied extends UserError {}
+
 // 既定ドメインだけを対象にし、追加サーバーは従来どおり「SNS連携」で検証する。
 // 権限ダイアログは利用者のクリックから直接、選択した分を一度に開く。
-export async function enableInitialSites(selected: SocialNetwork[], siteIcons = false) {
+export async function enableInitialSites(
+  selected: SocialNetwork[],
+  { siteIcons, history }: { siteIcons?: boolean; history?: boolean } = {},
+) {
   const sites = [...new Set(selected)].map((network) => {
     const origin = socialOrigins[network];
     if (!Object.hasOwn(socialOrigins, network) || !hasCaptureAdapter(network) || isManualOnlyUrl(origin))
@@ -204,15 +209,18 @@ export async function enableInitialSites(selected: SocialNetwork[], siteIcons = 
       );
     return { origin, network };
   });
-  if (!sites.length && !siteIcons) return;
+  const permissions: ('favicon' | 'history')[] = [];
+  if (siteIcons) permissions.push('favicon');
+  if (history) permissions.push('history');
+  if (!sites.length && !permissions.length) return;
   const api = webext();
   const origins = sites.map(({ origin }) => pattern(origin));
   const access: chrome.permissions.Permissions = {};
   if (origins.length) access.origins = origins;
-  if (siteIcons) access.permissions = ['favicon'];
+  if (permissions.length) access.permissions = permissions;
   if (!(await api.permissions.request(access)))
-    throw new UserError(
-      siteIcons
+    throw new InitialPermissionsDenied(
+      siteIcons || history
         ? uiText(
             '許可されませんでした。不要な項目のチェックを外すか、もう一度お試しください。',
             'Permission was denied. Uncheck any options you don’t need or try again.',
@@ -221,6 +229,17 @@ export async function enableInitialSites(selected: SocialNetwork[], siteIcons = 
     );
   if (!sites.length) return;
 
+  try {
+    await registerInitialSites(sites, origins);
+  } catch (error) {
+    // 一括許可の後で登録できなかった場合、未設定の履歴権限を残さない。
+    if (history) await api.permissions.remove({ permissions: ['history'] });
+    throw error;
+  }
+}
+
+async function registerInitialSites(sites: Site[], origins: string[]) {
+  const api = webext();
   await withSiteLock(async () => {
     const registered = await listSocialSites();
     const { choices } = await readChoices(registered);

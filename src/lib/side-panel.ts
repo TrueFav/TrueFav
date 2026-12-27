@@ -31,7 +31,6 @@ interface Options {
   links?: readonly string[];
   // 端末内のサイドバーだけ。アドレスバーや外部拡張の候補に内部URLを含めない。
   pinnedNotes?: boolean;
-  ranking?: readonly string[];
   excludeUrls?: Pick<ReadonlySet<string>, 'has'>;
 }
 
@@ -96,19 +95,6 @@ function panelUrl(item: Favorite) {
 export function sidePanelNetwork(item: Favorite): string | undefined {
   const href = panelUrl(item);
   return href ? networkFor(item, href) : undefined;
-}
-
-// 入力前の候補では少数のカードだけを順に読む。一覧用の索引やタグ候補を組み立てない。
-export function panelLinkFilter(settings: SidePanelSettings) {
-  const { mode, network } = settings;
-  const tags = panelTags(settings);
-  return (item: Favorite) => {
-    const href = panelUrl(item);
-    if (!href || tags.some((tag) => !item.tags.includes(tag))) return false;
-    const service = networkFor(item, href);
-    if (network && service !== network) return false;
-    return mode === 'all' || !!service === (mode === 'social');
-  };
 }
 
 export const linkPinsKey = 'truefav:side-panel:links';
@@ -210,12 +196,6 @@ function indexLinks(posts: readonly Favorite[]) {
         ? Math.max(0, Math.floor(options.limit))
         : 50;
     const pins = new Map(options.links?.map((id, index) => [id, index]));
-    // 検索語のない「最近の保存」には開いた順を混ぜない。固定リンクの順序も維持する。
-    if (words.length && options.ranking) {
-      for (const id of options.ranking) {
-        if (!pins.has(id)) pins.set(id, pins.size);
-      }
-    }
     const kept: Favorite[] = [],
       recent: Favorite[] = [];
     let total = 0;
@@ -295,7 +275,7 @@ export function sidePanelCandidates(
 
 export function quickCardCandidates(
   posts: readonly Favorite[],
-  options: Pick<Options, 'query' | 'links' | 'ranking' | 'limit'>,
+  options: Pick<Options, 'query' | 'links' | 'limit'>,
 ) {
   return panelIndex(posts).library({ ...options, suggestSimilar: true });
 }

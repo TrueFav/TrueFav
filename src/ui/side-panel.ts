@@ -3,8 +3,7 @@ import { editionName, identifyEdition } from '../lib/edition';
 import { webext } from '../lib/extension';
 import { currentLanguage, languageKey, uiText } from '../lib/i18n';
 import { createShortcutStore, libraryShortcutsKey } from '../lib/library-shortcuts';
-import { listLibraryPosts, searchRanking, subscribe } from '../lib/repository';
-import { rankingKey } from '../lib/search-ranking';
+import { listLibraryPosts, subscribe } from '../lib/repository';
 import {
   showSidebarPinsKey,
   normalizeSidePanelSettings,
@@ -41,7 +40,6 @@ const batch = 50;
 let limit = batch;
 let posts: Favorite[] = [];
 let pinned: string[] = [];
-let ranking: string[] | undefined;
 let filters = normalizeSidePanelSettings();
 const shortcuts = createShortcutStore(false);
 let showIcons = false;
@@ -384,14 +382,6 @@ function link(item: Favorite) {
     entry.href = safeUrl(item.url);
     entry.target = '_blank';
     entry.rel = 'noopener noreferrer';
-    const chosen = (event: MouseEvent) => {
-      if (ranking && !event.defaultPrevented && (event.button === 0 || event.button === 1))
-        void api.runtime
-          .sendMessage({ type: 'truefav:quick-search:chosen', url: entry.href })
-          .catch(() => {});
-    };
-    entry.addEventListener('click', chosen);
-    entry.addEventListener('auxclick', chosen);
   } else {
     entry.type = 'button';
     entry.onclick = () => void visit({ kind: 'edit', id: item.id });
@@ -451,7 +441,6 @@ function render(refreshControls = false): string | undefined {
     limit,
     links: showPins ? pins : [],
     pinnedNotes: showPins,
-    ranking,
     excludeUrls: sideSearch.tabs.size ? sideSearch.tabs : undefined,
   });
   const { mode, tag, network } = filters;
@@ -546,25 +535,10 @@ function render(refreshControls = false): string | undefined {
 }
 
 let generation = 0;
-let rankingRevision = 0;
-async function refreshRanking() {
-  const n = ++rankingRevision;
-  const next = await searchRanking().catch(() => undefined);
-  if (n !== rankingRevision) return;
-  const reset = ranking && !next;
-  ranking = next;
-  // 別タブでリンクを選んでも、選択中の並びは次の入力まで変えない。
-  if (reset && search.value.trim()) render();
-}
 async function load() {
   const current = ++generation;
   try {
-    const [records, local, ids] = await Promise.all([
-      listLibraryPosts(),
-      shortcuts.load(),
-      listCardPins(),
-      refreshRanking(),
-    ]);
+    const [records, local, ids] = await Promise.all([listLibraryPosts(), shortcuts.load(), listCardPins()]);
     if (current !== generation) return;
     posts = records;
     pins = ids;
@@ -620,8 +594,6 @@ async function start() {
   });
   const channel = new BroadcastChannel(libraryShortcutsKey);
   channel.onmessage = load;
-  const rankChanges = new BroadcastChannel(rankingKey);
-  rankChanges.onmessage = refreshRanking;
   subscribe(load);
   onPinsChanged(refreshPins);
   await load();

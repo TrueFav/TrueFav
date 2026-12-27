@@ -74,6 +74,15 @@ let initialFocus = true;
 function send(id: string, message: unknown) {
   return chrome.runtime.sendMessage(id, message).catch(() => null);
 }
+function suggestionRequest(text: string) {
+  return {
+    type: 'truefav.new-tab.suggest',
+    text,
+    recent: text === '',
+    includeTabs: true,
+    includeHistory: true,
+  };
+}
 // すぐに新しいタブへ戻ると、表示が切り替わっても本体にはまだ非アクティブに見える。
 // 応答がない場合だけ、設定と未入力の候補を再照会する。入力文字や操作は再送しない。
 async function readVisible(id: string, kind: 'mode' | 'recent' | 'home') {
@@ -82,7 +91,7 @@ async function readVisible(id: string, kind: 'mode' | 'recent' | 'home') {
       ? 'truefav.new-tab.mode'
       : kind === 'home'
         ? 'truefav.new-tab.home'
-        : { type: 'truefav.new-tab.suggest', text: '', recent: true, includeTabs: true };
+        : suggestionRequest('');
   const n = sequence;
   let result = await send(id, message);
   for (const delay of [60, 180]) {
@@ -104,7 +113,7 @@ const box = bindSearch(input, menu, {
   suggest: async (text) => {
     const id = editions.value;
     if (!targets.includes(id)) return [];
-    const data = await send(id, { type: 'truefav.new-tab.suggest', text, includeTabs: true });
+    const data = await send(id, suggestionRequest(text));
     return editions.value === id && Array.isArray(data) ? data : [];
   },
   run: async (text, action) => {
@@ -123,9 +132,6 @@ const box = bindSearch(input, menu, {
   open: async (url) => {
     const id = editions.value;
     if (!targets.includes(id)) return false;
-    // 以前の本体は選択の記録に未対応でも、リンクはこれまでどおり開ける。
-    await send(id, { type: 'truefav.new-tab.chosen', url });
-    if (editions.value !== id) return false;
     location.assign(url);
     return true;
   },

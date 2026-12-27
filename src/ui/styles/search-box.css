@@ -75,7 +75,7 @@
   font: 500 12px system-ui;
   letter-spacing: 0.2px;
 }
-.quick-options .quick-tab span {
+.quick-options :is(.quick-tab, .quick-history) span {
   color: #3c684e;
   background: #edf4e9;
   padding: 3px 7px;
@@ -87,22 +87,26 @@
 .quick-options .quick-tab .icon {
   color: #4b765c;
 }
+.quick-options .quick-history span {
+  color: #775d4a;
+  background: #f8efe7;
+}
 @media (max-width: 480px) {
-  .quick-options .quick-tab {
+  .quick-options :is(.quick-tab, .quick-history) {
     display: grid;
     grid-template-columns: 18px minmax(0, 1fr) auto;
     gap: 2px 8px;
   }
-  .quick-options .quick-tab small {
+  .quick-options :is(.quick-tab, .quick-history) small {
     grid-column: 2;
     max-width: 100%;
     margin: 0;
   }
-  .quick-options .quick-tab span {
+  .quick-options :is(.quick-tab, .quick-history) span {
     grid-column: 3;
     grid-row: 1/3;
   }
-  .quick-options .quick-tab .icon {
+  .quick-options :is(.quick-tab, .quick-history) .icon {
     grid-row: 1/3;
   }
 }

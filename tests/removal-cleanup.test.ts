@@ -1,6 +1,8 @@
 import 'fake-indexeddb/auto';
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
+import { removeLegacySearchRanking } from '../src/lib/card-local';
+import { changeRecentCards, recentCards, recentCardsKey, recordRecentCard } from '../src/lib/recent-cards';
 import {
   changeMemoDraft,
   commitMcpRequest,
@@ -12,16 +14,12 @@ import {
   mergeRemote,
   pendingIds,
   readMemoDraft,
-  recordSearchChoice,
   removePosts,
-  searchRanking,
   setCardPin,
   setMeta,
-  setSearchRanking,
   undoMcpChanges,
   updateTrash,
 } from '../src/lib/repository';
-import { rankingKey } from '../src/lib/search-ranking';
 import { deletionMarker } from '../src/lib/validation';
 
 async function card(id: string) {
@@ -34,17 +32,17 @@ async function localData(id: string) {
   return {
     draft: await readMemoDraft(`card:${id}`),
     pinned: (await listCardPins()).includes(id),
-    ranked: (await searchRanking())?.includes(id),
+    recent: (await recentCards())?.entries.some((entry) => entry.id === id),
     history: (await mcpHistory()).filter((row) => row.id === id),
   };
 }
 
-// テスト群で同じDBを使うので、架空の受信箱と集計は試験ごとに元に戻す。
+// テスト群で同じDBを使うので、架空の受信箱と履歴は試験ごとに元に戻す。
 async function fixture(t: TestContext) {
   const inbox = 'truefav-mcp-export';
   const history = 'truefav-mcp-history';
   const originals = await Promise.all(
-    [inbox, history, rankingKey].map(async (name) => ({ name, value: await getMeta(name) })),
+    [inbox, history, recentCardsKey].map(async (name) => ({ name, value: await getMeta(name) })),
   );
   const ids: string[] = [];
   t.after(async () => {
@@ -57,7 +55,7 @@ async function fixture(t: TestContext) {
     state: { tag: '資料', files: false, memos: true },
     inbox: { key, allowed: ['bookmark'], automatic: false, done: [] },
   });
-  await setSearchRanking(true);
+  await changeRecentCards('start');
   async function add() {
     const requestId = crypto.randomUUID();
     const url = 'https://cleanup.example/' + requestId;
@@ -78,9 +76,9 @@ async function fixture(t: TestContext) {
     ids.push(id);
     await changeMemoDraft(`card:${id}`, undefined, { revision: requestId, memo: '書きかけ' });
     await setCardPin(id, true);
-    await recordSearchChoice(url);
+    await recordRecentCard(await card(id));
     const before = await localData(id);
-    assert.ok(before.draft && before.pinned && before.ranked);
+    assert.ok(before.draft && before.pinned && before.recent);
     assert.equal(before.history[0].requestId, requestId);
     return { id, requestId, before };
   }
@@ -89,13 +87,26 @@ async function fixture(t: TestContext) {
   return { ...target, other };
 }
 
+test('旧クイック検索の集計だけを破棄し、最近開いたカードや下書き、同期待ちの内容は維持する', async (t) => {
+  const { id, before, other } = await fixture(t);
+  const legacy = 'truefav:quick-search:ranking';
+  await setMeta(legacy, [{ id, count: 3, last: Date.now() }]);
+  const pending = await pendingIds();
+  await removeLegacySearchRanking();
+  assert.equal(await getMeta(legacy), undefined);
+  await removeLegacySearchRanking();
+  assert.deepEqual(await localData(id), before);
+  assert.deepEqual(await localData(other.id), other.before);
+  assert.deepEqual(await pendingIds(), pending);
+});
+
 for (const source of ['端末', '同期先'] as const) {
   test(
-    source + 'からのゴミ箱移動は検索候補の履歴だけを消し、完全削除は対象の下書き・ピン・MCP履歴も消す',
+    source + 'からのゴミ箱移動は最近開いたカードから外し、完全削除は対象の下書き・ピン・MCP履歴も消す',
     async (t) => {
       const { id, before, other } = await fixture(t);
       const saved = await card(id);
-      const hidden = { ...before, ranked: false };
+      const hidden = { ...before, recent: false };
       const later = (stamp: string) => new Date(Date.parse(stamp) + 1000).toISOString();
       if (source === '端末') {
         assert.equal(await updateTrash([saved], 'move'), 1);
@@ -112,7 +123,7 @@ for (const source of ['端末', '同期先'] as const) {
       assert.equal(restored.trashedAt, undefined);
       assert.equal(restored.memo, saved.memo);
       assert.deepEqual(await localData(id), hidden);
-      await recordSearchChoice(restored.url);
+      await recordRecentCard(restored);
       assert.deepEqual(await localData(id), before);
 
       if (source === '端末') {
@@ -123,16 +134,16 @@ for (const source of ['端末', '同期先'] as const) {
       }
       assert.ok((await card(id)).purged);
       assert.equal((await pendingIds()).has(id), source === '端末');
-      assert.deepEqual(await localData(id), { draft: undefined, pinned: false, ranked: false, history: [] });
+      assert.deepEqual(await localData(id), { draft: undefined, pinned: false, recent: false, history: [] });
       assert.deepEqual(await localData(other.id), other.before);
     },
   );
 }
 
-test('MCPの新規保存を取り消したら、ゴミ箱から戻せる情報を保ち、検索の集計からは外す', async (t) => {
+test('MCPの新規保存を取り消したら、ゴミ箱から戻せる情報を保ち、最近開いたカードからは外す', async (t) => {
   const { id, requestId, before, other } = await fixture(t);
   assert.equal(await undoMcpChanges([requestId]), 1);
   assert.ok((await card(id)).trashedAt);
-  assert.deepEqual(await localData(id), { ...before, ranked: false, history: [] });
+  assert.deepEqual(await localData(id), { ...before, recent: false, history: [] });
   assert.deepEqual(await localData(other.id), other.before);
 });

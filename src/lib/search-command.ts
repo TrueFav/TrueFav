@@ -2,11 +2,10 @@ import { hasPagePanel, panelSender } from './page-panel';
 import { uiText } from './i18n';
 import { detailVisit, isDetailVisit, visitLibrary } from './library-visit';
 import { searchIntent, webSearchEnabled, webSearchKey, type SearchAction } from './quick-search';
-import { recentLinks, searchSuggestions } from './quick-search-results';
+import { quickSuggestions, searchSuggestions } from './quick-search-results';
 import { activateTab, matchingTabs } from './open-tabs';
-import { newTabSuggestionsKey, openTabLabel, openTabsKey, type SearchLink } from './quick-search';
+import { historyKey, newTabSuggestionsKey, openTabLabel, openTabsKey, type SearchLink } from './quick-search';
 import { registerSearchWindow } from './search-window';
-import { recordSearchChoice } from './repository';
 import { safeUrl } from './validation';
 
 type Launch = (source?: chrome.tabs.Tab) => Promise<number | undefined>;
@@ -118,11 +117,7 @@ function registerOmnibox(api: typeof chrome, launch: Launch) {
       .then(async ([tab]) => {
         if (!tab?.active || tab.incognito || !text.trim()) return;
         if (picked?.tabId != null) return activateTab(api, tab, picked.tabId, picked.url);
-        if (picked) {
-          await navigate(api, tab, text, where);
-          await recordSearchChoice(picked.url).catch(() => {});
-          return true;
-        }
+        if (picked) return navigate(api, tab, text, where);
         return runSearch(api, launch, tab, text, action, where);
       })
       .catch(() => {});
@@ -137,7 +132,8 @@ export async function initializeSearchSettings(
   if (details?.reason !== 'install' || details.previousVersion || !hasPagePanel(api)) return;
   // 読み込み直しなどで既存の保存領域がある場合や、確認できない場合も初期値で上書きしない。
   if ((await api.storage.local.getBytesInUse(null)) !== 0) return;
-  await api.storage.local.set({ [webSearchKey]: true, [newTabSuggestionsKey]: true });
+  // offer は初回案内での選択候補。許可が確定するまでは履歴を参照しない。
+  await api.storage.local.set({ [webSearchKey]: true, [newTabSuggestionsKey]: true, [historyKey]: 'offer' });
 }
 
 export function registerSearch(api: typeof chrome, launch: Launch) {
@@ -145,6 +141,8 @@ export function registerSearch(api: typeof chrome, launch: Launch) {
   registerSearchWindow(api);
   registerOmnibox(api, launch);
   api.permissions.onRemoved.addListener((change) => {
+    if (change.permissions?.includes('history'))
+      void api.storage.local.set({ [historyKey]: false }).catch(() => {});
     if (change.permissions?.includes('tabs'))
       void api.storage.local.set({ [openTabsKey]: false }).catch(() => {});
     if (change.permissions?.includes('search'))
@@ -170,13 +168,6 @@ export function registerSearch(api: typeof chrome, launch: Launch) {
       matchingTabs(api, message.text, tab).then(reply, () => reply([]));
       return true;
     }
-    if (message?.type === 'truefav:quick-search:chosen') {
-      recordSearchChoice(message.url).then(
-        () => reply(true),
-        () => reply(false),
-      );
-      return true;
-    }
     if (
       message?.type === 'truefav:quick-search:run' ||
       message?.type === 'truefav:quick-search:open' ||
@@ -199,13 +190,9 @@ export function registerSearch(api: typeof chrome, launch: Launch) {
             return (await visitLibrary(await launch(source), detailVisit(message.detail))) === 'opened';
           }
           if (message.type === 'truefav:quick-search:open') {
-            // 新しいタブが開くと検索窓は消えるので、本体側で選択の記録まで完了する。
             const url = safeUrl(message.url);
             if (!url) return false;
-            await navigate(api, source, url, 'newForegroundTab');
-            // 追加プロファイルから開いたURLをメインの候補順位に記録しない。
-            if (!message.privateSearch) await recordSearchChoice(url).catch(() => {});
-            return true;
+            return navigate(api, source, url, 'newForegroundTab');
           }
           return runSearch(
             api,
@@ -220,11 +207,14 @@ export function registerSearch(api: typeof chrome, launch: Launch) {
       return true;
     }
     if (message?.type === 'truefav:quick-search:suggest' && typeof message.text === 'string') {
-      const rows =
-        message.text === '' && message.recent === true
-          ? recentLinks(api, tab)
-          : searchSuggestions(api, message.text, tab, true);
-      rows.then(reply, () => reply([]));
+      if (
+        message.text.length > 512 ||
+        (!message.text.trim() && !(message.text === '' && message.recent === true))
+      ) {
+        reply([]);
+        return false;
+      }
+      quickSuggestions(api, tab, message.text).then(reply, () => reply([]));
       return true;
     }
     return false;

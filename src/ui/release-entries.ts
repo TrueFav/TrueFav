@@ -4,9 +4,16 @@ import { noticeVersion } from '../lib/release-notice';
 
 const styleNews =
   'Explore seven ways to use TrueFav on your phone and computer in Getting started. Watch short videos and try each example with sample cards.';
+const historyNews =
+  'In the Chrome extension, you can now allow Quick search to suggest pages from Chrome history. Turn on new tab suggestions to see them in TrueFav New Tab 1.2.1 or later too. TrueFav no longer keeps its own quick search history.';
 const playbackNews =
   'Sync now updates only the cards that changed. You can keep watching a video in the list when another card arrives or you add a note to the video. TrueFav also keeps your place as you read.';
 const usageText = translator({
+  [historyNews]: [
+    'Chrome 확장 프로그램의 빠른 검색에서 Chrome 방문 기록을 후보로 표시하도록 허용할 수 있습니다. 새 탭 검색 제안도 켜면 TrueFav New Tab 1.2.1 이상에서도 표시됩니다. TrueFav는 더 이상 빠른 검색 기록을 별도로 저장하지 않습니다.',
+    'Chrome 扩展的快速搜索可在获得许可后显示 Chrome 浏览历史记录中的页面。开启新标签页搜索建议后，TrueFav New Tab 1.2.1 及以上版本也会显示这些页面。TrueFav 不再单独记录快速搜索的使用历史。',
+    'Chrome 擴充功能的快速搜尋可在取得許可後顯示 Chrome 瀏覽記錄中的網頁。開啟新分頁搜尋建議後，TrueFav New Tab 1.2.1 以上版本也會顯示這些網頁。TrueFav 不再另外記錄快速搜尋的使用歷程。',
+  ],
   [playbackNews]: [
     '동기화할 때 변경된 카드만 업데이트합니다. 다른 카드가 추가되거나 재생 중인 동영상에 메모를 남겨도 목록에서 계속 시청할 수 있습니다. 읽고 있던 위치도 유지합니다.',
     '同步时只更新有变化的卡片。即使新增了其他卡片，或是给正在播放的视频添加了笔记，也能在列表中继续观看。阅读位置也会保留。',
@@ -24,6 +31,15 @@ export function recentReleases() {
   return [
     {
       version: noticeVersion,
+      paragraphs: [
+        usageText(
+          'Chrome拡張のクイック検索で、許可するとChromeの閲覧履歴からも候補を表示できます。新しいタブの検索候補もオンにすると、TrueFav New Tab 1.2.1以降でも使えます。クイック検索用の独自の履歴は廃止しました。',
+          historyNews,
+        ),
+      ],
+    },
+    {
+      version: '0.26.1',
       paragraphs: [
         usageText(
           '同期時に変更されたカードだけを更新するようにしました。別のカードが追加されたり、再生中の動画にメモを追記したりしても、一覧でそのまま視聴を続けられます。読んでいた位置も保ちます。',

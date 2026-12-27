@@ -67,9 +67,6 @@ export {
   type DraftTarget,
   readMemoDraft,
   changeMemoDraft,
-  searchRanking,
-  setSearchRanking,
-  recordSearchChoice,
 } from './card-local';
 
 // 画面・連携機能から使う入口を保つ。取引の一部だけを担う内部関数は公開しない。

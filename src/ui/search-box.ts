@@ -39,7 +39,8 @@ export function bindSearch(input: HTMLInputElement, menu: HTMLElement, options: 
   const list = el('div', 'quick-options');
   list.id = 'quick-options';
   list.setAttribute('role', 'listbox');
-  const recentTitle = el('div', 'quick-recent', uiText('最近開いたリンク', 'Recently opened links'));
+  const historyLabel = uiText('閲覧履歴', 'Browsing history');
+  const recentTitle = el('div', 'quick-recent');
   recentTitle.hidden = true;
   menu.append(recentTitle, list, error);
   input.classList.add('quick-input');
@@ -142,7 +143,11 @@ export function bindSearch(input: HTMLInputElement, menu: HTMLElement, options: 
       row.onclick = () =>
         void execute(() => options.switchTab({ tabId, url: link.url, title: link.title }), missingTabLabel());
     } else {
-      row.append(icon('bookmark'), title, el('small', '', url.hostname));
+      row.append(icon(link.history ? 'history' : 'bookmark'), title, el('small', '', url.hostname));
+      if (link.history && value) {
+        row.classList.add('quick-history');
+        row.append(el('span', '', historyLabel));
+      }
       row.onclick = () => {
         if (list.contains(row)) void execute(() => options.open(url.href));
       };
@@ -164,16 +169,20 @@ export function bindSearch(input: HTMLInputElement, menu: HTMLElement, options: 
     group.append(row, alternate);
     list.append(group);
   }
-  // 未入力時は保存済みリンクだけを並べる。同じURLのタブがあれば切り替える。
+  // 未入力の候補を開くには明示的な選択が必要。同じURLのタブがあれば切り替える。
   async function showRecent() {
     if (!suggest || document.hidden) return;
     const n = revision;
     const links = await options.recent().catch(() => []);
     if (n !== revision || document.hidden || input.value || !Array.isArray(links)) return;
     for (const link of links.slice(0, 5)) {
-      if (link) add({ url: link.url, title: link.title, tabId: link.tabId });
+      if (link) add({ url: link.url, title: link.title, tabId: link.tabId, history: link.history });
     }
     if (!rows.length) return;
+    // 旧版の本体は、TrueFavから開いたリンクを返す。
+    recentTitle.textContent = links.some((link) => link?.history)
+      ? historyLabel
+      : uiText('最近開いたリンク', 'Recently opened links');
     menu.hidden = recentTitle.hidden = false;
     list.setAttribute('aria-label', recentTitle.textContent || '');
     input.setAttribute('aria-expanded', 'true');
@@ -306,5 +315,5 @@ export function bindSearch(input: HTMLInputElement, menu: HTMLElement, options: 
     if (changed || !value) update();
   }
   setMode(false, false);
-  return { setMode, clear, submit, refreshRecent };
+  return { setMode, clear, submit, refreshRecent, refresh: update };
 }

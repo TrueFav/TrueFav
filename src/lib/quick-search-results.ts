@@ -1,11 +1,11 @@
 import { combineSuggestions, matchingTabs, preferOpenTabs } from './open-tabs';
 import { quickCardSearch } from './quick-card-search';
-import { listLibraryPosts, searchRanking, subscribe } from './repository';
+import { listLibraryPosts, subscribe } from './repository';
 import { listCardPins } from './pins';
-import { normalizeSidePanelSettings, panelLinkFilter, sidePanelCandidates } from './side-panel';
-import { recentSearchChoices } from './card-local';
+import { normalizeSidePanelSettings, sidePanelCandidates } from './side-panel';
+import { historyLinks } from './browser-history';
 import type { Favorite } from './types';
-import { searchFilterKey, type SearchLink } from './quick-search';
+import { historyEnabled, searchFilterKey, type SearchLink } from './quick-search';
 
 let cached: ReturnType<typeof listLibraryPosts> | undefined;
 let expiry: ReturnType<typeof setTimeout> | undefined;
@@ -21,24 +21,26 @@ function suggestion(item: Favorite): SearchLink {
   };
 }
 
-export async function recentLinks(api: typeof chrome, source?: chrome.tabs.Tab) {
-  const local = await api.storage.local.get(searchFilterKey);
-  const settings = normalizeSidePanelSettings(local[searchFilterKey]);
-  const items = await recentSearchChoices(panelLinkFilter(settings));
-  const links = items.map(suggestion);
-  return source ? preferOpenTabs(api, source, links) : links;
+// 履歴に対応した検索窓で共有する。新しいタブにはリンクのみを渡し、メモやカードの識別子は含めない。
+export async function quickSuggestions(
+  api: typeof chrome,
+  source: chrome.tabs.Tab,
+  text: string,
+  target: 'quick-search' | 'new-tab' = 'quick-search',
+) {
+  const [saved, history] = await Promise.all([
+    quickLinks(api, text, 6, target === 'quick-search'),
+    historyLinks(api, source, text),
+  ]);
+  const rows = await preferOpenTabs(api, source, { history, text, cards: saved });
+  // カードやタブの照合中に許可が取り消されたときは、履歴を除外して選び直す。
+  if (history.length && !(await historyEnabled(api)))
+    return preferOpenTabs(api, source, { history: [], text, cards: saved });
+  return rows;
 }
 
-export async function searchSuggestions(
-  api: typeof chrome,
-  text: string,
-  source?: chrome.tabs.Tab,
-  withDetails = false,
-) {
-  const [tabs, saved] = await Promise.all([
-    matchingTabs(api, text, source),
-    quickLinks(api, text, 6, withDetails),
-  ]);
+export async function searchSuggestions(api: typeof chrome, text: string, source?: chrome.tabs.Tab) {
+  const [tabs, saved] = await Promise.all([matchingTabs(api, text, source), quickLinks(api, text)]);
   return combineSuggestions(tabs, saved);
 }
 
@@ -61,19 +63,17 @@ export async function quickLinks(
   withDetails = false,
 ): Promise<SearchLink[]> {
   if (!text.trim() || text.length > 512) return [];
-  const [posts, local, ranking, links] = await Promise.all([
+  const [posts, local, links] = await Promise.all([
     quickLibrary(),
     withDetails ? undefined : api.storage.local.get(searchFilterKey),
-    searchRanking().catch(() => undefined),
     listCardPins().catch(() => []),
   ]);
-  if (withDetails) return quickCardSearch(posts, text, links, ranking, limit).links;
+  if (withDetails) return quickCardSearch(posts, text, links, limit).links;
   // 新しいタブやアドレスバーには、従来の絞り込みに合うリンクだけを渡す。
   const result = sidePanelCandidates(posts, normalizeSidePanelSettings(local?.[searchFilterKey]), {
     query: text,
     suggestSimilar: true,
     links,
-    ranking,
     limit,
   });
   return result.items.map(suggestion);

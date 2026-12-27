@@ -6,7 +6,7 @@ import { noteUrl } from '../src/lib/note-url';
 import { setCardPin } from '../src/lib/pins';
 import { profileLinks } from '../src/lib/profile-search';
 import { searchFilterKey } from '../src/lib/quick-search';
-import { quickLinks, searchSuggestions } from '../src/lib/quick-search-results';
+import { quickLinks, quickSuggestions, searchSuggestions } from '../src/lib/quick-search-results';
 import { removePosts, saveNote, savePost } from '../src/lib/repository';
 import type { Bookmark, CapturedPost } from '../src/lib/types';
 
@@ -44,12 +44,12 @@ test('本体のクイック検索ではサイドバーの絞り込みにかか�
   ]) {
     settings[searchFilterKey] = filter;
     assert.deepEqual(await quickLinks(api, '持ち物', 6, true), [expected]);
-    assert.deepEqual(await searchSuggestions(api, '折り畳み傘', source, true), [expected]);
+    assert.deepEqual(await quickSuggestions(api, source, '折り畳み傘'), [expected]);
     assert.deepEqual(await quickLinks(api, '往復料金', 6, true), [
       { url: '', title: '切符の予約', detail: detailVisit(untitled) },
     ]);
     // URLが空でも異なるメモを統合せず、ピン留めしたものを先に選べる。
-    assert.deepEqual(await searchSuggestions(api, '旅行', source, true), [
+    assert.deepEqual(await quickSuggestions(api, source, '旅行'), [
       { url: '', title: pinned.title, detail: detailVisit(pinned) },
       expected,
     ]);
@@ -58,14 +58,14 @@ test('本体のクイック検索ではサイドバーの絞り込みにかか�
     assert.equal(links[0].url, post.url);
     assert.deepEqual(links[0].detail, detailVisit(post));
     assert.match(links[0].title, /観測係.*流星群/);
-    assert.deepEqual(await searchSuggestions(api, '流星群', source, true), links);
+    assert.deepEqual(await quickSuggestions(api, source, '流星群'), links);
     assert.deepEqual(await quickLinks(api, '流星群'), []);
   }
 
   // 同じ一覧のキャッシュを使う外部向け候補にはメモ・本文抜粋・内部IDを出さない。
   settings[searchFilterKey] = { mode: 'all' };
   assert.deepEqual(await quickLinks(api, '旅行'), []);
-  assert.deepEqual(await searchSuggestions(api, '往復料金', source, false), []);
+  assert.deepEqual(await searchSuggestions(api, '往復料金', source), []);
   assert.deepEqual(await searchSuggestions(api, '流星群', source), [
     { url: post.url, title: post.author.name },
   ]);

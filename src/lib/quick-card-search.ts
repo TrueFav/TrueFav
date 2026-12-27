@@ -26,10 +26,9 @@ export function quickCardSearch(
   posts: readonly Favorite[],
   text: string,
   links: readonly string[],
-  ranking?: readonly string[],
   limit = 6,
 ) {
   if (!text.trim() || text.length > 512) return { links: [], total: 0 };
-  const { items, total } = quickCardCandidates(posts, { query: text, links, ranking, limit });
+  const { items, total } = quickCardCandidates(posts, { query: text, links, limit });
   return { links: items.map((item) => cardSuggestion(item, text)), total };
 }

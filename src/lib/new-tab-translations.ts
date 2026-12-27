@@ -24,11 +24,12 @@ export const newTabTranslations: TranslationTable = {
     '输入前仅显示搜索框',
     '輸入前只顯示搜尋框',
   ],
-  'Hide recent links and the sections below. Suggestions as you type follow Quick search settings.': [
-    '최근 열어 본 링크와 아래 항목을 숨깁니다. 입력 중의 추천은 빠른 검색 설정을 따릅니다.',
-    '隐藏最近打开的链接和下方的项目。输入时的建议遵循快速搜索设置。',
-    '隱藏最近開啟的連結和下方的項目。輸入時的建議會依照快速搜尋設定顯示。',
-  ],
+  'Hide the sections below and recent pages before you type. As you type, suggestions follow Quick search settings and can include Chrome history if allowed (New Tab 1.2.1 or later).':
+    [
+      '아래 항목과 입력 전의 최근 방문 페이지를 숨깁니다. 입력하면 빠른 검색 설정에 따라 추천 항목이 표시되며, 허용한 경우 Chrome 방문 기록도 포함됩니다(New Tab 1.2.1 이상).',
+      '开启后将隐藏下方的版块和输入前显示的最近访问页面。输入时的建议遵循快速搜索设置，经允许后也可包含 Chrome 浏览记录（New Tab 1.2.1 或更高版本）。',
+      '開啟後會隱藏下方的區塊及輸入前顯示的最近瀏覽網頁。輸入時的建議依照快速搜尋設定，經允許後也可包含 Chrome 瀏覽記錄（New Tab 1.2.1 或更新版本）。',
+    ],
   'Home sections and order': ['홈에 표시할 항목과 순서', '主页内容及顺序', '首頁內容與順序'],
   'With New Tab 1.2.0 or later, choose sections from Main. Apart from pins, the companion receives counts and up to three titles, author names or task labels per section. Today’s note shows only whether one exists. The weekly summary shows only a count.':
     [

@@ -29,7 +29,7 @@ test('通常の一致を先にし、かな・漢字の読み・濁点・アク�
     sidePanelCandidates(
       links,
       { mode: 'all' },
-      { query, limit, links: ['r'], ranking: ['k'], suggestSimilar: true },
+      { query, limit, links: ['r'], suggestSimilar: true },
     ).items.map((item) => item.id);
   assert.deepEqual(matches('とうきょう'), ['h', 'r', 'k']);
   assert.deepEqual(matches('ﾄｳｷｮｳ', 1), ['k']);

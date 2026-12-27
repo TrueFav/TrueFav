@@ -23,7 +23,14 @@ const defaultsOn = !/^0\.20\.[1-4]$/.test(local.version);
 assert.equal(local.permissions.includes('search'), defaultsOn);
 assert.equal(local.optional_permissions.includes('search'), !defaultsOn);
 const suggestionsKey = 'truefav:new-tab:suggestions';
-const { context: ctx, worker, open, close } = await launchSidebarFixture(main, { width: 1160, height: 760 });
+const supportsHistory = local.optional_permissions.includes('history');
+assert.ok(!local.permissions.includes('history'));
+const {
+  context: ctx,
+  worker,
+  open,
+  close,
+} = await launchSidebarFixture(main, { width: 1160, height: 760 }, { history: supportsHistory });
 try {
   const errors = [];
   ctx.on('weberror', (e) => errors.push(e.error().message));
@@ -83,7 +90,12 @@ try {
   assert.equal(await hasSearch(), defaultsOn);
   assert.equal(await library.evaluate(() => chrome.permissions.contains({ permissions: ['tabs'] })), false);
   await library.bringToFront();
-  await library.getByRole('button', { name: 'URLを追加', exact: true }).click();
+  const welcome = library.locator('.empty-state .onboarding-welcome');
+  if (await welcome.count()) {
+    await welcome.locator('.onboarding-skip').click();
+    await welcome.locator('.onboarding-goals').waitFor({ state: 'hidden' });
+    await library.locator('.empty-state .first-url').click();
+  } else await library.getByRole('button', { name: 'URLを追加', exact: true }).click();
   const form = library.locator('#bookmark-form');
   await form.locator('input[type=url]').fill(page);
   await form.getByLabel('タイトル', { exact: true }).fill('朝の散歩');
@@ -365,6 +377,67 @@ try {
     assert.equal(await tab.title(), 'Saved link');
   }
   assert.equal(visits, 3);
+  if (supportsHistory) {
+    // 一時プロファイルで架空のページだけを開く。本体にも新しいタブにも保存しない。
+    const origin = 'https://archive.example/';
+    await tab.route(origin + '*', (route) =>
+      route.fulfill({
+        contentType: 'text/html',
+        body: '<!doctype html><title>Travel journal</title><link rel="icon" href="data:,">',
+      }),
+    );
+    for (let i = 1; i <= 7; i++) await tab.goto(origin + i);
+    await tab.goto('chrome://newtab/');
+    await status.filter({ hasText: 'ここに表示' }).waitFor();
+    const setHistory = (enabled) =>
+      library.evaluate((flag) => chrome.storage.local.set({ 'truefav:quick-search:history': flag }), enabled);
+    const recent = { type: 'truefav.new-tab.suggest', text: '', recent: true, includeTabs: true };
+    const modern = { ...recent, includeHistory: true };
+    assert.deepEqual(await send(modern), [], '本体に権限があっても利用設定がオフなら履歴は渡さない');
+
+    await setHistory(true);
+    await result.nth(4).waitFor();
+    assert.equal(await result.count(), 5);
+    assert.equal(await result.first().getAttribute('title'), origin + '7');
+    const searchOnly = (enabled) =>
+      library.evaluate(
+        (flag) => chrome.storage.local.set({ 'truefav:new-tab:home:search-only': flag }),
+        enabled,
+      );
+    await searchOnly(true);
+    await result.first().waitFor({ state: 'detached' });
+    assert.deepEqual(await send(modern), []);
+    assert.equal((await send({ ...modern, text: 'archive.example', recent: false })).length, 6);
+    await searchOnly(false);
+    await result.nth(4).waitFor();
+    assert.deepEqual(await send(recent), [], '旧版の未入力の候補に履歴を渡さない');
+    assert.deepEqual(
+      await send({ type: recent.type, text: 'archive.example', includeTabs: true }),
+      [],
+      '旧版の入力候補にも履歴を渡さない',
+    );
+    await input.fill('archive.example');
+    await tab.locator('.quick-history').nth(5).waitFor();
+    assert.equal(await result.count(), 6);
+    assert.equal(await result.first().getAttribute('title'), origin + '7');
+    await input.press('Tab');
+    await input.press('Enter');
+    await tab.waitForURL(origin + '7');
+
+    // 本体側のどちらの設定を切っても、開いていた新しいタブから履歴が消える。
+    await tab.goto('chrome://newtab/');
+    await result.nth(4).waitFor();
+    await setHistory(false);
+    await result.first().waitFor({ state: 'detached' });
+    assert.deepEqual(await send(modern), []);
+    assert.deepEqual(await suggest(), [{ title: '朝の散歩', url: page }]);
+    await setHistory(true);
+    await result.nth(4).waitFor();
+    await setSuggestions(false);
+    await result.first().waitFor({ state: 'detached' });
+    assert.deepEqual(await send(modern), []);
+    console.log('PASS New Tab history, legacy clients, opt-out, Tab and Enter');
+  }
   assert.equal(await hasSearch(), defaultsOn);
   assert.deepEqual(errors, []);
   console.log('PASS New Tab, default mode, pins, library search, suggestions, mouse and keyboard, offline');

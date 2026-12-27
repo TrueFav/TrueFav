@@ -19,8 +19,8 @@ export function newTabSettings(
     'small',
     '',
     uiText(
-      'オンにすると、最近開いたリンクと下の項目は表示されません。入力後の検索候補は「クイック検索」の設定に従います。',
-      'Hide recent links and the sections below. Suggestions as you type follow Quick search settings.',
+      'オンにすると、下の項目と入力前の履歴候補を隠します。入力後は「クイック検索」の設定に従い、許可した場合はChromeの閲覧履歴も候補に含めます（New Tab 1.2.1以降）。',
+      'Hide the sections below and recent pages before you type. As you type, suggestions follow Quick search settings and can include Chrome history if allowed (New Tab 1.2.1 or later).',
     ),
   );
   const list = el('fieldset', 'new-tab-layout');

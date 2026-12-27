@@ -67,11 +67,11 @@ export const sidePanelTranslations: Readonly<Record<string, readonly [string, st
     '在新标签页显示搜索建议',
     '在新分頁顯示搜尋建議',
   ],
-  'On for new installations. TrueFav New Tab 1.1.0 or later receives the titles and URLs of suggested saved links. It receives open tab suggestions and the IDs needed to switch tabs only if “Suggest open tabs” is also on. Pinned links and web search have separate settings.':
+  'On for new installations. TrueFav New Tab 1.1.0 or later receives titles and URLs of suggested saved links. Open tabs and Chrome history (1.2.1 or later) are included only if you allow each source. Tab suggestions include the ID needed to switch tabs. Incognito tabs are excluded.':
     [
-      '새로 설치하면 켜져 있습니다. TrueFav New Tab 1.1.0 이상에 추천하는 저장 링크의 제목과 URL을 전달합니다. ‘열린 탭 추천’도 켜야 열린 탭 추천과 전환에 필요한 탭 ID를 함께 전달합니다. 고정 링크와 웹 검색은 별도로 설정할 수 있습니다.',
-      '全新安装时默认开启。TrueFav 会将推荐的已保存链接的标题和网址提供给 TrueFav New Tab 1.1.0 或更高版本。只有同时启用“推荐已打开的标签页”，才会一并提供标签页建议和切换所需的标签页 ID。置顶链接和网页搜索可单独设置。',
-      '全新安裝時預設開啟。TrueFav 會將建議的已儲存連結標題和網址提供給 TrueFav New Tab 1.1.0 或更新版本。只有同時開啟「建議已開啟的分頁」，才會一併提供分頁建議和切換所需的分頁 ID。釘選連結和網頁搜尋可另外設定。',
+      '새로 설치하면 켜져 있습니다. TrueFav New Tab 1.1.0 이상에 저장한 링크 중 추천하는 항목의 제목과 URL을 전달합니다. 열린 탭과 Chrome 방문 기록(1.2.1 이상)은 각각 허용한 경우에만 추천에 포함합니다. 탭을 전환하는 데 필요한 탭 ID도 함께 전달합니다. 시크릿 탭은 제외됩니다.',
+      '全新安装时默认开启。TrueFav New Tab 1.1.0 或更高版本会收到推荐的已保存链接的标题和网址。只有分别获得许可后，建议中才会包含已打开的标签页和 Chrome 浏览记录（1.2.1 或更高版本）。标签页建议还包含切换所需的标签页 ID。无痕标签页除外。',
+      '全新安裝時預設開啟。TrueFav New Tab 1.1.0 或更新版本會收到建議的已儲存連結標題和網址。只有個別取得許可後，建議中才會包含已開啟的分頁和 Chrome 瀏覽記錄（1.2.1 或更新版本）。分頁建議也包含切換所需的分頁 ID。無痕分頁除外。',
     ],
   'Keyboard shortcut · {0}': ['키보드 단축키 · {0}', '键盘快捷键 · {0}', '鍵盤快速鍵 · {0}'],
   'No keyboard shortcut assigned': ['단축키가 지정되지 않음', '尚未分配快捷键', '尚未指派快速鍵'],

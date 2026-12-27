@@ -1,7 +1,6 @@
 // AIからの依頼、承認時の変更、取り消し用の差分は常に同じ取引で扱う。
 import { artworkSharingId, artworkGranted } from './phixiv';
 import { createBookmark } from './bookmark';
-import { dropSearchChoices } from './card-local';
 import { withDomainTag } from './domain-tags';
 import { commitWrites, request } from './indexed-db';
 import { nextDate } from './library-record';
@@ -15,6 +14,7 @@ import { parseMcpRequest, type McpRequest, type WriteOp } from './mcp-request';
 import { createNote } from './note';
 import { bindMemoLinks } from './note-link-store';
 import { libraryDatabase as db } from './profile-context';
+import { dropRecentCards } from './recent-cards';
 import { domainTagsEnabled, getMeta, notify } from './repository-state';
 import { otherSavedLink, prepareSavedLink } from './saved-link-index';
 import { memoBase } from './sync-merge';
@@ -231,7 +231,7 @@ export async function undoMcpChanges(ids: string[]) {
       if (previous) previous.revision = next.updatedAt;
       count++;
     }
-    await dropSearchChoices(tx, hidden);
+    await dropRecentCards(meta, hidden);
     meta.put(keep, historyKey);
   });
   if (count) notify();

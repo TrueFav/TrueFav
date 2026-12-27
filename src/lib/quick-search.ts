@@ -1,11 +1,12 @@
 import { uiText } from './i18n';
 import type { DetailVisit } from './library-visit';
 export const openTabsKey = 'truefav:quick-search:tabs';
+export const historyKey = 'truefav:quick-search:history';
 export const webSearchKey = 'truefav:quick-search:web';
 export const newTabSuggestionsKey = 'truefav:new-tab:suggestions';
 export const searchFilterKey = 'truefav:side-panel:filters';
 export type SearchAction = 'url' | 'web' | 'lookup';
-export type SearchLink = { url: string; title: string; tabId?: number; detail?: DetailVisit };
+export type SearchLink = { url: string; title: string; tabId?: number; detail?: DetailVisit; history?: true };
 export type OpenTabLink = SearchLink & { tabId: number };
 export const openTabLabel = () => uiText('タブに切り替え', 'Switch to tab');
 export const missingTabLabel = () =>
@@ -35,8 +36,9 @@ type Intent =
 
 export const webSearchEnabled = (api: typeof chrome) => enabled(api, webSearchKey, 'search');
 export const openTabsEnabled = (api: typeof chrome) => enabled(api, openTabsKey, 'tabs');
+export const historyEnabled = (api: typeof chrome) => enabled(api, historyKey, 'history');
 
-async function enabled(api: typeof chrome, key: string, permission: 'search' | 'tabs') {
+async function enabled(api: typeof chrome, key: string, permission: 'search' | 'tabs' | 'history') {
   try {
     return (
       (await api.storage.local.get(key))[key] === true &&

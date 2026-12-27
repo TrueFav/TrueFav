@@ -9,6 +9,8 @@ import {
   setSocialSite,
   socialStartKey,
 } from '../src/lib/social-sites';
+import { historyKey, openTabsKey } from '../src/lib/quick-search';
+import { offersHistory, setSearchPermission } from '../src/lib/search-permissions';
 import { socialOrigins } from '../src/lib/social';
 
 const key = 'truefav-social-sites';
@@ -27,6 +29,10 @@ function fixture(t: TestContext) {
   const contains = async ({ origins = [], permissions = [] }: chrome.permissions.Permissions) =>
     [...origins, ...permissions].every((p) => !denied.has(p));
   const request = t.mock.fn(contains);
+  const remove = t.mock.fn(async ({ permissions = [] }: chrome.permissions.Permissions) => {
+    for (const permission of permissions) denied.add(permission);
+    return true;
+  });
   const fetch = t.mock.method(globalThis, 'fetch', async () => assert.fail('復元時の外部通信'));
   const api = {
     storage: {
@@ -37,7 +43,8 @@ function fixture(t: TestContext) {
         },
       },
     },
-    permissions: { contains, request },
+    permissions: { contains, request, remove },
+    runtime: { getManifest: () => ({ optional_permissions: ['history'] }) },
     scripting: {
       async getRegisteredContentScripts({ ids }: { ids?: string[] } = {}) {
         return [...scripts.values()].filter((s) => !ids || ids.includes(s.id));
@@ -65,7 +72,16 @@ function fixture(t: TestContext) {
     assert.equal(fetch.mock.callCount(), 0);
   });
   Object.defineProperty(globalThis, 'chrome', { configurable: true, value: api });
-  return { storage, scripts, denied, failing, injected, request };
+  return {
+    storage,
+    scripts,
+    denied,
+    failing,
+    injected,
+    request,
+    remove,
+    api: api as unknown as typeof chrome,
+  };
 }
 
 test('初回のSNS選択を新規インストール時だけ案内し、未選択なら権限を要求しない', async (t) => {
@@ -82,23 +98,62 @@ test('初回のSNS選択を新規インストール時だけ案内し、未選�
 
 test('初回にアイコンだけを許可してもサイトのアクセス権や登録は追加しない', async (t) => {
   const { scripts, request, storage } = fixture(t);
-  await enableInitialSites([], true);
+  await enableInitialSites([], { siteIcons: true });
   assert.equal(request.mock.callCount(), 1);
   assert.deepEqual(request.mock.calls[0].arguments, [{ permissions: ['favicon'] }]);
   assert.equal(scripts.size, 0);
   assert.equal(storage[key], undefined);
 });
 
+test('履歴は未許可でも選択でき、初回に選んだ権限だけをまとめて求める', async (t) => {
+  const { api, request, storage, scripts, denied, failing, remove } = fixture(t);
+  assert.equal(offersHistory(api), true);
+  assert.equal(api.history, undefined);
+  denied.add('history');
+  await assert.rejects(enableInitialSites(['youtube'], { siteIcons: true, history: true }));
+  assert.deepEqual(request.mock.calls[0].arguments, [
+    { permissions: ['favicon', 'history'], origins: [youtube.origin + '/*'] },
+  ]);
+  assert.equal(scripts.size, 0);
+  assert.equal(storage[historyKey], undefined);
+  denied.clear();
+  failing.add(youtubeId);
+  await assert.rejects(enableInitialSites(['youtube'], { history: true }));
+  assert.deepEqual(remove.mock.calls[0].arguments, [{ permissions: ['history'] }]);
+});
+
+test('クイック検索では履歴とタブを個別に許可・撤回し、設定の保存失敗時は権限も解除する', async (t) => {
+  const { api, storage, denied, remove } = fixture(t);
+  denied.add('history');
+  assert.ok(await setSearchPermission(api, 'history', true));
+  assert.equal(storage[historyKey], undefined);
+  denied.clear();
+  assert.equal(await setSearchPermission(api, 'history', true), '');
+  assert.equal(storage[historyKey], true);
+  await setSearchPermission(api, 'tabs', true);
+  assert.equal(await setSearchPermission(api, 'history', false), '');
+  assert.equal(storage[historyKey], false);
+  assert.equal(storage[openTabsKey], true);
+  assert.deepEqual(remove.mock.calls[0].arguments, [{ permissions: ['history'] }]);
+  denied.clear();
+  t.mock.method(api.storage.local, 'set', async () => {
+    throw Error('保存失敗');
+  });
+  await assert.rejects(setSearchPermission(api, 'history', true), /保存失敗/);
+  assert.equal(remove.mock.callCount(), 2);
+  assert.equal(storage[historyKey], false);
+});
+
 test('初回のアイコンとSNSの許可は一度に求め、拒否後はアイコンを外して再試行できる', async (t) => {
   const { scripts, request, storage, denied } = fixture(t);
   denied.add('favicon');
-  await assert.rejects(enableInitialSites(['youtube'], true));
+  await assert.rejects(enableInitialSites(['youtube'], { siteIcons: true }));
   assert.deepEqual(request.mock.calls[0].arguments, [
     { permissions: ['favicon'], origins: [youtube.origin + '/*'] },
   ]);
   assert.equal(scripts.size, 0);
   assert.equal(storage[key], undefined);
-  await enableInitialSites(['youtube'], false);
+  await enableInitialSites(['youtube']);
   assert.equal(request.mock.callCount(), 2);
   assert.deepEqual(request.mock.calls[1].arguments, [{ origins: [youtube.origin + '/*'] }]);
   assert.deepEqual([...scripts.keys()], [youtubeId]);

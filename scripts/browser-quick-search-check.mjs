@@ -16,6 +16,7 @@ const newer = 'https://shelf.example/river';
 const direct = 'https://walk.example/map';
 const noteTitle = '冬の星座早見表';
 const post = { ...sampleRecord(1), text: '河原で流星群を観測しました。' };
+const historyKey = 'truefav:quick-search:history';
 const tabKey = 'truefav:quick-search:tabs';
 const webKey = 'truefav:quick-search:web';
 const suggestionsKey = 'truefav:new-tab:suggestions';
@@ -56,8 +57,11 @@ try {
   assert.ok(manifest.permissions.includes('search') && !manifest.optional_permissions.includes('search'));
   // タブ閲覧は試験コピーでのみ許可。利用者が設定をオンにするまではタブを候補に含めない。
   assert.ok(manifest.optional_permissions.includes('tabs') && !manifest.permissions.includes('tabs'));
-  manifest.optional_permissions = manifest.optional_permissions.filter((key) => key !== 'tabs');
-  manifest.permissions.push('tabs');
+  assert.ok(manifest.optional_permissions.includes('history') && !manifest.permissions.includes('history'));
+  manifest.optional_permissions = manifest.optional_permissions.filter(
+    (key) => key !== 'tabs' && key !== 'history',
+  );
+  manifest.permissions.push('tabs', 'history');
   manifest.host_permissions = [new URL(home).origin + '/*'];
   await writeFile(file, JSON.stringify(manifest));
   const path = join(dir, manifest.background.service_worker);
@@ -79,8 +83,19 @@ try {
   });
   const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'));
   const library = await context.newPage();
+  // 試験用コピーでは実際の履歴を参照し、権限ダイアログだけを模擬する。
+  await library.addInitScript(() => {
+    const api = window.browser?.runtime?.id ? window.browser : chrome;
+    const manifest = api.runtime.getManifest();
+    api.runtime.getManifest = () => ({
+      ...manifest,
+      optional_permissions: [...manifest.optional_permissions, 'history'],
+    });
+  });
   await library.goto(new URL('/index.html', worker.url()).href);
   await library.locator('.empty-state').waitFor();
+  await library.locator('.onboarding-skip').click();
+  await library.locator('.onboarding-goals').waitFor({ state: 'hidden' });
   // Xでの保存だけを架空の既存カードで再現し、実サイトには接続しない。
   await library.evaluate(
     (entry) =>
@@ -179,6 +194,7 @@ try {
     { [webKey]: true, [suggestionsKey]: true },
   );
   const local = await open();
+  assert.equal(await local.result.count(), 0);
   await local.input.fill('としょかん');
   await local.result.filter({ hasText: '森の図書館' }).waitFor();
   await local.input.fill('かふぇ');
@@ -287,10 +303,8 @@ try {
   await toggle.waitFor();
   assert.equal(await toggle.isChecked(), true);
   assert.equal(await library.locator('#quick-search-new-tab').isChecked(), true);
-  const rankToggle = library.locator('#quick-search-ranking:enabled');
-  assert.equal(await rankToggle.isChecked(), false);
-  await rankToggle.click();
-  await library.locator('#quick-search-ranking:enabled:checked').waitFor();
+  const historyToggle = library.locator('#quick-search-history:enabled');
+  assert.equal(await historyToggle.isChecked(), false);
   await toggle.click();
   await library.locator('#quick-search-web:enabled:not(:checked)').waitFor();
   assert.equal(
@@ -314,6 +328,14 @@ try {
     { permissions: ['tabs'] },
     { permissions: ['tabs'] },
   ]);
+  await historyToggle.click();
+  await library.locator('#quick-search-history:enabled:not(:checked)').waitFor();
+  await historyToggle.click();
+  await library.locator('#quick-search-history:enabled:checked').waitFor();
+  assert.deepEqual(await library.evaluate(() => window.requests.slice(-2)), [
+    { permissions: ['history'] },
+    { permissions: ['history'] },
+  ]);
   await worker.evaluate((key) => chrome.storage.local.set({ [key]: false }), tabKey);
   await library.keyboard.press('Escape');
 
@@ -325,17 +347,26 @@ try {
   await openTab(saved, () => closeWithKey('Enter'));
   // 未入力の Enter だけでは移動しない。Tab で選んだ履歴だけを開く。
   const recent = await open();
-  await recent.result.filter({ hasText: '森の古書店' }).waitFor();
+  const latest = recent.result.first();
+  await latest.waitFor();
+  assert.equal(await latest.getAttribute('title'), saved);
   assert.equal(await recent.primary.count(), 0);
   assert.equal(await recent.input.getAttribute('aria-activedescendant'), null);
   await recent.input.press('Enter');
   assert.equal(await recent.input.inputValue(), '');
   await recent.input.press('Tab');
-  assert.equal(await recent.result.getAttribute('aria-selected'), 'true');
+  assert.equal(await latest.getAttribute('aria-selected'), 'true');
   await openTab(saved, () => closeWithKey('Enter'));
   const url = await open();
   await url.input.fill('walk.example/map');
   assert.equal(await url.primary.getAttribute('data-intent'), 'url');
+  await openTab(direct, () => closeWithKey('Enter'));
+  // Chromeの履歴にだけあるURLを絞り込み、TabとEnterで開く。
+  const browserOnly = await open();
+  await browserOnly.input.fill('walk.example/map');
+  await browserOnly.result.filter({ hasText: '閲覧履歴' }).waitFor();
+  assert.equal(await browserOnly.result.getAttribute('title'), direct);
+  await browserOnly.input.press('Tab');
   await openTab(direct, () => closeWithKey('Enter'));
   const internal = await open();
   await internal.input.fill('森の古書店');
@@ -405,7 +436,7 @@ try {
   assert.deepEqual(await suggest('星座早見'), [], 'tf にメモの候補を渡さない');
   assert.deepEqual(
     (await suggest('森の')).map((row) => row.content),
-    [saved, newer],
+    [newer, saved],
   );
   const rows = await suggest('古書');
   assert.deepEqual(
@@ -502,10 +533,10 @@ try {
   };
   // 保存リンクと同じURLを開いていれば、履歴でも新しいタブを増やさずそのまま戻る。
   const switchedRecent = await open();
-  await switchedRecent.result.filter({ hasText: 'タブに切り替え' }).waitFor();
-  assert.equal(await switchedRecent.result.count(), 1);
+  await switchedRecent.result.first().filter({ hasText: 'タブに切り替え' }).waitFor();
+  assert.equal(await switchedRecent.result.first().getAttribute('title'), saved);
   assert.equal(await switchedRecent.input.inputValue(), '');
-  assert.equal(await switchedRecent.result.locator('strong').innerText(), '森の古書店 & カフェ');
+  assert.match(await switchedRecent.result.first().innerText(), /タブに切り替え/);
   await switchedRecent.input.press('Tab');
   await closeWithKey('Enter');
   await switched();
@@ -558,17 +589,20 @@ try {
   });
   await worker.evaluate((key) => chrome.storage.local.set({ [key]: true }), suggestionsKey);
   await newtab.waitForFunction(() => document.querySelector('input[type=search]').value === '');
-  await newtab.locator('.quick-recent').waitFor();
+  await newtab.locator('.quick-recent').filter({ hasText: '閲覧履歴' }).waitFor();
   const candidate = newtab.locator('.quick-tab');
-  await candidate.waitFor();
-  assert.equal(await newtab.locator('.quick-result').count(), 1);
-  assert.equal(await candidate.locator('strong').innerText(), '森の古書店 & カフェ');
-  await field.press('Tab');
-  await field.press('Enter');
-  await switched();
-  await newtab.bringToFront();
-  await newtab.locator('.quick-recent').waitFor();
-  console.log('PASS 入力前の候補で同じURLの既存タブを優先、両検索窓ともタブを増やさない');
+  assert.deepEqual(
+    await newtab.evaluate(
+      (id) =>
+        chrome.runtime.sendMessage(id, {
+          type: 'truefav.new-tab.suggest',
+          text: 'walk.example/map',
+          includeTabs: true,
+        }),
+      mainId,
+    ),
+    [],
+  );
   await field.fill('森の古書店');
   await candidate.waitFor();
   const tabSuggestions = await askTabs();
@@ -626,51 +660,13 @@ try {
   console.log('PASS 別ウィンドウにあるタブとウィンドウをアクティブ化');
   await target.close();
   await newtab.bringToFront();
-  const ranked = () =>
-    newtab.evaluate(
-      (id) => chrome.runtime.sendMessage(id, { type: 'truefav.new-tab.suggest', text: '森の' }),
-      mainId,
-    );
-  assert.deepEqual(await ranked(), [
-    { url: saved, title: '森の古書店 & カフェ' },
-    { url: newer, title: '森の図書館' },
-  ]);
-  await newtab.goto('chrome://newtab/');
-  await newtab.locator('.quick-recent').waitFor();
-  const recentLink = newtab.locator('.quick-result').first();
-  assert.equal(await recentLink.getAttribute('title'), saved);
-  assert.equal(await newtab.locator('.quick-primary, .quick-tab').count(), 0);
-  await field.press('Tab');
-  assert.equal(await recentLink.getAttribute('aria-selected'), 'true');
-  await field.press('Enter');
-  await newtab.waitForURL(saved);
-  await newtab.goto('chrome://newtab/');
-  await newtab.locator('.quick-recent').waitFor();
-  await field.fill('古書');
-  await newtab.locator('.quick-primary').waitFor();
-  assert.equal(await newtab.locator('.quick-recent').isVisible(), false);
-  await field.fill('');
-  await newtab.locator('.quick-recent').waitFor();
-  assert.deepEqual(await searches(), [first, second, third]);
-  console.log('PASS 未入力の候補とTab・Enter、通常検索への切り替え、New Tabの許可');
-  await library.bringToFront();
-  await library.locator('.settings-button').click();
-  await library.locator('#settings-tab-advanced').click();
-  await library.locator('.quick-search-settings > summary').click();
-  assert.ok(await rankToggle.isChecked());
-  await rankToggle.click();
-  await library.locator('#quick-search-ranking:enabled:not(:checked)').waitFor();
   assert.deepEqual(
     (await suggest('森の')).map((row) => row.content),
     [newer, saved],
   );
-  await rankToggle.click();
-  await library.locator('#quick-search-ranking:enabled:checked').waitFor();
-  await newtab.bringToFront();
-  assert.deepEqual(
-    (await ranked()).map((row) => row.url),
-    [newer, saved],
-  );
+  assert.deepEqual(await suggest('walk.example/map'), []);
+  await newtab.goto('chrome://newtab/');
+  await field.waitFor();
   assert.deepEqual(
     await newtab.evaluate(
       (id) =>
@@ -678,13 +674,22 @@ try {
           type: 'truefav.new-tab.suggest',
           text: '',
           recent: true,
+          includeTabs: true,
         }),
       mainId,
     ),
     [],
   );
-  assert.equal(await newtab.locator('.quick-result').count(), 0);
-  console.log('PASS 開いた保存リンクの優先、tfとNew Tabの順序、オフで集計を消去');
+  const visible = await open();
+  await visible.input.fill('walk.example/map');
+  await visible.result.filter({ hasText: '閲覧履歴' }).waitFor();
+  await worker.evaluate((key) => chrome.storage.local.set({ [key]: false }), historyKey);
+  await visible.result.waitFor({ state: 'detached' });
+  await visible.input.fill('古書');
+  await visible.result.filter({ hasText: '森の古書店' }).waitFor();
+  await closeWithKey('Escape');
+  assert.deepEqual(await searches(), [first, second, third]);
+  console.log('PASS 履歴は対応するNew Tabにだけ渡し、tfでは除外。オフでも保存カードは検索できる');
   assert.deepEqual(errors, []);
   console.log('PASS クイック検索、設定の拒否と許可、候補、URL、Shift+Enter、Esc、IME、tf、検索語の送信範囲');
 } catch (error) {

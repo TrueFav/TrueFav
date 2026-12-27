@@ -14,6 +14,7 @@ const context = await launchFixture('', resolve(process.env.TRUEFAV_BUILD || 'di
 });
 const errors = [];
 const key = 'truefav-social-start';
+const historyKey = 'truefav:quick-search:history';
 const sites = [
   'x',
   'pixiv',
@@ -46,6 +47,11 @@ function mockSites() {
     if (window.allowSites) state.granted.push(...(request.origins ?? []), ...(request.permissions ?? []));
     keep();
     return window.allowSites;
+  };
+  api.permissions.remove = async ({ permissions }) => {
+    state.granted = state.granted.filter((item) => !permissions.includes(item));
+    keep();
+    return true;
   };
   api.permissions.contains = async ({ origins = [], permissions = [] }) =>
     [...origins, ...permissions].every((p) => state.granted.includes(p));
@@ -122,6 +128,7 @@ try {
     if (!installed) await chrome.storage.local.set({ [key]: true });
     return installed;
   }, key);
+  await worker.evaluate((name) => chrome.storage.local.set({ [name]: 'offer' }), historyKey);
   console.log('Install marker:', installed ? 'onInstalled' : 'fixture');
 
   const browserPage = await context.newPage();
@@ -138,6 +145,9 @@ try {
   const pick = (network) => panel.locator('input[type=checkbox][value="' + network + '"]');
   const apply = panel.locator('#social-start-apply');
   const icons = panel.getByRole('checkbox', { name: 'サイトのアイコンを表示', exact: true });
+  const history = pick('history');
+  const historyChoice = () =>
+    page.evaluate(async (name) => (await chrome.storage.local.get(name))[name], historyKey);
   const mode = (key) => panel.locator('input[name=first-use][value="' + key + '"]');
   const sidebar = panel.getByRole('radio', { name: 'ページ内サイドバー', exact: true });
   const library = panel.getByRole('radio', { name: 'TrueFavの一覧', exact: true });
@@ -181,9 +191,13 @@ try {
   );
   assert.deepEqual(await values('input[name=first-use]'), ['all', 'bookmarks', 'social']);
   assert.deepEqual(await values('input[name=first-toolbar]'), ['library', 'sidebar']);
-  assert.deepEqual(await values('input:checked'), ['favicon', 'sidebar', 'social', 'x']);
+  assert.deepEqual(await values('input:checked'), ['favicon', 'history', 'sidebar', 'social', 'x']);
   assert.ok(await icons.isChecked());
   assert.ok(await sidebar.isChecked());
+  assert.equal(await historyChoice(), 'offer');
+  assert.ok(await history.isChecked());
+  assert.match(await history.getAttribute('aria-label'), /Chromeの閲覧履歴/);
+  assert.match(await panel.locator('#first-history-hint').innerText(), /最大5件/);
   const defaultPanelChoice = await panelChoice();
   assert.deepEqual(await readState(page), initial);
   const terms = panel.locator('.social-start-terms');
@@ -199,6 +213,7 @@ try {
   assert.deepEqual(await readState(page), initial, '選択しただけでは設定を変えず権限も求めない');
   await panel.locator('#social-start-later').click();
   await panel.waitFor({ state: 'detached' });
+  assert.equal(await historyChoice(), false);
   const skipped = { ...initial, pending: false };
   await tips.waitFor();
   const shortcut = tips.locator('kbd');
@@ -206,7 +221,7 @@ try {
   await tips.getByRole('button', { name: 'クイック検索の設定' }).click();
   await page.locator('#settings-tab-advanced[aria-selected=true]').waitFor();
   await page.locator('.quick-search-settings[open] > summary:focus').waitFor();
-  for (const option of ['web', 'tabs']) {
+  for (const option of ['web', 'tabs', 'history']) {
     const input = page.locator('#quick-search-' + option + ':enabled');
     await input.waitFor();
     assert.equal(await input.isChecked(), false);
@@ -231,6 +246,7 @@ try {
   await page.setViewportSize({ width: 1280, height: 900 });
   await reoffer();
   await panel.waitFor();
+  assert.equal(await history.count(), 0, '未処理のSNS設定だけでは履歴をチェック済みにしない');
   await icons.uncheck();
   await apply.click();
   await panel.waitFor({ state: 'detached' });
@@ -273,6 +289,19 @@ try {
   await page.locator('#settings-panel').waitFor({ state: 'hidden' });
   await page.goto(index);
   await page.locator('.empty-state').waitFor();
+  // 履歴だけを拒否した場合は、追加権限の要らない設定をそのまま保存する。
+  await page.evaluate((name) => chrome.storage.local.set({ [name]: 'offer' }), historyKey);
+  await reoffer();
+  await icons.uncheck();
+  await apply.click();
+  await panel.waitFor({ state: 'detached' });
+  assert.equal(await historyChoice(), false);
+  assert.deepEqual(await panelChoice(), ['social', false]);
+  assert.deepEqual((await readState(page)).requests, [{ permissions: ['history'] }]);
+  await page.evaluate((name) => {
+    sessionStorage.removeItem('social-start-fixture');
+    return chrome.storage.local.set({ [name]: 'offer' });
+  }, historyKey);
   await reoffer();
   await panel.waitFor();
   assert.ok(await library.isChecked(), '既にアイコンの動作が選ばれていれば反映する');
@@ -287,18 +316,22 @@ try {
   assert.equal(await tips.isVisible(), false);
   assert.ok(await apply.isEnabled());
   assert.deepEqual(await values('input:checked'), ['all', 'bluesky', 'favicon', 'sidebar', 'youtube']);
-  assert.deepEqual(await panelChoice(), ['bookmarks', false], '権限拒否後は初期表示も変えない');
-  const request = { origins: chosen, permissions: ['favicon'] };
+  assert.deepEqual(await panelChoice(), ['social', false], '権限拒否後は初期表示も変えない');
+  const request = { origins: chosen, permissions: ['favicon', 'history'] };
   assert.deepEqual(
     await readState(page),
     { ...initial, requests: [request] },
     '拒否後はXと追加サイトの設定を変えない',
   );
+  assert.equal(await history.isChecked(), false);
+  assert.notEqual(await historyChoice(), true);
+  await history.check();
   await page.evaluate(() => {
     window.allowSites = true;
   });
   await apply.click();
   await panel.waitFor({ state: 'detached' });
+  assert.equal(await historyChoice(), true);
   const applied = {
     pending: false,
     x: false,
@@ -315,7 +348,7 @@ try {
   assert.deepEqual(await readState(page), applied);
   assert.deepEqual(errors, []);
   console.log(
-    'PASS: default site icon choice, no permission for X alone, combined request, denial, retry and retained settings.',
+    'PASS: default site icon and Chrome history choices, no permission for X alone, combined request, denial, retry and retained settings.',
   );
 } finally {
   await context.close();

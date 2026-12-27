@@ -1,14 +1,19 @@
-import { newTabSuggestionsKey, webSearchEnabled, webSearchKey, searchFilterKey } from './quick-search';
-import { quickLinks, recentLinks, searchSuggestions } from './quick-search-results';
+import {
+  historyKey,
+  newTabSuggestionsKey,
+  openTabsKey,
+  webSearchEnabled,
+  webSearchKey,
+  searchFilterKey,
+} from './quick-search';
+import { quickLinks, quickSuggestions, searchSuggestions } from './quick-search-results';
 import { activateTab } from './open-tabs';
-import { openTabsKey } from './quick-search';
 import { runSearch } from './search-command';
 import { companionId } from './launcher-protocol';
 import { hasPagePanel } from './page-panel';
 import { newTabKey, newTabUnifiedKey } from './side-panel';
 import { onPinsChanged } from './pins';
-import { recordSearchChoice, subscribe } from './repository';
-import { rankingKey } from './search-ranking';
+import { subscribe } from './repository';
 import { newTabPins, pinnedNoteId, showNewTabPins } from './new-tab-pins';
 import { visitLibrary } from './library-visit';
 import { allowedHomeSection, newTabHome } from './new-tab-home';
@@ -27,9 +32,9 @@ export function fromNewTab(sender: chrome.runtime.MessageSender) {
   );
 }
 
-async function suggestionsEnabled(api: typeof chrome, recent = false) {
+async function suggestionsEnabled(api: typeof chrome, beforeTyping = false) {
   const saved = await api.storage.local.get([newTabSuggestionsKey, searchOnlyKey]);
-  return saved[newTabSuggestionsKey] === true && !(recent && saved[searchOnlyKey] === true);
+  return saved[newTabSuggestionsKey] === true && !(beforeTyping && saved[searchOnlyKey] === true);
 }
 
 export function registerNewTab(
@@ -51,15 +56,11 @@ export function registerNewTab(
       .catch(() => undefined);
   onPinsChanged(refresh);
   subscribe(refresh);
-  if (typeof BroadcastChannel !== 'undefined') {
-    const ranking = new BroadcastChannel(rankingKey);
-    (ranking as BroadcastChannel & { unref?: () => void }).unref?.();
-    ranking.onmessage = refresh;
-  }
   api.storage.onChanged.addListener((changes, area) => {
     if (area !== 'local') return;
     if (
       changes[openTabsKey] ||
+      changes[historyKey] ||
       changes[webSearchKey] ||
       changes[newTabSuggestionsKey] ||
       homeKeys.some((key) => changes[key]) ||
@@ -135,30 +136,21 @@ export function registerNewTab(
         .then(reply, () => reply(false));
       return true;
     }
-    if (message?.type === 'truefav.new-tab.chosen' && typeof message.url === 'string') {
-      suggestionsEnabled(api)
-        .then(async (enabled) => {
-          if (!enabled) return false;
-          await recordSearchChoice(message.url);
-          return true;
-        })
-        .then(reply, () => reply(false));
-      return true;
-    }
     if (typeof message?.text !== 'string' || message.text.length > 512) return false;
     const text = message.text.trim();
     if (message.type === 'truefav.new-tab.suggest') {
+      // 旧版も未入力の候補を要求する。履歴表示に対応した版からの明示的な要求だけを受け付ける。
+      const withHistory = message.includeHistory === true && message.includeTabs === true;
       const recent = message.text === '' && message.recent === true;
-      suggestionsEnabled(api, recent)
+      suggestionsEnabled(api, !text)
         .then(async (enabled) => {
-          if (!enabled) return [];
-          if (!text && !recent) return [];
-          const rows = recent
-            ? await recentLinks(api, message.includeTabs === true ? source : undefined)
+          if (!enabled || (!text && !(withHistory && recent))) return [];
+          const rows = withHistory
+            ? await quickSuggestions(api, source, text, 'new-tab')
             : message.includeTabs === true
               ? await searchSuggestions(api, text, source)
               : await quickLinks(api, text);
-          return (await suggestionsEnabled(api, recent)) ? rows : [];
+          return (await suggestionsEnabled(api, !text)) ? rows : [];
         })
         .then(reply, () => reply([]));
       return true;

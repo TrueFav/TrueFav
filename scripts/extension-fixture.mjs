@@ -31,7 +31,7 @@ export async function launchFixture(profile, extension, viewport, { testDiscard 
 
 // 試験用のコピーだけに、架空の1サイトでのactiveTab相当の許可とアイコン操作を用意する。
 // 検索・固定や一覧との連携は通常の認証を経た拡張フレーム内で行う。
-export async function launchSidebarFixture(extension, viewport, { favicon = false } = {}) {
+export async function launchSidebarFixture(extension, viewport, { favicon = false, history = false } = {}) {
   const temp = await mkdtemp(join(tmpdir(), 'truefav-sidebar-'));
   const dir = join(temp, 'extension');
   const siteUrl = 'https://sidebar.example/fixture';
@@ -49,6 +49,12 @@ export async function launchSidebarFixture(extension, viewport, { favicon = fals
     const manifest = JSON.parse(await readFile(file, 'utf8'));
     manifest.host_permissions = [new URL(siteUrl).origin + '/*'];
     // 権限ダイアログを操作せず、許可済みという条件だけを試験用コピーで作る。
+    if (history) {
+      if (!manifest.optional_permissions?.includes('history'))
+        throw Error('Missing optional history permission');
+      manifest.optional_permissions = manifest.optional_permissions.filter((key) => key !== 'history');
+      manifest.permissions.push('history');
+    }
     if (favicon) {
       if (manifest.optional_permissions?.[0] !== 'favicon')
         throw Error('Missing optional favicon permission');

@@ -60,6 +60,7 @@ const versions = [
   '0.25.8',
   '0.26.0',
   '0.26.1',
+  '0.26.2',
 ];
 const atLeast = (manifest, version) => versions.indexOf(manifest.version) >= versions.indexOf(version);
 const hasPanel = atLeast(after, '0.19.9');
@@ -85,7 +86,13 @@ if (hasPagePanel) {
   assert.deepEqual(
     after.optional_permissions,
     atLeast(after, '0.21.0')
-      ? ['favicon', 'tabs', 'bookmarks', ...(atLeast(after, '0.25.5') ? ['webRequest'] : [])]
+      ? [
+          'favicon',
+          'tabs',
+          'bookmarks',
+          ...(atLeast(after, '0.25.5') ? ['webRequest'] : []),
+          ...(atLeast(after, '0.26.2') ? ['history'] : []),
+        ]
       : searchRequired
         ? ['favicon', 'tabs']
         : ['favicon', 'search', 'tabs'],
@@ -169,6 +176,7 @@ async function snapshot(page, seed = false) {
         'truefav:quick-search:web',
         'truefav:new-tab:suggestions',
         'truefav:quick-search:tabs',
+        'truefav:quick-search:history',
       ]);
       const permissions = await chrome.permissions.getAll();
       const optional = await chrome.permissions.contains({ origins: ['https://www.youtube.com/*'] });
@@ -290,7 +298,12 @@ try {
         firstRun,
       );
     }
-    await page.getByRole('button', { name: 'URLを追加' }).click();
+    if (atLeast(before, '0.26.0')) {
+      const welcome = page.locator('.empty-state .onboarding-welcome');
+      await welcome.locator('.onboarding-skip').click();
+      await welcome.locator('.onboarding-goals').waitFor({ state: 'hidden' });
+      await page.locator('.empty-state .first-url').click();
+    } else await page.getByRole('button', { name: 'URLを追加' }).click();
     const dialog = page.getByRole('dialog');
     await dialog.getByLabel('URL', { exact: true }).fill(url);
     await dialog.getByLabel('タイトル', { exact: true }).fill(title);

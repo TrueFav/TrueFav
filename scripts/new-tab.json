@@ -1,5 +1,5 @@
 {
-  "version": "1.2.0",
+  "version": "1.2.1",
   "name": "TrueFav New Tab",
   "descriptions": {
     "ja": "新しいタブで保存したリンクやWebを検索。今日のメモや未完了のタスクも選んで表示できます。Chrome拡張のTrueFav本体が必要です。ホームの設定は本体0.24.0以降で使えます。",

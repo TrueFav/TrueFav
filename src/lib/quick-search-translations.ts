@@ -1,16 +1,27 @@
 export const quickSearchTranslations: Readonly<Record<string, readonly [string, string, string]>> = {
-  'Prioritize frequent and recent links': [
-    '자주 열거나 최근에 연 링크 우선 표시',
-    '优先显示常用和最近打开的链接',
-    '優先顯示常用和最近開啟的連結',
+  'Browsing history': ['방문 기록', '浏览记录', '瀏覽記錄'],
+  'Suggest pages from Chrome history': [
+    'Chrome 방문 기록에서 페이지 추천',
+    '从 Chrome 浏览记录推荐网页',
+    '從 Chrome 瀏覽記錄建議網頁',
+  ],
+  'Quick search shows up to five recent pages before you type, then matching pages. If “Show search suggestions on new tabs” is on, TrueFav New Tab 1.2.1 or later also receives their titles and URLs. TrueFav reads history only on this device and never saves or changes it.':
+    [
+      '빠른 검색에서 입력 전에는 최근 방문한 페이지를 최대 5개, 입력 후에는 일치하는 페이지를 표시합니다. ‘새 탭에 검색 추천 표시’가 켜져 있으면 TrueFav New Tab 1.2.1 이상에도 추천 페이지의 제목과 URL을 전달합니다. 방문 기록은 이 기기에서만 읽으며 저장하거나 변경하지 않습니다.',
+      '在快速搜索中，输入前最多显示 5 个最近访问的网页，输入后显示匹配的网页。若已开启“在新标签页显示搜索建议”，TrueFav New Tab 1.2.1 或更高版本也会收到推荐网页的标题和网址。TrueFav 仅在本设备上读取浏览记录，不会保存或更改记录。',
+      '在快速搜尋中，輸入前最多顯示 5 個最近瀏覽的網頁，輸入後顯示符合的網頁。若已開啟「在新分頁顯示搜尋建議」，TrueFav New Tab 1.2.1 或更新版本也會收到建議網頁的標題和網址。TrueFav 只在這部裝置上讀取瀏覽記錄，不會儲存或變更記錄。',
+    ],
+  'History suggestions are off because access to browsing history was denied.': [
+    '방문 기록 접근이 허용되지 않아 방문 기록 추천이 꺼져 있습니다.',
+    '未获准访问浏览记录，已关闭浏览记录建议。',
+    '未獲准存取瀏覽記錄，已關閉瀏覽記錄建議。',
+  ],
+  'History suggestions are off, but Chrome still allows access to browsing history.': [
+    '방문 기록 추천은 꺼졌지만 Chrome은 여전히 방문 기록 접근을 허용하고 있습니다.',
+    '已关闭浏览记录建议，但 Chrome 仍允许访问浏览记录。',
+    '已關閉瀏覽記錄建議，但 Chrome 仍允許存取瀏覽記錄。',
   ],
   'Recently opened links': ['최근에 연 링크', '最近打开的链接', '最近開啟的連結'],
-  'Quick search shows up to five recent links before you type. New Tab 1.1.4 also shows them when suggestions are allowed. With tab suggestions on, an exact URL match switches to the existing tab. Choosing a saved link this way counts as an open. Keep up to 200 IDs, counts and last open times on this device. No search terms or ordinary tab switches are recorded. Turn this off to clear the records.':
-    [
-      '입력 전에 최근 링크를 최대 5개 표시합니다. New Tab 1.1.4 이상에서는 추천도 허용해야 합니다. 탭 추천을 켜면 URL이 같은 기존 탭으로 이동합니다. 이 이동을 포함해 TrueFav에서 선택한 저장 링크의 ID, 횟수, 마지막으로 연 시각을 이 기기에 최대 200개까지 기록합니다. 일반적인 탭 이동과 검색어는 기록하지 않습니다. 끄면 기록을 지웁니다.',
-      '输入前最多显示 5 条最近打开的链接。New Tab 1.1.4 及以上版本需要允许建议。开启标签页建议后会优先切换到网址相同的标签页。在本设备上记录通过 TrueFav 选择的最多 200 条已保存链接的 ID、次数和上次打开时间，包括切换到相应标签页。不记录普通的标签页切换和搜索词。关闭此选项会清除记录。',
-      '輸入前最多顯示 5 筆最近開啟的連結。New Tab 1.1.4 以上版本需要允許建議。開啟分頁建議後會優先切換至網址相同的分頁。在這台裝置記錄透過 TrueFav 選取的最多 200 筆已儲存連結的 ID、次數和上次開啟時間，包含切換到相應分頁。不記錄一般的分頁切換與搜尋字詞。關閉此選項會清除記錄。',
-    ],
   'Search the web or open a URL': ['웹 검색 또는 URL 열기', '搜索网页或打开网址', '搜尋網頁或開啟網址'],
   'Switch to tab': ['탭으로 전환', '切换到标签页', '切換至分頁'],
   'The tab was closed or the page changed.': [

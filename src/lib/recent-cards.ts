@@ -57,6 +57,7 @@ export async function recordRecentCard({ id, savedAt }: CardReference) {
 }
 
 export async function dropRecentCards(meta: IDBObjectStore, ids: ReadonlySet<string>) {
+  if (!ids.size) return;
   const current = await history(meta);
   if (!current) return;
   const remaining = current.entries.filter((row) => !ids.has(row.id));

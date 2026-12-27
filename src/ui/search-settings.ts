@@ -1,7 +1,13 @@
-import { searchRanking, setSearchRanking } from '../lib/repository';
-import { rankingKey } from '../lib/search-ranking';
+import {
+  historyDescription,
+  historyOption,
+  offersHistory,
+  setSearchPermission,
+} from '../lib/search-permissions';
 import { uiText } from '../lib/i18n';
 import {
+  historyEnabled,
+  historyKey,
   newTabSuggestionsKey,
   openTabsEnabled,
   openTabsKey,
@@ -77,20 +83,15 @@ export function quickSearchSettings(container: HTMLElement, api: typeof chrome) 
       'Allow access to Chrome tabs to match titles and URLs on this device. Incognito tabs are excluded. Choose a suggestion to switch to that tab. This works even with web search off.',
     ),
   );
+  const history = offersHistory(api)
+    ? option('quick-search-history', historyOption(), historyDescription())
+    : undefined;
   const suggestions = option(
     'quick-search-new-tab',
     uiText('新しいタブに検索候補を表示', 'Show search suggestions on new tabs'),
     uiText(
-      '新規インストール時はオンです。保存したリンクの候補のタイトルとURLをTrueFav New Tab 1.1.0以降に渡します。「開いているタブを候補に表示」もオンのときだけ、タブの候補と切り替え用のタブ番号も渡します。固定リンクとWeb検索は別に設定できます。',
-      'On for new installations. TrueFav New Tab 1.1.0 or later receives the titles and URLs of suggested saved links. It receives open tab suggestions and the IDs needed to switch tabs only if “Suggest open tabs” is also on. Pinned links and web search have separate settings.',
-    ),
-  );
-  const prioritize = option(
-    'quick-search-ranking',
-    uiText('よく開くリンク・最近開いたリンクを優先', 'Prioritize frequent and recent links'),
-    uiText(
-      '入力前に直近5件を表示します。New Tab 1.1.4以降は候補表示の許可が必要です。タブ候補もオンなら同じURLのタブを優先します。TrueFavで選んだ保存済みリンクは、タブへの移動も含めてID・回数・最終日時をこの端末に最大200件記録します。通常のタブ移動や検索語は記録しません。オフにすると記録を消去します。',
-      'Quick search shows up to five recent links before you type. New Tab 1.1.4 also shows them when suggestions are allowed. With tab suggestions on, an exact URL match switches to the existing tab. Choosing a saved link this way counts as an open. Keep up to 200 IDs, counts and last open times on this device. No search terms or ordinary tab switches are recorded. Turn this off to clear the records.',
+      '新規インストール時はオンです。TrueFav New Tab 1.1.0以降に、保存したリンクの候補のタイトルとURLを渡します。開いているタブと閲覧履歴（1.2.1以降）は、それぞれ許可した場合だけ候補に含めます。タブの切り替えにはタブ番号も渡します。シークレットタブは対象外です。',
+      'On for new installations. TrueFav New Tab 1.1.0 or later receives titles and URLs of suggested saved links. Open tabs and Chrome history (1.2.1 or later) are included only if you allow each source. Tab suggestions include the ID needed to switch tabs. Incognito tabs are excluded.',
     ),
   );
   section.append(summary, editShortcut, keys, places, fields, status);
@@ -145,39 +146,6 @@ export function quickSearchSettings(container: HTMLElement, api: typeof chrome) 
     }
   }
 
-  async function setTabPermission(enabled: boolean) {
-    const permission: chrome.permissions.Permissions = { permissions: ['tabs'] };
-    if (enabled) {
-      // Chromeの許可画面を出せるよう、クリックからほかの非同期処理を挟まない。
-      if (!(await api.permissions.request(permission))) {
-        return uiText(
-          'タブへのアクセスが許可されていないため、開いているタブは候補に表示しません。',
-          'Open tab suggestions stay off without access to tabs.',
-        );
-      }
-      try {
-        await api.storage.local.set({ [openTabsKey]: true });
-      } catch (error) {
-        await api.permissions.remove(permission);
-        throw error;
-      }
-    } else {
-      // 設定の保存と権限の解除のうち、一方が失敗してももう一方で機能を止める。
-      try {
-        await api.storage.local.set({ [openTabsKey]: false });
-      } finally {
-        await api.permissions.remove(permission);
-      }
-      if (await api.permissions.contains(permission)) {
-        return uiText(
-          'タブの候補表示はオフですが、Chromeのタブへのアクセス権限が残っています。',
-          'Open tab suggestions are off, but Chrome still allows access to tabs.',
-        );
-      }
-    }
-    return '';
-  }
-
   let saving = false;
   let revision = 0;
   const failed = () =>
@@ -189,17 +157,17 @@ export function quickSearchSettings(container: HTMLElement, api: typeof chrome) 
     if (!active || saving) return;
     const current = ++revision;
     try {
-      const [webEnabled, tabsEnabled, stored, ranking] = await Promise.all([
+      const [webEnabled, tabsEnabled, stored, showHistory] = await Promise.all([
         webSearchEnabled(api),
         openTabsEnabled(api),
         api.storage.local.get(newTabSuggestionsKey),
-        searchRanking(),
+        history && historyEnabled(api),
       ]);
       if (!active || current !== revision) return;
       web.checked = webEnabled;
       tabs.checked = tabsEnabled;
       suggestions.checked = stored[newTabSuggestionsKey] === true;
-      prioritize.checked = !!ranking;
+      if (history) history.checked = !!showHistory;
       status.textContent = message;
       fields.disabled = false;
     } catch {
@@ -217,10 +185,10 @@ export function quickSearchSettings(container: HTMLElement, api: typeof chrome) 
     status.textContent = '';
     let message = '';
     try {
-      if (input === prioritize) await setSearchRanking(enabled);
+      if (input === history) message = await setSearchPermission(api, 'history', enabled);
       else if (input === suggestions) await api.storage.local.set({ [newTabSuggestionsKey]: enabled });
       else if (input === web) await api.storage.local.set({ [webSearchKey]: enabled });
-      else message = await setTabPermission(enabled);
+      else message = await setSearchPermission(api, 'tabs', enabled);
     } catch {
       message = uiText(
         '設定を変更できませんでした。現在の状態を確認してください。',
@@ -234,15 +202,17 @@ export function quickSearchSettings(container: HTMLElement, api: typeof chrome) 
   }
 
   const onChange = (changes: Record<string, chrome.storage.StorageChange>, area: string) => {
-    if (area === 'local' && (changes[webSearchKey] || changes[openTabsKey] || changes[newTabSuggestionsKey]))
+    if (
+      area === 'local' &&
+      (changes[webSearchKey] || changes[openTabsKey] || changes[historyKey] || changes[newTabSuggestionsKey])
+    )
       void refresh();
   };
   const onPermission = (change: chrome.permissions.Permissions) => {
-    if (change.permissions?.some((name) => name === 'search' || name === 'tabs')) void refresh();
+    if (change.permissions?.some((name) => name === 'search' || name === 'tabs' || name === 'history'))
+      void refresh();
   };
   api.storage.onChanged.addListener(onChange);
-  const rankingChanges = new BroadcastChannel(rankingKey);
-  rankingChanges.onmessage = () => void refresh();
   api.permissions.onAdded.addListener(onPermission);
   api.permissions.onRemoved.addListener(onPermission);
   window.addEventListener('focus', refreshShortcut);
@@ -250,7 +220,6 @@ export function quickSearchSettings(container: HTMLElement, api: typeof chrome) 
   void refresh();
   return () => {
     active = false;
-    rankingChanges.close();
     api.storage.onChanged.removeListener(onChange);
     api.permissions.onAdded.removeListener(onPermission);
     api.permissions.onRemoved.removeListener(onPermission);
