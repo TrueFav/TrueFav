@@ -10,6 +10,8 @@ const root = resolve(process.env.TRUEFAV_WEB_BUILD || 'web-dist');
 const output = resolve('test-results/styles');
 const base = 'https://example.invalid/sub/';
 const url = (lang, id) => base + stylesPath(lang, id).slice(1);
+const anchor = (id) => 'use-cases-' + id;
+const choice = (id) => '.style-choices a[href="#' + anchor(id) + '"]';
 const viewport = (width) => ({ width, height: 900 });
 const browser = await chromium.launch({ executablePath: process.env.TRUEFAV_CHROME || undefined });
 
@@ -62,10 +64,11 @@ async function fits(page, lang, id, width) {
 }
 
 async function selected(page, id) {
-  await page.locator('.chapters a[aria-current="location"][href="#' + id + '"]').waitFor();
+  await page.locator(choice(id) + '[aria-current="location"]').waitFor();
+  assert.equal(await page.locator('.style-choices [aria-current]').count(), 1);
   assert.deepEqual(
-    await page.locator('#quick-videos article:not([hidden])').evaluateAll((nodes) => nodes.map((n) => n.id)),
-    [id],
+    await page.locator('#quick-videos > article:visible').evaluateAll((nodes) => nodes.map((n) => n.id)),
+    [anchor(id)],
   );
 }
 
@@ -85,13 +88,14 @@ async function check(page, lang) {
     assert.ok(anchors.has(anchor), 'Missing guide target ' + href);
   }
 
+  assert.equal(url(lang), base + guide + '#use-cases');
   await page.goto(url(lang));
   await selected(page, styleIds[0]);
   assert.equal(await page.locator('html').getAttribute('lang'), lang);
-  assert.equal(await page.locator('.chapters a').count(), 7);
-  assert.equal(await page.locator('#quick-videos article').count(), 7);
+  assert.equal(await page.locator('#use-cases nav.style-choices a').count(), 7);
+  assert.equal(await page.locator('#quick-videos > article').count(), 7);
   assert.equal(await page.locator('video').count(), 0);
-  guideTarget(await page.locator('aside a').evaluate((a) => a.href));
+  guideTarget(await page.locator('#use-cases a[href="#sync"]').evaluate((a) => a.href));
   for (const width of [1366, 390]) {
     await fits(page, lang, 'start', width);
     await page.screenshot({
@@ -102,12 +106,14 @@ async function check(page, lang) {
   // 初期ロードの他に、全章を切り替えても動画本体を先読みしないことを確認する。
   const clips = new Map();
   for (const id of styleIds) {
-    const link = page.locator('.chapters a[href="#' + id + '"]');
+    const link = page.locator(choice(id));
     assert.equal((await link.textContent()).trim(), styleTitle(id, lang));
+    assert.equal(await link.evaluate((a) => a.href), url(lang, id));
     await link.press('Enter');
     await selected(page, id);
-    const story = page.locator('article#' + id);
-    assert.equal(await story.locator('ol li').count(), 3);
+    assert.equal(page.url(), url(lang, id));
+    const story = page.locator('article#' + anchor(id));
+    assert.equal(await story.locator('.text ol > li').count(), 3);
     const demo = new URL(await story.locator('.cta').evaluate((a) => a.href));
     assert.equal(demo.origin + demo.pathname, base + 'index.html');
     assert.deepEqual(Object.fromEntries(demo.searchParams), { demo: '1', style: id, lang });
@@ -116,13 +122,13 @@ async function check(page, lang) {
     assert.ok(movie.startsWith(base + 'guide/examples/') && movie.endsWith('.mp4'));
     assert.ok((await stat(resolve(root, movie.slice(base.length)))).size > 0);
     clips.set(id, movie);
-    const poster = story.locator('img');
+    const poster = story.locator('.example-play img');
     await poster.scrollIntoViewIfNeeded();
     await poster.evaluate((img) => img.decode());
     for (const width of [320, 390, 768, 1366]) {
       await fits(page, lang, id, width);
       if (lang === 'ja' && [390, 1366].includes(width)) {
-        await page.locator('.chapters').evaluate((menu) => menu.scrollIntoView());
+        await page.locator('.style-choices').evaluate((menu) => menu.scrollIntoView());
         await page.screenshot({
           path: resolve(output, lang + '-' + id + '-' + width + '.png'),
           animations: 'disabled',
@@ -132,6 +138,10 @@ async function check(page, lang) {
   }
   assert.equal(new Set(clips.values()).size, 7);
   assert.equal(requested.size, 0);
+  await page.goBack();
+  await selected(page, styleIds.at(-2));
+  await page.goForward();
+  await selected(page, styleIds.at(-1));
 
   // 一部のテスト用ChromiumにH.264デコーダーがない。非対応なら再生・停止の呼び出しまでを検査。
   const native = await page.evaluate(() => {
@@ -139,16 +149,17 @@ async function check(page, lang) {
     HTMLVideoElement.prototype.canPlayType = () => 'probably';
     HTMLVideoElement.prototype.play = async function () {
       this.dataset.playing = 'true';
+      this.dispatchEvent(new Event('play'));
     };
     HTMLVideoElement.prototype.pause = function () {
       this.dataset.playing = 'false';
     };
     return false;
   });
-  await page.locator('.chapters a[href="#' + styleIds[0] + '"]').click();
+  await page.locator(choice(styleIds[0])).click();
   for (const [index, id] of styleIds.entries()) {
     await selected(page, id);
-    const story = page.locator('article#' + id);
+    const story = page.locator('article#' + anchor(id));
     allowed.add(clips.get(id));
     const play = story.locator('.example-play');
     if (index === 0) await play.press('Enter');
@@ -160,7 +171,7 @@ async function check(page, lang) {
         const video = document.getElementById(id).querySelector('video');
         return video && (native ? !video.paused && video.currentTime > 0 : video.dataset.playing === 'true');
       },
-      { id, native },
+      { id: anchor(id), native },
     );
     await story.locator('.next').click();
     await selected(page, styleIds[(index + 1) % styleIds.length]);

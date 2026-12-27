@@ -70,7 +70,8 @@ export function isStyleId(value: unknown): value is StyleId {
 }
 
 export function stylesPath(lang: Language, id?: StyleId) {
-  return '/styles/' + (lang === 'ja' ? '' : lang + '/') + (id ? '#' + id : '');
+  const guide = '/guide/' + (lang === 'ja' ? '' : lang + '/');
+  return guide + '#use-cases' + (id ? '-' + id : '');
 }
 
 const examples: Record<Goal, StyleId[]> = {

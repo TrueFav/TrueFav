@@ -1,9 +1,11 @@
 import { extractGuide, searchGuide } from '../lib/guide-search';
 import { webSettingsHash } from '../lib/guide-settings';
+import { setupStories } from './stories';
 import { setupExampleVideos } from './example-videos';
 
 // 検索の対象はこのページの本文だけ。検索語はURLにも端末の保存領域にも残さない。
 const entries = extractGuide(document);
+setupStories();
 setupExampleVideos();
 const search = document.querySelector<HTMLElement>('#find-help')!;
 const input = search.querySelector<HTMLInputElement>('input')!;

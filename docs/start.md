@@ -4,7 +4,7 @@
 
 ## まず試す
 
-[TrueFavのある暮らし](https://truefav.github.io/styles/) では、スマホで集めた記事を自宅のPCで読む、PCで立てた計画を外出先で確認するなど、7つの使い方を動画とデモで試せます。スマホとPCで同じ一覧を使うときは、両方で同じGoogle DriveまたはDropboxに接続して同期してください。
+使い方ガイドの[7つの活用スタイル](https://truefav.github.io/guide/#use-cases)では、スマホで集めた記事を自宅のPCで読む、PCで立てた計画を外出先で確認するなどの使い方を動画とデモで試せます。スマホとPCで同じ一覧を使うときは、両方で同じGoogle DriveまたはDropboxに接続して同期してください。
 
 [3ステップのデモ](https://truefav.github.io/index.html?demo=1&tour=1&lang=ja)を開きます。本体ZIPを使う場合は、展開したフォルダーにある TrueFav-demo-0.26.0.html をChromeで開きます。
 サンプル24件で検索、メモ、ゴミ箱からの復元を試せます。再読み込みで元に戻ります。
@@ -14,7 +14,7 @@
 1. 拡張版かWeb版で自分の一覧を開きます。使いたい目的を選ぶと、最初の操作がわかります。選ばずに始めても構いません。
 2. 「URLを貼り付ける」を押し、ページのURLを入力します。「マイタグ」で「旅」などの目印を付けられます。
 3. 「保存する」を押すと、カードが一覧に加わります。
-4. 覚えている言葉やマイタグで検索してみてください。[目的別の使い方](https://truefav.github.io/guide/#use-cases)も参考にできます。
+4. 覚えている言葉やマイタグで検索してみてください。[旅行や買い物の例](https://truefav.github.io/guide/#use-cases-travel)も参考にできます。
 
 基本設定の「はじめての使い方」で目的を変更したり、案内を再開したりできます。[短い動画](https://truefav.github.io/guide/#quick-videos)でも使い方を確認できます。
 

@@ -10,13 +10,9 @@ interface Story {
 }
 
 interface Edition {
-  title: string;
-  headline: [string, string];
   intro: string;
   sync: string;
   syncLink: string;
-  guide: string;
-  open: string;
   select: string;
   places: [string, string, string];
   play: string;
@@ -29,14 +25,10 @@ interface Edition {
 
 export const editions: Record<Language, Edition> = {
   ja: {
-    title: 'TrueFavのある暮らし',
-    headline: ['どこで見つけても、', 'どこからでも。'],
     intro:
       '電車で見つけた記事を、自宅のPCで。机で立てた旅の計画を、旅先のスマホで。あなたの毎日に合う使い方を、7つの例から探してみませんか。',
     sync: 'スマホとPCで同じ一覧を使うには、両方でGoogle DriveかDropboxの同じ保存先に同期します。1台なら同期は不要です。',
     syncLink: '同期の手順',
-    guide: '使い方',
-    open: 'Web版を開く',
     select: '7つの活用スタイル',
     places: ['外出先で · スマホ', '机に向かって · PC', 'また出先で · スマホ'],
     play: '20秒の動画を再生',
@@ -107,14 +99,10 @@ export const editions: Record<Language, Edition> = {
     },
   },
   en: {
-    title: 'Everyday TrueFav',
-    headline: ['Save it here.', 'Find it anywhere.'],
     intro:
       'Read a story at home that caught your eye on the train. Take plans you made at your desk along on your trip. Explore seven ways to make TrueFav your own.',
     sync: 'To see the same library on your phone and computer, connect both to the same Google Drive or Dropbox account and let them sync. On one device, you can stay local.',
     syncLink: 'Set up sync',
-    guide: 'Guide',
-    open: 'Open web app',
     select: 'Seven ways to use TrueFav',
     places: ['On the go · Phone', 'At your desk · Computer', 'Out again · Phone'],
     play: 'Play 20-second video',
@@ -184,14 +172,10 @@ export const editions: Record<Language, Edition> = {
     },
   },
   ko: {
-    title: 'TrueFav와 함께하는 하루',
-    headline: ['어디서 발견해도', '어디서든 다시.'],
     intro:
       '출근길에 발견한 글은 집에서 PC로 읽고, 책상에서 짠 일정은 여행지에서 스마트폰으로 확인하세요. 일상에 어울리는 일곱 가지 활용법을 만나 보세요.',
     sync: '스마트폰과 PC에서 같은 목록을 보려면 양쪽에서 같은 Google Drive 또는 Dropbox 계정에 연결하고 동기화를 마쳐 주세요. 한 기기에서만 쓴다면 동기화할 필요가 없어요.',
     syncLink: '동기화 방법',
-    guide: '사용법',
-    open: '웹 앱 열기',
     select: '일곱 가지 활용법',
     places: ['외출 중 · 스마트폰', '책상에서 · PC', '다시 밖에서 · 스마트폰'],
     play: '20초 영상 보기',
@@ -259,14 +243,10 @@ export const editions: Record<Language, Edition> = {
     },
   },
   'zh-CN': {
-    title: 'TrueFav 与你的日常',
-    headline: ['随手收藏，', '随处重温。'],
     intro:
       '地铁上看到的长文，回家用电脑慢慢读。书桌前做好的攻略，到了目的地用手机看。从七种用法中，找到适合你的那一种。',
     sync: '要在手机和电脑上使用同一个收藏库，请在两端连接同一 Google Drive 或 Dropbox 账号并完成同步。只在一台设备上使用时可以不同步。',
     syncLink: '如何同步',
-    guide: '使用指南',
-    open: '打开网页版',
     select: '七种用法',
     places: ['出门在外 · 手机', '坐在桌前 · 电脑', '再次出门 · 手机'],
     play: '播放 20 秒短片',
@@ -322,14 +302,10 @@ export const editions: Record<Language, Edition> = {
     },
   },
   'zh-TW': {
-    title: 'TrueFav 與你的日常',
-    headline: ['隨手收藏，', '隨處回味。'],
     intro:
       '通勤時看到的長文，回家用電腦慢慢讀。書桌前排好的行程，到了目的地用手機看。從七種用法中，找到適合你的那一種。',
     sync: '想在手機和電腦使用同一份收藏，請在兩端連結同一個 Google Drive 或 Dropbox 帳戶並完成同步。只用一台裝置時可以不同步。',
     syncLink: '如何同步',
-    guide: '使用指南',
-    open: '開啟網頁版',
     select: '七種活用方式',
     places: ['出門在外 · 手機', '坐在桌前 · 電腦', '再次出門 · 手機'],
     play: '播放 20 秒短片',

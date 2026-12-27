@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises';
+import { withGuideStyles } from './guide-styles.ts';
 import { Window } from 'happy-dom';
 import { extractGuide } from '../src/lib/guide-search.ts';
 import { localePath, pageLocales } from './web-metadata.mjs';
@@ -18,7 +19,10 @@ export async function guideDefines() {
   try {
     for (const lang of pageLocales) {
       const url = new URL('../web/guide/' + localePath(lang) + 'index.html', import.meta.url);
-      const doc = new win.DOMParser().parseFromString(await readFile(url, 'utf8'), 'text/html');
+      const doc = new win.DOMParser().parseFromString(
+        withGuideStyles(await readFile(url, 'utf8'), lang),
+        'text/html',
+      );
       const entries = extractGuide(doc);
       if (doc.documentElement.lang !== lang || !entries.length)
         throw Error('Missing TrueFav guide content for ' + lang);

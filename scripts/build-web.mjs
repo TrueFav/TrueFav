@@ -1,6 +1,6 @@
 import { androidPrivacyPage } from './android-privacy.mjs';
 import { build } from 'esbuild';
-import { writeStylePages, exampleMovies } from './styles-page.mjs';
+import { withGuideStyles, exampleMovies } from './guide-styles.ts';
 import { writeLibraryPages } from './library-pages.mjs';
 // Web 版の公開先には画面に必要なものだけを出す。拡張専用のファイルや設定は含めない。
 
@@ -146,7 +146,7 @@ for (const [dir, images] of Object.entries({
     const path = dir + localePath(lang);
     await mkdir(new URL(path, out), { recursive: true });
     const html = await readFile('web/' + path + 'index.html', 'utf8');
-    const page = dir === 'guide/' ? installShortcut(html, lang) : html;
+    const page = dir === 'guide/' ? withGuideStyles(installShortcut(html, lang), lang) : html;
     await writeFile(new URL(path + 'index.html', out), withMetadata(withLanguages(page, lang), site, path));
     const files = lang === 'ja' ? ['style.css', ...images] : dir === 'about/' ? images : ['search.png'];
     for (const file of files)
@@ -178,7 +178,6 @@ for (const lang of pageLocales) {
   }
 }
 await writeLibraryPages(out, site);
-await writeStylePages(out, site);
 await writeFile(new URL('android-privacy.html', out), await androidPrivacyPage());
 for (const [name, data] of shell) await writeFile(new URL(name, out), data);
 // 旧版のサービスワーカーは / と /index.html をキャッシュから返す。

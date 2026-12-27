@@ -2,7 +2,7 @@
 import { tsImport } from 'tsx/esm/api';
 import { Window } from 'happy-dom';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { Script } from 'node:vm';
 import { localePath, pageLocales, publicBase, withMetadata } from './web-metadata.mjs';
@@ -11,7 +11,57 @@ const { phixivAvailable } = await tsImport('../src/lib/phixiv.ts', import.meta.u
 const read = (file) => readFileSync('web-dist/' + file, 'utf8');
 const base = publicBase(process.env.TRUEFAV_WEB_PUBLIC_URL);
 const locales = { ja: 'ja_JP', en: 'en_US', ko: 'ko_KR', 'zh-CN': 'zh_CN', 'zh-TW': 'zh_TW' };
-const guideVideos = ['travel', 'research', 'creative', 'ai', 'journal', 'bookmarks', 'reading'];
+const guideStories = [
+  ['journal', 'journal', 'checklist'],
+  ['collection', 'creative', 'social'],
+  ['bookmarks', 'bookmarks', 'quick-search'],
+  ['knowledge', 'research', 'note-links'],
+  ['reading', 'reading', 'board'],
+  ['travel', 'travel', 'card-detail-open'],
+  ['ai', 'ai', 'cloud-mcp'],
+];
+
+// 独立ページの削除漏れと、アプリ・ガイド・サイトマップからの古い導線を検出する。
+assert.ok(!existsSync('web-dist/styles'));
+for (const file of readdirSync('web-dist', { recursive: true })) {
+  if (/\.(?:html|js|xml)$/.test(file)) assert.ok(!read(file).includes('/styles/'), file);
+}
+
+function checkGuideStories(doc, lang, file) {
+  const choices = doc.querySelectorAll('#use-cases nav.style-choices a');
+  const stories = doc.querySelectorAll('#use-cases #quick-videos > article');
+  assert.equal(choices.length, guideStories.length, file);
+  assert.equal(stories.length, guideStories.length, file);
+  assert.equal(
+    doc.querySelector('.guide-examples, .example-videos, video, source, link[as="video"]'),
+    null,
+    file,
+  );
+  const ids = [...doc.querySelectorAll('[id]')].map((node) => node.id);
+  assert.equal(new Set(ids).size, ids.length, file + ' 章と活用スタイルのIDが重複しています');
+  for (const [index, [id, movie, chapter]] of guideStories.entries()) {
+    const story = stories[index];
+    assert.equal(story.id, 'use-cases-' + id);
+    assert.equal(choices[index].getAttribute('href'), '#' + story.id);
+    assert.ok(story.querySelector('.text h2')?.textContent.trim(), file);
+    assert.equal(story.querySelectorAll('.text ol > li').length, 3);
+    assert.equal(story.querySelector('.learn').getAttribute('href'), '#' + chapter);
+    const demo = (lang === 'ja' ? '../' : '../../') + 'index.html?demo=1&style=' + id + '&lang=' + lang;
+    assert.equal(story.querySelector('.cta').getAttribute('href'), demo);
+    const next = guideStories[(index + 1) % guideStories.length][0];
+    assert.equal(story.querySelector('.next').getAttribute('href'), '#use-cases-' + next);
+    const stem = '/guide/examples/' + movie;
+    const resolvePath = (path) => new URL(path, 'https://example.invalid/' + file).pathname;
+    const play = story.querySelector('figure a.example-play');
+    assert.equal(resolvePath(play.getAttribute('href')), stem + '.mp4');
+    const poster = play.querySelector('img[loading="lazy"]');
+    assert.equal(resolvePath(poster.getAttribute('src')), stem + '.png');
+    const bytes = readFileSync('web-dist' + stem + '.png');
+    assert.equal(Number(poster.width), bytes.readUInt32BE(16));
+    assert.equal(Number(poster.height), bytes.readUInt32BE(20));
+    assert.ok(story.querySelector('figcaption')?.textContent.trim(), file);
+  }
+}
 
 // Play から開くポリシーは、アプリと同じ全文を接続やスクリプトなしで読める。
 {
@@ -51,7 +101,7 @@ async function checkSearchFiles() {
   }
   assert.equal(read('robots.txt'), 'User-agent: *\nDisallow:\n\nSitemap: ' + base + 'sitemap.xml\n');
   const expected = [base, base + 'privacy.html'];
-  for (const section of ['about/', 'guide/', 'migrate/', 'videos/', 'styles/'])
+  for (const section of ['about/', 'guide/', 'migrate/', 'videos/'])
     for (const lang of Object.keys(locales)) expected.push(base + section + localePath(lang));
   const win = new Window();
   try {
@@ -65,7 +115,7 @@ async function checkSearchFiles() {
       found.push(href);
       const links = [...entry.getElementsByTagName('xhtml:link')];
       const section = href.slice(base.length).split('/')[0];
-      if (['about', 'guide', 'migrate', 'videos', 'styles'].includes(section)) {
+      if (['about', 'guide', 'migrate', 'videos'].includes(section)) {
         const targets = [...Object.keys(locales), 'x-default'];
         assert.deepEqual(
           links.map((link) => link.getAttribute('hreflang')),
@@ -159,27 +209,15 @@ async function checkPageHead(file, expectedRules) {
       }
       if (directory) {
         const [page, language] = directory.split('/');
+        const lang = language || 'ja';
         assert.equal(doc.querySelector('iframe, form, meta[name=truefav-google-client]'), null);
         const scripts = doc.querySelectorAll('script');
-        assert.equal(scripts.length, page === 'guide' || page === 'styles' ? 1 : 0, file);
+        assert.equal(scripts.length, page === 'guide' ? 1 : 0, file);
         if (page === 'guide') {
           assert.equal(scripts[0].getAttribute('src'), (language ? '../' : './') + 'search.js');
           assert.ok(scripts[0].hasAttribute('defer'));
           assert.equal(scripts[0].textContent.trim(), '');
-          const examples = doc.querySelectorAll('#use-cases #quick-videos figure');
-          assert.equal(examples.length, guideVideos.length, file);
-          assert.equal(doc.querySelector('video, source, link[as="video"]'), null, file);
-          for (const [i, example] of [...examples].entries()) {
-            const stem = (language ? '../' : './') + 'examples/' + guideVideos[i];
-            const play = example.querySelector('a.example-play');
-            assert.equal(play.getAttribute('href'), stem + '.mp4');
-            const poster = play.querySelector('img[loading="lazy"]');
-            assert.equal(poster.getAttribute('src'), stem + '.png');
-            const bytes = readFileSync('web-dist/guide/examples/' + guideVideos[i] + '.png');
-            assert.equal(Number(poster.width), bytes.readUInt32BE(16));
-            assert.equal(Number(poster.height), bytes.readUInt32BE(20));
-            assert.ok(example.querySelector('figcaption p')?.textContent.trim(), file);
-          }
+          checkGuideStories(doc, lang, file);
         }
         const shortcut = page === 'guide' && process.env.TRUEFAV_IOS_SHORTCUT_URL?.trim();
         const installs = doc.querySelectorAll('a[href^="https://www.icloud.com/shortcuts/"]');
@@ -192,33 +230,6 @@ async function checkPageHead(file, expectedRules) {
           assert.equal(installs[0].closest('details'), null);
           assert.ok(installs[0].matches('#iphone .install-shortcut'));
           assert.equal(doc.querySelector('#iphone ol, #iphone summary'), null);
-        }
-        const lang = language || 'ja';
-        if (page === 'styles') {
-          assert.equal(doc.documentElement.lang, lang);
-          assert.equal(doc.querySelectorAll('header .languages a').length, 5);
-          assert.equal(scripts[0].getAttribute('src'), (language ? '../../' : '../') + 'styles/stories.js');
-          assert.ok(scripts[0].hasAttribute('defer'));
-          assert.equal(doc.querySelectorAll('article').length, 7);
-          assert.equal(doc.querySelectorAll('video, source, link[as=video]').length, 0);
-          for (const item of doc.querySelectorAll('article')) {
-            assert.equal(item.querySelectorAll('ol li').length, 3);
-            assert.ok(
-              item
-                .querySelector('.cta')
-                .getAttribute('href')
-                .endsWith('index.html?demo=1&style=' + item.id + '&lang=' + lang),
-            );
-            assert.ok(
-              guideVideos.some((name) =>
-                item
-                  .querySelector('a.example-play')
-                  .getAttribute('href')
-                  .endsWith('/guide/examples/' + name + '.mp4'),
-              ),
-            );
-          }
-          return;
         }
         if (page === 'migrate' || page === 'videos') {
           assert.equal(doc.documentElement.lang, lang);
@@ -445,17 +456,15 @@ const appRules = [
 const webClient = await checkPageHead('index.html', appRules);
 const handoffScript = await checkPageHead('handoff.html', appRules);
 for (const lang of pageLocales)
-  for (const page of ['about', 'guide', 'migrate', 'videos', 'styles'])
+  for (const page of ['about', 'guide', 'migrate', 'videos'])
     await checkPageHead(page + '/' + localePath(lang) + 'index.html', [
       "default-src 'none'",
       "img-src 'self'",
       "style-src 'self'",
       "base-uri 'none'",
       "form-action 'none'",
-      ...(page === 'videos' || page === 'about' || page === 'guide' || page === 'styles'
-        ? ["media-src 'self'"]
-        : []),
-      ...(page === 'guide' || page === 'styles' ? ["script-src 'self'"] : []),
+      ...(page === 'videos' || page === 'about' || page === 'guide' ? ["media-src 'self'"] : []),
+      ...(page === 'guide' ? ["script-src 'self'"] : []),
     ]);
 for (const path of [
   ...pageLocales.map((lang) => 'about/android/' + lang + '.vtt'),
@@ -472,7 +481,10 @@ for (const path of [
       'guide/' + lang + '/search.png',
     ]),
   'guide/style.css',
-  ...guideVideos.flatMap((name) => ['guide/examples/' + name + '.mp4', 'guide/examples/' + name + '.png']),
+  ...guideStories.flatMap(([, name]) => [
+    'guide/examples/' + name + '.mp4',
+    'guide/examples/' + name + '.png',
+  ]),
   'guide/save.png',
   'guide/search.png',
   'guide/sync.png',

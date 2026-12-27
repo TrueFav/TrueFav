@@ -59,7 +59,7 @@ export function extractGuide(doc: Document) {
     }
 
     if (root.matches('article')) {
-      for (const item of root.querySelectorAll('.guide-steps > li, .guide-examples > li')) {
+      for (const item of root.querySelectorAll('.guide-steps > li, #quick-videos > article')) {
         const entry = add(item, item.querySelector('h2') ?? undefined);
         for (const p of item.querySelectorAll('p')) append(entry, p);
       }

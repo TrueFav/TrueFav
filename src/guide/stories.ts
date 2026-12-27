@@ -1,28 +1,33 @@
-import { isStyleId, styleIds } from '../lib/usage-styles';
-import { setupExampleVideos } from './example-videos';
+// 章と同じページ内リンクを使い、検索で段落を直接開いた場合も該当する例を表示する。
+// JavaScript が使えないときは 7 例とも本文を読める。
+export function setupStories() {
+  const menu = document.querySelector<HTMLElement>('#use-cases .style-choices');
+  const stories = [...document.querySelectorAll<HTMLElement>('#quick-videos > article')];
+  if (!menu || !stories.length) return;
+  const choices = menu.querySelectorAll<HTMLAnchorElement>('a');
+  const languages = document.querySelectorAll<HTMLAnchorElement>('header .languages a');
 
-const menu = document.querySelector<HTMLElement>('.chapters')!;
-const chapters = document.querySelectorAll<HTMLElement>('#quick-videos article');
-const languages = [...document.querySelectorAll<HTMLAnchorElement>('header .languages a')];
+  function selectStory() {
+    const target = document.getElementById(location.hash.slice(1));
+    const inExamples = target?.closest('#use-cases');
+    const selected = target?.closest<HTMLElement>('#quick-videos > article') ?? stories[0];
+    for (const story of stories) {
+      story.hidden = story !== selected;
+      if (story.hidden) story.querySelector('video')?.pause();
+    }
+    for (const link of choices) {
+      if (link.hash === '#' + selected.id) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    }
+    for (const link of languages) link.hash = inExamples ? location.hash : '';
+    if (target === selected || target?.id === 'quick-videos') {
+      selected.focus({ preventScroll: true });
+      menu!.scrollIntoView({ block: 'start' });
+    } else if (inExamples && target?.closest('#quick-videos')) {
+      target.scrollIntoView({ block: 'start' });
+    }
+  }
 
-// 通常のページ内リンクで戻る・進む・共有を使えるようにする。JSが使えないときは全章を表示する。
-function selectStory() {
-  const hash = location.hash.slice(1);
-  const id = isStyleId(hash) ? hash : styleIds[0];
-  for (const chapter of chapters) {
-    chapter.hidden = chapter.id !== id;
-    if (chapter.hidden) chapter.querySelector('video')?.pause();
-  }
-  for (const link of menu.querySelectorAll<HTMLAnchorElement>('a')) {
-    if (link.hash === '#' + id) link.setAttribute('aria-current', 'location');
-    else link.removeAttribute('aria-current');
-  }
-  for (const language of languages) language.hash = isStyleId(hash) ? id : '';
-  if (isStyleId(hash)) {
-    document.getElementById(id)?.focus({ preventScroll: true });
-    menu.scrollIntoView({ block: 'start' });
-  }
+  selectStory();
+  window.addEventListener('hashchange', selectStory);
 }
-selectStory();
-window.addEventListener('hashchange', selectStory);
-setupExampleVideos();

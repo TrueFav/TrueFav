@@ -18,7 +18,8 @@ Remember the quiet window seat where you could read, but not the café’s name?
 
 [TrueFav in 30 seconds](https://truefav.github.io/videos/en/) · Watch on YouTube in [English](https://youtu.be/fPPxbu9TdSM) or [Japanese](https://youtu.be/g6xLjA_367w).
 
-**[Seven ways to use TrueFav on your phone and computer](https://truefav.github.io/styles/en/)**  
+**[Seven ways to use TrueFav on your phone and computer](https://truefav.github.io/guide/en/#use-cases)**
+
 Check today’s note on your way home. Read an article you saved on the train when you get back to your desk. Sync both devices with the same Google Drive or Dropbox account to use one library on the go and at home.
 
 ![The English TrueFav demo showing saved posts, articles and notes as cards](web/about/en/gallery.png)

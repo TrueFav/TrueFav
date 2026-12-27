@@ -18,7 +18,8 @@ TrueFav에 SNS 게시물, 웹 문서, 클라우드 파일 링크와 내 메모�
 
 [30초로 보는 TrueFav](https://truefav.github.io/videos/ko/) · YouTube에서 보기　[영어](https://youtu.be/fPPxbu9TdSM) · [일본어](https://youtu.be/g6xLjA_367w)
 
-**[스마트폰과 PC를 오가는 7가지 활용법](https://truefav.github.io/styles/ko/)**  
+**[스마트폰과 PC를 오가는 7가지 활용법](https://truefav.github.io/guide/ko/#use-cases)**
+
 퇴근길에 오늘의 메모를 확인하고, 전철에서 저장한 글은 주말에 집에서 PC로 읽어 보세요. 같은 Google Drive나 Dropbox 계정에 두 기기를 동기화하면 집에서든 외출 중이든 같은 목록을 볼 수 있습니다.
 
 ![게시물과 웹 문서, 메모가 카드로 표시된 TrueFav 한국어 데모](web/about/ko/gallery.png)

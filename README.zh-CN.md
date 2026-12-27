@@ -18,7 +18,8 @@
 
 [30 秒了解 TrueFav](https://truefav.github.io/videos/zh-CN/) · 在 YouTube 上观看[英语视频](https://youtu.be/fPPxbu9TdSM)或[日语视频](https://youtu.be/g6xLjA_367w)。
 
-**[手机与电脑之间的 7 种用法](https://truefav.github.io/styles/zh-CN/)**  
+**[手机与电脑之间的 7 种用法](https://truefav.github.io/guide/zh-CN/#use-cases)**
+
 回家路上查看今天的笔记。地铁上收藏的文章，周末在家用电脑慢慢读。 两台设备同步到同一 Google Drive 或 Dropbox 账号后，在外用手机，在家用电脑，都能打开同一个收藏库。
 
 ![TrueFav 简体中文演示中以卡片展示的帖子、文章和笔记](web/about/zh-CN/gallery.png)

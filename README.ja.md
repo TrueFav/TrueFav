@@ -18,7 +18,8 @@ TrueFavは、SNSの投稿やWeb記事、クラウドのファイルへのリン�
 
 [30秒でわかるTrueFav](https://truefav.github.io/videos/) · YouTubeで見る　[日本語版](https://youtu.be/g6xLjA_367w) · [英語版](https://youtu.be/fPPxbu9TdSM)
 
-**[スマホとPCを行き来する、7つの活用スタイル](https://truefav.github.io/styles/)**  
+**[スマホとPCを行き来する、7つの活用スタイル](https://truefav.github.io/guide/#use-cases)**
+
 今日のメモを帰り道に確認。休日は、電車で保存した記事を自宅のPCで。 同じGoogle DriveかDropboxに同期すると、外出先のスマホと自宅のPCで同じ一覧を使えます。
 
 ![架空の投稿や記事、メモがカードで並ぶTrueFavの日本語デモ](web/about/gallery.png)

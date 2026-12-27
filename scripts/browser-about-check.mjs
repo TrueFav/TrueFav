@@ -107,7 +107,7 @@ try {
       assert.equal(await page.locator('main > .hero + a.everyday + #features .example').count(), 2);
       assert.equal(
         await page.locator('a.everyday').evaluate((a) => a.href),
-        base + 'styles/' + localePath(lang),
+        base + 'guide/' + localePath(lang) + '#use-cases',
       );
       assert.equal(await page.locator('#features .use-cases dl dt').count(), 3);
       assert.equal(

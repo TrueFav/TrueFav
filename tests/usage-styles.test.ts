@@ -18,13 +18,15 @@ test('選択した目的ごとの代表例を先に置き、関連する使い�
 test('5言語の活用例はどれもスマホからPCへ、さらに外出先までの手順と個別URLを持つ', () => {
   for (const lang of Object.keys(languages) as Language[]) {
     const book = editions[lang];
+    const overview = lang === 'ja' ? '/guide/#use-cases' : `/guide/${lang}/#use-cases`;
+    assert.equal(stylesPath(lang), overview);
     assert.match(book.sync, /Google Drive.+Dropbox/);
     assert.equal(new Set(styleIds.map((id) => styleTitle(id, lang))).size, 7);
     assert.deepEqual(Object.keys(book.stories), [...styleIds]);
     for (const id of styleIds) {
       const { title, phone, desktop, later } = book.stories[id];
       assert.ok([title, phone, desktop, later].every((value) => value.trim().length > 0));
-      assert.equal(stylesPath(lang, id), stylesPath(lang) + '#' + id);
+      assert.equal(stylesPath(lang, id), overview + '-' + id);
       assert.equal(isStyleId(id), true);
     }
   }

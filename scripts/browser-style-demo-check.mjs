@@ -39,7 +39,7 @@ async function run(lang) {
     assert.equal(await panel.getAttribute('data-style'), style, scenario);
     assert.equal(
       await panel.locator('a').getAttribute('href'),
-      './styles/' + (lang === 'ja' ? '' : lang + '/') + '#' + style,
+      './guide/' + (lang === 'ja' ? '' : lang + '/') + '#use-cases-' + style,
       scenario,
     );
     for (const width of [1366, 320]) {

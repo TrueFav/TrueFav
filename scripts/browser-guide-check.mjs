@@ -53,7 +53,7 @@ async function checkWidth(page, width) {
   const overflow = await page.evaluate(async () => {
     await document.fonts.ready;
     const nodes = document.querySelectorAll(
-      'html, header, main, nav, section, article, .guide-examples li, #quick-videos figure, footer, .empty-state, .guide-link',
+      'html, header, main, nav, section, article, #quick-videos li, #quick-videos figure, footer, .empty-state, .guide-link',
     );
     return [...nodes]
       .filter((node) => node.clientWidth && node.scrollWidth > node.clientWidth + 1)
@@ -77,24 +77,36 @@ async function checkExamples(page, url, lang) {
   await page.reload();
   await examples.waitFor();
   assert.equal(await page.locator('#start, .layout').filter({ visible: true }).count(), 0);
-  assert.equal(await examples.locator('li h2').count(), 3);
+  assert.equal(await examples.locator('.style-choices a').count(), 7);
+  await examples.locator('#use-cases-journal').waitFor();
   for (const width of [1280, 320]) {
     await page.setViewportSize(viewport(width));
     await checkWidth(page, width);
     if (lang === 'ja') await capture(page, 'examples', width);
   }
-  for (const hash of ['#social', '#board', '#card-detail-open', '#cloud-mcp']) {
-    await examples.locator(`a[href="${hash}"]`).click();
+  for (const [id, hash] of [
+    ['collection', '#social'],
+    ['reading', '#board'],
+    ['travel', '#card-detail-open'],
+    ['ai', '#cloud-mcp'],
+  ]) {
+    const story = examples.locator('#use-cases-' + id);
+    await examples.locator(`.style-choices a[href="#use-cases-${id}"]`).click();
+    await story.locator(`.learn[href="${hash}"]`).click();
     await page.waitForURL(url + hash);
     await page.locator(hash).waitFor();
     assert.equal(await examples.isVisible(), false);
     await page.goBack();
-    await examples.waitFor();
+    await story.waitFor();
+    await page.goForward();
+    await page.locator(hash).waitFor();
+    await page.goBack();
+    await story.waitFor();
   }
   await page.locator('.guide-views a[href="#start"]').click();
   await page.locator('#start').waitFor();
   // 選ぶ前に MP4 へアクセスすると上の配信許可リストで失敗する。
-  await page.locator('#start a[href="#quick-videos"]').click();
+  await page.goto(url + '#quick-videos');
   await page.waitForURL(url + '#quick-videos');
   await page.reload();
   const videos = page.locator('#quick-videos');
@@ -102,24 +114,32 @@ async function checkExamples(page, url, lang) {
   assert.equal(await videos.locator('video').count(), 0);
   const posters = videos.locator('a.example-play img');
   assert.equal(await posters.count(), 7);
-  for (const image of await posters.all()) {
-    await image.scrollIntoViewIfNeeded();
-    await image.evaluate((img) => img.decode());
-  }
+  const journal = videos.locator('#use-cases-journal');
+  await journal.waitFor();
+  // 各例の表紙は browser-styles-check で切り替えて検査する。
+  await journal.locator('img').scrollIntoViewIfNeeded();
+  await journal.locator('img').evaluate((img) => img.decode());
   // H.264 非対応の検証用ブラウザでも Enter から再生の要求までを調べる。
   await page.evaluate(() => {
     HTMLVideoElement.prototype.canPlayType = () => 'probably';
     HTMLVideoElement.prototype.play = async function () {
       this.dataset.requested = 'true';
+      this.dispatchEvent(new Event('play'));
+    };
+    HTMLVideoElement.prototype.pause = function () {
+      this.dataset.stopped = 'true';
     };
   });
-  const first = videos.locator('a.example-play').first();
+  const first = journal.locator('a.example-play');
   const target = await first.evaluate((link) => link.href);
   await first.press('Enter');
   const player = videos.locator('video[controls][playsinline][preload=none][data-requested]');
   assert.equal(await player.getAttribute('src'), target);
   assert.equal(await player.getAttribute('autoplay'), null);
   await checkWidth(page, 320);
+  await journal.locator('.learn').click();
+  await videos.waitFor({ state: 'hidden' });
+  await journal.locator('video[data-stopped]').waitFor({ state: 'attached' });
   await page.goto(url);
   await page.reload();
   await page.locator('#start').waitFor();
@@ -189,12 +209,21 @@ async function checkGuideSearch(page, url, lang) {
   assert.equal(await settings.evaluate((a) => a.href), base + 'index.html#help-settings-storage');
   await back.click();
 
-  const example = page.locator('#use-cases h2').first();
+  // 初期表示では隠れている活用スタイルに見出しから移れること。
+  const example = page.locator('#use-cases-travel .text h2');
   await field.fill((await example.textContent()).trim());
   await field.press('Enter');
   await example.waitFor();
+  await page.locator('.style-choices a[href="#use-cases-travel"][aria-current="location"]').waitFor();
   await page.keyboard.press('Escape');
   await page.locator('#guide-keyword:focus').waitFor();
+  // 本文が一致する場合は、別のスタイルであっても該当段落を表示する。
+  await field.fill('auto-fit');
+  await page.locator('#guide-results a[href^="#use-cases-knowledge"]').click();
+  const paragraph = page.locator('#use-cases-knowledge .guide-match');
+  await paragraph.waitFor();
+  assert.match(await paragraph.innerText(), /auto-fit/);
+  await back.click();
   await field.fill('no_such_help_topic_254');
   assert.equal(await results.count(), 0);
   assert.ok(await page.locator('#find-help [role="status"]').textContent());

@@ -18,7 +18,8 @@
 
 [30 秒認識 TrueFav](https://truefav.github.io/videos/zh-TW/) · 在 YouTube 觀看[英語影片](https://youtu.be/fPPxbu9TdSM)或[日語影片](https://youtu.be/g6xLjA_367w)。
 
-**[手機與電腦之間的 7 種用法](https://truefav.github.io/styles/zh-TW/)**  
+**[手機與電腦之間的 7 種用法](https://truefav.github.io/guide/zh-TW/#use-cases)**
+
 回家路上查看今天的筆記。通勤時收藏的文章，週末在家用電腦慢慢讀。 兩台裝置同步到同一個 Google Drive 或 Dropbox 帳戶後，在外用手機，在家用電腦，都能開啟同一份收藏。
 
 ![TrueFav 繁體中文示範畫面，以卡片呈現收藏的貼文、文章和筆記](web/about/zh-TW/gallery.png)

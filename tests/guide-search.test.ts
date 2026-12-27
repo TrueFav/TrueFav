@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { withGuideStyles } from '../scripts/guide-styles.ts';
+import { styleIds } from '../src/lib/usage-styles';
+import type { Language } from '../src/lib/i18n';
 import test from 'node:test';
 import { Window } from 'happy-dom';
 import { extractGuide, searchGuide } from '../src/lib/guide-search';
@@ -43,9 +46,14 @@ for (const [language, queries] of Object.entries(examples)) {
     try {
       const doc = window.document as unknown as Document;
       const path = 'web/guide/' + (language === 'ja' ? '' : language + '/') + 'index.html';
-      doc.documentElement.innerHTML = await readFile(path, 'utf8');
+      doc.documentElement.innerHTML = withGuideStyles(await readFile(path, 'utf8'), language as Language);
       const entries = extractGuide(doc);
       assert.deepEqual(entries, extractGuide(doc));
+      for (const id of styleIds) {
+        const story = entries.find((entry) => entry.anchor === 'use-cases-' + id);
+        assert.equal(story?.body.split('\n').length, 3, id);
+        assert.equal(searchGuide(entries, story!.title)[0].entry.anchor, story!.anchor);
+      }
       assert.equal(new Set(entries.map((entry) => entry.section)).size, 14);
       const nodes = [...doc.querySelectorAll('[id]')];
       assert.equal(new Set(nodes.map((node) => node.id)).size, nodes.length);
