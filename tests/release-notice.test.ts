@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { dismissedKey, noticeVersion, releaseNoticeState } from '../src/lib/release-notice';
 
-test('Web版と拡張版で以前の更新を既読にしていても0.26.2の更新案内を一度ずつ表示する', () => {
+test('Web版と拡張版で以前の更新を既読にしていても0.27.0の更新案内を一度ずつ表示する', () => {
   const flags = new Set([
     'truefav:notice:0.20.0',
     'truefav:notice:0.20.1',
@@ -39,9 +39,10 @@ test('Web版と拡張版で以前の更新を既読にしていても0.26.2の�
     'truefav:notice:0.25.8',
     'truefav:notice:0.26.0',
     'truefav:notice:0.26.1',
+    'truefav:notice:0.26.2',
   ]);
-  assert.equal(noticeVersion, '0.26.2');
-  assert.equal(dismissedKey, 'truefav:notice:0.26.2');
+  assert.equal(noticeVersion, '0.27.0');
+  assert.equal(dismissedKey, 'truefav:notice:0.27.0');
   assert.equal(releaseNoticeState(true, false, false, flags.has(dismissedKey)), 'show');
   flags.add(dismissedKey);
   assert.equal(releaseNoticeState(true, false, false, flags.has(dismissedKey)), 'hidden');

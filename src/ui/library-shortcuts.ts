@@ -17,6 +17,8 @@ import { button, el, icon } from './elements';
 import { editSearch, savedSearchRow, saveLabel, savedLabel } from './saved-search';
 import { isDemo, library, query } from './library-state';
 import './styles/library-shortcuts.css';
+import { createLibraryLayoutContext } from './library-layout-context';
+import { tagLabels } from './tag-labels';
 
 interface Options {
   apply(query: Query): void;
@@ -27,6 +29,7 @@ const demoHint = () => uiText('デモでの変更は保存されません。', '
 
 export function createLibraryShortcuts(options: Options) {
   const store = createShortcutStore(isDemo);
+  const layouts = createLibraryLayoutContext(isDemo, store);
   const section = el('nav', 'saved-searches');
   section.hidden = true;
   section.setAttribute('aria-label', savedLabel());
@@ -37,8 +40,7 @@ export function createLibraryShortcuts(options: Options) {
   let state: LibraryShortcuts = { searches: [], pinned: [] };
   const arrange = orderButton('tag', () => state.pinned.map((id) => ({ id, label: id })));
   arrange.hidden = true;
-  let started = false,
-    revision = 0;
+  let started = false;
   let channel: BroadcastChannel | undefined;
 
   function drawSearches() {
@@ -48,29 +50,35 @@ export function createLibraryShortcuts(options: Options) {
     heading.append(el('span', 'section-label', savedLabel()), icon('bookmark'));
     section.replaceChildren(heading);
     for (const search of state.searches) {
-      const { row, open } = savedSearchRow(search, options.apply, edit);
+      const { row, open } = savedSearchRow(
+        search,
+        (criteria) => {
+          layouts.select(search);
+          options.apply(criteria);
+        },
+        edit,
+      );
       buttons.set(open, searchKey(search.query));
       section.append(row);
     }
   }
 
-  async function refresh() {
-    const version = ++revision;
-    const next = await store.load();
-    if (version !== revision) return;
-    const changed = JSON.stringify(state.pinned) !== JSON.stringify(next.pinned);
+  layouts.onLoaded((next) => {
     const searchesChanged = JSON.stringify(state.searches) !== JSON.stringify(next.searches);
     state = next;
     arrange.hidden = isDemo || state.pinned.length < 2;
-    if (changed) options.redraw();
+    options.redraw();
     if (searchesChanged) drawSearches();
     update();
-  }
+  });
 
   // 一覧を実際に描画するまで端末の保存領域には触れない。通知には検索語もタグも含めない。
   function start() {
     started = true;
-    const reload = () => void action(refresh);
+    const reload = () =>
+      void action(async () => {
+        await layouts.refresh();
+      });
     if (!isDemo) {
       onPinsChanged(reload);
       try {
@@ -101,28 +109,17 @@ export function createLibraryShortcuts(options: Options) {
   }
 
   async function change(edit: Parameters<typeof store.change>[0]) {
-    await store.change(edit);
+    await layouts.change(edit);
     channel?.postMessage('changed');
-    await refresh();
   }
 
   function edit(existing?: SavedSearch) {
-    editSearch(
-      query,
-      change,
-      isDemo
-        ? demoHint()
-        : uiText(
-            '検索条件は選んだ場合だけバックアップや引き継ぎに含めます。検索条件は同期やAI共有に含めません。ファイルの検索情報を使う許可は保存しません。',
-            'Saved searches are included in backups and transfers only by choice. They are excluded from sync and AI sharing. Permission to use file search data is not saved.',
-          ),
-      existing,
-    );
+    editSearch(query, change, isDemo ? demoHint() : tagLabels.searchHint(), existing);
   }
 
   function order(tags: { tag: string; count: number }[]) {
     pins.clear();
-    return pinnedFirst(tags, state.pinned);
+    return pinnedFirst(layouts.order(tags), state.pinned);
   }
 
   function tagRow(btn: HTMLButtonElement, tag: string) {
@@ -162,5 +159,5 @@ export function createLibraryShortcuts(options: Options) {
     return row;
   }
 
-  return { section, save, update, order, tagRow, arrange };
+  return { section, save, update, order, tagRow, arrange, layouts };
 }

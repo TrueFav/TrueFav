@@ -185,3 +185,28 @@ test('TikTokの自動確認は2段とも権限要求なし。許可を解除し�
     assert.equal(result, stop ? undefined : tiktok);
   }
 });
+
+test('プレーヤーの順番待ちでも同じ短縮URLをまとめ、休止中は転送先を調べない', async () => {
+  const source = { service: 'tiktok' as const, url: 'https://vt.tiktok.com/Ab1/' };
+  const controller = new AbortController();
+  let turns = 0;
+  let released = 0;
+  let checks = 0;
+  const enqueue = createShortQueue(async () => {
+    if (++turns > 1) return 'paused';
+    return { release: () => released++ };
+  });
+  const request = () =>
+    enqueue(
+      source,
+      async () => {
+        checks++;
+        return tiktok;
+      },
+      controller.signal,
+      active,
+    );
+  assert.deepEqual(await Promise.all([request(), request()]), [tiktok, tiktok]);
+  assert.equal(await request(), 'paused');
+  assert.deepEqual({ checks, released, turns }, { checks: 1, released: 1, turns: 2 });
+});

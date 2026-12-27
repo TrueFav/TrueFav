@@ -18,6 +18,7 @@ import { openedProfile, libraryDatabase } from './profile-context';
 import { commitWrites, request } from './indexed-db';
 import { profileSnapshot } from './profile-usage';
 import { mergePins, mergePinState, parsePinState, readPinState, type PinState } from './pins';
+import { appearances, searches, type PreferenceFile } from './preference-files';
 
 type Snapshot = ReturnType<typeof profileSnapshot>;
 
@@ -65,10 +66,11 @@ export async function profileCopies(
   requireValid(p.enabled && p.account && !!p.descriptor.lock === !!key);
   const descriptor = await readDescriptor(store, id);
   check();
-  const names = (await store.list()).filter((name) => name.startsWith(id + '.') && name.endsWith('.data'));
+  const files = (await store.list()).filter((name) => name.startsWith(id + '.'));
+  const names = files.filter((name) => name.endsWith('.data'));
   if (descriptor) requireValid(sameDescriptor(descriptor, p.descriptor));
   else {
-    requireValid(!names.length);
+    requireValid(!files.length);
     check();
     await store.write(id + '.profile', JSON.stringify(p.descriptor));
   }
@@ -89,7 +91,49 @@ export async function profileCopies(
     }
     for (const article of copy.articles) articles.push(article);
   }
-  return { remote, own, articles, pins };
+  return { remote, own, articles, pins, files };
+}
+
+// ピンの旧形式と本文ファイルを保ち、許可のない端末は検索語を含むファイルを読まない。
+// プロファイルごと、端末ごとに書き込み先を分離し、保護済みの一覧では同じ鍵で暗号化する。
+async function syncPreferences<T>(
+  entry: PreferenceFile<T>,
+  p: Profile,
+  key: CryptoKey | undefined,
+  store: ProfileStore,
+  files: string[],
+  check: () => void,
+) {
+  if (entry.enabled && !(await entry.enabled())) return;
+  const target = p.descriptor.id + '.' + p.writer + entry.profileSuffix;
+  const scope = (name: string) => 'truefav:preferences:1:' + name;
+  let remote: T | undefined;
+  for (const name of files.filter((n) => n.endsWith(entry.profileSuffix)).sort()) {
+    if (entry.enabled && !(await entry.enabled())) return;
+    check();
+    const raw = await store.read(name);
+    requireValid(raw);
+    const data = JSON.parse(key ? await openProfile(key, scope(name), raw) : raw);
+    requireValid(data?.file === name && data?.version === 1);
+    const next = entry.parse(data.state);
+    remote = remote ? entry.combine(remote, next) : next;
+  }
+  check();
+  const local = await entry.read();
+  check();
+  if (!local || JSON.stringify(local) === JSON.stringify(remote)) return;
+  if (remote) await entry.merge(remote);
+  const current = remote ? await entry.read() : local;
+  if (!current || !entry.has(current) || JSON.stringify(current) === JSON.stringify(remote)) return;
+  const text = JSON.stringify({ version: 1, file: target, state: current });
+  const encoded = key ? await sealProfile(key, scope(target), text) : text;
+  if (entry.enabled && !(await entry.enabled())) return;
+  check();
+  await store.write(target, encoded);
+  check();
+  if (entry.enabled && !(await entry.enabled())) return;
+  check();
+  requireValid((await store.read(target)) === encoded);
 }
 
 // 同じ端末の最新の控えだけを置き換える。別の端末が直前に書いたファイルには触らない。
@@ -101,7 +145,7 @@ export async function syncProfile(
 ) {
   const selected = openedProfile();
   requireValid(selected && selected.id === p.descriptor.id && selected.locked === !!p.descriptor.lock);
-  const { remote, own, articles, pins } = await profileCopies(p, key, store, check);
+  const { remote, own, articles, pins, files } = await profileCopies(p, key, store, check);
   check();
   const local = new Map((await listRecords()).map((post) => [post.id, post]));
   const conflicts = new Map<string, PendingMemoConflict>();
@@ -145,6 +189,9 @@ export async function syncProfile(
     check();
     requireValid((await store.read(file(p))) === encoded);
   }
+  check();
+  await syncPreferences(appearances, p, key, store, files, check);
+  await syncPreferences(searches, p, key, store, files, check);
   check();
   if (dirty) {
     // 確認中に編集したカードを同期待ちから消さない。

@@ -12,6 +12,7 @@ import { editionLabel } from './edition';
 import { button, el, guideLink, icon, iconButton } from './elements';
 import type { createLibraryFilters } from './library-filters';
 import { createLibraryShortcuts } from './library-shortcuts';
+import { organizerButton, tagMark } from './tag-organizer';
 import { isDemo, library, query, web, type LibraryView } from './library-state';
 import { showNoteDirectory } from './note-directory';
 
@@ -84,7 +85,10 @@ export function createLibrarySidebar(
     tagsHeading.append(
       el('span', 'section-label', uiText('マイタグ', 'My tags')),
       shortcuts.arrange,
-      icon('tag'),
+      organizerButton(shortcuts.layouts, isDemo, async () => {
+        if (isDemo) view.render();
+        else await view.refresh();
+      }),
     );
     sidebar.append(tagsHeading, tagsNav);
 
@@ -335,8 +339,11 @@ export function createLibrarySidebar(
           untagged: false,
         }),
       );
-      const dot = el('span', 'tag-dot');
-      dot.style.setProperty('--tag-color', ['#e59a83', '#a8ae8b', '#a69fc4', '#86aeb2', '#d5b77c'][i % 5]);
+      const dot = tagMark(
+        shortcuts.layouts.preferences().tags.get(tag),
+        ['#e59a83', '#a8ae8b', '#a69fc4', '#86aeb2', '#d5b77c'][i % 5],
+      );
+      dot.classList.add('tag-dot');
       btn.prepend(dot);
       btn.title = tag;
       btn.append(el('span', 'tag-count', String(count)));

@@ -1,3 +1,50 @@
+.batch-bar:has(.selection-links) {
+  flex-wrap: wrap;
+  max-width: calc(100vw - 264px);
+  width: max-content;
+  justify-content: center;
+  row-gap: 6px;
+}
+@media (max-width: 960px) {
+  .batch-bar:has(.selection-links) {
+    max-width: calc(100vw - 24px);
+    left: 50%;
+  }
+}
+.link-export .dialog-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+.link-export .dialog-body p {
+  margin: 0;
+  line-height: 1.55;
+}
+.link-export [role='status']:empty {
+  display: none;
+}
+.link-export .dialog-body :is(select, textarea) {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  line-height: 1.5;
+}
+.link-export .dialog-body select {
+  margin-top: 4px;
+  min-height: 44px;
+}
+.link-export .dialog-body textarea {
+  height: auto;
+  min-height: 6em;
+  max-height: 35dvh;
+  resize: vertical;
+}
+.link-export .dialog-footer {
+  flex-wrap: wrap;
+}
+
 /* 同じ部品の折り返しと整列を共用し、タッチ領域と余白は各版で決める。 */
 .dialog-footer,
 .trash-row,

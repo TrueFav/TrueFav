@@ -104,6 +104,7 @@ const app = document.querySelector<HTMLDivElement>('#app')!;
 const sidebar = el('aside', 'sidebar');
 const main = el('main', 'main');
 const grid = el('div', 'post-grid');
+let layoutSwitch: ReturnType<typeof appendLayoutSwitch>;
 if (!isDemo) artworkCovers?.watch(grid, renderGrid, toast);
 const pageTitle = el('h1', '', uiText('お気に入り一覧', 'Favorites'));
 const subTitle = el(
@@ -440,7 +441,7 @@ function buildToolbar() {
 
   sortWrap.append(sort);
   const right = el('div', 'toolbar-right');
-  appendLayoutSwitch(right, grid, cardLayouts, isDemo);
+  layoutSwitch = appendLayoutSwitch(right, grid, cardLayouts, isDemo);
   right.append(sortWrap);
   toolbar.append(left, right);
   return toolbar;
@@ -563,6 +564,7 @@ function render() {
 function renderGrid() {
   refreshDetail();
   navigation.shortcuts.update();
+  navigation.shortcuts.layouts.update(layoutSwitch, query);
   // 空の一覧では保存操作を目的選択の直下にまとめ、同じボタンを上下に重ねない。
   const starting = intro && !library.posts.length && !library.trash.length && !library.loadFailed;
   if (starting) headingActions.remove();

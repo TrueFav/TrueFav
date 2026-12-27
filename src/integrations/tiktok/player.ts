@@ -1,16 +1,34 @@
 import { mediaPost } from '../../lib/social';
 
-// 公式プレーヤーは準備完了後でも、投稿を取得できないとアプリへの案内に切り替わる。
-// 自動再生の失敗 (3002) だけなら、利用者が再生できるので枠を残す。
-export function tiktokPlayerFailed(
-  event: Pick<MessageEvent, 'origin' | 'source' | 'data'>,
+type PlayerMessage = Pick<MessageEvent, 'origin' | 'source' | 'data'>;
+export type TiktokPlayerIssue = 'invalid' | 'network' | 'playback' | 'unknown';
+
+// https://developers.tiktok.com/docs/en/embed-player
+// 準備完了後に投稿の取得に失敗する場合がある。再生開始とは分けて扱う。
+export function tiktokPlayerEvent(
+  event: PlayerMessage,
   sender: Window | null,
-) {
-  if (!sender || event.source !== sender || event.origin !== 'https://www.tiktok.com') return false;
+): 'ready' | 'playing' | TiktokPlayerIssue | undefined {
+  if (!sender || event.source !== sender || event.origin !== 'https://www.tiktok.com') return;
   const message = event.data;
-  if (message?.['x-tiktok-player'] !== true || message.type !== 'onPlayerError') return false;
+  if (message?.['x-tiktok-player'] !== true) return;
+  if (message.type === 'onPlayerReady') return 'ready';
+  if (message.type === 'onStateChange' && message.value === 1) return 'playing';
+  if (message.type !== 'onPlayerError') return;
+
+  // 自動再生の失敗 (3002) だけなら、利用者が再生できるので枠を残す。
+  // 2005 などの通知だけでは、アクセス制限かどうかを判別できない。
   const code = message.value?.errorCode;
-  return Number.isInteger(code) && code >= 1000 && code < 4000 && code !== 3002;
+  if (!Number.isInteger(code) || code < 1000 || code >= 4000 || code === 3002) return;
+  if (code === 1001) return 'invalid';
+  if (code >= 2000 && code < 3000) return 'network';
+  if (code === 3001) return 'playback';
+  return 'unknown';
+}
+
+export function tiktokPlayerFailed(event: PlayerMessage, sender: Window | null) {
+  const state = tiktokPlayerEvent(event, sender);
+  return state !== undefined && state !== 'ready' && state !== 'playing';
 }
 
 // https://developers.tiktok.com/doc/embed-player

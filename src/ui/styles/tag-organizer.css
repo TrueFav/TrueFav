@@ -1,0 +1,240 @@
+.tag-mark {
+  display: inline-grid;
+  place-items: center;
+  color: var(--tag-color, currentColor);
+  vertical-align: middle;
+  flex: none;
+}
+.tag-mark:empty::before {
+  content: '';
+  display: block;
+  width: 9px;
+  height: 9px;
+  background: currentColor;
+  border-radius: 50%;
+}
+.tag-mark.tag-dot {
+  width: 14px;
+  height: 15px;
+  background: none;
+}
+.tag-mark .icon {
+  width: 16px;
+  height: 16px;
+  color: inherit;
+}
+.tags-heading .organize-tags .icon {
+  margin: 0;
+  color: inherit;
+}
+.tags-heading .organize-tags {
+  width: 34px;
+  height: 34px;
+}
+.filter-panel .organize-tags {
+  display: flex;
+  width: 100%;
+  justify-content: flex-start;
+  height: auto;
+  align-items: center;
+  min-height: 44px;
+  gap: 8px;
+  font-size: 14px;
+}
+#filter-tags .tag-mark {
+  margin-inline-end: 5px;
+}
+.dialog.tag-organizer {
+  --organizer-tint: color-mix(in srgb, currentColor 8%, transparent);
+  --organizer-stroke: color-mix(in srgb, currentColor 19%, transparent);
+  width: min(520px, 96vw);
+}
+.tag-organizer[open] {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.tag-organizer > :is(.dialog-heading, .dialog-footer) {
+  flex: none;
+}
+.tag-organizer .dialog-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.tag-organizer .dialog-body > * {
+  flex-shrink: 0;
+}
+.tag-organizer p {
+  overflow-wrap: anywhere;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: inherit;
+}
+.tag-organizer .search-sync-option {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  font-weight: 600;
+  min-height: 36px;
+}
+.tag-organizer input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  margin: 0;
+}
+.tag-organizer :is(details, .tag-style) {
+  background: var(--organizer-tint);
+  padding: 10px 12px;
+  border-radius: 12px;
+}
+.tag-organizer details[open] > * + * {
+  margin-block-start: 10px;
+}
+.tag-organizer summary {
+  cursor: pointer;
+  font-weight: 600;
+  line-height: 1.7;
+}
+.tag-organizer :is(select, .tag-find, textarea) {
+  color: inherit;
+  border-radius: 9px;
+  background: transparent;
+  padding: 8px;
+  width: 100%;
+  font: inherit;
+  border: 1px solid var(--organizer-stroke);
+}
+.tag-organizer textarea {
+  min-height: 9em;
+  font-size: 14px;
+  resize: vertical;
+}
+.tag-organizer .tag-merge .button {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  height: auto;
+  margin-inline-end: 5px;
+}
+.tag-merge label {
+  display: block;
+}
+.tag-merge ul {
+  max-height: 10em;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  padding-inline-start: 18px;
+}
+.organize-tag-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border-block-end: 1px solid var(--organizer-stroke);
+  min-height: 48px;
+  padding-block: 3px;
+}
+@media (max-width: 420px) {
+  .tag-organizer .dialog-heading:not(.top) {
+    padding: 8px 14px;
+    gap: 6px;
+    align-items: center;
+  }
+  .tag-organizer .dialog-heading h2 {
+    font-size: 16px;
+    letter-spacing: normal;
+  }
+  .tag-organizer .search-sync-option {
+    font-size: 14px;
+    text-wrap: balance;
+  }
+  .tag-organizer .dialog-body:not(.content) {
+    padding: 6px 14px 14px;
+  }
+}
+.organize-tag-row.pin-drop {
+  background: var(--organizer-tint);
+}
+.organize-tag-row .tag-grip {
+  display: grid;
+  place-items: center;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  font-size: 20px;
+  width: 34px;
+  min-height: 44px;
+}
+.organize-tag-row .tag-pick {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  text-align: left;
+  overflow-wrap: anywhere;
+  min-width: 0;
+  min-height: 44px;
+  gap: 8px;
+}
+.tag-pick > small {
+  margin-inline-start: auto;
+}
+.tag-pick > .icon {
+  flex: none;
+  width: 13px;
+}
+.organize-tag-row .tag-move,
+.tag-style .tag-choice {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  border-radius: 9px;
+  min-width: 40px;
+  min-height: 40px;
+  padding: 4px;
+  font-size: 16px;
+  color: inherit;
+}
+.tag-move:disabled {
+  opacity: 0.35;
+}
+.tag-style {
+  margin: 6px 0;
+  font-size: 13px;
+}
+.tag-style .tag-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin-block: 5px;
+}
+.tag-choices .tag-choice[aria-pressed='true'] {
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
+}
+.tag-choices .tag-mark:empty::before {
+  width: 18px;
+  height: 18px;
+}
+.tag-choices .tag-mark .icon {
+  width: 20px;
+  height: 20px;
+}
+.organize-tag-row button:hover,
+.tag-style .tag-choice:hover {
+  background: var(--organizer-tint);
+}
+@media (pointer: coarse) {
+  .organize-tag-row .tag-move,
+  .tag-style .tag-choice,
+  .tags-heading .organize-tags {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}

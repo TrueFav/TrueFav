@@ -50,6 +50,8 @@ import {
   reorderPins,
   setCardPin,
 } from '../src/lib/pins';
+import { createPreferenceStore } from '../src/lib/library-preferences';
+import { createShortcutStore, libraryShortcutsKey } from '../src/lib/library-shortcuts';
 import { commitWrites } from '../src/lib/indexed-db';
 import { decodePack, encodePack, groupOf, packName } from '../src/lib/packed-format';
 import { prepareArticle, searchArticles, unpack } from '../src/lib/article-search';
@@ -1763,6 +1765,47 @@ async function runSyncLifecycle(
           assert.equal(remoteVersion(), version + 2);
         },
       );
+      await context.test(
+        `${provider} のタグ設定と許可した検索条件を別々に同期し、未許可端末では検索を復元しない`,
+        async () => {
+          const preferences = createPreferenceStore(false);
+          const saved = createShortcutStore(false);
+          const start = remoteVersion();
+          await preferences.setTag('読書', { color: '#267ea8', icon: 'bookmark', layout: 'gallery' });
+          await preferences.setOrder(['読書', '散歩']);
+          await saved.change({
+            type: 'save',
+            name: '検索の試験',
+            query: { text: '試験の語句' },
+            layout: 'compact',
+          });
+          await syncNow();
+          assert.equal(remoteVersion(), start + 1);
+          await preferences.setSyncSearches(true);
+          await syncNow();
+          assert.equal(remoteVersion(), start + 2);
+          await preferences.setSyncSearches(false);
+          const tx = await metaTransaction();
+          await commitWrites(tx, () => {
+            const meta = tx.objectStore('meta');
+            meta.delete('truefav-tag-appearance-v1');
+            meta.delete('truefav-search-revisions-v1');
+            meta.delete(libraryShortcutsKey);
+          });
+          await reopen();
+          const local = await preferences.load();
+          assert.deepEqual(local.order, ['読書', '散歩']);
+          assert.equal(local.tags.get('読書')?.layout, 'gallery');
+          assert.deepEqual((await saved.load()).searches, []);
+          await preferences.setSyncSearches(true);
+          await syncNow();
+          const restored = (await saved.load()).searches[0];
+          assert.equal(restored.layout, 'compact');
+          assert.equal(restored.query.text, '試験の語句');
+          assert.equal(remoteVersion(), start + 2);
+          await preferences.setSyncSearches(false);
+        },
+      );
     }
     await disconnectStorage();
     assert.equal(state.status, 'local');
@@ -2329,7 +2372,7 @@ test(
             path_lower: path + '/extra',
           };
           listedFolders = true;
-          const pins = files.has(path + '/pins-v1/state.json')
+          const pins = [...files.keys()].some((file) => file.startsWith(path + '/pins-v1/'))
             ? [
                 {
                   '.tag': 'folder',

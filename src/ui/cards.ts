@@ -7,6 +7,8 @@ import { articles } from '../integrations/articles';
 import { dailyText } from '../lib/daily-text';
 import { journalFilterLabel } from '../lib/journal-filter';
 import { cardDisplay } from '../lib/card-display';
+import { loadAttachments } from '../lib/client';
+import { browseButton } from './image-browsing';
 import { uiText } from '../lib/i18n';
 import { isSiteTag, sourceSite } from '../lib/domain-tags';
 import { presentationFor } from '../integrations/presentation';
@@ -217,6 +219,7 @@ export function createCards({
         ),
       );
 
+      header.append(browseButton(card, attached && { ...attached, read: () => loadAttachments(post) }));
       const checkLabel = el('label', 'card-checkbox');
       const check = el('input');
       check.type = 'checkbox';

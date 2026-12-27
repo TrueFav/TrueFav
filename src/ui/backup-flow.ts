@@ -19,8 +19,8 @@ export function imageNoteCompatibilityNotice() {
 
 export function pinBackupNotice() {
   return uiText(
-    'カードとマイタグのピン留め順を含みます。カードが0件でも、ピン留めしたタグ名は残ります。',
-    'Includes pinned cards and tags in order, even the names of pinned tags with no cards.',
+    'カードとマイタグのピン留め順、タグの表示設定を含みます。設定したタグ名はカードが0件でも残ることがあります。',
+    'Includes pin order and tag display settings. Tag names may remain even when no cards use them.',
   );
 }
 

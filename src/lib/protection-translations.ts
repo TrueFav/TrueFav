@@ -44,10 +44,10 @@ export const protectionTranslations = {
     '同时包含已保存的搜索条件（含搜索词）和置顶标签',
     '也包含已儲存的搜尋條件（含搜尋字詞）和置頂標籤',
   ],
-  'Includes pinned cards and tags in order, even the names of pinned tags with no cards.': [
-    '고정한 카드와 태그 순서를 포함합니다. 카드가 없는 고정 태그의 이름도 저장됩니다.',
-    '包括置顶卡片和标签的顺序。即使置顶标签没有关联卡片，也会保留标签名称。',
-    '包含釘選卡片和標籤的順序。即使釘選標籤沒有關聯卡片，也會保留標籤名稱。',
+  'Includes pin order and tag display settings. Tag names may remain even when no cards use them.': [
+    '카드와 태그의 고정 순서 및 태그 표시 설정이 포함됩니다. 사용하는 카드가 없어도 설정한 태그 이름이 남을 수 있습니다.',
+    '包括卡片和标签的置顶顺序及标签显示设置。即使没有卡片使用这些标签，也可能保留标签名称。',
+    '包含卡片和標籤的釘選順序及標籤顯示設定。即使沒有卡片使用這些標籤，也可能保留標籤名稱。',
   ],
   'Include saved searches (including search terms)': [
     '저장한 검색 조건(검색어 포함)도 포함',

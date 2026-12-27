@@ -12,6 +12,12 @@ import {
 } from './phixiv';
 import { importPins, listCardPins, listTagPins } from './pins';
 import {
+  importAppearances,
+  checkedAppearances,
+  portableAppearances,
+  type AppearanceState,
+} from './library-preferences';
+import {
   readBackupBatch,
   restoreBatch,
   supportsArticle,
@@ -112,6 +118,7 @@ export async function writeBackup(
 ): Promise<Stats> {
   // MCPの投影時は設定が渡されても検索履歴・ピンを読まず、通常バックアップの保存実績も残さない。
   const includePins = !projection && !options?.legacyHandoff;
+  const appearance = includePins ? await portableAppearances() : undefined;
   const cardRanks = new Map(includePins ? (await listCardPins()).map((id, i) => [id, i + 1] as const) : []);
   let saved: LibraryShortcuts | undefined;
   if (!projection && options?.includeShortcuts) saved = await createShortcutStore(false).load();
@@ -142,6 +149,7 @@ export async function writeBackup(
     version: 1,
     exportedAt: new Date().toISOString(),
     ...(shortcuts && { shortcuts }),
+    ...(appearance && { appearance }),
     // 一括許可しか読めない旧版には常にオフと伝える。許可した作品番号は対象行にだけ記録する。
     ...(sharing && {
       mcp: {
@@ -154,6 +162,7 @@ export async function writeBackup(
   if (header.length > MAX_LINE) throw invalid();
   let hash = await chain('', header);
   let contentHash = shortcuts && fingerprint ? await chain('', JSON.stringify(shortcuts)) : '';
+  if (appearance && fingerprint) contentHash = await chain(contentHash, JSON.stringify(appearance));
   await write(new Blob([header + '\n']));
 
   let cursor: string | undefined;
@@ -302,6 +311,7 @@ async function scan(file: Blob, { progress, commit, indexBody, checkpoint, artwo
   let phixiv: boolean | undefined;
   let phixivImages = false;
   let shortcuts: LibraryShortcuts | undefined;
+  let appearance: AppearanceState | undefined;
   const pins = new Map<number, string>();
   let hash = '',
     ended = false,
@@ -329,6 +339,14 @@ async function scan(file: Blob, { progress, commit, indexBody, checkpoint, artwo
         if (phixiv !== undefined) throw invalid();
         try {
           shortcuts = portableShortcuts(row.shortcuts);
+        } catch {
+          throw invalid();
+        }
+      }
+      if (Object.hasOwn(row, 'appearance')) {
+        if (phixiv !== undefined) throw invalid();
+        try {
+          appearance = await checkedAppearances(row.appearance);
         } catch {
           throw invalid();
         }
@@ -424,7 +442,7 @@ async function scan(file: Blob, { progress, commit, indexBody, checkpoint, artwo
   if (!ended) throw invalid();
   if (stats.count % 32 !== 0 || !stats.count) checkpoint?.(stats.count, hash);
   if (commit && batch.length) await commit(batch);
-  return { stats, checksum: hash, phixiv, shortcuts, pins };
+  return { stats, checksum: hash, phixiv, shortcuts, pins, appearance };
 }
 
 export async function verifyBackup(file: Blob) {
@@ -521,6 +539,7 @@ export async function restoreBackup(
     if (restored.checksum !== checked.checksum) throw invalid();
     // データ全体の検査と取り込みの両方が終わった後にだけ一覧の設定を追加する。
     if (info) result.shortcuts = await mergeShortcuts(info);
+    if (checked.appearance) await importAppearances(checked.appearance);
     if (pinnedCards) {
       const ids = [...checked.pins].sort(([a], [b]) => a - b).map(([, id]) => id);
       const { cards } = await importPins(ids, []);

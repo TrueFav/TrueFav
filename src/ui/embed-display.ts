@@ -3,7 +3,8 @@ import type { EmbedTarget } from '../integrations/embeds/contract';
 import type { detailPreference } from '../lib/embed-preference';
 import { dialog } from './dialogs';
 import { button, el } from './elements';
-import { watchPlayerFailure } from './embed-frame';
+import { playerPolicy } from '../integrations/embeds/registry';
+import { mountPlayer } from './player-load';
 import { embedLabel, embedText } from './embed-text';
 
 type Surface = Parameters<typeof resolveEmbed>[1];
@@ -96,10 +97,22 @@ export async function openEmbedDisplay(
         const result = await display(ready);
         if (result === true) return viewer?.close();
         if (result && viewer && active()) {
-          watchPlayerFailure(ready.network, result, cancel.signal, showFailure);
-          viewer.body.replaceChildren(result, el('p', 'embed-status', text('fallback')));
-          if (preference) viewer.body.append(previewSwitch(target, preference));
-          viewer.footer.replaceChildren(original);
+          const current = viewer;
+          const attach = () => {
+            current.body.replaceChildren(result, el('p', 'embed-status', text('fallback')));
+            if (preference) current.body.append(previewSwitch(target, preference));
+            current.footer.replaceChildren(original);
+          };
+          const policy = playerPolicy(ready.network);
+          if (policy)
+            await mountPlayer(policy, result, {
+              signal: cancel.signal,
+              manual: true,
+              active,
+              attach,
+              failed: showFailure,
+            });
+          else attach();
           return;
         }
       }
@@ -109,11 +122,11 @@ export async function openEmbedDisplay(
     showFailure();
   }
 
-  function showFailure() {
+  function showFailure(message = text('failed')) {
     if (!active()) return;
     viewer ??= createViewer();
     viewer.body.replaceChildren(status);
-    status.textContent = text('failed');
+    status.textContent = message;
     const retry = button(text('retry'), 'button primary embed-retry', () => {
       retry.disabled = true;
       status.textContent = text('loading');

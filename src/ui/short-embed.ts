@@ -7,6 +7,7 @@ import {
   type ShortSource,
 } from '../integrations/embeds/short-embed';
 import { networkNames } from '../integrations/embeds';
+import { playerPolicy } from '../integrations/embeds/registry';
 import { createShortQueue } from '../integrations/embeds/short-embed-queue';
 import { shortPreference, shortPreferenceEvent } from '../lib/embed-preference';
 import { embedText } from './embed-text';
@@ -84,7 +85,8 @@ const columns = { ja: 0, en: 1, ko: 2, 'zh-CN': 3, 'zh-TW': 4 } as const;
 
 // 保存した識別子や転送先はストレージに書かず、同じカードの再描画にだけ使う。
 const resolved = new WeakMap<Favorite, { source: string; url: string; automatic: boolean }>();
-const enqueue = createShortQueue();
+// 別のサービスの短縮URLが、プレーヤーの順番待ちに巻き込まれないようにする。
+const checks = new Map<ShortService, ReturnType<typeof createShortQueue>>();
 const tag = 'truefav-short-link';
 
 class ShortLink extends HTMLElement {
@@ -114,7 +116,12 @@ export function appendShortEmbed(
 ): void {
   const service = source.service;
   const plugin = shortPlugin(service);
+  const policy = playerPolicy(service);
   if (!plugin || card.kind !== 'bookmark') return;
+  const enqueue =
+    checks.get(service) ??
+    createShortQueue(policy && ((signal) => policy.queue.acquire(signal, false, window)));
+  checks.set(service, enqueue);
   const site = networkNames[service];
   const example = plugin.example;
   const text = (key: keyof typeof labels) => labels[key][columns[currentLanguage()]].replace('{site}', site);
@@ -171,13 +178,14 @@ export function appendShortEmbed(
     if (!url || !apply(url, !!preference?.enabled())) enter(true);
   });
 
-  function controls(message?: 'failed' | 'denied') {
+  function controls(message?: 'failed' | 'denied' | 'paused') {
     cancel();
     const enabled = !!preference?.enabled();
     waiting = enabled && !message;
     actions.replaceChildren();
     if (waiting || message) {
-      const status = el('span', 'embed-status', text(message ?? 'checking'));
+      const caption = message === 'paused' ? policy?.text('paused') : text(message ?? 'checking');
+      const status = el('span', 'embed-status', caption);
       status.role = 'status';
       actions.append(status);
     }
@@ -208,16 +216,19 @@ export function appendShortEmbed(
     if (pending) return;
     clearTimeout(timer);
     // スクロール中に短時間通過したカードでは通信しない。
-    timer = setTimeout(async () => {
-      if (!redirect || !active()) return;
-      const request = new AbortController();
-      pending = request;
-      const url = await enqueue(source, redirect, request.signal, active);
-      if (request.signal.aborted) return;
-      pending = undefined;
-      if (!active()) return;
-      if (!url || !apply(url, true)) controls('failed');
-    }, 180);
+    timer = setTimeout(
+      async () => {
+        if (!redirect || !active()) return;
+        const request = new AbortController();
+        pending = request;
+        const url = await enqueue(source, redirect, request.signal, active);
+        if (pending === request) pending = undefined;
+        if (request.signal.aborted || !active()) return;
+        if (url === 'paused') return controls('paused');
+        if (!url || !apply(url, true)) controls('failed');
+      },
+      policy ? 0 : 180,
+    );
   }
   function enter(failed: boolean) {
     waiting = false;

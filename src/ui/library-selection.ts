@@ -3,6 +3,7 @@ import { showProfiles } from './profile-panel';
 import { profileTransferButton } from './profile-transfer';
 import { uiText } from '../lib/i18n';
 import { selectionPinButton } from './selection-pins';
+import { selectionLinksButton } from './selection-links';
 import { button, el, iconButton } from './elements';
 import { isDemo, selected, type LibraryView } from './library-state';
 import { editTags } from './tag-editor';
@@ -57,6 +58,7 @@ export function createLibrarySelection(
           'tag',
         ),
       );
+      batchBar.append(selectionLinksButton());
       if (!isDemo) batchBar.append(selectionPinButton(selected, pinned, view.refresh));
       if (!isDemo)
         batchBar.append(profileTransferButton(view, showProfiles, { current: () => currentProfile }));

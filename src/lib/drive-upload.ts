@@ -4,7 +4,7 @@ import { createDriveItemOnce, driveMetadata, findDriveChild } from './drive-crea
 import { uiText } from './i18n';
 import { cleanTitle } from './drive-pagination';
 import { packName } from './packed-format';
-import { pinDirectory, pinFile } from './pin-path';
+import { pinDirectory, pinFiles } from './pin-path';
 
 const installed = new WeakSet<object>();
 const uploadRoot = 'https://www.googleapis.com/upload/drive/v2/files';
@@ -194,7 +194,10 @@ export function installDrivePutFix(value: unknown): void {
     const parent = metadata.parents![0].id;
     const title = metadata.title!;
     const folder = { id: parent, name: fullPath.split('/').at(-2)! };
-    if (!['posts', 'articles'].includes(folder.name) && path !== pinDirectory + pinFile)
+    if (
+      !['posts', 'articles'].includes(folder.name) &&
+      !pinFiles.some((name) => path === pinDirectory + name)
+    )
       throw invalidResponse();
     let saved: PutResponse | undefined;
     try {

@@ -1,3 +1,5 @@
+import type { createPlayerQueue } from '../../lib/player-load-queue';
+
 export type EmbedTarget = {
   network:
     | 'x'
@@ -18,6 +20,16 @@ export type EmbedTarget = {
 
 export type ShortService = 'x' | 'tiktok';
 
+export type PlayerIssue = 'invalid' | 'network' | 'playback' | 'unknown';
+export interface PlayerPolicy {
+  network: EmbedTarget['network'];
+  queue: ReturnType<typeof createPlayerQueue>;
+  timeoutMs: number;
+  settleMs: number;
+  event(message: MessageEvent, source: Window | null): 'ready' | 'playing' | PlayerIssue | undefined;
+  text(key: PlayerIssue | 'timeout' | 'paused' | 'retry' | 'waiting'): string;
+}
+
 // 転送先の確認だけが通信を伴う。1回ごとの権限確認と通信は端末側で行う。
 export interface ShortEmbedPlugin {
   service: ShortService;
@@ -34,6 +46,7 @@ export interface ShortEmbedPlugin {
 
 export interface EmbedPlugin {
   match(href: string): EmbedTarget | undefined;
+  player?: PlayerPolicy;
   short?: ShortEmbedPlugin;
   // 指定しない場合、手動操作では専用画面を開く。
   openInCard?: 'always' | 'android';

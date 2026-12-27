@@ -23,7 +23,7 @@ export function moved(ids: readonly string[], from: string, to: string) {
 
 // ポインターだけで並べ替え、タイトルやURLをブラウザのドラッグデータに渡さない。
 // クリックとの区別は移動距離で行い、領域の外やキャンセル時はそのままにする。
-function drag(
+export function drag(
   handle: HTMLElement,
   scope: () => HTMLElement | null,
   selector: string,

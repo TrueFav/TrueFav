@@ -57,7 +57,7 @@ try {
   await page.goto(url);
   await page.locator('.empty-state').waitFor();
   await expectLayout('cards');
-  await page.getByRole('button', { name: 'URLを追加' }).click();
+  await page.locator('.empty-state .first-url').click();
   const form = page.locator('#bookmark-form');
   await form.locator('input[type=url]').fill('https://example.org/layout-test');
   await form.getByLabel('タイトル').fill('窓辺の小さな図書室');
@@ -91,8 +91,8 @@ try {
   // デモでは普段の設定を読まず、再読み込み後に標準表示で始まる。
   await page.goto(url + '?demo=1');
   await grid.locator('.post-card').first().waitFor();
-  for (const layout of ['cards', 'compact']) {
-    if (layout === 'compact') await compact.click();
+  for (const layout of ['cards', 'compact', 'gallery', 'moodboard']) {
+    await page.locator('.layout-switch [data-layout="' + layout + '"]').click();
     for (const viewport of [desktop, phone]) {
       await checkWidth(viewport, layout);
       await page.evaluate(() => window.scrollTo(0, 0));
@@ -102,6 +102,23 @@ try {
       });
     }
   }
+  const open = grid.locator('.browse-images:visible');
+  await open.first().click();
+  const viewer = page.locator('.image-browser[open]');
+  await viewer.locator('img').waitFor();
+  const count = viewer.locator('.image-browser-controls > span');
+  const before = await count.innerText();
+  await page.keyboard.press('ArrowRight');
+  assert.notEqual(await count.innerText(), before);
+  await page.keyboard.press('ArrowLeft');
+  assert.equal(await count.innerText(), before);
+  await page.keyboard.press('Escape');
+  await viewer.waitFor({ state: 'detached' });
+  await page.locator('.card-size summary').click();
+  await page.locator('.card-size [type=range]').fill('140');
+  await checkWidth(phone, 'moodboard');
+  await checkWidth(desktop, 'moodboard');
+  await page.locator('.card-size .reset-width').click();
   await page.reload();
   await grid.locator('.post-card').first().waitFor();
   await expectLayout('cards');
@@ -115,7 +132,9 @@ try {
   await grid.getByText(draft, { exact: true }).waitFor();
   await expectLayout('cards');
   assert.deepEqual(errors, []);
-  console.log('PASS: 1366px/390px, keyboard, selection, note, persistence and demo isolation.');
+  console.log(
+    'PASS: 1366px/390px, four layouts, width slider, image browsing, selection, notes and demo isolation.',
+  );
 } finally {
   await context.close();
 }

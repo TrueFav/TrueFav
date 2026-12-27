@@ -13,7 +13,7 @@ export interface ProfileStore {
 // 通常同期とは別の非共有フォルダーだけを扱う。名前にメールアドレスや表示名は使わない。
 const folder = 'TrueFav-Profiles';
 const uuid = '[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}';
-const filename = new RegExp('^' + uuid + '\\.(?:profile|' + uuid + '\\.data)$');
+const filename = new RegExp('^' + uuid + '\\.(?:profile|' + uuid + '\\.(?:data|views|searches))$');
 const binary = 'application/octet-stream';
 const jsonType = 'application/json; charset=UTF-8';
 const drive = 'https://www.googleapis.com/drive/v3/files';

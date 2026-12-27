@@ -141,6 +141,8 @@ test('別ページで同じ同期ファイル名に異なるIDが見つかると
     ['/remotestorage/truefav/posts/', '123.json'],
     ['/remotestorage/truefav/posts/', 'pack-v1-2f.json'],
     ['/remotestorage/truefav/posts/pins-v1/', 'state.json'],
+    ['/remotestorage/truefav/posts/pins-v1/', 'appearance-v1.json'],
+    ['/remotestorage/truefav/posts/pins-v1/', 'searches-v1.json'],
     ['/remotestorage/trial/posts/', bookmark],
     ['/remotestorage/truefav/articles/', bookmark],
   ]) {

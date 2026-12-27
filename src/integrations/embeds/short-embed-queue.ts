@@ -1,4 +1,5 @@
 import { resolveShortEmbed, type Redirect, type ShortSource } from './short-embed';
+import type { PlayerTurn } from '../../lib/player-load-queue';
 
 interface Viewer {
   active: () => boolean;
@@ -15,7 +16,7 @@ interface Check {
 
 // 一覧と詳細で同じ短縮リンクが見えても、転送先の確認は一度だけ。
 // 一方を閉じても、ほかに表示中のカードがあれば確認を続ける。
-export function createShortQueue() {
+export function createShortQueue(acquire?: (signal: AbortSignal) => Promise<PlayerTurn>) {
   const checks = new Map<string, Check>();
   let running = 0;
 
@@ -23,11 +24,21 @@ export function createShortQueue() {
     if (checks.get(check.source.url) === check) checks.delete(check.source.url);
   }
 
+  async function lookup(check: Check) {
+    const { signal } = check.controller;
+    // 同一URLの待ち手をまとめてから順番を取る。照会中に全員が閉じたら枠も譲る。
+    const turn = acquire ? await acquire(signal) : undefined;
+    if (turn === 'paused') return 'paused';
+    try {
+      const active = () => Array.from(check.viewers).some((viewer) => viewer.active());
+      return await resolveShortEmbed(check.source, check.redirect, active, signal);
+    } finally {
+      turn?.release();
+    }
+  }
+
   async function run(check: Check) {
-    const active = () => Array.from(check.viewers).some((viewer) => viewer.active());
-    const url = await resolveShortEmbed(check.source, check.redirect, active, check.controller.signal).catch(
-      () => undefined,
-    );
+    const url = await lookup(check).catch(() => undefined);
     forget(check);
     for (const viewer of check.viewers) viewer.finish(viewer.active() ? url : undefined);
     running--;

@@ -61,6 +61,7 @@ const versions = [
   '0.26.0',
   '0.26.1',
   '0.26.2',
+  '0.27.0',
 ];
 const atLeast = (manifest, version) => versions.indexOf(manifest.version) >= versions.indexOf(version);
 const hasPanel = atLeast(after, '0.19.9');
@@ -330,7 +331,11 @@ try {
       assert.deepEqual(
         data.search,
         atLeast(before, '0.20.5')
-          ? { 'truefav:quick-search:web': true, 'truefav:new-tab:suggestions': true }
+          ? {
+              'truefav:quick-search:web': true,
+              'truefav:new-tab:suggestions': true,
+              ...(atLeast(before, '0.26.2') ? { 'truefav:quick-search:history': false } : {}),
+            }
           : {},
         '新規導入時の検索設定は更新前の版に従う',
       );

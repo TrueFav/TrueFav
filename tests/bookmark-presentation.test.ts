@@ -91,11 +91,18 @@ test('一覧・詳細のプレーヤーは押すまで接続せず、デモで�
     const box = document.createElement('dialog');
     const body = document.createElement('div');
     const footer = document.createElement('div');
-    const close = () => box.dispatchEvent(new win.Event('close') as unknown as Event);
+    const close = () => {
+      box.close();
+      box.remove();
+    };
     let opens = 0;
     const dialog = (_title: string, _description?: string, options?: { stack?: boolean }) => {
       opens++;
       assert.equal(options?.stack, true);
+      // happy-dom は通信を禁止した iframe を文書に接続した瞬間に error にする。
+      // 開閉状態だけ実際のダイアログで再現し、本文内の通信結果は試験側から通知する。
+      document.body.append(box);
+      box.showModal();
       return { box, body, footer, close, setDismissible: () => {} };
     };
     const demo = render({ demo: true, dialog, showSample: () => {} });
@@ -105,6 +112,8 @@ test('一覧・詳細のプレーヤーは押すまで接続せず、デモで�
     assert.equal(body.querySelector('iframe'), null);
     action.click();
     assert.equal(opens, 1);
+    // 手動で開いた枠も、順番が来た時点でダイアログが開いていることを確認する。
+    await Promise.resolve();
     const frame = body.querySelector('iframe');
     assert.ok(frame);
     assert.equal(new URL(frame.src).host, new URL(url).host);
@@ -114,6 +123,15 @@ test('一覧・詳細のプレーヤーは押すまで接続せず、デモで�
     assert.equal(footer.querySelector('a')?.rel, 'noopener noreferrer');
     assert.equal(footer.querySelector('a')?.href.includes('private'), false);
     assert.equal(body.querySelector('script'), null);
+    if (url.includes('tiktok.com')) {
+      frame.dispatchEvent(new win.Event('error') as unknown as Event);
+      assert.equal(body.querySelector('iframe'), null);
+      const retry = footer.querySelector<HTMLButtonElement>('.embed-retry');
+      assert.ok(retry);
+      retry.click();
+      await Promise.resolve();
+      assert.equal(body.querySelector('iframe')?.src, frame.src);
+    }
     close();
     assert.equal(body.querySelector('iframe'), null);
   }

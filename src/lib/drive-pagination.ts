@@ -1,7 +1,7 @@
 import { UserError } from './user-error';
 import { checkCloudStatus } from './sync-recovery';
 import { uiText } from './i18n';
-import { pinDirectory, pinFile, pinFolder } from './pin-path';
+import { pinDirectory, pinFiles, pinFolder } from './pin-path';
 
 /**
  * remotestoragejs 2.0.0-beta.10 の Google Drive 連携は、最初の1ページ（最大1,000件）しか読まない。
@@ -93,7 +93,7 @@ export function cleanTitle(title: string): string {
 // 同期先の直下にはカードと記事のフォルダーがあり、その中にIDごとのJSONが入る。
 function isSyncEntry(path: string, name: string): boolean {
   if (path === '/remotestorage/truefav/posts/' && name === pinFolder) return true;
-  if (path === '/remotestorage' + pinDirectory && name === pinFile) return true;
+  if (path === '/remotestorage' + pinDirectory && pinFiles.includes(name)) return true;
   if (/^\/remotestorage\/[^/]+\/$/.test(path)) return name === 'posts/' || name === 'articles/';
   return (
     /^\/(?:remotestorage\/[^/]+\/)?(?:posts|articles)\/$/.test(path) &&

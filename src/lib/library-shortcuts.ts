@@ -5,16 +5,19 @@ import { JOURNAL_MODES, QUERY_KINDS, type Query } from './types';
 import { UserError } from './user-error';
 
 import { libraryShortcutsKey, notifyPins, recordTagPins } from './pins';
-// マイタグのピンだけを同期し、検索条件は明示して選択したバックアップでのみ移す。
+import { validLayout } from './library-preferences';
+import { readSearchStamps, recordSearchEdits } from './search-stamps';
+
 export { libraryShortcutsKey };
 export const searchNameLimit = 80;
-export type SavedSearch = { id: string; name: string; query: Query };
+export type SavedSearch = { id: string; name: string; query: Query; layout?: string };
 export type LibraryShortcuts = { searches: SavedSearch[]; pinned: string[] };
 type Edit =
   | { type: 'pin'; tag: string; pinned: boolean }
-  | { type: 'save'; name: string; query: Query }
+  | { type: 'save'; name: string; query: Query; layout?: string }
   | { type: 'rename'; search: SavedSearch; name: string }
-  | { type: 'replace'; search: SavedSearch; name: string; query: Query }
+  | { type: 'replace'; search: SavedSearch; name: string; query: Query; layout?: string }
+  | { type: 'layout'; search: SavedSearch; layout: string | undefined }
   | { type: 'delete'; search: SavedSearch };
 
 const nonempty = (s: unknown): s is string => typeof s === 'string' && !!s.trim();
@@ -73,6 +76,7 @@ function validSearch(row: SavedSearch) {
     nonempty(row?.id) &&
     nonempty(row.name) &&
     row.name.length <= searchNameLimit &&
+    (row.layout === undefined || validLayout(row.layout)) &&
     q &&
     typeof q.text === 'string' &&
     Array.isArray(q.tags) &&
@@ -107,10 +111,11 @@ function read(data?: LibraryShortcuts): LibraryShortcuts {
     );
   return {
     pinned: [...new Set(data.pinned)],
-    searches: data.searches.map(({ id, name, query }) => ({
+    searches: data.searches.map(({ id, name, query, layout }) => ({
       id,
       name,
       query: searchCriteria(query),
+      ...(layout && { layout }),
     })),
   };
 }
@@ -153,6 +158,7 @@ export async function mergeShortcuts(input: LibraryShortcuts) {
   const tx = await metaTransaction();
   const store = tx.objectStore('meta');
   const added = { searches: 0, pinned: 0 };
+  let sendSearches = false;
   await commitWrites(tx, async () => {
     const local = read(await request(store.get(libraryShortcutsKey)));
     const tags = new Set(local.pinned);
@@ -165,7 +171,11 @@ export async function mergeShortcuts(input: LibraryShortcuts) {
     const names = new Map(local.searches.map((s) => [s.name, searchKey(s.query)]));
     // 同じ条件に別名を付けた場合も残す。枝番が元の別名と重ならないよう先に確保する。
     const reserved = new Set(incoming.searches.map((s) => s.name.trim().normalize('NFC')));
-    for (const { name, query } of incoming.searches) {
+    const before = local.searches.slice();
+    // 同じ一覧のバックアップを新しい端末で復元してから同期しても二重登録しない。
+    // 手元で変更済み・削除済みのIDに対しては、復元した条件を別のものとして扱う。
+    const usedIds = new Set([...before.map((row) => row.id), ...(await readSearchStamps(store)).keys()]);
+    for (const { id: sourceId, name, query, layout } of incoming.searches) {
       const key = searchKey(query);
       const base = name.trim().normalize('NFC');
       let candidate = base;
@@ -179,13 +189,19 @@ export async function mergeShortcuts(input: LibraryShortcuts) {
       }
       if (names.get(candidate) === key) continue;
       names.set(candidate, key);
-      local.searches.push({ id: crypto.randomUUID(), name: candidate, query });
+      const id =
+        !usedIds.has(sourceId) && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(sourceId)
+          ? sourceId
+          : crypto.randomUUID();
+      usedIds.add(id);
+      local.searches.push({ id, name: candidate, query, ...(layout && { layout }) });
       added.searches++;
     }
     if (added.pinned) await recordTagPins(store, local.pinned, true);
+    if (added.searches) sendSearches = await recordSearchEdits(store, before, local.searches, true);
     if (added.searches || added.pinned) store.put(local, libraryShortcutsKey);
   });
-  if (added.pinned) notifyPins();
+  if (added.pinned || sendSearches) notifyPins();
   if (added.searches || added.pinned) {
     try {
       const channel = new BroadcastChannel(libraryShortcutsKey);
@@ -225,6 +241,13 @@ function applyEdit(state: LibraryShortcuts, edit: Edit) {
     state.searches = searches.filter((row) => row !== existing);
     return;
   }
+  if (edit.type === 'layout') {
+    if (!existing) throw new Error('Invalid search');
+    if (edit.layout === undefined) delete existing.layout;
+    else if (validLayout(edit.layout)) existing.layout = edit.layout;
+    else throw new Error('Invalid layout');
+    return;
+  }
   const name = edit.name.trim().normalize('NFC');
   if (!name || name.length > searchNameLimit)
     throw new UserError(
@@ -242,7 +265,14 @@ function applyEdit(state: LibraryShortcuts, edit: Edit) {
       ),
     );
   if (edit.type === 'save' || edit.type === 'replace') {
-    const row = { id: existing?.id ?? crypto.randomUUID(), name, query: searchCriteria(edit.query) };
+    const layout = edit.layout ?? existing?.layout;
+    if (layout !== undefined && !validLayout(layout)) throw new Error('Invalid layout');
+    const row = {
+      id: existing?.id ?? crypto.randomUUID(),
+      name,
+      query: searchCriteria(edit.query),
+      ...(layout && { layout }),
+    };
     if (!validSearch(row) || !hasSearch(row.query)) throw new Error('Invalid search');
     // Androidのウィジェットは検索条件のIDを参照する。更新しても順番とIDは保つ。
     if (existing) searches[searches.indexOf(existing)] = row;
@@ -267,8 +297,10 @@ export function createShortcutStore(memoryOnly: boolean) {
     let pinsChanged = false;
     await commitWrites(tx, async () => {
       state = read(await request(store.get(libraryShortcutsKey)));
+      const before = state.searches.map((row) => ({ ...row }));
       applyEdit(state, edit);
       if (edit.type === 'pin') pinsChanged = await recordTagPins(store, state.pinned);
+      else pinsChanged = await recordSearchEdits(store, before, state.searches);
       if (state.searches.length || state.pinned.length) store.put(state, libraryShortcutsKey);
       else store.delete(libraryShortcutsKey);
     });

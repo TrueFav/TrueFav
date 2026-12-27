@@ -12,6 +12,7 @@ export type IconName =
   | 'memo'
   | 'heart'
   | 'grid'
+  | 'mosaic'
   | 'tag'
   | 'search'
   | 'settings'
@@ -54,6 +55,7 @@ const paths: Record<IconName, string[]> = {
     'M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z',
   ],
   grid: ['M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z'],
+  mosaic: ['M3 3h7v11H3zM14 3h7v3h-7zM3 18h7v3H3zM14 10h7v11h-7z'],
   tag: ['M20 13l-7 7a2 2 0 0 1-3 0L3 13V3h10l7 7a2 2 0 0 1 0 3Z', 'M7.5 7.5h.01'],
   search: ['M21 21l-5-5', 'M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0'],
   settings: [

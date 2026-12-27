@@ -26,6 +26,35 @@ truefav-preview .embed-inline .embed-frame {
   aspect-ratio: auto;
   background: transparent;
 }
+truefav-preview .embed-waiting {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  padding: 12px;
+  box-sizing: border-box;
+  text-align: center;
+  background: color-mix(in srgb, currentColor 5%, transparent);
+  border-radius: 12px;
+  font-size: 0.9em;
+}
+truefav-preview .embed-waiting:has(+ iframe) {
+  display: none;
+}
+truefav-preview .embed-actions .embed-status:not([hidden]) {
+  flex-basis: 100%;
+  order: -1;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.player-dialog .embed-status {
+  display: block;
+  padding: 18px;
+  line-height: 1.6;
+}
+.player-dialog:has(.embed-retry) .dialog-footer {
+  flex-wrap: wrap;
+  gap: 8px;
+}
 truefav-preview .embed-actions [hidden],
 truefav-preview > [hidden] {
   display: none;

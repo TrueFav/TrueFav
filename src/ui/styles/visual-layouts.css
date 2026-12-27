@@ -1,0 +1,397 @@
+/* 操作は一覧の幅に沿って折り返す。PC とスマホで同じ設定部品を使う。 */
+.mobile-layouts {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-block: 12px;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.mobile-layouts:empty,
+.mobile-layouts:has(~ #cards:empty) {
+  display: none;
+}
+.mobile-layouts .layout-switch {
+  background: var(--surface);
+  border-color: var(--edge);
+}
+.mobile-layouts .layout-switch button {
+  width: 42px;
+  min-height: 42px;
+  padding: 0;
+  border-radius: 7px;
+  border: none;
+  color: var(--dim);
+}
+.mobile-layouts .layout-switch button[aria-pressed='true'] {
+  background: var(--accent-light);
+  color: var(--accent);
+}
+.mobile-layouts svg,
+.browse-images svg,
+.image-browser svg {
+  width: 18px;
+  height: 18px;
+}
+.card-size {
+  font-size: 13px;
+  max-width: 100%;
+}
+.card-size[open] {
+  flex-basis: 100%;
+}
+.card-size summary {
+  cursor: pointer;
+  line-height: 40px;
+  font-weight: 600;
+}
+.size-controls {
+  display: flex;
+  align-items: center;
+  gap: 4px 12px;
+  flex-wrap: wrap;
+  border: 1px solid var(--edge, #ded6ca);
+  background: var(--surface, var(--white));
+  color: inherit;
+  border-radius: 12px;
+  padding: 8px 14px 12px;
+}
+.size-controls input {
+  accent-color: var(--accent);
+  cursor: pointer;
+  min-height: 40px;
+  padding: 0;
+}
+.size-controls input[type='range'] {
+  width: 100px;
+  min-width: 0;
+  max-width: 360px;
+  flex: 1;
+}
+.size-controls output {
+  min-width: 4em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.size-controls .reset-width {
+  border: none;
+  background: transparent;
+  min-width: 40px;
+  font-size: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  color: var(--accent);
+}
+.size-controls .reset-width:disabled {
+  cursor: default;
+  text-decoration: none;
+  color: inherit;
+}
+.size-controls small {
+  display: block;
+  width: 100%;
+  font-size: 12px;
+}
+.visual-fields:not([hidden]) {
+  display: flex;
+  gap: 0 14px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.visual-fields label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+}
+.visual-fields input[type='checkbox'] {
+  margin: 0;
+  width: 17px;
+  height: 17px;
+}
+
+/* カード表示の初期列数は従来通り。手動の幅は各形式のCSSにのみ渡す。 */
+:is(.post-grid, #cards):is([data-visual], [data-sized]) {
+  --card-gap: 12px;
+  --target-width: var(--card-width, 220px);
+  --tracks: repeat(auto-fill, minmax(min(100%, var(--target-width)), 1fr));
+}
+@media (max-width: 540px) {
+  :is(.post-grid, #cards):is([data-visual], [data-sized]) {
+    --target-width: var(--card-width, 150px);
+    --card-gap: 8px;
+  }
+}
+.post-grid[data-sized]:not([data-layout]),
+:is(.post-grid, #cards)[data-layout='moodboard'] {
+  columns: var(--target-width);
+  column-gap: var(--card-gap);
+}
+.post-grid[data-sized]:not([data-layout]) .pinned-cards {
+  grid-template-columns: var(--tracks);
+}
+:is(.post-grid, #cards)[data-layout='gallery'],
+#cards[data-sized]:not([data-layout]) {
+  display: grid;
+  grid-template-columns: var(--tracks);
+  gap: var(--card-gap);
+  align-items: start;
+  columns: auto;
+}
+:is(.post-grid, #cards)[data-layout='compact'][data-sized] {
+  width: min(100%, var(--target-width));
+  margin-inline: auto;
+}
+#cards[data-layout='compact'] .open {
+  padding-block: 9px;
+  gap: 8px;
+}
+#cards[data-layout='compact'] .open :is(.preview, .file-thumbnail img)[data-placement] {
+  --limit-width: 80px;
+  --limit-height: 64px;
+}
+#cards[data-layout='compact'] .summary :is(.excerpt, strong) {
+  -webkit-line-clamp: 1;
+}
+#cards:is([data-sized], [data-visual]) > :not(article) {
+  column-span: all;
+  grid-column: 1 / -1;
+}
+:is(.post-grid, #cards):is([data-sized], [data-visual]) article {
+  container-type: inline-size;
+  break-inside: avoid;
+  min-width: 0;
+  margin-bottom: var(--card-gap);
+  overflow-wrap: anywhere;
+}
+:is(.post-grid, #cards)[data-layout='gallery'] article,
+#cards[data-sized]:not([data-layout]) article {
+  margin-bottom: 0;
+}
+:is(.post-grid, #cards)[data-layout='moodboard'] article {
+  display: inline-block;
+  width: 100%;
+  vertical-align: top;
+}
+
+/* 幅を狭めても編集・選択・添付・元ページへの操作を残す。 */
+.post-grid:is([data-visual], [data-sized]) .post-card {
+  padding: 10px 10px 0;
+}
+.post-grid:is([data-visual], [data-sized]) :is(.card-header, .card-actions, .card-footer) {
+  flex-wrap: wrap;
+  min-width: 0;
+  gap: 4px;
+}
+.post-grid:is([data-visual], [data-sized]) .card-header {
+  margin-bottom: 8px;
+}
+.post-grid:is([data-visual], [data-sized]) .card-actions {
+  max-width: 100%;
+}
+.post-grid:is([data-visual], [data-sized]) .card-media {
+  margin: 0 0 8px;
+  border-radius: 8px;
+}
+.post-grid:is([data-visual], [data-sized]) .card-pin {
+  margin: 0;
+}
+@container (max-width: 245px) {
+  .post-grid:is([data-visual], [data-sized]) .author {
+    flex-basis: calc(100% - 44px);
+  }
+  .post-grid:is([data-visual], [data-sized]) .original-link {
+    white-space: normal;
+  }
+  #cards:is([data-visual], [data-sized]) article > .open {
+    flex-direction: column;
+    padding: 11px;
+    gap: 8px;
+  }
+  #cards:is([data-visual], [data-sized]) article > .open .summary {
+    width: 100%;
+    padding-inline-end: 28px;
+  }
+  #cards:is([data-visual], [data-sized]) .open :is(.preview, .file-thumbnail img)[data-placement] {
+    --limit-width: 100%;
+  }
+}
+
+/* 写真を読み込めたカードだけ短くする。メモ編集中や画像なしのカードは従来のまま。 */
+.browse-images.icon-button {
+  display: none;
+}
+.post-grid[data-visual] .post-card:has(.attached-preview.compact) .browse-images.icon-button {
+  display: inline-flex;
+}
+[data-visual]
+  article:has(
+    :is(.attached-cover, .page-image-preview, .pixiv-preview, .media-frame, .file-thumbnail) img[src],
+    img.preview[src]:not([data-lookup])
+  ):not(:has(truefav-preview[data-loaded])) {
+  & .browse-images.icon-button {
+    display: inline-flex;
+    flex-shrink: 0;
+    color: var(--accent);
+  }
+  & :is(.page-image-preview, .pixiv-preview, .media-frame, .file-thumbnail, .attached-cover) img,
+  & img.preview {
+    cursor: zoom-in;
+    object-fit: contain;
+  }
+  & :is(.related-button, .link-preview, .attachment-link, .saved-date, .excerpt, .card-copy, .work-tags) {
+    display: none;
+  }
+  & .page-title {
+    font-size: 14px;
+    margin-bottom: 8px;
+    -webkit-line-clamp: 2;
+  }
+  & .card-tags {
+    margin-bottom: 6px;
+  }
+}
+[data-visual][data-hide-author]
+  article:has(
+    :is(.attached-cover, .page-image-preview, .pixiv-preview, .media-frame, .file-thumbnail) img[src],
+    img.preview[src]:not([data-lookup])
+  ):not(:has(truefav-preview[data-loaded]))
+  :is(.avatar, .author, .summary .meta) {
+  display: none;
+}
+[data-visual][data-hide-title]
+  article:has(
+    :is(.attached-cover, .page-image-preview, .pixiv-preview, .media-frame, .file-thumbnail) img[src],
+    img.preview[src]:not([data-lookup])
+  ):not(:has(truefav-preview[data-loaded]))
+  :is(.page-title, .summary strong) {
+  display: none;
+}
+[data-visual][data-hide-tags]
+  article:has(
+    :is(.attached-cover, .page-image-preview, .pixiv-preview, .media-frame, .file-thumbnail) img[src],
+    img.preview[src]:not([data-lookup])
+  ):not(:has(truefav-preview[data-loaded]))
+  :is(.card-tags, .summary .tags) {
+  display: none;
+}
+
+.post-grid[data-layout='gallery']
+  :is(.page-image-preview, .pixiv-preview, .media-frame, .file-thumbnail, .attached-cover)
+  img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  object-fit: contain;
+}
+.post-grid[data-layout='gallery'] .attached-cover:has(img) {
+  aspect-ratio: 1 !important;
+  max-height: none;
+}
+.post-grid[data-layout='moodboard']
+  :is(.page-image-preview, .pixiv-preview, .media-frame, .file-thumbnail, .attached-cover)
+  img {
+  width: 100%;
+  height: auto;
+  max-height: none;
+  object-fit: contain;
+}
+.post-grid[data-layout='moodboard'] .attached-cover {
+  max-height: none;
+}
+
+#cards[data-visual] article:has(.open :is(.preview, .file-thumbnail img)[data-placement]) {
+  & .open {
+    flex-direction: column;
+    padding: 44px 8px 10px;
+    gap: 6px;
+  }
+  & .open .summary {
+    padding: 0;
+    width: 100%;
+  }
+  & .open .summary strong {
+    font-size: 14px;
+  }
+  & .open :is(.preview, .file-thumbnail img)[data-placement] {
+    width: 100%;
+    max-width: 100%;
+    max-height: none;
+    height: auto;
+    order: -1;
+    object-fit: contain;
+  }
+  & .browse-images {
+    position: absolute;
+    left: 2px;
+    top: 3px;
+    min-width: 42px;
+    height: 42px;
+    padding: 0;
+    border: none;
+    background: transparent;
+  }
+}
+#cards[data-layout='gallery'] article .open :is(.preview, .file-thumbnail img)[data-placement] {
+  aspect-ratio: 1;
+}
+
+/* 一覧で表示できる画像だけを順に開く。モーダルの外側、Esc、Androidの戻るで閉じられる。 */
+dialog.image-browser {
+  margin: auto;
+  padding: 0;
+  background: #181614;
+  border: 0;
+  border-radius: 14px;
+  max-width: 98vw;
+  max-height: 96dvh;
+  color: white;
+  width: 1160px;
+}
+.image-browser::backdrop {
+  background: #120e0cd6;
+}
+.image-stage {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+  height: calc(93dvh - 74px);
+  padding: 8px;
+  touch-action: pan-y pinch-zoom;
+}
+.image-stage img {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  object-fit: contain;
+  user-select: none;
+  pointer-events: none;
+}
+.image-browser-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 15px;
+  padding: 8px;
+  background: #262320;
+  font-variant-numeric: tabular-nums;
+  font-size: 14px;
+}
+.image-browser-controls button.icon-button {
+  color: #fff;
+  background: #ffffff18;
+  width: 44px;
+  height: 44px;
+  border: 1px solid #ffffff26;
+  border-radius: 50%;
+  display: grid;
+  place-content: center;
+  padding: 0;
+}
+.image-browser-controls button:first-child:not(:last-child) svg {
+  transform: rotate(180deg);
+}
+.image-browser-controls button:hover {
+  background: #ffffff40;
+}

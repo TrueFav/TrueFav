@@ -53,6 +53,32 @@ async function check(page, url, name) {
   await page.reload();
   await cards.nth(2).waitFor();
   await page.locator('.select-all').click();
+  // 端末のクリップボードに触れずに、表示したURLだけが渡り、選択が残ることを確かめる。
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        writeText: async (text) => {
+          window.copiedLinks = text;
+        },
+      },
+    });
+  });
+  await page.locator('.batch-bar .selection-links').click();
+  const links = page.locator('.link-export');
+  const urls = (await links.locator('textarea').inputValue()).split('\n').sort();
+  assert.deepEqual(
+    urls,
+    [0, 1, 2].map((i) => 'https://example.org/' + i),
+  );
+  await links.locator('select').selectOption('markdown');
+  const text = await links.locator('textarea').inputValue();
+  assert(text.includes('[森のパン屋](https://example.org/1)') && !text.includes('散歩'));
+  assert.equal(await links.locator('.secondary').count(), 0);
+  assert(await links.evaluate((box) => box.scrollWidth <= box.clientWidth + 1));
+  await links.locator('.primary').click();
+  await links.waitFor({ state: 'detached' });
+  assert.equal(await page.evaluate(() => window.copiedLinks), text);
   await open.click();
   assert.ok(await apply.isDisabled());
   assert.equal(await dialog.locator('.batch-tag-list label').count(), 3);

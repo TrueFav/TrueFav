@@ -15,6 +15,7 @@ export type Capability =
   | 'widgets'
   | 'deviceNotifications'
   | 'fileHandoff'
+  | 'linkHandoff'
   | 'homeWidget'
   | 'quickWidget';
 
@@ -54,6 +55,7 @@ export function appPlatform(target: AppTarget, environment: Environment = {}): A
         capabilities.add('quickWidget');
         capabilities.add('homeWidget');
         capabilities.add('fileHandoff');
+        capabilities.add('linkHandoff');
       }
     }
   }

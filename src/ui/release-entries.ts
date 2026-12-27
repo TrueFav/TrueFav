@@ -9,6 +9,12 @@ const historyNews =
 const playbackNews =
   'Sync now updates only the cards that changed. You can keep watching a video in the list when another card arrives or you add a note to the video. TrueFav also keeps your place as you read.';
 const usageText = translator({
+  'Browse Gallery and Moodboard, resize cards and flip through images. Use the pencil by My tags to reorder, style or merge tags and opt into saved search sync. Select several cards to copy their links.':
+    [
+      '갤러리와 무드보드에서 카드 크기를 조절하고 이미지를 넘겨 보세요. 내 태그의 연필 버튼에서 순서와 모양을 바꾸거나 태그를 병합하고 저장한 검색 동기화를 선택하세요. 여러 카드를 선택해 링크를 복사할 수 있습니다.',
+      '使用图库和灵感板，可调整卡片大小、翻看图片。点击“我的标签”旁的铅笔可排序、更改样式、合并标签或开启已保存的搜索同步。可多选卡片复制链接。',
+      '使用圖庫與靈感板，可調整卡片大小、翻閱圖片。點選「我的標籤」旁的鉛筆可排序、變更樣式、合併標籤或開啟已儲存的搜尋同步。可多選卡片複製連結。',
+    ],
   [historyNews]: [
     'Chrome 확장 프로그램의 빠른 검색에서 Chrome 방문 기록을 후보로 표시하도록 허용할 수 있습니다. 새 탭 검색 제안도 켜면 TrueFav New Tab 1.2.1 이상에서도 표시됩니다. TrueFav는 더 이상 빠른 검색 기록을 별도로 저장하지 않습니다.',
     'Chrome 扩展的快速搜索可在获得许可后显示 Chrome 浏览历史记录中的页面。开启新标签页搜索建议后，TrueFav New Tab 1.2.1 及以上版本也会显示这些页面。TrueFav 不再单独记录快速搜索的使用历史。',
@@ -31,6 +37,15 @@ export function recentReleases() {
   return [
     {
       version: noticeVersion,
+      paragraphs: [
+        usageText(
+          'ギャラリーとムードボードでカードの大きさを変えたり、画像を続けて見たりできます。「マイタグ」の鉛筆から、順序・色・アイコンの変更、タグの統合、検索条件の同期ができます。複数のカードを選んでリンクをまとめてコピーできます。',
+          'Browse Gallery and Moodboard, resize cards and flip through images. Use the pencil by My tags to reorder, style or merge tags and opt into saved search sync. Select several cards to copy their links.',
+        ),
+      ],
+    },
+    {
+      version: '0.26.2',
       paragraphs: [
         usageText(
           'Chrome拡張のクイック検索で、許可するとChromeの閲覧履歴からも候補を表示できます。新しいタブの検索候補もオンにすると、TrueFav New Tab 1.2.1以降でも使えます。クイック検索用の独自の履歴は廃止しました。',

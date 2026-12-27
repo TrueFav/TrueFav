@@ -85,6 +85,8 @@ MCP、自動バックアップ、記事、カード表示、入出力形式を�
 
 ## サイトごとにカードと編集画面を変える
 
+プレーヤーの読み込みを制御する場合は、[埋め込みの登録表](../src/integrations/embeds/registry.ts)で対象のプラグインに `player` を指定します。[TikTokの例](../src/integrations/tiktok/playback.ts)では、サイト固有の通知判定・表示文・待ち時間をまとめ、[共通の順番待ち](../src/lib/player-load-queue.ts)を一覧、詳細、手動再試行、短縮リンクの自動確認で共有します。枠を閉じたときの中断とタイムアウトは[共通の表示部品](../src/ui/player-load.ts)が扱います。ほかのサイトにこの制御は適用されません。外部通信なしで確認するには、両版をビルドしてから `node scripts/browser-tiktok-check.mjs` を実行します。
+
 [表示の登録表](../src/integrations/presentation/index.ts)の `sites` に、保存形式と同じIDで [SitePresentation](../src/integrations/presentation/contract.ts) を登録します。投稿者欄の入力例なら `authorHint`、編集時の説明なら `editorHelp` だけで使えます。カードに追加するボタンや表紙は `card` で返します。自動保存や再訪処理とは個別に選べます。
 
 たとえばInstagramの埋め込みを省くには、表示の登録表から `instagram` とその `import` を外してビルドします。保存済みのタイトル、本文、元ページへのリンクは[共通のカード](../src/ui/cards.ts)で引き続き表示します。表紙を追加するときは利用者が選んだ画像や解除の記録を優先します。phixivへの接続には従来どおり[表紙の追加設定](../src/integrations/artwork.ts)が必要です。
