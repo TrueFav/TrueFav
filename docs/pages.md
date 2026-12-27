@@ -38,7 +38,19 @@ node --test tests/pages-build.test.ts tests/pages-drive.test.ts
 
 紹介とガイドは、日本語を各ディレクトリ直下、英語・韓国語・簡体字・繁体字をそれぞれ `en/`、`ko/`、`zh-CN/`、`zh-TW/` に配置します。各言語のページは `hreflang` で相互に参照し、対象外の言語には英語のページを指定します。SNSの共有画像は各言語の紹介とガイドで共通です。アプリのルートには日本語の画像を使います。
 
-公式URLを指定したときだけ `robots.txt` と `sitemap.xml` が出力されます。サイトマップにはルート、紹介とガイド各5件、プライバシーポリシー1件の計12件を登録します。引き継ぎ画面は引き続き `noindex` とし、利用者のURL、検索語、認証やデモのパラメーターはサイトマップや共有画像に含めません。
+公式URLを指定したときだけ `robots.txt`、`sitemap.xml` と Search Console の所有権確認ファイルを出力します。確認ファイルは公開後も残します。サイトマップにはルート、紹介・ガイド・移行・動画の各5件、プライバシーポリシー1件の計22件を登録します。引き継ぎ画面は引き続き `noindex` とし、利用者のURL、検索語、認証やデモのパラメーターはサイトマップや共有画像に含めません。
+
+### 紹介とガイドのアクセス解析
+
+公式配布で計測する場合だけ、同じシェルで `TRUEFAV_GA4_ID` に「TrueFav 公式サイト」のウェブストリームの測定IDを設定します。拡張計測、Google シグナル、広告向けの機能はオフにします。測定IDを省略するか、公式以外を配信先にすると、同意画面と計測用の4ファイルを出力しません。
+
+紹介とガイドで同意した場合だけ、外部のタグを隔離した枠で読み込みます。毎回の表示に一時的な識別子を使うため、人数やリピーター率の解釈には向きません。閲覧とリンクの利用傾向を見ます。流入元は `source_group`、ガイド内の活用スタイルは `style_id` の固定値を使います。遷移先を増やす際も、検索語、ページの生のURL・タイトルやリンク文字列を渡さないでください。
+
+公式向けの `npm run verify` に続けて `node scripts/browser-site-analytics-check.mjs` を実行します。実際のGoogleへの通信を代用品に置き換え、5言語で同意前・拒否後の停止と、同意時の送信内容を確かめます。
+
+計測用の枠は、保存済みカードがあるサイトと切り離すため、Cloudflare の専用サイト `https://truefav-site-metrics.truefav.workers.dev/site-metrics.html` から読み込みます。配布するのは `web-dist/site-metrics.html` だけです。HTMLの変更時は専用サイトの静的ファイルも更新し、配信された内容を照合してください。`html_handling` は `none` とし、レスポンスヘッダーで `Content-Security-Policy: frame-ancestors https://truefav.github.io` と `Referrer-Policy: no-referrer` を指定します。MCPの設定や認証情報は使いません。
+
+計測用スクリプトは公式Web版の `/site-metrics.js` を参照します。専用サイトの枠内で公式サイトからの開始通知を受けた場合にのみ動作し、計測用Cookieの読み書きはその枠のメモリ内で完結します。閲覧の二重計上を避けるために、初期化より先に自動の閲覧計測を止めます。タグの動作を再検証する際は、送信先への通信を遮断し、まとめて送信される複数のイベントも分けて数えてください。
 
 1. 紹介ページの見出しや挿絵を変えたら、ビルド前に5言語のフォントを使える環境で `node scripts/browser-about-check.mjs --preview` を実行します。`web/about/` と各言語のサブディレクトリにある `preview.png`（1200×630）で文字化けや見切れがないか確認します。その後、`npm run build:web`、`npm run check:web`、`node scripts/browser-about-check.mjs`、`node scripts/browser-guide-check.mjs`、`node scripts/browser-tour-check.mjs` を実行します。画面の記録は `test-results/about/`、`test-results/guide/`、`test-results/tour/` にあります。
 2. `npm run preview:web` を起動し、表示されたURLとその下の `about/`、`guide/`、デモ、プライバシーポリシーを確認します。`npm run check:web-update` で通知、更新ボタン、別タブの下書き保護を確認します。アップデート時は `node scripts/browser-web-upgrade-check.mjs <旧版の配信ディレクトリ>` でオフライン起動・未送信メモの保持も調べます。

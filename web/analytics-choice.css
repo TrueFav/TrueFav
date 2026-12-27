@@ -1,0 +1,109 @@
+#analytics-choice {
+  position: relative;
+  grid-column: 1 / -1;
+  padding: 16px 56px 16px 20px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #fffdf8;
+  font-size: 14px;
+  line-height: 1.7;
+}
+#analytics-choice:not([hidden]) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px 24px;
+}
+.intro + #analytics-choice {
+  margin-top: 22px;
+}
+body > #analytics-choice {
+  width: min(1100px, 88%);
+  margin: 0 auto 24px;
+}
+#analytics-choice > div:first-child {
+  flex: 1 1 460px;
+}
+#analytics-title {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 16px;
+  color: #295d57;
+}
+#analytics-choice [role='alert']:not(:empty) {
+  color: var(--accent, var(--red));
+  font-weight: bold;
+  margin-top: 6px;
+}
+#analytics-settings,
+#analytics-choice button {
+  cursor: pointer;
+  color: var(--ink);
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  min-height: 44px;
+}
+#analytics-settings:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+#analytics-settings:focus-visible,
+#analytics-choice:focus-visible,
+#analytics-choice button:focus-visible {
+  outline: 3px solid #356b79;
+  outline-offset: 3px;
+}
+#analytics-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  width: min(100%, 240px);
+}
+#analytics-actions button {
+  padding: 6px;
+  border: 1px solid #a89c8c;
+  border-radius: 8px;
+}
+#analytics-actions button[aria-pressed='true'] {
+  border-color: #295d57;
+  color: #295d57;
+  background: #e5f1e9;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+#analytics-choice #analytics-close {
+  position: absolute;
+  inset: 2px 2px auto auto;
+  width: 44px;
+  font-size: 22px;
+  font-weight: 400;
+  border-radius: 50%;
+}
+#analytics-choice button:hover {
+  background: #f5e9db;
+}
+@media (max-width: 640px) {
+  #analytics-choice {
+    padding: 12px 14px 14px;
+  }
+  #analytics-title {
+    margin-right: 34px;
+    min-height: 30px;
+  }
+  #analytics-actions {
+    width: 100%;
+  }
+  #analytics-settings {
+    font-size: 13px;
+  }
+}
+@media print {
+  #analytics-settings,
+  #analytics-choice:not([hidden]) {
+    display: none;
+  }
+}

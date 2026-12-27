@@ -95,6 +95,9 @@ class ShortLink extends HTMLElement {
     this.stop = this.start();
   }
 
+  // 内側のプレーヤーと一緒に移動する。転送先の確認からやり直さない。
+  connectedMoveCallback() {}
+
   disconnectedCallback() {
     this.stop?.();
     this.stop = undefined;

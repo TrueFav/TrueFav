@@ -1,14 +1,16 @@
-// 公開先や実データを開かず、サブパスに配置した全言語の活用例を検査する。
+// 公開先や実データを開かず、全言語の活用例を検査する。
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import { mkdir, readFile, stat } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { chromium } from 'playwright';
 import { styleIds, stylesPath, styleTitle } from '../src/lib/usage-styles.ts';
-import { localePath, pageLocales } from './web-metadata.mjs';
+import { localePath, officialSite, pageLocales } from './web-metadata.mjs';
 
 const root = resolve(process.env.TRUEFAV_WEB_BUILD || 'web-dist');
 const output = resolve('test-results/styles');
-const base = 'https://example.invalid/sub/';
+const analytics = existsSync(resolve(root, 'site-analytics.js'));
+const base = analytics ? 'https://example.invalid/' : 'https://example.invalid/sub/';
 const url = (lang, id) => base + stylesPath(lang, id).slice(1);
 const anchor = (id) => 'use-cases-' + id;
 const choice = (id) => '.style-choices a[href="#' + anchor(id) + '"]';
@@ -19,7 +21,12 @@ const browser = await chromium.launch({ executablePath: process.env.TRUEFAV_CHRO
 async function serve(route, requested, allowed, errors) {
   const target = route.request().url();
   const file = target.slice(base.length);
-  if (!target.startsWith(base) || !/^(?:[\w-]+\/)*[\w.-]*$/.test(file) || file.includes('..')) {
+  if (
+    !target.startsWith(base) ||
+    !/^(?:[\w-]+\/)*[\w.-]*$/.test(file) ||
+    file.includes('..') ||
+    file.startsWith('site-metrics.')
+  ) {
     errors.push('Unexpected request: ' + target);
     return route.abort();
   }
@@ -91,6 +98,9 @@ async function check(page, lang) {
   assert.equal(url(lang), base + guide + '#use-cases');
   await page.goto(url(lang));
   await selected(page, styleIds[0]);
+  if (analytics) {
+    assert.equal(await page.locator('link[rel=canonical]').getAttribute('href'), officialSite + guide);
+  }
   assert.equal(await page.locator('html').getAttribute('lang'), lang);
   assert.equal(await page.locator('#use-cases nav.style-choices a').count(), 7);
   assert.equal(await page.locator('#quick-videos > article').count(), 7);

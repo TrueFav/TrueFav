@@ -4,7 +4,14 @@ import { noticeVersion } from '../lib/release-notice';
 
 const styleNews =
   'Explore seven ways to use TrueFav on your phone and computer in Getting started. Watch short videos and try each example with sample cards.';
+const playbackNews =
+  'Sync now updates only the cards that changed. You can keep watching a video in the list when another card arrives or you add a note to the video. TrueFav also keeps your place as you read.';
 const usageText = translator({
+  [playbackNews]: [
+    '동기화할 때 변경된 카드만 업데이트합니다. 다른 카드가 추가되거나 재생 중인 동영상에 메모를 남겨도 목록에서 계속 시청할 수 있습니다. 읽고 있던 위치도 유지합니다.',
+    '同步时只更新有变化的卡片。即使新增了其他卡片，或是给正在播放的视频添加了笔记，也能在列表中继续观看。阅读位置也会保留。',
+    '同步時只更新有變動的卡片。即使新增了其他卡片，或是替正在播放的影片加上筆記，也能在清單中繼續觀看。閱讀位置也會保留。',
+  ],
   [styleNews]: [
     '기본 설정의 시작 안내에서 스마트폰과 PC를 오가는 일곱 가지 활용법을 만나 보세요. 짧은 영상을 보고 예시 카드로 직접 체험할 수 있습니다.',
     '在基本设置的入门指南中，了解手机和电脑之间的七种用法。看短片，用示例卡片亲手试试。',
@@ -17,6 +24,15 @@ export function recentReleases() {
   return [
     {
       version: noticeVersion,
+      paragraphs: [
+        usageText(
+          '同期時に変更されたカードだけを更新するようにしました。別のカードが追加されたり、再生中の動画にメモを追記したりしても、一覧でそのまま視聴を続けられます。読んでいた位置も保ちます。',
+          playbackNews,
+        ),
+      ],
+    },
+    {
+      version: '0.26.0',
       paragraphs: [
         usageText(
           '基本設定の「はじめての使い方」に、スマホとPCを行き来する7つの活用スタイルを追加しました。短い動画と専用のデモで、気になる使い方を試せます。',

@@ -10,6 +10,7 @@ export interface ArtworkPreview {
 }
 
 export interface ArtworkCovers {
+  revision?(): number;
   setting(renderGrid: () => void, toast: (message: string) => void): HTMLElement;
   watch(grid: HTMLElement, renderGrid: () => void, toast: (message: string) => void): void;
   preview(

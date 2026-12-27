@@ -36,6 +36,9 @@ class Preview extends HTMLElement {
     this.stop = this.start();
   }
 
+  // moveBefore でカードを並べ替えるときは、監視も再生も継続する。
+  connectedMoveCallback() {}
+
   disconnectedCallback() {
     this.stop?.();
     this.stop = undefined;

@@ -203,7 +203,7 @@ const postCard = createCards({
     openQuery({ author, sort: query.sort });
   },
 });
-const cards = createLibraryGrid(grid, cardPins, postCard);
+const cards = createLibraryGrid(grid, cardPins, postCard, features.badgeKey);
 
 let checkedFirstSave = false;
 let visibleCards: readonly Favorite[] = [];
@@ -572,7 +572,7 @@ function renderGrid() {
   if (result.waiting) {
     visibleCards = [];
     updateIntro();
-    return cards.showWaiting(result.label, result.clearPrevious);
+    return cards.showWaiting(result.label, result.provisional);
   }
 
   if (isDemo)

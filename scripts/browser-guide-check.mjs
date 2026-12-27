@@ -1,12 +1,16 @@
 // Web版と使い方ガイドを、個人のブラウザや公開サイトを使わずに検査する。
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import { mkdir, readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { chromium } from 'playwright';
+import { officialSite } from './web-metadata.mjs';
 
 const root = resolve(process.env.TRUEFAV_WEB_BUILD || 'web-dist');
 const output = resolve('test-results/guide');
-const base = 'https://example.invalid/sub/';
+const analytics = existsSync(resolve(root, 'site-analytics.js'));
+const base = analytics ? 'https://example.invalid/' : 'https://example.invalid/sub/';
+const prefix = new URL(base).pathname;
 const guide = base + 'guide/';
 const sections = [
   'save',
@@ -25,12 +29,12 @@ const sections = [
 const viewport = (width) => ({ width, height: 900 });
 const errors = [];
 
-// サブパスから外れる参照や、意図しない外部への通信は失敗として記録する。
+// 配布先から外れる参照や、同意前の計測用フレームの読み込みは失敗として記録する。
 async function serve(route) {
   const request = route.request();
   const url = new URL(request.url());
-  const path = url.pathname.slice('/sub/'.length);
-  if (request.method() === 'GET' && url.href.startsWith(base)) {
+  const path = url.pathname.slice(prefix.length);
+  if (request.method() === 'GET' && url.href.startsWith(base) && !path.startsWith('site-metrics.')) {
     const file = path === '' || path.endsWith('/') ? path + 'index.html' : path;
     if (
       file === 'about/android/ja.png' ||
@@ -236,6 +240,15 @@ async function checkStart(page, url, lang) {
   // 最初の画面では、必要な操作だけが見える。詳細は従来のブックマークからも直接開ける。
   await page.goto(url);
   await page.locator('#start').waitFor();
+  if (analytics) {
+    const canonical = await page.locator('link[rel=canonical]').getAttribute('href');
+    assert.equal(canonical, officialSite + url.slice(base.length));
+  }
+  assert.equal(await page.locator('script[defer][src="/site-analytics.js"]').count(), analytics ? 1 : 0);
+  assert.equal(
+    await page.locator('link[rel=stylesheet][href="/analytics-choice.css"]').count(),
+    analytics ? 1 : 0,
+  );
   await checkGuideSearch(page, url, lang);
   await page.goto(url);
   await page.reload();

@@ -264,9 +264,12 @@ export function createLinkChecks(options: FeatureContext): LibraryFeature {
     });
   }
 
+  function badgeKey(item: LibraryCard) {
+    return results.get(item.id)?.verdict === 'broken';
+  }
+
   function badge(item: LibraryCard) {
-    const result = results.get(item.id);
-    if (result?.verdict !== 'broken') return;
+    if (!badgeKey(item)) return;
     return control(label('broken'), () => open(item), 'link-flag');
   }
 
@@ -559,5 +562,5 @@ export function createLinkChecks(options: FeatureContext): LibraryFeature {
     paint();
   }
 
-  return { icon: 'link', supportsSelection: true, open, count, track, badge, start, title };
+  return { icon: 'link', supportsSelection: true, open, count, track, badge, badgeKey, start, title };
 }

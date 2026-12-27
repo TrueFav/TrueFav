@@ -17,10 +17,12 @@ import { el } from '../../ui/elements';
 // 画像を開くブラウザで決める。同期・バックアップ・AIの共有範囲とは独立。
 const phixivPreference = 'truefav-phixiv-covers';
 let failedImages = new Set<string>();
+let revision = 0;
 let requesting = false;
 let retryVisible: (() => Promise<void>) | undefined;
 
 function clearCovers() {
+  revision++;
   // 前の画像のタイマーが再試行後の失敗記録に触れないようにする。
   failedImages = new Set();
   forgetPhixivCovers();
@@ -229,6 +231,7 @@ function updateSetting() {
 }
 
 export const covers: ArtworkCovers = {
+  revision: () => revision,
   setting: phixivCoverSetting,
   watch(grid, renderGrid, toast) {
     function refresh() {

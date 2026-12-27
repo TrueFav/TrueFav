@@ -37,6 +37,7 @@ import { openFileDialog } from './legacy-file';
 import { addFileThumbnail } from './file-preview';
 import { serviceIcon } from './service-icon';
 import { createLibraryIcons } from './library-icons';
+import type { PreservedPlayer } from './card-list';
 
 type CardActions = {
   view: LibraryView;
@@ -80,7 +81,12 @@ export function createCards({
   } = createCardMedia(filterByWorkTag, filterByAuthor);
 
   // 一覧と「関連するブックマーク」で同じカードを使う。関連画面では preview が true になる。
-  function postCard(post: Favorite, preview = false, retained?: RetainedCovers): HTMLElement {
+  function postCard(
+    post: Favorite,
+    preview = false,
+    retained?: RetainedCovers,
+    preserved?: PreservedPlayer,
+  ): HTMLElement {
     const page = post.kind === 'bookmark';
     const {
       note,
@@ -95,7 +101,7 @@ export function createCards({
     const site = page && !file && !note ? presentationFor(post.url)?.card?.(post) : undefined;
     const sample = isDemo && post.id.startsWith('demo-');
 
-    const card = el('article', 'post-card');
+    const card = preserved?.row ?? el('article', 'post-card');
     card.classList.toggle('bookmark-card', page);
     card.classList.toggle('note-card', !!note);
     if (file) {
@@ -243,21 +249,22 @@ export function createCards({
     if (!attached && page && fileUrl) addFileThumbnail(card, post, fileUrl);
 
     if (!preview && !note) {
-      card.addEventListener('dragover', (event) => {
+      // 再生中のカードを再利用しても、古い投稿に対するドロップ操作を残さない。
+      card.ondragover = (event) => {
         if (!event.dataTransfer?.types.includes('Files')) return;
         event.preventDefault();
         card.classList.add('drop-image');
-      });
-      card.addEventListener('dragleave', (event) => {
+      };
+      card.ondragleave = (event) => {
         if (!(event.relatedTarget instanceof Node && card.contains(event.relatedTarget)))
           card.classList.remove('drop-image');
-      });
-      card.addEventListener('drop', (event) => {
+      };
+      card.ondrop = (event) => {
         card.classList.remove('drop-image');
         if (!event.dataTransfer?.files.length) return;
         event.preventDefault();
         openBookmark(post, Array.from(event.dataTransfer.files));
-      });
+      };
     }
 
     // 手動で選んだ画像や、表紙を外した設定を優先する。
@@ -351,7 +358,11 @@ export function createCards({
       card.append(body);
     }
 
-    if (!preview && !isDemo && !note) appendEmbed(card, post);
+    if (preserved) {
+      // 動画を付け直さず、ここまでの見出しや本文を動画の前に置く。
+      for (const child of [...card.children])
+        if (child !== preserved.player) card.insertBefore(child, preserved.player);
+    } else if (!preview && !isDemo && !note) appendEmbed(card, post);
     const excerpt = showBody && page && !preview && library.bodyHits.get(post.id)?.excerpt;
     if (excerpt) card.append(searchExcerpt(excerpt, query.text ?? '', uiText('記事本文', 'Article text')));
     if (!page) postAttachments(post, card, attached?.cover !== undefined);
@@ -363,7 +374,7 @@ export function createCards({
         const btn = button(
           label,
           'related-button',
-          () => openRelated(post, related),
+          () => openRelated(post, library.relations.get(post.id) ?? []),
           page ? 'heart' : 'bookmark',
         );
         btn.append(icon('chevron'));

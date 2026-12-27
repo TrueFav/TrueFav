@@ -8,6 +8,7 @@ export const pageLanguages = {
 export const pageLocales = Object.keys(pageLanguages);
 export const localePath = (lang) => (lang === 'ja' ? '' : lang + '/');
 export const officialSite = 'https://truefav.github.io/';
+export const verificationFile = 'googlee09f1a84d740f9a5.html';
 
 // 未対応言語ではアプリと同じ英語の案内へ。HTMLとサイトマップの対応をそろえる。
 function alternatePages(base, section) {
@@ -31,6 +32,8 @@ export function officialSearchFiles() {
   // 5言語のポリシーは同じファイルのため、フラグメントを除いた1件だけを掲載する。
   urls.push(`  <url><loc>${officialSite}privacy.html</loc></url>`);
   return {
+    [verificationFile]: 'google-site-verification: ' + verificationFile,
+    ['about/' + verificationFile]: 'google-site-verification: ' + verificationFile,
     'robots.txt': `User-agent: *\nDisallow:\n\nSitemap: ${officialSite}sitemap.xml\n`,
     'sitemap.xml': [
       '<?xml version="1.0" encoding="UTF-8"?>',

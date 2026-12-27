@@ -54,7 +54,7 @@ export function createLibrarySearch(renderGrid: () => void) {
       const label = searchingFiles
         ? uiText('ファイルの検索情報を確認中…', 'Checking file search data…')
         : uiText('本文を検索中…', 'Searching articles…');
-      return { waiting: true, clearPrevious, label } as const;
+      return { waiting: true, provisional: clearPrevious ? result.matches() : undefined, label } as const;
     }
     const matches = result.matches(fileMatches);
     fileResultsSource = includeFiles ? library.posts : undefined;

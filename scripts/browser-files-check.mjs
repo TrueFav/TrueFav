@@ -46,7 +46,7 @@ async function exercise(page) {
   }
 
   async function addUrl({ url, title, provider }) {
-    await heading.getByRole('button', { name: 'URLを追加', exact: true }).click();
+    await heading.getByRole('button', { name: /^URLを(追加|貼り付ける)$/ }).click();
     await form.getByLabel('URL', { exact: true }).fill(url);
     if (provider) await form.locator('.file-link-hint strong').filter({ hasText: provider }).waitFor();
     // Dropbox はファイル名をタイトルとして使えるので、入力欄を空のまま保存する。
@@ -193,6 +193,21 @@ async function exercise(page) {
     return [image.naturalWidth, image.naturalHeight];
   });
   assert.ok(size[0] > 300 && size[1] >= 510 && size[1] <= 512);
+  // 端末の表紙だけを更新する操作はカードの保存日時を変えない。一覧を再読込せず反映する。
+  const unchanged = await card(revisedDrive.title).elementHandle();
+  await pdfCard.locator('.file-data-open').click();
+  await modal.getByRole('button', { name: 'この端末から消す' }).click();
+  await modal.waitFor({ state: 'hidden' });
+  await cover.waitFor({ state: 'detached' });
+  await pdfCard.locator('.file-data-open').click();
+  await modal.locator('input[type=file]').setInputFiles({
+    name: '案内図.pdf',
+    mimeType: 'application/pdf',
+    buffer: pdf,
+  });
+  await modal.waitFor({ state: 'hidden' });
+  await cover.waitFor();
+  assert.equal(await unchanged.evaluate((row) => row.isConnected), true);
   const viewer = card(revisedDrive.title).locator('.cloud-file-preview');
   assert.equal(await viewer.getAttribute('href'), drive.url.replace('/view?', '/preview?'));
   assert.equal(await viewer.getAttribute('rel'), 'noopener noreferrer');

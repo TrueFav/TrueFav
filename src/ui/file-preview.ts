@@ -40,27 +40,51 @@ export function addFileThumbnail(card: HTMLElement, post: Bookmark, url?: string
         if (!entry.isIntersecting) continue;
         self.unobserve(entry.target);
         pending.get(entry.target)?.();
-        pending.delete(entry.target);
       }
     },
     { rootMargin: '200px' },
   );
 
+  let displayed: string | undefined;
+  let revision = 0;
   const show = async () => {
     if (!area.isConnected || card.closest('[data-layout="compact"]')) return;
-    const cache = await loadFileCache(post);
-    if (!cache?.thumbnail || !area.isConnected) return;
-    if (fileType(cache.name) === 'pdf') area.classList.add('pdf-thumbnail');
+    const request = ++revision;
+    const cache = await loadFileCache(post).catch(() => undefined);
+    if (revision !== request || !area.isConnected) return;
+    if (!cache?.thumbnail) {
+      if (displayed) area.replaceChildren();
+      area.classList.remove('pdf-thumbnail');
+      displayed = undefined;
+      return;
+    }
+    if (displayed === cache.sha256) return;
+    displayed = cache.sha256;
+    area.classList.toggle('pdf-thumbnail', fileType(cache.name) === 'pdf');
     const image = imagePreview(cache.thumbnail, cache.thumbnail.type, cache.name);
-    image.addEventListener('error', () => area.remove(), { once: true });
-    area.append(image);
+    image.addEventListener(
+      'error',
+      () => {
+        if (image.parentElement !== area) return;
+        displayed = undefined;
+        image.remove();
+      },
+      { once: true },
+    );
+    area.replaceChildren(image);
   };
-  pending.set(card, () => void show().catch(() => area.remove()));
+  pending.set(card, () => void show());
   observer.observe(card);
+}
+
+// 表紙だけの追加・削除ではカードの更新日時が変わらない。画面に近いものだけ端末内で再確認する。
+export function refreshFileThumbnail(card: HTMLElement) {
+  if (pending.has(card)) observer?.observe(card);
 }
 
 export function releaseFileThumbnails(root: HTMLElement) {
   if (!observer) return;
+  if (pending.delete(root)) observer.unobserve(root);
   for (const card of root.querySelectorAll('.file-card')) {
     observer.unobserve(card);
     pending.delete(card);

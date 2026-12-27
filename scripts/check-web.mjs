@@ -5,11 +5,16 @@ import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { Script } from 'node:vm';
-import { localePath, pageLocales, publicBase, withMetadata } from './web-metadata.mjs';
+import { localePath, officialSite, pageLocales, publicBase, withMetadata } from './web-metadata.mjs';
+import { metricsOrigin } from './site-analytics.mjs';
 
 const { phixivAvailable } = await tsImport('../src/lib/phixiv.ts', import.meta.url);
 const read = (file) => readFileSync('web-dist/' + file, 'utf8');
 const base = publicBase(process.env.TRUEFAV_WEB_PUBLIC_URL);
+const verificationFile = 'googlee09f1a84d740f9a5.html';
+const analyticsFiles = ['site-analytics.js', 'analytics-choice.css', 'site-metrics.html', 'site-metrics.js'];
+const analytics = base === officialSite && existsSync('web-dist/site-analytics.js');
+const withAnalytics = (page) => analytics && (page === 'about' || page === 'guide');
 const locales = { ja: 'ja_JP', en: 'en_US', ko: 'ko_KR', 'zh-CN': 'zh_CN', 'zh-TW': 'zh_TW' };
 const guideStories = [
   ['journal', 'journal', 'checklist'],
@@ -21,10 +26,31 @@ const guideStories = [
   ['ai', 'ai', 'cloud-mcp'],
 ];
 
+// 公式サイト以外への混入や、同じ出力先を使い回した場合のファイルの残りを検出する。
+for (const file of analyticsFiles) assert.equal(existsSync('web-dist/' + file), analytics, file);
+if (analytics) {
+  assert.notEqual(metricsOrigin, new URL(officialSite).origin);
+  assert.equal(new URL(metricsOrigin).protocol, 'https:');
+  assert.equal(read('analytics-choice.css'), readFileSync('web/analytics-choice.css', 'utf8'));
+  for (const file of ['site-analytics.js', 'site-metrics.js']) new Script(read(file));
+}
+
 // 独立ページの削除漏れと、アプリ・ガイド・サイトマップからの古い導線を検出する。
 assert.ok(!existsSync('web-dist/styles'));
 for (const file of readdirSync('web-dist', { recursive: true })) {
-  if (/\.(?:html|js|xml)$/.test(file)) assert.ok(!read(file).includes('/styles/'), file);
+  if (!/\.(?:html|js|xml)$/.test(file)) continue;
+  const content = read(file);
+  assert.ok(!content.includes('/styles/'), file);
+  if (file !== 'site-metrics.js' && file !== 'site-metrics.html') {
+    assert.doesNotMatch(content, /googletagmanager\.com\/gtag\/js/i, file);
+    const framePolicy = 'frame-src ' + metricsOrigin + '/site-metrics.html';
+    const isArticle = /^(about|guide)\/(?:[\w-]+\/)?index\.html$/.test(file.replaceAll('\\', '/'));
+    const body = analytics && isArticle ? content.replace(framePolicy, '') : content;
+    if (file !== 'site-analytics.js') assert.doesNotMatch(body, /site-metrics\.(js|html)/, file);
+  }
+  if (!withAnalytics(file.split(/[\\/]/)[0])) {
+    assert.doesNotMatch(content, /site-analytics\.js|analytics-choice\.css/, file);
+  }
 }
 
 function checkGuideStories(doc, lang, file) {
@@ -95,10 +121,13 @@ function checkGuideStories(doc, lang, file) {
 
 // リダイレクトや共有のパラメーターを含むURLは索引に載せない。
 async function checkSearchFiles() {
-  if (base !== 'https://truefav.github.io/') {
-    for (const file of ['robots.txt', 'sitemap.xml']) assert.ok(!existsSync('web-dist/' + file), file);
+  if (base !== officialSite) {
+    for (const file of ['robots.txt', 'sitemap.xml', verificationFile, 'about/' + verificationFile])
+      assert.ok(!existsSync('web-dist/' + file), file);
     return;
   }
+  assert.equal(read(verificationFile).trim(), 'google-site-verification: ' + verificationFile);
+  assert.equal(read('about/' + verificationFile), read(verificationFile));
   assert.equal(read('robots.txt'), 'User-agent: *\nDisallow:\n\nSitemap: ' + base + 'sitemap.xml\n');
   const expected = [base, base + 'privacy.html'];
   for (const section of ['about/', 'guide/', 'migrate/', 'videos/'])
@@ -211,14 +240,24 @@ async function checkPageHead(file, expectedRules) {
         const [page, language] = directory.split('/');
         const lang = language || 'ja';
         assert.equal(doc.querySelector('iframe, form, meta[name=truefav-google-client]'), null);
-        const scripts = doc.querySelectorAll('script');
-        assert.equal(scripts.length, page === 'guide' ? 1 : 0, file);
-        if (page === 'guide') {
-          assert.equal(scripts[0].getAttribute('src'), (language ? '../' : './') + 'search.js');
-          assert.ok(scripts[0].hasAttribute('defer'));
-          assert.equal(scripts[0].textContent.trim(), '');
-          checkGuideStories(doc, lang, file);
+        const scripts = [...doc.querySelectorAll('script')];
+        const expected = page === 'guide' ? [(language ? '../' : './') + 'search.js'] : [];
+        if (withAnalytics(page)) expected.push('/site-analytics.js');
+        assert.deepEqual(
+          scripts.map((script) => script.getAttribute('src')),
+          expected,
+          file,
+        );
+        for (const script of scripts) {
+          assert.ok(script.hasAttribute('defer') && !script.hasAttribute('async'), file);
+          assert.equal(script.textContent.trim(), '', file);
         }
+        assert.equal(
+          doc.querySelectorAll('link[rel="stylesheet"][href="/analytics-choice.css"]').length,
+          withAnalytics(page) ? 1 : 0,
+          file,
+        );
+        if (page === 'guide') checkGuideStories(doc, lang, file);
         const shortcut = page === 'guide' && process.env.TRUEFAV_IOS_SHORTCUT_URL?.trim();
         const installs = doc.querySelectorAll('a[href^="https://www.icloud.com/shortcuts/"]');
         assert.equal(installs.length, shortcut ? 1 : 0, file + ' shortcut');
@@ -464,7 +503,8 @@ for (const lang of pageLocales)
       "base-uri 'none'",
       "form-action 'none'",
       ...(page === 'videos' || page === 'about' || page === 'guide' ? ["media-src 'self'"] : []),
-      ...(page === 'guide' ? ["script-src 'self'"] : []),
+      ...(page === 'guide' || withAnalytics(page) ? ["script-src 'self'"] : []),
+      ...(withAnalytics(page) ? ['frame-src ' + metricsOrigin + '/site-metrics.html'] : []),
     ]);
 for (const path of [
   ...pageLocales.map((lang) => 'about/android/' + lang + '.vtt'),
@@ -490,7 +530,7 @@ for (const path of [
   'guide/sync.png',
 ])
   assert.deepEqual(readFileSync('web-dist/' + path), readFileSync('web/' + path));
-// ガイドの検索コードのみ、HTMLと異なりTypeScriptから生成される。
+// 検索コードそのものは、公式ビルドでも通信や保存を行わない。
 const guideScript = read('guide/search.js');
 assert.ok(guideScript.includes('find-help') && guideScript.includes('guide-match'));
 assert.doesNotMatch(
@@ -535,7 +575,8 @@ assert.ok(worker.includes(script));
 assert.ok(!worker.includes('about/'));
 assert.ok(!worker.includes('guide/'));
 assert.ok(!worker.includes('handoff.html'));
-for (const file of ['sitemap.xml', 'robots.txt', 'preview.png']) assert.ok(!worker.includes(file));
+for (const file of ['sitemap.xml', 'robots.txt', 'preview.png', verificationFile, ...analyticsFiles])
+  assert.ok(!worker.includes(file), file);
 for (const asset of ['assets/pdf-reader.js', 'assets/pdf-worker.js']) {
   assert.ok(worker.includes(asset));
   assert.equal(read(asset), readFileSync('dist/' + asset, 'utf8'));

@@ -1,15 +1,21 @@
 // 紹介ページのリンクと表示を検査。--preview のときだけ、同じ見出しと挿絵から共有画像を作る。
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import { mkdir, readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { chromium } from 'playwright';
-import { localePath, pageLocales } from './web-metadata.mjs';
+import { localePath, officialSite, pageLocales } from './web-metadata.mjs';
 
 const preview = process.argv.includes('--preview');
 const root = resolve(preview ? 'web' : process.env.TRUEFAV_WEB_BUILD || 'web-dist');
 const results = resolve('test-results/about');
-const base = 'https://example.invalid/sub/';
+const analytics = !preview && existsSync(resolve(root, 'site-analytics.js'));
+const base = analytics ? 'https://example.invalid/' : 'https://example.invalid/sub/';
 const localResources = new Set(['about/style.css', 'languages.css', 'icons/192.png']);
+if (analytics) {
+  localResources.add('site-analytics.js');
+  localResources.add('analytics-choice.css');
+}
 for (const lang of pageLocales) {
   const path = localePath(lang);
   localResources.add('about/android/' + (lang === 'ja' ? 'ja' : 'en') + '.png');
@@ -38,7 +44,13 @@ try {
   });
   await page.goto(base + 'about/');
   await page.evaluate(() => document.fonts.ready);
-  assert.equal(await page.locator('script,iframe,form,link[rel=manifest]').count(), 0);
+  assert.equal(await page.locator('iframe,form,link[rel=manifest]').count(), 0);
+  assert.equal(await page.locator('script').count(), analytics ? 1 : 0);
+  if (analytics) {
+    assert.equal(await page.locator('link[rel=canonical]').getAttribute('href'), officialSite + 'about/');
+    assert.equal(await page.locator('script[defer]').getAttribute('src'), '/site-analytics.js');
+    assert.equal(await page.locator('link[rel=stylesheet][href="/analytics-choice.css"]').count(), 1);
+  }
   const links = await page.locator('a').evaluateAll((list) => list.map((a) => a.href));
   for (const path of [
     '',

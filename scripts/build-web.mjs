@@ -2,6 +2,7 @@ import { androidPrivacyPage } from './android-privacy.mjs';
 import { build } from 'esbuild';
 import { withGuideStyles, exampleMovies } from './guide-styles.ts';
 import { writeLibraryPages } from './library-pages.mjs';
+import { withSiteAnalytics, writeSiteAnalytics } from './site-analytics.mjs';
 // Web 版の公開先には画面に必要なものだけを出す。拡張専用のファイルや設定は含めない。
 
 import { mkdir, readFile, readdir, writeFile, rm } from 'node:fs/promises';
@@ -12,6 +13,7 @@ import {
   officialSite,
   pageLocales,
   publicBase,
+  verificationFile,
   withLanguages,
   withMetadata,
 } from './web-metadata.mjs';
@@ -124,12 +126,15 @@ const sw = worker
 
 await mkdir(new URL('assets/', out), { recursive: true });
 await mkdir(new URL('icons/', out), { recursive: true });
+await mkdir(new URL('about/', out), { recursive: true });
 // 紹介と使い方は静的ページ。アプリの起動時には画像を読み込まない。
 // 公式用の検索設定は別のホストやサブパスに持ち込まない。同じ出力先を再利用する場合も確認する。
 for (const [name, data] of Object.entries(officialSearchFiles())) {
   const target = new URL(name, out);
   if (site === officialSite) {
     await writeFile(target, data);
+  } else if (name === verificationFile) {
+    await rm(target, { force: true });
   } else {
     const old = await readFile(target, 'utf8').catch((e) => {
       if (e.code !== 'ENOENT') throw e;
@@ -137,6 +142,7 @@ for (const [name, data] of Object.entries(officialSearchFiles())) {
     if (old === data) await rm(target);
   }
 }
+const analytics = await writeSiteAnalytics(out, site, process.env.TRUEFAV_GA4_ID);
 await writeFile(new URL('languages.css', out), await readFile('web/languages.css'));
 for (const [dir, images] of Object.entries({
   'about/': ['preview.png', 'gallery.png'],
@@ -147,7 +153,8 @@ for (const [dir, images] of Object.entries({
     await mkdir(new URL(path, out), { recursive: true });
     const html = await readFile('web/' + path + 'index.html', 'utf8');
     const page = dir === 'guide/' ? withGuideStyles(installShortcut(html, lang), lang) : html;
-    await writeFile(new URL(path + 'index.html', out), withMetadata(withLanguages(page, lang), site, path));
+    const localized = withMetadata(withLanguages(page, lang), site, path);
+    await writeFile(new URL(path + 'index.html', out), analytics ? withSiteAnalytics(localized) : localized);
     const files = lang === 'ja' ? ['style.css', ...images] : dir === 'about/' ? images : ['search.png'];
     for (const file of files)
       await writeFile(new URL(path + file, out), await readFile('web/' + path + file));

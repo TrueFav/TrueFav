@@ -25,6 +25,8 @@ export interface LibraryFeature {
   supportsSelection?: boolean;
   count?(): number;
   badge?(item: LibraryCard): HTMLElement | undefined;
+  // カードの外で変わる表示状態だけを返す。バッジ本体は変更があったときに作る。
+  badgeKey?(item: LibraryCard): string | boolean;
   track?(items: readonly LibraryCard[]): void;
   start?(): void | Promise<void>;
 }
@@ -115,6 +117,17 @@ export function createLibraryFeatures(registry: FeatureList, source: FeatureCont
     }
   }
 
+  function badgeKey(item: LibraryCard) {
+    const keys: unknown[] = [];
+    for (const [id, feature] of features) {
+      if (feature.badgeKey)
+        run(id, () => {
+          keys.push([id, feature.badgeKey?.(featureCard(item))]);
+        });
+    }
+    return JSON.stringify(keys);
+  }
+
   function addCardBadges(card: HTMLElement, item: LibraryCard) {
     for (const [id, feature] of features) {
       run(id, () => {
@@ -132,5 +145,5 @@ export function createLibraryFeatures(registry: FeatureList, source: FeatureCont
     for (const [id, feature] of features) run(id, () => feature.start?.());
   }
 
-  return { addSidebarButtons, addSelectionButtons, addCardBadges, track, start };
+  return { addSidebarButtons, addSelectionButtons, addCardBadges, badgeKey, track, start };
 }
