@@ -6,15 +6,12 @@ import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { Script } from 'node:vm';
 import { localePath, officialSite, pageLocales, publicBase, withMetadata } from './web-metadata.mjs';
-import { metricsOrigin } from './site-analytics.mjs';
 
 const { phixivAvailable } = await tsImport('../src/lib/phixiv.ts', import.meta.url);
 const read = (file) => readFileSync('web-dist/' + file, 'utf8');
 const base = publicBase(process.env.TRUEFAV_WEB_PUBLIC_URL);
 const verificationFile = 'googlee09f1a84d740f9a5.html';
-const analyticsFiles = ['site-analytics.js', 'analytics-choice.css', 'site-metrics.html', 'site-metrics.js'];
-const analytics = base === officialSite && existsSync('web-dist/site-analytics.js');
-const withAnalytics = (page) => analytics && (page === 'about' || page === 'guide');
+const retiredFiles = ['site-analytics.js', 'analytics-choice.css', 'site-metrics.html', 'site-metrics.js'];
 const locales = { ja: 'ja_JP', en: 'en_US', ko: 'ko_KR', 'zh-CN': 'zh_CN', 'zh-TW': 'zh_TW' };
 const guideStories = [
   ['journal', 'journal', 'checklist'],
@@ -26,31 +23,19 @@ const guideStories = [
   ['ai', 'ai', 'cloud-mcp'],
 ];
 
-// 公式サイト以外への混入や、同じ出力先を使い回した場合のファイルの残りを検出する。
-for (const file of analyticsFiles) assert.equal(existsSync('web-dist/' + file), analytics, file);
-if (analytics) {
-  assert.notEqual(metricsOrigin, new URL(officialSite).origin);
-  assert.equal(new URL(metricsOrigin).protocol, 'https:');
-  assert.equal(read('analytics-choice.css'), readFileSync('web/analytics-choice.css', 'utf8'));
-  for (const file of ['site-analytics.js', 'site-metrics.js']) new Script(read(file));
-}
-
-// 独立ページの削除漏れと、アプリ・ガイド・サイトマップからの古い導線を検出する。
+// 廃止した計測機能と旧スタイル紹介ページの出力・参照が残っていないか確認する。
+for (const file of retiredFiles) assert.ok(!existsSync('web-dist/' + file), file);
 assert.ok(!existsSync('web-dist/styles'));
 for (const file of readdirSync('web-dist', { recursive: true })) {
   if (!/\.(?:html|js|xml)$/.test(file)) continue;
   const content = read(file);
   assert.ok(!content.includes('/styles/'), file);
-  if (file !== 'site-metrics.js' && file !== 'site-metrics.html') {
-    assert.doesNotMatch(content, /googletagmanager\.com\/gtag\/js/i, file);
-    const framePolicy = 'frame-src ' + metricsOrigin + '/site-metrics.html';
-    const isArticle = /^(about|guide)\/(?:[\w-]+\/)?index\.html$/.test(file.replaceAll('\\', '/'));
-    const body = analytics && isArticle ? content.replace(framePolicy, '') : content;
-    if (file !== 'site-analytics.js') assert.doesNotMatch(body, /site-metrics\.(js|html)/, file);
-  }
-  if (!withAnalytics(file.split(/[\\/]/)[0])) {
-    assert.doesNotMatch(content, /site-analytics\.js|analytics-choice\.css/, file);
-  }
+  for (const name of retiredFiles) assert.ok(!content.includes(name), file);
+  assert.doesNotMatch(
+    content,
+    /googletagmanager\.com\/gtag|google-analytics\.com|truefav-site-metrics/i,
+    file,
+  );
 }
 
 function checkGuideStories(doc, lang, file) {
@@ -242,7 +227,6 @@ async function checkPageHead(file, expectedRules) {
         assert.equal(doc.querySelector('iframe, form, meta[name=truefav-google-client]'), null);
         const scripts = [...doc.querySelectorAll('script')];
         const expected = page === 'guide' ? [(language ? '../' : './') + 'search.js'] : [];
-        if (withAnalytics(page)) expected.push('/site-analytics.js');
         assert.deepEqual(
           scripts.map((script) => script.getAttribute('src')),
           expected,
@@ -252,11 +236,6 @@ async function checkPageHead(file, expectedRules) {
           assert.ok(script.hasAttribute('defer') && !script.hasAttribute('async'), file);
           assert.equal(script.textContent.trim(), '', file);
         }
-        assert.equal(
-          doc.querySelectorAll('link[rel="stylesheet"][href="/analytics-choice.css"]').length,
-          withAnalytics(page) ? 1 : 0,
-          file,
-        );
         if (page === 'guide') checkGuideStories(doc, lang, file);
         const shortcut = page === 'guide' && process.env.TRUEFAV_IOS_SHORTCUT_URL?.trim();
         const installs = doc.querySelectorAll('a[href^="https://www.icloud.com/shortcuts/"]');
@@ -503,8 +482,7 @@ for (const lang of pageLocales)
       "base-uri 'none'",
       "form-action 'none'",
       ...(page === 'videos' || page === 'about' || page === 'guide' ? ["media-src 'self'"] : []),
-      ...(page === 'guide' || withAnalytics(page) ? ["script-src 'self'"] : []),
-      ...(withAnalytics(page) ? ['frame-src ' + metricsOrigin + '/site-metrics.html'] : []),
+      ...(page === 'guide' ? ["script-src 'self'"] : []),
     ]);
 for (const path of [
   ...pageLocales.map((lang) => 'about/android/' + lang + '.vtt'),
@@ -575,7 +553,7 @@ assert.ok(worker.includes(script));
 assert.ok(!worker.includes('about/'));
 assert.ok(!worker.includes('guide/'));
 assert.ok(!worker.includes('handoff.html'));
-for (const file of ['sitemap.xml', 'robots.txt', 'preview.png', verificationFile, ...analyticsFiles])
+for (const file of ['sitemap.xml', 'robots.txt', 'preview.png', verificationFile, ...retiredFiles])
   assert.ok(!worker.includes(file), file);
 for (const asset of ['assets/pdf-reader.js', 'assets/pdf-worker.js']) {
   assert.ok(worker.includes(asset));

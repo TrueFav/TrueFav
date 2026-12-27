@@ -2,7 +2,6 @@ import { androidPrivacyPage } from './android-privacy.mjs';
 import { build } from 'esbuild';
 import { withGuideStyles, exampleMovies } from './guide-styles.ts';
 import { writeLibraryPages } from './library-pages.mjs';
-import { withSiteAnalytics, writeSiteAnalytics } from './site-analytics.mjs';
 // Web 版の公開先には画面に必要なものだけを出す。拡張専用のファイルや設定は含めない。
 
 import { mkdir, readFile, readdir, writeFile, rm } from 'node:fs/promises';
@@ -142,7 +141,10 @@ for (const [name, data] of Object.entries(officialSearchFiles())) {
     if (old === data) await rm(target);
   }
 }
-const analytics = await writeSiteAnalytics(out, site, process.env.TRUEFAV_GA4_ID);
+// 以前の配布先を再利用する場合にも、廃止した計測ページとスクリプトを公開しない。
+for (const name of ['site-analytics.js', 'analytics-choice.css', 'site-metrics.html', 'site-metrics.js']) {
+  await rm(new URL(name, out), { force: true });
+}
 await writeFile(new URL('languages.css', out), await readFile('web/languages.css'));
 for (const [dir, images] of Object.entries({
   'about/': ['preview.png', 'gallery.png'],
@@ -154,7 +156,7 @@ for (const [dir, images] of Object.entries({
     const html = await readFile('web/' + path + 'index.html', 'utf8');
     const page = dir === 'guide/' ? withGuideStyles(installShortcut(html, lang), lang) : html;
     const localized = withMetadata(withLanguages(page, lang), site, path);
-    await writeFile(new URL(path + 'index.html', out), analytics ? withSiteAnalytics(localized) : localized);
+    await writeFile(new URL(path + 'index.html', out), localized);
     const files = lang === 'ja' ? ['style.css', ...images] : dir === 'about/' ? images : ['search.png'];
     for (const file of files)
       await writeFile(new URL(path + file, out), await readFile('web/' + path + file));

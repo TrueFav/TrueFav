@@ -81,7 +81,7 @@ REMOTE_SOURCE = {
 }
 # 手元の実サービス試験や過去の履歴を記した HANDOFF.md は配布しない。
 SOURCE_ROOT = {
-    'src/lib/android-privacy.json', 'web/mobile-release.json', 'web/analytics-choice.css',
+    'src/lib/android-privacy.json', 'web/mobile-release.json',
     'scripts/new-tab.json', 'public/page-panel.js',
     *REMOTE_SOURCE,
     *READMES, 'CHANGELOG.md', 'MAINTENANCE.md', 'LICENSE.txt', 'ASSETS.md', '.nvmrc', '.gitignore',
@@ -159,14 +159,11 @@ def build_files(folder):
 
     files = COMMON.union(assets, WEB_FILES if folder == WEB else EXTENSION)
     if folder == WEB:
-        # 公式用の検索設定と、計測を有効にした場合のファイルはそれぞれ一式で確認する。
+        # 公式用の検索設定と所有権の確認ファイルは一式で確認する。
         verification = 'googlee09f1a84d740f9a5.html'
         discovery = {'robots.txt', 'sitemap.xml', verification, 'about/' + verification}
-        analytics = {'site-analytics.js', 'analytics-choice.css', 'site-metrics.html', 'site-metrics.js'}
-        if any((folder / name).exists() for name in discovery | analytics):
+        if any((folder / name).exists() for name in discovery):
             files.update(discovery)
-        if any((folder / name).exists() for name in analytics):
-            files.update(analytics)
     if folder == DIST:
         files.update({'setup.html', 'setup-en.html', 'setup.css',
                       'side-panel.js', 'side-panel.css',
