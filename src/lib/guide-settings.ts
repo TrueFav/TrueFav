@@ -17,6 +17,9 @@ export function guideSettings(entry: GuideEntry, surface: GuideSurface): Setting
     case 'side-panel':
     case 'quick-search':
     case 'new-tab':
+    case 'new-tab-suggestions':
+    case 'new-tab-home':
+    case 'new-tab-visibility':
       return surface === 'extension' ? 'advanced' : undefined;
     case 'pin-order':
     case 'library-choice':

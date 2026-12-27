@@ -634,10 +634,9 @@
               >
             </p>
             <p>
-              In TrueFav for Chrome 0.25.0 or later, press <strong>Alt+Shift+F</strong> and start typing. You
-              can find links, notes by title or text, and saved social posts by text in the selected library.
-              Sidebar filters don’t apply. Results include unpinned notes and exclude daily notes from all
-              dates.
+              In TrueFav for Chrome, press <strong>Alt+Shift+F</strong> and start typing. You can find links,
+              notes by title or text, and saved social posts by text in the selected library. Sidebar filters
+              don’t apply. Results include unpinned notes and exclude daily notes from all dates.
             </p>
             <p>
               Click a note suggestion to open its details, or highlight it and press <strong>Enter</strong> or
@@ -655,20 +654,20 @@
             </p>
             <ol class="steps">
               <li>
-                In TrueFav for Chrome 0.20.1, use the search box in the sidebar or press
+                Use the search box in the sidebar or press
                 <strong>Alt+Shift+F</strong> (the suggested shortcut) to open one in the center of the page.
                 If the page doesn’t support it, the search box opens in a separate window.
               </li>
               <li>
-                The sidebar’s default filters still apply to saved links in TrueFav New Tab and in the address
-                bar. In the sidebar, Quick Search or a new tab, press
+                The sidebar’s default filters apply to saved links in TrueFav New Tab and in the address bar.
+                In the sidebar, Quick Search or a new tab, press
                 <strong>Tab</strong> for the next suggestion or <strong>Shift+Tab</strong> for the previous
                 one. You can also use <strong>↑ ↓</strong>. Press <strong>Enter</strong> to confirm. In the
                 address bar, type <strong>tf</strong>, press <strong>Tab</strong> and use Chrome’s usual
                 controls.
               </li>
               <li>
-                A fresh install of TrueFav for Chrome 0.20.6 or later turns on
+                A fresh install of TrueFav for Chrome turns on
                 <strong>Include web search</strong>. Press <strong>Enter</strong> without selecting a
                 suggestion to open a regular URL or send your query to Chrome’s default search engine. To turn
                 this off, go to Advanced → Quick search in the main extension. Updating from an earlier
@@ -681,7 +680,7 @@
                 bar in tf mode to switch to that tab.
               </li>
               <li>
-                In the sidebar, the centered search box and a compatible <a href="#new-tab">new tab</a>, press
+                In the sidebar, the centered search box and a <a href="#new-tab">new tab</a>, press
                 <strong>Shift+Enter</strong> to search your TrueFav library. The library’s own search always
                 stays within TrueFav.
               </li>
@@ -712,48 +711,95 @@
               TrueFav does not fetch web suggestions as you type. Chrome’s own address bar suggestions follow
               your browser settings.
             </p>
-            <h3 id="new-tab">Search your library from a new tab</h3>
+            <h3 id="new-tab">Search with TrueFav New Tab</h3>
             <p>
-              Enable the optional <strong>TrueFav New Tab</strong> extension alongside TrueFav for Chrome
-              0.20.0 or later to put a TrueFav search box on new tabs. With New Tab 1.0.0 or the main
-              extension 0.20.0, searches still open in your library.
+              Open a saved link from a new tab, or
+              <a href="#new-tab-home">put your daily note and unfinished tasks on your home screen</a>. Enable
+              both <a href="#chrome">TrueFav for Chrome</a> and the separate
+              <strong>TrueFav New Tab</strong> extension in the same Chrome profile.
             </p>
             <p>
-              If you allow history access in TrueFav 0.26.2 or later and enable “Show search suggestions on
-              new tabs”, the main extension also sends matching titles and URLs to TrueFav New Tab 1.2.1 or
-              later on this device, only in the active regular tab. Before you type, you see up to 5 recent
-              pages. As you type, you see up to 6 suggestions in total from saved items, open tabs and
-              history. New Tab itself does not request history access. With “Show only search before typing”
-              on, recent pages stay hidden until you type.
+              Open a new tab and press <strong>Tab</strong> to move from the address bar to the search box.
+              Type part of a link’s title, choose a suggestion with <strong>Tab</strong> or the arrow keys,
+              then press <strong>Enter</strong> to open it. Use <strong>Shift+Enter</strong> to search your
+              TrueFav library.
             </p>
             <p>
-              In <strong>TrueFav New Tab 1.1.3</strong>, press <strong>Tab</strong> after opening a new tab to
-              move to the search box. If you start typing right away, Chrome uses the address bar.
+              By default, pressing <strong>Enter</strong> without selecting a suggestion opens a URL directly
+              or sends your query to Chrome’s default search engine. To search only your library, turn off
+              “Include web search” in the main extension under Advanced →
+              <a href="#quick-search">Quick search</a>.
+            </p>
+            <details id="new-tab-suggestions">
+              <summary>Find an open tab or a page you forgot to save</summary>
+              <p>
+                In the main extension, go to Advanced → Quick search and turn on “Show search suggestions on
+                new tabs”. New installations have suggestions and web search on by default. New Tab sends what
+                you type to the main extension on this device to show matching saved link titles and URLs.
+              </p>
+              <p>
+                Enable “Suggest open tabs” and grant access to switch to an existing tab from the suggestions.
+                The main extension includes the tab ID needed to switch.
+              </p>
+              <p>
+                Enable “Suggest pages from Chrome history” and allow history access to see up to five recent
+                pages before typing. As you type, you’ll see up to six suggestions in total from saved links,
+                open tabs and history. History suggestions require TrueFav 0.26.2 or later and New Tab 1.2.1
+                or later.
+              </p>
+              <p>
+                The main extension looks up history on your device. It sends matching titles and URLs only to
+                the active new tab in a regular window. New Tab itself never requests history access.
+              </p>
+            </details>
+            <h3 id="new-tab-home">Customize your new tab home screen</h3>
+            <p>
+              Start your morning with yesterday’s unfinished tasks and jot down today’s plans. Here’s how to
+              put Open tasks first, with Daily note just below.
+            </p>
+            <ol class="steps">
+              <li>
+                Select the <strong>Home settings</strong> gear on a new tab. You can also go to Advanced →
+                Sidebar → Use TrueFav on new tabs in the main extension.
+              </li>
+              <li>
+                Turn off “Show only search before typing”. Under <strong>Home sections and order</strong>,
+                turn on Open tasks and Daily note.
+              </li>
+              <li>
+                Use the up and down arrows to move Open tasks to the top and Daily note to second place.
+                Changes save automatically. Return to your new tab and select either section to open it in
+                TrueFav.
+              </li>
+            </ol>
+            <p>
+              Add For later or Continue to pick up where you left off. Choose Reminders, Rediscover or Weekly
+              recap to revisit saved items. Turn on <strong>Show pinned cards on new tabs</strong> to see
+              pinned links and notes from Main in library order. To reorder individual pins, move them in the
+              library.
             </p>
             <p>
-              A fresh install of the main extension 0.20.6 or later turns on “Show search suggestions on new
-              tabs” under <a href="#quick-search">Quick search</a>. New Tab passes your input to the main
-              extension on this device as you type and displays the titles and URLs of matching saved links.
-              If “Suggest open tabs” is also on, results include matching tabs and their IDs for switching.
-              You can change suggestions and web search separately. Updating New Tab alone leaves both
-              settings unchanged.
+              <strong>Sharing your screen?</strong> Turn on “Show only search before typing” to hide home
+              sections and recent pages. Once you type, your Quick search settings determine what suggestions
+              appear.
             </p>
-            <p>
-              With the main extension 0.23.0 and TrueFav New Tab 1.1.3 or later, you can show pinned links and
-              notes from Main in library order. In the main extension, go to
-              <strong>Advanced → Sidebar → Show pinned cards on new tabs</strong>. This is off by default.
-            </p>
-            <p>
-              If you previously allowed only your old pinned links, the update turns this setting off. Turn it
-              on to include synced links and notes. New Tab receives link titles and URLs, plus note titles
-              and identifiers for opening them. Note bodies, file cards and content from other profiles stay
-              private.
-            </p>
+            <details id="new-tab-visibility">
+              <summary>What’s visible on a new tab?</summary>
+              <p>
+                Only sections you enable from Main appear. Daily note shows whether you’ve written a note
+                today. Weekly recap shows the number of cards saved in the last seven days. Other sections
+                show counts and up to three titles, author names or task labels. Open tasks shows the text of
+                unchecked items.
+              </p>
+              <p>
+                For pins, New Tab receives titles and either a link URL or an identifier for opening a note.
+                It doesn’t receive pinned note bodies, file cards or content from additional profiles.
+              </p>
+            </details>
             <p>
               To restore your previous new tab page, disable only TrueFav New Tab in Chrome’s extension
-              manager.
+              manager. The main extension and your saved items stay in place.
             </p>
-
             <h3 id="library-choice">Choose your usual library</h3>
             <p>
               With version 0.19.2 or later on both sides, the official web app can open the store extension’s

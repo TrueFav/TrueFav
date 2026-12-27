@@ -41,6 +41,7 @@ export const settingTargets = {
   images: { guide: 'pixiv-covers', browser: '[data-setting=artworkCovers]', mobile: '.settings-images' },
   storage: { guide: 'sync', mobile: '.settings-storage' },
   sidebar: { guide: 'side-panel', browser: '.side-panel-preferences' },
+  newTabHome: { guide: 'new-tab-home', browser: '#new-tab-home-settings' },
   quickSearch: { guide: 'quick-search', browser: '.quick-search-settings' },
   iphone: { guide: 'iphone', browser: '.shortcut-guide' },
   pins: { guide: 'pin-order', browser: '.pin-display' },
@@ -53,6 +54,8 @@ const guideTargets = new Map<string, { browser?: string; mobile?: string }>(
 // 別の説明からも開く項目。モバイルの復元は通常のバックアップ画面から行う。
 guideTargets.set('storage-restore', { browser: settingTargets.migration.browser });
 guideTargets.set('new-tab', settingTargets.quickSearch);
+guideTargets.set('new-tab-suggestions', settingTargets.quickSearch);
+guideTargets.set('new-tab-visibility', settingTargets.newTabHome);
 guideTargets.set('video-thumbnails', { mobile: settingTargets.images.mobile });
 
 export function guideSettingSelector(

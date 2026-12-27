@@ -49,6 +49,16 @@ for (const [language, queries] of Object.entries(examples)) {
       doc.documentElement.innerHTML = withGuideStyles(await readFile(path, 'utf8'), language as Language);
       const entries = extractGuide(doc);
       assert.deepEqual(entries, extractGuide(doc));
+      assert.equal(searchGuide(entries, 'TrueFav New Tab')[0].entry.anchor, 'new-tab');
+      const home = doc.querySelector('#new-tab-home + p + ol.steps');
+      assert.equal(home?.children.length, 3);
+      assert.ok(doc.querySelector('a[href="#new-tab-home"]'));
+      for (const anchor of ['new-tab-home', 'new-tab-suggestions', 'new-tab-visibility']) {
+        assert.ok(
+          entries.some((entry) => entry.anchor === anchor),
+          anchor,
+        );
+      }
       for (const id of styleIds) {
         const story = entries.find((entry) => entry.anchor === 'use-cases-' + id);
         assert.equal(story?.body.split('\n').length, 3, id);

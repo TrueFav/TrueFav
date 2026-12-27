@@ -96,6 +96,17 @@ function catalog() {
       );
       add(
         'advanced',
+        uiText('ホームの設定', 'Home settings'),
+        settingTargets.newTabHome.browser,
+        [
+          'TrueFav New Tab',
+          uiText('新しいタブでTrueFavを使う', 'Use TrueFav on new tabs'),
+          uiText('ホームに表示する項目と順序', 'Home sections and order'),
+          uiText('入力前は検索欄だけを表示', 'Show only search before typing'),
+        ].join(' '),
+      );
+      add(
+        'advanced',
         uiText('クイック検索', 'Quick search'),
         settingTargets.quickSearch.browser,
         uiText('開いているタブを候補に表示', 'Suggest open tabs') +
