@@ -297,9 +297,13 @@ small {
 .privacy-note strong {
   display: block;
   text-wrap: balance;
-  font-size: 16px;
+  font-size: 18px;
   line-height: 1.5;
   margin-bottom: 5px;
+}
+.privacy-note li strong {
+  font-size: 15px;
+  color: var(--ink);
 }
 .privacy-note ul {
   display: grid;
@@ -947,16 +951,12 @@ body[data-preview] .brand img {
     grid-template-columns: 1fr;
   }
   .privacy-note ul {
-    gap: 6px;
-    padding-inline-start: 1.15em;
-    list-style: disc;
+    gap: 16px;
+    margin-top: 18px;
   }
   .privacy-note li + li {
     border: 0;
     padding: 0;
-  }
-  .privacy-note li::marker {
-    color: #46766b;
   }
   #features,
   .mcp-intro,

@@ -151,19 +151,29 @@
             <path d="m8 11.5 2.6 2.6L16 8.7" />
           </svg>
           <div>
-            <strong id="privacy-promise">Your favorites stay with you.</strong>
+            <strong id="privacy-promise">We don’t keep a copy of your cards or notes.</strong>
             <ul>
-              <li>Your browser stores your cards and notes. TrueFav’s servers don’t keep a copy.</li>
               <li>
-                You can read <a href="../../guide/en/#backup">exported notes</a> even if this site closes.
+                <strong>Use just this device</strong>
+                Save and search your cards and notes in your browser. No account required.
               </li>
-              <li>Anyone can keep developing TrueFav with the <a href="#developers">open source code</a>.</li>
+              <li>
+                <strong>Sync to your own cloud</strong>
+                Your device syncs directly with Google Drive or Dropbox. Your cards and notes bypass our
+                servers.
+              </li>
+              <li>
+                <strong>Keep reading if TrueFav shuts down</strong>
+                Save a <a href="../../guide/en/#backup">searchable HTML copy</a> in advance to browse offline.
+                Anyone can continue the project using the <a href="#developers">open source code</a>.
+              </li>
             </ul>
             <details>
-              <summary>What changes with sync or AI?</summary>
+              <summary>How does this protect my data, and what changes with AI?</summary>
               <p>
-                Sync sends cards and notes straight from your browser to your own cloud storage. They never
-                pass through TrueFav servers during sync.
+                Saving and syncing leave no central collection of everyone’s cards and notes on our servers.
+                That reduces the risk of a single breach exposing them all. Keep your devices and cloud
+                accounts secure and back up your data regularly.
               </p>
               <p>
                 If you enable cloud AI sharing, our server briefly processes what you share. Shared files stay
@@ -252,19 +262,25 @@
           <h2>Three ways to start</h2>
           <dl>
             <div>
-              <dt>Find a café from a post</dt>
+              <dt>Save a café with a like</dt>
               <dd>
-                Write “window seat” on the post you save. Search for those words when the name slips your
-                mind.
+                Connect a supported social network in the Chrome extension to save a post when you like it. On
+                your phone, use the share menu.
               </dd>
             </div>
             <div>
-              <dt>Read on your own time</dt>
-              <dd>Mark an article for later on your commute. Open it from your board at home.</dd>
+              <dt>Skip the tab hunt</dt>
+              <dd>
+                Press Alt + Shift + F in Chrome and type “window seat” to search your saved posts and notes.
+                Grant the extension tab access to jump to an open page, too.
+              </dd>
             </div>
             <div>
-              <dt>Plan a trip</dt>
-              <dd>Link your Kyoto itinerary note to the cards for places to stay and sights to visit.</dd>
+              <dt>Take today’s note with you</dt>
+              <dd>
+                Add “Book a table” to today’s note on your computer. Sync it to your Android phone and check
+                it on your home screen widget while you’re out.
+              </dd>
             </div>
           </dl>
           <div class="use-links">
@@ -452,9 +468,13 @@
           <details id="continuity">
             <summary>Could I still read my notes if TrueFav shut down?</summary>
             <p>
-              Yes. <a href="../../guide/en/#backup">Export a backup</a> in advance. You can open the JSONL
-              file in a text editor to read your notes and URLs without this site. Include saved article text
-              in the export if you want to keep it too.
+              Yes. <a href="../../guide/en/#backup">Save an offline HTML copy</a> in advance. Open the file in
+              a browser to search the posts, notes and saved article text you exported and filter by tag. You
+              don’t need TrueFav or an internet connection.
+            </p>
+            <p>
+              Keep this file private because the HTML is unencrypted. You can also open a JSONL backup in a
+              text editor to read your notes and URLs.
             </p>
             <p>
               Linked pages and external images may disappear if the original site removes them. Keep separate
