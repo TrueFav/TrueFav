@@ -8,7 +8,14 @@ const historyNews =
   'In the Chrome extension, you can now allow Quick search to suggest pages from Chrome history. Turn on new tab suggestions to see them in TrueFav New Tab 1.2.1 or later too. TrueFav no longer keeps its own quick search history.';
 const playbackNews =
   'Sync now updates only the cards that changed. You can keep watching a video in the list when another card arrives or you add a note to the video. TrueFav also keeps your place as you read.';
+const layoutNews =
+  'Cards of different heights now fit together with less empty space. Embedded videos keep their card borders. Gallery and Moodboard now respect your author, title and tag settings even on cards with embeds or no image.';
 const usageText = translator({
+  [layoutNews]: [
+    '높이가 다른 카드를 나란히 배치할 때 빈 공간을 줄였습니다. 동영상을 불러오는 동안에도 카드 테두리가 유지됩니다. 갤러리와 무드보드에서 이미지가 없거나 삽입된 콘텐츠가 있는 카드에도 작성자, 제목, 태그 표시 설정이 적용됩니다.',
+    '不同高度的卡片并排时，空白更少了。加载嵌入视频时会保留卡片边框。在图库和灵感板中，作者、标题和标签的显示设置也适用于无图片或含嵌入内容的卡片。',
+    '不同高度的卡片並排時，留白更少了。載入嵌入影片時會保留卡片外框。在圖庫與靈感板中，作者、標題和標籤的顯示設定也適用於沒有圖片或含嵌入內容的卡片。',
+  ],
   'Browse Gallery and Moodboard, resize cards and flip through images. Use the pencil by My tags to reorder, style or merge tags and opt into saved search sync. Select several cards to copy their links.':
     [
       '갤러리와 무드보드에서 카드 크기를 조절하고 이미지를 넘겨 보세요. 내 태그의 연필 버튼에서 순서와 모양을 바꾸거나 태그를 병합하고 저장한 검색 동기화를 선택하세요. 여러 카드를 선택해 링크를 복사할 수 있습니다.',
@@ -37,6 +44,15 @@ export function recentReleases() {
   return [
     {
       version: noticeVersion,
+      paragraphs: [
+        usageText(
+          '高さの違うカードを横に並べたときの空白を減らしました。動画の読み込み中もカードの枠が残ります。ギャラリーとムードボードでは、画像のないカードや埋め込みのあるカードにも投稿者・タイトル・タグの表示設定が反映されます。',
+          layoutNews,
+        ),
+      ],
+    },
+    {
+      version: '0.27.0',
       paragraphs: [
         usageText(
           'ギャラリーとムードボードでカードの大きさを変えたり、画像を続けて見たりできます。「マイタグ」の鉛筆から、順序・色・アイコンの変更、タグの統合、検索条件の同期ができます。複数のカードを選んでリンクをまとめてコピーできます。',

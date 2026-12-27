@@ -174,6 +174,51 @@
   vertical-align: top;
 }
 
+/* 画像や埋め込みの高さが後から変わっても、同じ行の一番高いカードを待たない。
+   計測前の項目と見出しは内容に合った高さを取る。計測できない環境は上の配置を使う。 */
+:is(.post-grid, #cards)[data-packed]:is([data-sized], [data-visual]) {
+  display: grid;
+  columns: auto;
+  grid-template-columns: var(--tracks);
+  column-gap: var(--card-gap);
+}
+/* 手動で指定した幅は1列になっても維持する。自動の場合は余白を各列に配分する。 */
+:is(.post-grid, #cards)[data-sized]:not([data-layout='compact']) {
+  --tracks: repeat(auto-fill, min(100%, var(--target-width)));
+  justify-content: center;
+}
+:is(.post-grid, #cards)[data-packed],
+#cards[data-packed][data-sized] {
+  align-items: start;
+  align-content: start;
+  grid-auto-rows: minmax(var(--card-row-height), auto);
+  row-gap: 0;
+}
+:is(.post-grid, #cards)[data-packed] article {
+  grid-row-end: span calc(var(--card-rows) + 3);
+}
+:is(.post-grid, #cards)[data-packed]:is([data-sized], [data-visual]) article {
+  margin-bottom: var(--card-gap);
+}
+.post-grid[data-packed] .pinned-cards {
+  display: contents;
+}
+.post-grid[data-packed] .pinned-cards::after {
+  content: '';
+  grid-column: 1 / -1;
+}
+@media (max-width: 540px) {
+  :is(.post-grid, #cards)[data-packed] article {
+    grid-row-end: span calc(var(--card-rows) + 2);
+  }
+}
+#cards[data-layout='compact'] {
+  display: block;
+}
+#cards[data-packed] > article > .open {
+  height: auto;
+}
+
 /* 幅を狭めても編集・選択・添付・元ページへの操作を残す。 */
 .post-grid:is([data-visual], [data-sized]) .post-card {
   padding: 10px 10px 0;
@@ -239,7 +284,7 @@
     cursor: zoom-in;
     object-fit: contain;
   }
-  & :is(.related-button, .link-preview, .attachment-link, .saved-date, .excerpt, .card-copy, .work-tags) {
+  & :is(.related-button, .link-preview, .attachment-link, .saved-date, .excerpt, .card-copy) {
     display: none;
   }
   & .page-title {
@@ -251,29 +296,37 @@
     margin-bottom: 6px;
   }
 }
-[data-visual][data-hide-author]
-  article:has(
-    :is(.attached-cover, .page-image-preview, .pixiv-preview, .media-frame, .file-thumbnail) img[src],
-    img.preview[src]:not([data-lookup])
-  ):not(:has(truefav-preview[data-loaded]))
-  :is(.avatar, .author, .summary .meta) {
+/* 表示項目の設定は画像の有無、プレーヤーの読み込み状態によらない。
+   本文中の太字や編集中のタグなどには影響させない。 */
+[data-visual][data-hide-author] article > .card-header > :is(.avatar, .author),
+[data-visual][data-hide-author] article > .open .summary > .meta,
+#cards:not([data-visual]) .visual-author,
+[data-visual] article > .open .summary > .post-heading,
+[data-visual][data-hide-title] article > .page-title,
+[data-visual][data-hide-title] article > .open .summary > strong,
+[data-visual][data-hide-tags] article > :is(.card-tags, .work-tags),
+[data-visual][data-hide-tags] article > .open .summary > .tags,
+.card-identity {
   display: none;
 }
-[data-visual][data-hide-title]
-  article:has(
-    :is(.attached-cover, .page-image-preview, .pixiv-preview, .media-frame, .file-thumbnail) img[src],
-    img.preview[src]:not([data-lookup])
-  ):not(:has(truefav-preview[data-loaded]))
-  :is(.page-title, .summary strong) {
-  display: none;
-}
-[data-visual][data-hide-tags]
-  article:has(
-    :is(.attached-cover, .page-image-preview, .pixiv-preview, .media-frame, .file-thumbnail) img[src],
-    img.preview[src]:not([data-lookup])
-  ):not(:has(truefav-preview[data-loaded]))
-  :is(.card-tags, .summary .tags) {
-  display: none;
+
+/* 本文や表紙がないときでも、何を開くか見分けられるようにする。 */
+[data-visual][data-hide-author][data-hide-title]
+  article:not(
+    :has(
+      truefav-preview[data-loaded],
+      .attached-cover img[src],
+      .page-image-preview img[src],
+      .pixiv-preview img[src],
+      .media-frame img[src],
+      .file-thumbnail img[src],
+      img.preview[src][data-placement]
+    )
+  )
+  .card-identity {
+  display: block;
+  font-size: 13px;
+  overflow-wrap: anywhere;
 }
 
 .post-grid[data-layout='gallery']

@@ -1,10 +1,12 @@
 import { cardAppearance, cardRange, type CardAppearance } from '../lib/card-size';
 import { layoutText as text } from '../integrations/layouts/labels';
 import { el } from './elements';
+import { cardPacking } from './card-packing';
 
 const details = ['author', 'title', 'tags'] as const;
 
 export function cardSizeControl(grid: HTMLElement, demo: boolean) {
+  const pack = cardPacking(grid);
   const panel = el('details', 'card-size');
   const summary = el('summary', '', text.size());
   const body = el('div', 'size-controls');
@@ -46,6 +48,22 @@ export function cardSizeControl(grid: HTMLElement, demo: boolean) {
   const session = new Map<string, CardAppearance>();
   const key = () => 'truefav-card-size-' + layout;
 
+  // スマホでは画面より大きな値を選んでも表示が変わらない。
+  // 横向きや広い画面で保存した幅は消さず、今使える範囲だけを表示する。
+  function fitRange() {
+    const parent = grid.parentElement;
+    if (!parent || !panel.open || !parent.clientWidth) return;
+    const style = getComputedStyle(parent);
+    const available = parent.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    const { min, max, step } = cardRange;
+    range.max = String(Math.min(max, Math.max(min, Math.ceil(available / step) * step)));
+    range.value = state.width ? String(state.width) : defaultWidth();
+    const shown = state.width && Math.min(state.width, Math.floor(available));
+    displayWidth(shown);
+  }
+  panel.addEventListener('toggle', fitRange);
+  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(fitRange).observe(panel);
+
   function remember() {
     session.set(layout, state);
     if (demo) return;
@@ -56,15 +74,21 @@ export function cardSizeControl(grid: HTMLElement, demo: boolean) {
     }
   }
 
+  function displayWidth(width?: number) {
+    const label = width ? text.width(width) : text.auto();
+    output.textContent = width ? width + 'px' : '—';
+    range.setAttribute('aria-valuetext', label);
+    range.title = label;
+  }
+
   function apply() {
     const width = state.width;
     grid.toggleAttribute('data-sized', !!width);
     if (width) grid.style.setProperty('--card-width', width + 'px');
     else grid.style.removeProperty('--card-width');
-    const label = width ? text.width(width) : text.auto();
-    output.textContent = width ? width + 'px' : '—';
-    range.setAttribute('aria-valuetext', label);
-    range.title = label;
+    pack(!options.hidden || (layout === 'cards' && (!!width || grid.id === 'cards')));
+    displayWidth(width);
+    fitRange();
     reset.disabled = !width;
     for (const { key, input } of fields) {
       input.checked = state[key];

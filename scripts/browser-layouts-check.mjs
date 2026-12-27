@@ -88,6 +88,23 @@ try {
   await grid.getByText(draft, { exact: true }).waitFor();
   await expectLayout('compact');
 
+  // 本文だけのカードでも、チェックと実際の行が一致する。詳細・メモは対象外。
+  const fields = page.locator('.visual-fields input');
+  const size = page.locator('.card-size summary');
+  await size.click();
+  for (const id of ['gallery', 'moodboard']) {
+    await page.locator('.layout-switch [data-layout="' + id + '"]').click();
+    for (const [i, selector] of ['.author', '.page-title', '.card-tags'].entries()) {
+      for (const shown of [true, false, true]) {
+        await fields.nth(i).setChecked(shown);
+        assert.equal(await grid.locator(selector).first().isVisible(), shown, selector);
+        assert(await grid.getByText(draft, { exact: true }).isVisible());
+      }
+    }
+  }
+  await size.click();
+  await compact.click();
+
   // デモでは普段の設定を読まず、再読み込み後に標準表示で始まる。
   await page.goto(url + '?demo=1');
   await grid.locator('.post-card').first().waitFor();
@@ -117,6 +134,22 @@ try {
   await page.locator('.card-size summary').click();
   await page.locator('.card-size [type=range]').fill('140');
   await checkWidth(phone, 'moodboard');
+  // 後から縦に伸びたカードの隣には、次のカードが大きな空白なしに並ぶ。
+  const mixed = await grid.evaluate(async (list) => {
+    const cards = [...list.querySelectorAll('.post-card')];
+    const wait = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    cards[0].style.minHeight = '1400px';
+    await wait();
+    const [tall, short, next] = cards.map((card) => card.getBoundingClientRect());
+    cards[0].style.removeProperty('min-height');
+    await wait();
+    return {
+      different: tall.left < short.left,
+      same: short.left === next.left,
+      gap: next.top - short.bottom,
+    };
+  });
+  assert(mixed.different && mixed.same && mixed.gap >= 6 && mixed.gap <= 15, JSON.stringify(mixed));
   await checkWidth(desktop, 'moodboard');
   await page.locator('.card-size .reset-width').click();
   await page.reload();

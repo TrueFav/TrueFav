@@ -343,6 +343,16 @@ async function check(page, url) {
   const xFrame = x.frameLocator('iframe');
   await xFrame.getByText('Loaded').waitFor();
   const xCard = page.locator('.post-grid .bookmark-card:has(truefav-preview[data-site=x])');
+  assert(
+    await xCard.evaluate((card) => {
+      const style = getComputedStyle(card);
+      return (
+        style.borderTopWidth !== '0px' &&
+        !style.borderTopColor.endsWith(', 0)') &&
+        !style.backgroundColor.endsWith(', 0)')
+      );
+    }),
+  );
   assert.equal(await xCard.locator('.embed-raw-url').count(), 2);
   await xCard.locator('.page-title').waitFor({ state: 'hidden' });
   assert.equal(await xCard.locator('.card-copy').isVisible(), false);
@@ -353,10 +363,26 @@ async function check(page, url) {
     () => document.querySelector('truefav-preview[data-site=x] iframe')?.clientHeight === 812,
   );
   assert.equal(await xFrame.locator('body').evaluate((n) => n.scrollHeight <= innerHeight), true);
+  // 狭い一覧で投稿全体を収め、投稿側の高さ変更にも追従する。幅を戻しても再読み込みしない。
+  await box.evaluate((node) => (node.style.width = '210px'));
+  await x.locator('.embed-scaled').waitFor();
+  const assertFit = async (height) => {
+    const outer = await box.boundingBox();
+    const inner = await x.locator('iframe').boundingBox();
+    assert.equal(outer.width, 210);
+    assert.ok(Math.abs(inner.width - outer.width) < 1);
+    assert.ok(Math.abs(inner.height - outer.height) < 1);
+    assert.ok(Math.abs(outer.height - height * 0.75) < 1);
+    assert.equal(await xFrame.locator('body').evaluate(() => innerWidth), 280);
+  };
+  await assertFit(812);
   await xFrame.locator('body').evaluate(() => window.reportHeight(238));
   await page.waitForFunction(
     () => document.querySelector('truefav-preview[data-site=x] iframe')?.clientHeight === 238,
   );
+  await assertFit(238);
+  await box.evaluate((node) => node.style.removeProperty('width'));
+  await x.locator('.embed-scaled').waitFor({ state: 'detached' });
   assert.equal(await box.evaluate((node) => node.clientHeight), 238);
   assert.equal(await modal.count(), 0);
   assert.deepEqual(xOrigins, [xHost]);
@@ -405,6 +431,12 @@ async function check(page, url) {
     () =>
       document.querySelector('dialog.card-detail truefav-preview[data-site=x] iframe')?.clientHeight === 812,
   );
+  await detailX.locator('.embed-inline').evaluate(async (node) => {
+    node.style.width = '210px';
+    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+  });
+  assert.equal((await detailX.locator('iframe').boundingBox()).height, 812);
+  await detailX.locator('.embed-inline').evaluate((node) => node.style.removeProperty('width'));
   assert.deepEqual(calls.splice(0), [xUrl]);
   await detail.locator('.detail-title').waitFor({ state: 'hidden' });
   assert.equal(await detail.locator('.detail-original').isVisible(), false);
@@ -597,6 +629,30 @@ async function check(page, url) {
       await detail.waitFor({ state: 'detached' });
     }
     if (service === 'youtube') {
+      const player = preview.locator('iframe');
+      const card = cards.filter({ has: page.locator('truefav-preview[data-site=youtube]') });
+      const hasFrame = (node) => {
+        const style = getComputedStyle(node);
+        return (
+          style.borderTopWidth !== '0px' &&
+          !style.borderTopColor.endsWith(', 0)') &&
+          !style.backgroundColor.endsWith(', 0)')
+        );
+      };
+      assert(await card.evaluate(hasFrame));
+      await player.evaluate((frame) => {
+        window.savedPlayer = frame;
+      });
+      await page.locator('.layout-switch [data-layout=gallery]').evaluate((node) => node.click());
+      await page.locator('.card-size [type=range]').evaluate((slider) => {
+        slider.value = '140';
+        slider.dispatchEvent(new Event('input'));
+      });
+      const rect = await player.boundingBox();
+      assert(rect.width >= 200 && rect.height >= 200, JSON.stringify(rect));
+      assert(await card.evaluate(hasFrame));
+      await page.locator('.layout-switch [data-layout=cards]').evaluate((node) => node.click());
+      assert(await player.evaluate((node) => node === window.savedPlayer));
       // 失敗通知でも解除時と同様に保存済み画像へ戻る。
       await preview.locator('iframe').dispatchEvent('error');
       await thumbnail.waitFor();

@@ -6,7 +6,7 @@ truefav-preview .embed-inline {
   justify-self: center;
   width: min(100%, 550px);
   /* 最初の高さ通知を待つ間と通知がない場合の予備。実際の表示は投稿の高さに従う。 */
-  height: 360px;
+  height: var(--embed-height, 360px);
 }
 truefav-preview:is([data-site='instagram'], [data-site='tiktok']) .embed-inline {
   height: auto;
@@ -15,8 +15,12 @@ truefav-preview:is([data-site='instagram'], [data-site='tiktok']) .embed-inline 
   max-height: min(78dvh, 680px);
   min-height: 270px;
 }
+:is(.post-grid, #cards) truefav-preview:is([data-site='instagram'], [data-site='tiktok']) .embed-inline {
+  /* 幅が152pxを下回っても縦長の枠を広げず、操作部の高さは残す。 */
+  min-height: 200px;
+}
 truefav-preview:is([data-site='youtube'], [data-site='niconico']) .embed-inline {
-  height: auto;
+  height: var(--embed-height, auto);
   aspect-ratio: 16 / 9;
   min-height: 200px;
 }
@@ -25,6 +29,17 @@ truefav-preview .embed-inline .embed-frame {
   min-width: 0;
   aspect-ratio: auto;
   background: transparent;
+}
+truefav-preview .embed-inline.embed-scaled {
+  height: calc(var(--embed-height, 360px) * var(--embed-scale));
+  /* 縮小前のレイアウト寸法で一覧にスクロールバーを出さない。 */
+  overflow: clip;
+}
+truefav-preview .embed-inline.embed-scaled .embed-frame {
+  width: calc(100% / var(--embed-scale));
+  height: var(--embed-height, 360px);
+  transform-origin: top left;
+  transform: scale(var(--embed-scale));
 }
 truefav-preview .embed-waiting {
   display: grid;
@@ -95,14 +110,26 @@ truefav-preview[data-displayed] .embed-actions button:hover {
   text-underline-offset: 3px;
 }
 
-/* 投稿の外枠はX側に任せ、保存したメモや編集操作は同じ列に残す。 */
-.post-grid .post-card:not(.selected):has(truefav-preview[data-displayed]) {
-  border-color: transparent;
-  box-shadow: none;
-  background: transparent;
-}
+/* 動画も保存したメモや編集操作も、一枚のカードの枠内に収める。 */
 .post-grid:not([data-layout='compact']) .post-card:has(truefav-preview[data-displayed]) {
   padding-inline: 4px;
+}
+/* YouTube の再生領域は 200px 四方必要。再生中に幅を変えても枠を付け直さない。 */
+:is(.post-grid, #cards)[data-narrow] {
+  container-type: inline-size;
+}
+:is(.post-grid, #cards)[data-narrow] article:has(truefav-preview[data-site='youtube'][data-displayed]) {
+  min-width: min(210px, 100cqi);
+  justify-self: center;
+  width: 100%;
+}
+:is(.post-grid, #cards)[data-pair] article:has(truefav-preview[data-site='youtube'][data-displayed]) {
+  grid-column: span 2;
+}
+:is(.post-grid, #cards)[data-layout='compact'][data-sized]:has(
+    truefav-preview[data-site='youtube'][data-displayed]
+  ) {
+  min-width: min(100%, 240px);
 }
 .post-card truefav-preview[data-displayed] {
   margin-block: 6px 0;

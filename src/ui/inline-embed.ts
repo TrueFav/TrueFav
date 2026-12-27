@@ -29,6 +29,38 @@ interface Options {
 
 const tag = 'truefav-preview';
 
+// 狭い一覧では投稿を少し広い幅で組み、通知された高さも同じ倍率で収める。
+// プレイヤーの操作部と、詳細で読むときの文字は縮小しない。
+function fitPost(view: HTMLElement, signal: AbortSignal) {
+  if (typeof ResizeObserver === 'undefined' || !view.closest('.post-grid, #cards')) return;
+  let scale = 1;
+  let resize = 0;
+  const observer = new ResizeObserver(([entry]) => {
+    const width = entry.contentRect.width;
+    if (signal.aborted || !width) return;
+    const next = Math.max(0.7, Math.min(1, width / 280));
+    if (next === scale) return;
+    scale = next;
+    // 高さの変更で同じフレームに再通知されないようにする。
+    cancelAnimationFrame(resize);
+    resize = requestAnimationFrame(() => {
+      view.classList.toggle('embed-scaled', scale < 1);
+      view.style.setProperty('--embed-scale', String(scale));
+    });
+  });
+  observer.observe(view);
+  signal.addEventListener(
+    'abort',
+    () => {
+      observer.disconnect();
+      cancelAnimationFrame(resize);
+      view.classList.remove('embed-scaled');
+      view.style.removeProperty('--embed-scale');
+    },
+    { once: true },
+  );
+}
+
 // カードを差し替えたり詳細を閉じたりすると、その枠だけの監視と通信を解放する。
 class Preview extends HTMLElement {
   start!: () => () => void;
@@ -139,7 +171,7 @@ export function inlineEmbed(target: EmbedTarget, surface: Surface, card: Favorit
           ? event.data?.truefavWidgetHeight
           : undefined;
     if (typeof height === 'number' && Number.isFinite(height) && height >= 50 && height <= 12000)
-      view.style.height = Math.ceil(height) + 'px';
+      view.style.setProperty('--embed-height', Math.ceil(height) + 'px');
   }
 
   function releaseFrame() {
@@ -192,6 +224,7 @@ export function inlineEmbed(target: EmbedTarget, surface: Surface, card: Favorit
       }
       next.addEventListener('error', () => fallback(signal), { signal, once: true });
       if (target.network === 'x' || target.mode === 'widget') window.addEventListener('message', receiveSize);
+      if (!ready.video && ready.network !== 'instagram' && ready.network !== 'tiktok') fitPost(view, signal);
       attach();
     } catch {
       fallback(signal);

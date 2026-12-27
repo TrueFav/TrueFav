@@ -7,6 +7,7 @@ import { articles } from '../integrations/articles';
 import { dailyText } from '../lib/daily-text';
 import { journalFilterLabel } from '../lib/journal-filter';
 import { cardDisplay } from '../lib/card-display';
+import { cardSource } from '../lib/card-heading';
 import { loadAttachments } from '../lib/client';
 import { browseButton } from './image-browsing';
 import { uiText } from '../lib/i18n';
@@ -237,6 +238,8 @@ export function createCards({
     }
 
     card.append(header);
+    if (page && !post.text?.trim() && !post.memo?.trim())
+      card.append(el('span', 'card-identity', cardSource(post)));
     if (!preview)
       appendSearchReasons(card, post, query.text ?? '', {
         article: !!(showBody && page && library.bodyHits.get(post.id)?.excerpt),
