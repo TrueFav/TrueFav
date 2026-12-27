@@ -1,0 +1,25 @@
+/* 表の編集欄は通常の入力欄より優先し、フォーカス枠をセルの内側に収める。 */
+.markdown-preview .markdown-grid {
+  width: 100%;
+  font-size: inherit;
+}
+.markdown-preview .markdown-grid :is(td, th) {
+  padding: 0;
+}
+.markdown-grid input.markdown-cell {
+  display: block;
+  min-width: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  text-align: inherit;
+}
+.markdown-grid input.markdown-cell:focus {
+  outline-width: 2px;
+  outline-style: solid;
+  outline-offset: -2px;
+}
+.markdown-grid-actions {
+  display: flex;
+  flex-wrap: wrap;
+}

@@ -95,7 +95,9 @@ export function showConnection(body: HTMLElement, state: Remote, enabled: boolea
         reviewNow = open;
         actions.append(task(uiText('変更を確認', 'Review changes'), open));
       }
-      body.append(actions, requests, automaticControls(state, controls), ...inviteControls(key, task));
+      body.append(actions, requests);
+      if (state.allowed.length) body.append(automaticControls(state));
+      body.append(...inviteControls(key, task));
     }
     const refresh = task(uiText('今すぐ更新', 'Update now'), async () => {
       if (library.loadFailed || library.transferring) return;

@@ -18,6 +18,9 @@ TrueFav에 SNS 게시물, 웹 문서, 클라우드 파일 링크와 내 메모�
 
 [30초로 보는 TrueFav](https://truefav.github.io/videos/ko/) · YouTube에서 보기　[영어](https://youtu.be/fPPxbu9TdSM) · [일본어](https://youtu.be/g6xLjA_367w)
 
+**[스마트폰과 PC를 오가는 7가지 활용법](https://truefav.github.io/styles/ko/)**  
+퇴근길에 오늘의 메모를 확인하고, 전철에서 저장한 글은 주말에 집에서 PC로 읽어 보세요. 같은 Google Drive나 Dropbox 계정에 두 기기를 동기화하면 집에서든 외출 중이든 같은 목록을 볼 수 있습니다.
+
 ![게시물과 웹 문서, 메모가 카드로 표시된 TrueFav 한국어 데모](web/about/ko/gallery.png)
 
 ## 일단 저장하고 나중에 찾기
@@ -63,7 +66,7 @@ TrueFav MCP(Model Context Protocol)를 연결하면 새 대화에서도 AI가 �
 
 공유 대상인 pixiv 작품도 개별적으로 허용하기 전에는 원래 URL과 기본 정보만 전달합니다. phixiv 감상용 링크와 첫 번째 이미지 URL은 클라우드와 PC에서 각각 허용합니다.
 
-AI에게 대화의 요점을 메모로 남겨 달라고 요청할 수 있습니다. 클라우드 쓰기를 허용할 때 [자동으로 반영할 작업을 선택하세요](https://truefav.github.io/guide/ko/#ai-auto-apply). 공유를 설정한 기기에서 목록을 열 때와 동기화할 때 변경 사항을 가져옵니다. Android에서는 백그라운드 반영도 별도로 켤 수 있습니다. 본문 교체와 충돌은 직접 확인해야 합니다.
+AI에게 대화의 요점을 메모로 남겨 달라고 요청할 수 있습니다. 클라우드에서 쓰기를 허용한 작업은 공유를 설정한 기기에서 목록을 열거나 동기화할 때 [자동으로 반영됩니다](https://truefav.github.io/guide/ko/#ai-auto-apply). 본문을 자동으로 교체하려면 AI가 읽은 버전과 일치해야 합니다. Android에서는 백그라운드 반영을 별도로 켤 수 있습니다.
 
 [자주 묻는 질문](https://truefav.github.io/about/ko/#faq) · [오프라인 가이드(일본어)](docs/start.md) · [지원 브라우저(일본어)](docs/browsers.md)
 
@@ -71,7 +74,7 @@ AI에게 대화의 요점을 메모로 남겨 달라고 요청할 수 있습니�
 
 ## 소스에서 실행하기
 
-이 소스의 버전은 **0.25.5**입니다. Chrome 확장 프로그램 본체와 TrueFav New Tab은 각각 심사를 받으므로 배포 시점이 다를 수 있습니다. 이전 후 웹 앱에서 저장 공간을 확보하려면 양쪽 모두 0.19.4 이상이어야 합니다. [현재 버전 확인 방법](https://truefav.github.io/guide/ko/#version) · [변경 기록](CHANGELOG.md)
+이 소스의 버전은 **0.26.0**입니다. Chrome 확장 프로그램 본체와 TrueFav New Tab은 각각 심사를 받으므로 배포 시점이 다를 수 있습니다. 이전 후 웹 앱에서 저장 공간을 확보하려면 양쪽 모두 0.19.4 이상이어야 합니다. [현재 버전 확인 방법](https://truefav.github.io/guide/ko/#version) · [변경 기록](CHANGELOG.md)
 
 Node.js 22.18 이상을 사용해 프로젝트 최상위 폴더에서 다음 명령을 실행하세요. 이 기기에서 저장하고 검색할 때는 연결 설정을 비워 두어도 됩니다.
 

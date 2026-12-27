@@ -90,7 +90,11 @@ function markdownTools() {
   }
 
   // options がなければ DOM を使わず、参照・タグ・チェック欄の位置を読み取る。
-  function read(source: string, options?: MarkdownOptions, taskAt?: (offset: number, label: string) => void) {
+  function read(
+    source: string,
+    options?: MarkdownOptions,
+    taskAt?: (offset: number, label: string, line: number) => void,
+  ) {
     const doc = options && (options.document ?? document);
     const root = doc?.createElement('div');
     if (root) root.className = 'markdown-body';
@@ -360,7 +364,7 @@ function markdownTools() {
         const task = /^\[([ xX])\](?:[ \t]+|$)/.exec(body);
         if (task) {
           const index = base + item[0].length + 1;
-          taskAt?.(index, body.slice(task[0].length));
+          taskAt?.(index, body.slice(task[0].length), i + 1);
           const check = add(li, 'input');
           if (check) {
             li!.className = 'markdown-task';
@@ -483,6 +487,15 @@ export function uncheckedTasks(source: string) {
     tools.read(source, undefined, (offset, label) => {
       if (source[offset] === ' ') tasks.push({ label, offset });
     });
+  return tasks;
+}
+
+// 外部から行番号を指定する場合も、画面で操作できるチェック欄だけを対象にする。
+export function markdownChecklist(source: string) {
+  const tasks: { line: number; offset: number; checked: boolean }[] = [];
+  tools.read(source, undefined, (offset, _label, line) =>
+    tasks.push({ line, offset, checked: source[offset] !== ' ' }),
+  );
   return tasks;
 }
 

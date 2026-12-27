@@ -1,10 +1,12 @@
 import { relatedItems } from '../lib/bookmark';
 import { detailLabel } from '../lib/card-detail-labels';
 import { cardHeading } from '../lib/card-heading';
+import { nearbySaves, savedDay } from '../lib/daily';
+import { dailyText } from '../lib/daily-text';
 import { uiText } from '../lib/i18n';
 import { noteBacklinks, noteOutgoing } from '../lib/note-backlinks';
 import { isNoteUrl } from '../lib/note-url';
-import type { Favorite } from '../lib/types';
+import type { Favorite, Query } from '../lib/types';
 import { button, el } from './elements';
 import { noteIndex } from './markdown-view';
 
@@ -46,15 +48,16 @@ export function appendDetailRelations(
   post: Favorite,
   cards: Cards,
   visit: (target: Favorite) => void,
-  options: { expand?: boolean; related?: ReturnType<typeof relatedItems> } = {},
+  options: { expand?: boolean; related?: ReturnType<typeof relatedItems>; journal?: Query['journal'] } = {},
 ) {
-  function add(key: string, label: string, items: Cards, expanded = false) {
+  function add(key: string, label: string, items: Cards, expanded = false, range?: string) {
     if (!items.length) return;
     const section = el('details', 'detail-group ' + key);
     section.open = expanded;
     const summary = el('summary', '', label);
     summary.append(el('span', '', String(items.length)));
     section.append(summary);
+    if (range) section.append(el('small', '', range));
     let index = 0;
     const more = button(uiText('もっと見る', 'Show more'), 'button secondary small detail-more', () => {
       const first = index;
@@ -66,7 +69,8 @@ export function appendDetailRelations(
       more.remove();
       for (const next of items.slice(index, count)) {
         const name = next.notePath || cardHeading(next).title;
-        const item = button(name, 'note-backlink detail-related', () => visit(next), 'chevron');
+        const title = range ? savedDay(next) + ' · ' + name : name;
+        const item = button(title, 'note-backlink detail-related', () => visit(next), 'chevron');
         item.dataset.target = next.id;
         section.append(item);
         index++;
@@ -95,4 +99,6 @@ export function appendDetailRelations(
     relatedCards(post, cards, options.related),
     options.expand,
   );
+  const nearby = nearbySaves(post, cards, options.journal);
+  add('detail-nearby', dailyText('nearby'), nearby.cards, false, nearby.from + ' – ' + nearby.to);
 }

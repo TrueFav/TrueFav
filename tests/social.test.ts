@@ -510,7 +510,7 @@ test('pixiv follows a replaced heart only for the same work and anchors the revi
       actions.push(action + ' ' + link);
       return createBookmark({ url: link, title: '', text: '' });
     },
-    saved(page, anchor) {
+    saved(_page, anchor) {
       anchors.push(anchor);
     },
     failed(error) {

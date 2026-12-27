@@ -200,7 +200,7 @@ export function appendBookmarkFields(
   }
 
   if (web && !item) acceptLinkPaste(url, title, desc, fileHint);
-  return { url, title, sourceChanges, memo, creator, profile, myTags, cloud, postedAt, placeImages };
+  return { url, title, desc, sourceChanges, memo, creator, profile, myTags, cloud, postedAt, placeImages };
 }
 
 function publicationFields(current?: Bookmark) {
@@ -265,6 +265,7 @@ function acceptLinkPaste(
       return;
     }
     desc.value = link.text;
+    desc.dispatchEvent(new Event('input', { bubbles: true }));
     desc.rows = 2;
     fileHint.after(desc.parentElement!);
     toast(

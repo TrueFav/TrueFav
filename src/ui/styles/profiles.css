@@ -145,12 +145,8 @@
   color: #a72818;
 }
 .profile-check {
-  display: flex;
-  align-items: center;
-  gap: 8px;
   font-size: 14px;
   min-height: 36px;
-  overflow-wrap: anywhere;
 }
 .profile-check input {
   flex: none;
@@ -317,8 +313,6 @@
   margin: 0 0 10px;
 }
 .profile-choice {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
   padding: 12px;
   max-height: 25vh;
   overflow: auto;

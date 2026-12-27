@@ -8,6 +8,7 @@ import { nextDate } from './library-record';
 import type { ExportRecord } from './mcp-export';
 import type { RemotePublisher } from './mcp-remote';
 import { mayApplyAutomatically, type Delivery } from './mcp-auto';
+import { recordOutcome } from './mcp-results';
 import { sharingExpiresAt } from './mcp-duration';
 import { canAddMcpTag, matchesMcpTag, matchesRemoteCard, memoFitsIndex } from './mcp-scope';
 import { parseMcpRequest, type McpRequest, type WriteOp } from './mcp-request';
@@ -101,6 +102,12 @@ export async function commitMcpRequest(
     }
     const record = () => {
       inbox.done.push(change.requestId);
+      if (source === 'remote')
+        recordOutcome(
+          (entry as RemotePublisher).inbox,
+          change,
+          decision === 'dismiss' ? 'dismissed' : 'applied',
+        );
       meta.put(entry, sourceKey);
     };
     if (decision === 'dismiss') {
@@ -122,7 +129,7 @@ export async function commitMcpRequest(
     )
       return;
     const history = (await request<McpChange[] | undefined>(meta.get(historyKey))) ?? [];
-    if (history.some((row) => row.requestId === change.requestId)) return;
+    if (history.some((row) => row.requestId === change.requestId)) return delivery?.onHold?.('duplicate');
     const revision = nextDate(current?.updatedAt);
     const log: McpChange = {
       id,
@@ -134,31 +141,30 @@ export async function commitMcpRequest(
     if ('id' in change) {
       // 元の共有タグを外した、ゴミ箱に入れた、利用者が書き直した、といった変更を必ず優先する。
       const scope = entry.state;
+      if (!current || current.updatedAt !== change.base) return delivery?.onHold?.('conflict');
       if (
-        !current ||
-        current.updatedAt !== change.base ||
         !(source === 'remote'
           ? matchesRemoteCard(current, scope)
           : matchesMcpTag(current, scope.tag, scope.files, scope.memos))
       )
-        return;
+        return delivery?.onHold?.('scope');
       const next = { ...current, updatedAt: revision };
       log.before = current.updatedAt;
       if (change.op === 'tags') {
         log.tags = current.tags;
         const tags = [...new Set([...current.tags, ...change.tags])];
-        if (tags.length > 32) return;
+        if (tags.length > 32) return delivery?.onHold?.('limit');
         next.tags = normalizeTags(tags);
       } else if (change.op === 'append') {
         log.length = current.memo?.length ?? 0;
         const memo = current.memo ? current.memo + '\n\n' + change.memo : change.memo;
-        if (memo.length > 100000) return;
+        if (memo.length > 100000) return delivery?.onHold?.('limit');
         next.memo = memo;
       } else {
         if (!scope.memos || (decision !== 'approve' && source !== 'remote')) return;
-        if (artworkSharingId(current) && !artworkGranted(current, scope)) return;
+        if (artworkSharingId(current) && !artworkGranted(current, scope)) return delivery?.onHold?.('scope');
         // 分割先の全文をAIが読んだ保証はないため、検索索引が抜粋なら置き換えを拒否する。
-        if (source === 'remote' && !memoFitsIndex(current, scope)) return;
+        if (source === 'remote' && !memoFitsIndex(current, scope)) return delivery?.onHold?.('scope');
         log.memo = current.memo;
         next.memo = change.memo;
       }
@@ -167,7 +173,8 @@ export async function commitMcpRequest(
       await saveLocalChange(tx, next, memoBase(current));
     } else {
       // 新規作成で既存のURLや削除記録を上書きしない。
-      if (!made || current || (link && (await otherSavedLink(tx, id, link)))) return;
+      if (!made || current || (link && (await otherSavedLink(tx, id, link))))
+        return delivery?.onHold?.('duplicate');
       if (shareTag !== undefined) {
         // 画面を開いた後に共有範囲が変わった場合、別のタグに読み替えず再確認を求める。
         if (!canAddMcpTag(made, entry.state, shareTag)) return;

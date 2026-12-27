@@ -92,7 +92,16 @@ async function check(page, url) {
   }
 
   await addUrl.click();
+  const examples = tags.locator('.tag-pill');
+  assert.deepEqual(await examples.allTextContents(), ['行きたい', '買いたい', '参考資料', '試したい']);
+  assert.equal(await chips.count(), 0);
+  await checkWidth();
+  await examples.first().click();
+  assert.deepEqual(await chips.allTextContents(), ['行きたい']);
+  assert.equal(await examples.count(), 0);
+  await chips.first().click();
   await input.fill('破棄するタグ');
+  assert.equal(await examples.count(), 0);
   await input.press('Enter');
   await chips.waitFor();
   await cancel.click();
@@ -131,6 +140,7 @@ async function check(page, url) {
   await fileForm.locator('[name=url]').fill('https://drive.google.com/file/d/fixture-map/view');
   await fileForm.locator('[name=title]').fill('経路図.pdf');
   const suggestions = tags.locator('.tag-pill');
+  assert.equal(await suggestions.filter({ hasText: '行きたい' }).count(), 0);
   assert.equal(await suggestions.filter({ hasText: 'walks.example' }).count(), 0);
   await suggestions.filter({ hasText: '散歩' }).click();
   assert.deepEqual(await chips.allTextContents(), ['散歩']);

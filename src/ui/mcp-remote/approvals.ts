@@ -1,5 +1,11 @@
 import { uiText } from '../../lib/i18n';
-import { approveRemoteBatch, decideRemote, inspectRemote, refreshRemote } from '../../lib/mcp-remote';
+import {
+  approveRemoteBatch,
+  decideRemote,
+  inspectRemote,
+  refreshRemote,
+  remoteReviewReasons,
+} from '../../lib/mcp-remote';
 import { panelUpdates } from '../dialogs';
 import { el } from '../elements';
 import { conflict, reviewRequests } from '../mcp-review';
@@ -45,12 +51,14 @@ export function remoteRequests(state: Remote, { task, tell, status, recordCount,
   }
   async function review() {
     const rows = await inspectRemote(key);
+    const reviews = await remoteReviewReasons(key);
     recordCount({ key, count: rows.length, time: Date.now() });
     panelUpdates.remote?.();
     requests.replaceChildren(hint(uiText('確認が必要な変更 {0}件', 'Changes to review ({0})', rows.length)));
     if (rows.length)
       requests.append(
         reviewRequests(rows, {
+          reviews,
           scope: state,
           remote: true,
           allowed: state.allowed,

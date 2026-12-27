@@ -267,6 +267,78 @@ for (const provider of ['google', 'dropbox'] as const) {
     assert.equal(await other.readPart(0, c), 'other');
   });
 
+  test(provider + ' は読み取った版が一致した置き換えだけを識別し、受領証の付け替えも拒否する', async (t) => {
+    const fixture = provider === 'google' ? driveFixture() : dropboxFixture();
+    intercept(t, fixture.handle);
+    const proofs = new Map<string, string>();
+    const store = await openCloud(provider, config, 'cloud-refresh', crypto.randomUUID(), {
+      async issue(text) {
+        const proof = crypto.randomUUID();
+        proofs.set(proof, text);
+        return proof;
+      },
+      async verify(text, receipt) {
+        return proofs.get(receipt) === text;
+      },
+    });
+    const change = (): McpRequest => ({
+      ...row(),
+      op: 'replace',
+      id: 'sample',
+      base: '2026-12-16T00:00:00.000Z',
+      memo: '  保存後\r\n',
+    });
+    const matched = change();
+    const ordinary = change();
+    const original = '  以前の本文\r\n';
+    const digest = (id: string, memo: string) =>
+      createHash('sha256')
+        .update(JSON.stringify([id, memo]))
+        .digest('hex');
+    const expected = digest(matched.requestId, original);
+    await assert.rejects(store.enqueue(row(), original));
+    await store.enqueue(matched, original);
+    await store.enqueue(ordinary);
+    const inspect = async (id: string) => {
+      const verified = new Set<string>();
+      const versionVerified: Record<string, string> = {};
+      const [item] = await store.pending(id, verified, versionVerified);
+      assert.ok(!('receipt' in item));
+      return { verified: verified.has(id), version: versionVerified[id] };
+    };
+    const file = (id: string) => [...fixture.files.values()].find((f) => f.metadata.name.includes(id))!;
+    const current = file(matched.requestId);
+    const old = file(ordinary.requestId);
+    const before = JSON.parse(current.data);
+    const legacy = JSON.parse(old.data);
+    assert.deepEqual(await store.pending(matched.requestId), [matched]);
+    assert.deepEqual(await inspect(matched.requestId), { verified: true, version: expected });
+    assert.deepEqual(await inspect(ordinary.requestId), { verified: true, version: undefined });
+    assert.ok(!current.data.includes('以前の本文'));
+    const empty = change();
+    await store.enqueue(empty, '');
+    assert.deepEqual(await inspect(empty.requestId), {
+      verified: true,
+      version: digest(empty.requestId, ''),
+    });
+    const [marker, encoded, proof] = before.receipt.split('.');
+    const altered = Buffer.from(digest(matched.requestId, original.trim()), 'hex').toString('base64');
+    for (const edit of [
+      { memo: before.memo.trim() },
+      { base: '2026-12-17T00:00:00.000Z' },
+      { receipt: legacy.receipt },
+      { receipt: marker + '.' + altered + '.' + proof },
+      { receipt: marker + '.bad-digest.' + proof },
+      { receipt: proof },
+      { receipt: undefined },
+    ]) {
+      current.data = JSON.stringify({ ...before, ...edit });
+      assert.deepEqual(await inspect(matched.requestId), { verified: false, version: undefined });
+    }
+    old.data = JSON.stringify({ ...legacy, receipt: marker + '.' + encoded + '.' + legacy.receipt });
+    assert.deepEqual(await inspect(ordinary.requestId), { verified: false, version: undefined });
+  });
+
   test(provider + ' は PKCE とオフライン許可を使い、接続ごとに検索データと受信箱を分離する', async (t) => {
     const fixture = provider === 'google' ? driveFixture() : dropboxFixture(1);
     intercept(t, fixture.handle);

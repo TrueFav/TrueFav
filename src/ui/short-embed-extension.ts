@@ -1,7 +1,5 @@
 import { validEmbedUrl } from '../integrations/embeds/contract';
-import type { ShortService } from '../integrations/embeds/short-embed';
-import { xShortRequest } from '../integrations/x/short-embed';
-import { tiktokShortRequest } from '../lib/short-link';
+import { shortPlugin, type ShortService } from '../integrations/embeds/short-embed';
 
 function extensionApi() {
   const api = globalThis.chrome;
@@ -12,13 +10,12 @@ function extensionApi() {
 // 自動確認を有効にする操作のときだけ、選んだサービスの短縮元をまとめて許可する。
 export async function allowAutomaticShortLinks(service: ShortService): Promise<boolean> {
   const api = extensionApi();
-  if (!api || (service !== 'x' && service !== 'tiktok')) return false;
-  const hosts =
-    service === 'x' ? ['t.co'] : ['vt.tiktok.com', 'vm.tiktok.com', 'www.tiktok.com', 'tiktok.com'];
+  const plugin = shortPlugin(service);
+  if (!api || !plugin) return false;
   try {
     const granted = await api.permissions.request({
       permissions: ['webRequest'],
-      origins: hosts.map((host) => 'https://' + host + '/*'),
+      origins: plugin.hosts.map((host) => 'https://' + host + '/*'),
     });
     return granted && !!api.webRequest?.onBeforeRedirect;
   } catch {
@@ -35,9 +32,7 @@ export async function extensionShortRedirect(
 ): Promise<string> {
   const api = extensionApi();
   if (!api || signal?.aborted || !validEmbedUrl(url)) return '';
-  const request =
-    service === 'x' ? xShortRequest(url) : service === 'tiktok' ? tiktokShortRequest(url) : undefined;
-  if (request !== url) return '';
+  if (shortPlugin(service)?.request(url) !== url) return '';
 
   try {
     const permission: chrome.permissions.Permissions = {

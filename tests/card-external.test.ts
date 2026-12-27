@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { cardDisplay } from '../src/lib/card-display';
 import { Window } from 'happy-dom';
 import { externalCardUrl, shareableCardLink, singleBodyLink } from '../src/lib/card-external';
 import { currentLanguage, setLanguage } from '../src/lib/i18n';
@@ -153,4 +154,15 @@ test('投稿の詳細だけで元の短縮URLも選べる。コピーを拒否�
     appendDetailCopyButtons(tools, card);
     assert.equal(tools.querySelector('.copy-short-url'), null);
   }
+});
+
+test('各版の一覧と詳細で元のURL・投稿内の別リンク・無題メモを区別する', () => {
+  const page = { ...note, url: original, text: original, title: original };
+  assert.equal(cardDisplay(page).titleIsUrl, true);
+  assert.equal(cardDisplay(page).repeatedLink, true);
+  assert.equal(cardDisplay(post).repeatedLink, false);
+  assert.equal(cardDisplay(post).bodyLink, body);
+  assert.equal(cardDisplay(note).headline, '');
+  assert.equal(cardDisplay(note).bodyLink, body);
+  assert.equal(cardDisplay(note).repeatedLink, false);
 });

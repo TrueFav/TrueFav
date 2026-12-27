@@ -253,14 +253,20 @@ try {
   await box.locator('#remote-tag').fill(tag);
   await box.locator('#remote-memos').check();
   await box.locator('#remote-allow-note').check();
-  // このシナリオでは毎回確認を選び、個別反映・一括反映・見送りを確かめる。
-  const automaticNote = box.locator('#remote-setup-auto-note');
-  assert.ok(await automaticNote.isChecked());
-  await automaticNote.uncheck();
+  await box.locator('#remote-allow-replace').check();
+  assert.equal(await box.locator('[id^="remote-setup-auto-"]').count(), 0);
   assert.ok(await box.evaluate((el) => el.scrollWidth <= el.clientWidth + 2));
   await page.screenshot({ path: resolve(out, 'settings-390.png') });
+  let consent;
+  page.once('dialog', (dialog) => {
+    consent = dialog.message();
+    return dialog.accept();
+  });
   await press('共有を開始');
   await page.locator('.mcp-cloud-stats').waitFor();
+  assert.match(consent, /メモを追加/);
+  assert.match(consent, /置き換え/);
+  assert.equal(await box.locator('#remote-save-auto').count(), 0);
   await page.locator('.ai-setup:not([open])').waitFor();
   // モックのDropboxを使った検査用WorkerのD1まで、画面で選んだ期間が届いたことを確認する。
   assert.equal((await db.prepare('SELECT share_days FROM connections').first()).share_days, 30);
@@ -366,8 +372,11 @@ try {
   };
   const query = () => tool('search_bookmarks', { query: '星空' });
   assert.equal((await query()).total, 0);
-  // タグなしで届いたメモを検索対象にするか、承認する本人が1件ごとに選ぶ。
-  assert.equal((await tool('create_note', { memo })).status, 'queued');
+  // 設定画面を開いている間は自動反映が止まる。タグなしのメモを手動で共有対象に加える。
+  const statusOf = ({ requestId }) => tool('get_change_status', { requestId });
+  const initial = await tool('create_note', { memo });
+  assert.equal(initial.status, 'queued');
+  assert.deepEqual(await statusOf(initial), initial);
   assert.equal(cloudFiles().length, 2);
   await press('変更を確認');
   await box.locator('.inbox-card').getByText(memo).waitFor();
@@ -385,20 +394,22 @@ try {
   await press('反映する');
   await box.getByText('確認が必要な変更 0件').waitFor();
   const updated = await queryUntilReady();
+  assert.equal((await statusOf(initial)).status, 'applied');
   assert.equal(updated.items[0].kind, 'note');
   assert.equal(updated.items[0].url, undefined);
   assert.equal(updated.items[0].excerpt, memo);
   assert.deepEqual(updated.items[0].tags, [tag]);
   assert.equal(cloudFiles().length, 1);
-  await tool('create_note', { memo: dismissed });
+  const skipped = await tool('create_note', { memo: dismissed });
   await press('変更を確認');
   assert.equal(await addTag.isChecked(), false);
   await press('見送る');
   await box.getByText('確認が必要な変更 0件').waitFor();
+  assert.equal((await statusOf(skipped)).status, 'dismissed');
 
   // 1件だけの選択と表示分の全選択を区別する。選択後に届いた依頼は承認しない。
   await page.setViewportSize({ width: 390, height: 844 });
-  const equipment = ['撮影機材の三脚', '撮影機材のレンズ', '撮影機材の予備電池'];
+  const equipment = ['- [ ] 撮影機材の三脚', '撮影機材のレンズ', '撮影機材の予備電池'];
   const late = '撮影機材の新着依頼';
   const enqueue = async (memo) => {
     assert.equal((await tool('create_note', { memo, tags: [tag] })).status, 'queued');
@@ -481,10 +492,52 @@ try {
   assert.notEqual(cloudFiles()[0].metadata.rev, revision);
   assert.deepEqual(await query(), updated);
 
+  // 同じ書き込み権限でも、取得時の版を添えた置き換えだけが次回の起動で反映される。
+  await reopened.close();
+  const [task, changeTarget, manualTarget] = equipment.map(
+    (memo) => approved.items.find((item) => item.excerpt === memo).id,
+  );
+  const id = changeTarget;
+  const { readVersion } = await tool('get_bookmark', { id });
+  assert.ok(readVersion);
+  const taskInfo = await tool('get_bookmark', { id: task });
+  assert.deepEqual(taskInfo.checklistLines, [{ line: 1, checked: false }]);
+  const complete = await tool('set_checklist_item', {
+    id: task,
+    lines: [1],
+    checked: true,
+    readVersion: taskInfo.readVersion,
+  });
+  assert.equal(complete.status, 'queued');
+  const replacement = '撮影機材の変更を確認済み';
+  const change = await tool('replace_memo', { id, memo: replacement, readVersion });
+  const manual = await tool('replace_memo', { id: manualTarget, memo: '個別に確認する変更' });
+  assert.equal(change.status, 'queued');
+  assert.equal(manual.status, 'queued');
+  const applied = await openLibrary();
+  await applied.locator('.post-grid .note-card').filter({ hasText: replacement }).waitFor();
+  await queryUntilReady('撮影機材の変更を確認済み', 1);
+  assert.equal((await statusOf(change)).status, 'applied');
+  assert.equal((await statusOf(complete)).status, 'applied');
+  assert.equal((await tool('get_bookmark', { id: task })).memo, '- [x] 撮影機材の三脚');
+  assert.deepEqual(await statusOf(manual), {
+    requestId: manual.requestId,
+    status: 'review',
+    reason: 'version',
+  });
+  assert.equal((await tool('search_bookmarks', { query: '個別に確認する変更' })).total, 0);
+  const connected = await openPanel(applied);
+  await connected.press('変更を確認');
+  await connected.box.locator('.inbox-card').getByText('個別に確認する変更').waitFor();
+  assert.equal(await connected.box.locator('.inbox-card').count(), 1);
+  await connected.press('見送る');
+  await connected.box.getByText('確認が必要な変更 0件').waitFor();
+  assert.equal((await statusOf(manual)).status, 'dismissed');
+
   // 解除後は以前の接続で検索できず、端末のメモだけが残る。
-  reopened.once('dialog', (d) => d.accept());
-  await remote.press('接続を解除');
-  await remote.box.getByText('接続を解除しました', { exact: true }).waitFor();
+  applied.once('dialog', (d) => d.accept());
+  await connected.press('接続を解除');
+  await connected.box.getByText('接続を解除しました', { exact: true }).waitFor();
   assert.equal(cloudFiles().length, 0);
   assert.equal((await call(token, 'ping')).status, 401);
   const denied = await call(token, 'tools/call', {
@@ -492,12 +545,12 @@ try {
     arguments: { query: '星空' },
   });
   assert.equal(denied.status, 401);
-  await reopened.close();
+  await applied.close();
   const local = await openPanel(await openLibraryWithNote());
   await local.box.locator('#remote-server').waitFor();
   assert.deepEqual(errors, []);
   console.log(
-    'PASS: offline browser → simulated cloud → MCP single and batch approval, late arrival, auto-refresh, dismissal, reopen, reshare, disconnect and local retention',
+    'PASS: offline browser → simulated cloud → MCP single and batch approval, late arrival, auto-refresh, change status, checklists, versioned replacement, dismissal, reopen, reshare, disconnect and local retention',
   );
   async function queryUntilReady(query = '星空', total = 1) {
     for (let n = 0; n < 24; n++) {

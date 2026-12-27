@@ -1,6 +1,7 @@
-import { matchesSetting, normalizeSetting as normalize } from '../lib/settings-terms';
+import { normalizeSetting as normalize, settingQuery, settingTerms } from '../lib/settings-terms';
 import { providerOptions } from '../integrations/cloud';
 import { localLabel } from '../lib/local-care-labels';
+import { styleKeywords } from '../lib/onboarding-styles';
 import { migrationCatalog } from '../integrations/migrations';
 import { articles } from '../integrations/articles';
 import { artworkCovers } from '../integrations/artwork';
@@ -15,9 +16,13 @@ import { isDemo, web, providerNames, library } from './library-state';
 import { availableCaptureServices } from './social-options';
 import { feedbackLabel } from './diagnostics';
 import { guideResults, guideSearchLabel, noSettingsOrHelp, settingsHeading } from './guide-results';
-import type { SettingsTab } from './settings';
+import {
+  guideSettingSelector,
+  settingTargets,
+  type SettingsSection,
+  type SettingsTab,
+} from './settings-sections';
 
-type Section = readonly [SettingsTab, string, string];
 type Entry = { tab: SettingsTab; label: string; selector?: string; terms?: string };
 
 // 未表示のタブを描画すると認証状態の照会や初回案内の消去が走る。
@@ -30,11 +35,11 @@ function catalog() {
   if (!isDemo) {
     add('data', localLabel.drafts(), '.open-drafts', '下書き 復元 期限 drafts');
     add('data', localLabel.offline(), '.open-offline', 'オフライン 保存容量 控え 読書 offline');
-    add('data', localLabel.check(), '.guide-transfer', '引き継ぎ 機種変更 同期待ち transfer');
+    add('data', localLabel.check(), settingTargets.transfer.browser, settingTerms.transfer + ' 同期待ち');
     add(
       'general',
       uiText('ピン留めしたカードを一覧の先頭に表示', 'Show pinned cards first'),
-      '.pin-display',
+      settingTargets.pins.browser,
       '固定 表示 ピン 並べ替え pins',
     );
     if (library.sync.summary || library.sync.lastFailure)
@@ -58,38 +63,40 @@ function catalog() {
     add(
       'general',
       uiText('プロファイル', 'Profiles'),
-      '.profile-menu',
+      settingTargets.profiles.browser,
       uiText('ロックと暗号化', 'Lock and encrypt') +
         ' ' +
         uiText('端末認証を設定', 'Set up device unlock') +
-        ' PIN Windows Hello パスワード 指紋 password',
+        ' Windows Hello ' +
+        settingTerms.profiles,
     );
     add('general', uiText('更新履歴', 'Update history'), '.release-open', 'バージョン version');
     add(
       'general',
       uiText('はじめての使い方', 'Getting started'),
-      '.settings-start',
-      uiText('ヘルプ・使い方', 'User guide'),
+      '.onboarding-open',
+      uiText('ヘルプ・使い方', 'User guide') + ' ' + styleKeywords(),
     );
     add('general', uiText('詳しい使い方', 'Detailed reference'), '.settings-reference', 'ガイド help');
-    if (web || hasPagePanel(webext()))
+    const pagePanel = !web && hasPagePanel(webext());
+    if (web || pagePanel)
       add(
         'advanced',
         uiText('サイトのアイコンを表示', 'Show site icons'),
         '[data-setting=siteIcons]',
-        'favicon ファビコン',
+        settingTerms.icons,
       );
-    if (!web && hasPagePanel(webext())) {
+    if (pagePanel) {
       add(
         'advanced',
         uiText('サイドバー', 'Sidebar'),
-        '.side-panel-preferences',
+        settingTargets.sidebar.browser,
         'パネル 表示 幅 自動 panel',
       );
       add(
         'advanced',
         uiText('クイック検索', 'Quick search'),
-        '.quick-search-settings',
+        settingTargets.quickSearch.browser,
         uiText('開いているタブを候補に表示', 'Suggest open tabs') +
           ' ' +
           uiText('Web検索と統合', 'Include web search') +
@@ -98,12 +105,12 @@ function catalog() {
           ' Alt Shift F New Tab',
       );
     }
-    if (artworkCovers) add('advanced', 'phixiv', '[data-setting=artworkCovers]', 'pixiv 画像');
+    if (artworkCovers) add('advanced', 'phixiv', settingTargets.images.browser, 'pixiv 画像');
     add(
       'data',
       uiText('保存容量の内訳', 'Storage breakdown'),
-      '.storage-size',
-      '空き容量 サイズ 使用量 size',
+      settingTargets.storageSize.browser,
+      settingTerms.storageSize,
     );
     add(
       'data',
@@ -117,8 +124,8 @@ function catalog() {
       add(
         'ai',
         uiText('クラウドでAIと共有（MCP）', 'Share with AI via cloud storage (MCP)'),
-        '.mcp-remote',
-        'ChatGPT Claude Codex 接続コード',
+        settingTargets.cloudAI.browser,
+        settingTerms.cloudAI + ' 接続コード',
       );
     if (automations.mcp)
       add('ai', uiText('AIの変更履歴', 'AI change history'), '.mcp-inbox', 'MCP 承認 受信箱 inbox');
@@ -126,7 +133,7 @@ function catalog() {
   add(
     'advanced',
     uiText('保存元サイトを自動で記録', 'Record source sites'),
-    '[data-setting=domainTags]',
+    settingTargets.domainTags.browser,
     'ドメイン domain',
   );
   if (!web && articles.capture)
@@ -140,7 +147,7 @@ function catalog() {
     add(
       'social',
       uiText('iPhone・iPad', 'iPhone and iPad'),
-      '.shortcut-guide',
+      settingTargets.iphone.browser,
       'ショートカット iOS Safari shortcut 共有',
     );
     add(
@@ -172,52 +179,21 @@ function catalog() {
   add(
     'data',
     uiText('コレクションのバックアップ', 'Library backup'),
-    '.backup-heading',
+    settingTargets.backup.browser,
     '暗号化 書き出し JSONL HTML Markdown tfbackup export',
   );
   add(
     'data',
     uiText('データを取り込む', 'Import data'),
-    '.import-heading',
+    settingTargets.migration.browser,
     'インポート 移行 復元 ブックマーク JSONL tfbackup restore ' +
       migrationCatalog.map((item) => item.name + ' ' + item.format).join(' '),
   );
   return items;
 }
 
-// 既存の設定一覧から、説明に対応する箇所を探す。版にない項目の説明はタブまで。
-function guideSelector(key: string) {
-  switch (key) {
-    case 'storage-size':
-      return '.storage-size';
-    case 'local-care':
-      return '.guide-transfer';
-    case 'storage-restore':
-    case 'migration':
-      return '.import-heading';
-    case 'backup':
-      return '.backup-heading';
-    case 'profiles':
-      return '.profile-menu';
-    case 'side-panel':
-      return '.side-panel-preferences';
-    case 'quick-search':
-    case 'new-tab':
-      return '.quick-search-settings';
-    case 'iphone':
-      return '.shortcut-guide';
-    case 'cloud-mcp':
-      return '.mcp-remote';
-    case 'pin-order':
-      return '.pin-display';
-    case 'pixiv-covers':
-      return '[data-setting=artworkCovers]';
-    case 'advanced':
-      return '[data-setting=domainTags]';
-  }
-}
 export function settingsSearch(
-  options: readonly Section[],
+  options: readonly SettingsSection[],
   panel: HTMLElement,
   select: (index: number) => void,
   showFeedback?: () => void,
@@ -228,7 +204,6 @@ export function settingsSearch(
   field.autocomplete = 'off';
   field.placeholder = guideSearchLabel();
   field.spellcheck = false;
-  field.autocomplete = 'off';
   field.setAttribute('aria-label', field.placeholder);
   const list = el('div', 'settings-matches');
   const empty = el('p', 'field-hint', noSettingsOrHelp());
@@ -256,7 +231,7 @@ export function settingsSearch(
   const help = guideResults(web ? 'web' : 'extension', (tab, entry, target) => {
     const index = options.findIndex(([id]) => id === tab);
     if (index < 0 || (isDemo && (tab === 'storage' || tab === 'ai'))) return;
-    const selector = guideSelector(target) ?? guideSelector(entry.anchor) ?? guideSelector(entry.section);
+    const selector = guideSettingSelector('browser', tab, entry, target);
     const topic = selector && catalog().find((item) => item.tab === tab && item.selector === selector);
     return {
       textContent: topic ? topic.label : options[index][1],
@@ -267,10 +242,9 @@ export function settingsSearch(
   function render() {
     list.replaceChildren();
     list.scrollTop = 0;
-    const query = normalize(field.value);
+    const { query, words, matches } = settingQuery(field.value);
     const count = help.update(query);
     if (!query) return;
-    const words = query.split(/\s+/);
     // 報告・提案はどのタブからでも開ける。入力途中の設定や接続画面は維持する。
     if (showFeedback) {
       const label = feedbackLabel();
@@ -295,7 +269,11 @@ export function settingsSearch(
     }
     // 同じ設定画面を開いたままでも同期結果や比較待ちの有無が変わる。
     const entries: Entry[] = [
-      ...options.map(([tab, label]) => ({ tab, label, terms: tab === 'storage' ? 'クラウド sync' : '' })),
+      ...options.map(([tab, label]) => ({
+        tab,
+        label,
+        terms: tab === 'storage' ? settingTerms.storage : '',
+      })),
       ...catalog(),
     ];
     const sorted = [...entries].sort(
@@ -305,10 +283,7 @@ export function settingsSearch(
       const index = options.findIndex(([id]) => id === tab);
       if (index < 0) continue;
       const group = options[index][1];
-      const topic = normalize([label, terms].join(' '));
-      // 「バックアップ」だけで同じタブの全項目が候補になるのを避ける。
-      const section = normalize(group);
-      if (!matchesSetting(words, topic, section)) continue;
+      if (!matches([label, terms].join(' '), group)) continue;
       const entry = button(label, 'settings-match', () => reveal(index, tab, selector));
       if (selector) entry.append(el('small', '', group));
       list.append(entry);

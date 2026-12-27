@@ -18,7 +18,16 @@ try {
   await page.goto(new URL('index.html', worker.url()).href);
   const empty = page.locator('.empty-state');
   await empty.waitFor();
+  const restore = empty.locator('.empty-restore');
+  const help = empty.locator('.empty-help');
+  assert.ok(await empty.locator('.first-url').isVisible());
+  assert.ok(await empty.locator('.first-note').isVisible());
+  assert.equal(await empty.locator('.empty-more[open]').count(), 0);
+  assert.ok(await empty.locator('.empty-migrate').isHidden());
+  assert.ok(await empty.locator('.demo-link').isHidden());
+  await help.locator('summary').press('Enter');
   const privacy = empty.locator('.empty-privacy');
+  await privacy.waitFor();
   assert.equal(await privacy.locator('h3').innerText(), 'あなたのお気に入りを、私たちは預かりません。');
   assert.match(
     await privacy.innerText(),
@@ -31,6 +40,7 @@ try {
   assert.equal(await phoneSetup.getAttribute('rel'), 'noopener noreferrer');
   assert.equal(await phoneSetup.getAttribute('target'), '_blank');
   await mkdir('test-results', { recursive: true });
+  await restore.locator('summary').press('Space');
   await empty.getByRole('button', { name: '保存先と同期', exact: true }).click();
   await page.locator('dialog [role=tab][aria-selected=true]').filter({ hasText: '保存先と同期' }).waitFor();
   await page.locator('#settings-tab-general').click();
@@ -54,6 +64,8 @@ try {
   ]) {
     await page.evaluate((lang) => localStorage.setItem('truefav-language', lang), language);
     await page.reload();
+    await help.locator('summary').click();
+    await restore.locator('summary').click();
     await tips.getByRole('button', { name: expected, exact: true }).waitFor();
     await tips.locator('kbd').waitFor();
     assert.equal(await tips.locator('button').count(), 2);
@@ -103,9 +115,15 @@ try {
   page.on('filechooser', () => {
     pickerOpened = true;
   });
-  const restore = empty.locator('.empty-restore');
+  await restore.locator('summary').click();
   assert.ok(await restore.getByRole('button', { name: 'バックアップを取り込む' }).isHidden());
   await restore.locator('summary').click();
+  await restore.getByRole('button', { name: 'ほかのサービスから移行' }).click();
+  await page.locator('dialog #migration-source:focus').waitFor();
+  assert.equal(pickerOpened, false);
+  await page.keyboard.press('Escape');
+  await page.locator('dialog').waitFor({ state: 'detached' });
+  if (await restore.locator('.empty-migrate').isHidden()) await restore.locator('summary').click();
   await restore.getByRole('button', { name: 'バックアップを取り込む' }).click();
   await page.locator('dialog .upload-area:focus-within').waitFor();
   assert.equal(pickerOpened, false);
@@ -113,6 +131,7 @@ try {
   await page.locator('dialog').waitFor({ state: 'detached' });
 
   await page.setViewportSize(desktop);
+  if (await empty.locator('.demo-link').isHidden()) await help.locator('summary').click();
   await empty.locator('.demo-link').click();
   await page.locator('.post-card').nth(23).waitFor();
   await page.locator('.breadcrumbs .demo-link').click();

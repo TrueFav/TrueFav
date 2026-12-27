@@ -361,39 +361,6 @@
   margin: 47px auto 72px;
   padding: 18px;
 }
-.empty-illustration {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: #f8eae0;
-  border: 10px solid #fcf3ec;
-  height: 126px;
-  width: 126px;
-  margin: 0 auto 28px;
-  border-radius: 32px;
-  transform: rotate(-6deg);
-  color: #ce9477;
-}
-.empty-illustration > .icon {
-  height: 49px;
-  width: 49px;
-  fill: #f4d1be;
-  stroke-width: 1.1;
-}
-.floating-tag {
-  position: absolute;
-  bottom: 1px;
-  right: -28px;
-  padding: 4px 15px;
-  background: #fffdf9;
-  box-shadow: 0 3px 10px #aa7a4a15;
-  border: 1px solid #ede0ce;
-  border-radius: 6px;
-  font-size: 11px;
-  color: #a48e6d;
-  transform: rotate(13deg);
-}
 
 .empty-state .eyebrow {
   margin-bottom: 12px;

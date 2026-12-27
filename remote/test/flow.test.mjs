@@ -760,6 +760,74 @@ for (const days of [7, 30, 90]) {
   });
 }
 
+test('全文置換は読取時の版と発行元の両方を確認できる。旧クライアントは従来どおり送信できる', async (t) => {
+  const { connect, publish, authorize, call, cloud, close } = await setup();
+  t.after(close);
+  const verifier = random();
+  const code = await connect(digest(verifier));
+  const { token } = await (await publish(null, 'pair', { code, verifier })).json();
+  const id = 'web-' + 'a'.repeat(64);
+  const date = '2026-12-16T00:00:00.000Z';
+  const data = {
+    version: 1,
+    scope: { tag: 'AI用', memos: true, files: false, allowed: ['replace'] },
+    items: [
+      {
+        kind: 'note',
+        id,
+        title: 'メモ',
+        author: '',
+        text: '',
+        memo: '行末\n',
+        tags: ['AI用'],
+        savedAt: date,
+        updatedAt: date,
+      },
+    ],
+  };
+  assert.equal((await publish(token, 'publish', data)).status, 200);
+  const writer = await authorize((await (await publish(token, 'invite')).json()).code, true);
+  const tool = async (name, args) =>
+    (await (await call(writer, 'tools/call', { name, arguments: args })).json()).result;
+  const read = async () => (await tool('get_bookmark', { id })).structuredContent.readVersion;
+  const readVersion = await read();
+  assert.ok(readVersion);
+  data.items[0].memo = '更新後\n';
+  assert.equal((await publish(token, 'publish', data)).status, 200);
+  const args = { id, memo: '  編集後\n' };
+  assert.equal((await tool('replace_memo', { ...args, readVersion })).isError, true);
+  const current = await read();
+  const edit = await tool('replace_memo', { ...args, readVersion: current });
+  const matched = edit.structuredContent.requestId;
+  const legacy = (await tool('replace_memo', args)).structuredContent.requestId;
+  const checked = async () => (await publish(token, 'pending', { verify: true })).json();
+  const pending = await checked();
+  assert.deepEqual(new Set(pending.verified), new Set([matched, legacy]));
+  const base = Buffer.from(digest(JSON.stringify([matched, data.items[0].memo])), 'base64url');
+  assert.deepEqual(pending.versionVerified, { [matched]: base.toString('hex') });
+  assert.equal(pending.rows.length, 2);
+  assert.ok(
+    pending.rows.every((row) => row.memo === args.memo && !('receipt' in row) && !('readVersion' in row)),
+  );
+  assert.equal((await (await publish(token, 'pending')).json()).versionVerified, undefined);
+  const saved = [...cloud.files.values()].find((v) => v.metadata.name.includes(matched));
+  const original = JSON.parse(saved.data);
+  assert.ok(!('readVersion' in original));
+  assert.ok(!saved.data.includes('更新後'));
+  const { receipt, ...queued } = original;
+  assert.ok(Buffer.byteLength(saved.data) <= Buffer.byteLength(JSON.stringify(queued)) + 160);
+  const swapped = receipt.replace(base.toString('base64'), Buffer.alloc(32).toString('base64'));
+  assert.notEqual(swapped, receipt);
+  saved.data = JSON.stringify({ ...original, receipt: swapped });
+  const changedDigest = await checked();
+  assert.deepEqual(changedDigest.verified, [legacy]);
+  assert.deepEqual(changedDigest.versionVerified, {});
+  saved.data = JSON.stringify({ ...original, memo: '変更した本文' });
+  const tampered = await checked();
+  assert.deepEqual(tampered.verified, [legacy]);
+  assert.deepEqual(tampered.versionVerified, {});
+});
+
 test('Cloudflare Worker, プロバイダー認証、MCP OAuth、検索、承認待ち、停止を通す', async (t) => {
   const { db, send, post, connect, publish, authorize, call, cloud, close } = await setup();
   t.after(close);

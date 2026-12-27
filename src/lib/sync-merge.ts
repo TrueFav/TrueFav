@@ -5,7 +5,7 @@ import type { Bookmark, DailyFields, Favorite, NoteLink } from './types';
 import { canKeepPageImage } from './validation';
 import { isSocialThumbnailPage } from './page-image';
 
-// ここでは比較結果だけを返す。書き込みと通知は repository.ts が順に行う。
+// ここでは比較結果だけを返す。書き込みと通知は repository-merge.ts が順に行う。
 // 旧版では未指定、利用者が外したときは空文字になる欄をメモとは独立して比較する。
 const bookmarkChoices = ['youtubeChannel', 'pageImage'] as const;
 type BookmarkChoice = (typeof bookmarkChoices)[number];
@@ -39,6 +39,22 @@ export interface PendingMemoConflict {
   remoteUpdatedAt: string;
   remoteYoutubeChannel?: string;
   remotePageImage?: string;
+}
+
+// 比較画面の選択を維持する条件と、同期担当が確定を受け入れる条件をそろえる。
+// 本文・時刻が同じでも、参照先や日付の指定が変わっていれば選び直す。
+export function sameMemoConflict(a: PendingMemoConflict, b: PendingMemoConflict) {
+  return (
+    a.id === b.id &&
+    a.localUpdatedAt === b.localUpdatedAt &&
+    a.remoteUpdatedAt === b.remoteUpdatedAt &&
+    a.localMemo === b.localMemo &&
+    a.remoteMemo === b.remoteMemo &&
+    a.remoteYoutubeChannel === b.remoteYoutubeChannel &&
+    a.remotePageImage === b.remotePageImage &&
+    sameLinks(a.remoteNoteLinks, b.remoteNoteLinks) &&
+    sameDaily(a.remoteDaily, b.remoteDaily)
+  );
 }
 
 // compare は通常のカード全体の比較に進む。keep はこの端末の変更を残し、受信をここで終える。

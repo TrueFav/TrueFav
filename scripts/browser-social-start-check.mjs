@@ -190,6 +190,8 @@ try {
   assert.equal(await terms.isVisible(), false);
   await pick('misskey').check();
   await terms.waitFor();
+  await page.locator('.empty-help > summary').click();
+  assert.ok(await tips.isHidden(), '初回設定中は使い方を開いても同じ設定を二重に表示しない');
   assert.equal(new URL(await terms.locator('a').getAttribute('href')).hostname, 'support.misskey.io');
   for (const width of [1280, 320]) await checkLayout(page, width);
   await pick('x').uncheck();
@@ -232,6 +234,7 @@ try {
   await icons.uncheck();
   await apply.click();
   await panel.waitFor({ state: 'detached' });
+  await page.locator('.empty-help > summary').click();
   await tips.waitFor();
   assert.deepEqual(await readState(page), skipped, 'Xのみでは追加権限を求めない');
   assert.deepEqual(await panelChoice(), ['social', true], 'SNS中心でもアイコンはサイドバーが既定');

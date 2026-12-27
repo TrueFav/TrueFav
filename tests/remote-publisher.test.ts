@@ -22,7 +22,6 @@ import {
   remoteAutoScope,
   AutoApplyUnavailable,
   startRemoteAutoApply,
-  setRemoteAutoApply,
   remoteOrigin,
   remoteState,
   UnsupportedPhixiv,
@@ -41,6 +40,7 @@ import {
   mcpHistory,
   removePosts,
   saveBookmark,
+  saveNote,
   setMeta,
   updateAnnotations,
   updateTags,
@@ -75,6 +75,7 @@ async function mockRemote(t: TestContext) {
     rows: [] as McpRequest[],
     time: Date.now(),
     verified: [] as string[],
+    versionVerified: {} as Record<string, string>,
     published: [] as string[],
     calls: [] as string[],
     checks: [] as string[],
@@ -137,7 +138,12 @@ async function mockRemote(t: TestContext) {
     if (action === 'pending') {
       if (body.clock) return Response.json({ serverTime: mock.time });
       if (body.verify)
-        return Response.json({ rows: mock.rows, verified: mock.verified, serverTime: mock.time });
+        return Response.json({
+          rows: mock.rows,
+          verified: mock.verified,
+          versionVerified: mock.versionVerified,
+          serverTime: mock.time,
+        });
       if (body.id) mock.checks.push(body.id);
       return Response.json({ rows: mock.rows.filter((row) => !body.id || row.requestId === body.id) });
     }
@@ -218,10 +224,14 @@ test('MCPクラウド共有は明示したHTTPS接続先とタブの検証値を
   await assert.rejects(pairRemote(server, code, scope));
 });
 
-test('自動反映は新しい検証済みの依頼だけ。操作別の開始時刻、オフ、取り消し、再送を確認', async (t) => {
+test('自動反映は新しい検証済みの依頼だけ。旧設定の切り替え、取り消し、再送を確認', async (t) => {
   const mock = await mockRemote(t);
   await pairRemote(server, code, { ...scope, memos: true, allowed: ['note', 'append', 'replace'] });
-  const state = (await remoteState())!;
+  // 自動反映をすべてオフにしていた旧接続を復元。
+  const entry = (await getMeta<RemotePublisher>(key))!;
+  delete entry.inbox.autoApply;
+  delete entry.inbox.autoRevision;
+  await setMeta(key, entry);
   const receive = () => receiveRemoteAuto(() => true);
   function add(data: object, verified = true) {
     const row = parseMcpRequest({
@@ -235,14 +245,20 @@ test('自動反映は新しい検証済みの依頼だけ。操作別の開始�
   }
   const waiting = add({ op: 'note', memo: '設定前' });
   const calls = mock.calls.length;
-  assert.equal(await receive(), 0);
+  assert.equal(await receiveRemoteAuto(() => false), 0);
   assert.equal(mock.calls.length, calls);
-  await setRemoteAutoApply(state.key, ['note'], state);
-  await assert.rejects(setRemoteAutoApply(state.key, [], state), StaleRemoteSettings);
+  assert.equal(await receive(), 0);
+  assert.deepEqual((await remoteState())?.automaticOps, ['note', 'append', 'check', 'replace']);
+  const migrated = (await getMeta<RemotePublisher>(key))!.inbox;
+  assert.deepEqual(migrated.autoApply, {
+    note: mock.time,
+    append: mock.time,
+    check: mock.time,
+    replace: mock.time,
+  });
   const legacy = add({ op: 'note', memo: '検証なし' }, false);
   const initial = '- [ ] 未完了\n- [x] 完了';
   const first = add({ op: 'note', memo: initial, tags: [scope.tag] });
-  await setRemoteAutoApply(state.key, ['note', 'check']);
   assert.equal(await receiveRemoteAuto(() => false), 0);
   mock.fail = 'remove';
   assert.equal(await receive(), 1);
@@ -256,8 +272,7 @@ test('自動反映は新しい検証済みの依頼だけ。操作別の開始�
   const saved = async () => (await listPosts()).find((row) => row.id === id)!;
   const target = { id, base: (await saved()).updatedAt };
   const edit = add({ ...target, op: 'replace', memo: '- [x] 別の本文\n- [x] 完了' });
-  const append = add({ ...target, op: 'append', memo: '設定前の追記' });
-  await setRemoteAutoApply(state.key, ['append', 'check']);
+  const append = add({ ...target, op: 'append', memo: '未検証の追記' }, false);
   const changed = '- [x] 未完了\n- [ ] 完了';
   const check = add({ ...target, op: 'replace', memo: changed });
   assert.equal(await receive(), 1);
@@ -275,21 +290,111 @@ test('自動反映は新しい検証済みの依頼だけ。操作別の開始�
   assert.equal((await saved()).memo, initial + '\n\n新しい追記');
   await undoMcpChanges([last]);
   assert.equal((await saved()).memo, initial);
-  mock.fail = 'pending';
-  await setRemoteAutoApply(state.key, []);
-  assert.equal(await receive(), 0);
-  await assert.rejects(setRemoteAutoApply(state.key, ['note']));
-  assert.equal((await remoteState())?.automaticOps, undefined);
+  assert.equal((await getMeta<RemotePublisher>(key))!.inbox.autoRevision, migrated.autoRevision);
+});
+
+test('全文置換は読取版と発行元の両方を確認する。旧接続の自動化前と保存後の変更を上書きしない', async (t) => {
+  const mock = await mockRemote(t);
+  const card = await saveNote({ memo: '元の本文', tags: [scope.tag] });
+  const { id, updatedAt: base } = card;
+  t.after(() => removePosts([id]));
+  await pairRemote(server, code, { ...scope, memos: true, allowed: ['replace'] });
+  const entry = (await getMeta<RemotePublisher>(key))!;
+  const start = mock.time;
+  entry.inbox.autoApply = { check: start };
+  await setMeta(key, entry);
+  const send = (memo: string, source: boolean, version: boolean) => {
+    const requestId = crypto.randomUUID();
+    mock.rows.push({
+      requestId,
+      createdAt: new Date(++mock.time).toISOString(),
+      op: 'replace',
+      id,
+      base,
+      memo,
+    });
+    if (source) mock.verified.push(requestId);
+    if (version)
+      mock.versionVerified[requestId] = createHash('sha256')
+        .update(JSON.stringify([requestId, card.memo]))
+        .digest('hex');
+    return requestId;
+  };
+  const read = async () => (await listPosts()).find((post) => post.id === id)!.memo;
+  const old = send('移行前', true, true);
+  const pull = () => receiveRemoteAuto(() => true);
+  assert.equal(await pull(), 0);
+  assert.deepEqual((await getMeta<RemotePublisher>(key))!.inbox.autoApply, {
+    check: start,
+    replace: mock.time,
+  });
+  const noVersion = send('旧クライアント', true, false);
+  const noSource = send('発行元不明', false, true);
+  const different = send('更新日時が一致する別の本文', true, true);
+  mock.versionVerified[different] = createHash('sha256')
+    .update(JSON.stringify([different, '別の原文']))
+    .digest('hex');
+  assert.equal(await pull(), 0);
+  assert.equal(await read(), '元の本文');
+  const applied = send('  新しい本文  \n', true, true);
+  const stale = send('同じ版を元にした別の変更', true, true);
+  assert.equal(await pull(), 1);
+  assert.equal(await read(), '  新しい本文  \n');
+  assert.equal(await pull(), 0);
+  assert.deepEqual(
+    mock.rows.map((row) => row.requestId),
+    [old, noVersion, noSource, different, stale],
+  );
+  assert.equal(await undoMcpChanges([applied]), 1);
+  assert.equal(await read(), '元の本文');
+  assert.equal(await pull(), 0);
+});
+
+test('クラウドのチェック反映は末尾改行を含む2件の原文を保ち、旧版で改行が消えた変更は保留する', async (t) => {
+  const mock = await mockRemote(t);
+  const before = ['- [ ] 地図\n- [ ] 宿\n- [ ] 切符\n- [ ] 交通  \n', '- [ ] 買い物'];
+  const cards = await Promise.all(before.map((memo) => saveNote({ memo, tags: [scope.tag] })));
+  t.after(() => removePosts(cards.map((card) => card.id)));
+  await pairRemote(server, code, { ...scope, memos: true, allowed: ['replace'] });
+
+  function send(index: number, memo: string) {
+    const { id, updatedAt } = cards[index];
+    const requestId = crypto.randomUUID();
+    mock.rows.push({
+      op: 'replace',
+      requestId,
+      createdAt: new Date(++mock.time).toISOString(),
+      id,
+      base: updatedAt,
+      memo,
+    });
+    mock.verified.push(requestId);
+    return requestId;
+  }
+  const read = async () => {
+    const posts = await listPosts();
+    return cards.map(({ id }) => posts.find((post) => post.id === id)?.memo);
+  };
+  const checked = before.map((memo) => memo.replaceAll('[ ]', '[x]'));
+  const old = send(0, checked[0].trimEnd());
+  assert.equal(await receiveRemoteAuto(() => true), 0);
+  assert.deepEqual(await read(), before);
+  const accepted = checked.map((memo, index) => send(index, memo));
+  assert.equal(await receiveRemoteAuto(() => true), 2);
+  assert.deepEqual(await read(), checked);
+  assert.deepEqual(
+    mock.rows.map((row) => row.requestId),
+    [old],
+  );
+  assert.equal(await undoMcpChanges(accepted), 2);
+  assert.deepEqual(await read(), before);
 });
 
 test('初回に選んだURL・タグだけを通常の同期で反映し、確認が必要なものだけ通知する', async (t) => {
   const mock = await mockRemote(t);
-  await pairRemote(server, code, { ...scope, allowed: ['bookmark', 'tags', 'note'] }, 7, undefined, [
-    'bookmark',
-    'tags',
-  ]);
+  await pairRemote(server, code, { ...scope, allowed: ['bookmark', 'tags', 'note'] });
   const state = (await remoteState())!;
-  assert.deepEqual(state.automaticOps, ['bookmark', 'tags']);
+  assert.deepEqual(state.automaticOps, ['note', 'bookmark', 'tags']);
   const page = new EventTarget();
   const doc = Object.getOwnPropertyDescriptor(globalThis, 'document');
   Object.defineProperty(globalThis, 'document', {
@@ -320,7 +425,7 @@ test('初回に選んだURL・タグだけを通常の同期で反映し、確�
     return row.requestId;
   }
   const url = 'https://ai-changes.example.org/book';
-  add({ op: 'note', memo: '手動確認のまま' });
+  add({ op: 'note', memo: '手動確認のまま' }, false);
   add({ op: 'bookmark', url: url + '2' }, false);
   const bookmark = add({ op: 'bookmark', url, tags: [scope.tag] });
   await receiveSyncInput(() => true);
@@ -349,20 +454,77 @@ test('初回に選んだURL・タグだけを通常の同期で反映し、確�
   assert.equal(mock.calls.length, calls);
 });
 
-test('サーバーの時刻を確認できない場合、共有開始後も自動反映はオフ', async (t) => {
+test('サーバーの時刻を確認できない場合は手動のまま。復旧時にも過去分は取り込まない', async (t) => {
   const mock = await mockRemote(t);
   mock.fail = 'pending';
-  await assert.rejects(
-    pairRemote(server, code, { ...scope, allowed: ['note'] }, 7, undefined, ['note']),
-    AutoApplyUnavailable,
-  );
+  await assert.rejects(pairRemote(server, code, { ...scope, allowed: ['note'] }), AutoApplyUnavailable);
   const state = await remoteState();
   assert.ok(state && !state.automaticOps && !state.problem);
+  mock.fail = '';
+  const received = crypto.randomUUID();
+  mock.verified.push(received);
+  mock.rows.push({
+    requestId: received,
+    createdAt: new Date(++mock.time).toISOString(),
+    op: 'note',
+    memo: '開始前',
+  });
+  assert.equal(await receiveRemoteAuto(() => true), 0);
+  assert.deepEqual((await remoteState())?.automaticOps, ['note']);
+  assert.equal(mock.rows.length, 1);
+});
+
+test('Androidの以前のチェック変更の許可は、移行後の全文置換には使わない', async (t) => {
+  const mock = await mockRemote(t);
+  await pairRemote(server, code, { ...scope, memos: true, allowed: ['replace'] });
+  const entry = (await getMeta<RemotePublisher>(key))!;
+  entry.inbox.autoApply = { check: mock.time };
+  await setMeta(key, { ...entry, origin: officialServer });
+  const before = (await remoteAutoScope())!;
+  const card = await saveNote({ memo: '元の本文', tags: [scope.tag] });
+  t.after(() => removePosts([card.id]));
+  const requestId = crypto.randomUUID();
+  const row = {
+    requestId,
+    op: 'replace',
+    id: card.id,
+    base: card.updatedAt,
+    memo: '変更後',
+    createdAt: new Date(++mock.time).toISOString(),
+  };
+  const versionVerified = {
+    [requestId]: createHash('sha256')
+      .update(JSON.stringify([requestId, card.memo]))
+      .digest('hex'),
+  };
+  const pull = (approval: string) =>
+    receiveRemoteAuto(() => true, {
+      connection: before.connection,
+      authorized: async () => (await remoteAutoScope())?.scope === approval,
+      post: async (_bearer, id) => ({
+        status: 200,
+        body: JSON.stringify(
+          id ? { ok: true } : { rows: [row], verified: [requestId], versionVerified, serverTime: mock.time },
+        ),
+      }),
+    });
+  assert.equal(await pull(before.scope), 0);
+  assert.deepEqual(await remoteAutoScope(), before);
+  await setMeta(key, entry);
+  await receiveRemoteAuto(() => true);
+  await setMeta(key, { ...(await getMeta<RemotePublisher>(key))!, origin: officialServer });
+  const after = (await remoteAutoScope())!;
+  assert.equal(before.connection, after.connection);
+  assert.notEqual(before.scope, after.scope);
+  row.createdAt = new Date(++mock.time).toISOString();
+  assert.equal(await pull(before.scope), 0);
+  assert.equal(await pull(after.scope), 1);
+  assert.equal((await listPosts()).find((post) => post.id === card.id)?.memo, '変更後');
 });
 
 test('Androidのバックグラウンドでは公式接続、端末の同意、発行元を確認し、再配信でも一度だけ反映', async (t) => {
   const mock = await mockRemote(t);
-  await pairRemote(server, code, { ...scope, allowed: ['note'] }, 7, undefined, ['note']);
+  await pairRemote(server, code, { ...scope, allowed: ['note'] });
   assert.equal(await remoteAutoScope(), undefined);
   const entry = (await getMeta<RemotePublisher>(key))!;
   await setMeta(key, { ...entry, origin: officialServer });
@@ -417,28 +579,33 @@ test('Androidのバックグラウンドでは公式接続、端末の同意、�
   const saved = (await mcpHistory()).filter((x) => x.requestId === row.requestId);
   assert.equal(saved.length, 1);
   t.after(() => removePosts([saved[0].id]));
-  await setRemoteAutoApply(entry.inbox.key, []);
+  const savedEntry = (await getMeta<RemotePublisher>(key))!;
+  await setMeta(key, { ...savedEntry, origin: server });
+  await changeRemoteSettings((await remoteState())!, scope, 7);
   assert.equal(await remoteAutoScope(), undefined);
-  await setMeta(key, { ...entry, origin: server });
-  await setRemoteAutoApply(entry.inbox.key, []);
-  await setRemoteAutoApply(entry.inbox.key, ['note']);
+  await changeRemoteSettings((await remoteState())!, { ...scope, allowed: ['note'] }, 7);
   await setMeta(key, { ...(await getMeta<RemotePublisher>(key)), origin: officialServer });
   assert.notEqual((await remoteAutoScope())?.scope, before);
   assert.equal(await pull(), 0);
   assert.equal(reads, 3);
 });
 
-test('自動反映を許可できるのは書込可能な操作のみ。共有範囲の変更後には引き継がない', async (t) => {
-  await mockRemote(t);
+test('書き込みを許可した操作だけを自動化し、範囲の変更時に新しい開始時刻を使う', async (t) => {
+  const mock = await mockRemote(t);
   await pairRemote(server, code, { ...scope, allowed: ['note'] });
-  const { key: id } = (await remoteState())!;
-  await assert.rejects(setRemoteAutoApply(id, ['check']));
-  await assert.rejects(setRemoteAutoApply(id, ['append']));
-  await setRemoteAutoApply(id, ['note']);
   const current = (await remoteState())!;
   assert.deepEqual(current.automaticOps, ['note']);
-  await changeRemoteSettings(current, { ...scope, memos: true, allowed: ['note'] }, 7);
+  mock.time++;
+  await changeRemoteSettings(current, { ...scope, memos: true, allowed: ['note', 'append'] }, 7);
+  assert.deepEqual((await getMeta<RemotePublisher>(key))!.inbox.autoApply, {
+    note: mock.time,
+    append: mock.time,
+  });
+  await changeRemoteSettings((await remoteState())!, scope, 7);
+  const calls = mock.calls.length;
   assert.equal((await remoteState())?.automaticOps, undefined);
+  assert.equal(await receiveRemoteAuto(() => true), 0);
+  assert.equal(mock.calls.length, calls);
 });
 
 test('クラウドで承認した依頼は再送されても適用は一度。内容の差し替え・自動反映・許可外を拒否', async (t) => {

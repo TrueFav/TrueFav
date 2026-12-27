@@ -15,6 +15,31 @@ import {
 import { getMeta, setMeta } from '../src/lib/repository';
 import { UserError } from '../src/lib/user-error';
 
+test('検索条件の上書きはIDと並びを維持し、同名のまま変更された条件を別タブから消さない', async () => {
+  const store = createShortcutStore(true);
+  const initial = await store.change({ type: 'save', name: '本', query: { text: '初版' } });
+  const search = initial.searches[0];
+  const before = await store.change({ type: 'save', name: '旅', query: { text: '喫茶店' } });
+  const query = { text: '文庫', tags: ['未読'], journal: 'only' as const };
+  const after = await store.change({ type: 'replace', search, query, name: search.name });
+  query.tags.push('別の条件');
+  assert.deepEqual(
+    after.searches.map((s) => s.id),
+    before.searches.map((s) => s.id),
+  );
+  assert.deepEqual(
+    after.searches[1].query,
+    searchCriteria({ text: '文庫', tags: ['未読'], journal: 'only' }),
+  );
+  await assert.rejects(store.change({ type: 'rename', search, name: '別名' }), UserError);
+  await assert.rejects(store.change({ type: 'replace', search, name: search.name, query }), UserError);
+  await assert.rejects(store.change({ type: 'delete', search }), UserError);
+  await assert.rejects(
+    store.change({ type: 'replace', search: after.searches[1], name: search.name, query: {} }),
+  );
+  assert.deepEqual(await store.load(), after);
+});
+
 test('saved search clones filter fields and excludes file permissions and unrelated data', () => {
   const input = {
     text: '窓際',

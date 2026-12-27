@@ -1,5 +1,5 @@
 import { MAX_REQUEST_BYTES, parseMcpRequest, type McpRequest } from '../src/lib/mcp-request';
-import { checkSharingSize, maxParts, splitDigest } from '../src/lib/mcp-split';
+import { checkSharingSize, maxParts, memoBaseDigest, splitDigest } from '../src/lib/mcp-split';
 
 export type Provider = 'google' | 'dropbox';
 export class CloudStorageFull extends Error {}
@@ -7,6 +7,10 @@ class LostResponse extends Error {}
 export type CloudConfig = { clientId: string; clientSecret: string; redirectUri: string };
 type PartFile = { owner: string; revision?: string };
 type Reserve = (owner: string) => Promise<void>;
+export type Receipts = {
+  issue(text: string): Promise<string>;
+  verify(text: string, receipt: string): Promise<boolean>;
+};
 export type CloudStore = {
   read(owner?: string | null): Promise<string | null>;
   write(text: string, owner?: string | null, reserve?: Reserve): Promise<string>;
@@ -17,8 +21,12 @@ export type CloudStore = {
   inspectParts(parts: number[]): Promise<Map<number, PartFile>>;
   clearPart(part: number, owner: string): Promise<void>;
   clearParts(owners: Record<number, string>, slots: number[]): Promise<void>;
-  enqueue(row: McpRequest): Promise<void>;
-  pending(id?: string, verified?: Set<string>): Promise<McpRequest[]>;
+  enqueue(row: McpRequest, originalMemo?: string): Promise<void>;
+  pending(
+    id?: string,
+    verified?: Set<string>,
+    versionVerified?: Record<string, string>,
+  ): Promise<McpRequest[]>;
   remove(id: string): Promise<void>;
 };
 
@@ -39,6 +47,23 @@ const encoder = new TextEncoder();
 
 function check(value: unknown): asserts value {
   if (!value) throw new Error('Cloud storage unavailable');
+}
+
+// 旧端末の受信上限（依頼 + 160バイト）に収めるため、元のメモの照合値はBase64で受領証に含める。
+// 版の接頭辞と照合値も検証する。付け外ししても、通常の受領証とは取り替えられない。
+const versionPrefix = 'v1.';
+async function issueVersion(receipts: Receipts, id: string, originalMemo: string, text: string) {
+  const digest = await memoBaseDigest(id, originalMemo);
+  const binary = digest.replace(/../g, (pair) => String.fromCharCode(parseInt(pair, 16)));
+  const prefix = versionPrefix + btoa(binary) + '.';
+  return prefix + (await receipts.issue(prefix + text));
+}
+
+async function verifyVersion(receipts: Receipts, receipt: string, text: string) {
+  const [, encoded, proof, extra] = receipt.split('.');
+  if (extra !== undefined || !proof || !/^[a-zA-Z0-9+/]{43}=$/.test(encoded)) return;
+  if (!(await receipts.verify(versionPrefix + encoded + '.' + text, proof))) return;
+  return Array.from(atob(encoded), (ch) => ch.charCodeAt(0).toString(16).padStart(2, '0')).join('');
 }
 
 // URLや応答にコードやトークンが含まれることがある。転送せず、エラーにも含めない。
@@ -463,10 +488,7 @@ export async function openCloud(
   config: CloudConfig,
   refreshToken: string,
   namespace: string,
-  receipts?: {
-    issue(text: string): Promise<string>;
-    verify(text: string, receipt: string): Promise<boolean>;
-  },
+  receipts?: Receipts,
 ): Promise<CloudStore> {
   check(typeof namespace === 'string' && uuid.test(namespace));
   const access = await token(provider, config, { grant_type: 'refresh_token', refresh_token: refreshToken });
@@ -631,17 +653,23 @@ export async function openCloud(
       }
       check(!failed);
     },
-    async enqueue(input) {
+    async enqueue(input, originalMemo) {
       // 依頼を別ファイルにして、複数のAIクライアントによる同時追記で上書きしない。
       const row = parseMcpRequest(input);
       const name = rowName(row.requestId);
       const text = JSON.stringify(row);
       check(encoder.encode(text).length <= MAX_REQUEST_BYTES && !(await existing(name)));
       // URLやタグの追加も、利用者が許可した端末で発行元と内容を照合できるようにする。
-      const receipt = await receipts?.issue(text);
-      await directory.save(name, receipt ? JSON.stringify({ ...row, receipt }) : text);
+      let receipt: string | undefined;
+      if (originalMemo !== undefined) {
+        check(row.op === 'replace' && receipts && typeof originalMemo === 'string');
+        receipt = await issueVersion(receipts, row.requestId, originalMemo, text);
+      } else receipt = await receipts?.issue(text);
+      const saved = receipt ? JSON.stringify({ ...row, receipt }) : text;
+      check(encoder.encode(saved).length <= MAX_REQUEST_BYTES + 160);
+      await directory.save(name, saved);
     },
-    async pending(id, verified) {
+    async pending(id, verified, versionVerified) {
       // 承認直前は対象の依頼だけを読み直す。一覧の取得範囲が変わっても確認できる。
       if (id !== undefined) check(typeof id === 'string' && uuid.test(id));
       const files = await directory.list(id === undefined ? undefined : rowName(id));
@@ -662,14 +690,15 @@ export async function openCloud(
         const text = JSON.stringify(row);
         check(encoder.encode(text).length <= MAX_REQUEST_BYTES);
         // 旧形式や変更済みの依頼は、従来どおり本人の確認を待つ。
-        if (
-          verified &&
-          receipts &&
-          typeof receipt === 'string' &&
-          receipt.length <= 128 &&
-          (await receipts.verify(text, receipt))
-        )
-          verified.add(row.requestId);
+        if (verified && receipts && typeof receipt === 'string' && receipt.length <= 144) {
+          if (receipt.startsWith(versionPrefix)) {
+            const digest = row.op === 'replace' && (await verifyVersion(receipts, receipt, text));
+            if (digest) {
+              verified.add(row.requestId);
+              if (versionVerified) versionVerified[row.requestId] = digest;
+            }
+          } else if (await receipts.verify(text, receipt)) verified.add(row.requestId);
+        }
         return row;
       }
       for (let i = 0; i < limit; i += 5) {

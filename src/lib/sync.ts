@@ -1,7 +1,7 @@
 import { cloudAdapter } from '../integrations/cloud';
 import { deadline } from '../integrations/cloud/adapter';
 import { syncArticles } from './article-sync';
-import { sameDaily } from './daily-fields';
+import { sameMemoConflict } from './sync-merge';
 import {
   assertCloudConfigured,
   CloudUnauthorized,
@@ -427,14 +427,7 @@ class SyncOwner {
       this.changingConnection ||
       state.status !== 'connected' ||
       !current ||
-      current.localUpdatedAt !== conflict.localUpdatedAt ||
-      current.remoteUpdatedAt !== conflict.remoteUpdatedAt ||
-      current.remoteYoutubeChannel !== conflict.remoteYoutubeChannel ||
-      current.remotePageImage !== conflict.remotePageImage ||
-      current.localMemo !== conflict.localMemo ||
-      JSON.stringify(current.remoteNoteLinks) !== JSON.stringify(conflict.remoteNoteLinks) ||
-      !sameDaily(current.remoteDaily, conflict.remoteDaily) ||
-      current.remoteMemo !== conflict.remoteMemo
+      !sameMemoConflict(current, conflict)
     ) {
       throw new UserError(
         uiText(
@@ -757,9 +750,8 @@ export async function disconnectStorage(): Promise<void> {
 
 export function pendingMemoConflicts(): PendingMemoConflict[] {
   if (!owner || owner.stopped) return [];
-  return Array.from(owner.memoConflicts.values(), (conflict) => ({
-    ...conflict,
-  }));
+  // 比較画面の参照先や日付を編集しても、確定前の照合元は変えない。
+  return Array.from(owner.memoConflicts.values(), (conflict) => structuredClone(conflict));
 }
 
 export async function choosePendingMemo(

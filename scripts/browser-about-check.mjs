@@ -104,7 +104,11 @@ try {
     for (const lang of pageLocales) {
       await page.goto(base + 'about/' + localePath(lang));
       // 保存と検索の実例を先に見せ、同じ言語の使い方へつなぐ。参加手順を初回操作に混ぜない。
-      assert.equal(await page.locator('main > .hero + #features .example').count(), 2);
+      assert.equal(await page.locator('main > .hero + a.everyday + #features .example').count(), 2);
+      assert.equal(
+        await page.locator('a.everyday').evaluate((a) => a.href),
+        base + 'styles/' + localePath(lang),
+      );
       assert.equal(await page.locator('#features .use-cases dl dt').count(), 3);
       assert.equal(
         await page.locator('#features a[href$="#use-cases"]').evaluate((a) => a.href),

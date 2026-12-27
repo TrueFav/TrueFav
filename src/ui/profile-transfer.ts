@@ -2,13 +2,14 @@ import { isNoteUrl } from '../lib/note-url';
 import { uiText } from '../lib/i18n';
 import { deviceRegistered, supportsDeviceUnlock, unlockWithDevice } from '../lib/profile-device';
 import { transferProfileCards, type TransferTarget } from '../lib/profile-transfer';
-import { profiles, unlockProfile, type Profile, type Descriptor } from '../lib/profiles';
+import { profiles, type Profile, type Descriptor } from '../lib/profiles';
 import type { Favorite } from '../lib/types';
 import { UserError, userErrorMessage } from '../lib/user-error';
 import { action, dialog } from './dialogs';
 import { button, el } from './elements';
 import { library, memoEditors, selected, type LibraryView } from './library-state';
 import { passwordField, passwordInput, resetPassword } from './password-field';
+import { deviceUnlockLabel, unlockProfileInput, type DeviceUnlock } from './profile-unlock';
 import './styles/profile-transfer.css';
 
 const hint = (text: string) => el('p', 'profile-caption', text);
@@ -22,9 +23,8 @@ interface TransferScreen {
   dialog?: typeof dialog;
   hasDraft?(id: string): boolean;
   hasConflicts?(): boolean;
-  device?: {
+  device?: DeviceUnlock & {
     available(descriptor: Descriptor): Promise<boolean>;
-    unlock(descriptor: Descriptor, signal: AbortSignal): Promise<CryptoKey>;
   };
   active?(): boolean;
 }
@@ -77,35 +77,6 @@ function preview(selection: Favorite[]) {
   };
   details.append(el('summary', '', uiText('選択したカードを確認', 'Review selected cards')), list, more);
   return details;
-}
-
-async function destinationKey(
-  target: TransferTarget,
-  byDevice: boolean,
-  input: HTMLInputElement,
-  signal: AbortSignal,
-  auth: typeof browserUnlock,
-) {
-  if (target === 'main' || !target.descriptor.lock) return;
-  const task = byDevice
-    ? auth.unlock(target.descriptor, signal)
-    : unlockProfile(target.descriptor, input.value);
-  resetPassword(input);
-  try {
-    return await task;
-  } catch {
-    throw new UserError(
-      byDevice
-        ? uiText(
-            '端末認証で開けませんでした。もう一度試すか、パスワードで開いてください。',
-            'Device unlock failed. Try again or use your password.',
-          )
-        : uiText(
-            'ロックを解除できません。パスワードを確認してください。',
-            'Unable to unlock. Check your password.',
-          ),
-    );
-  }
 }
 
 function report(result: Awaited<ReturnType<typeof transferProfileCards>>, moving: boolean) {
@@ -234,7 +205,7 @@ async function openTransfer(view: LibraryView, create: () => Promise<void>, env:
   );
   const pass = passwordInput('destinationPassword');
   const password = passwordField(uiText('転送先のパスワード', 'Destination password'), pass);
-  const device = choice(uiText('端末認証で開く', 'Use device unlock'));
+  const device = choice(deviceUnlockLabel());
   const error = el('p', 'profile-warning');
   error.setAttribute('role', 'alert');
   const submit = button(copy(), 'button primary');
@@ -360,7 +331,17 @@ async function openTransfer(view: LibraryView, create: () => Promise<void>, env:
       refresh();
       try {
         check();
-        const key = await destinationKey(destination, useDevice, pass, controller.signal, auth);
+        let key: CryptoKey | undefined;
+        if (destination !== 'main' && destination.descriptor.lock) {
+          const unlocked = await unlockProfileInput(
+            destination.descriptor,
+            pass,
+            controller.signal,
+            useDevice ? auth : undefined,
+          );
+          if (!unlocked.ok) throw new UserError(unlocked.message);
+          key = unlocked.key;
+        }
         check();
         const result = await transferProfileCards({
           source,

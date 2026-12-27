@@ -13,6 +13,8 @@ import { loadAttachments, saveBookmarkForm, updateAnnotations } from '../lib/cli
 import { withDomainTag } from '../lib/domain-tags';
 import { socialTextEdited } from './source-fields';
 import { findSavedLink, SavedLinkError } from '../lib/saved-link';
+import { appendQuote, quoteAction, quoteTransferHint } from '../lib/quote';
+import { insertQuotedMemo, quoteButton, readQuote, type QuoteFields } from './quote-action';
 import { editPostText } from '../lib/text-links';
 import { savedWithUndo, laterAction } from './save-undo';
 import type { Bookmark, Favorite } from '../lib/types';
@@ -46,6 +48,7 @@ function showEditor(
   item?: Favorite,
   dropped: File[] | 'cover' = [],
   shared?: SharedDraft,
+  quotedMemo?: string,
 ) {
   const { refresh, render } = view;
 
@@ -59,9 +62,10 @@ function showEditor(
   if (item && !isDemo) form.append(sharingPanel(item));
   if (!item && web) modal.box.classList.add('web-add-link');
 
-  const { url, title, sourceChanges, memo, creator, profile, myTags, cloud, postedAt, placeImages } =
+  const { url, title, desc, sourceChanges, memo, creator, profile, myTags, cloud, postedAt, placeImages } =
     appendBookmarkFields(form, modal.box, options, shared);
-  const existing = !item ? savedLinkHint(view, url, modal.box) : undefined;
+  const fields = { url, title, desc, memo };
+  const existing = !item ? savedLinkHint(view, fields, modal.box) : undefined;
 
   const article = appendArticleOptions(form, options);
   const save = button(uiText('保存する', 'Save'), 'button primary', undefined, 'check');
@@ -79,6 +83,14 @@ function showEditor(
     ? pageImageEditor(url, current, modal.box, attachments, { allowLookup: web, shared: !!shared })
     : undefined;
   placeImages(attachments.panel, image?.element);
+  if (!item)
+    memo.parentElement!.before(
+      quoteButton(
+        fields,
+        (url) => !!savedCard(url),
+        (message) => toast(message, true),
+      ),
+    );
 
   form.addEventListener('submit', (event) => {
     event.preventDefault();
@@ -227,7 +239,8 @@ function showEditor(
   modal.body.append(form);
   modal.footer.append(button(uiText('キャンセル', 'Cancel'), 'button secondary', modal.close), save);
 
-  if (shared) modal.box.querySelector<HTMLElement>('.dialog-heading .icon-button')?.focus();
+  if (quotedMemo) insertQuotedMemo(memo, quotedMemo);
+  else if (shared) modal.box.querySelector<HTMLElement>('.dialog-heading .icon-button')?.focus();
   else (tweet ? creator : current ? title : url).focus();
 
   if (dropped === 'cover') {
@@ -243,19 +256,21 @@ function savedCard(url: string) {
 }
 
 // URL入力時は手元の一覧だけで案内し、確定時は別タブからの保存も含めて再照合する。
-function savedLinkHint(view: LibraryView, url: HTMLInputElement, box: HTMLDialogElement) {
+function savedLinkHint(view: LibraryView, fields: QuoteFields, box: HTMLDialogElement) {
+  const { url, desc } = fields;
   const panel = el('div', 'saved-link-hint');
   panel.setAttribute('role', 'status');
   panel.tabIndex = -1;
   panel.hidden = true;
   url.parentElement!.after(panel);
   let timer: ReturnType<typeof setTimeout>;
+  let hasText = !!desc.value.trim();
   function show(error: SavedLinkError) {
     const value = url.value;
     panel.replaceChildren(el('strong', '', error.message));
     panel.hidden = false;
     if (error.trashed) return;
-    const edit = button(uiText('カードを編集', 'Edit card'), 'button secondary small', () => {
+    function openSaved(quote = false) {
       void action(async () => {
         await view.refresh();
         if (!box.open || url.value !== value) return;
@@ -266,20 +281,26 @@ function savedLinkHint(view: LibraryView, url: HTMLInputElement, box: HTMLDialog
         }
         const attachments = hasDeferredImages(post) ? await loadAttachments(post) : post.attachments;
         if (!box.open || url.value !== value) return;
-        showEditor(view, { ...post, attachments });
+        const next = quote ? appendQuote(post.memo, readQuote(fields), fields.memo.value) : undefined;
+        showEditor(view, { ...post, attachments }, [], undefined, next);
       });
-    });
+    }
+    const edit = button(uiText('カードを編集', 'Edit card'), 'button secondary small', () => openSaved());
     panel.append(
       el(
         'span',
         '',
-        uiText(
-          '保存済みのカードを開くと、この画面の入力は破棄されます。',
-          'Opening the saved card discards this draft.',
-        ),
+        hasText
+          ? quoteTransferHint()
+          : uiText(
+              '保存済みのカードを開くと、この画面の入力は破棄されます。',
+              'Opening the saved card discards this draft.',
+            ),
       ),
       edit,
     );
+    if (hasText)
+      panel.append(button(quoteAction(true), 'button secondary small append-quote', () => openSaved(true)));
   }
   function check() {
     clearTimeout(timer);
@@ -291,6 +312,12 @@ function savedLinkHint(view: LibraryView, url: HTMLInputElement, box: HTMLDialog
     }, 250);
   }
   url.addEventListener('input', check);
+  desc.addEventListener('input', () => {
+    const present = !!desc.value.trim();
+    if (present === hasText) return;
+    hasText = present;
+    check();
+  });
   box.addEventListener('close', () => clearTimeout(timer));
   if (url.value) check();
   return (error: SavedLinkError) => {

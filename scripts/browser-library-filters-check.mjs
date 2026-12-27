@@ -181,6 +181,15 @@ async function check(page, url, name) {
   await pin.click();
   await sidebar.locator('.pin-tag[aria-pressed=true]').waitFor({ state: 'detached' });
   await sidebar.locator('.edit-search').click();
+  const replace = modal.locator('#replace-search-criteria');
+  assert.equal(await replace.isChecked(), false);
+  const nextCriteria = await modal.locator('#replacement-criteria').textContent();
+  await replace.check();
+  await modal.locator('[type=submit]').click();
+  await modal.waitFor({ state: 'detached' });
+  await sidebar.locator('.edit-search').click();
+  assert.equal(await modal.locator('#saved-search-criteria').textContent(), nextCriteria);
+  assert.equal(await replace.count(), 0);
   page.once('dialog', (d) => d.accept());
   await modal.locator('.delete-search').click();
   await saved.waitFor({ state: 'detached' });

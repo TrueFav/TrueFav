@@ -11,6 +11,7 @@ import {
 } from './lib/profile-capture';
 import { prepareCapture } from './lib/profile-capture-draft';
 import { dailyText } from './lib/daily-text';
+import { invalidQuote, quoteMenu } from './lib/quote';
 import { isLibrarySession, type OpenLibrary } from './lib/profile-search';
 import { profiles } from './lib/profiles';
 import { UserError, userErrorMessage } from './lib/user-error';
@@ -66,6 +67,7 @@ webext().runtime.onStartup?.addListener(() => {
 
 const bookmarkCommand = 'save-bookmark';
 const laterCommand = 'save-for-later';
+const quoteCommand = 'save-quote';
 const manualLinkCommand = 'save-manual-link';
 const descriptionCommand = 'save-youtube-description';
 const channelCommand = 'save-youtube-channel';
@@ -115,6 +117,13 @@ function installMenus() {
       id: laterCommand,
       title: dailyText('savePageForLater'),
       contexts: ['page', 'selection', 'link', 'image', 'video', 'audio'],
+      documentUrlPatterns: ['https://*/*', 'http://*/*'],
+    });
+
+    webext().contextMenus.create({
+      id: quoteCommand,
+      title: quoteMenu(),
+      contexts: ['selection'],
       documentUrlPatterns: ['https://*/*', 'http://*/*'],
     });
 
@@ -356,7 +365,7 @@ async function submitPage(
   imageCandidate?: string,
   requestId?: string,
   destination: CaptureTarget = '',
-  mode: 'capture' | 'later' = 'capture',
+  mode: 'capture' | 'later' | 'quote' = 'capture',
 ) {
   const input: CaptureInput = { kind: 'bookmark', draft, article, image: imageCandidate, mode };
   const routed = await routeCapture(destination, input, confirmBeforeSave || !!imageCandidate, requestId);
@@ -405,6 +414,32 @@ async function capturePage(
       throw new UserError(uiText('このページは保存できません。', 'This page can’t be saved.'));
 
     const destination = panelDestination ?? (await captureDefault());
+    // 選択文はブラウザが渡したものだけを使い、即時保存の設定でも内容を確認する。
+    if (selection?.menuItemId === quoteCommand) {
+      const text = selection.selectionText;
+      if (
+        !text?.trim() ||
+        text.length > 100000 ||
+        selection.editable ||
+        selection.frameId ||
+        tab.incognito ||
+        !selection.pageUrl ||
+        selection.pageUrl !== tab.url
+      )
+        throw invalidQuote();
+      const title = isManualOnlyUrl(pageUrl) ? '' : (tab.title ?? '');
+      return await submitPage(
+        tabId,
+        { url: pageUrl, title, text },
+        true,
+        undefined,
+        undefined,
+        requestId,
+        destination,
+        'quote',
+      );
+    }
+
     // 「あとで見る」はページ保存。選択中の文章や右クリックした画像を説明へ追記しない。
     const pageMode = selection?.menuItemId === laterCommand ? 'later' : 'capture';
     if (pageMode === 'later') selection = undefined;
@@ -581,6 +616,7 @@ webext().contextMenus?.onClicked.addListener((info, tab) => {
   if (info.menuItemId === manualLinkCommand && info.linkUrl && isManualOnlyUrl(info.linkUrl))
     void capturePage(tab, info.linkUrl);
   if (
+    info.menuItemId === quoteCommand ||
     info.menuItemId === descriptionCommand ||
     info.menuItemId === channelCommand ||
     info.menuItemId === captionCommand

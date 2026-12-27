@@ -96,7 +96,7 @@ try {
   const page = await context.newPage();
   const appURL = `chrome-extension://${id}/index.html`;
   await page.goto(appURL);
-  await page.getByText('最初の「好き」を集めよう。').waitFor();
+  await page.locator('.empty-state .first-url').waitFor();
   assert.equal(providerRequests, 0);
   await page.evaluate(async (post) => {
     const db = await new Promise((resolve, reject) => {

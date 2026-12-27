@@ -1,6 +1,7 @@
 import { profileSaved } from '../lib/profile-capture';
 import { hasPostAuthor } from '../lib/social';
 import { currentLanguage, uiText } from '../lib/i18n';
+import { firstTagExamples } from '../lib/first-tags';
 import { UserError, userErrorMessage } from '../lib/user-error';
 import type { Annotations, Reviewable } from '../lib/types';
 import { bodyLabel, postAuthor, postText } from '../lib/post-details';
@@ -134,7 +135,7 @@ function appendEditor(panel: HTMLElement, post: Reviewable, close: () => void, a
   const memoLabel = element('label', '', uiText('自分のメモ', 'My note'));
   const memo = element('textarea');
   memo.name = 'memo';
-  memo.rows = 2;
+  memo.rows = post.review?.quote ? 5 : 2;
   memo.maxLength = 100000;
   memo.placeholder = uiText('覚えておきたいことをメモ（任意）', 'Add a note (optional)');
   memo.value = post.memo ?? '';
@@ -187,6 +188,7 @@ function appendEditor(panel: HTMLElement, post: Reviewable, close: () => void, a
   const preview = image?.element ?? (thumbnail && appendThumbnail(panel, thumbnail));
   if (image) panel.append(image.element);
   panel.append(authorLabel, profile.element, textLabel, memoLabel, selected, input, suggestions);
+  if (post.review?.quote && post.review.base) memo.scrollTop = memo.scrollHeight;
 
   // カードへの画像添付は拡張機能の確認画面だけで行う。
   const attachments =
@@ -234,7 +236,7 @@ function bindTagEditor(
   const site = domainTag(post.url);
   const isSite = (tag: string) => isSiteTag(tag, site);
   let tags = [...post.tags];
-  let candidates: string[] = [];
+  let candidates: string[] | undefined;
 
   const addTag = (tag: string) => {
     if (tags.length >= 32) {
@@ -265,7 +267,9 @@ function bindTagEditor(
 
     suggestions.replaceChildren();
     const query = input.value.trim().toLocaleLowerCase();
-    const matches = candidates.filter(
+    const example = firstTagExamples(candidates, tags, input.value, isSite);
+    if (example) suggestions.append(element('span', 'example-hint', example.label));
+    const matches = (example?.tags ?? candidates ?? []).filter(
       (tag) => !isSite(tag) && !tags.includes(tag) && tag.toLocaleLowerCase().includes(query),
     );
     for (const tag of matches.slice(0, 6)) {
@@ -578,7 +582,9 @@ export class CapturePopover {
         ['text', text, postText(post)],
         ['memo', memo, post.memo ?? ''],
       ] as const) {
-        if (field.value !== original) pending[key] = field.value;
+        // 引用の追記時、textareaの改行変換だけで既存のメモや説明を書き換えない。
+        if (field.value !== (post.review?.quote ? original.replace(/\r\n?/g, '\n') : original))
+          pending[key] = field.value;
         else delete pending[key];
       }
 

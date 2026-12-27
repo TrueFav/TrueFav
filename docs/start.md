@@ -1,18 +1,22 @@
-# TrueFav 0.25.5
+# TrueFav 0.26.0
 
 [Web版を開く](https://truefav.github.io/) ・ [PCのChromeに追加](https://chromewebstore.google.com/detail/truefav/fccbmenenimjnpoimmbdpjmdbelmikeo?hl=ja&utm_source=truefav_docs&utm_medium=referral&utm_campaign=chrome_extension) ・ [使い方と引き継ぎ](https://truefav.github.io/guide/#chrome)
 
 ## まず試す
 
-[3ステップのデモ](https://truefav.github.io/index.html?demo=1&tour=1&lang=ja)を開きます。本体ZIPを使う場合は、展開したフォルダーにある TrueFav-demo-0.25.5.html をChromeで開きます。
+[TrueFavのある暮らし](https://truefav.github.io/styles/) では、スマホで集めた記事を自宅のPCで読む、PCで立てた計画を外出先で確認するなど、7つの使い方を動画とデモで試せます。スマホとPCで同じ一覧を使うときは、両方で同じGoogle DriveまたはDropboxに接続して同期してください。
+
+[3ステップのデモ](https://truefav.github.io/index.html?demo=1&tour=1&lang=ja)を開きます。本体ZIPを使う場合は、展開したフォルダーにある TrueFav-demo-0.26.0.html をChromeで開きます。
 サンプル24件で検索、メモ、ゴミ箱からの復元を試せます。再読み込みで元に戻ります。
 
 ## 最初の1件を保存する
 
-1. 拡張版かWeb版で自分の一覧を開きます。SNSの選択やクラウド接続は後からでもできます。
+1. 拡張版かWeb版で自分の一覧を開きます。使いたい目的を選ぶと、最初の操作がわかります。選ばずに始めても構いません。
 2. 「URLを貼り付ける」を押し、ページのURLを入力します。「マイタグ」で「旅」などの目印を付けられます。
 3. 「保存する」を押すと、カードが一覧に加わります。
 4. 覚えている言葉やマイタグで検索してみてください。[目的別の使い方](https://truefav.github.io/guide/#use-cases)も参考にできます。
+
+基本設定の「はじめての使い方」で目的を変更したり、案内を再開したりできます。[短い動画](https://truefav.github.io/guide/#quick-videos)でも使い方を確認できます。
 
 操作に迷ったときは、設定の「設定と使い方を検索」に「画像が出ない」などと入力すると、説明と関連する設定を探せます。
 
@@ -71,7 +75,7 @@ JSONLを選び、件数を確認して取り込みます。復元の詳細は do
 
 「設定とデータ管理」→「AI連携」を開きます。0.18.5では「データ管理」にあります。初期設定では共有していません。
 
-**ChatGPTから検索する場合**は「AIでカードを検索」を選び、Google DriveまたはDropboxに接続します。例えば、旅先で気になったお店を集めて「どんなお店を選ぶ傾向がある？」と聞けます。「会話をメモに保存」を選び「メモを追加」を許可すると、AIに会話の要点をメモにしてもらえます。自動で保存する場合は「AIの変更を自動で反映」で対象を確認して同意します。[公式Web版とChatGPTをつなぐ](https://truefav.github.io/guide/#cloud-mcp)
+**ChatGPTから検索する場合**は「AIでカードを検索」を選び、Google DriveまたはDropboxに接続します。例えば、旅先で気になったお店を集めて「どんなお店を選ぶ傾向がある？」と聞けます。「会話をメモに保存」を選び「メモを追加」を許可すると、AIに会話の要点をメモにしてもらえます。許可した操作は、共有元の端末で一覧を開いたときや通常の同期時に自動で反映されます。[公式Web版とChatGPTをつなぐ](https://truefav.github.io/guide/#cloud-mcp)
 
 **PCのファイルから検索する場合**は、別配布の TrueFav-MCP-0.21.4.zip とNode.js 22.18以上を用意します。まずサンプルで試し、「MCP用ファイルの自動更新」で共有するマイタグ、記事本文、メモ、添付画像を選びます。検索結果はCodexやClaude Desktopなどから接続先のAIサービスに送られる場合があります。[TrueFav MCPの使い方](../mcp/README.md)
 

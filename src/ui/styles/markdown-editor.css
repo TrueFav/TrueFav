@@ -1,14 +1,18 @@
+@import './markdown-grid.css';
+
 .markdown-controls {
   min-width: 0;
   color: #735441;
   font-size: 13px;
 }
-.markdown-bar,
-.markdown-grid-actions {
+.markdown-bar {
   display: flex;
-  align-items: center;
   justify-content: flex-end;
   flex-wrap: wrap;
+}
+.markdown-bar,
+.markdown-grid-actions {
+  align-items: center;
   gap: 3px 12px;
 }
 .markdown-tool-row,
@@ -77,37 +81,27 @@
   margin: 8px 0 0;
 }
 .markdown-preview .markdown-grid {
-  width: 100%;
   border-collapse: collapse;
   table-layout: auto;
-  font-size: inherit;
 }
 .markdown-preview .markdown-grid :is(td, th) {
   min-width: 7.25em;
-  padding: 0;
   vertical-align: middle;
 }
 .markdown-cell {
-  display: block;
   box-sizing: border-box;
-  border: none;
   width: 100%;
-  min-width: 0;
   field-sizing: fixed;
-  background: transparent;
   color: inherit;
-  border-radius: 0;
   padding: 7px 9px;
   font: inherit;
   line-height: 1.45;
-  text-align: inherit;
 }
-.markdown-cell:hover {
+.markdown-grid input.markdown-cell:hover {
   background: #b77c460c;
 }
-.markdown-cell:focus {
-  outline: 2px solid #ab5a35;
-  outline-offset: -2px;
+.markdown-grid input.markdown-cell:focus {
+  outline-color: #ab5a35;
   background: #fff;
 }
 .markdown-grid-actions {

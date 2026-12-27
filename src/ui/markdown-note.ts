@@ -18,12 +18,7 @@ import { button, el } from './elements';
 import { action } from './dialogs';
 import { revisionPreview } from '../lib/memo-revisions';
 
-export function appendBacklinks(
-  parent: HTMLElement,
-  post: Favorite,
-  view: LibraryView | undefined,
-  open = (source: Favorite) => readLinked(source),
-) {
+export function appendBacklinks(parent: HTMLElement, post: Favorite) {
   const sources = incomingCards(post, library.posts);
   if (!sources?.length) return;
   const details = el('details', 'note-backlinks');
@@ -35,7 +30,7 @@ export function appendBacklinks(
     if (!details.open || details.childElementCount > 1) return;
     for (const source of sources) {
       const label = source.kind === 'bookmark' && source.notePath ? source.notePath : noteLabel(source);
-      details.append(button(label, 'note-backlink', () => open(source), 'link'));
+      details.append(button(label, 'note-backlink', () => readLinked(source), 'link'));
     }
   });
   parent.append(details);

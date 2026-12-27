@@ -33,7 +33,16 @@ test('拡張は記事の画像候補だけを確認に回し、選択済みの�
   const listeners = new Set<Function>();
   const empty = { addListener() {} };
   let save!: (command: string, tab: { id: number; url: string }) => void;
-  let menu!: (info: { menuItemId: string; pageUrl: string }, tab: { id: number; url: string }) => void;
+  let menu!: (
+    info: {
+      menuItemId: string;
+      pageUrl: string;
+      selectionText?: string;
+      frameId?: number;
+      editable?: boolean;
+    },
+    tab: { id: number; url: string; title?: string },
+  ) => void;
   let finish!: (value: string) => void;
   const browser = {
     runtime: {
@@ -189,4 +198,38 @@ test('拡張は記事の画像候補だけを確認に回し、選択済みの�
   await later('chosen');
   assert.equal((await saved()).pageImage, image);
   assert.equal(popups, 5);
+
+  // 選択文だけの引用では記事・画像を取りに行かない。即時保存の設定でも確認を通す。
+  calls.length = 0;
+  metadata.url = base + 'quoted';
+  function quote(frameId = 0, editable = false, pageUrl = metadata.url, selectionText = '木陰の公園') {
+    return new Promise<string>((resolve) => {
+      finish = resolve;
+      menu(
+        { menuItemId: 'save-quote', pageUrl, frameId, editable, selectionText },
+        { id: 42, url: metadata.url, title: metadata.title },
+      );
+    });
+  }
+  assert.equal(await quote(1), '!');
+  assert.equal(await quote(0, true), '!');
+  assert.equal(await quote(0, false, base + 'moved'), '!');
+  assert.equal(await quote(0, false, metadata.url, ' '), '!');
+  const popup = await quote();
+  assert.doesNotMatch(popup, /example|木陰/);
+  let quoted: Reviewable<Bookmark> | undefined;
+  for (const fn of listeners)
+    fn(
+      { type: 'GET_MANUAL_DRAFT', token: new URL(popup).hash },
+      { id: browser.runtime.id, url: popup },
+      (value: Reviewable<Bookmark>) => (quoted = value),
+    );
+  assert.ok(quoted?.review?.quote);
+  assert.equal(quoted.text, '');
+  assert.equal(quoted.memo, '> 木陰の公園\n\n— 散歩道 <' + metadata.url + '>');
+  assert.ok(!(await listPosts()).some((item) => item.id === quoted!.id));
+  assert.deepEqual(calls, []);
+  await commitReview(quoted, {});
+  assert.equal((await saved()).memo, quoted.memo);
+  assert.equal(await readArticleForSync(quoted.id), undefined);
 });

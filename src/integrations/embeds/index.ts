@@ -1,25 +1,11 @@
 import type { Favorite } from '../../lib/types';
 import { canSupplementWithEmbed } from '../../lib/card-external';
-import { blueskyEmbed, resolveBlueskyEmbed } from '../bluesky/embed';
-import { instagramPostEmbed } from '../instagram/embed';
-import { mastodonEmbed } from '../mastodon/embed';
-import { misskeyEmbed } from '../misskey/embed';
-import { tiktokEmbed } from '../tiktok/embed';
-import { xEmbed } from '../x/embed';
-import { youtubeEmbed } from '../youtube/embed';
+import { resolveBlueskyEmbed } from '../bluesky/embed';
 import type { EmbedTarget } from './contract';
-import { widgetAdapters } from './widgets';
+import { embedPlugins } from './registry';
+import { shortEmbedSource, type ShortSource } from './short-embed';
 
-export const adapters = [
-  xEmbed,
-  ...widgetAdapters,
-  youtubeEmbed,
-  blueskyEmbed,
-  misskeyEmbed,
-  mastodonEmbed,
-  tiktokEmbed,
-  instagramPostEmbed,
-];
+export const adapters = embedPlugins.map(({ match }) => match);
 export const networkNames = {
   x: 'X',
   youtube: 'YouTube',
@@ -33,12 +19,42 @@ export const networkNames = {
   instagram: 'Instagram',
 } as const satisfies Record<EmbedTarget['network'], string>;
 
-// 一覧を組み立てる間は通信しない。連携を外しても保存済みの本文や元リンクには影響しない。
-export function embedForCard(card: Favorite, plugins = adapters): EmbedTarget | undefined {
-  for (const match of plugins) {
-    const target = match(card.url);
-    if (target) return target.mode === 'external' || !canSupplementWithEmbed(card) ? undefined : target;
+export type EmbedSurface = 'browser' | 'android-inline' | 'android-player' | 'external-only';
+export type EmbedPlan =
+  | { kind: 'none' }
+  | { kind: 'short'; source: ShortSource }
+  | { kind: 'inline'; target: EmbedTarget; openInCard: boolean }
+  | { kind: 'player'; target: EmbedTarget }
+  | { kind: 'external'; src: string };
+
+// 表示方法だけを決める。転送先の確認・通信・権限の取得はこの段階では行わない。
+export function planEmbed(card: Favorite, surface: EmbedSurface, plugins = embedPlugins): EmbedPlan {
+  for (const plugin of plugins) {
+    const target = plugin.match(card.url);
+    if (!target) continue;
+    if (target.mode === 'external' || !canSupplementWithEmbed(card)) return { kind: 'none' };
+    if (surface === 'android-player' || surface === 'external-only') {
+      if (plugin.fallback === 'external-player' && target.src && card.kind === 'bookmark')
+        return { kind: 'external', src: target.src };
+      if (surface === 'external-only' || plugin.fallback) return { kind: 'none' };
+      return { kind: 'player', target };
+    }
+    const openInCard =
+      plugin.openInCard === 'always' || (surface === 'android-inline' && plugin.openInCard === 'android');
+    return { kind: 'inline', target, openInCard };
   }
+  const source = surface !== 'external-only' && shortEmbedSource(card, plugins);
+  return source ? { kind: 'short', source } : { kind: 'none' };
+}
+
+// 通常URLの判定だけを利用する呼び出し元には従来の形式で返す。
+export function embedForCard(card: Favorite, matchers?: typeof adapters): EmbedTarget | undefined {
+  const plan = planEmbed(
+    card,
+    'browser',
+    matchers?.map((match) => ({ match })),
+  );
+  return plan.kind === 'inline' ? plan.target : undefined;
 }
 
 // 外部通信を伴うハンドルの解決は表示操作か、本人が有効にした自動表示のときに限る。

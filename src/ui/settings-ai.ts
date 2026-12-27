@@ -6,7 +6,7 @@ import { mcpInboxControls } from './mcp-inbox-panel';
 import { mcpControls } from './mcp-panel';
 import { remoteControls } from './mcp-remote-panel';
 
-export function showAiSettings(panel: HTMLElement) {
+export function showAiSettings(panel: HTMLElement, reviewOnOpen = false) {
   if (isDemo) {
     panel.append(
       el(
@@ -23,7 +23,7 @@ export function showAiSettings(panel: HTMLElement) {
 
   // 新しく接続できない版でも、以前の共有を確認・停止できるようにする。
   const job = automations.mcp;
-  if (navigator.locks) remoteControls(panel, !!job);
+  if (navigator.locks) remoteControls(panel, !!job, false, reviewOnOpen);
   mcpControls(panel, job);
   if (job) mcpInboxControls(panel);
   if (!job || !navigator.locks) {
@@ -91,8 +91,8 @@ export function showAiSettings(panel: HTMLElement) {
     'memo',
     uiText('会話をメモに保存', 'Save a chat as a note'),
     uiText(
-      'AIが作成したメモを自動で保存するか、確認してから保存するか選べます。',
-      'Save notes created by AI automatically or review them first.',
+      '「メモを追加」を許可すると、AIが作成したメモを自動で保存します。',
+      'Allow Add note to save new notes from AI automatically.',
     ),
   );
   if ('showSaveFilePicker' in window && typeof window.showSaveFilePicker === 'function')

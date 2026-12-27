@@ -27,6 +27,7 @@ try {
     });
     let pending = [note('共有するメモ'), note('手元だけのメモ')];
     let fail = false;
+    let verify = false;
     await context.route('**/*', async (route) => {
       const req = route.request();
       const url = new URL(req.url());
@@ -48,8 +49,12 @@ try {
       const reply = (json, status = 200) => route.fulfill({ headers, json, status });
       if (action === 'capabilities') return reply({ shareDays: [7] });
       if (action === 'pair') return reply({ token: 't'.repeat(43) });
+      // 時刻・発行元の照合に対応しない旧サーバーでも、確認してから反映できる。
       if (action === 'pending')
-        return reply({ rows: pending.filter((row) => !body.id || row.requestId === body.id) });
+        return reply({
+          rows: pending.filter((row) => !body.id || row.requestId === body.id),
+          ...(verify && body.verify && { verified: [], serverTime: Date.now() }),
+        });
       if (action === 'remove') pending = pending.filter((row) => row.requestId !== body.id);
       if (action === 'publish') {
         if (fail) return reply({}, 503);
@@ -93,9 +98,7 @@ try {
       assert.equal(await box.locator('input[type=checkbox]:checked').count(), 0);
       await box.locator('#remote-memos').check();
       await box.locator('#remote-allow-note').check();
-      // 新規接続だけは許可した操作が候補になる。旧サーバーの手動経路を試すので外す。
-      assert.ok(await box.locator('#remote-setup-auto-note').isChecked());
-      await box.locator('#remote-setup-auto-note').uncheck();
+      assert.equal(await box.locator('[id^="remote-setup-auto-"]').count(), 0);
       await box.locator('#remote-days').selectOption('90');
       await fit();
       await shot('scope');
@@ -106,7 +109,8 @@ try {
       await box.locator('#remote-days').selectOption('7');
       await press('共有を開始');
       await stats.getByText(/変更は手動で確認します/).waitFor();
-      assert.deepEqual(calls, ['capabilities', 'pair', 'publish']);
+      await box.getByText(/自動反映を開始できませんでした/).waitFor();
+      assert.deepEqual(calls, ['capabilities', 'pair', 'publish', 'pending']);
       assert.deepEqual(published[0].scope.allowed, ['note']);
       assert.ok(!Object.hasOwn(published[0].scope, 'phixiv'));
       assert.equal(published[0].scope.files, false);
@@ -117,7 +121,7 @@ try {
       await box.locator('#remote-invite-destination').filter({ hasText: 'claude.ai' }).waitFor();
       await fit();
       await shot('claude');
-      assert.deepEqual(calls, ['capabilities', 'pair', 'publish']);
+      assert.deepEqual(calls, ['capabilities', 'pair', 'publish', 'pending']);
       await press('変更を確認');
       await stats.getByText(/確認が必要な変更 2件/).waitFor();
       const review = box.locator('.inbox-review');
@@ -145,7 +149,16 @@ try {
       await press('今すぐ更新');
       await stats.getByText('2 / 3', { exact: true }).waitFor();
       assert.equal(published.at(-1).items.filter((row) => row.memo === '再試行のメモ').length, 1);
-      await page.reload();
+      // 再起動時には旧サーバーでも照合を再試行する。以降はカードの閲覧だけで再送しない。
+      await Promise.all([
+        page.waitForResponse(
+          (response) =>
+            response.url() === worker + '/publisher/pending' &&
+            response.request().method() === 'POST' &&
+            response.request().postDataJSON().verify,
+        ),
+        page.reload(),
+      ]);
       await page.locator('.post-card').first().waitFor();
       const before = calls.length;
       // 編集画面では保存済みの内容だけを確認できる。設定画面への移動やクラウドへの再送は不要。
@@ -187,6 +200,36 @@ try {
       await box.getByText(/共有範囲外のため/).waitFor();
       await stats.getByText('2 / 4', { exact: true }).waitFor();
       assert.ok(!JSON.stringify(published).includes('共有タグなし'));
+      // 旧版の後に発行元の照合を始める。未確認の内容は自動反映せず、ベルで理由だけ伝える。
+      const bell = page.locator('#notifications-open');
+      const inbox = page.locator('.notification-sheet[open]');
+      verify = true;
+      pending = [note('確認が必要なテストメモ')];
+      await page.reload();
+      await bell.locator('.notification-count').filter({ hasText: /^2$/ }).waitFor();
+      const reads = calls.filter((c) => c === 'pending').length;
+      await bell.click();
+      const held = inbox.locator('[data-issue=review]');
+      await held.filter({ hasText: /発行元/ }).waitFor();
+      assert.ok(!(await inbox.textContent()).includes('テストメモ'));
+      assert.equal(await inbox.locator('[data-issue=applied]').count(), 1);
+      assert.equal(
+        calls.filter((c) => c === 'pending').length,
+        reads,
+        'opening the bell only reads device results',
+      );
+      await shot('notices');
+      await held.click();
+      await review.getByText('確認が必要なテストメモ', { exact: true }).waitFor();
+      await press('反映する');
+      await stats.getByText(/確認が必要な変更 0件/).waitFor();
+      await page.keyboard.press('Escape');
+      await bell.click();
+      const history = inbox.locator('[data-issue=applied]');
+      await history.waitFor();
+      assert.equal(await held.count(), 0);
+      await history.click();
+      await page.locator('.mcp-inbox[open] .inbox-log').waitFor();
       assert.deepEqual(errors, []);
       console.log(width, 'OK');
     } catch (error) {

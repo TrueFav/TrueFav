@@ -552,6 +552,11 @@ test(
           const [initial] = pendingMemoConflicts();
           assert.equal(initial.localMemo, 'PC で変更');
           assert.equal(initial.remoteMemo, 'スマホで変更');
+          await assert.rejects(
+            choosePendingMemo({ ...initial, remoteDaily: { later: true } }, 'local'),
+            /メモの状態が変わりました/,
+          );
+          assert.deepEqual(pendingMemoConflicts(), [initial]);
           await syncNow();
           assert.deepEqual(pendingMemoConflicts(), [initial]);
           await choosePendingMemo(initial, 'local');

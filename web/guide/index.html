@@ -5,7 +5,7 @@
     <meta name="referrer" content="no-referrer" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'"
+      content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; media-src 'self'; base-uri 'none'; form-action 'none'"
     />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#faf7f0" />
@@ -121,6 +121,9 @@
         <a href="#contents">詳しい使い方</a>
       </nav>
       <article id="start" aria-label="はじめての使い方">
+        <p class="starting-tip">
+          「何をしたいですか？」では、目的をいくつでも選べます。「スキップ」してそのまま保存しても、すべての機能を使えます。
+        </p>
         <ol class="guide-steps">
           <li>
             <h2>気になるページを保存</h2>
@@ -132,14 +135,14 @@
           <li>
             <h2>思い出せる言葉で検索</h2>
             <p>
-              一覧の検索欄に「窓際」と入力。店名を忘れても、メモから先ほどのカードが見つかります。リンクからお店のページを開けます。
+              「検索してみる」が表示されたら押して、一覧の検索欄に「窓際」と入力。店名を忘れても、メモから先ほどのカードが見つかります。リンクからお店のページを開けます。
             </p>
             <a href="#search">タグや日付で絞り込む <span aria-hidden="true">→</span></a>
           </li>
           <li>
             <h2>別の端末でも使う（任意）</h2>
             <p>
-              保存先はこのブラウザです。最初の保存後に「ほかの端末でも使う」を押すと「保存先と同期」が開きます。全端末を更新し、バックアップを取ってから同じGoogle
+              保存先はこのブラウザです。ほかの端末でも使うには、設定の「保存先と同期」を開きます。全端末を更新し、バックアップを取ってから同じGoogle
               DriveかDropboxに接続します。
             </p>
             <a href="#sync">同期を始める前に <span aria-hidden="true">→</span></a>
@@ -149,8 +152,15 @@
           貼り付け時に画像を探すため、リンク先に接続する場合があります。
           同期は削除も反映します。大切なカードは別に<a href="#backup">バックアップ</a>を残しましょう。
         </p>
+        <p>
+          基本設定の「はじめての使い方」→「案内をもう一度見る」で、目的を選び直せます。
+          <a href="#quick-videos">20秒の活用動画を見る <span aria-hidden="true">→</span></a>
+        </p>
       </article>
       <article id="use-cases" aria-label="目的別の使い方">
+        <p class="everyday-link">
+          <a href="../styles/">スマホとPCを行き来する、7つの活用スタイル <span aria-hidden="true">→</span></a>
+        </p>
         <ul class="guide-examples">
           <li>
             <h2>SNSの投稿を探し直す</h2>
@@ -178,6 +188,111 @@
           保存したお店の共通点をAIに聞くなら、<a href="#cloud-mcp">共有するカードを選ぶ手順</a
           >を確認してください。
         </p>
+        <div id="quick-videos" role="group" aria-labelledby="video-heading">
+          <h2 id="video-heading">20秒でわかる使い方</h2>
+          <p>各20秒、日本語のテロップ付き・音声なし。カードやAIとの会話は作例です。</p>
+          <div class="example-videos">
+            <figure>
+              <a class="example-play" href="./examples/travel.mp4" aria-labelledby="play-travel topic-travel">
+                <img src="./examples/travel.png" loading="lazy" width="270" height="480" alt="" />
+                <span id="play-travel"><span aria-hidden="true">▶</span> 再生</span>
+              </a>
+              <figcaption>
+                <h3 id="topic-travel">旅行の計画</h3>
+                <p>
+                  旅程のメモにお店と散歩道のカードを関連付けます。お店の営業時間を確認し、メモに戻って持ち物をチェックします。
+                </p>
+              </figcaption>
+            </figure>
+            <figure>
+              <a
+                class="example-play"
+                href="./examples/research.mp4"
+                aria-labelledby="play-research topic-research"
+              >
+                <img src="./examples/research.png" loading="lazy" width="270" height="480" alt="" />
+                <span id="play-research"><span aria-hidden="true">▶</span> 再生</span>
+              </a>
+              <figcaption>
+                <h3 id="topic-research">技術記事を探す</h3>
+                <p>
+                  「auto-fit」で検索し、自分のメモからCSSの解説記事を見つけます。よく読む記事は一覧の先頭にピン留めします。
+                </p>
+              </figcaption>
+            </figure>
+            <figure>
+              <a
+                class="example-play"
+                href="./examples/creative.mp4"
+                aria-labelledby="play-creative topic-creative"
+              >
+                <img src="./examples/creative.png" loading="lazy" width="270" height="480" alt="" />
+                <span id="play-creative"><span aria-hidden="true">▶</span> 再生</span>
+              </a>
+              <figcaption>
+                <h3 id="topic-creative">創作の資料集め</h3>
+                <p>画像に「配色」タグを付け、空の桃色と湖の青を表紙に使いたいと同じカードに書き添えます。</p>
+              </figcaption>
+            </figure>
+            <figure>
+              <a class="example-play" href="./examples/ai.mp4" aria-labelledby="play-ai topic-ai">
+                <img src="./examples/ai.png" loading="lazy" width="270" height="480" alt="" />
+                <span id="play-ai"><span aria-hidden="true">▶</span> 再生</span>
+              </a>
+              <figcaption>
+                <h3 id="topic-ai">AIと読書会の準備</h3>
+                <p>
+                  「AI用」タグを付けた図書室と本棚の記事だけを共有する設定を確認し、読書会の話題をAIに相談します。
+                </p>
+              </figcaption>
+            </figure>
+            <figure>
+              <a
+                class="example-play"
+                href="./examples/journal.mp4"
+                aria-labelledby="play-journal topic-journal"
+                ><img src="./examples/journal.png" width="270" height="480" alt="" loading="lazy" /><span
+                  id="play-journal"
+                  ><span aria-hidden="true">▶</span> 再生</span
+                ></a
+              >
+              <figcaption>
+                <h3 id="topic-journal">今日のメモと未完了</h3>
+                <p>スマホでパンを買う予定を書き、同期したPCのボードからチェックします。</p>
+              </figcaption>
+            </figure>
+            <figure>
+              <a
+                class="example-play"
+                href="./examples/bookmarks.mp4"
+                aria-labelledby="play-bookmarks topic-bookmarks"
+                ><img src="./examples/bookmarks.png" width="270" height="480" alt="" loading="lazy" /><span
+                  id="play-bookmarks"
+                  ><span aria-hidden="true">▶</span> 再生</span
+                ></a
+              >
+              <figcaption>
+                <h3 id="topic-bookmarks">ブックマークを検索</h3>
+                <p>喫茶店を保存。PCのChrome拡張で Alt＋Shift＋F を押し、「窓際」で探します。</p>
+              </figcaption>
+            </figure>
+            <figure>
+              <a
+                class="example-play"
+                href="./examples/reading.mp4"
+                aria-labelledby="play-reading topic-reading"
+                ><img src="./examples/reading.png" width="270" height="480" alt="" loading="lazy" /><span
+                  id="play-reading"
+                  ><span aria-hidden="true">▶</span> 再生</span
+                ></a
+              >
+              <figcaption>
+                <h3 id="topic-reading">あとで読む</h3>
+                <p>スマホで夕焼けの記事を「あとで見る」に加え、PCでボードから開きます。</p>
+              </figcaption>
+            </figure>
+          </div>
+        </div>
       </article>
       <div class="layout">
         <nav id="contents" aria-label="目次">
@@ -410,6 +525,7 @@
                 <li>
                   <strong>「検索条件を保存」</strong
                   >で名前を付けます。次回はサイドバーの「保存した検索条件」から選びます。名前の横の鉛筆で名前の変更や削除ができます。削除してもカードは残ります。
+                  一覧で条件を変え、保存した検索条件の鉛筆から「今の検索条件で上書きする」を選んで保存します。
                 </li>
                 <li>
                   同じ投稿者のカードを探すときは、投稿者名の横に虫眼鏡があれば押します。同じアカウントの保存分が表示されます。
@@ -447,7 +563,16 @@
                 Chrome拡張で「記事の保存時に本文も取得する」をオフにすると、本文の新規取得と再訪時の更新が止まります。取得済みの本文は引き続き検索できます。特定のサイトだけ更新を止めるには、「記事を開いたときに本文を更新」でそのサイトを解除します。
               </p>
             </details>
+            <p>
+              マイタグをまだ使っていないときは「行きたい」などの例が出ます。選んだものだけが付き、文字を入力すると例は消えます。自分のタグがあればその候補を表示します。
+            </p>
+            <p>
+              拡張版では、ページ内の文章を選んで右クリックし「選択した文章を引用として保存」を押します。出典を確認して保存すると、同じページのカードがあればメモに追記します。Web版では「URLを追加」で「概要をメモに引用として移す」を選びます。Androidの共有画面では「引用として保存」を選びます。共有した文章の最終行にURLだけがある場合に限って出典とし、なければ独立したメモにします。
+            </p>
             <h3 id="board">読み終えた記事を整理する・以前のカードを見返す</h3>
+            <p>
+              カード詳細の「この頃の保存を見る」で前後3日間のカードを探せます。ボードの「再発見」では、候補がほかにもあれば「別の3枚を見る」で切り替えられます。「振り返り」では、直近7日・30日・365日の件数やタグを直前の同じ長さの期間と比べられます。
+            </p>
             <p>
               記事の「カードの詳細」で「あとで見る・続きから・再表示」を開き、「あとで見る」を選びます。読み終えたら「ボード」→「あとで見る」で「完了」を押すと、この一覧からだけ外れます。元のカードは残ります。
             </p>
@@ -1299,11 +1424,11 @@
             <h3>相談の続きをメモに残す</h3>
             <p>
               「TrueFavに『次の旅行は朝市から』というURLなしのメモを『AI用』タグ付きで追加して」と頼んでみます。<strong
-                >自動反映を許可したメモは、TrueFavが変更を取り込むと一覧に追加されます。</strong
+                >「メモを追加」を許可していれば、TrueFavが変更を取り込むと一覧に追加されます。</strong
               >
             </p>
             <p>
-              手動で反映する場合は、共有元の端末で「AI連携」→「変更を確認」を押します。変更内容と、反映後にAIが検索できるかを確認し、「反映する」か「見送る」を選びます。
+              自動で反映されない場合は、共有元の端末で「AI連携」→「変更を確認」を押します。変更内容と、反映後にAIが検索できるかを確認し、「反映する」か「見送る」を選びます。
             </p>
             <p>
               次の検索に出すには「メモの抜粋と単独メモ」の共有が必要です。共有用のマイタグがない依頼には、反映時にそのタグを付けられる場合があります。AIと共有したいメモだけにチェックを入れてください。
@@ -1311,16 +1436,22 @@
             <details id="ai-auto-apply">
               <summary>AIの変更を自動で反映するには？</summary>
               <p>
-                共有元の端末で「AI連携」→<strong>「AIの変更を自動で反映」</strong>を開き、毎回確認しなくてよい操作だけを選んで「自動反映の設定を保存」を押します。メモの追加・追記とMarkdownのチェック変更に加え、対応サーバーではURLやタグの追加も選べます。チェックの変更にはメモの共有と「メモを置き換え」の許可が必要です。
+                クラウドの書き込みは初期オフです。共有元の端末で「AI連携」→「共有設定を変更」を開き、確認なしで保存してよい操作だけ許可します。<strong>「AIの変更を自動で反映」</strong>で対象を確認できます。自動反映のために同じ操作をもう一度選ぶ必要はありません。
               </p>
               <p>
-                初回に書き込みを許可すると、自動反映できる操作にはチェックが入っています。毎回確認したい操作はチェックを外し、内容を確認して同意します。設定後に、この接続で書き込みを許可したAIから届く新しい変更が対象です。一覧を開いたときや通常の同期時に取り込みます。AIが「受け付けた」と答えても、端末に届くまで少し時間がかかります。
+                0.25.6からは、既存の接続でも許可済みの操作が自動反映に切り替わります。この接続で書き込みを許可したすべてのAIが対象です。切り替え後に届いた変更のうち、発行元と内容を照合できたものを一覧の表示中や同期時に取り込みます。AIが「受け付けた」と答えてから反映までに時間がかかることがあります。
               </p>
               <p>
-                Androidで公式サーバーを使う場合は、自動反映の設定を保存してから「バックグラウンドでAIの変更を反映」をオンにできます。通知の許可だけでは反映しません。約1時間ごとやウィジェットの更新時に確認します。端末の状態により遅れる場合があります。共有設定や対象の操作を変えるとオフに戻ります。
+                メモの追加・追記、URLやタグの追加に対応します。Markdownのチェック変更と本文の置き換えには、メモの共有と「メモを置き換え」の許可が必要です。本文を自動で置き換えるのは、AIが取得した全文の版が送信時と反映時にも一致する場合だけです。抜粋しか共有していないメモは置き換えられません。
               </p>
               <p>
-                本文の書き換え、手元の編集と競合する変更、設定前に届いた分は「変更を確認」で確認します。反映後は通常の設定に従って同期・共有されます。その後に編集していないカードは「AIの変更履歴」から取り消せます。共有設定を変えたら、自動反映する操作も確認してください。
+                以前の変更や照合できない変更は「変更を確認」で確認します。手元の編集と競合した場合は上書きしません。誤った変更も通常の設定で同期・共有されます。反映後に編集していないカードは「AIの変更履歴」から取り消せます。履歴はこの端末の直近100件です。
+              </p>
+              <p>
+                Androidで公式サーバーを使う場合は「バックグラウンドでAIの変更を反映」を別途オンにできます。通知の許可だけでは反映しません。約1時間ごとやウィジェットの更新時に確認します。端末の状態により遅れる場合があります。更新で自動反映の対象が増えたときや共有設定を変えたときは、もう一度オンにしてください。
+              </p>
+              <p>
+                メインの一覧上部にあるベルから、AIの変更履歴や確認が必要な理由、同期エラー、再表示するカードを確認できます。最後に確認できたバックアップから30日たつと通知箱に案内が出ます。AIが「受け付けた」と答えた場合は、同じAIに反映結果を確認するよう頼めます。端末で反映した後でも、他の端末での同期やAIの検索結果の更新に時間がかかることがあります。
               </p>
             </details>
             <details>
@@ -1329,7 +1460,7 @@
                 旅の候補が3件届いて、2件だけ残したいときは、その2件にチェックを入れ、件数を確認してまとめて反映します。選ばなかった分は後で確認できます。
               </p>
               <p>
-                一度に表示されるのは最大20件です。本文を書き換える変更は1件ずつ確認します。重複するURLの追加や、AIが変更を送った後に編集したカードへの変更は反映されません。
+                一度に表示されるのは最大20件です。保留中の本文の書き換えは1件ずつ確認します。重複するURLの追加や、AIが変更を送った後に編集したカードへの変更は反映されません。
               </p>
             </details>
             <details>

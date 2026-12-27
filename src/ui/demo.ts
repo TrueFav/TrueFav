@@ -38,7 +38,7 @@ const coast = 'https://tabi.example/walk/seaside';
 const design = 'https://layout.example/notes/spacing';
 
 // 表示言語で切り替えるのは固定の作例だけ。実際のカードや利用者の入力は変換しない。
-function sample<T>(ja: T, en: T, ko: T, simplified: T, traditional: T): T {
+export function sample<T>(ja: T, en: T, ko: T, simplified: T, traditional: T): T {
   return { ja, en, ko, 'zh-CN': simplified, 'zh-TW': traditional }[currentLanguage()];
 }
 
@@ -613,7 +613,11 @@ function sampleEntries(): Sample[] {
 
 // 開き直したら編集前の状態に戻るよう、デモのカードは毎回作り直す。
 export function demoPosts(): Favorite[] {
-  return sampleEntries().map((entry, i): Favorite => {
+  return sampleCards(sampleEntries());
+}
+
+export function sampleCards(entries: Sample[]): Favorite[] {
+  return entries.map((entry, i): Favorite => {
     const savedAt = new Date(Date.UTC(2026, 11, 12 - i, 2)).toISOString();
     const common = {
       id: 'demo-' + (i + 1),

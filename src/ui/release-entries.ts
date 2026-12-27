@@ -1,0 +1,144 @@
+import { uiText, translator } from '../lib/i18n';
+import { introText } from '../lib/onboarding-text';
+import { noticeVersion } from '../lib/release-notice';
+
+const styleNews =
+  'Explore seven ways to use TrueFav on your phone and computer in Getting started. Watch short videos and try each example with sample cards.';
+const usageText = translator({
+  [styleNews]: [
+    '기본 설정의 시작 안내에서 스마트폰과 PC를 오가는 일곱 가지 활용법을 만나 보세요. 짧은 영상을 보고 예시 카드로 직접 체험할 수 있습니다.',
+    '在基本设置的入门指南中，了解手机和电脑之间的七种用法。看短片，用示例卡片亲手试试。',
+    '在基本設定的入門指南裡，探索手機與電腦之間的七種用法。看短片，用範例卡片動手試試。',
+  ],
+});
+
+// 表示言語が確定した後に呼ぶ。設定を開くボタンなど環境固有の操作は画面側で追加する。
+export function recentReleases() {
+  return [
+    {
+      version: noticeVersion,
+      paragraphs: [
+        usageText(
+          '基本設定の「はじめての使い方」に、スマホとPCを行き来する7つの活用スタイルを追加しました。短い動画と専用のデモで、気になる使い方を試せます。',
+          styleNews,
+        ),
+      ],
+    },
+    {
+      version: '0.25.8',
+      paragraphs: [introText.news()],
+    },
+    {
+      version: '0.25.7',
+      paragraphs: [
+        uiText(
+          '選択した文章を拡張版の右クリックから出典付きで保存できます。マイタグがまだないときは、入力するまでタグの例が表示されます。',
+          'Right-click selected text in the extension to save a quote with its source. If you have no tags yet, examples appear until you start typing.',
+        ),
+        uiText(
+          'カード詳細から同じ頃の保存を探せます。ボードで別の3枚を見たり、7日・30日・365日の保存を振り返ったりできます。保存した検索条件は鉛筆から上書きできます。',
+          'Find cards saved around the same time in Card details. On the board, see another three cards or compare the last 7, 30 or 365 days. Use the pencil to update a saved search.',
+        ),
+      ],
+    },
+    {
+      version: '0.25.6',
+      paragraphs: [
+        uiText(
+          'メインの一覧上部にあるベルから、AIの変更履歴や保留理由、再表示、同期の問題を確認できます。対応するAIには、変更の反映結果も尋ねられます。',
+          'Use the bell above your Main library for AI change history, reasons for review, reminders and sync issues. You can also ask a supported AI app to check a change.',
+        ),
+        uiText(
+          'クラウドAIは、既存の接続でも許可済みの操作を今後は自動で反映します。書き込みは初期オフです。本文の置き換えは、AIが読んだ版を確認できるときだけ自動化します。「AI連携」→「共有設定を変更」で許可を外せます。',
+          'New cloud AI changes now apply automatically for allowed actions, including on existing connections. Writing is off by default. Text replacements require a verified match with the version AI read. Revoke access in AI integration under Edit sharing settings.',
+        ),
+        uiText(
+          '同期やメモの下書き、SNSの表示で、各版に共通する処理を整理しました。保存済みのデータや権限はそのままです。',
+          'Sync, note drafts and social previews now share more of the same code across devices. Your saved data and permissions stay the same.',
+        ),
+      ],
+    },
+    {
+      version: '0.25.5',
+      paragraphs: [
+        uiText(
+          'メインでは、TikTokやYouTubeなどの投稿を一覧と詳細で自動表示するか、サイトごとに選べます。タイトルや自動取得した投稿者名・ID、投稿日だけでも表示できます。本文や画像を保存した場合や投稿情報を手動で修正・削除した場合は、保存内容を優先します。表示中もタイトル、メモ、マイタグは残ります。',
+          'In Main, choose sites such as TikTok or YouTube to preview automatically in lists and details. A title, an automatically detected author name or handle, and a post date still allow previews. Saved text or images and manual edits or deletions take priority over previews. Titles, notes and tags stay visible.',
+        ),
+        uiText(
+          '対応するAndroid端末とChrome拡張では、対象のカードが画面に入ったときに、XやTikTokの短縮リンクの転送先を自動で確認して表示できます。通常の自動表示とは別で、サイトごとに初期オフです。Androidの共有メニューから新しく受け取ったTikTokの短縮リンクは、これまでどおりメインを開くと確認します。',
+          'On supported Android devices and in the Chrome extension, choose whether to check and preview X or TikTok short links automatically when cards come into view. These switches are separate from ordinary previews and are off by default. On Android, new TikTok links from the share menu are still checked when you open Main.',
+        ),
+      ],
+    },
+    {
+      version: '0.25.4',
+      paragraphs: [
+        uiText(
+          'Chromeで一覧が空のときに、もう一方の一覧を開けます。SNS連携や同期は後回しにして、まずリンクやメモを保存できます。設定画面から、設定項目とガイドの説明をまとめて検索できます。ガイドには目的別の使い方も追加しました。',
+          'Open your other library from an empty list in Chrome. Save a link or note before setting up social sites or sync. Search settings and help together in Settings. The guide also includes examples for different tasks.',
+        ),
+      ],
+    },
+    {
+      version: '0.25.3',
+      paragraphs: [
+        uiText(
+          '「AI連携」で自動反映を許可した変更を、通常の同期時にも取り込みます。URLやタグの追加にも対応しました。本文の書き換えや競合は「変更を確認」で判断し、反映した内容は「AIの変更履歴」で確認できます。',
+          'Regular sync now applies the AI changes you allow, including new URLs and tags. Use Review changes for text replacements or conflicts. See AI change history for applied changes.',
+        ),
+      ],
+    },
+    {
+      version: '0.25.2',
+      paragraphs: [
+        uiText(
+          '「AI連携」で、クラウド経由のメモの追加・追記・Markdownのチェック変更を個別に自動反映できます。初期設定はすべてオフです。チェック以外の本文の書き換えは毎回確認します。',
+          'In AI integration, you can automatically apply new notes, additions to notes and Markdown checkbox changes from connected AI apps. Each option is off by default. Other text replacements always need your approval.',
+        ),
+        uiText(
+          'Google DriveやDropboxを公式MCPに接続した後、画面のボタンでワンタイムコードをコピーできます。接続を始めたTrueFavに戻って貼り付けてください。',
+          'After connecting Google Drive or Dropbox to the official MCP server, use the button to copy the one-time code. Paste it back into TrueFav where you started the connection.',
+        ),
+      ],
+    },
+    {
+      version: '0.25.1',
+      paragraphs: [
+        uiText(
+          '「今日のメモ」からすぐに書き始められます。書きかけを残したまま「ボード」に移ると、未完了や再表示など8項目の件数を確認できます。',
+          'Start writing in Daily note. Switch to the Board to check counts for eight sections, including open tasks and reminders, without losing your draft.',
+        ),
+        uiText(
+          '本文がURLだけなら、一覧から直接開けます。元のURLだけをコピーしたり、TikTokやInstagramの投稿を選んで表示したりできます。',
+          'Open a link directly when it is the entire text. Copy just the original URL or choose a TikTok or Instagram post to preview.',
+        ),
+        uiText(
+          '別のタブに移るときも、未送信の変更があれば同期を始めます。同期が終わるまで一覧は閉じないでください。',
+          'Pending changes start syncing when you switch tabs. Keep the library open until sync finishes.',
+        ),
+      ],
+    },
+    {
+      version: '0.25.0',
+      paragraphs: [
+        uiText(
+          'Bluesky、Mastodon、Misskeyで「いいね」やブックマークなどをした投稿を選んで、メインに保存できます。SNSごとに付けるマイタグも設定できます。',
+          'Choose posts you liked or bookmarked on Bluesky, Mastodon or Misskey and save them to Main. You can set default tags for each site.',
+        ),
+        uiText(
+          '自動取り込みをオンにすると、TrueFavの一覧を表示している間に新しい項目を確認します。保存済みのカードやメモは上書きしません。',
+          'Turn on automatic imports to check for new items while your TrueFav library is visible. Existing cards and notes stay unchanged.',
+        ),
+        uiText(
+          'YouTubeの高評価動画や再生リストはプレビューできます。リンクを保存するときはGoogle Takeoutの再生リストCSVから動画を選んでください。',
+          'Preview liked videos and playlists from YouTube. To save links, choose videos from a Google Takeout playlist CSV.',
+        ),
+        uiText(
+          'モバイル版0.14.0では、共有したリンクから公開投稿の情報を補うかどうかを選べます。Androidでは、ニコニコの動画や静画のサムネイル取得も設定できます。',
+          'TrueFav Mobile 0.14.0 can optionally fetch public post details for shared links. On Android, you can also enable thumbnails for Niconico videos and illustrations.',
+        ),
+      ],
+    },
+  ];
+}

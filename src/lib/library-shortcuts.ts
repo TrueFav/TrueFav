@@ -14,6 +14,7 @@ type Edit =
   | { type: 'pin'; tag: string; pinned: boolean }
   | { type: 'save'; name: string; query: Query }
   | { type: 'rename'; search: SavedSearch; name: string }
+  | { type: 'replace'; search: SavedSearch; name: string; query: Query }
   | { type: 'delete'; search: SavedSearch };
 
 const nonempty = (s: unknown): s is string => typeof s === 'string' && !!s.trim();
@@ -208,7 +209,12 @@ function applyEdit(state: LibraryShortcuts, edit: Edit) {
   }
   const { searches } = state;
   const existing = edit.type === 'save' ? undefined : searches.find((s) => s.id === edit.search.id);
-  if (edit.type !== 'save' && (!existing || existing.name !== edit.search.name))
+  if (
+    edit.type !== 'save' &&
+    (!existing ||
+      existing.name !== edit.search.name ||
+      searchKey(existing.query) !== searchKey(edit.search.query))
+  )
     throw new UserError(
       uiText(
         '別のタブで変更されました。開き直してください。',
@@ -235,10 +241,12 @@ function applyEdit(state: LibraryShortcuts, edit: Edit) {
         'This name is in use. Choose a different name.',
       ),
     );
-  if (edit.type === 'save') {
-    const row = { id: crypto.randomUUID(), name, query: searchCriteria(edit.query) };
+  if (edit.type === 'save' || edit.type === 'replace') {
+    const row = { id: existing?.id ?? crypto.randomUUID(), name, query: searchCriteria(edit.query) };
     if (!validSearch(row) || !hasSearch(row.query)) throw new Error('Invalid search');
-    searches.unshift(row);
+    // Androidのウィジェットは検索条件のIDを参照する。更新しても順番とIDは保つ。
+    if (existing) searches[searches.indexOf(existing)] = row;
+    else searches.unshift(row);
   } else if (existing) existing.name = name;
 }
 

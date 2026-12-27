@@ -66,6 +66,7 @@ export async function checkDiscovery(page, open, mobile = false) {
   assert.equal(await page.locator('.daily-home img').count(), 0);
   const choose = (key) => page.locator('.daily-nav [data-section="' + key + '"]').click();
   await choose('discover');
+  assert.equal(await page.locator('.daily-another').count(), 0);
   const row = (title) => page.locator('.daily-card').filter({ hasText: title });
   for (const [title, ratio] of [
     ['Portrait', 1 / 3],
@@ -93,4 +94,64 @@ export async function checkDiscovery(page, open, mobile = false) {
     await row('Landscape').locator('.daily-cover').waitFor({ state: 'attached' });
     assert.equal(await row('Landscape').locator('img').count(), 0);
   }
+
+  // 同じ候補を全端末で使う。再発見の送り位置は詳細から戻っても保つ。
+  await page.evaluate(async () => {
+    const db = await new Promise((resolve, reject) => {
+      const request = indexedDB.open('truefav');
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const tx = db.transaction('posts', 'readwrite');
+    for (const index of [3, 4, 5]) {
+      const time = new Date(Date.now() - 11 * 86400000).toISOString();
+      tx.objectStore('posts').put({
+        kind: 'bookmark',
+        id: 'discover-' + index,
+        title: 'Archive ' + index,
+        url: 'https://garden.example.org/' + index,
+        tags: ['Archive'],
+        text: '',
+        savedAt: time,
+        updatedAt: time,
+      });
+    }
+    await new Promise((resolve, reject) => {
+      tx.oncomplete = resolve;
+      tx.onabort = reject;
+    });
+    db.close();
+  });
+  await page.reload();
+  await open();
+  await page.locator('.daily-switch[data-section=board]').click();
+  await choose('discover');
+  const titles = () =>
+    page.locator('.daily-discovery .daily-card > span:not(.daily-cover)').allTextContents();
+  const first = await titles();
+  await page.locator('.daily-another').click();
+  const second = await titles();
+  assert.equal(new Set([...first, ...second]).size, 6);
+  await page.locator('.daily-discovery .daily-card').first().click();
+  await page.locator('.detail-nearby summary').click();
+  const related = page.locator('.detail-nearby .detail-related');
+  await related.first().waitFor();
+  assert.equal(await related.count(), 5);
+  await related.first().click();
+  await page.locator('.detail-back:enabled').click();
+  await page.locator('.detail-nearby[open] .detail-related').first().waitFor();
+  await page.keyboard.press('Escape');
+  await page.locator('.daily-another').waitFor();
+  assert.deepEqual(await titles(), second);
+  await choose('week');
+  const period = (days) => page.locator('.daily-period button[value="' + days + '"]');
+  await period(30).click();
+  assert.ok((await page.locator('.daily-ask textarea').inputValue()).includes('Archive'));
+  await choose('trends');
+  assert.equal(await period(30).getAttribute('aria-pressed'), 'true');
+  await period(365).click();
+  await page.locator('.daily-trend summary').filter({ hasText: '#Archive' }).click();
+  await page.locator('.daily-trend[open] .daily-card').first().waitFor();
+  assert.equal(await page.locator('.daily-trend[open] .daily-card').count(), 3);
+  assert(await page.locator('.daily-review').evaluate((n) => n.scrollWidth <= n.clientWidth + 1));
 }

@@ -18,6 +18,9 @@ Remember the quiet window seat where you could read, but not the café’s name?
 
 [TrueFav in 30 seconds](https://truefav.github.io/videos/en/) · Watch on YouTube in [English](https://youtu.be/fPPxbu9TdSM) or [Japanese](https://youtu.be/g6xLjA_367w).
 
+**[Seven ways to use TrueFav on your phone and computer](https://truefav.github.io/styles/en/)**  
+Check today’s note on your way home. Read an article you saved on the train when you get back to your desk. Sync both devices with the same Google Drive or Dropbox account to use one library on the go and at home.
+
 ![The English TrueFav demo showing saved posts, articles and notes as cards](web/about/en/gallery.png)
 
 ## Save now, find it later
@@ -63,7 +66,7 @@ With TrueFav MCP (Model Context Protocol), an AI assistant can search the cards 
 
 For shared pixiv artwork, AI gets only the original URL and basic details until you approve the work. Access to phixiv viewing links and first image URLs requires separate approval for cloud and local sharing.
 
-Ask your AI assistant to save a summary of your conversation as a note. When you allow cloud writes, [choose which changes to apply automatically](https://truefav.github.io/guide/en/#ai-auto-apply). The device that set up sharing checks when you open the library and during regular sync. Android offers a separate background option. Rewriting text and resolving conflicts require your review.
+Ask your AI assistant to save a conversation summary as a note. The device that set up cloud sharing [automatically applies changes you allow](https://truefav.github.io/guide/en/#ai-auto-apply) when you open the library or sync. Automatic text replacements require a match with the version the AI read. Android offers a separate background option.
 
 [FAQ](https://truefav.github.io/about/en/#faq) · [Offline guides in Japanese](docs/start.md) · [Supported browsers](docs/browsers.md)
 
@@ -71,7 +74,7 @@ Ask your AI assistant to save a summary of your conversation as a note. When you
 
 ## Run from source
 
-This source tree is for TrueFav **0.25.5**. Chrome reviews the main extension and TrueFav New Tab separately, so their release dates may differ. Freeing up space in the web app after transfer requires 0.19.4 or later in both apps. [Check which version is open](https://truefav.github.io/guide/en/#version) · [changelog](CHANGELOG.md).
+This source tree is for TrueFav **0.26.0**. Chrome reviews the main extension and TrueFav New Tab separately, so their release dates may differ. Freeing up space in the web app after transfer requires 0.19.4 or later in both apps. [Check which version is open](https://truefav.github.io/guide/en/#version) · [changelog](CHANGELOG.md).
 
 Use Node.js 22.18 or later. From the project root, run the following commands. Leave the connection settings blank for local saving and search.
 

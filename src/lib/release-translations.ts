@@ -1,4 +1,28 @@
 export const releaseTranslations: Readonly<Record<string, readonly [string, string, string]>> = {
+  'Right-click selected text in the extension to save a quote with its source. If you have no tags yet, examples appear until you start typing.':
+    [
+      '확장 프로그램에서 선택한 텍스트를 우클릭하면 출처와 함께 인용문을 저장할 수 있습니다. 태그가 없으면 입력을 시작할 때까지 예시가 표시됩니다.',
+      '在扩展中右键点击选中的文字，即可保存引用和出处。还没有标签时，开始输入前会显示标签示例。',
+      '在擴充功能中對選取的文字按右鍵，即可儲存引用和出處。還沒有標籤時，開始輸入前會顯示標籤範例。',
+    ],
+  'Find cards saved around the same time in Card details. On the board, see another three cards or compare the last 7, 30 or 365 days. Use the pencil to update a saved search.':
+    [
+      '카드 상세 정보에서 비슷한 시기에 저장한 카드를 찾으세요. 보드에서는 다른 카드 3개를 보거나 최근 7일, 30일, 365일 동안의 기록을 비교할 수 있습니다. 연필로 저장한 검색 조건을 변경하세요.',
+      '在卡片详情中查找同一时期保存的卡片。在看板中再看 3 张卡片，或对比最近 7、30 或 365 天的记录。点击铅笔即可更新已保存的搜索条件。',
+      '在卡片詳細資料中尋找同一時期儲存的卡片。在看板中再看 3 張卡片，或比較最近 7、30 或 365 天的紀錄。按一下鉛筆即可更新已儲存的搜尋條件。',
+    ],
+  'New cloud AI changes now apply automatically for allowed actions, including on existing connections. Writing is off by default. Text replacements require a verified match with the version AI read. Revoke access in AI integration under Edit sharing settings.':
+    [
+      '기존 연결을 포함하여 클라우드 AI에 허용한 작업은 새 변경부터 자동 반영됩니다. 쓰기는 기본적으로 꺼져 있습니다. 본문은 AI가 읽은 버전과 일치할 때만 자동으로 바꿉니다. AI 연동의 공유 설정 변경에서 권한을 해제할 수 있습니다.',
+      '现有连接也会自动应用云端 AI 今后发来的获准更改。写入默认关闭。只有确认笔记与 AI 读取的版本一致时才会自动替换正文。可在“AI 连接”的“更改共享设置”中撤销权限。',
+      '現有連線也會自動套用雲端 AI 今後傳來的獲准變更。寫入預設關閉。只有確認筆記與 AI 讀取的版本相符時才會自動取代內文。可在「AI 連線」的「變更分享設定」中撤銷權限。',
+    ],
+  'Sync, note drafts and social previews now share more of the same code across devices. Your saved data and permissions stay the same.':
+    [
+      '기기 간 동기화, 메모 초안, SNS 미리 보기의 공통 처리를 정리했습니다. 저장된 데이터와 권한은 그대로 유지됩니다.',
+      '整理了各版本中同步、笔记草稿和社交媒体预览的共用代码。已保存的数据和权限保持不变。',
+      '整理了各版本中同步、筆記草稿和社群媒體預覽的共用程式碼。已儲存的資料和權限維持不變。',
+    ],
   'In Main, choose sites such as TikTok or YouTube to preview automatically in lists and details. A title, an automatically detected author name or handle, and a post date still allow previews. Saved text or images and manual edits or deletions take priority over previews. Titles, notes and tags stay visible.':
     [
       '메인 프로필에서는 TikTok과 YouTube 등 사이트별로 목록과 상세 화면에서 자동 표시를 켤 수 있습니다. 제목, 자동으로 가져온 작성자 이름이나 ID, 게시일만 있어도 미리보기를 볼 수 있습니다. 본문이나 이미지를 저장하거나 게시물 정보를 직접 수정 또는 삭제하면 저장한 내용이 우선됩니다. 미리보기에서도 제목, 메모, 내 태그는 그대로 표시됩니다.',

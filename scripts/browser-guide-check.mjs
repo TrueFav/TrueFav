@@ -34,6 +34,7 @@ async function serve(route) {
     const file = path === '' || path.endsWith('/') ? path + 'index.html' : path;
     if (
       file === 'about/android/ja.png' ||
+      /^guide\/examples\/(travel|research|creative|ai|journal|bookmarks|reading)\.png$/.test(file) ||
       /^(?:(?:about|guide|assets|icons)\/|guide\/(?:en|ko|zh-CN|zh-TW)\/)?[\w-][\w.-]*$/.test(file)
     ) {
       try {
@@ -52,7 +53,7 @@ async function checkWidth(page, width) {
   const overflow = await page.evaluate(async () => {
     await document.fonts.ready;
     const nodes = document.querySelectorAll(
-      'html, header, main, nav, section, article, .guide-examples li, footer, .empty-state, .guide-link',
+      'html, header, main, nav, section, article, .guide-examples li, #quick-videos figure, footer, .empty-state, .guide-link',
     );
     return [...nodes]
       .filter((node) => node.clientWidth && node.scrollWidth > node.clientWidth + 1)
@@ -91,6 +92,36 @@ async function checkExamples(page, url, lang) {
     await examples.waitFor();
   }
   await page.locator('.guide-views a[href="#start"]').click();
+  await page.locator('#start').waitFor();
+  // 選ぶ前に MP4 へアクセスすると上の配信許可リストで失敗する。
+  await page.locator('#start a[href="#quick-videos"]').click();
+  await page.waitForURL(url + '#quick-videos');
+  await page.reload();
+  const videos = page.locator('#quick-videos');
+  await videos.waitFor();
+  assert.equal(await videos.locator('video').count(), 0);
+  const posters = videos.locator('a.example-play img');
+  assert.equal(await posters.count(), 7);
+  for (const image of await posters.all()) {
+    await image.scrollIntoViewIfNeeded();
+    await image.evaluate((img) => img.decode());
+  }
+  // H.264 非対応の検証用ブラウザでも Enter から再生の要求までを調べる。
+  await page.evaluate(() => {
+    HTMLVideoElement.prototype.canPlayType = () => 'probably';
+    HTMLVideoElement.prototype.play = async function () {
+      this.dataset.requested = 'true';
+    };
+  });
+  const first = videos.locator('a.example-play').first();
+  const target = await first.evaluate((link) => link.href);
+  await first.press('Enter');
+  const player = videos.locator('video[controls][playsinline][preload=none][data-requested]');
+  assert.equal(await player.getAttribute('src'), target);
+  assert.equal(await player.getAttribute('autoplay'), null);
+  await checkWidth(page, 320);
+  await page.goto(url);
+  await page.reload();
   await page.locator('#start').waitFor();
 }
 
@@ -300,6 +331,8 @@ async function checkImportGuides(browser) {
     }[lang];
     assert.ok((await automatic.locator('strong').textContent()).includes(autoTitle), lang);
     assert.match(await automatic.textContent(), /Markdown/);
+    assert.match(await automatic.textContent(), /0\.25\.6/);
+    assert.match(await automatic.textContent(), /100/);
     const androidTest = page.locator('#mobile a[href$="#android-test"]');
     assert.ok(await androidTest.isVisible(), lang);
     assert.equal(await androidTest.evaluate((a) => a.href), base + 'about/' + localePath + '#android-test');
@@ -412,7 +445,8 @@ async function checkGuide(page, width) {
   for (const size of width === 390 ? [390, 320] : [1280, 768, 1024, 1440]) {
     await page.setViewportSize(viewport(size));
     await checkWidth(page, size);
-    for (const image of await page.locator('img').all()) {
+    // 非表示の「目的別」の動画ポスターは checkExamples で確認する。
+    for (const image of await page.locator('img:not(.example-play img)').all()) {
       await image.scrollIntoViewIfNeeded();
       await image.evaluate((img) => img.decode());
       const box = await image.boundingBox();
@@ -605,6 +639,7 @@ async function checkApp(browser, width) {
   await empty.waitFor();
   await checkWidth(page, width);
   await capture(page, 'app', width);
+  await empty.locator('.empty-restore > summary').click();
   await empty.getByRole('button', { name: '保存先と同期', exact: true }).click();
   await page.locator('dialog [role=tab][aria-selected=true]').filter({ hasText: '保存先と同期' }).waitFor();
   const edition = 'Web版 · ' + JSON.parse(await readFile('package.json', 'utf8')).version;
@@ -627,6 +662,7 @@ async function checkApp(browser, width) {
   await about.close();
   await page.keyboard.press('Escape');
   await page.locator('dialog').waitFor({ state: 'detached' });
+  await empty.locator('.empty-help > summary').click();
   const tab = await openGuide(page, '.empty-state');
   await checkGuide(tab, width);
   await tab.close();

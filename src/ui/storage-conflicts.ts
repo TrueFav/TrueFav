@@ -1,22 +1,10 @@
-import { cardHeading } from '../lib/card-heading';
 import { isRegisteredProvider } from '../integrations/cloud';
-import { currentLanguage, uiText } from '../lib/i18n';
+import { uiText } from '../lib/i18n';
+import { sameMemoConflict } from '../lib/sync-merge';
 import { choosePendingMemo, pendingMemoConflicts, type PendingMemoConflict } from '../lib/sync';
 import { button, el } from './elements';
 import { isDemo, library } from './library-state';
-
-// 同じカードでも、比較中にどちらかが更新されたら選び直してもらう。
-function sameNotes(a: PendingMemoConflict, b: PendingMemoConflict) {
-  return (
-    a.id === b.id &&
-    a.remoteYoutubeChannel === b.remoteYoutubeChannel &&
-    a.remotePageImage === b.remotePageImage &&
-    a.localMemo === b.localMemo &&
-    a.remoteMemo === b.remoteMemo &&
-    a.localUpdatedAt === b.localUpdatedAt &&
-    a.remoteUpdatedAt === b.remoteUpdatedAt
-  );
-}
+import { memoComparison } from './memo-comparison';
 
 export function pendingMemoPanel() {
   const element = el('section', 'pending-memos');
@@ -40,37 +28,25 @@ export function pendingMemoPanel() {
 
   function comparison(conflict: PendingMemoConflict) {
     const field = el('fieldset', 'pending-memo');
-    const card = library.posts.find((post) => post.id === conflict.id);
-    const title = card?.kind === 'bookmark' ? cardHeading(card).title : card?.text.slice(0, 80);
-    field.append(el('legend', '', title || card?.url || conflict.id));
+    const notes = memoComparison(conflict, library.posts, 'pending-memo-text');
+    field.append(el('legend', '', notes.title));
 
     const options = el('div', 'pending-memo-options');
     const name = 'pending-memo-' + ++group;
-    function option(side: 'local' | 'remote', label: string, memo: string, updatedAt: string) {
+    function option(side: 'local' | 'remote') {
+      const { label, time, text } = notes[side];
       const column = el('div');
       const radio = el('input', 'pending-memo-' + side);
       radio.type = 'radio';
       radio.name = name;
       const heading = el('label');
       heading.append(radio, el('strong', '', label));
-      const text = el('p', 'pending-memo-text', memo || uiText('（メモはありません）', '(No note)'));
-      text.tabIndex = 0;
-      column.append(heading, el('small', '', new Date(updatedAt).toLocaleString(currentLanguage())), text);
+      column.append(heading, time, text);
       options.append(column);
       return radio;
     }
-    const local = option(
-      'local',
-      uiText('この端末', 'This device'),
-      conflict.localMemo,
-      conflict.localUpdatedAt,
-    );
-    const remote = option(
-      'remote',
-      uiText('クラウド', 'Cloud'),
-      conflict.remoteMemo,
-      conflict.remoteUpdatedAt,
-    );
+    const local = option('local');
+    const remote = option('remote');
     const result = el('p', 'field-hint');
     result.setAttribute('role', 'status');
     const actions = el('div', 'pending-memo-actions');
@@ -94,7 +70,7 @@ export function pendingMemoPanel() {
 
     async function save() {
       if (!canConfirm() || (!local.checked && !remote.checked) || !field.isConnected) return;
-      if (!pendingMemoConflicts().some((item) => sameNotes(conflict, item))) {
+      if (!pendingMemoConflicts().some((item) => sameMemoConflict(conflict, item))) {
         update();
         return;
       }
@@ -153,7 +129,7 @@ export function pendingMemoPanel() {
     }
     for (const [id, item] of current) {
       const row = rows.get(id);
-      if (row && sameNotes(row.conflict, item)) {
+      if (row && sameMemoConflict(row.conflict, item)) {
         row.refresh();
         continue;
       }

@@ -1,8 +1,17 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { dailyCounts, dailyModel, localDay, shiftDay } from '../src/lib/daily';
+import {
+  dailyCounts,
+  dailyModel,
+  localDay,
+  nearbySaves,
+  reviewDays,
+  reviewPeriod,
+  shiftDay,
+} from '../src/lib/daily';
 import type { Bookmark } from '../src/lib/types';
-import { dailyText } from '../src/lib/daily-text';
+import { dailyText, periodLabel } from '../src/lib/daily-text';
+import { homeTiles } from '../src/lib/new-tab-home';
 import { currentLanguage, setLanguage } from '../src/lib/i18n';
 
 const day = '2028-03-05';
@@ -75,6 +84,108 @@ test('最近7日と前7日のマイタグを分離し、7日以上前のカー�
   const available = posts.slice(7);
   assert.notDeepEqual(a.discover, dailyModel(available, shiftDay(day, 1)).discover);
 });
+test('この頃の保存は保存日の前後3日、同じカードを除く時刻順で今日のメモの範囲を保つ', () => {
+  const anchor = card('anchor', 5, { tags: ['unrelated'] });
+  const date = (id: string, hours: number) =>
+    card(id, 0, { savedAt: new Date(2028, 1, 29, hours).toISOString() });
+  const first = date('start', -72);
+  const last = date('last', 95);
+  const near = date('near', 13);
+  const journal = card('private', 5, { daily: { journal: '2028-02-29' } });
+  const all = [
+    anchor,
+    date('after', 96),
+    last,
+    date('before', -73),
+    first,
+    near,
+    journal,
+    card('trash', 4, { trashedAt: anchor.savedAt }),
+    card('deleted', 5, { deletedAt: anchor.savedAt }),
+    card('purged', 6, { purged: true }),
+  ];
+  assert.deepEqual(nearbySaves(anchor, all), {
+    from: '2028-02-26',
+    to: '2028-03-03',
+    cards: [near, last, first],
+  });
+  assert.deepEqual(nearbySaves(anchor, all, 'only').cards, [journal]);
+  assert.deepEqual(nearbySaves(anchor, all, 'include').cards, [journal, near, last, first]);
+  assert.deepEqual(nearbySaves(anchor, [anchor]).cards, []);
+});
+
+test('再発見は日替わりも手動送りも重複を最小限にし、全候補を巡回する', () => {
+  for (let size = 0; size <= 24; size++) {
+    const cards = Array.from({ length: size }, (_, index) => card(String(index), index + 8));
+    const model = dailyModel(cards, day);
+    const tomorrow = dailyModel(cards, shiftDay(day, 1), ['discover']);
+    const count = Math.min(3, size);
+    const overlap = Math.max(0, count * 2 - size);
+    assert.equal(new Set(model.discover).size, count);
+    assert.equal(model.discover.filter((p) => tomorrow.discover.includes(p)).length, overlap);
+    assert.equal(!!model.nextDiscovery, size > 3);
+    const seen = new Set(model.discover);
+    let prev = model.discover;
+    for (let batch = 1; batch < Math.ceil(size / 3); batch++) {
+      const next = model.nextDiscovery!(batch);
+      assert.equal(prev.filter((p) => next.includes(p)).length, overlap);
+      for (const post of next) seen.add(post);
+      prev = next;
+    }
+    assert.equal(seen.size, size);
+    if (size >= 6) {
+      const grown = dailyModel([...cards, card('new', 6)], shiftDay(day, 1));
+      assert(!model.discover.some((p) => grown.discover.includes(p)));
+    }
+  }
+});
+test('再発見を切り替えても新しいタブや別のボードの3枚は変わらない', () => {
+  const input = Array.from({ length: 9 }, (_, index) =>
+    card(String(index), 10, {
+      savedAt: '2020-01-01T00:00:00Z',
+      memo: 'private',
+    }),
+  );
+  const board = dailyModel(input);
+  const [tile] = homeTiles(input, ['discover']);
+  assert.deepEqual(
+    tile.labels,
+    board.discover.map((p) => p.id),
+  );
+  assert.notDeepEqual(board.nextDiscovery!(1), board.discover);
+  assert.deepEqual(homeTiles(input, ['discover']), [tile]);
+  assert.deepEqual(dailyModel(input.reverse()).discover, board.discover);
+});
+
+test('7・30・365日ごとに前期間との増減を比較し、消えたタグも残す。未来と削除は除く', () => {
+  for (const days of reviewDays) {
+    const current = card('now', 0, { tags: ['new', 'new', 'example.com'] });
+    const oldest = card('oldest', days - 1, { tags: ['old'] });
+    const before = card('prior', days, { tags: ['gone', 'old', 'example.com'] });
+    const last = card('last', 2 * days - 1, { tags: ['old'] });
+    const items = [
+      current,
+      oldest,
+      before,
+      last,
+      card('outside', 2 * days),
+      card('future', -1),
+      card('removed', 1, { purged: true }),
+    ];
+    const review = reviewPeriod(items, day, days);
+    assert.deepEqual(review.current, [current, oldest]);
+    assert.deepEqual(review.previous, [before, last]);
+    assert.deepEqual(review.tags, [
+      { name: 'old', count: 1, previous: 2 },
+      { name: 'new', count: 1, previous: 0 },
+      { name: 'gone', count: 0, previous: 1 },
+    ]);
+    assert.equal(review.from, shiftDay(day, 1 - days));
+    assert.equal(review.prior, shiftDay(day, 1 - 2 * days));
+    assert.deepEqual(dailyModel(items, day, ['week']).review.tags, []);
+  }
+});
+
 test('見出しの5言語切替は初期化後にも効く', () => {
   const original = currentLanguage();
   try {
@@ -87,6 +198,10 @@ test('見出しの5言語切替は初期化後にも効く', () => {
     })) {
       setLanguage(locale);
       assert.equal(dailyText('today'), title);
+      assert.ok(periodLabel(365, true).includes('365'));
+      assert.ok(periodLabel(30).includes('30'));
+      assert.ok(dailyText('another').includes('3'));
+      if (locale !== 'en') assert.notEqual(dailyText('nearby'), 'Saved around this time');
     }
   } finally {
     setLanguage(original);

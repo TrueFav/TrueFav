@@ -225,16 +225,42 @@ try {
           .locator('.connection-status .pending-changes.health-warning')
           .filter({ hasText: /1件/ })
           .waitFor();
+        await waiting.keyboard.press('Escape');
+        await waiting.locator('#notifications-open').click();
+        const failed = waiting.locator('.notification-sheet [data-issue=sync]');
+        await failed.waitFor();
+        assert.doesNotMatch(await failed.innerText(), /private|XYZ|secret|https/);
+        await failed.click();
+        await waiting.locator('#settings-tab-storage[aria-selected=true]').waitFor();
         await waiting.close();
         console.log('PASS unresponsive storage estimate and pending changes');
       }
+      // 30日経った記録から通知する。通知を既読にしても再表示するたびに未読へ戻さない。
+      await page.bringToFront();
+      await page.evaluate(() => {
+        const now = Date.now();
+        Date.now = () => now + 31 * 86_400_000;
+      });
+      const bell = page.locator('#notifications-open');
+      await bell.click();
+      const backupNotice = page.locator('.notification-sheet [data-issue=backup]');
+      await backupNotice.waitFor();
+      await fit('notifications');
+      assert.doesNotMatch(await backupNotice.innerText(), /private|XYZ|secret|https/);
+      await backupNotice.click();
+      await page.locator('#settings-tab-data[aria-selected=true]').waitFor();
+      assert(await page.locator('.backup-heading').evaluate((target) => document.activeElement === target));
+      await page.keyboard.press('Escape');
+      await bell.click();
+      await backupNotice.waitFor();
+      assert.equal(await backupNotice.evaluate((el) => el.classList.contains('unread')), false);
       await page.goto(site + '/index.html?demo=1');
       await page.locator('.post-card').first().waitFor();
       assert.equal(await page.locator('.space-notice').count(), 0);
       if (!(await page.locator('.settings-button').isVisible()))
         await page.locator('.breadcrumbs button').first().click();
       await page.locator('.settings-button').click();
-      assert.equal(await page.locator('.issue-trigger,.storage-health').count(), 0);
+      assert.equal(await page.locator('.issue-trigger,.storage-health,#notifications-open').count(), 0);
       assert.deepEqual(errors, []);
       console.log('PASS', width, lang, root);
     } catch (error) {

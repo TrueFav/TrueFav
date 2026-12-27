@@ -9,6 +9,7 @@ import { button, el, iconButton } from './elements';
 import { isDemo, library, memoEditors, query, type LibraryView } from './library-state';
 import { trackMemo } from './memo-conflict';
 import { memoRecovery } from './memo-draft';
+import { setupMemoInput } from './memo-input';
 
 // 同じカードが一覧と関連カードの両方に表示されても、下書きは混ぜない。
 const memoKey = (id: string, preview: boolean) => (preview ? 'preview-memo-' : 'memo-') + id;
@@ -63,7 +64,7 @@ export function createMemoEditor(libraryView: LibraryView) {
     const input = el('textarea', 'text-input');
     input.name = 'memo';
     input.rows = 3;
-    input.maxLength = 100000;
+    setupMemoInput(input, post.memo, false, () => form.requestSubmit());
     input.placeholder = uiText('覚えておきたいことを入力', 'What would you like to remember?');
     input.setAttribute('aria-label', uiText('自分のメモ', 'My note'));
 
@@ -100,10 +101,6 @@ export function createMemoEditor(libraryView: LibraryView) {
       if (event.key === 'Escape') {
         event.preventDefault();
         close();
-      }
-      if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
-        event.preventDefault();
-        form.requestSubmit();
       }
     });
 

@@ -233,9 +233,14 @@ test('AI同意画面では言語を変更しても承認操作・コード入力
           .includes("form-action 'self' " + new URL(redirect).origin + ';'),
       );
       assert.ok(html.includes(inviteLabels[index]));
+      assert.match(html, /100.{0,22}7/);
       assert.match(html, /name="invite"[^>]*autocapitalize="none"[^>]*spellcheck="false"/);
-      assert.ok(html.includes('If you enable automatic updates in TrueFav'));
-      assert.ok(html.includes('Other text replacements always need your approval.'));
+      assert.ok(html.includes('Only actions you allow in TrueFav can be applied.'));
+      assert.ok(
+        html.includes(
+          'Text replacements are automatic only when the note still matches the version the AI read.',
+        ),
+      );
       assert.ok(html.includes('Sample &#60;AI&#62;'));
       assert.equal(html.includes('on this computer'), redirect.startsWith('http:'));
       for (const field of ['handle', 'invite', 'write'])

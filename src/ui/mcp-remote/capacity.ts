@@ -94,6 +94,23 @@ export function renderStats(summary: HTMLElement, state?: Remote, checked?: Requ
     if (advice) summary.append(hint(advice));
   }
   if (state.allowed.length) {
+    metric(
+      uiText('変更の最終受信', 'Last AI change received'),
+      state.receivedAt ? date(state.receivedAt) : '—',
+    );
+    metric(
+      uiText('端末への最終反映', 'Last AI change applied on this device'),
+      state.appliedAt ? date(state.appliedAt) : '—',
+    );
+    if (state.receiveFailed)
+      summary.append(
+        hint(
+          uiText(
+            'AIとの更新が完了していません。接続と変更履歴を確認してください。',
+            'AI updates are incomplete. Check the connection and change history.',
+          ),
+        ),
+      );
     summary.append(
       hint(
         checked?.key === state.key

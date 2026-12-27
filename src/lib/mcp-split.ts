@@ -66,6 +66,11 @@ export async function splitDigest(text: string) {
   return Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
+// 同じメモへの別の変更で照合値を使い回さず、置換前の本文もクラウドに複製しない。
+export function memoBaseDigest(requestId: string, memo: string) {
+  return splitDigest(JSON.stringify([requestId, memo]));
+}
+
 // rows は軽量形式を明示的に選択した場合だけ使う。各欄の名前と、保存日時と同じ更新日時を
 // 繰り返さない。検索語やIDを縮めたり、URLからサイト名を毎回再計算したりしない。
 function compactRow(item: Item) {

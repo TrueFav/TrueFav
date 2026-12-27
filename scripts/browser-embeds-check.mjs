@@ -7,6 +7,60 @@ const phone = { width: 360, height: 780 };
 const origin = 'https://truefav.invalid';
 const root = resolve(process.env.TRUEFAV_WEB_BUILD || 'web-dist');
 
+async function checkTikTokFailure(page, card, preview, original, calls) {
+  const fault = {
+    'x-tiktok-player': true,
+    type: 'onPlayerError',
+    value: { errorCode: 2005, errorType: 'TEST' },
+  };
+  const raw = card.locator('.embed-raw-url');
+  assert.equal(await raw.count(), 1);
+  assert.equal(await raw.isVisible(), false);
+
+  // 他の枠、別の配信元、形式違い、自動再生だけの失敗では手動再生の機会を残す。
+  await preview.locator('iframe').evaluate((frame, data) => {
+    const origin = new URL(frame.src).origin;
+    const source = frame.contentWindow;
+    const send = (overrides) =>
+      window.dispatchEvent(new MessageEvent('message', { source, origin, data, ...overrides }));
+    send({ source: window });
+    send({ origin: 'https://unrelated.invalid' });
+    send({ data: { ...data, 'x-tiktok-player': false } });
+    send({ data: { ...data, value: { errorCode: 3002, errorType: 'AUTOPLAY_ERROR' } } });
+  }, fault);
+  assert.equal(await preview.locator('iframe').isVisible(), true);
+  assert.equal(await preview.locator('.embed-status').isVisible(), false);
+
+  // 外部通信を置き換えた公式枠から、準備完了の後にアプリ誘導時のエラーが届く。
+  const fail = async (container) => {
+    await container
+      .frameLocator('iframe')
+      .getByText('Loaded')
+      .evaluate((_, data) => {
+        parent.postMessage({ 'x-tiktok-player': true, type: 'onPlayerReady' }, '*');
+        parent.postMessage(data, '*');
+      }, fault);
+    await container.locator('iframe').waitFor({ state: 'detached' });
+    await container.locator('.embed-status').waitFor();
+  };
+  await fail(preview);
+  await raw.waitFor();
+  assert.equal(await preview.getAttribute('data-loaded'), null);
+  assert.equal(await card.locator('.original-link').getAttribute('href'), original);
+  assert.deepEqual(calls, []);
+
+  await preview.locator('.tiktok-open').click();
+  const modal = page.locator('.tiktok-dialog[open]');
+  await fail(modal);
+  const link = modal.locator('.dialog-footer a');
+  assert.equal(await link.isVisible(), true);
+  assert.equal(await link.getAttribute('href'), original.split('?')[0]);
+  assert.equal(calls.length, 1);
+  assert.match(calls.pop(), /player\/v1\/7180556415546731700\?autoplay=0/);
+  await page.keyboard.press('Escape');
+  await modal.waitFor({ state: 'detached' });
+}
+
 // Chrome本体の権限にも外部サイトにも触れず、許可と転送の順序を再現する。
 async function checkAutomaticShortLinks(page, calls, original) {
   await page.addInitScript(() => {
@@ -264,7 +318,7 @@ async function check(page, url) {
         X: { text: urls.X },
         YouTube: { title: 'Saved video', pageImage: thumbnails.youtube },
         ニコニコ動画: { pageImage: thumbnails.niconico, nicoTags: ['旅行'] },
-        TikTok: { title: 'Saved clip' },
+        TikTok: { title: 'Saved clip', text: extraCards.TikTok },
         ShortTikTok: { title: 'Shared clip' },
         Instagram: { instagram: { author: '@demo' }, postedAt: '2023-09-03T11:34:00.000Z' },
         SavedX: { text: 'Captured post' },
@@ -521,10 +575,9 @@ async function check(page, url) {
     assert.doesNotMatch(calls.pop(), /secret|private/);
     // 保存したタイトルは通常URLでも短縮URLでも、プレーヤーと一緒に表示する。
     if (service === 'tiktok') {
-      await cards
-        .filter({ has: page.locator('truefav-preview[data-site=tiktok]') })
-        .locator('.page-title', { hasText: 'Saved clip' })
-        .waitFor();
+      const card = cards.filter({ has: page.locator('truefav-preview[data-site=tiktok]') });
+      await card.locator('.page-title', { hasText: 'Saved clip' }).waitFor();
+      await checkTikTokFailure(page, card, preview, extraCards.TikTok, calls);
     }
     if (service === 'tiktok' && !isExtension) {
       await page.reload();

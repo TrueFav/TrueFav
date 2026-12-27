@@ -211,7 +211,7 @@ try {
     ui.getByRole('dialog').getByRole('button', { name: '閉じる', exact: true }).last().click();
   const cards = ui.locator('.post-grid .bookmark-card');
   await ui.goto('chrome-extension://' + id + '/index.html');
-  await ui.getByText('最初の「好き」を集めよう。').waitFor();
+  await ui.locator('.empty-state .first-url').waitFor();
   const pixiv = await ctx.newPage();
   const yt = await ctx.newPage();
   await pixiv.route('**/*', (route) =>

@@ -12,7 +12,7 @@ import { canSupplementWithEmbed } from '../lib/card-external';
 import type { Favorite } from '../lib/types';
 import { button, el } from './elements';
 import { embedInfoButton, xEmbedNotice } from './embed-display';
-import { officialFrame } from './embed-frame';
+import { officialFrame, watchPlayerFailure } from './embed-frame';
 import { embedLabel, embedText } from './embed-text';
 
 type Surface = Parameters<typeof resolveEmbed>[1];
@@ -163,6 +163,7 @@ export function inlineEmbed(target: EmbedTarget, surface: Surface, card: Favorit
         target.network === 'x' && surface === 'android' && document.documentElement.dataset.theme === 'dark';
       const display = dark ? { ...ready, src: ready.src + '&theme=dark' } : ready;
       frame = options.frame ? options.frame(display) : officialFrame(display, surface);
+      watchPlayerFailure(ready.network, frame, signal, () => fallback(signal));
       frame.addEventListener('load', () => slot.setAttribute('data-loaded', ''), { signal, once: true });
       frame.addEventListener('error', () => fallback(signal), { signal, once: true });
       if (target.network === 'x' || target.mode === 'widget') window.addEventListener('message', receiveSize);

@@ -1,6 +1,7 @@
 import { withDomainTag } from './domain-tags';
 import { bookmarkId } from './bookmark';
 import { commitWrites, request } from './indexed-db';
+import { markFirstSave } from './onboarding-store';
 import { libraryDatabase } from './profile-context';
 import { domainTagsEnabled, notify } from './repository-state';
 import { otherSavedLink, prepareSavedLink } from './saved-link-index';
@@ -31,11 +32,19 @@ export async function existingIncomingLink(page: Bookmark, check: () => void) {
 
 // 共有とSNS取り込みで共通。確認から確定までの間に別タブが保存しても上書きしない。
 // 削除記録やゴミ箱も「既存」として返し、呼び出し元で保留またはスキップする。
-export async function insertIncomingLink(page: Bookmark, check: () => void) {
+export async function insertIncomingLink(
+  page: Bookmark,
+  check: () => void,
+  origin: 'feed' | 'personal' = 'feed',
+) {
   const { tx, old } = await lookup(page, check, 'readwrite');
   if (old) return old;
   if (await domainTagsEnabled(tx)) page.tags = withDomainTag(page.url, page.tags);
   check();
-  await commitWrites(tx, () => saveLocalChange(tx, page));
+  await commitWrites(tx, async () => {
+    if (origin === 'personal') await markFirstSave(tx);
+    check();
+    await saveLocalChange(tx, page);
+  });
   notify();
 }

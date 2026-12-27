@@ -6,7 +6,8 @@ import { insertIncomingLink } from './incoming-link';
 import { postAuthor } from './post-details';
 import { noteUrl } from './note-url';
 import { inProfile, openedProfile } from './profile-context';
-import { importPost } from './repository';
+import { importPost, updateAnnotations } from './repository';
+import { appendQuote, sharedQuote } from './quote';
 import { enrichSharedLink } from './share-enrichment';
 import type { ShortLinkResolver } from './short-link';
 import { prepareSharedImageNote } from './shared-image-note';
@@ -21,6 +22,7 @@ export type MobileReceipt = {
   receiptId: string;
   receivedAt: string;
   text?: string;
+  quote?: true;
   title?: string;
   memo?: string;
   tags?: string[];
@@ -95,6 +97,7 @@ function readReceipt(input: unknown) {
   const text = field(data.text, 100000);
   const title = field(data.title, 2048).trim();
   const memo = normalizeMemo(field(data.memo, 100000));
+  if (data.quote !== undefined && (data.quote !== true || !text.trim() || images.length)) invalid();
   if (!text.trim() && !images.length && !memo) invalid();
   if ([text, title].some((v) => /^(?:content|file|blob|javascript|data|intent):/i.test(v.trimStart())))
     invalid();
@@ -103,6 +106,7 @@ function readReceipt(input: unknown) {
     receivedAt: stamp,
     images: Array.from(images as string[], encodedImage),
     tags: normalizeTags(tags),
+    quote: data.quote === true ? sharedQuote(text, title) : undefined,
     text,
     title,
     memo,
@@ -150,8 +154,10 @@ export async function importReceipt(
     if (destination !== 'choose' || !profileId || editor) invalid();
   }
   requireTarget(profileId);
-  const { receiptId, receivedAt, images, tags, title, text, memo } = readReceipt(input);
-  const link = linkInText(text.trim());
+  const { receiptId, receivedAt, images, tags, title, text, memo: comment, quote } = readReceipt(input);
+  if (quote && editor) invalid();
+  const memo = quote ? appendQuote(undefined, quote, comment) : comment;
+  const link = quote ? (quote.url ? { url: quote.url, text: '' } : undefined) : linkInText(text.trim());
   if (link) {
     if (new URL(link.url).hostname.replace(/\.$/, '') === 'files.truefav.invalid') invalid();
     const name = !editor && title === link.url ? '' : title;
@@ -173,18 +179,38 @@ export async function importReceipt(
     original.savedAt = original.updatedAt = receivedAt;
     const check = () => requireTarget(profileId);
     const page =
-      editor || profileId ? original : await enrichSharedLink(original, check, allowLookup, shortLinks);
-    const old = await insertIncomingLink(page, check);
+      editor || profileId || quote
+        ? original
+        : await enrichSharedLink(original, check, allowLookup, shortLinks);
+    const old = await insertIncomingLink(page, check, 'personal');
+    // 引用を選んだ場合だけ既存のメモへ追記する。再送・削除済み・別の版だった場合は上書きしない。
+    if (old && quote) {
+      if (old.deletedAt || old.trashedAt) return { status: 'conflict', id: old.id };
+      const next = appendQuote(old.memo, quote, comment);
+      const combined = normalizeTags([...old.tags, ...tags]);
+      if (next === old.memo && combined.length === old.tags.length)
+        return { status: 'duplicate', id: old.id };
+      await updateAnnotations(
+        old.id,
+        { memo: next, tags: combined },
+        (current) => {
+          check();
+          return current.url === old.url && current.updatedAt === old.updatedAt;
+        },
+        old.memo ?? '',
+      );
+      return { status: 'added', id: old.id };
+    }
     // 追加されたタグや公開情報だけの違いは、本人が入力した変更と区別する。
     if (old) return { status: existingStatus(old, original, !!name, !!editor), id: old.id };
     editor?.created?.(page);
     onCreated?.(page);
     return { status: 'added', id: page.id };
   }
-  if (isBareLink(text.trim())) invalid();
+  if (!quote && isBareLink(text.trim())) invalid();
 
   // 複数のURLが届いたら先頭だけを選ばず、文章全体を1件のメモに残す。
-  const body = [normalizeMemo(text), memo].filter(Boolean).join('\n\n');
+  const body = quote ? memo : [normalizeMemo(text), memo].filter(Boolean).join('\n\n');
   const url = noteUrl(receiptId);
   const note: Bookmark = images.length
     ? await prepareSharedImageNote({ receiptId, receivedAt, images, title, memo: body, tags })
@@ -198,7 +224,7 @@ export async function importReceipt(
         updatedAt: receivedAt,
       };
   requireTarget(profileId);
-  const added = await importPost(note);
+  const added = await importPost(note, 'personal');
   if (added) onCreated?.(note);
   return { status: added ? 'added' : 'duplicate', id: note.id };
 }

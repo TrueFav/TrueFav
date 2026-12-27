@@ -18,6 +18,9 @@
 
 [30 秒了解 TrueFav](https://truefav.github.io/videos/zh-CN/) · 在 YouTube 上观看[英语视频](https://youtu.be/fPPxbu9TdSM)或[日语视频](https://youtu.be/g6xLjA_367w)。
 
+**[手机与电脑之间的 7 种用法](https://truefav.github.io/styles/zh-CN/)**  
+回家路上查看今天的笔记。地铁上收藏的文章，周末在家用电脑慢慢读。 两台设备同步到同一 Google Drive 或 Dropbox 账号后，在外用手机，在家用电脑，都能打开同一个收藏库。
+
 ![TrueFav 简体中文演示中以卡片展示的帖子、文章和笔记](web/about/zh-CN/gallery.png)
 
 ## 随手保存，想用时再找
@@ -63,7 +66,7 @@
 
 共享范围内的 pixiv 作品在逐件授权前，AI 只能收到原网址和基本信息。phixiv 查看链接和第一张图片网址需要在云端和电脑上分别授权。
 
-可以请 AI 把对话要点整理成笔记。允许云端写入时，你可以[选择自动应用哪些更改](https://truefav.github.io/guide/zh-CN/#ai-auto-apply)。设置共享的设备会在打开列表和常规同步时接收更改。Android 还可单独开启后台应用更改。改写正文或发生冲突时需要你确认。
+可以请 AI 把对话要点整理成笔记。对于已授权的云端写入操作，设置共享的设备会在打开列表或同步时[自动应用更改](https://truefav.github.io/guide/zh-CN/#ai-auto-apply)。只有笔记仍与 AI 读取的版本一致时，系统才会自动替换正文。Android 还可单独开启后台更新。
 
 [常见问题](https://truefav.github.io/about/zh-CN/#faq) · [离线指南（日语）](docs/start.md) · [支持的浏览器（日语）](docs/browsers.md)
 
@@ -71,7 +74,7 @@
 
 ## 从源码运行
 
-此源代码对应 TrueFav **0.25.5**。Chrome 主扩展程序和 TrueFav New Tab 分别接受审核，发布时间可能不同。迁移后要释放网页版占用的空间，双方版本均须为 0.19.4 或更高。详见[如何查看当前版本](https://truefav.github.io/guide/zh-CN/#version) · [更新日志](CHANGELOG.md)。
+此源代码对应 TrueFav **0.26.0**。Chrome 主扩展程序和 TrueFav New Tab 分别接受审核，发布时间可能不同。迁移后要释放网页版占用的空间，双方版本均须为 0.19.4 或更高。详见[如何查看当前版本](https://truefav.github.io/guide/zh-CN/#version) · [更新日志](CHANGELOG.md)。
 
 请使用 Node.js 22.18 或更高版本，在项目根目录运行以下命令。在本地保存和搜索时，连接设置可以留空。
 

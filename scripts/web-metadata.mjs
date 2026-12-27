@@ -21,7 +21,7 @@ function alternatePages(base, section) {
 // 認証の戻り先やデモのクエリなどを拾わないよう、公開する静的URLだけを列挙する。
 export function officialSearchFiles() {
   const urls = [`  <url><loc>${officialSite}</loc></url>`];
-  for (const section of ['about', 'guide', 'migrate', 'videos']) {
+  for (const section of ['about', 'guide', 'migrate', 'videos', 'styles']) {
     const links = alternatePages(officialSite, section).map((attrs) => `    <xhtml:link ${attrs} />`);
     for (const lang of pageLocales) {
       const address = officialSite + section + '/' + localePath(lang);

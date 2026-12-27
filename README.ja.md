@@ -18,6 +18,9 @@ TrueFavは、SNSの投稿やWeb記事、クラウドのファイルへのリン�
 
 [30秒でわかるTrueFav](https://truefav.github.io/videos/) · YouTubeで見る　[日本語版](https://youtu.be/g6xLjA_367w) · [英語版](https://youtu.be/fPPxbu9TdSM)
 
+**[スマホとPCを行き来する、7つの活用スタイル](https://truefav.github.io/styles/)**  
+今日のメモを帰り道に確認。休日は、電車で保存した記事を自宅のPCで。 同じGoogle DriveかDropboxに同期すると、外出先のスマホと自宅のPCで同じ一覧を使えます。
+
 ![架空の投稿や記事、メモがカードで並ぶTrueFavの日本語デモ](web/about/gallery.png)
 
 ## 気軽に保存して、あとから探す
@@ -63,7 +66,7 @@ TrueFav MCP（Model Context Protocol）を使うと、新しい会話でもAIが
 
 共有対象のpixiv作品も、作品ごとに許可するまでは元のURLと基本情報だけを渡します。phixivの閲覧リンクと1枚目の画像URLは、クラウドとPCで別々に許可します。
 
-AIに会話の要点をまとめてメモに残すよう頼めます。クラウドで書き込みを許可するときに、[自動で反映する操作を選べます](https://truefav.github.io/guide/#ai-auto-apply)。共有元の端末で一覧を開いたときや同期時に取り込みます。Androidはバックグラウンド反映も別途選べます。本文の書き換えや競合は確認が必要です。
+AIに会話の要点をメモに残すよう頼めます。クラウドで書き込みを許可した操作は、共有元の端末で一覧を開いたときや同期時に[自動で反映されます](https://truefav.github.io/guide/#ai-auto-apply)。本文の自動置換には、AIが読んだ版との照合が必要です。Androidのバックグラウンド反映は任意です。
 
 [はじめに](docs/start.md) · [ブラウザ別の導入方法](docs/browsers.md) · [Web版の準備](docs/phase-2.md) · [操作ガイド](docs/guide.md) · [よくある質問](docs/faq.md)
 
@@ -71,7 +74,7 @@ AIに会話の要点をまとめてメモに残すよう頼めます。クラウ
 
 ## ソースから試す
 
-このソースのバージョンは **0.25.5** です。Chrome拡張の本体とTrueFav New Tabは別々に審査されるため、配信時期が異なる場合があります。引き継ぎ後にWeb版の容量を解放するには、両方で0.19.4以降が必要です。[今開いている版の確認方法](https://truefav.github.io/guide/#version) · [変更履歴](CHANGELOG.md)
+このソースのバージョンは **0.26.0** です。Chrome拡張の本体とTrueFav New Tabは別々に審査されるため、配信時期が異なる場合があります。引き継ぎ後にWeb版の容量を解放するには、両方で0.19.4以降が必要です。[今開いている版の確認方法](https://truefav.github.io/guide/#version) · [変更履歴](CHANGELOG.md)
 
 Node.js 22.18以上で、プロジェクトの直下から実行します。端末内での保存と検索は、接続設定を空欄のまま試せます。
 

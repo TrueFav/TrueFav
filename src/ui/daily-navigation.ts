@@ -1,6 +1,6 @@
 import { cardHeading } from '../lib/card-heading';
 import type { DailySection } from '../lib/daily';
-import { dailyText as t } from '../lib/daily-text';
+import { dailyText as t, periodLabel } from '../lib/daily-text';
 import type { Favorite } from '../lib/types';
 import type { Model } from './daily-review';
 import { button, el, type IconName } from './elements';
@@ -53,7 +53,7 @@ function summary(model: Model, day: string): Record<Panel, [number, string]> {
     resume: [model.resume.length, first(model.resume)],
     discover: [model.discover.length, first(model.discover)],
     calendar: [model.calendar.get(day)?.length ?? 0, t('savedToday')],
-    trends: [model.tags.length, model.tags[0]?.name ?? t('range')],
+    trends: [model.tags.length, model.tags[0]?.name ?? periodLabel(7)],
     week: [model.week.length, t('savedWeek')],
   };
 }
@@ -69,7 +69,7 @@ export function dailyNavigation(select: (page: DailyPage) => void) {
   overview.dataset.section = 'board';
   nav.append(overview);
   const entries = (Object.keys(panels) as Panel[]).map((key) => {
-    const tile = button(t(key), 'daily-chip', () => select(key), panels[key]);
+    const tile = button(t(key === 'week' ? 'recap' : key), 'daily-chip', () => select(key), panels[key]);
     tile.dataset.section = key;
     const count = el('strong', 'daily-total');
     const hint = el('small');

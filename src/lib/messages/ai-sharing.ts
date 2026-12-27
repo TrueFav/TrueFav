@@ -53,10 +53,10 @@ export const aiSharingMessages: TranslationTable = {
     '通过 Google 云端硬盘或 Dropbox 与 AI 共享所选卡片。',
     '透過 Google 雲端硬碟或 Dropbox 與 AI 分享所選卡片。',
   ],
-  'Save notes created by AI automatically or review them first.': [
-    'AI가 만든 메모를 자동으로 저장하거나 검토 후 저장할 수 있습니다.',
-    '自动保存 AI 创建的笔记，或先确认再保存。',
-    '自動儲存 AI 建立的筆記，或先確認再儲存。',
+  'Allow Add note to save new notes from AI automatically.': [
+    '메모 추가를 허용하면 AI가 만든 새 메모를 자동으로 저장합니다.',
+    '允许“添加笔记”后，系统会自动保存 AI 创建的新笔记。',
+    '允許「新增筆記」後，系統會自動儲存 AI 建立的新筆記。',
   ],
   'Use a local MCP server': ['이 PC에서만 연동', '使用本机 MCP 服务器', '使用本機 MCP 伺服器'],
   'Your MCP server reads a file on this PC. The connected AI can see what you share.': [

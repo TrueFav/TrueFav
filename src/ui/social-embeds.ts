@@ -1,4 +1,4 @@
-import { embedForCard, resolveEmbed } from '../integrations/embeds';
+import { planEmbed } from '../integrations/embeds';
 import { identifyYoutubePlayer } from '../integrations/youtube/extension-embed';
 import { inlineEmbed } from './inline-embed';
 import { officialFrame } from './embed-frame';
@@ -21,18 +21,21 @@ export function appendEmbed(
 ) {
   const surface = location.protocol === 'chrome-extension:' ? 'extension' : 'web';
   if (surface === 'web' && !/^https?:$/.test(location.protocol)) return;
-  const target = embedForCard(card);
-  if (!target) {
+  const plan = planEmbed(card, 'browser');
+  if (plan.kind === 'short') {
     appendShortEmbed(
       parent,
       card,
+      plan.source,
       (slot, preview, service) => appendEmbed(slot, preview, detail, service),
       surface === 'extension' ? extensionShortRedirect : undefined,
       surface === 'extension' ? allowAutomaticShortLinks : undefined,
     );
     return;
   }
-  if (target.network === 'x') {
+  if (plan.kind !== 'inline') return;
+  const { target } = plan;
+  if (plan.openInCard) {
     parent.append(inlineEmbed(target, surface, card, { shortService }));
     return;
   }

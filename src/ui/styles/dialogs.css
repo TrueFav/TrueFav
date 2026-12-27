@@ -1,3 +1,5 @@
+@import './dialog-controls.css';
+
 /* ダイアログ、フォーム、通知 */
 .dialog {
   border: 1px solid #e8dfd2;
@@ -41,10 +43,7 @@
   color: #8d7b67;
 }
 .dialog-footer {
-  display: flex;
-  align-items: center;
   justify-content: flex-end;
-  gap: 10px;
   border-top: 1px solid var(--line);
   padding: 17px 26px;
 }
@@ -63,7 +62,6 @@
 
 .tag-input-row {
   display: flex;
-  gap: 8px;
 }
 .tag-input-row .button {
   flex-shrink: 0;
@@ -74,6 +72,7 @@
 }
 .draft-tags .edit-tags:empty,
 .draft-tags .tag-suggestions:empty,
+.draft-tags .field-label[hidden],
 .tag-fields .field-label[hidden] {
   display: none;
 }
@@ -82,15 +81,11 @@
   font-weight: 500;
 }
 .edit-tags {
-  display: flex;
-  flex-wrap: wrap;
   gap: 7px;
   margin-bottom: 14px;
 }
 .editable-tag {
   display: flex;
-  max-width: 100%;
-  overflow-wrap: anywhere;
   align-items: center;
   gap: 6px;
   font-size: 11px;
@@ -120,8 +115,6 @@
 }
 
 .tag-suggestions {
-  display: flex;
-  flex-wrap: wrap;
   gap: 7px;
 }
 

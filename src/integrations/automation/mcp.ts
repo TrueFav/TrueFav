@@ -42,16 +42,8 @@ function scheduleMcpExport() {
   stopAutoApply ??= startRemoteAutoApply(
     () => panelUpdates.remote?.(),
     () => !library.loadFailed && !library.transferring && !document.querySelector('dialog[open]'),
-    (count) => {
-      if (count)
-        toast(
-          uiText(
-            '確認が必要な変更が{0}件あります。「AI連携」→「変更を確認」を開いてください。',
-            '{0} changes need review. Open AI integration and select Review changes.',
-            count,
-          ),
-        );
-    },
+    // 要確認の理由は通知箱から開ける。同じ変更を起動のたびに一時通知しない。
+    undefined,
     // 保存先の設定から「今すぐ同期」を実行できる。編集・確認中のダイアログは中断しない。
     () =>
       !library.loadFailed &&

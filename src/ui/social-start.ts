@@ -1,4 +1,5 @@
 import { getCaptureActions, updateSettings } from '../lib/client';
+import { sidebarSetupLabel } from '../lib/empty-library-text';
 import { webext } from '../lib/extension';
 import { uiText } from '../lib/i18n';
 import { hasPagePanel, pagePanelKey } from '../lib/page-panel';
@@ -34,9 +35,7 @@ export async function showSocialStart(main: HTMLElement) {
   const title = el(
     'h2',
     '',
-    hasPanel
-      ? uiText('TrueFavをどう使いますか？', 'How will you use TrueFav?')
-      : uiText('よく使うSNSを選ぶ', 'Choose your social sites'),
+    hasPanel ? sidebarSetupLabel() : uiText('よく使うSNSを選ぶ', 'Choose your social sites'),
   );
   title.id = 'social-start-title';
   panel.append(title);

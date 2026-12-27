@@ -6,6 +6,7 @@ import { button, el } from './elements';
 import { library } from './library-state';
 import { hint, type PanelActions } from './mcp-remote/common';
 import { label } from './mcp-review';
+import { showMemoDifference } from './memo-difference';
 
 export function showHistory(
   body: HTMLElement,
@@ -46,6 +47,20 @@ export function showHistory(
       hint(new Date(entry.applied).toLocaleString(currentLanguage())),
       task(uiText('取り消す', 'Undo change'), () => undo([entry])),
     );
+    if (
+      post?.updatedAt === entry.revision &&
+      post.memo &&
+      (entry.op === 'replace' || entry.op === 'append')
+    ) {
+      const details = el('details');
+      details.append(el('summary', '', uiText('本文の変更箇所', 'Changes to note text')));
+      details.ontoggle = () => {
+        if (!details.open || details.childElementCount !== 1) return;
+        const before = entry.op === 'append' ? post.memo!.slice(0, entry.length) : (entry.memo ?? '');
+        details.append(showMemoDifference(before, post.memo!, true));
+      };
+      line.append(details);
+    }
     items.append(line);
   }
   body.append(items);

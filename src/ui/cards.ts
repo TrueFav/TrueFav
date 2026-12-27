@@ -6,15 +6,13 @@ import { appendBacklinks, savedMarkdown } from './markdown-note';
 import { articles } from '../integrations/articles';
 import { dailyText } from '../lib/daily-text';
 import { journalFilterLabel } from '../lib/journal-filter';
-import { attachmentSummary } from '../lib/attachment-summary';
+import { cardDisplay } from '../lib/card-display';
 import { uiText } from '../lib/i18n';
 import { isSiteTag, sourceSite } from '../lib/domain-tags';
 import { presentationFor } from '../integrations/presentation';
-import { cardHeading } from '../lib/card-heading';
 import { bookmarkCardTitle, isPixivWorkBookmark } from '../lib/pixiv';
 import { authorProfile, postAuthor, postText } from '../lib/post-details';
 import { appendEmbed } from './social-embeds';
-import { isRepeatedLink } from '../lib/card-external';
 import { appendSearchReasons, highlightText } from './search-match';
 import { bookmarkKind, workTagGroup } from '../lib/query';
 import { clipPost, socialName, socialLabel } from '../lib/social';
@@ -84,7 +82,15 @@ export function createCards({
   // 一覧と「関連するブックマーク」で同じカードを使う。関連画面では preview が true になる。
   function postCard(post: Favorite, preview = false, retained?: RetainedCovers): HTMLElement {
     const page = post.kind === 'bookmark';
-    const { note, file, headline, title: cardTitle } = cardHeading(post);
+    const {
+      note,
+      file,
+      headline,
+      title: cardTitle,
+      titleIsUrl,
+      repeatedLink,
+      attachments: attached,
+    } = cardDisplay(post);
     const showBody = !page || !isPixivWorkBookmark(post);
     const site = page && !file && !note ? presentationFor(post.url)?.card?.(post) : undefined;
     const sample = isDemo && post.id.startsWith('demo-');
@@ -227,7 +233,6 @@ export function createCards({
         article: !!(showBody && page && library.bodyHits.get(post.id)?.excerpt),
         selectedTags: query.tags,
       });
-    const attached = attachmentSummary(post);
     if (attached) {
       const images = attachedPreview(post, attached);
       if (attached.cover !== undefined) site?.styleCover?.(images, attached.count);
@@ -269,7 +274,7 @@ export function createCards({
           savedMarkdown(note, view),
         ),
       );
-      appendBacklinks(card, note, view);
+      appendBacklinks(card, note);
     } else if (page) {
       if (site?.cover && attached?.cover === undefined) {
         const cover = site.cover({
@@ -301,13 +306,13 @@ export function createCards({
         title.rel = 'noopener noreferrer';
       }
       title.title = cardTitle;
-      if (cardTitle === post.url) title.classList.add('embed-raw-url');
+      if (titleIsUrl) title.classList.add('embed-raw-url');
       if (!preview) highlightText(title.querySelector('span') ?? title, query.text ?? '');
 
       if (site?.afterTitle && isDemo) {
         if (!site.hideTitle) card.append(title);
         card.append(site.afterTitle({ demo: isDemo, showSample: () => showSample(post), dialog }));
-      } else if (!post.social?.author || !post.text || cardTitle !== post.url) card.append(title);
+      } else if (!post.social?.author || !post.text || !titleIsUrl) card.append(title);
       if (file?.name && file.name !== cardTitle) card.append(el('div', 'file-name', file.name));
       const fileActions = el('div', 'file-actions');
       if (fileUrl && !preview)
@@ -342,7 +347,7 @@ export function createCards({
               preview: (url, label) => postLink(url, openSample, label),
             },
       );
-      if (isRepeatedLink(post)) body.classList.add('embed-raw-url');
+      if (repeatedLink) body.classList.add('embed-raw-url');
       card.append(body);
     }
 

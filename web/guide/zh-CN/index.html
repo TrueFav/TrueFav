@@ -5,7 +5,7 @@
     <meta name="referrer" content="no-referrer" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'"
+      content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; media-src 'self'; base-uri 'none'; form-action 'none'"
     />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#faf7f0" />
@@ -114,6 +114,9 @@
         <a href="#contents">详细指南</a>
       </nav>
       <article id="start" aria-label="快速入门">
+        <p class="starting-tip">
+          初次打开时，可以选择多种用途，也可以跳过这一步，直接保存卡片。所有功能都能使用。
+        </p>
         <ol class="guide-steps">
           <li>
             <h2>保存喜欢的网页</h2>
@@ -125,14 +128,14 @@
           <li>
             <h2>凭印象找回卡片</h2>
             <p>
-              在列表的搜索框中输入“靠窗”。就算忘了店名，也能靠刚才的笔记找到卡片。点按链接即可打开咖啡馆的网页。
+              如果出现“试试搜索”，请点击它。在列表的搜索框中输入“靠窗”。就算忘了店名，也能靠刚才的笔记找到卡片。点按链接即可打开咖啡馆的网页。
             </p>
             <a href="#search">按标签或日期筛选 <span aria-hidden="true">→</span></a>
           </li>
           <li>
             <h2>跨设备同步（可选）</h2>
             <p>
-              卡片保存在当前浏览器中。首次保存后点击“在其他设备上使用”，即可打开“存储与同步”。请先更新所有设备并备份，再连接同一个
+              卡片保存在当前浏览器中。要在其他设备上使用，请在设置中打开“存储与同步”。先更新所有设备并备份，再连接同一个
               Google Drive 或 Dropbox 账号。
             </p>
             <a href="#sync">开始同步前的注意事项 <span aria-hidden="true">→</span></a>
@@ -143,8 +146,15 @@
             >备份</a
           >。
         </p>
+        <p>
+          打开“基本设置”→“入门指南”→“重新查看提示”，就能重新选择用途。
+          <a href="#quick-videos">观看 20 秒示例视频 <span aria-hidden="true">→</span></a>
+        </p>
       </article>
       <article id="use-cases" aria-label="按使用场景查看示例">
+        <p class="everyday-link">
+          <a href="../../styles/zh-CN/">手机与电脑之间的 7 种用法 <span aria-hidden="true">→</span></a>
+        </p>
         <ul class="guide-examples">
           <li>
             <h2>找回看过的帖子</h2>
@@ -170,6 +180,109 @@
           </li>
         </ul>
         <p>想让 AI 找出这些咖啡馆的共同点？请先<a href="#cloud-mcp">选择要共享的卡片</a>。</p>
+        <div id="quick-videos" role="group" aria-labelledby="video-heading">
+          <h2 id="video-heading">用视频了解四种用法</h2>
+          <p>每段视频 20 秒，含日文字幕，无声音。卡片和 AI 对话均为示例。</p>
+          <div class="example-videos">
+            <figure>
+              <a
+                class="example-play"
+                href="../examples/travel.mp4"
+                aria-labelledby="play-travel topic-travel"
+              >
+                <img src="../examples/travel.png" loading="lazy" width="270" height="480" alt="" />
+                <span id="play-travel"><span aria-hidden="true">▶</span> 播放</span>
+              </a>
+              <figcaption>
+                <h3 id="topic-travel">规划旅行</h3>
+                <p>把咖啡馆和散步路线的卡片关联到行程笔记。查看营业时间后，回到笔记里勾选已备好的物品。</p>
+              </figcaption>
+            </figure>
+            <figure>
+              <a
+                class="example-play"
+                href="../examples/research.mp4"
+                aria-labelledby="play-research topic-research"
+              >
+                <img src="../examples/research.png" loading="lazy" width="270" height="480" alt="" />
+                <span id="play-research"><span aria-hidden="true">▶</span> 播放</span>
+              </a>
+              <figcaption>
+                <h3 id="topic-research">找回技术文章</h3>
+                <p>搜索笔记中的“auto-fit”，找到介绍 CSS 的文章。经常看的文章可以置顶。</p>
+              </figcaption>
+            </figure>
+            <figure>
+              <a
+                class="example-play"
+                href="../examples/creative.mp4"
+                aria-labelledby="play-creative topic-creative"
+              >
+                <img src="../examples/creative.png" loading="lazy" width="270" height="480" alt="" />
+                <span id="play-creative"><span aria-hidden="true">▶</span> 播放</span>
+              </a>
+              <figcaption>
+                <h3 id="topic-creative">收集创作素材</h3>
+                <p>给图片添加“配色”标签，在同一张卡片上记下想用在封面上的天空粉和湖水蓝。</p>
+              </figcaption>
+            </figure>
+            <figure>
+              <a class="example-play" href="../examples/ai.mp4" aria-labelledby="play-ai topic-ai">
+                <img src="../examples/ai.png" loading="lazy" width="270" height="480" alt="" />
+                <span id="play-ai"><span aria-hidden="true">▶</span> 播放</span>
+              </a>
+              <figcaption>
+                <h3 id="topic-ai">和 AI 一起筹备读书会</h3>
+                <p>先确认只共享带有指定标签的阅览室和书架相关文章，再请 AI 推荐读书会的讨论话题。</p>
+              </figcaption>
+            </figure>
+            <figure>
+              <a
+                class="example-play"
+                href="../examples/journal.mp4"
+                aria-labelledby="play-journal topic-journal"
+                ><img src="../examples/journal.png" width="270" height="480" alt="" loading="lazy" /><span
+                  id="play-journal"
+                  ><span aria-hidden="true">▶</span> 播放</span
+                ></a
+              >
+              <figcaption>
+                <h3 id="topic-journal">今天的笔记与待办事项</h3>
+                <p>在手机上记下买面包的计划，同步后在电脑的看板上勾选。</p>
+              </figcaption>
+            </figure>
+            <figure>
+              <a
+                class="example-play"
+                href="../examples/bookmarks.mp4"
+                aria-labelledby="play-bookmarks topic-bookmarks"
+                ><img src="../examples/bookmarks.png" width="270" height="480" alt="" loading="lazy" /><span
+                  id="play-bookmarks"
+                  ><span aria-hidden="true">▶</span> 播放</span
+                ></a
+              >
+              <figcaption>
+                <h3 id="topic-bookmarks">搜索书签</h3>
+                <p>保存咖啡馆网页，然后在电脑的 Chrome 扩展中按 Alt+Shift+F 搜索“靠窗”。</p>
+              </figcaption>
+            </figure>
+            <figure>
+              <a
+                class="example-play"
+                href="../examples/reading.mp4"
+                aria-labelledby="play-reading topic-reading"
+                ><img src="../examples/reading.png" width="270" height="480" alt="" loading="lazy" /><span
+                  id="play-reading"
+                  ><span aria-hidden="true">▶</span> 播放</span
+                ></a
+              >
+              <figcaption>
+                <h3 id="topic-reading">稍后阅读</h3>
+                <p>在手机上把关于晚霞的文章加入稍后查看列表，再从电脑的看板打开。</p>
+              </figcaption>
+            </figure>
+          </div>
+        </div>
       </article>
       <div class="layout">
         <nav id="contents" aria-label="本页目录">
@@ -385,6 +498,7 @@
                 </li>
                 <li>
                   点击<strong>“保存搜索条件”</strong>并取个名字。下次从侧栏的“已保存的搜索条件”中选择即可。点击名称旁的铅笔可以重命名或删除搜索条件。删除后卡片仍会保留。
+                  在列表中修改条件，点击已保存的搜索条件旁的铅笔，选择“用当前搜索条件覆盖”并保存。
                 </li>
                 <li>如果作者名称旁有放大镜，点击它即可查看从同一账号保存的卡片。</li>
                 <li>在“我的标签”中点击标签旁的图钉即可置顶。再次点击即可取消置顶。</li>
@@ -417,7 +531,19 @@
                 扩展程序中关闭<strong>“保存可搜索的文章正文”</strong>，即可停止获取新正文和重新访问时的更新。已保存的正文仍可搜索。如只想停止某个网站的更新，请在<strong>“重新打开文章时更新”</strong>中移除该网站。
               </p>
             </details>
+            <p>
+              尚未使用标签时会显示示例，开始输入后示例就会消失。只添加你选中的标签。已有标签时，优先显示你的标签。
+            </p>
+            <p>
+              在扩展中选中文字，点击右键，确认后即可保存引用和出处。同一页面已保存时会追加到原卡片笔记。网页版添加网址时可将描述移至笔记并作为引用。在
+              Android
+              分享界面选择保存为引用时，只有最后一行单独列出的网址才作为出处。没有出处时会存为独立笔记。
+            </p>
             <h3 id="board">整理读完的文章，重温旧卡片</h3>
+            <p>
+              在卡片详情中可以查看前后 3 天保存的卡片。看板中有更多候选卡片时，可选择“再看 3
+              张”。“保存回顾”可将最近 7、30 或 365 天的数据与之前相同时长的数据进行比较。
+            </p>
             <p>
               在卡片详情中展开“稍后查看、继续查看和提醒”，选择“稍后查看”。读完后，在“看板”→“稍后查看”中点击“完成”，文章会从该列表中移除，原卡片仍会保留。
             </p>
@@ -1112,28 +1238,38 @@
             <h3>使用共享的卡片</h3>
             <p>
               试着问“看一下我打了‘阅读’标签的卡片。我经常读哪些作者的作品？请在每个例子后附上原文链接。”要保存结论，请在
-              TrueFav 和授权页面上都允许笔记请求。请 AI 新建一条笔记。你可以让 TrueFav
-              自动保存或先确认再保存。
+              TrueFav 和授权页面上都允许笔记请求。请 AI 新建一条笔记。TrueFav 验证更改后会自动保存新笔记。
             </p>
             <details id="ai-auto-apply">
               <summary>如何自动应用 AI 更改？</summary>
               <p>
-                在设置共享的设备上，打开“AI 连接”→<strong>“自动应用 AI 更改”</strong
-                >，只选择无需每次确认的操作，再点“保存自动应用设置”。可选择新增笔记、追加内容和切换 Markdown
-                复选框。兼容服务器还支持添加网址和标签。要切换复选框，还需共享笔记并允许“替换笔记”。
+                云端写入默认关闭。在设置共享的设备上打开“AI
+                连接”→“更改共享设置”，只允许无需确认即可保存的操作。在<strong>“自动应用 AI 更改”</strong
+                >中可查看这些操作，无需再次选择。
               </p>
               <p>
-                新建连接时，若允许写入，可自动应用的操作会预先勾选。取消勾选需要每次确认的操作后，再核对并同意。开启后，此连接中获准写入的所有
-                AI 应用发来的新更改都会按设置处理。TrueFav
-                会在打开列表和常规同步时检查更改。服务器接受更改后，设备可能需要一段时间才能收到。
+                从 0.25.6 起，现有连接中已允许的操作也会自动生效。TrueFav
+                会在列表打开期间或同步时检查通过此连接获准写入的所有 AI
+                应用发来的更改。只有切换后发出、来源和内容均通过验证的更改才会自动应用。服务器接受更改后，设备可能需要一段时间才能收到。
               </p>
               <p>
-                在 Android 上使用官方服务器时，保存自动应用设置后，可单独开启“在后台应用 AI
-                更改”。仅开启通知不会自动应用更改。设备约每小时以及刷新微件时检查更改，实际时间可能推迟。修改共享设置或更换自动应用的操作后，此选项会关闭。
+                你可以允许新建笔记、追加内容、添加网址和标签。要切换 Markdown
+                复选框或替换正文，还需共享笔记并允许“替换笔记”。只有在发送和应用更改时，笔记都与 AI
+                获取的全文版本一致，才会自动替换正文。仅共享了摘录的笔记无法替换。
               </p>
               <p>
-                改写正文、与本地编辑冲突的更改和开启前收到的更改，请在“查看更改”中确认。更改会按现有设置同步和共享。如果之后没有再编辑卡片，可以在“AI
-                更改历史记录”中撤销操作。修改共享设置后，请再次确认自动应用哪些操作。
+                请在“查看更改”中确认先前的更改或未通过验证的更改。如果与本地编辑冲突，TrueFav
+                不会覆盖内容。错误的更改也可能按现有设置同步和共享。“AI 更改历史记录”保留此设备上最近的 100
+                条更改。之后未再编辑的卡片可以撤销更改。
+              </p>
+              <p>
+                在 Android 上使用官方服务器时，可单独开启“在后台应用 AI
+                更改”。仅开启通知不会启用此功能。设备约每小时以及刷新微件时检查更改，实际时间可能推迟。如果更新使自动应用的操作范围扩大，或你修改了共享设置，请重新开启此项。
+              </p>
+              <p>
+                点按主列表顶部的铃铛，查看 AI 更改历史、待确认原因、同步错误和提醒。上次确认备份满 30
+                天后，通知中心会显示提示。如果 AI 表示已受理，请让同一个 AI
+                查询结果。在共享设备上应用更改后，其他设备和 AI 搜索结果可能需要一些时间才能更新。
               </p>
             </details>
             <p>

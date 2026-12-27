@@ -1,4 +1,5 @@
 import { uiText } from '../lib/i18n';
+import { firstTagExamples } from '../lib/first-tags';
 import { applyBatchTags, updateTags } from '../lib/client';
 import { checkedBatchTags, planTagChanges, tagSelection, type TagChange } from '../lib/batch-tags';
 import { domainTag, isSiteTag } from '../lib/domain-tags';
@@ -90,7 +91,7 @@ function editBatchTags({ render, refresh }: LibraryView, ids: Set<string>) {
     fields.append(choices);
   }
 
-  const add = tagField({ site: '', tags: [], onChange: preview });
+  const add = tagField({ site: '', tags: [], onChange: preview, batch: true });
   const details = el('details', 'batch-tag-details');
   const summary = el('summary');
   const list = el('ul');
@@ -201,7 +202,13 @@ function editBatchTags({ render, refresh }: LibraryView, ids: Set<string>) {
 }
 
 // 新規カードでは保存までフォーム内だけで保持する。保存元サイトの付与はURL確定後に行う。
-export function tagField(edit?: { site: string; tags: string[]; onChange?: () => void; idPrefix?: string }) {
+export function tagField(edit?: {
+  site: string;
+  tags: string[];
+  onChange?: () => void;
+  idPrefix?: string;
+  batch?: boolean;
+}) {
   const element = el('div', edit ? 'tag-fields' : 'bookmark-field draft-tags');
   const site = edit?.site ?? '';
   const isSite = (tag: string) => isSiteTag(tag, site);
@@ -249,19 +256,24 @@ export function tagField(edit?: { site: string; tags: string[]; onChange?: () =>
 
   const candidates = library.groups.tags.map((row) => row.tag);
   const suggestions = el('div', 'tag-suggestions');
-  const frequent = el('p', 'field-label', uiText('よく使うタグ', 'Frequent tags'));
+  const frequent = el('p', 'field-label');
   const split = () => input.value.split(/[,、，\n]/).map((v) => v.trim().normalize('NFC'));
   const showSuggestions = () => {
     suggestions.replaceChildren();
     const pending = split();
     const query = pending.pop()!.toLocaleLowerCase();
-    for (const tag of candidates) {
+    const example =
+      !edit?.batch && !library.loadFailed
+        ? firstTagExamples(candidates, values, input.value, isSite)
+        : undefined;
+    for (const tag of example?.tags ?? candidates) {
       if (isSite(tag) || values.includes(tag) || pending.includes(tag)) continue;
       if (query && !tag.toLocaleLowerCase().includes(query)) continue;
       suggestions.append(button(tag, 'tag-pill', () => add([...pending, tag])));
       if (suggestions.childElementCount >= (edit ? 12 : 6)) break;
     }
-    frequent.hidden = !suggestions.childElementCount;
+    frequent.textContent = example?.label ?? uiText('よく使うタグ', 'Frequent tags');
+    frequent.hidden = !suggestions.childElementCount || (!edit && !example);
   };
 
   const draw = () => {
@@ -333,8 +345,7 @@ export function tagField(edit?: { site: string; tags: string[]; onChange?: () =>
   hint.id = (edit?.idPrefix ?? '') + 'my-tags-hint';
   input.setAttribute('aria-describedby', hint.id);
   element.append(label, chips, inputRow, hint);
-  if (edit) element.append(frequent);
-  element.append(suggestions);
+  element.append(frequent, suggestions);
   draw();
   return { element, input, read: () => add(), pending };
 }

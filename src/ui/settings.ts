@@ -8,6 +8,7 @@ import { editionLabel } from './edition';
 import { articles } from '../integrations/articles';
 import { automations } from '../integrations/automation';
 import { uiText } from '../lib/i18n';
+import { introText } from '../lib/onboarding-text';
 import { clearArticleIndex } from '../lib/client';
 import { recoveryControls } from './backup-panel';
 import { pinDisplaySetting } from './card-pins';
@@ -38,9 +39,9 @@ import { profileStatusPanel } from './profile-session';
 
 export type { SettingsTab } from './settings-sections';
 
-function guides() {
+function guides(startGuide?: LibraryView['startGuide']) {
   const links = el('div', 'settings-guides');
-  const start = guideLink(uiText('はじめての使い方', 'Getting started'));
+  const start = guideLink(startGuide ? introText.how() : introText.start());
   const examples = guideLink(uiText('目的別の使い方を見る', 'Explore ways to use TrueFav'));
   const reference = guideLink(uiText('詳しい使い方', 'Detailed reference'));
   // Web版は設置先、ガイドを同梱しない拡張版は公式サイトを開く。
@@ -50,6 +51,19 @@ function guides() {
   reference.href = href + '#contents';
   start.classList.add('settings-start');
   reference.classList.add('settings-reference');
+  if (startGuide) {
+    links.append(
+      button(
+        introText.start(),
+        'button secondary small onboarding-open',
+        () => {
+          const modal = dialog(introText.start());
+          modal.body.append(startGuide());
+        },
+        'sparkle',
+      ),
+    );
+  }
   links.append(start, examples, reference, sampleLink());
   return links;
 }
@@ -80,7 +94,12 @@ export function showLibraryGuide(view: LibraryView, kind: 'transfer' | 'connecti
   modal.body.append(content);
 }
 
-export function showSettings(view: LibraryView, tab: SettingsTab, suggested?: CloudProvider) {
+export function showSettings(
+  view: LibraryView,
+  tab: SettingsTab,
+  suggested?: CloudProvider,
+  fromNotice?: 'history' | 'review' | 'ai' | 'backup',
+) {
   if (inProfile()) {
     if (tab !== 'data') return profileStatusPanel();
     const transfer = dialog(uiText('バックアップとデータ管理', 'Backups & data'));
@@ -206,7 +225,7 @@ export function showSettings(view: LibraryView, tab: SettingsTab, suggested?: Cl
         break;
       }
       case 'ai':
-        showAiSettings(panel);
+        showAiSettings(panel, fromNotice === 'review');
         break;
       case 'data':
         showData();
@@ -239,7 +258,7 @@ export function showSettings(view: LibraryView, tab: SettingsTab, suggested?: Cl
       );
     if (!isDemo) actions.append(releaseHistory((tab) => select(options.findIndex(([id]) => id === tab))));
     if (actions.childElementCount) panel.append(actions);
-    if (!isDemo) panel.append(guides());
+    if (!isDemo) panel.append(guides(view.startGuide));
     panel.append(
       el('h3', 'settings-data-title', uiText('データの保存先', 'Where your data is stored')),
       el(
@@ -390,6 +409,20 @@ export function showSettings(view: LibraryView, tab: SettingsTab, suggested?: Cl
 
   renderTab(tab);
   modal.body.append(settingsSearch(options, panel, select, report?.show), tabs, panel);
+  if (fromNotice) {
+    // 直接開くのは通知を選んだ最初の1回だけ。タブ切り替えでは未反映の内容を取りに行かない。
+    const selector =
+      fromNotice === 'backup' ? '.backup-heading' : fromNotice === 'history' ? '.mcp-inbox' : '.mcp-remote';
+    fromNotice = undefined;
+    const target = panel.querySelector<HTMLElement>(selector);
+    if (target) {
+      if (target instanceof HTMLDetailsElement) target.open = true;
+      const focus = target.querySelector('summary') ?? target;
+      if (focus === target) focus.tabIndex = -1;
+      focus.focus({ preventScroll: true });
+      target.scrollIntoView({ block: 'start' });
+    }
+  }
   if (report) modal.body.append(report.section);
   modal.footer.append(
     ...(report ? [report.trigger] : []),

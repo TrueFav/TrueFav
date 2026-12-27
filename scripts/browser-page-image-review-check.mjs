@@ -96,7 +96,7 @@ try {
   }, reviewURL);
   const ui = await context.newPage();
   await ui.goto(new URL('/index.html', worker.url()).href);
-  const welcome = ui.getByText('最初の「好き」を集めよう。');
+  const welcome = ui.locator('.empty-state .first-url');
   await welcome.waitFor();
   const cards = ui.locator('.post-grid .bookmark-card');
   const source = await context.newPage();

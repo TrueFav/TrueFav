@@ -7,11 +7,15 @@ import { toast } from './dialogs';
 import { el } from './elements';
 import { library } from './library-state';
 import { reviewSharing } from './mcp-review-sharing';
+import { showMemoDifference } from './memo-difference';
+import { reviewReason } from '../lib/notification-issues';
+import type { ChangeReview } from '../lib/mcp-results';
 
 type Task = (title: string, work: () => Promise<void>, primary?: boolean) => HTMLButtonElement;
 type Review = {
   scope: SharingScope;
   remote: boolean;
+  reviews?: ChangeReview[];
   allowed: WriteOp[];
   task: Task;
   status: HTMLElement;
@@ -51,6 +55,8 @@ function reviewRequest(row: McpRequest, review: Review) {
   const target = 'id' in row ? library.posts.find((p) => p.id === row.id) : undefined;
   const title = el('strong', '', label(row.op));
   card.append(title);
+  const hold = review.reviews?.find((r) => r.requestId === row.requestId);
+  if (hold) card.append(hint(reviewReason(hold.reason)));
   if (target) {
     // 置き換え時はすぐ下に現在の全文を出すので、本文を繰り返さない。
     const subject =
@@ -61,14 +67,10 @@ function reviewRequest(row: McpRequest, review: Review) {
   }
   if ('title' in row && row.title) card.append(el('div', '', row.title));
   if ('url' in row) card.append(el('div', '', row.url));
-  if (row.op === 'replace' && target?.memo) {
-    card.append(
-      hint(uiText('現在のメモ', 'Current note')),
-      el('pre', '', target.memo),
-      hint(uiText('変更後', 'After')),
-    );
-  }
-  if ('memo' in row && row.memo) card.append(el('pre', '', row.memo));
+  if ((row.op === 'replace' || row.op === 'append') && target?.memo) {
+    const next = row.op === 'append' ? target.memo + '\n\n' + row.memo : row.memo;
+    card.append(showMemoDifference(target.memo, next));
+  } else if ('memo' in row && row.memo) card.append(el('pre', '', row.memo));
   if ('tags' in row && row.tags?.length)
     card.append(el('div', '', row.tags.map((tag) => '#' + tag).join(' ')));
   const preview = allowed.includes(row.op) && reviewSharing(row, scope, remote, target);

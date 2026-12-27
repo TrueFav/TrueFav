@@ -1,5 +1,6 @@
 import { androidPrivacyPage } from './android-privacy.mjs';
 import { build } from 'esbuild';
+import { writeStylePages, exampleMovies } from './styles-page.mjs';
 import { writeLibraryPages } from './library-pages.mjs';
 // Web 版の公開先には画面に必要なものだけを出す。拡張専用のファイルや設定は含めない。
 
@@ -152,6 +153,14 @@ for (const [dir, images] of Object.entries({
       await writeFile(new URL(path + file, out), await readFile('web/' + path + file));
   }
 }
+// 目的別の動画はガイドの配布物にだけ含める。オフライン用の初回キャッシュには入れない。
+await mkdir(new URL('guide/examples/', out), { recursive: true });
+for (const name of exampleMovies) {
+  for (const ext of ['mp4', 'png']) {
+    const path = 'guide/examples/' + name + '.' + ext;
+    await writeFile(new URL(path, out), await readFile('web/' + path));
+  }
+}
 // ガイド本文はこのページのDOMから読む。検索語や閲覧箇所をサーバーに送らない。
 await build({
   entryPoints: ['src/guide/search.ts'],
@@ -169,6 +178,7 @@ for (const lang of pageLocales) {
   }
 }
 await writeLibraryPages(out, site);
+await writeStylePages(out, site);
 await writeFile(new URL('android-privacy.html', out), await androidPrivacyPage());
 for (const [name, data] of shell) await writeFile(new URL(name, out), data);
 // 旧版のサービスワーカーは / と /index.html をキャッシュから返す。

@@ -1,0 +1,41 @@
+/* 同じ部品の折り返しと整列を共用し、タッチ領域と余白は各版で決める。 */
+.dialog-footer,
+.trash-row,
+.language-selector,
+.profile-check {
+  display: flex;
+  align-items: center;
+}
+.dialog-footer {
+  gap: 10px;
+}
+.trash-row,
+.language-selector {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.language-selector select {
+  font: inherit;
+  color: inherit;
+}
+.profile-check {
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+.profile-choice {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.tag-input-row {
+  gap: 8px;
+}
+.edit-tags,
+.tag-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+}
+.editable-tag {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}

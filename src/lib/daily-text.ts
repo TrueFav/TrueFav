@@ -14,6 +14,12 @@ const t = translator({
   Calendar: ['저장 달력', '保存日历', '儲存日曆'],
   'Recent tags': ['최근 태그', '近期标签', '近期標籤'],
   'Weekly recap': ['주간 요약', '每周回顾', '每週回顧'],
+  Recap: ['저장 요약', '保存回顾', '儲存回顧'],
+  'Saved around this time': ['이맘때 저장한 카드 보기', '查看这段时间保存的卡片', '查看這段時間儲存的卡片'],
+  'Show another 3 cards': ['다른 카드 3개 보기', '再看 3 张', '再看 3 張'],
+  'Last {0} days': ['최근 {0}일', '最近 {0} 天', '最近 {0} 天'],
+  'Previous {0} days': ['이전 {0}일', '此前 {0} 天', '此前 {0} 天'],
+  'Change from previous period': ['이전 기간 대비', '与上期相比', '與上期相比'],
   'Save entry': ['기록하기', '记下来', '記下來'],
   'A thought or something to do': [
     '생각이나 할 일을 적어 보세요',
@@ -70,8 +76,6 @@ const t = translator({
   ],
   'Previous month': ['이전 달', '上个月', '上個月'],
   'Next month': ['다음 달', '下个月', '下個月'],
-  'Last 7 days': ['최근 7일', '最近 7 天', '最近 7 天'],
-  'Previous 7 days': ['이전 7일', '此前 7 天', '此前 7 天'],
   'Cards saved': ['저장한 카드', '保存的卡片', '儲存的卡片'],
   'Copy prompt': ['질문 복사', '复制提问', '複製提問'],
   Copied: ['복사했습니다', '已复制', '已複製'],
@@ -121,6 +125,10 @@ const phrases = {
   calendar: () => t('カレンダー', 'Calendar'),
   trends: () => t('最近のタグ', 'Recent tags'),
   week: () => t('今週のまとめ', 'Weekly recap'),
+  recap: () => t('振り返り', 'Recap'),
+  nearby: () => t('この頃の保存を見る', 'Saved around this time'),
+  another: () => t('別の3枚を見る', 'Show another 3 cards'),
+  change: () => t('前の期間との差', 'Change from previous period'),
   add: () => t('書き留める', 'Save entry'),
   entry: () => t('ひと言でも、やることでも。', 'A thought or something to do'),
   addTask: () => t('チェック項目を挿入', 'Insert a task'),
@@ -168,8 +176,6 @@ const phrases = {
     ),
   back: () => t('前の月', 'Previous month'),
   forward: () => t('次の月', 'Next month'),
-  range: () => t('直近7日間', 'Last 7 days'),
-  prior: () => t('その前の7日間', 'Previous 7 days'),
   count: () => t('保存したカード', 'Cards saved'),
   copy: () => t('相談文をコピー', 'Copy prompt'),
   copied: () => t('コピーしました', 'Copied'),
@@ -193,4 +199,7 @@ const phrases = {
 };
 export function dailyText(key: keyof typeof phrases) {
   return phrases[key]();
+}
+export function periodLabel(days: number, previous = false) {
+  return previous ? t('その前の{0}日間', 'Previous {0} days', days) : t('直近{0}日間', 'Last {0} days', days);
 }

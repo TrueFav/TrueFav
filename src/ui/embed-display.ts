@@ -3,6 +3,7 @@ import type { EmbedTarget } from '../integrations/embeds/contract';
 import type { detailPreference } from '../lib/embed-preference';
 import { dialog } from './dialogs';
 import { button, el } from './elements';
+import { watchPlayerFailure } from './embed-frame';
 import { embedLabel, embedText } from './embed-text';
 
 type Surface = Parameters<typeof resolveEmbed>[1];
@@ -95,6 +96,7 @@ export async function openEmbedDisplay(
         const result = await display(ready);
         if (result === true) return viewer?.close();
         if (result && viewer && active()) {
+          watchPlayerFailure(ready.network, result, cancel.signal, showFailure);
           viewer.body.replaceChildren(result, el('p', 'embed-status', text('fallback')));
           if (preference) viewer.body.append(previewSwitch(target, preference));
           viewer.footer.replaceChildren(original);
@@ -104,8 +106,13 @@ export async function openEmbedDisplay(
     } catch {
       // 元ページへのリンクは端末の機能や外部サービスが利用できないときも残す。
     }
+    showFailure();
+  }
+
+  function showFailure() {
     if (!active()) return;
     viewer ??= createViewer();
+    viewer.body.replaceChildren(status);
     status.textContent = text('failed');
     const retry = button(text('retry'), 'button primary embed-retry', () => {
       retry.disabled = true;

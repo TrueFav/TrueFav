@@ -15,7 +15,7 @@ try {
   const id = new URL(worker.url()).host;
   const page = await context.newPage();
   await page.goto(`chrome-extension://${id}/index.html`);
-  await page.getByText('最初の「好き」を集めよう。').waitFor();
+  await page.locator('.empty-state .first-url').waitFor();
   // All X traffic is fulfilled locally: this does not click or change the user's real X account.
   await context.route('https://x.com/**', (route) =>
     route.fulfill({
@@ -59,7 +59,7 @@ try {
   await x.evaluate((html) => document.body.insertAdjacentHTML('beforeend', html), liked(102));
   await x.waitForTimeout(600);
   await page.reload();
-  await page.getByText('最初の「好き」を集めよう。').waitFor();
+  await page.locator('.empty-state .first-url').waitFor();
   assert.equal(await page.locator('.post-card').count(), 0);
   console.log('No automatic capture on the initial and expanded likes list.');
   await x.goto('https://x.com/home');

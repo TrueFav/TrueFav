@@ -1,4 +1,5 @@
 import { libraryReviewMessages } from './messages/library-review';
+import { changeNoticeMessages } from './messages/change-notices';
 import { libraryCareMessages } from './messages/library-care';
 import { integrationTranslations } from '../integrations/translations';
 import type { TranslationTable } from './messages/table';
@@ -8,6 +9,9 @@ import { backupTranslations } from './backup-translations';
 import { batchTagTranslations } from './batch-tag-translations';
 import { launcherTranslations } from './launcher-translations';
 import { libraryShortcutTranslations } from './library-shortcut-translations';
+import { aiPairingMessages } from './messages/ai-pairing';
+import { aiAutoMessages } from './messages/ai-auto';
+import { aiIndexMessages } from './messages/ai-index';
 import { aiSetupMessages } from './messages/ai-setup';
 import { localMcpMessages } from './messages/local-mcp';
 import { aiSharingMessages } from './messages/ai-sharing';
@@ -37,10 +41,12 @@ import { sidebarSearchTranslations } from './sidebar-search-translations';
 import { storageSizeTranslations } from './storage-size-translations';
 import { syncWatchTranslations } from './sync-watch-translations';
 import { welcomeTranslations } from './welcome-translations';
+import { webNoticeMessages } from './messages/web-notices';
 
 // 利用者が保存したタイトル・メモ・タグは翻訳しない。辞書間の重複はテストで検出する。
 export const translationTables = {
   libraryReviewMessages,
+  changeNoticeMessages,
   libraryCareMessages,
   assistanceTranslations,
   autoSecurityTranslations,
@@ -48,6 +54,9 @@ export const translationTables = {
   batchTagTranslations,
   launcherTranslations,
   libraryShortcutTranslations,
+  aiPairingMessages,
+  aiAutoMessages,
+  aiIndexMessages,
   aiSetupMessages,
   aiSharingMessages,
   localMcpMessages,
@@ -77,6 +86,7 @@ export const translationTables = {
   storageSizeTranslations,
   syncWatchTranslations,
   welcomeTranslations,
+  webNoticeMessages,
   ...integrationTranslations,
 } satisfies Record<string, TranslationTable>;
 

@@ -30,6 +30,7 @@ export const library = {
 };
 
 export interface LibraryView {
+  startGuide?(): HTMLElement;
   refresh(): Promise<void>;
   render(): void;
   renderGrid(): void;

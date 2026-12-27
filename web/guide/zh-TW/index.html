@@ -5,7 +5,7 @@
     <meta name="referrer" content="no-referrer" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'"
+      content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; media-src 'self'; base-uri 'none'; form-action 'none'"
     />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#faf7f0" />
@@ -114,6 +114,9 @@
         <a href="#contents">詳細指南</a>
       </nav>
       <article id="start" aria-label="快速入門">
+        <p class="starting-tip">
+          第一次開啟時可以選擇多種用途，也可以略過這一步，直接儲存卡片。所有功能都能使用。
+        </p>
         <ol class="guide-steps">
           <li>
             <h2>儲存喜歡的網頁</h2>
@@ -125,14 +128,14 @@
           <li>
             <h2>憑印象找回卡片</h2>
             <p>
-              在清單的搜尋欄中輸入「靠窗」。即使忘記店名，也能透過剛才的筆記找到卡片。點選連結即可開啟咖啡店的網頁。
+              如果看到「試試搜尋」，請點選它。在清單的搜尋欄中輸入「靠窗」。即使忘記店名，也能透過剛才的筆記找到卡片。點選連結即可開啟咖啡店的網頁。
             </p>
             <a href="#search">依標籤或日期篩選 <span aria-hidden="true">→</span></a>
           </li>
           <li>
             <h2>跨裝置同步（選用）</h2>
             <p>
-              卡片會儲存在這個瀏覽器中。首次儲存後按下「在其他裝置上使用」即可開啟「儲存與同步」。請先更新所有裝置並備份，再連線至相同的
+              卡片會儲存在這個瀏覽器中。若想在其他裝置使用，請在設定中開啟「儲存與同步」。請先更新所有裝置並備份，再連線至相同的
               Google Drive 或 Dropbox 帳號。
             </p>
             <a href="#sync">開始同步前的注意事項 <span aria-hidden="true">→</span></a>
@@ -143,8 +146,15 @@
             >備份</a
           >。
         </p>
+        <p>
+          在「基本設定」→「入門指南」→「重新查看提示」中可重新選擇用途。
+          <a href="#quick-videos">觀看 20 秒示範影片 <span aria-hidden="true">→</span></a>
+        </p>
       </article>
       <article id="use-cases" aria-label="依使用情境查看範例">
+        <p class="everyday-link">
+          <a href="../../styles/zh-TW/">手機與電腦之間的 7 種用法 <span aria-hidden="true">→</span></a>
+        </p>
         <ul class="guide-examples">
           <li>
             <h2>找回看過的貼文</h2>
@@ -170,6 +180,109 @@
           </li>
         </ul>
         <p>想請 AI 找出這些咖啡館的共通點嗎？請先<a href="#cloud-mcp">選擇要分享的卡片</a>。</p>
+        <div id="quick-videos" role="group" aria-labelledby="video-heading">
+          <h2 id="video-heading">用影片認識四種用法</h2>
+          <p>每部影片長 20 秒，附日文字幕、無音訊。卡片和 AI 對話皆為範例。</p>
+          <div class="example-videos">
+            <figure>
+              <a
+                class="example-play"
+                href="../examples/travel.mp4"
+                aria-labelledby="play-travel topic-travel"
+              >
+                <img src="../examples/travel.png" loading="lazy" width="270" height="480" alt="" />
+                <span id="play-travel"><span aria-hidden="true">▶</span> 播放</span>
+              </a>
+              <figcaption>
+                <h3 id="topic-travel">規劃旅行</h3>
+                <p>將咖啡店和散步路線的卡片連結到行程筆記。確認營業時間後，回到筆記勾選已備妥的物品。</p>
+              </figcaption>
+            </figure>
+            <figure>
+              <a
+                class="example-play"
+                href="../examples/research.mp4"
+                aria-labelledby="play-research topic-research"
+              >
+                <img src="../examples/research.png" loading="lazy" width="270" height="480" alt="" />
+                <span id="play-research"><span aria-hidden="true">▶</span> 播放</span>
+              </a>
+              <figcaption>
+                <h3 id="topic-research">找回技術文章</h3>
+                <p>搜尋筆記中的「auto-fit」，找到介紹 CSS 的文章。常讀的文章可以釘選在清單頂端。</p>
+              </figcaption>
+            </figure>
+            <figure>
+              <a
+                class="example-play"
+                href="../examples/creative.mp4"
+                aria-labelledby="play-creative topic-creative"
+              >
+                <img src="../examples/creative.png" loading="lazy" width="270" height="480" alt="" />
+                <span id="play-creative"><span aria-hidden="true">▶</span> 播放</span>
+              </a>
+              <figcaption>
+                <h3 id="topic-creative">蒐集創作素材</h3>
+                <p>替圖片加上「配色」標籤，在同一張卡片記下想用在封面上的天空粉和湖水藍。</p>
+              </figcaption>
+            </figure>
+            <figure>
+              <a class="example-play" href="../examples/ai.mp4" aria-labelledby="play-ai topic-ai">
+                <img src="../examples/ai.png" loading="lazy" width="270" height="480" alt="" />
+                <span id="play-ai"><span aria-hidden="true">▶</span> 播放</span>
+              </a>
+              <figcaption>
+                <h3 id="topic-ai">和 AI 一起籌備讀書會</h3>
+                <p>先確認只分享加上指定標籤的閱覽室和書架相關文章，再請 AI 建議讀書會的討論話題。</p>
+              </figcaption>
+            </figure>
+            <figure>
+              <a
+                class="example-play"
+                href="../examples/journal.mp4"
+                aria-labelledby="play-journal topic-journal"
+                ><img src="../examples/journal.png" width="270" height="480" alt="" loading="lazy" /><span
+                  id="play-journal"
+                  ><span aria-hidden="true">▶</span> 播放</span
+                ></a
+              >
+              <figcaption>
+                <h3 id="topic-journal">今天的筆記與待辦事項</h3>
+                <p>在手機上記下買麵包的計畫，同步後在電腦的看板上勾選。</p>
+              </figcaption>
+            </figure>
+            <figure>
+              <a
+                class="example-play"
+                href="../examples/bookmarks.mp4"
+                aria-labelledby="play-bookmarks topic-bookmarks"
+                ><img src="../examples/bookmarks.png" width="270" height="480" alt="" loading="lazy" /><span
+                  id="play-bookmarks"
+                  ><span aria-hidden="true">▶</span> 播放</span
+                ></a
+              >
+              <figcaption>
+                <h3 id="topic-bookmarks">搜尋書籤</h3>
+                <p>儲存咖啡店網頁，再於電腦的 Chrome 擴充功能按 Alt+Shift+F 搜尋「窗邊」。</p>
+              </figcaption>
+            </figure>
+            <figure>
+              <a
+                class="example-play"
+                href="../examples/reading.mp4"
+                aria-labelledby="play-reading topic-reading"
+                ><img src="../examples/reading.png" width="270" height="480" alt="" loading="lazy" /><span
+                  id="play-reading"
+                  ><span aria-hidden="true">▶</span> 播放</span
+                ></a
+              >
+              <figcaption>
+                <h3 id="topic-reading">稍後閱讀</h3>
+                <p>在手機上把介紹晚霞的文章加入稍後查看清單，再從電腦的看板開啟。</p>
+              </figcaption>
+            </figure>
+          </div>
+        </div>
       </article>
       <div class="layout">
         <nav id="contents" aria-label="本頁目錄">
@@ -385,6 +498,7 @@
                 </li>
                 <li>
                   按下<strong>「儲存搜尋條件」</strong>並命名。下次從側邊欄的「已儲存的搜尋條件」選取即可。按下名稱旁的鉛筆可以重新命名或刪除搜尋條件。刪除後卡片仍會保留。
+                  在清單中修改條件，按一下已儲存的搜尋條件旁的鉛筆，選取「以目前的搜尋條件覆寫」並儲存。
                 </li>
                 <li>如果作者名稱旁有放大鏡，按一下就能查看從同一帳號儲存的卡片。</li>
                 <li>在「我的標籤」中按下標籤旁的圖釘即可置頂。再按一次就能取消置頂。</li>
@@ -418,7 +532,19 @@
                 擴充功能中關閉「<strong>儲存可搜尋的文章正文</strong>」，即可停止擷取新正文及再次造訪時的更新。已儲存的正文仍可搜尋。若只想停止某個網站的更新，請在「<strong>重新打開文章時更新</strong>」移除該網站。
               </p>
             </details>
+            <p>
+              尚未使用標籤時會顯示範例，開始輸入後範例就會消失。只加入你選取的標籤。已有標籤時，優先顯示你的標籤。
+            </p>
+            <p>
+              在擴充功能中選取文字後按右鍵，確認後即可儲存引用和出處。同一頁面已儲存時會附加到原卡片筆記。網頁版新增網址時可將說明移至筆記並作為引用。在
+              Android
+              分享畫面選擇儲存為引用時，只有最後一行單獨列出的網址才作為出處。沒有出處時會存為獨立筆記。
+            </p>
             <h3 id="board">整理讀完的文章，回顧舊卡片</h3>
+            <p>
+              在卡片詳細資料中可以查看前後 3 天儲存的卡片。看板中有更多候選卡片時，可選取「再看 3
+              張」。「儲存回顧」可將最近 7、30 或 365 天的資料與之前相同長度的期間比較。
+            </p>
             <p>
               在卡片詳細資料中展開「稍後查看、繼續查看和提醒」，選取「稍後查看」。讀完後，在「看板」→「稍後查看」按一下「完成」，文章會從該清單移除，原卡片仍會保留。
             </p>
@@ -1116,28 +1242,38 @@
             <h3>善用收藏的卡片</h3>
             <p>
               試著問「看看我的『閱讀』卡片。我經常回頭讀哪些作者的作品？每個例子都請附上原文連結。」想記下討論結果，可以在
-              TrueFav 和授權頁面上都允許筆記請求。請 AI 新增一筆筆記。你可以讓 TrueFav
-              自動儲存，或先確認再儲存。
+              TrueFav 和授權頁面上都允許筆記請求。請 AI 新增一筆筆記。TrueFav 驗證變更後會自動儲存新筆記。
             </p>
             <details id="ai-auto-apply">
               <summary>如何自動套用 AI 變更？</summary>
               <p>
-                在設定分享的裝置上開啟「AI 連線」→<strong>「自動套用 AI 變更」</strong
-                >，只選擇不必每次確認的操作，再按「儲存自動套用設定」。可選擇新增筆記、附加內容和切換 Markdown
-                核取方塊。相容的伺服器也支援新增網址與標籤。若要切換核取方塊，還須分享筆記並允許「取代筆記」。
+                雲端寫入預設關閉。在設定分享的裝置上開啟「AI
+                連線」→「變更分享設定」，只允許無須確認就能儲存的操作。在<strong>「自動套用 AI 變更」</strong
+                >中可以查看這些操作，不必再次選擇。
               </p>
               <p>
-                建立連線時，若允許寫入，可自動套用的操作會預先勾選。取消勾選需要每次確認的操作後，再核對並同意。啟用後，此連線中獲准寫入的所有
-                AI 應用程式送來的新變更都會依設定處理。TrueFav
-                會在開啟清單和一般同步時檢查變更。伺服器接受變更後，裝置可能需要一段時間才能收到。
+                從 0.25.6 起，現有連線中已允許的操作也會切換為自動套用。TrueFav
+                會在開啟清單期間或同步時，檢查透過此連線獲准寫入的所有 AI
+                應用程式送來的變更。只有切換後發出、來源及內容均通過驗證的變更才會自動套用。伺服器接受變更後，裝置可能需要一段時間才能收到。
               </p>
               <p>
-                在 Android 上使用官方伺服器時，儲存自動套用設定後，可另外開啟「在背景套用 AI
-                變更」。僅開啟通知不會自動套用變更。裝置大約每小時及重新整理小工具時檢查變更，實際時間可能延後。修改分享設定或變更自動套用的操作後，這項功能會關閉。
+                你可以允許新增筆記、附加內容、新增網址及標籤。若要切換 Markdown
+                核取方塊或取代內文，還須分享筆記並允許「取代筆記」。只有在傳送及套用變更時，筆記都與 AI
+                取得的全文版本相符，才會自動取代內文。僅分享摘錄的筆記無法取代。
               </p>
               <p>
-                改寫內文、與本機編輯衝突的變更及啟用前收到的變更，請在「檢視變更」中確認。變更會依現有設定同步與分享。後續若未再編輯卡片，可以在「AI
-                變更記錄」中復原操作。變更分享設定後，請再次確認自動套用哪些操作。
+                請在「檢視變更」中確認先前的變更或未通過驗證的變更。若與本機編輯衝突，TrueFav
+                不會覆寫內容。錯誤的變更也可能依現有設定同步和分享。「AI 變更記錄」保留這部裝置上最近 100
+                筆變更。後續若未再編輯卡片，可以復原變更。
+              </p>
+              <p>
+                在 Android 上使用官方伺服器時，可另外開啟「在背景套用 AI
+                變更」。僅開啟通知不會啟用這項功能。裝置大約每小時及重新整理小工具時檢查變更，實際時間可能延後。如果更新使自動套用的操作範圍擴大，或你修改了分享設定，請重新開啟這個選項。
+              </p>
+              <p>
+                點選主清單上方的鈴鐺，查看 AI 變更記錄、待確認原因、同步錯誤和提醒。上次確認備份滿 30
+                天後，通知中心會顯示提示。如果 AI 表示已受理，請讓同一個 AI
+                查詢結果。在分享裝置上套用變更後，其他裝置和 AI 搜尋結果可能需要一些時間才能更新。
               </p>
             </details>
             <p>

@@ -1,5 +1,6 @@
 import { dailyModel, localDay } from './daily';
 import type { Favorite } from './types';
+import type { NoticeIssue } from './notification-issues';
 
 // 通知箱にはカードや依頼のコピーを作らない。設定を解除したものや
 // ゴミ箱に入れたものは、次の集計で既読記録からも外れる。
@@ -13,6 +14,7 @@ export function notificationInbox(
   requests: readonly string[],
   history: NoticeHistory,
   day = localDay(),
+  current: readonly NoticeIssue[] = [],
 ) {
   const scheduled = cards.filter((card) => card.daily?.remind || card.daily?.later);
   const { due, later } = dailyModel(scheduled, day, ['reminders', 'later']);
@@ -25,10 +27,16 @@ export function notificationInbox(
   });
   // 古い既読のカードが多くても、新着が「さらに表示」の内側に隠れないようにする。
   reminders.sort((a, b) => Number(b.unread) - Number(a.unread));
-  const ai = [...new Set(requests)].map((fingerprint) => 'ai:' + fingerprint);
-  const keys = [...reminders.map((item) => item.key), ...ai];
+  // 受信直後は番号だけ、端末の判定後は理由付きになる。同じ変更の既読状態は保つ。
+  const byKey = new Map(current.map((item) => [item.key, item]));
+  const issues = [...byKey.values()].map((item) => ({ ...item, unread: !read.has(item.key) }));
+  const ai = [...new Set(requests)]
+    .map((fingerprint) => 'ai:' + fingerprint)
+    .filter((key) => !byKey.has(key));
+  const keys = [...reminders.map((item) => item.key), ...ai, ...byKey.keys()];
   const unread = keys.filter((key) => !read.has(key));
   return {
+    issues,
     reminders,
     later: later.length,
     ai,

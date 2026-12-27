@@ -1,8 +1,17 @@
 import { attachmentSummary } from '../lib/attachment-summary';
 import { imageSrc } from '../lib/attachments';
 import { cardHeading, cardSource } from '../lib/card-heading';
-import { localDay, shiftDay, savedDay, type dailyModel } from '../lib/daily';
-import { dailyText as t } from '../lib/daily-text';
+import {
+  localDay,
+  reviewDays,
+  reviewPeriod,
+  shiftDay,
+  savedDay,
+  type dailyModel,
+  type ReviewDays,
+} from '../lib/daily';
+import { dailyText as t, periodLabel } from '../lib/daily-text';
+import { domainTag, isSiteTag } from '../lib/domain-tags';
 import { cacheTarget } from '../lib/file-cache';
 import { currentLanguage } from '../lib/i18n';
 import { inProfile } from '../lib/profile-context';
@@ -170,62 +179,112 @@ export function savedCalendar(
   return root;
 }
 
-function breakdown(model: Model) {
+function signed(value: number) {
+  return (value > 0 ? '+' : '') + value.toLocaleString(currentLanguage());
+}
+
+function breakdown(review: Model['review'], days: ReviewDays) {
   const stats = el('div', 'daily-stats');
+  stats.setAttribute('role', 'status');
   for (const [label, value] of [
-    [t('range'), model.week.length],
-    [t('prior'), model.previousCount],
+    [periodLabel(days), review.current.length.toLocaleString(currentLanguage())],
+    [periodLabel(days, true), review.previous.length.toLocaleString(currentLanguage())],
+    [t('change'), signed(review.current.length - review.previous.length)],
   ] as const) {
     const cell = el('div');
-    cell.append(el('strong', '', value.toLocaleString()), el('small', '', label));
+    cell.append(el('strong', '', value), el('small', '', label));
     stats.append(cell);
   }
   return stats;
 }
 
-export function weeklyReview(model: Model, day: string, open: Open, trends: boolean) {
+export function periodReview(
+  model: Model,
+  day: string,
+  open: Open,
+  trends: boolean,
+  selected: ReviewDays,
+  onSelect: (days: ReviewDays) => void,
+) {
   const root = el('div', 'daily-review');
-  root.append(el('p', 'daily-help', shiftDay(day, -6) + ' – ' + day), breakdown(model));
+  const choices = el('div', 'daily-period');
+  const controls = reviewDays.map((days) => {
+    const control = button(periodLabel(days), 'daily-chip', () => {
+      if (days === selected) return;
+      selected = days;
+      onSelect(days);
+      render();
+    });
+    control.value = String(days);
+    return control;
+  });
+  choices.append(...controls);
+  function render() {
+    for (const control of controls)
+      control.setAttribute('aria-pressed', String(control.value === String(selected)));
+    // 長い期間は選ばれたときだけ集計。新しいタブ・ウィジェットには7日分だけを使う。
+    const review = selected === 7 ? model.review : reviewPeriod(model.recent, day, selected);
+    root.lastElementChild?.remove();
+    root.append(reviewBody(review, day, selected, open, trends));
+  }
+  render();
+  root.prepend(choices);
+  return root;
+}
+
+function reviewBody(review: Model['review'], day: string, days: ReviewDays, open: Open, trends: boolean) {
+  const root = el('div', 'daily-review-body');
+  const range = periodLabel(days);
+  const prior = periodLabel(days, true);
+  const dates = review.from + ' – ' + day;
+  root.append(el('p', 'daily-help', dates), breakdown(review, days));
   if (trends) {
     root.append(
-      rows(model.tags, ({ name, count, previous }) => {
+      rows(review.tags, ({ name, count, previous }) => {
         const item = el('details', 'daily-trend');
         const head = el('summary');
         const label = el('span', '', '#' + name);
-        const change = count - previous;
         const meter = el('meter');
         meter.min = 0;
-        meter.max = model.tags[0].count;
+        meter.max = Math.max(review.tags[0].count, 1);
         meter.value = count;
-        meter.setAttribute('aria-label', t('range'));
-        head.append(label, meter, el('strong', '', count + ' (' + (change > 0 ? '+' : '') + change + ')'));
+        meter.setAttribute('aria-label', range);
+        head.append(label, meter, el('strong', '', count + ' (' + signed(count - previous) + ')'));
         item.append(head);
         item.ontoggle = () => {
-          if (item.open && item.childElementCount === 1)
+          if (!item.open || item.childElementCount > 1) return;
+          for (const [text, posts, value] of [
+            [range, review.current, count],
+            [prior, review.previous, previous],
+          ] as const) {
+            if (!value) continue;
             item.append(
+              el('h4', '', text + ' · ' + value),
               rows(
-                model.week.filter((p) => p.tags.includes(name)),
+                posts.filter((p) => p.tags.includes(name) && !isSiteTag(name, domainTag(p.url))),
                 (p) => cardButton(p, open),
               ),
             );
+          }
         };
         return item;
       }),
     );
     return root;
   }
-  if (model.week.length) {
+  if (review.current.length) {
     const ask = el('details', 'daily-ask');
     const draft = el('textarea');
     draft.rows = 6;
     draft.setAttribute('aria-label', t('ask'));
     draft.value = [
       t('prompt'),
-      shiftDay(day, -6) + ' – ' + day,
-      t('range') + ' ' + model.week.length + ' · ' + t('prior') + ' ' + model.previousCount,
-      ...model.tags
+      dates,
+      range + ' ' + review.current.length + ' · ' + prior + ' ' + review.previous.length,
+      ...review.tags
+        .filter((tag) => tag.count)
         .slice(0, 10)
-        .map((tag) => '#' + tag.name + ' ' + tag.count + ' (' + t('prior') + ' ' + tag.previous + ')'),
+        .map((tag) => '#' + tag.name + ' ' + tag.count + ' (' + prior + ' ' + tag.previous + ')'),
     ].join('\n');
     const state = el('span', 'daily-help');
     state.setAttribute('role', 'status');
@@ -243,7 +302,7 @@ export function weeklyReview(model: Model, day: string, open: Open, trends: bool
   }
   root.append(
     el('h4', '', t('count')),
-    rows(model.week, (p) => cardButton(p, open)),
+    rows(review.current, (p) => cardButton(p, open)),
   );
   return root;
 }

@@ -53,15 +53,16 @@ WEB_GUIDES = {
 }
 WEB_MEDIA = {
     'collections.css',
+    *(f'guide/examples/{name}.{ext}' for name in ('travel', 'research', 'creative', 'ai', 'journal', 'bookmarks', 'reading') for ext in ('mp4', 'png')),
     *(f'about/android/{lang}.{ext}' for lang in ('ja', 'en') for ext in ('mp4', 'png')),
     *(f'about/android/{lang}.vtt' for lang in ('ja', *DOC_LANGUAGES)),
     *(f'videos/{n}-{lang}.{ext}' for n in range(1,5) for lang in ('ja','en') for ext in ('mp4','png','vtt')),
     *(f'videos/{n}-{lang}.vtt' for n in range(1,5) for lang in ('ko','zh-CN','zh-TW')),
 }
 WEB_FILES = {
-    'android-privacy.html', 'mobile-release.json', 'guide/search.js',
+    'android-privacy.html', 'mobile-release.json', 'guide/search.js', 'styles/style.css', 'styles/stories.js',
     *WEB_MEDIA,
-    *(f'{section}/{lang}index.html' for section in ('migrate','videos') for lang in ('','en/','ko/','zh-CN/','zh-TW/')),
+    *(f'{section}/{lang}index.html' for section in ('migrate','videos','styles') for lang in ('','en/','ko/','zh-CN/','zh-TW/')),
     'manifest.webmanifest', 'sw.js', 'handoff.html', 'icons/180.png', 'icons/192.png', 'icons/512.png',
     *WEB_GUIDES,
 }
@@ -73,13 +74,14 @@ REMOTE_SOURCE = {
     'remote/wrangler.jsonc', 'remote/migrations/0001_connections.sql',
     'remote/migrations/0002_share_days.sql',
     'remote/migrations/0003_split.sql',
+    'remote/change-status.ts', 'remote/migrations/0004_change_status.sql', 'remote/test/status.test.mjs',
     'remote/test/mobile.test.mjs', 'remote/test/settings.test.mjs',
     'remote/test/flow.test.mjs', 'remote/test/clients.test.mjs', 'remote/test/runtime.mjs', 'remote/test/dropbox-fixture.ts',
     'remote/test/browser.mjs', 'remote/test/split-publisher.mjs',
 }
 # 手元の実サービス試験や過去の履歴を記した HANDOFF.md は配布しない。
 SOURCE_ROOT = {
-    'src/lib/android-privacy.json', 'web/mobile-release.json',
+    'src/lib/android-privacy.json', 'web/mobile-release.json', 'web/styles.css',
     'scripts/new-tab.json', 'public/page-panel.js',
     *REMOTE_SOURCE,
     *READMES, 'CHANGELOG.md', 'MAINTENANCE.md', 'LICENSE.txt', 'ASSETS.md', '.nvmrc', '.gitignore',
@@ -225,7 +227,7 @@ def source_files():
         'src/lib/video-thumbnail.ts', 'tests/video-thumbnail.test.ts', 'scripts/browser-video-thumbnail-check.mjs',
         'src/lib/extension-launcher.ts', 'tests/extension-launcher.test.ts',
         'scripts/browser-about-check.mjs', 'scripts/browser-guide-check.mjs', 'scripts/web-metadata.mjs',
-        'scripts/guide-index.mjs', 'scripts/browser-help-search-check.mjs', 'src/guide/search.ts',
+        'scripts/guide-index.mjs', 'scripts/browser-help-search-check.mjs', 'src/guide/search.ts', 'src/guide/example-videos.ts',
         'src/lib/guide-search.ts', 'src/lib/guide-settings.ts', 'src/ui/guide-results.ts',
         'src/ui/styles/guide-results.css', 'tests/guide-search.test.ts', 'tests/guide-settings.test.ts',
         'scripts/browser-attachment-check.mjs', 'scripts/browser-dialog-check.mjs',

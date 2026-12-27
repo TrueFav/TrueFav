@@ -27,6 +27,16 @@ export const settingSynonyms = [
 ];
 export const normalizeSetting = (text: string) => text.normalize('NFKC').toLowerCase().trim();
 
+// 同じ機能を探す語だけを共有する。端末固有の機能名は、利用可能な行でのみ追加する。
+export const settingTerms = {
+  profiles: 'PIN ロック password パスワード 暗号化 指紋',
+  transfer: '引き継ぎ 機種変更 transfer',
+  storageSize: '保存容量 storage usage 空き容量 サイズ 使用量 size',
+  icons: 'favicon ファビコン',
+  cloudAI: 'ChatGPT Claude Codex',
+  storage: 'クラウド sync',
+};
+
 // 普段の言い方を、設定画面の用語とガイドの該当箇所の両方に対応させる。
 // 文章全体が一致した時だけ使い、「ない」などの短い語では候補を広げない。
 const helpTopics = [
@@ -259,15 +269,30 @@ const topics = new Map(
 );
 export const helpTopic = (query: string) => topics.get(phraseKey(query));
 
-// 見出しだけの一致でその分類の全項目を並べない。
-export function matchesSetting(words: string[], label: string, section = '') {
+const relatedTerms = (query: string) => helpTopic(query)?.settings.map(normalizeSetting) ?? [];
+
+// 設定一覧の各行を調べる前に、検索語の分割と質問文の解釈を一度だけ行う。
+export function settingQuery(input: string) {
+  const query = normalizeSetting(input);
+  const words = query.split(/\s+/);
+  const related = relatedTerms(query);
+  const matches = (label: string, section = '') => matchesSetting(words, label, section, related);
+  return { query, words, matches };
+}
+
+export function matchesSetting(
+  words: string[],
+  label: string,
+  section = '',
+  related = relatedTerms(words.join(' ')),
+) {
   if (!words.length || !words[0]) return true;
   const topic = normalizeSetting(label);
-  if (helpTopic(words.join(' '))?.settings.some((term) => topic.includes(normalizeSetting(term))))
-    return true;
+  if (related.some((term) => topic.includes(term))) return true;
   const aliases = settingSynonyms.filter((group) => group.some((term) => topic.includes(term)));
-  const matches = (word: string) =>
+  const includes = (word: string) =>
     topic.includes(word) || aliases.some((group) => group.some((term) => term.includes(word)));
+  // 見出しだけの一致でその分類の全項目を並べない。
   const heading = normalizeSetting(section);
-  return words.some(matches) && words.every((word) => matches(word) || heading.includes(word));
+  return words.some(includes) && words.every((word) => includes(word) || heading.includes(word));
 }

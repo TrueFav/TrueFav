@@ -81,7 +81,7 @@ const ja = {
     'TrueFavの「AI連携」（旧版では「データ管理」）で「AI接続コードを発行」を押し、10分以内にここに貼り付けてください。チャットには貼らないでください。',
   write: '書き込みの依頼も許可する',
   review:
-    'TrueFavで許可した操作に限ります。メモやURLの追加、追記、タグの追加、Markdownのチェック変更は、TrueFavで自動反映を選ぶと確認なしで保存されます。これ以外の本文の置き換えは毎回確認します。接続はいつでも解除できます。',
+    'TrueFavで許可した操作だけが対象です。メモ・URL・タグの追加、追記、Markdownのチェック変更は、確認なしで保存されます。本文の置き換えも、AIが読んだ版と一致すると確認できた場合に自動で反映します。送信したAIは、サーバーに記録された処理結果や保留理由を確認できます（共有ごとに最新100件、最長7日間）。接続はいつでも解除できます。',
   approve: '接続を許可',
   deny: 'キャンセル',
   authError: '接続できませんでした',
@@ -124,7 +124,7 @@ export const messages: Record<Language, typeof ja> = {
       'In TrueFav, open AI integration (Data management in earlier versions), select “Get an AI connection code” and paste it here within 10 minutes. Never paste it into chat.',
     write: 'Also allow requests to make changes',
     review:
-      'Only actions you allow in TrueFav can be requested. If you enable automatic updates in TrueFav, AI can add notes, URLs or tags, append text and toggle Markdown checkboxes without further approval. Other text replacements always need your approval. You can disconnect at any time.',
+      'Only actions you allow in TrueFav can be applied. Adding notes, URLs and tags, appending text and toggling Markdown checkboxes can take effect without further review. Text replacements are automatic only when the note still matches the version the AI read. The AI that sent a change can check its status and any reason for review. The server makes the latest 100 results per share available for up to 7 days. You can disconnect at any time.',
     approve: 'Allow connection',
     deny: 'Cancel',
     authError: 'Could not connect',
@@ -162,7 +162,7 @@ export const messages: Record<Language, typeof ja> = {
       'TrueFav의 ‘AI 연동’(이전 버전에서는 ‘데이터 관리’)에서 ‘AI 연결 코드 발급’을 누르고 10분 이내에 여기에 붙여 넣으세요. 채팅창에는 절대 붙여 넣지 마세요.',
     write: '변경 요청도 허용',
     review:
-      'TrueFav에서 허용한 작업만 요청할 수 있습니다. 메모, URL, 태그 추가와 내용 덧붙이기, Markdown 체크박스 변경은 TrueFav에서 자동 반영을 켜면 추가 확인 없이 저장됩니다. 그 밖의 본문 교체는 매번 승인이 필요합니다. 언제든지 연결을 해제할 수 있습니다.',
+      'TrueFav에서 허용한 작업에만 적용됩니다. 메모·URL·태그 추가, 내용 덧붙이기와 Markdown 체크박스 변경은 추가 확인 없이 저장됩니다. 본문은 AI가 읽은 버전과 일치하는지 확인할 수 있을 때만 자동으로 교체됩니다. 변경을 요청한 AI는 서버에 기록된 처리 결과와 보류 사유를 확인할 수 있습니다(공유별 최근 100건, 최대 7일). 언제든지 연결을 해제할 수 있습니다.',
     approve: '연결 허용',
     deny: '취소',
     authError: '연결할 수 없습니다',
@@ -199,7 +199,7 @@ export const messages: Record<Language, typeof ja> = {
       '请在 TrueFav 的“AI 连接”（旧版为“数据管理”）中点击“获取 AI 连接码”，并在 10 分钟内将其粘贴到这里。切勿粘贴到聊天窗口。',
     write: '同时允许请求更改',
     review:
-      'AI 只能请求你在 TrueFav 中允许的操作。对于新增笔记、网址或标签、追加文字和切换 Markdown 复选框，在 TrueFav 中启用自动应用后，系统会直接保存，无需再次确认。其他正文替换仍需逐一确认。你可以随时断开连接。',
+      'AI 只能执行你在 TrueFav 中允许的操作。新建笔记、添加网址和标签、追加内容及切换 Markdown 复选框均可直接保存，无需再次确认。仅在能确认笔记仍与 AI 读取的版本一致时，才会自动替换正文。发起更改的 AI 可查询服务器记录的处理结果及待确认的原因（每个共享连接最近 100 条，最长 7 天）。你可以随时断开连接。',
     approve: '允许连接',
     deny: '取消',
     authError: '无法连接',
@@ -237,7 +237,7 @@ export const messages: Record<Language, typeof ja> = {
       '請在 TrueFav 的「AI 連線」（舊版為「資料管理」）中點選「取得 AI 連線碼」，並在 10 分鐘內貼到這裡。請勿貼到聊天視窗。',
     write: '同時允許提出變更要求',
     review:
-      'AI 只能要求執行你在 TrueFav 中允許的操作。新增筆記、網址或標籤、附加文字和切換 Markdown 核取方塊狀態等操作，在 TrueFav 中開啟自動套用後會直接儲存，無須再次確認。其他內文替換仍須逐一確認。你可以隨時中斷連線。',
+      'AI 只能執行你在 TrueFav 中允許的操作。新增筆記、網址及標籤、附加內容和切換 Markdown 核取方塊均可直接儲存，無須再次確認。只有確認筆記仍與 AI 讀取的版本相符時，才會自動取代內文。提出變更要求的 AI 可查詢伺服器記錄的處理結果與待確認的原因（每個共享連線最近 100 筆，最長 7 天）。你可以隨時中斷連線。',
     approve: '允許連線',
     deny: '取消',
     authError: '無法連線',

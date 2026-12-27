@@ -1,4 +1,5 @@
 import { MemoConflictError } from '../lib/client';
+import { editorMemo } from '../lib/memo-drafts';
 import { uiText } from '../lib/i18n';
 import { button, el } from './elements';
 
@@ -53,8 +54,7 @@ export function trackMemo(input: HTMLTextAreaElement, save: HTMLButtonElement, o
       return base;
     },
     get value() {
-      // textarea は改行を LF にそろえる。未編集なら取り込んだメモの元の改行を保つ。
-      return input.value === base.replace(/\r\n?/g, '\n') ? base : input.value;
+      return editorMemo(input.value, base);
     },
     get comparing() {
       return comparing;

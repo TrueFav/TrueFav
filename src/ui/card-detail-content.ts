@@ -3,10 +3,9 @@ import { xImageLinks } from '../integrations/x/images';
 import { appendThumbnailLink, linkedImageDetails } from './linked-image-details';
 import { appendEmbed } from './social-embeds';
 import { unpack } from '../lib/article-search';
-import { attachmentSummary } from '../lib/attachment-summary';
+import { cardDisplay } from '../lib/card-display';
 import { imageSrc } from '../lib/attachments';
 import { detailLabel } from '../lib/card-detail-labels';
-import { isRepeatedLink, singleBodyLink } from '../lib/card-external';
 import { appendDetailCopyButtons } from './copy-card-link';
 import { cardHeading, cardSource } from '../lib/card-heading';
 import { loadAttachments, readArticleBodies } from '../lib/client';
@@ -21,7 +20,7 @@ import type { Favorite } from '../lib/types';
 import { safeUrl } from '../lib/validation';
 import { dateTimeLabel } from './dates';
 import { el, icon } from './elements';
-import { isDemo, library, sampleBodies, type LibraryView } from './library-state';
+import { isDemo, library, query, sampleBodies, type LibraryView } from './library-state';
 import { savedMarkdown } from './markdown-note';
 import { appendDetailRelations } from './card-detail-relations';
 import { appendOfflineReading } from './offline-reading';
@@ -86,7 +85,7 @@ async function attachments(post: Favorite, gallery: HTMLElement) {
 
 export function readCard(post: Favorite, view: LibraryView, visit: Visit, readonly: boolean) {
   const content = el('div', 'detail-read');
-  const { note, file } = cardHeading(post);
+  const { note, file, bodyLink, repeatedLink, attachments: attached } = cardDisplay(post);
   if (!note) {
     const author = postAuthor(post);
     if (post.kind === 'bookmark' && author) content.append(el('p', 'detail-author', author));
@@ -97,9 +96,9 @@ export function readCard(post: Favorite, view: LibraryView, visit: Visit, readon
     const text = postText(post);
     if (text) {
       const original = el('p', 'detail-original', text);
-      const href = !file && !isDemo && singleBodyLink(post);
+      const href = !isDemo && bodyLink;
       if (href) {
-        if (isRepeatedLink(post)) original.classList.add('embed-raw-url');
+        if (repeatedLink) original.classList.add('embed-raw-url');
         const link = el('a', 'inline-link', text);
         link.href = link.title = href;
         link.target = '_blank';
@@ -123,7 +122,6 @@ export function readCard(post: Favorite, view: LibraryView, visit: Visit, readon
     }
   }
   if (!isDemo) appendDetailCopyButtons(content, post);
-  const attached = attachmentSummary(post);
   const links = xImageLinks(post);
   if (links.length) content.append(linkedImageDetails(links, attached?.count ?? 0));
   if (!isDemo) appendThumbnailLink(content, post);
@@ -159,6 +157,10 @@ export function readCard(post: Favorite, view: LibraryView, visit: Visit, readon
 
 export function detailRelations(post: Favorite, visit: Visit) {
   const rail = el('aside', 'detail-relations');
-  appendDetailRelations(rail, post, library.posts, visit, { expand: true, related: library.relations });
+  appendDetailRelations(rail, post, library.posts, visit, {
+    expand: true,
+    related: library.relations,
+    journal: query.journal,
+  });
   return rail;
 }

@@ -100,6 +100,7 @@ try {
   await setup.setViewportSize({ width: 1280, height: 800 });
   await setup.goto(app + 'index.html');
   const empty = setup.locator('.empty-state');
+  await empty.locator('.empty-help > summary').click();
   await empty.getByRole('button', { name: 'Set up phone sharing' }).click();
   await setup.locator('#settings-tab-social[aria-selected=true]').waitFor();
   const qr = install.locator('.shortcut-qr img');
@@ -119,6 +120,7 @@ try {
   } else assert.equal(await qr.count(), 0);
   await setup.keyboard.press('Escape');
   await setup.locator('dialog[open]').waitFor({ state: 'detached' });
+  await empty.locator('.empty-restore > summary').click();
   await empty.getByRole('button', { name: 'Storage & sync', exact: true }).click();
   await setup.locator('#settings-tab-storage[aria-selected=true]').waitFor();
   await setup.keyboard.press('Escape');
@@ -219,6 +221,8 @@ try {
     await page.goto(base);
     const first = page.locator('.empty-state');
     await first.waitFor();
+    await inspect('new-library');
+    await first.locator('.empty-help > summary').click();
     const privacy = first.locator('.empty-privacy');
     const heading = {
       ja: 'あなたのお気に入りを、私たちは預かりません。',
@@ -274,7 +278,9 @@ try {
       await page.goto(base);
       await first.waitFor();
     }
-    await first.locator('a[href*="tour=1"]').click();
+    const tour = first.locator('a[href*="tour=1"]');
+    if (await tour.isHidden()) await first.locator('.empty-help > summary').click();
+    await tour.click();
     const panel = page.locator('.demo-tour');
     await panel.waitFor();
     await inspect('start');

@@ -71,11 +71,12 @@ test('クラウドMCP設定の表示と共有範囲の変更', async (t) => {
     assert.deepEqual(expanded.scope, { all: true, tag: '', files: false, memos: true, allowed: ['replace'] });
     assert.deepEqual(expanded.details, { fullMemos: true, articles: true });
     const prompts: string[] = [];
-    Object.assign(window, { confirm: (message: string) => prompts.push(message) < 3 });
+    Object.assign(window, { confirm: (message: string) => prompts.push(message) < 2 });
     assert.equal(confirmSharing(expanded, true), false);
     assert.match(prompts[0], /メモを追加/);
-    assert.match(prompts[1], /今後保存するカード/);
-    assert.match(prompts[2], /メモ全文.*記事本文/);
+    assert.match(prompts[1], /今後の保存分を含む/);
+    assert.match(prompts[1], /メモ全文.*記事本文/);
+    assert.match(prompts[1], /AIが読んだ版/);
     input('memos').click();
     const narrowed = form.read();
     assert.deepEqual(narrowed.scope.allowed, []);
@@ -227,61 +228,24 @@ test('クラウドMCP設定の表示と共有範囲の変更', async (t) => {
     const render = (entry: Remote) => {
       body.replaceChildren();
       showConnection(body, entry, true, controls);
-      const box = body.querySelector<HTMLDetailsElement>('#remote-auto-apply')!;
-      assert.equal(box.open, false);
-      box.open = true;
-      return box;
+      return body.querySelector<HTMLDetailsElement>('#remote-auto-apply');
     };
-    const input = (op: string) => body.querySelector<HTMLInputElement>('#remote-auto-' + op)!;
-    const readOnly = render({ ...connected, allowed: [] });
-    assert.equal(readOnly.querySelectorAll('input:disabled').length, 5);
-    assert.equal(readOnly.querySelectorAll('input:checked').length, 0);
-    assert.equal(readOnly.querySelector<HTMLButtonElement>('button')!.disabled, true);
-    render({ ...connected, memos: false });
-    assert.equal(input('check').disabled, true);
-    render({ ...connected, allowed: ['append', 'bookmark', 'tags'], automaticOps: ['append'] });
-    assert.equal(input('append').checked, true);
-    assert.equal(input('note').disabled, true);
-    assert.equal(input('check').disabled, true);
-    assert.equal(input('tags').disabled, false);
-    assert.equal(input('bookmark').disabled, false);
-    assert.equal(input('tags').checked, false);
-    assert.equal(input('bookmark').checked, false);
-    assert.equal(body.querySelector('#remote-auto-replace'), null);
-
-    const work = new Map<HTMLButtonElement, () => Promise<void>>();
-    const state: Remote = { ...connected, automaticOps: ['note'] };
-    body.replaceChildren();
-    showConnection(body, state, true, {
-      ...controls,
-      task(title, run) {
-        const button = document.createElement('button');
-        button.textContent = title;
-        work.set(button, run);
-        return button;
-      },
-    });
-    const save = body.querySelector<HTMLButtonElement>('#remote-save-auto')!;
-    assert.equal(save.disabled, true);
-    assert.equal(input('note').checked, true);
-    assert.equal(input('check').checked, false);
-    assert.equal(input('append').disabled, true);
-    input('check').click();
-    assert.equal(save.disabled, false);
-    let prompt = '';
-    Object.assign(window, {
-      confirm: (text: string) => {
-        prompt = text;
-        return false;
-      },
-    });
-    await work.get(save)!();
-    assert.match(prompt, /すべてのAI.*確認せず.*\n.*Markdown/);
-    assert.doesNotMatch(prompt, /メモを追加|メモを置き換え/);
-    assert.deepEqual(state.automaticOps, ['note']);
-    assert.deepEqual(state.allowed, ['replace', 'note']);
-    input('check').click();
-    assert.equal(save.disabled, true);
+    assert.equal(render({ ...connected, allowed: [] }), null);
+    const old = render(connected)!;
+    assert.equal(old.open, false);
+    assert.match(old.textContent!, /手動で確認/);
+    assert.equal(old.querySelector('input,button'), null);
+    const partial = render({
+      ...connected,
+      allowed: ['append', 'bookmark', 'tags'],
+      automaticOps: ['append'],
+    })!;
+    assert.match(partial.textContent!, /メモに追記/);
+    assert.doesNotMatch(partial.textContent!, /URLを追加|タグを追加|置き換え/);
+    const active = render({ ...connected, automaticOps: ['note', 'check', 'replace'] })!;
+    assert.match(active.textContent!, /メモを追加.*Markdown.*メモを置き換え/);
+    assert.match(active.textContent!, /AIが読んだ版/);
+    assert.equal(active.querySelector('input,button'), null);
   });
 
   await t.test('セットアップを閉じる際に入力済みのワンタイムコードを消す', () => {

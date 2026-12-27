@@ -1,6 +1,33 @@
 * {
   box-sizing: border-box;
 }
+.everyday {
+  display: flex;
+  gap: 22px;
+  justify-content: space-between;
+  align-items: center;
+  padding: 18px clamp(18px, 3vw, 36px);
+  background: #f6e8da;
+  color: var(--ink);
+  border-radius: 16px;
+  text-decoration: none;
+  font-size: 15px;
+  line-height: 1.7;
+  margin: 0 0 30px;
+}
+.everyday strong {
+  display: block;
+  font-size: clamp(17px, 2vw, 21px);
+  color: var(--red);
+  margin-bottom: 4px;
+}
+.everyday:hover strong {
+  text-decoration: underline;
+}
+.everyday > span:last-child {
+  font-size: 26px;
+  color: var(--red);
+}
 :root {
   --ink: #382f2b;
   --red: #ae4127;

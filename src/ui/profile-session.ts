@@ -2,9 +2,10 @@ import { capturePreference, receiveProfileCaptures } from './profile-capture';
 import type { DetailVisit } from '../lib/library-visit';
 import { bindProfile, inProfile, libraryDatabase, openLibrary, reserveProfile } from '../lib/profile-context';
 import { awaitVault, openVault } from '../lib/profile-vault';
-import { profiles, type Profile, unlockProfile } from '../lib/profiles';
+import { profiles, type Profile } from '../lib/profiles';
 import { deviceRegistered, supportsDeviceUnlock, unlockWithDevice } from '../lib/profile-device';
-import { passwordField, passwordInput, resetPassword } from './password-field';
+import { passwordField, passwordInput } from './password-field';
+import { deviceUnlockLabel, unlockProfileInput } from './profile-unlock';
 export { passwordInput } from './password-field';
 import { profileSessionSync, type ProfileSessionSync } from '../lib/profile-session-sync';
 import { profileSyncControls } from './profile-sync-controls';
@@ -148,12 +149,7 @@ export async function enterProfile(app: HTMLElement) {
       const prompt = passwordField(passwordLabel(), input);
       const submit = button(unlockLabel(), 'button primary');
       submit.type = 'submit';
-      const device = button(
-        uiText('端末認証で開く', 'Use device unlock'),
-        'button primary profile-device-unlock',
-        undefined,
-        'lock',
-      );
+      const device = button(deviceUnlockLabel(), 'button primary profile-device-unlock', undefined, 'lock');
       const controller = new AbortController();
       window.addEventListener('pagehide', () => controller.abort(), {
         once: true,
@@ -177,27 +173,17 @@ export async function enterProfile(app: HTMLElement) {
           if (submit.disabled || controller.signal.aborted) return;
           submit.disabled = device.disabled = input.disabled = true;
           message.textContent = '';
-          const task = byDevice
-            ? unlockWithDevice(profile.descriptor, controller.signal)
-            : unlockProfile(profile.descriptor, input.value);
-          resetPassword(input);
-          try {
-            const unlocked = await task;
-            if (!controller.signal.aborted) resolve(unlocked);
-          } catch {
-            if (controller.signal.aborted) return;
-            submit.disabled = device.disabled = input.disabled = false;
-            message.textContent = byDevice
-              ? uiText(
-                  '端末認証で開けませんでした。もう一度試すか、パスワードで開いてください。',
-                  'Device unlock failed. Try again or use your password.',
-                )
-              : uiText(
-                  'ロックを解除できません。パスワードを確認してください。',
-                  'Unable to unlock. Check your password.',
-                );
-            input.focus();
-          }
+          const result = await unlockProfileInput(
+            profile.descriptor,
+            input,
+            controller.signal,
+            byDevice ? { unlock: unlockWithDevice } : undefined,
+          );
+          if (controller.signal.aborted) return;
+          if (result.ok) return resolve(result.key);
+          submit.disabled = device.disabled = input.disabled = false;
+          message.textContent = result.message;
+          input.focus();
         };
         device.onclick = () => void attempt(true);
         form.onsubmit = (event) => {

@@ -2,7 +2,15 @@ import { phixivAvailable } from '../src/lib/phixiv';
 import type { OAuthHelpers } from '@cloudflare/workers-oauth-provider';
 import type { D1Database, KVNamespace, RateLimit } from '@cloudflare/workers-types';
 import { isLanguage, type Language } from './languages';
-import { authorizeUrl, exchangeCode, openCloud, type CloudStore, type Provider } from './cloud';
+import { removedWithoutReport, reportResults, reports } from './change-status';
+import {
+  authorizeUrl,
+  exchangeCode,
+  openCloud,
+  type CloudStore,
+  type Provider,
+  type Receipts,
+} from './cloud';
 import { shareDaysOptions, sharingExpiresAt, type ShareDays } from '../src/lib/mcp-duration';
 import { parseRemoteIndex } from '../src/lib/mcp-remote-index';
 import { openVerifiedCatalog, parseCatalog, verifyPage, type Catalog } from '../src/lib/mcp-catalog';
@@ -180,14 +188,19 @@ export async function callback(env: Env, request: Request, provider: Provider) {
   }
 }
 
+// 本文をサーバーに残さず、接続と用途を区別する。読み取り時の版を依頼の受領証には使わない。
+export function receipts(env: Env, row: Connection, purpose: 'inbox' | 'memo-read'): Receipts {
+  const label = purpose + ' ' + row.id;
+  return {
+    issue: async (text) => seal(env, label, await hash(text)),
+    verify: async (text, receipt) =>
+      (await unseal(env, label, receipt).catch(() => null)) === (await hash(text)),
+  };
+}
+
 export function cloud(env: Env, row: Connection) {
   return unseal(env, row.provider + ' ' + row.id, row.encrypted).then((refresh) =>
-    openCloud(row.provider, config(env, row.provider), refresh, row.id, {
-      // 本文をサーバーに記録せず、接続・依頼番号・発行時刻・本文を一緒に照合する。
-      issue: async (text) => seal(env, 'inbox ' + row.id, await hash(text)),
-      verify: async (text, receipt) =>
-        (await unseal(env, 'inbox ' + row.id, receipt).catch(() => null)) === (await hash(text)),
-    }),
+    openCloud(row.provider, config(env, row.provider), refresh, row.id, receipts(env, row, 'inbox')),
   );
 }
 
@@ -693,13 +706,29 @@ export async function publisher(env: Env, request: Request, action: string, body
         (typeof id === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(id)),
     );
     const verified = verify === true ? new Set<string>() : undefined;
-    const rows = await (await cloud(env, row)).pending(id, verified);
-    return Response.json({ rows, ...(verified && { verified: [...verified], serverTime: Date.now() }) });
+    const versionVerified: Record<string, string> = {};
+    const rows = await (await cloud(env, row)).pending(id, verified, versionVerified);
+    return Response.json({
+      rows,
+      supportsStatus: true,
+      ...(verified && {
+        verified: [...verified],
+        versionVerified,
+        serverTime: Date.now(),
+      }),
+    });
+  }
+  if (action === 'report') {
+    const results = reports(body);
+    requireValid(results);
+    await reportResults(env.DB, row.id, results);
+    return Response.json({ ok: true });
   }
   if (action === 'remove') {
     const { id } = JSON.parse(body);
     requireValid(typeof id === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(id));
     await (await cloud(env, row)).remove(id);
+    await removedWithoutReport(env.DB, row.id, id);
     return Response.json({ ok: true });
   }
   throw new Fault(404);

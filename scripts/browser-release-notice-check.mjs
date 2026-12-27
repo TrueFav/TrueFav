@@ -12,10 +12,10 @@ const context = await launchFixture('', resolve(process.env.TRUEFAV_BUILD || 'di
   height: 900,
 });
 const errors = [];
-const version = '0.25.5';
+const version = '0.26.0';
 const noticeKey = 'truefav:notice:' + version;
 const previousChromeKey = 'truefav:notice:0.20.1';
-const previousWebKey = 'truefav:notice:0.25.4';
+const previousWebKey = 'truefav:notice:0.25.8';
 const feedTerms = {
   ja: ['自動取り込み', 'マイタグ', 'サムネイル'],
   en: ['automatic imports', 'default tags', 'thumbnails'],
@@ -189,6 +189,7 @@ async function checkNotice(page, lang, extension) {
     'zh-CN': '短链接',
     'zh-TW': '短連結',
   };
+  assert.ok(guidance.includes('0.25.5'));
   const [android, previousUpdates] = guidance.split('0.25.4');
   assert.ok(previousUpdates?.includes('0.25.3'));
   for (const word of ['TikTok', 'Android', 'YouTube', shortLink[lang]])
@@ -361,27 +362,31 @@ try {
   await web.locator('.post-card').first().waitFor();
   assert.equal(await web.locator(notice).count(), 0);
   // 旧版のお知らせだけ既読の端末。
-  await web.evaluate((k) => {
-    localStorage.removeItem(k);
-    localStorage.setItem('truefav:notice:0.20.4', '1');
-    localStorage.setItem('truefav:notice:0.20.6', '1');
-    localStorage.setItem('truefav:notice:0.21.0', '1');
-    localStorage.setItem('truefav:notice:0.21.1', '1');
-    localStorage.setItem('truefav:notice:0.21.2', '1');
-    localStorage.setItem('truefav:notice:0.21.3', '1');
-    localStorage.setItem('truefav:notice:0.21.4', '1');
-    localStorage.setItem('truefav:notice:0.21.5', '1');
-    localStorage.setItem('truefav:notice:0.22.0', '1');
-    localStorage.setItem('truefav:notice:0.22.1', '1');
-    localStorage.setItem('truefav:notice:0.22.2', '1');
-    localStorage.setItem('truefav:notice:0.23.1', '1');
-    localStorage.setItem('truefav:notice:0.23.2', '1');
-    localStorage.setItem('truefav:notice:0.23.3', '1');
-    localStorage.setItem('truefav:notice:0.24.0', '1');
-    localStorage.setItem('truefav:notice:0.24.1', '1');
-    localStorage.setItem('truefav:notice:0.25.3', '1');
-    localStorage.setItem('truefav:notice:0.25.4', '1');
-  }, noticeKey);
+  await web.evaluate(
+    ([k, previous]) => {
+      localStorage.removeItem(k);
+      localStorage.setItem('truefav:notice:0.20.4', '1');
+      localStorage.setItem('truefav:notice:0.20.6', '1');
+      localStorage.setItem('truefav:notice:0.21.0', '1');
+      localStorage.setItem('truefav:notice:0.21.1', '1');
+      localStorage.setItem('truefav:notice:0.21.2', '1');
+      localStorage.setItem('truefav:notice:0.21.3', '1');
+      localStorage.setItem('truefav:notice:0.21.4', '1');
+      localStorage.setItem('truefav:notice:0.21.5', '1');
+      localStorage.setItem('truefav:notice:0.22.0', '1');
+      localStorage.setItem('truefav:notice:0.22.1', '1');
+      localStorage.setItem('truefav:notice:0.22.2', '1');
+      localStorage.setItem('truefav:notice:0.23.1', '1');
+      localStorage.setItem('truefav:notice:0.23.2', '1');
+      localStorage.setItem('truefav:notice:0.23.3', '1');
+      localStorage.setItem('truefav:notice:0.24.0', '1');
+      localStorage.setItem('truefav:notice:0.24.1', '1');
+      localStorage.setItem('truefav:notice:0.25.3', '1');
+      localStorage.setItem('truefav:notice:0.25.5', '1');
+      localStorage.setItem(previous, '1');
+    },
+    [noticeKey, previousWebKey],
+  );
   await web.goto(fixture + '/index.html');
   for (const lang of Object.keys(phrases)) await checkNotice(web, lang, false);
   await checkSocialImportLink(web);

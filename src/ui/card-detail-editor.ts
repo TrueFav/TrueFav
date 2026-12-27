@@ -1,6 +1,7 @@
 import { detailLabel } from '../lib/card-detail-labels';
 import { cardHeading } from '../lib/card-heading';
-import { saveNote, updateCardDetails } from '../lib/client';
+import { saveMemoEdit } from '../lib/memo-edit';
+import { draftChanged } from '../lib/memo-drafts';
 import { domainTag } from '../lib/domain-tags';
 import { uiText } from '../lib/i18n';
 import type { Favorite } from '../lib/types';
@@ -10,6 +11,7 @@ import { button, el } from './elements';
 import { isDemo, library } from './library-state';
 import { markdownEditor, releaseMarkdown } from './markdown-note';
 import { memoRecovery } from './memo-draft';
+import { setupMemoInput } from './memo-input';
 import { tagField } from './tag-editor';
 
 // 同じカードを行き来してもフォームは一つ。DOMを保つことで表の編集中の値、
@@ -36,13 +38,11 @@ export function detailEditor(
     form.append(field);
   }
   if (!note) form.append(el('h2', 'detail-title', displayTitle));
-  const initialTitle = title?.value;
+  const initial = { title: title?.value, memo: post.memo ?? '', selectedTags: post.tags };
   const input = el('textarea', 'text-input');
   input.name = 'memo';
-  input.maxLength = 100000;
-  input.required = !!note;
   input.rows = 9;
-  input.value = post.memo ?? '';
+  const valid = setupMemoInput(input, post.memo, !!note, () => save.click());
   const field = el('label', 'bookmark-field', uiText('自分のメモ', 'My note'));
   field.append(input);
   const save = button(uiText('保存する', 'Save'), 'button primary detail-save', commit, 'check');
@@ -56,22 +56,24 @@ export function detailEditor(
     event.preventDefault();
     save.click();
   };
-  input.addEventListener('keydown', (event) => {
-    if (!event.isComposing && (event.ctrlKey || event.metaKey) && event.key === 'Enter') {
-      event.preventDefault();
-      save.click();
-    }
-  });
   function validate() {
-    save.disabled = !!note && !input.value.trim();
+    save.disabled = !valid();
   }
   input.addEventListener('input', validate);
   validate();
 
   function dirty() {
-    if (title?.value !== initialTitle || input.value !== (post.memo ?? '')) return true;
     try {
-      return JSON.stringify(tags.pending()) !== JSON.stringify(post.tags);
+      return draftChanged(
+        initial,
+        {
+          title: title?.value,
+          memo: input.value,
+          selectedTags: tags.pending(),
+          noteLinks: format.revision()?.noteLinks,
+        },
+        false,
+      );
     } catch {
       return true;
     }
@@ -96,10 +98,8 @@ export function detailEditor(
         item === latest ? { ...latest, ...fields, tags: values, updatedAt: new Date().toISOString() } : item,
       );
       library.searched = '';
-    } else if (note) {
-      await saveNote({ ...data, title: title?.value }, note, format.revision());
     } else {
-      await updateCardDetails(post, data, format.revision());
+      await saveMemoEdit(post, { ...data, title: title?.value }, format.revision());
     }
     await dispose();
     return true;

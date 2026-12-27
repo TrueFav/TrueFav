@@ -3,7 +3,7 @@ import test, { type TestContext } from 'node:test';
 import { Window } from 'happy-dom';
 import { currentLanguage, setLanguage } from '../src/lib/i18n';
 import { emptyLibrary } from '../src/ui/empty-library';
-import { firstSaveHint, foldInitialOptions } from '../src/ui/first-use';
+import { foldInitialOptions } from '../src/ui/first-use';
 
 function fixture(t: TestContext) {
   const window = new Window();
@@ -107,6 +107,59 @@ test('別の一覧を開く操作は引き継ぎ・クラウド設定を開始�
   assert.equal(options.openSettings.mock.callCount(), 0);
 });
 
+test('目的を選ぶ前からURLとメモを保存でき、復元・デモ・スマホ設定は必要なときだけ開く', (t) => {
+  const options = fixture(t);
+  for (const locale of ['ja', 'en', 'ko', 'zh-CN', 'zh-TW'] as const) {
+    setLanguage(locale);
+    for (const web of [true, false]) {
+      const welcome = document.createElement('section');
+      welcome.dataset.primaryGoal = 'notes';
+      const screen = emptyLibrary({ ...options, web, welcome });
+      assert.equal(screen.firstElementChild, welcome);
+      assert.ok(screen.querySelector('.empty-start .first-url'));
+      assert.ok(screen.querySelector('.empty-start .first-note'));
+      assert.equal(screen.querySelectorAll('.empty-more').length, 2);
+      assert.equal(screen.querySelector('details[open]'), null);
+      assert.ok(screen.querySelector('.empty-help .empty-phone-setup'));
+      assert.ok(screen.querySelector('.empty-help .empty-privacy'));
+      assert.ok(screen.querySelector('.empty-help .demo-link'));
+      assert.ok(screen.querySelector('.empty-restore .empty-migrate'));
+      assert.equal(!!screen.querySelector('.empty-social-setup'), !web);
+      for (const label of screen.querySelectorAll('summary,.empty-location')) {
+        assert.ok(label.textContent?.length);
+        if (locale !== 'en') assert.doesNotMatch(label.textContent!, /Sync, restore|Demo, phone|own library/);
+      }
+    }
+  }
+  assert.equal(options.openSettings.mock.callCount(), 0);
+  assert.equal(options.transfer.mock.callCount(), 0);
+  assert.equal(options.addBookmark.mock.callCount(), 0);
+  assert.equal(options.addNote.mock.callCount(), 0);
+});
+
+test('初回のSNS選択パネルがあれば開き直さず、選択途中の状態も保持する', (t) => {
+  const options = fixture(t);
+  const panel = document.createElement('section');
+  panel.id = 'social-start';
+  const pick = document.createElement('input');
+  pick.type = 'checkbox';
+  panel.append(pick);
+  foldInitialOptions(panel, 'Options', document.createElement('button'));
+  const welcome = document.createElement('section');
+  welcome.dataset.primaryGoal = 'social';
+  const screen = emptyLibrary({ ...options, welcome });
+  document.body.append(panel, screen);
+  const choose = screen.querySelector<HTMLButtonElement>('.empty-social-setup')!;
+  choose.click();
+  assert.equal(document.activeElement, panel.querySelector('.initial-options-toggle'));
+  assert.equal(panel.querySelector('.initial-options-body')?.hasAttribute('hidden'), false);
+  pick.click();
+  choose.click();
+  assert.equal(pick.checked, true);
+  assert.equal(panel.querySelector('.initial-options-body')?.hasAttribute('hidden'), false);
+  assert.equal(options.openSettings.mock.callCount(), 0);
+});
+
 test('初回設定は開閉と適用を分け、折りたたんでも選択を保つ', (t) => {
   fixture(t);
   const panel = document.createElement('section');
@@ -130,40 +183,10 @@ test('初回設定は開閉と適用を分け、折りたたんでも選択を�
   assert.equal(change.mock.callCount(), 0);
 });
 
-test('最初の1件にだけ同期を案内し、操作するまでは設定を開かない', (t) => {
-  fixture(t);
-  for (const surface of ['web', 'extension', 'mobile'] as const) {
-    const open = t.mock.fn(() => {});
-    const hint = firstSaveHint(surface, open);
-    hint.update(0, true, false);
-    assert.ok(hint.panel.hidden);
-    hint.update(1, true, false);
-    assert.ok(hint.panel.hidden);
-    hint.update(1, true, true);
-    assert.equal(hint.panel.hidden, false);
-    assert.match(hint.panel.textContent!, { web: /Web版/, extension: /拡張版/, mobile: /この端末/ }[surface]);
-    assert.equal(open.mock.callCount(), 0);
-    hint.panel.querySelector<HTMLButtonElement>('button.secondary')!.click();
-    hint.update(1, true, true);
-    assert.equal(open.mock.callCount(), 1);
-    assert.ok(hint.panel.hidden);
-  }
-  for (const [initial, count, eligible] of [
-    [1, 1, true],
-    [0, 3, true],
-    [0, 1, false],
-  ] as const) {
-    const hint = firstSaveHint('web', () => assert.fail());
-    hint.update(initial, true, true);
-    hint.update(count, eligible, true);
-    hint.update(1, true, true);
-    assert.ok(hint.panel.hidden);
-  }
-});
-
 test('ゴミ箱にだけ残るときと読み込み失敗時は、初回の案内と区別する', (t) => {
-  const options = { ...fixture(t), trashCount: 3 };
+  const options = { ...fixture(t), trashCount: 3, welcome: document.createElement('section') };
   const trashed = emptyLibrary(options);
+  assert.equal(trashed.contains(options.welcome), false);
   assert.equal(trashed.querySelector('.empty-privacy'), null);
   assert.equal(trashed.querySelector('.empty-transfer'), null);
   assert.doesNotMatch(trashed.textContent!, /最初の「好き」/);
@@ -172,6 +195,7 @@ test('ゴミ箱にだけ残るときと読み込み失敗時は、初回の案�
   assert.equal(options.openTrash.mock.callCount(), 1);
 
   const failed = emptyLibrary({ ...options, loadFailed: true });
+  assert.equal(failed.contains(options.welcome), false);
   assert.equal(failed.querySelector('.empty-privacy'), null);
   assert.equal(failed.querySelector('.empty-transfer'), null);
   assert.match(failed.textContent!, /ライブラリを読み込めませんでした/);

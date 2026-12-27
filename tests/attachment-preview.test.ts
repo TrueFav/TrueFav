@@ -40,7 +40,7 @@ function setup(t: TestContext) {
     assert.equal(observed.size, 0);
     return window.happyDOM.close();
   });
-  return { show: t.mock.fn((files: Attachments) => {}), report: t.mock.fn(() => {}) };
+  return { show: t.mock.fn((_files: Attachments) => {}), report: t.mock.fn(() => {}) };
 }
 
 test('画面に近い表紙だけを読み、遠ざかると解放する。表紙なしは押すまで読み込まない', async (t) => {

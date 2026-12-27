@@ -113,10 +113,15 @@ export function openMigrationLink(openData: () => void) {
   if (!match || (match[1] && !isMigrationId(match[1]))) return;
   history.replaceState(null, '', location.pathname + location.search);
   openData();
+  focusMigrationSource(match[1]);
+}
+
+// 空の一覧からも、ガイドと同じ欄へ移動する。移行元を指定しなければ選択を変えない。
+export function focusMigrationSource(source?: string) {
   const select = document.querySelector<HTMLSelectElement>('#settings-panel #migration-source');
   if (!select || select.disabled) return;
-  if (match[1]) {
-    select.value = match[1];
+  if (source && isMigrationId(source)) {
+    select.value = source;
     select.dispatchEvent(new Event('change'));
   }
   select.focus({ preventScroll: true });

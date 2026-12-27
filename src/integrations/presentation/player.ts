@@ -1,6 +1,8 @@
 import { uiText } from '../../lib/i18n';
 import type { dialog } from '../../ui/dialogs';
 import { el, icon } from '../../ui/elements';
+import { watchPlayerFailure } from '../../ui/embed-frame';
+import { embedText } from '../../ui/embed-text';
 
 // 押すまでは iframe を作らない。再生も説明文も提供元が表示し、外部の HTML やスクリプトは取り込まない。
 export function appendPlayer(
@@ -38,5 +40,19 @@ export function appendPlayer(
     ),
     external,
   );
-  modal.box.addEventListener('close', () => frame.remove(), { once: true });
+  const cancel = new AbortController();
+  watchPlayerFailure(network, frame, cancel.signal, () => {
+    frame.remove();
+    const status = el('span', 'embed-status', embedText('failed', { network }));
+    status.role = 'status';
+    modal.footer.replaceChildren(status, external);
+  });
+  modal.box.addEventListener(
+    'close',
+    () => {
+      cancel.abort();
+      frame.remove();
+    },
+    { once: true },
+  );
 }

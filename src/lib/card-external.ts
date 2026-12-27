@@ -68,9 +68,8 @@ export function canSupplementWithEmbed(post: Favorite) {
 }
 
 // 本文に投稿とは別のURLが書かれている場合は、埋め込み中もそのリンクを残す。
-export function isRepeatedLink(post: Favorite): boolean {
+export function isRepeatedLink(post: Favorite, link = singleBodyLink(post)): boolean {
   if (!post.text || !post.url || isNoteUrl(post.url)) return false;
-  const link = singleBodyLink(post);
   return (
     !!link && (link === safeUrl(post.url) || (post.kind === 'bookmark' && link === post.originalShortUrl))
   );

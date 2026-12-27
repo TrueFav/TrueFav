@@ -1,7 +1,9 @@
 import { uiText } from '../lib/i18n';
 import {
   type createShortcutStore,
+  hasSearch,
   searchCriteria,
+  searchKey,
   searchNameLimit,
   type SavedSearch,
 } from '../lib/library-shortcuts';
@@ -9,6 +11,7 @@ import type { Query } from '../lib/types';
 import { action, dialog, toast } from './dialogs';
 import { button, el, iconButton } from './elements';
 import { describeSearch } from './library-options';
+import './styles/search-replace.css';
 
 export const saveLabel = () => uiText('検索条件を保存', 'Save search');
 export const savedLabel = () => uiText('保存した検索条件', 'Saved searches');
@@ -24,7 +27,7 @@ export function savedSearchRow(
   });
   open.title = search.name + '\n' + describeSearch(search.query).join(' · ');
   const manage = iconButton(
-    uiText('「{0}」の名前を変更・削除', 'Rename or delete “{0}”', search.name),
+    uiText('「{0}」の検索条件を編集・削除', 'Edit or delete search “{0}”', search.name),
     'edit',
     () => edit(search),
   );
@@ -41,8 +44,10 @@ export function editSearch(
   change: (edit: Change) => Promise<void>,
   hint: string,
   existing?: SavedSearch,
+  temporaryFilters = false,
 ) {
-  const criteria = existing?.query ?? searchCriteria(query);
+  const current = searchCriteria(query);
+  const criteria = existing?.query ?? current;
   const fields = describeSearch(criteria);
   const modal = dialog(existing ? uiText('保存した検索条件を編集', 'Edit saved search') : saveLabel(), hint);
   modal.box.classList.add('saved-search-dialog');
@@ -58,6 +63,37 @@ export function editSearch(
   details.id = 'saved-search-criteria';
   input.setAttribute('aria-describedby', details.id);
   form.append(label, input, details);
+  // 名前だけの編集は従来どおり。開いた時点の検索内容を明示的に選んだ場合だけ上書きする。
+  const replace = el('input');
+  replace.type = 'checkbox';
+  replace.id = 'replace-search-criteria';
+  if (existing) {
+    const canReplace = !temporaryFilters && hasSearch(current) && searchKey(current) !== searchKey(criteria);
+    if (canReplace) {
+      const option = el('label', 'search-replace');
+      option.append(replace, uiText('今の検索条件で上書きする', 'Replace with the current search'));
+      const preview = el('p', 'field-hint', describeSearch(current).join(' · '));
+      preview.id = 'replacement-criteria';
+      replace.setAttribute('aria-describedby', preview.id);
+      form.append(option, preview);
+    } else {
+      form.append(
+        el(
+          'p',
+          'field-hint',
+          temporaryFilters
+            ? uiText(
+                'ピン留めとメモの絞り込みは一時的です。解除してから検索条件を保存してください。',
+                'Pinned and Notes are temporary filters. Turn them off to save a search.',
+              )
+            : uiText(
+                '条件を変えるには、一覧で検索し直してからこの画面を開きます。',
+                'To change the criteria, run a new search in your library, then reopen this dialog.',
+              ),
+        ),
+      );
+    }
+  }
   modal.body.append(form);
 
   const submit = button(uiText('保存する', 'Save'), 'button primary');
@@ -91,7 +127,10 @@ export function editSearch(
     event.preventDefault();
     if (submit.disabled) return;
     const name = input.value;
-    commit(existing ? { type: 'rename', search: existing, name } : { type: 'save', name, query: criteria });
+    if (!existing) commit({ type: 'save', name, query: criteria });
+    else if (replace.isConnected && replace.checked)
+      commit({ type: 'replace', search: existing, name, query: current });
+    else commit({ type: 'rename', search: existing, name });
   };
   if (existing)
     modal.footer.append(

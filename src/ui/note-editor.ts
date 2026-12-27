@@ -1,6 +1,7 @@
 import { showSaveDestination } from './save-destination';
 import { markdownEditor } from './markdown-note';
-import { loadAttachments, saveNote } from '../lib/client';
+import { loadAttachments } from '../lib/client';
+import { saveMemoEdit } from '../lib/memo-edit';
 import { hasDeferredImages } from '../lib/attachment-summary';
 import { attachmentEditor } from './attachments';
 import { uiText } from '../lib/i18n';
@@ -13,6 +14,7 @@ import { isDemo, library, type LibraryView } from './library-state';
 import { sharingPanel } from './mcp-card-preview';
 import { tagField } from './tag-editor';
 import { memoRecovery } from './memo-draft';
+import { setupMemoInput } from './memo-input';
 
 // 独立したメモは本文が必須。ページ用のURL・投稿者・画像取得の処理は通さない。
 export function editNote(view: LibraryView, current?: Bookmark) {
@@ -46,9 +48,9 @@ export function editNote(view: LibraryView, current?: Bookmark) {
   const memo = el('textarea', 'text-input');
   memo.name = 'memo';
   memo.rows = 7;
-  memo.required = true;
-  memo.maxLength = 100000;
-  memo.value = current?.memo ?? '';
+  const valid = setupMemoInput(memo, current?.memo, true, () => {
+    if (!save.disabled) form.requestSubmit(save);
+  });
   const titleLabel = el(
     'label',
     'bookmark-field',
@@ -74,20 +76,14 @@ export function editNote(view: LibraryView, current?: Bookmark) {
   save.type = 'submit';
   save.setAttribute('form', form.id);
   const validate = () => {
-    save.disabled = form.inert || !!images?.busy || !memo.value.trim();
+    save.disabled = form.inert || !!images?.busy || !valid();
   };
   images?.onImagesChange(validate);
   memo.addEventListener('input', validate);
-  memo.addEventListener('keydown', (event) => {
-    if (!event.isComposing && event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
-      event.preventDefault();
-      if (!save.disabled) form.requestSubmit(save);
-    }
-  });
   modal.footer.append(button(uiText('キャンセル', 'Cancel'), 'button secondary', modal.close), save);
   form.addEventListener('submit', (event) => {
     event.preventDefault();
-    if (save.disabled || !memo.value.trim()) return;
+    if (save.disabled || !valid()) return;
     const values = tags.read();
     if (!values) return;
     const input = { title: title.value, memo: memo.value, tags: values, ...images?.changes() };
@@ -114,8 +110,8 @@ export function editNote(view: LibraryView, current?: Bookmark) {
           library.searched = '';
           render();
         } else {
-          const saved = await saveNote(input, current, format.revision());
-          if (!current) created = saved;
+          const saved = await saveMemoEdit(current, input, format.revision());
+          created = saved.created;
           await clearDraft?.();
           await refresh();
         }

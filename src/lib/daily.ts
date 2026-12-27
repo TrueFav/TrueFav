@@ -1,6 +1,7 @@
 import { domainTag, isSiteTag } from './domain-tags';
+import { journalMode, matchesJournal } from './journal-filter';
 import { uncheckedTasks } from './markdown';
-import type { Favorite } from './types';
+import type { Favorite, Query } from './types';
 
 export const dailySections = [
   'journal',
@@ -50,36 +51,76 @@ function byNewest(a: Favorite, b: Favorite) {
   return a.savedAt > b.savedAt ? -1 : 1;
 }
 
-function tagTrends(week: Favorite[], previous: Favorite[]) {
+// 一覧で選んだメモの範囲だけ引き継ぐ。検索語やタグで隣り合う保存を取りこぼさない。
+export function nearbySaves(post: Favorite, cards: readonly Favorite[], journal?: Query['journal']) {
+  const day = savedDay(post);
+  const from = shiftDay(day, -3);
+  const to = shiftDay(day, 3);
+  const start = Date.parse(from + 'T00:00:00');
+  const end = Date.parse(shiftDay(to, 1) + 'T00:00:00');
+  const anchor = Date.parse(post.savedAt);
+  const mode = journalMode({ journal });
+  const nearby: { card: Favorite; distance: number }[] = [];
+  for (const card of cards) {
+    if (card.id === post.id || !active(card) || !matchesJournal(card, mode)) continue;
+    const time = Date.parse(card.savedAt);
+    if (time >= start && time < end) nearby.push({ card, distance: Math.abs(time - anchor) });
+  }
+  nearby.sort((a, b) => a.distance - b.distance || byNewest(a.card, b.card));
+  return { from, to, cards: nearby.map((item) => item.card) };
+}
+
+function tagTrends(current: Favorite[], previous: Favorite[]) {
   const counts = new Map<string, { name: string; count: number; previous: number }>();
-  for (const cards of [week, previous]) {
+  for (const cards of [current, previous]) {
     for (const post of cards) {
       if (!post.tags.length) continue;
       const domain = domainTag(post.url);
       for (const tag of new Set(post.tags)) {
         if (isSiteTag(tag, domain)) continue;
-        if (cards === week) {
-          const item = counts.get(tag) ?? { name: tag, count: 0, previous: 0 };
-          item.count++;
-          counts.set(tag, item);
-        } else {
-          const item = counts.get(tag);
-          if (item) item.previous++;
-        }
+        const item = counts.get(tag) ?? { name: tag, count: 0, previous: 0 };
+        if (cards === current) item.count++;
+        else item.previous++;
+        counts.set(tag, item);
       }
     }
   }
-  return Array.from(counts.values()).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+  return Array.from(counts.values()).sort(
+    (a, b) => b.count - a.count || b.previous - a.previous || a.name.localeCompare(b.name),
+  );
 }
 
-// 1週間以上前の候補を毎日ずらす。ランダムにすると同じ日に開き直しただけで変わってしまう。
-function rediscover(older: Favorite[], day: string) {
-  if (!older.length) return [];
-  const start = Math.floor(Date.parse(day + 'T00:00:00Z') / 86400000) % older.length;
-  return Array.from(
-    { length: Math.min(3, older.length) },
-    (_, i) => older[(start + i + older.length) % older.length],
-  );
+export const reviewDays = [7, 30, 365] as const;
+export type ReviewDays = (typeof reviewDays)[number];
+
+export function reviewPeriod(recent: readonly Favorite[], day: string, days: ReviewDays, withTags = true) {
+  const from = shiftDay(day, 1 - days);
+  const prior = shiftDay(from, -days);
+  const current: Favorite[] = [];
+  const previous: Favorite[] = [];
+  for (const post of recent) {
+    if (!active(post)) continue;
+    const date = savedDay(post);
+    if (date < prior || date > day) continue;
+    (date < from ? previous : current).push(post);
+  }
+  const tags = withTags ? tagTrends(current, previous) : [];
+  return { from, prior, current, previous, tags };
+}
+
+// 古い順の奇数・偶数番目を日替わりにする。新たに1週間経った候補は末尾に加わるので、
+// 6枚以上なら前日の3枚を避けられる。手動の送り位置はボード内だけで持つ。
+function discoveryDeck(older: Favorite[], day: string) {
+  const date = Math.floor(Date.parse(day + 'T00:00:00Z') / 86400000);
+  const groups: Favorite[][] = [[], []];
+  for (let i = 0; i < older.length; i++) groups[Math.abs(date + i) % 2].push(older[older.length - i - 1]);
+  const deck: Favorite[] = [];
+  for (const group of groups) {
+    const start = (Math.floor(Math.abs(date) / 2) * 3) % group.length;
+    for (let i = 0; i < group.length; i++) deck.push(group[(start + i) % group.length]);
+  }
+  return (batch: number) =>
+    Array.from({ length: Math.min(3, deck.length) }, (_, i) => deck[(batch * 3 + i) % deck.length]);
 }
 export function dailyModel(
   posts: readonly Favorite[],
@@ -88,22 +129,15 @@ export function dailyModel(
 ) {
   // 新しいタブは許可された集計だけを要求する。特に、未完了欄を使わない場合は本文解析を省く。
   const requested = new Set(sections);
-  const needsDates =
-    requested.has('week') ||
-    requested.has('discover') ||
-    requested.has('calendar') ||
-    requested.has('trends');
+  const needsDates = requested.has('discover') || requested.has('calendar');
   const recent = posts.filter(active).sort(byNewest);
   const journals: Favorite[] = [],
     later: Favorite[] = [],
     resume: Favorite[] = [],
     reminders: Favorite[] = [];
   const tasks: { post: Favorite; label: string; offset: number }[] = [];
-  const week: Favorite[] = [],
-    previous: Favorite[] = [],
-    older: Favorite[] = [];
-  const from = shiftDay(day, -6),
-    prior = shiftDay(day, -13);
+  const older: Favorite[] = [];
+  const from = shiftDay(day, -6);
   const calendar = new Map<string, Favorite[]>();
   for (const post of recent) {
     const flags = post.daily;
@@ -121,13 +155,15 @@ export function dailyModel(
       if (group) group.push(post);
       else calendar.set(date, [post]);
     }
-    if (date > day) continue;
-    if (date >= from) week.push(post);
-    else {
-      if (date >= prior) previous.push(post);
-      older.push(post);
-    }
+    if (requested.has('discover') && date < from) older.push(post);
   }
+  const discover = discoveryDeck(older, day);
+  const review = reviewPeriod(
+    requested.has('week') || requested.has('trends') ? recent : [],
+    day,
+    7,
+    requested.has('trends'),
+  );
   resume.sort((a, b) => b.daily!.resume!.localeCompare(a.daily!.resume!));
   reminders.sort((a, b) => a.daily!.remind!.localeCompare(b.daily!.remind!));
   journals.sort((a, b) => b.daily!.journal!.localeCompare(a.daily!.journal!));
@@ -140,10 +176,12 @@ export function dailyModel(
     tasks,
     due: reminders.filter((p) => p.daily!.remind! <= day),
     upcoming: reminders.filter((p) => p.daily!.remind! > day),
-    discover: rediscover(older, day),
-    week,
-    previousCount: previous.length,
-    tags: requested.has('trends') ? tagTrends(week, previous) : [],
+    discover: discover(0),
+    nextDiscovery: older.length > 3 ? discover : undefined,
+    review,
+    week: review.current,
+    previousCount: review.previous.length,
+    tags: review.tags.filter((tag) => tag.count),
     calendar,
   };
 }

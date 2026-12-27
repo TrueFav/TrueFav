@@ -1,0 +1,27 @@
+.memo-comparison {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+.memo-comparison .memo-difference {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: min(30vh, 18rem);
+  overflow: auto;
+}
+.memo-difference del,
+.memo-difference ins {
+  color: inherit;
+  border-radius: 2px;
+}
+.memo-difference del {
+  background-color: rgba(216, 85, 72, 0.2);
+  text-decoration: line-through;
+}
+.memo-difference ins {
+  background-color: rgba(24, 166, 110, 0.2);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}

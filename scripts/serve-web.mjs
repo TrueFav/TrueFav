@@ -31,10 +31,17 @@ const pages = new Set([
   'about/preview.png',
   'guide/style.css',
   'guide/search.js',
+  'styles/style.css',
+  'styles/stories.js',
   'guide/save.png',
   'guide/sync.png',
 ]);
+for (const name of ['travel', 'research', 'creative', 'ai', 'journal', 'bookmarks', 'reading']) {
+  pages.add('guide/examples/' + name + '.mp4');
+  pages.add('guide/examples/' + name + '.png');
+}
 for (const dir of ['', 'en/', 'ko/', 'zh-CN/', 'zh-TW/']) {
+  pages.add('styles/' + dir + 'index.html');
   pages.add('migrate/' + dir + 'index.html');
   pages.add('videos/' + dir + 'index.html');
   for (const n of [1, 2, 3, 4]) {

@@ -1,3 +1,5 @@
+@import url('./memo-difference.css');
+
 :is(.mcp-inbox, .mcp-remote) .inbox-body,
 :is(.mcp-inbox, .mcp-remote) .inbox-options,
 :is(.mcp-inbox, .mcp-remote) .inbox-log {

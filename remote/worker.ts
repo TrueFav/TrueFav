@@ -12,12 +12,14 @@ import {
   LinkFailure,
   lookup,
   publisher,
+  receipts,
   requireValid,
   type Env,
 } from './access';
 import { authorizationFailure, consent, html, pairingPage, redirects } from './consent';
 import { requestLanguage } from './languages';
 import { handleMcp } from './protocol';
+import { changeLog, expireResults } from './change-status';
 
 const minute = 60;
 function mcp(env: Env) {
@@ -66,9 +68,19 @@ function mcp(env: Env) {
             read: async () => currentSnapshot(env, row, await (await get()).read(row.snapshot_owner)),
             readPart: async (part, expected) => currentPart(env, row, await get(), part, expected),
             readPages: async (pages, expected) => currentPages(env, row, await get(), pages, expected),
-            enqueue: async (change) => {
+            readVersions: receipts(env, row, 'memo-read'),
+            changeLog: async () => {
+              // 同じ共有先でも、別のAIや再認可後の接続に以前の結果は知らせない。
+              // アクセストークンの更新をまたげるように認可の識別子を使う。
+              const token = request.headers.get('Authorization')?.match(/^Bearer (\S+)$/i)?.[1];
+              requireValid(grant.write === true && token, 403);
+              const auth = await env.OAUTH_PROVIDER?.unwrapToken(token);
+              requireValid(auth?.userId === row.id && auth.grantId, 403);
+              return changeLog(env.DB, row.id, auth.grantId, env.WRAPPING_KEY);
+            },
+            enqueue: async (change, originalMemo) => {
               requireValid(grant.write === true && (await lookup(env, row.id)).digest === row.digest, 403);
-              await (await get()).enqueue(change);
+              await (await get()).enqueue(change, originalMemo);
             },
           },
           grant.write === true,
@@ -222,5 +234,6 @@ export default {
   },
   async scheduled(_event: ScheduledController, env: Env) {
     await env.DB.prepare('DELETE FROM connections WHERE active_until<=?').bind(Date.now()).run();
+    await expireResults(env.DB);
   },
 };

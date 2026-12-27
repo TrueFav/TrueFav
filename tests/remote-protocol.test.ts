@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import 'fake-indexeddb/auto';
 import { handleMcp } from '../remote/protocol';
+import { onlyChecklistChanges } from '../src/lib/markdown';
 import { describePage } from '../src/lib/mcp-catalog';
 import { encodeSplitIndex, parseSplitIndex, splitDigest, type SplitIndex } from '../src/lib/mcp-split';
 import {
@@ -32,14 +33,27 @@ const body = (s: RemoteScope = scope, items = [item]) => JSON.stringify({ versio
 
 function fixture(snapshot: string | null = body(), write = false) {
   const rows: McpRequest[] = [];
+  const originals = new Map<string, string>();
+  const versions = new Map<string, string>();
   const store = {
+    readVersions: {
+      async issue(text: string) {
+        const receipt = crypto.randomUUID();
+        versions.set(receipt, text);
+        return receipt;
+      },
+      async verify(text: string, receipt: string) {
+        return versions.get(receipt) === text;
+      },
+    },
     reads: 0,
     async read() {
       this.reads++;
       return snapshot;
     },
-    async enqueue(row: McpRequest) {
+    async enqueue(row: McpRequest, originalMemo?: string) {
       rows.push(parseMcpRequest(row));
+      if (originalMemo !== undefined) originals.set(row.requestId, originalMemo);
     },
   };
   function send(value: unknown, headers: Record<string, string> = {}) {
@@ -58,7 +72,7 @@ function fixture(snapshot: string | null = body(), write = false) {
     return reply;
   }
   const call = (name: string, args: unknown = {}) => rpc('tools/call', { name, arguments: args });
-  return { send, rpc, call, rows, store };
+  return { send, rpc, call, rows, store, originals };
 }
 
 test('全共有形式で許可したpixiv作品だけにphixivのリンクを添え、検索・集計には元のURLを使う', async () => {
@@ -526,6 +540,125 @@ test('ツールの許可は接続と索引の積集合。5種類の変更を依�
   assert.equal((await partial.call('create_bookmark', writes.create_bookmark)).error.code, -32602);
 });
 
+test('get_bookmarkで読んだ版はカード・日時・空白を含む本文まで照合する。版なしの依頼は旧形式で残す', async () => {
+  const sharing: RemoteScope = { ...scope, memos: true, allowed: ['replace', 'append'] };
+  const card = { ...item, memo: '- [ ] 買い物\n' };
+  const { id } = card;
+  const fx = fixture(body(sharing, [card]), true);
+  const { store, rows, call, originals } = fx;
+  const { readVersion } = (await call('get_bookmark', { id })).result.structuredContent;
+  assert.ok(readVersion);
+  assert.equal((await call('search_bookmarks')).result.structuredContent.items[0].readVersion, undefined);
+  const memo = '- [x] 買い物\n';
+  for (const updated of [
+    { ...card, id: 'web-' + 'b'.repeat(64) },
+    { ...card, updatedAt: '2026-12-12T00:00:00.000Z' },
+    { ...card, memo: card.memo.trim() },
+    { ...card, memo: '- [ ] 別の項目\n' },
+  ]) {
+    store.read = async () => body(sharing, [updated]);
+    assert.equal((await call('replace_memo', { id: updated.id, readVersion, memo })).result.isError, true);
+  }
+  store.read = async () => body(sharing, [card]);
+  for (const invalid of ['unknown', null, '', 'A'.repeat(129)])
+    assert.equal((await call('replace_memo', { id, readVersion: invalid, memo })).result.isError, true);
+  assert.equal((await call('append_memo', { id, readVersion, memo })).result.isError, true);
+  assert.equal(rows.length, 0);
+  const checked = await call('replace_memo', { id, readVersion, memo: '買い物は明日\n' });
+  assert.equal(checked.result.structuredContent.status, 'queued');
+  assert.equal((await call('replace_memo', { id, memo })).result.structuredContent.status, 'queued');
+  assert.equal(rows.length, 2);
+  assert.deepEqual([...originals], [[rows[0].requestId, card.memo]]);
+  assert.ok(rows.every((row) => row.op === 'replace' && row.base === date && !('readVersion' in row)));
+});
+
+test('置き換えを許可した接続のメモ全文だけに版を渡す。分割・目次・本文未入力にも対応する', async () => {
+  const sharing: RemoteScope = { ...scope, memos: true, allowed: ['replace'] };
+  const { id } = item;
+  for (const fx of [
+    fixture(body(sharing)),
+    fixture(body({ ...sharing, allowed: ['append'] }), true),
+    fixture(body(sharing, [{ ...item, url: 'https://www.pixiv.net/artworks/123', site: 'pixiv.net' }]), true),
+  ]) {
+    const detail = (await fx.call('get_bookmark', { id })).result.structuredContent;
+    assert.ok(detail);
+    assert.equal(detail.readVersion, undefined);
+  }
+  const empty = fixture(body(sharing), true);
+  const blank = (await empty.call('get_bookmark', { id })).result.structuredContent;
+  assert.ok(blank.readVersion);
+  assert.equal(
+    (await empty.call('replace_memo', { id, readVersion: blank.readVersion, memo: '初回' })).result.isError,
+    false,
+  );
+  assert.equal(empty.originals.get(empty.rows[0].requestId), '');
+
+  const details = { articles: false, fullMemos: false };
+  const index: SplitIndex = {
+    version: 2,
+    scope: sharing,
+    details,
+    items: [{ ...item, memo: '記録' }],
+    parts: [],
+  };
+  const page = encodeSplitIndex(index, true);
+  const pages = [await describePage(index, page)];
+  for (const source of [page, JSON.stringify({ version: 3, scope: sharing, details, pages })]) {
+    const { call, store, originals } = fixture(source, true);
+    Object.assign(store, { readPages: async () => new Map([[0, page]]) });
+    for (const args of [{ id }, { id, detail: 'memo', offset: 0 }]) {
+      const { readVersion } = (await call('get_bookmark', args)).result.structuredContent;
+      assert.ok(readVersion);
+      const row = (await call('replace_memo', { id, readVersion, memo: '新しい内容' })).result
+        .structuredContent;
+      assert.equal(originals.get(row.requestId), '記録');
+    }
+    for (const args of [
+      { id, detail: 'memo', offset: 1 },
+      { id, detail: 'text' },
+    ]) {
+      const partial = (await call('get_bookmark', args)).result.structuredContent;
+      assert.ok(partial);
+      assert.equal(partial.readVersion, undefined);
+    }
+  }
+});
+
+test('MCPの置き換えは字下げと末尾の空白・改行を維持し、チェックだけの変更を判別できる', async () => {
+  const before = '  - [ ] 地図\r\n- [ ] 宿\n- [ ] 切符\n- [ ] 交通  \n';
+  const source = body({ ...scope, memos: true, allowed: ['replace'] }, [{ ...item, memo: before }]);
+  const { call, rows } = fixture(source, true);
+  const { id, memo } = (await call('get_bookmark', { id: item.id })).result.structuredContent;
+  assert.equal(memo, before);
+  const checked = before.replaceAll('[ ]', '[x]');
+  for (const next of [checked, checked.trimStart(), checked.trimEnd(), checked + ' ', checked + '追記']) {
+    const result = (await call('replace_memo', { id, memo: next })).result.structuredContent;
+    assert.equal(result.status, 'queued');
+    const row = parseMcpRequest(JSON.parse(JSON.stringify(rows.at(-1))));
+    assert.ok(row.op === 'replace');
+    assert.equal(row.memo, next);
+    assert.equal(onlyChecklistChanges(before, row.memo), next === checked);
+  }
+});
+
+test('置き換えでも空欄・長すぎる本文・NULは拒否し、追加と追記の前後は従来どおり整える', () => {
+  const request = { requestId: crypto.randomUUID(), createdAt: date };
+  const target = { ...request, id: item.id, base: date };
+  for (const memo of ['  \t\r\n', 'a'.repeat(20000) + '\n', 'a\0', null, 123]) {
+    assert.throws(() => parseMcpRequest({ ...target, op: 'replace', memo }));
+  }
+  const memo = '  メモ\n';
+  for (const input of [
+    { ...target, op: 'append', memo },
+    { ...request, op: 'note', memo },
+    { ...request, op: 'bookmark', url: item.url, memo },
+  ]) {
+    const row = parseMcpRequest(input);
+    assert.ok('memo' in row);
+    assert.equal(row.memo, 'メモ');
+  }
+});
+
 test('接続先で照合した単独メモはURLがなく、末尾が見えていない場合は置き換えを拒否', async () => {
   const id = item.id;
   const note: RemoteItem = {
@@ -545,6 +678,7 @@ test('接続先で照合した単独メモはURLがなく、末尾が見えて�
   assert.equal(detail.kind, 'note');
   assert.ok(!Object.hasOwn(detail, 'url'));
   assert.equal(detail.memoTruncated, true);
+  assert.equal(detail.readVersion, undefined);
   assert.equal((await call('replace_memo', { id, memo: '書き換え' })).result.isError, true);
   assert.equal((await call('append_memo', { id, memo: '付記' })).result.structuredContent.status, 'queued');
   assert.deepEqual(

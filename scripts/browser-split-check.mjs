@@ -74,8 +74,14 @@ async function installPublisher(context, errors) {
         mock.failure.count++;
         return reply({ error: 'private-test-error' }, status);
       }
-      if (action === 'pending')
-        return reply({ rows: mock.pending.filter((row) => !body.id || row.requestId === body.id) });
+      if (action === 'pending') {
+        if (body.clock) return reply({ serverTime: Date.now() });
+        const rows = mock.pending.filter((row) => !body.id || row.requestId === body.id);
+        // 共有開始より前の依頼は発行元が確認できても自動反映しない。
+        if (body.verify)
+          return reply({ rows, serverTime: Date.now(), verified: rows.map((row) => row.requestId) });
+        return reply({ rows });
+      }
       if (action === 'remove') {
         mock.pending = mock.pending.filter((row) => row.requestId !== body.id);
         return reply({ ok: true });
@@ -241,7 +247,7 @@ async function check(browser, width, large = false, paged = false) {
     await option('articles').check();
     await option('all').check();
     await option('allow-note').check();
-    await option('setup-auto-note').uncheck();
+    assert.equal(await box.locator('[id^="remote-setup-auto-"]').count(), 0);
     await option('usage').filter({ hasText: '索引' }).filter({ hasText: '詳細' }).waitFor();
     const alert = option('usage').getByText(/サーバーの処理時間/);
     if (paged) {
@@ -312,23 +318,39 @@ async function check(browser, width, large = false, paged = false) {
     assert.deepEqual(mock.calls, ['capabilities']);
     mock.supported = true;
     await press('共有を開始');
-    await stats.getByText(/変更は手動で確認します/).waitFor();
-    assert.deepEqual(mock.calls, ['capabilities', 'capabilities', 'pair', 'split-start', 'split-finish']);
+    await option('auto-apply').locator('summary').waitFor();
+    assert.deepEqual(mock.calls, [
+      'capabilities',
+      'capabilities',
+      'pair',
+      'split-start',
+      'split-finish',
+      'pending',
+    ]);
     verify(mock.published[0], []);
     await approve([first]);
 
+    mock.pending = [next];
     const before = mock.calls.length;
-    await page.reload();
+    await Promise.all([
+      page.waitForResponse(
+        (response) =>
+          response.url() === worker + '/publisher/pending' &&
+          response.request().method() === 'POST' &&
+          response.request().postDataJSON().verify,
+      ),
+      page.reload(),
+    ]);
     await page.locator('.post-card').first().waitFor();
     await open();
     await stats.getByText('1 / 1', { exact: true }).waitFor();
-    // 一覧読み込み後に予約される更新（1.5秒）を過ぎても、同じ内容は再送しない。
+    // 起動時には新しい変更を確認するが、過去の依頼の反映や同じ内容の再送はしない。
     await page.waitForTimeout(1900);
-    assert.equal(mock.calls.length, before);
+    assert.deepEqual(mock.calls.slice(before), ['pending']);
+    assert.equal(mock.pending.length, 1);
     await fit();
     await shot('restored');
     if (!(await box.evaluate((node) => node.open))) await box.locator('summary').first().click();
-    mock.pending = [next];
     await approve([first, next]);
     assert.deepEqual(errors, []);
     console.log('Split sharing', width, 'OK');

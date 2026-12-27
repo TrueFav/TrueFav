@@ -16,6 +16,31 @@ export type EmbedTarget = {
   video?: boolean;
 };
 
+export type ShortService = 'x' | 'tiktok';
+
+// 転送先の確認だけが通信を伴う。1回ごとの権限確認と通信は端末側で行う。
+export interface ShortEmbedPlugin {
+  service: ShortService;
+  hosts: readonly string[];
+  example: string;
+  request(href: string): string | undefined;
+  destination(href: string): string | undefined;
+  resolve(
+    url: string,
+    redirect: (url: string) => Promise<string>,
+    active: () => boolean,
+  ): Promise<string | undefined>;
+}
+
+export interface EmbedPlugin {
+  match(href: string): EmbedTarget | undefined;
+  short?: ShortEmbedPlugin;
+  // 指定しない場合、手動操作では専用画面を開く。
+  openInCard?: 'always' | 'android';
+  // 専用画面にも対応していないサービスの代替動作。
+  fallback?: 'original' | 'external-player';
+}
+
 export function validEmbedUrl(href: string): boolean {
   if (!/^https:\/\/[^/@?#\\:\s]+\/[^\u0000-\u0020\u007f\\]*$/i.test(href) || href.length > 4096) return false;
   try {

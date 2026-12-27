@@ -42,7 +42,35 @@ export const libraryShortcutTranslations: Readonly<Record<string, readonly [stri
     ],
   'Save search': ['검색 조건 저장', '保存搜索条件', '儲存搜尋條件'],
   'Saved searches': ['저장한 검색 조건', '已保存的搜索条件', '已儲存的搜尋條件'],
-  'Rename or delete “{0}”': ['‘{0}’ 이름 변경 또는 삭제', '重命名或删除“{0}”', '重新命名或刪除「{0}」'],
+  'Edit or delete search “{0}”': [
+    '‘{0}’ 검색 조건 편집 또는 삭제',
+    '编辑或删除搜索条件“{0}”',
+    '編輯或刪除搜尋條件「{0}」',
+  ],
+  'Replace with the current search': [
+    '현재 검색 조건으로 덮어쓰기',
+    '用当前搜索条件覆盖',
+    '以目前的搜尋條件覆寫',
+  ],
+  'To change the criteria, run a new search in your library, then reopen this dialog.': [
+    '조건을 변경하려면 목록에서 다시 검색한 다음 이 화면을 열어 주세요.',
+    '要更改条件，请在列表中重新搜索，然后再次打开此窗口。',
+    '若要變更條件，請先在清單中重新搜尋，再開啟此視窗。',
+  ],
+  'Try a tag for why you saved this': [
+    '저장한 이유를 태그로 남겨 보세요',
+    '试着用标签记下保存的理由',
+    '試著用標籤記下儲存的原因',
+  ],
+  'Places to go': ['가고 싶은 곳', '想去', '想去'],
+  'Wish list': ['사고 싶은 것', '想买', '想買'],
+  Reference: ['참고 자료', '参考资料', '參考資料'],
+  'Things to try': ['해 보고 싶은 것', '想试试', '想試試'],
+  'Pinned and Notes are temporary filters. Turn them off to save a search.': [
+    '‘고정됨’과 ‘메모’는 임시 필터입니다. 검색 조건을 저장하려면 두 필터를 해제하세요.',
+    '“已置顶”和“笔记”是临时筛选条件。请先取消这两项，再保存搜索条件。',
+    '「已置頂」和「筆記」是暫時的篩選條件。請先取消這兩項，再儲存搜尋條件。',
+  ],
   'Enter a search term or select a filter.': [
     '검색어를 입력하거나 필터를 선택하세요.',
     '请输入关键词或选择筛选条件。',

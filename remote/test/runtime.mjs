@@ -62,6 +62,7 @@ export async function setup({
     if (beforeUpgrade) await beforeUpgrade(db);
     await migrate('0002_share_days.sql');
     await migrate('0003_split.sql');
+    await migrate('0004_change_status.sql');
     const send = (path, init = {}) => mf.dispatchFetch(origin + path, { redirect: 'manual', ...init });
     const post = (path, value, headers = {}) =>
       send(path, {

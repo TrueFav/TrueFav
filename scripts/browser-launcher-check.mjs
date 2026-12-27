@@ -391,10 +391,13 @@ try {
   await web.bringToFront();
   await saveWebNote(web);
   if (await web.locator('meta[name="truefav-google-client"]').getAttribute('content')) {
-    const hint = web.locator('.first-save-hint');
+    const hint = web.locator('.onboarding-hint');
     await hint.waitFor();
     assert.match(await hint.innerText(), /Web版/);
-    await hint.getByRole('button', { name: 'ほかの端末でも使う' }).click();
+    await hint.locator('[data-step=search]').click();
+    assert.equal(await web.evaluate(() => document.activeElement?.tagName), 'INPUT');
+    await web.reload();
+    await hint.locator('[data-step=sync]').click();
     await web.locator('#settings-tab-storage[aria-selected=true]').waitFor();
     assert.ok(await web.locator('dialog .handoff-actions button').isVisible());
     await web.keyboard.press('Escape');
@@ -547,6 +550,7 @@ try {
   const web = await webFixture(absent);
   await web.locator('.empty-state').waitFor();
   assert.equal(await web.locator('#launcher-choice, #launcher-unavailable, #launcher-opened').count(), 0);
+  await web.locator('.empty-restore > summary').click();
   const guidance = await web.locator('.empty-transfer').innerText();
   if (await web.locator('meta[name="truefav-google-client"]').getAttribute('content')) {
     assert.match(guidance, /おすすめ/);

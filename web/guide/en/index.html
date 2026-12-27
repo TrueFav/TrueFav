@@ -5,7 +5,7 @@
     <meta name="referrer" content="no-referrer" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'"
+      content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; media-src 'self'; base-uri 'none'; form-action 'none'"
     />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#faf7f0" />
@@ -113,6 +113,10 @@
         <a href="#contents">Detailed reference</a>
       </nav>
       <article id="start" aria-label="Getting started">
+        <p class="starting-tip">
+          Choose as many interests as you like when you first open TrueFav. You can also skip the questions
+          and save a card right away. All features stay available.
+        </p>
         <ol class="guide-steps">
           <li>
             <h2>Save a page</h2>
@@ -125,17 +129,17 @@
           <li>
             <h2>Find it with a clue</h2>
             <p>
-              Type “window seat” in the search box. Your note brings up the card even if you forget the name.
-              Open the link to visit the café’s site.
+              If you see “Try a search”, select it. Type “window seat” in the search box. Your note brings up
+              the card even if you forget the name. Open the link to visit the café’s site.
             </p>
             <a href="#search">Filter by tag or date <span aria-hidden="true">→</span></a>
           </li>
           <li>
             <h2>Sync devices (optional)</h2>
             <p>
-              Cards stay in this browser. After your first save, choose Use on other devices to open Storage
-              &amp; sync. Update all devices and make a backup before connecting them to the same Google Drive
-              or Dropbox account.
+              Cards stay in this browser. To use them on another device, open Storage &amp; sync in Settings.
+              Update all devices and make a backup before connecting them to the same Google Drive or Dropbox
+              account.
             </p>
             <a href="#sync">Before you start syncing <span aria-hidden="true">→</span></a>
           </li>
@@ -144,8 +148,17 @@
           TrueFav may contact the site for a preview when you paste. Deletions sync too. Keep a separate
           <a href="#backup">backup</a> of important cards.
         </p>
+        <p>
+          To choose your interests again, open General settings → Getting started → Show tips again.
+          <a href="#quick-videos">Watch the 20-second examples <span aria-hidden="true">→</span></a>
+        </p>
       </article>
       <article id="use-cases" aria-label="Everyday examples">
+        <p class="everyday-link">
+          <a href="../../styles/en/"
+            >Seven ways to use TrueFav on your phone and computer <span aria-hidden="true">→</span></a
+          >
+        </p>
         <ul class="guide-examples">
           <li>
             <h2>Find a post again</h2>
@@ -180,6 +193,129 @@
           Want to ask AI what your favorite cafés have in common?
           <a href="#cloud-mcp">Choose which cards to share</a> first.
         </p>
+        <div id="quick-videos" role="group" aria-labelledby="video-heading">
+          <h2 id="video-heading">Four ways to use TrueFav</h2>
+          <p>
+            Each video runs for 20 seconds with Japanese text and no audio. The cards and AI conversation are
+            examples.
+          </p>
+          <div class="example-videos">
+            <figure>
+              <a
+                class="example-play"
+                href="../examples/travel.mp4"
+                aria-labelledby="play-travel topic-travel"
+              >
+                <img src="../examples/travel.png" loading="lazy" width="270" height="480" alt="" />
+                <span id="play-travel"><span aria-hidden="true">▶</span> Play</span>
+              </a>
+              <figcaption>
+                <h3 id="topic-travel">Plan a trip</h3>
+                <p>
+                  Link a café and a walking route to your itinerary. Check the café’s hours, then return to
+                  your note to tick an item off your packing list.
+                </p>
+              </figcaption>
+            </figure>
+            <figure>
+              <a
+                class="example-play"
+                href="../examples/research.mp4"
+                aria-labelledby="play-research topic-research"
+              >
+                <img src="../examples/research.png" loading="lazy" width="270" height="480" alt="" />
+                <span id="play-research"><span aria-hidden="true">▶</span> Play</span>
+              </a>
+              <figcaption>
+                <h3 id="topic-research">Find a technical article</h3>
+                <p>
+                  Search for “auto-fit” in your notes to find a CSS article. Pin it to the top of your library
+                  for easy access.
+                </p>
+              </figcaption>
+            </figure>
+            <figure>
+              <a
+                class="example-play"
+                href="../examples/creative.mp4"
+                aria-labelledby="play-creative topic-creative"
+              >
+                <img src="../examples/creative.png" loading="lazy" width="270" height="480" alt="" />
+                <span id="play-creative"><span aria-hidden="true">▶</span> Play</span>
+              </a>
+              <figcaption>
+                <h3 id="topic-creative">Collect design references</h3>
+                <p>
+                  Tag an image “Color palette” and note which colors you want for a cover, from the pink sky
+                  to the blue lake.
+                </p>
+              </figcaption>
+            </figure>
+            <figure>
+              <a class="example-play" href="../examples/ai.mp4" aria-labelledby="play-ai topic-ai">
+                <img src="../examples/ai.png" loading="lazy" width="270" height="480" alt="" />
+                <span id="play-ai"><span aria-hidden="true">▶</span> Play</span>
+              </a>
+              <figcaption>
+                <h3 id="topic-ai">Plan a book club with AI</h3>
+                <p>
+                  Check that only your tagged articles on reading rooms and bookshelves are shared. Ask AI to
+                  suggest topics for the group.
+                </p>
+              </figcaption>
+            </figure>
+            <figure>
+              <a
+                class="example-play"
+                href="../examples/journal.mp4"
+                aria-labelledby="play-journal topic-journal"
+                ><img src="../examples/journal.png" width="270" height="480" alt="" loading="lazy" /><span
+                  id="play-journal"
+                  ><span aria-hidden="true">▶</span> Play</span
+                ></a
+              >
+              <figcaption>
+                <h3 id="topic-journal">Today’s note and open tasks</h3>
+                <p>
+                  Add bread to your list on your phone and check it off on the board after syncing to your
+                  computer.
+                </p>
+              </figcaption>
+            </figure>
+            <figure>
+              <a
+                class="example-play"
+                href="../examples/bookmarks.mp4"
+                aria-labelledby="play-bookmarks topic-bookmarks"
+                ><img src="../examples/bookmarks.png" width="270" height="480" alt="" loading="lazy" /><span
+                  id="play-bookmarks"
+                  ><span aria-hidden="true">▶</span> Play</span
+                ></a
+              >
+              <figcaption>
+                <h3 id="topic-bookmarks">Find a bookmark</h3>
+                <p>
+                  Save a café, then press Alt+Shift+F in the Chrome extension and search for “window seat.”
+                </p>
+              </figcaption>
+            </figure>
+            <figure>
+              <a
+                class="example-play"
+                href="../examples/reading.mp4"
+                aria-labelledby="play-reading topic-reading"
+                ><img src="../examples/reading.png" width="270" height="480" alt="" loading="lazy" /><span
+                  id="play-reading"
+                  ><span aria-hidden="true">▶</span> Play</span
+                ></a
+              >
+              <figcaption>
+                <h3 id="topic-reading">Read later</h3>
+                <p>Save a sunset article for later on your phone. Open it from the board on your computer.</p>
+              </figcaption>
+            </figure>
+          </div>
+        </div>
       </article>
       <div class="layout">
         <nav id="contents" aria-label="On this page">
@@ -431,7 +567,8 @@
                 <li>
                   Select <strong>Save search</strong> and give it a name. Open it again under
                   <strong>Saved searches</strong> in the sidebar. Use the pencil next to its name to rename or
-                  delete it. Your cards stay in the library.
+                  delete it. Your cards stay in the library. Run a search, open the pencil next to a saved
+                  search, select Replace with the current search, and save.
                 </li>
                 <li>
                   When a magnifying glass appears next to an author’s name, select it to see cards you saved
@@ -475,7 +612,23 @@
                 stop updates for one site, remove it under <strong>Update articles when reopened</strong>.
               </p>
             </details>
+            <p>
+              If you have no tags yet, examples appear until you start typing. Only the ones you choose are
+              added. Once you have tags, you’ll see your own suggestions.
+            </p>
+            <p>
+              In the extension, select text and right-click to save a quote with its source. Check before
+              saving. New quotes go into the note on an existing card for the same page. On the web, add a URL
+              and choose Move description to note as a quote. On Android, choose Save as quote when sharing.
+              Only a URL alone on the last line counts as the source. Without one, the quote becomes a
+              standalone note.
+            </p>
             <h3 id="board">Finish a read and revisit older cards</h3>
+            <p>
+              In Card details, find cards saved up to three days before or after this one. On the board, use
+              Show another 3 cards in Rediscover when more are available. Recap compares the last 7, 30 or 365
+              days with the preceding period of the same length.
+            </p>
             <p>
               In Card details, expand “For later, continue and reminders” and select For later. When you
               finish reading, open Board → For later and choose Done. The article leaves the reading list and
@@ -1284,35 +1437,44 @@
             <p>
               Try “Look at my Reading cards. Which authors do I keep returning to? Link each example to the
               original.” To save a conclusion, allow note requests in TrueFav and on the authorization page.
-              Ask for a new note. You can let TrueFav save it automatically or review it first.
+              Ask for a new note. TrueFav saves the new note automatically once it verifies the change.
             </p>
             <details id="ai-auto-apply">
               <summary>How do I apply AI changes automatically?</summary>
               <p>
-                On the device where you set up sharing, go to AI integration →
-                <strong>Apply AI changes automatically</strong>. Choose which actions to allow without review,
-                then select “Save automatic approval settings”. You can choose new notes, appended text and
-                Markdown checkbox changes. Compatible servers also support adding URLs and tags. To change
-                checkboxes, share notes and allow “Replace note”.
+                Cloud connections start read-only. On the device that set up sharing, open AI integration →
+                Edit sharing settings. Allow only actions you want to save without review. See the list under
+                <strong>Apply AI changes automatically</strong>. You only select each action once.
               </p>
               <p>
-                When you first allow writing on a new connection, eligible actions are preselected for
-                automatic updates. Clear the ones you want to review each time, then confirm. Once enabled,
-                they cover new changes from all AI apps with write access on this connection. TrueFav checks
-                when you open the library and during regular sync. A change accepted by the server may take
-                time to reach your device.
+                Starting with 0.25.6, this also applies to actions already allowed on existing connections.
+                TrueFav checks for new changes from all AI apps with write access on this connection while
+                your library is open and during sync. It verifies the source and contents of each change. A
+                change accepted by the server may take time to reach your device.
               </p>
               <p>
-                On Android with the official server, save your automatic updates first, then turn on “Apply AI
-                changes in the background”. Notifications alone do not enable this feature. Checks run about
-                once an hour and when widgets refresh. Android may delay them. Changing the sharing settings
-                or selected actions turns this option off.
+                You can allow new notes, appended text, URLs and tags. To change Markdown checkboxes or
+                replace text, share notes and allow “Replace note”. TrueFav automatically replaces text only
+                if the full note version the AI retrieved still matches when the change is sent and applied.
+                Notes shared only as excerpts cannot be replaced.
               </p>
               <p>
-                Select “Review changes” for text replacements, conflicts with local edits and changes sent
-                before you opted in. Normal sync and sharing settings apply. You can undo changes in “AI
-                change history” if the card has not been edited since. Check your automatic updates again
-                after editing sharing settings.
+                Open “Review changes” for earlier or unverified changes. TrueFav won’t overwrite conflicting
+                edits. Even mistakes can sync or be shared under your usual settings. “AI change history”
+                keeps the last 100 changes on this device. You can undo a change if you haven’t edited the
+                card since.
+              </p>
+              <p>
+                On Android with the official server, you can turn on “Apply AI changes in the background”
+                separately. Notifications alone do not enable it. Checks run about once an hour and when
+                widgets refresh. Android may delay them. Turn this option back on if an update expands the set
+                of automatic actions or you change sharing settings.
+              </p>
+              <p>
+                Open the bell above your Main library to see AI changes, reasons for review, sync errors and
+                reminders. A notice appears 30 days after the last confirmed backup. If an AI says a change
+                was queued, ask the same AI to check the result. After a change is applied on the source
+                device, other devices and AI search may take time to update.
               </p>
             </details>
             <p>

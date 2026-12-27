@@ -3,10 +3,9 @@
 
 import { currentProfile, enterProfile, watchProfile } from './profile-session';
 import { profileHeader, showProfiles } from './profile-panel';
-import { profileTransferButton } from './profile-transfer';
 import { inProfile, mainDatabase } from '../lib/profile-context';
 import { migrateCredentials } from '../lib/credential-store';
-import { completeProfileLogin, profileLoginPending } from '../lib/profile-accounts';
+import { profileLoginPending } from '../lib/profile-accounts';
 import { userErrorMessage } from '../lib/user-error';
 import { spaceNotice } from './storage-health';
 import { artworkCovers } from '../integrations/artwork';
@@ -27,36 +26,33 @@ import { applicationName, currentLanguage, uiText } from '../lib/i18n';
 import { journalMode, journalFilterLabel, journalScope } from '../lib/journal-filter';
 import { onlyUntagged, summarizeTags } from '../lib/query';
 import type { Favorite, Query } from '../lib/types';
-import { takeWebLogin, type WebLogin } from '../lib/web-auth';
+import { takeWebLogin } from '../lib/web-auth';
 import { holdWebLibrary } from '../lib/handoff-cleanup';
 import { officialSite } from '../lib/launcher-protocol';
-import { sharedDraft } from '../lib/web-share';
-
 import { editBookmark } from './bookmark-editor';
 import { mobileActions } from './mobile-actions';
 import { editNote } from './note-editor';
 import { isNoteUrl } from '../lib/note-url';
 import { createCards } from './cards';
-import { selectionPinButton } from './selection-pins';
 import { createCardPins } from './card-pins';
 import { demoArticles, demoPosts } from './demo';
 import { createDemoTour } from './demo-tour';
+import { createStyleDemo } from './demo-style-view';
 import { action, currentDialog, dialog, toast, toastNode } from './dialogs';
-import { button, el, icon, iconButton } from './elements';
+import { button, el, helpPath, icon, iconButton } from './elements';
+import { createOnboarding } from './onboarding';
+import { readFirstSave } from '../lib/onboarding-store';
+import { recordPersonalSave } from '../lib/onboarding';
+import { syncGuidance } from './sync-guidance';
+import { openDaily } from './daily-dialog';
 import { emptyLibrary } from './empty-library';
 import { chooseStartupLibrary, otherLibraryButton, showLauncherFallback } from './library-launcher';
-import { webSettingsTab } from '../lib/guide-settings';
-import { detailTarget } from '../lib/card-detail-target';
-import { isDetailVisit, listenForVisits, type DetailVisit } from '../lib/library-visit';
-import { openCardDetail, setupCardDetails } from './card-detail';
-import { createShortcutStore } from '../lib/library-shortcuts';
-import { findSavedLink } from '../lib/saved-link';
+import { setupCardDetails } from './card-detail';
 import { createLibraryFilters, pageHeading } from './library-filters';
 import { librarySorts } from './library-options';
 import { createLibraryGrid } from './library-grid';
 import { createLibraryRefresh } from './library-refresh';
 import { createLibrarySearch } from './library-search';
-import { openDaily } from './daily-dialog';
 import { createLibrarySidebar } from './library-sidebar';
 import { showSocialStart } from './social-start';
 import { offerWebIcons } from './web-icon-settings';
@@ -76,17 +72,20 @@ import { pauseSharingIfNeeded } from './mcp-panel';
 import { discardMissingEdits } from './memo-editor';
 import { showLibraryGuide, showSettings, type SettingsTab } from './settings';
 import { createLibrarySync, offlineLabel } from './library-sync';
+import { webNotifications } from './web-notifications';
 import { editTags } from './tag-editor';
 import { addFileDialog } from './file-dialog';
 import { createTrashView } from './trash';
 import { watchWebUpdates } from './web-update';
+import { createLibrarySelection } from './library-selection';
+import { createLibraryVisits, registerOfflineWorker } from './library-visits';
 import './style.css';
 import './styles/library-care.css';
 import './styles/settings.css';
 import './styles/guide-results.css';
 import './styles/migration.css';
-import { openMigrationLink } from './migration-picker';
 import './styles/author-filter.css';
+import './styles/onboarding.css';
 
 document.documentElement.lang = currentLanguage();
 if (currentLanguage() !== 'ja') document.title = applicationName();
@@ -112,8 +111,6 @@ const subTitle = el(
   'page-description',
   uiText('あの日の「好き」を、もう一度。', 'Find the things you loved again.'),
 );
-const batchBar = el('div', 'batch-bar');
-batchBar.hidden = true;
 
 // デモでは端末のデータに触れる追加機能を一つも起動しない。
 const features = createLibraryFeatures(
@@ -141,7 +138,16 @@ const { refresh, queueRefresh } = createLibraryRefresh({
   track: features.track,
   render,
   afterRefresh() {
+    if (intro && !checkedFirstSave && library.posts.length) {
+      checkedFirstSave = true;
+      void readFirstSave().then((saved) => {
+        if (!saved) return;
+        recordPersonalSave();
+        updateIntro();
+      });
+    }
     refreshProfileSearch?.();
+    notices?.refresh();
     jobs.afterRefresh();
   },
 });
@@ -153,12 +159,33 @@ const openBookmark = editBookmark.bind(null, view);
 const openTags = editTags.bind(null, view);
 const { openTrash, deleteSelected, refreshTrash } = createTrashView(view, sidebar);
 
-const sync = createLibrarySync(() => openSettings('storage'));
+const notices = isDemo || inProfile() ? undefined : webNotifications(view, !!automations.mcp);
+const sync = createLibrarySync(() => openSettings('storage'), notices?.syncAttention, updateIntro);
 const filters = createLibraryFilters(sidebar, render, renderGrid);
 const { searchInput, sort, setView, openQuery } = filters;
+const styleDemo =
+  isDemo && web
+    ? createStyleDemo((next) => {
+        filters.applyQuery(next);
+        // 小さな画面でも、絞り込まれたカードと検索条件を一緒に見せる。
+        pageTitle.scrollIntoView({ block: 'start' });
+      })
+    : undefined;
 const navigation = createLibrarySidebar(sidebar, filters, openTrash, features.addSidebarButtons, view);
 const search = createLibrarySearch(renderGrid);
 
+const { selectAll, batchBar, renderSelection } = createLibrarySelection(
+  view,
+  grid,
+  cardPins.pinned,
+  deleteSelected,
+  (bar) => features.addSelectionButtons(bar),
+);
+const { visitDetail, watchExtensionVisits, watchWebLinks } = createLibraryVisits(
+  view,
+  openSettings,
+  openQuery,
+);
 const postCard = createCards({
   view,
   pinButton: cardPins.button,
@@ -177,6 +204,55 @@ const postCard = createCards({
   },
 });
 const cards = createLibraryGrid(grid, cardPins, postCard);
+
+let checkedFirstSave = false;
+let visibleCards: readonly Favorite[] = [];
+function showDailyIntro(page: 'board' | 'journal' | 'later' | 'discover') {
+  currentDialog?.close();
+  openDaily(view, page);
+}
+
+function showIntroPage(path: string) {
+  window.open(web ? path : new URL(path, officialSite).href, '_blank', 'noopener,noreferrer');
+}
+const intro =
+  isDemo || inProfile()
+    ? undefined
+    : createOnboarding(web ? 'web' : 'extension', {
+        bookmark: () => openBookmark(),
+        note: () => editNote(view),
+        search() {
+          currentDialog?.close();
+          if (!unfiltered()) openQuery({ text: '', sort: query.sort });
+          searchInput.focus();
+          searchInput.select();
+          searchInput.scrollIntoView({ block: 'center' });
+        },
+        transfer: () => showLibraryGuide(view, 'transfer'),
+        sync: syncGuidance(web).recommendation ? () => openSettings('storage') : undefined,
+        profile: () => void action(() => showProfiles()),
+        social:
+          !web && browserPlatform().supports('socialCapture') ? () => openSettings('social') : undefined,
+        ai: browserPlatform().supports('aiSettings') ? () => openSettings('ai') : undefined,
+        board: () => showDailyIntro('board'),
+        journal: () => showDailyIntro('journal'),
+        later: () => showDailyIntro('later'),
+        rediscover: () => showDailyIntro('discover'),
+        videos: () => showIntroPage(helpPath('guide') + '#quick-videos'),
+        openStory: (path) => showIntroPage('.' + path),
+      });
+if (intro) view.startGuide = intro.guide;
+
+function updateIntro() {
+  intro?.update({
+    cards: library.posts,
+    eligible: !library.loadFailed && !library.transferring && !library.trash.length,
+    visible: unfiltered() && !selected.size && library.sync.status !== 'standby',
+    connected: !!library.sync.provider || library.sync.status !== 'local',
+    query: query.text ?? '',
+    matches: visibleCards,
+  });
+}
 
 function openSettings(tab: SettingsTab = 'general') {
   if (web) sidebar.classList.remove('open');
@@ -254,12 +330,13 @@ function buildTopbar() {
   }
 
   utilities.append(sync.syncPill);
+  if (notices) utilities.append(notices.trigger);
   if (!isDemo) profileHeader(utilities, () => openSettings('data'));
   topbar.append(breadcrumbs, utilities);
 
   if (isDemo) {
     subTitle.replaceChildren();
-    buildSearchExamples();
+    if (!styleDemo) buildSearchExamples();
     const crumb = breadcrumbs.querySelector('.breadcrumb-active')!;
     if (!standaloneDemo) {
       const back = el('a', 'demo-link', uiText('自分のライブラリへ', 'Back to my library'));
@@ -273,16 +350,33 @@ function buildTopbar() {
   return topbar;
 }
 
+const heading = el('div', 'page-heading');
+const headingActions = el('div', 'heading-actions');
+
 function buildHeading() {
-  const heading = el('div', 'page-heading');
   const headingLeft = el('div');
   headingLeft.append(el('p', 'eyebrow', 'SAVED WITH LOVE'), pageTitle, subTitle);
 
-  const headingActions = el('div', 'heading-actions');
   if (web && articles.search)
     searchInput.placeholder = uiText('本文・メモ・作品タグ・URLで検索', 'Search cards, notes, tags or URLs');
 
-  const addPage = button(uiText('URLを追加', 'Add URL'), 'button primary', () => openBookmark(), 'plus');
+  const actions = [
+    ...additionalSaveActions(),
+    button(uiText('メモを追加', 'Add note'), 'button secondary add-note', () => editNote(view), 'memo'),
+    button(uiText('URLを追加', 'Add URL'), 'button primary', () => openBookmark(), 'plus'),
+  ];
+  headingActions.append(...actions.map(labelSaveAction));
+  heading.append(headingLeft, headingActions);
+  return heading;
+}
+
+function labelSaveAction(btn: HTMLButtonElement) {
+  btn.title = btn.textContent!;
+  btn.setAttribute('aria-label', btn.title);
+  return btn;
+}
+
+function additionalSaveActions() {
   const secondaryAction = isDemo
     ? button(
         uiText('サンプルをリセット', 'Reset demo'),
@@ -316,19 +410,7 @@ function buildHeading() {
     );
     actions.push(addFile);
   }
-  actions.push(
-    button(uiText('メモを追加', 'Add note'), 'button secondary add-note', () => editNote(view), 'memo'),
-    addPage,
-  );
-
-  for (const btn of actions) {
-    btn.title = btn.textContent!;
-    btn.setAttribute('aria-label', btn.title);
-    headingActions.append(btn);
-  }
-
-  heading.append(headingLeft, headingActions);
-  return heading;
+  return actions;
 }
 
 function buildToolbar() {
@@ -393,6 +475,7 @@ function buildLayout() {
   const topbar = buildTopbar();
 
   const content = el('div', 'content');
+  if (styleDemo) content.append(styleDemo.panel);
   if (isDemo && !standaloneDemo && new URLSearchParams(location.search).get('tour') === '1') {
     tour = createDemoTour(
       (draft) => openBookmark(undefined, [], draft),
@@ -409,7 +492,7 @@ function buildLayout() {
     search.buildSearchArea(searchInput),
     filters.filterRow,
     buildToolbar(),
-    sync.firstSave,
+    ...(intro ? [intro.panel] : []),
     grid,
     cards.emptyArea,
     cards.loadMoreArea,
@@ -480,9 +563,17 @@ function render() {
 function renderGrid() {
   refreshDetail();
   navigation.shortcuts.update();
+  // 空の一覧では保存操作を目的選択の直下にまとめ、同じボタンを上下に重ねない。
+  const starting = intro && !library.posts.length && !library.trash.length && !library.loadFailed;
+  if (starting) headingActions.remove();
+  else if (!headingActions.parentNode) heading.append(headingActions);
   const result = search.run();
   selectAll.disabled = result.waiting;
-  if (result.waiting) return cards.showWaiting(result.label, result.clearPrevious);
+  if (result.waiting) {
+    visibleCards = [];
+    updateIntro();
+    return cards.showWaiting(result.label, result.clearPrevious);
+  }
 
   if (isDemo)
     for (const btn of subTitle.querySelectorAll('button')) {
@@ -493,7 +584,8 @@ function renderGrid() {
     for (const id of selected) if (!visible.has(id)) selected.delete(id);
   }
   cards.showMatches(result.matches, result.queryKey);
-  sync.updateFirstSave(!query.text && unfiltered() && result.matches.length === 1 && !selected.size);
+  visibleCards = result.matches;
+  updateIntro();
   if (!result.matches.length) renderEmptyState(cards.emptyArea);
   renderSelection();
 }
@@ -523,6 +615,8 @@ function renderEmptyState(emptyArea: HTMLElement) {
   } else if (!library.posts.length) {
     emptyArea.append(
       emptyLibrary({
+        welcome: intro?.welcome,
+        additionalSaveActions: () => additionalSaveActions().map(labelSaveAction),
         web,
         loadFailed: library.loadFailed,
         trashCount: library.trash.length,
@@ -562,103 +656,9 @@ function renderEmptyState(emptyArea: HTMLElement) {
   }
 }
 
-const selectAll = button(
-  uiText('表示中を選択', 'Select visible'),
-  'select-all',
-  () => {
-    // 画面にあるチェック欄だけを更新する。選択操作では検索もカードの作り直しも不要。
-    const checks = grid.querySelectorAll<HTMLInputElement>('.card-checkbox input');
-    const clear = [...checks].every((check) => check.checked);
-    for (const check of checks) {
-      if (clear) selected.delete(check.value);
-      else selected.add(check.value);
-    }
-    reflectSelection();
-  },
-  'check',
-);
-
-function reflectSelection() {
-  for (const check of grid.querySelectorAll<HTMLInputElement>('.card-checkbox input')) {
-    check.checked = selected.has(check.value);
-    check.closest('.post-card')?.classList.toggle('selected', check.checked);
-  }
-  renderSelection();
-}
-
-function renderSelection() {
-  batchBar.replaceChildren();
-  batchBar.hidden = selected.size === 0;
-  if (selected.size) {
-    batchBar.append(
-      iconButton(uiText('選択を解除', 'Clear selection'), 'close', () => {
-        selected.clear();
-        reflectSelection();
-      }),
-      el('strong', '', uiText('{0}件を選択中', '{0} selected', selected.size)),
-      button(
-        uiText('タグを編集', 'Edit tags'),
-        'button primary small',
-        () => openTags([...selected], true),
-        'tag',
-      ),
-    );
-    if (!isDemo) batchBar.append(selectionPinButton(selected, cardPins.pinned, refresh));
-    if (!isDemo)
-      batchBar.append(profileTransferButton(view, showProfiles, { current: () => currentProfile }));
-    batchBar.append(
-      button(
-        uiText('削除', 'Move to trash'),
-        'button danger-quiet small',
-        () => void deleteSelected([...selected]),
-        'trash',
-      ),
-    );
-  }
-  if (selected.size) features.addSelectionButtons(batchBar);
-}
-
-function readShare() {
-  if (!web || isDemo || !location.hash.startsWith('#share=')) return;
-
-  // 再読み込みで同じ共有画面が開かないよう、受け取った内容をアドレス欄から外す。
-  const hash = location.hash;
-  history.replaceState(null, '', location.pathname + location.search);
-
-  try {
-    const draft = sharedDraft(hash);
-    if (!draft) return;
-
-    const expanded = document.querySelector<HTMLDialogElement>('.markdown-workspace[open]');
-    if (
-      (currentDialog?.open || expanded) &&
-      !window.confirm(
-        uiText(
-          '編集中の内容を閉じて、共有されたリンクを開きますか？',
-          'Discard your current edits and open the shared link?',
-        ),
-      )
-    )
-      return;
-
-    expanded?.querySelector<HTMLButtonElement>('.markdown-shrink')?.click();
-    openBookmark(undefined, [], draft);
-  } catch (error) {
-    toast(
-      userErrorMessage(
-        error,
-        uiText(
-          '共有するURLを1件選んでください。HTTPまたはHTTPSのリンクを保存できます。',
-          'Share one HTTP or HTTPS link at a time.',
-        ),
-      ),
-      true,
-    );
-  }
-}
-
 async function loadDemo() {
-  library.posts = demoPosts();
+  library.posts = styleDemo?.cards ?? demoPosts();
+  if (styleDemo?.journal) query.journal = 'only';
 
   if (!articles.search) return render();
 
@@ -693,112 +693,12 @@ function watchLibrary() {
   // 画面を開いたままでも、1分ごととタブの表示が変わったときにゴミ箱の期限を確認する。
   const checkExpiry = () => {
     navigation.today.refresh();
+    if (!document.hidden) notices?.refresh();
     if (library.trash.some((item) => expiredInTrash(item))) void refresh();
   };
   setInterval(checkExpiry, 60_000);
   jobs.start();
   document.addEventListener('visibilitychange', checkExpiry);
-}
-
-// 呼び出した一覧のデータだけで再照合する。表示中の詳細や入力中のダイアログは置き換えない。
-function visitDetail(target: DetailVisit) {
-  if (!isDetailVisit(target)) return false;
-  const item = detailTarget(library.posts, target);
-  if (!item) return false;
-  openCardDetail(item, view);
-  return true;
-}
-
-// 拡張のサイドバーや新しいタブから一覧を開く。非同期の読み込み後には編集状態を再確認する。
-function watchExtensionVisits() {
-  void listenForVisits(async (target) => {
-    // 別タブの操作で入力中のフォームを閉じない。
-    const busy = () =>
-      currentDialog?.open ||
-      isReleasePageOpen() ||
-      document.querySelector('dialog[open],#truefav-capture-panel');
-    if (busy()) return 'busy';
-    if (target.kind === 'new-tab-settings') {
-      openSettings('advanced');
-      const panel = document.querySelector<HTMLDetailsElement>('.side-panel-preferences');
-      if (panel) {
-        panel.open = true;
-        panel.querySelector<HTMLElement>('#new-tab-home-settings')?.focus();
-      }
-      return 'opened';
-    }
-    if (target.kind === 'today') return openDaily(view, target.section) ? 'opened' : 'failed';
-    if (target.kind === 'lookup') {
-      openQuery({ text: target.text, sort: 'saved-desc' });
-    } else if (target.kind === 'search') {
-      const saved = (await createShortcutStore(false).load()).searches.find((s) => s.id === target.id);
-      if (!saved) return 'missing';
-      if (busy()) return 'busy';
-      openQuery(saved.query);
-    } else {
-      await refresh();
-      if (busy()) return 'busy';
-      if (library.loadFailed) return 'failed';
-      if (target.kind === 'detail') return visitDetail(target) ? 'opened' : 'missing';
-      if (target.kind === 'recover') {
-        const found = findSavedLink(library.posts, target.url);
-        if (found) openBookmark(found);
-        else openBookmark(undefined, [], { url: target.url, title: '', text: '' });
-      } else {
-        const item = library.posts.find((p) => p.id === target.id);
-        if (!item) return 'missing';
-        if (target.kind === 'tags') openTags([item.id]);
-        else if (item.kind === 'bookmark' && isNoteUrl(item.url)) editNote(view, item);
-        else openBookmark(item);
-      }
-    }
-    return 'opened';
-  });
-}
-
-// Web版は起動直後のリンクに加え、画面を開いたまま届く共有や移行の依頼にも応じる。
-function watchWebLinks({ profileLogin, login }: { profileLogin?: WebLogin; login?: WebLogin }) {
-  readShare();
-  window.addEventListener('hashchange', readShare);
-  const openMigration = () => {
-    if (!isDemo && !currentDialog?.open) openMigrationLink(() => openSettings('data'));
-  };
-  window.addEventListener('hashchange', openMigration);
-  if (profileLogin)
-    void action(async () => {
-      await completeProfileLogin(profileLogin);
-      await showProfiles();
-    });
-  else if (login) openSettings('storage');
-  else if (location.hash === '#phone-setup' && !currentDialog?.open) {
-    // 使い方ガイドから設定画面に直接案内する。再読込時には一覧に戻す。
-    history.replaceState(null, '', location.pathname + location.search);
-    openSettings('social');
-  } else {
-    const tab = webSettingsTab(location.hash);
-    if (!tab || location.search || window !== window.top || currentDialog?.open || inProfile()) {
-      openMigration();
-      return;
-    }
-    history.replaceState(null, '', location.pathname);
-    openSettings(tab);
-  }
-}
-
-function registerOfflineWorker() {
-  return web && navigator.serviceWorker && document.querySelector('link[rel=manifest]')
-    ? navigator.serviceWorker
-        .register('./sw.js', { scope: './', updateViaCache: 'none' })
-        .catch(() =>
-          toast(
-            uiText(
-              'オフライン起動の準備ができませんでした。オンラインで再読み込みしてください。',
-              'Offline setup failed. Reload while online.',
-            ),
-            true,
-          ),
-        )
-    : undefined;
 }
 
 async function init() {

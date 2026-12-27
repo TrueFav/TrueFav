@@ -19,6 +19,13 @@ Git から取得したときは、プロジェクト直下で最初に `npm run 
 
 変更時は、共通処理の単体テストに加え、影響する各版で同じ架空カードを使って保存・再表示を確認します。設定をオフにした場合やプラグインを外した場合も、既存のカードが読めることを確かめます。モバイルのビルドと模擬試験は モバイル開発環境の `mobile/README.md` を参照してください。ネイティブアプリには共通コードが同梱されるため、配布済みのアプリへの反映にはアプリの更新が必要です。
 
+### SNSの埋め込みを追加するとき
+
+1. サービスのフォルダーにURLの判定を置き、[登録表](../src/integrations/embeds/registry.ts)に追加します。短縮URLの判定と代替表示も同じ項目で指定します。ここでは通信しません。
+2. [planEmbed](../src/integrations/embeds/index.ts) が、保存済みの本文や画像、手動編集の有無と実行環境から表示方法を選びます。見出しや添付の有無、本文と元URLの重複は [cardDisplay](../src/lib/card-display.ts) で判定します。カード内の別のリンクやメモは残します。
+3. 画面側で利用者の許可と表示範囲を確かめてから取得します。短縮URLの展開と自動表示は別の許可です。外部サイトの追加時は通信先の制限、表示枠の隔離、拡張の権限とポリシーも確認します。
+4. [表示方法の試験](../tests/embed-plan.test.ts)でプラグインなし、通常URL、短縮URL、保存済みの内容がある場合を確認します。画面試験は `scripts/browser-embeds-check.mjs` と `mobile/check-embeds.mjs` です。
+
 ### SNSの取り込みを追加するとき
 
 - 投稿をその場で保存するブラウザ拡張の操作検出と、許可を受けて過去の一覧を読む処理は別々に有効にできます。後者は [SNSの取り込み](social-feed-api.md) と [登録先](../src/integrations/social-feed.ts) を参照してください。
@@ -67,13 +74,19 @@ SNSの保存操作を直すときは [SNS連携の登録表](../src/integrations
 - **検索語を入力したとき**　[絞り込み](../src/ui/library-filters.ts)が検索条件を更新し、[検索](../src/ui/library-search.ts)が結果を返します。記事やファイルの検索中は[一覧の描画](../src/ui/library-grid.ts)が結果を待ちます。ページの追加や、編集中のカードを再利用する処理もここにあります。
 - **カードを保存したとき**　[読み込み](../src/ui/library-refresh.ts)が保存前の版を照合します。単独の編集は差分を反映し、複数の通知が重なると端末から読み直します。[試験](../tests/library-refresh.test.ts)では、古い読み込みが後から終わっても新しい表示を上書きしないことを確認します。
 - **タグや同期状態を表示するとき**　[サイドバー](../src/ui/library-sidebar.ts)がタグや保存した検索条件を表示します。上部とサイドバーの同期表示は[一覧の同期表示](../src/ui/library-sync.ts)で一緒に更新します。設定画面の詳細は[同期の進捗](../src/ui/storage-status.ts)と[メモの競合](../src/ui/storage-conflicts.ts)に分かれています。
+- **一覧を外から開くとき**　[共有や拡張からの移動](../src/ui/library-visits.ts)が編集中の画面を確認します。[一括選択](../src/ui/library-selection.ts)と[更新案内](../src/ui/release-notice.ts)はそれぞれ独立しています。新しい更新内容は[版別の説明](../src/ui/release-entries.ts)に加え、端末の機能に応じたボタンは[履歴画面](../src/ui/release-history.ts)から追加します。
+- **設定を探すとき**　[設定とガイドの移動先](../src/ui/settings-sections.ts)と[検索語](../src/lib/settings-terms.ts)を共有します。端末で利用できる設定かどうかは画面側でも照合します。
 
 ## 保存と同期の境界
+
+メモを開くときは[下書き](../src/lib/memo-drafts.ts)が対象と世代を照合します。画面は復元するかを決め、[入力欄](../src/ui/memo-input.ts)で編集を受け取り、[保存](../src/lib/memo-edit.ts)で新規メモ、独立メモの更新、既存カードへの書き込みを振り分けます。テストでは改行形式、添付だけの変更、別画面からの同時編集も確認します。
 
 画面や連携機能が使う端末保存の入口は [repository.ts](../src/lib/repository.ts) です。データを更新するときは、カードと同期待ちの記録を同じトランザクションで確定します。データベースの選択、設定値と変更通知は[共通処理](../src/lib/repository-state.ts)と[プロファイル](../src/lib/profile-context.ts)を参照してください。
 
 | 調べたいこと | 担当するファイル |
 | --- | --- |
+| 端末に保存する内容 | [ファイル](../src/lib/repository-files.ts)、[インポート](../src/lib/repository-import.ts)、[設定](../src/lib/repository-settings.ts)、[同期受信](../src/lib/repository-merge.ts)が、それぞれ一度に確定する操作をまとめます |
+| 競合を確認中に内容が変わった場合 | [比較画面](../src/ui/memo-comparison.ts)が両方の本文と日時を表示します。適用前に [sameMemoConflict](../src/lib/sync-merge.ts) で日付やリンク先も照合し、古い比較結果で上書きしません |
 | 同期が止まった場所 | [sync.ts](../src/lib/sync.ts) から、[接続と認証](../src/lib/sync-account.ts)、[通信](../src/lib/sync-transport.ts)、[カード照合](../src/lib/sync-cards.ts)、[進捗通知](../src/lib/sync-progress.ts) の順に調べます。再認証の条件は[接続先ごとの処理](cloud-adapters.md)で決めます |
 | 削除や取り消しの後に残す情報 | [trash-store.ts](../src/lib/trash-store.ts) が端末操作と同期受信の後始末を共用します。ゴミ箱への移動で検索候補の利用記録を外し、完全削除で[下書きとピン](../src/lib/card-local.ts)、添付ファイルや記事の索引、[AIの変更履歴](../src/lib/mcp-changes.ts)を片付けます。[復元の試験](../tests/removal-cleanup.test.ts)を参照してください |
 | 保存後に同期待ちが増えた理由 | [sync-queue.ts](../src/lib/sync-queue.ts) が端末での編集と起動時の全件照合を区別します。送信中に編集されたカードは次の同期に残します |
@@ -84,6 +97,8 @@ SNSの保存操作を直すときは [SNS連携の登録表](../src/integrations
 ## AI連携の設定を変更する
 
 [設定画面の入口](../src/ui/mcp-remote-panel.ts) が表示の更新と非同期処理の順序を管理します。[初回設定](../src/ui/mcp-remote/setup.ts)から、[対象と期間](../src/ui/mcp-remote/scope.ts)、[容量](../src/ui/mcp-remote/capacity.ts)、[クラウドへの接続](../src/ui/mcp-remote/connection.ts)、[AI接続コード](../src/ui/mcp-remote/invite.ts)、[依頼の承認](../src/ui/mcp-remote/approvals.ts)をたどれます。
+
+クラウド版の入口は [mcp-remote.ts](../src/lib/mcp-remote.ts) です。[接続](../src/lib/mcp-remote-connection.ts)は認証と操作の直列化、[送信](../src/lib/mcp-remote-publish.ts)は共有範囲と索引、[受信](../src/lib/mcp-remote-changes.ts)と[自動反映の判定](../src/lib/mcp-auto.ts)では、書き込み権限と操作ごとの開始時刻、変更の発行元・内容を照合します。チェック以外の本文置換には、[MCPサーバー](../remote/protocol.ts)での取得時の版の照合と、[端末での反映時](../src/lib/mcp-changes.ts)の再照合が必要です。通知の許可だけでは変更を反映できません。端末への保存と処理済みの記録が確定した後で、クラウドの処理済み項目を削除します。
 
 AIごとの初回接続・再接続の案内は[手順の登録表](../src/integrations/mcp-clients.ts)にあります。ここで変わるのは案内文とリンクだけです。サーバーの認証許可や、カードの共有範囲は変わりません。カードごとの共有内容は[プレビュー](../src/ui/mcp-card-preview.ts)、承認時の保存と取り消しは[変更履歴](../src/lib/mcp-changes.ts)を確認します。
 

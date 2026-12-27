@@ -1,4 +1,4 @@
-import { dailyModel, localDay, shiftDay, type DailySection } from '../lib/daily';
+import { dailyModel, localDay, shiftDay, type DailySection, type ReviewDays } from '../lib/daily';
 import { appendJournal, changeDaily } from '../lib/daily-store';
 import { dailyText as t } from '../lib/daily-text';
 import { detailTarget } from '../lib/card-detail-target';
@@ -13,16 +13,19 @@ import {
   cardButton,
   dayLabel,
   discoveryRows,
+  periodReview,
   rows,
   savedCalendar,
-  weeklyReview,
   type DailyThumbnail,
   type Model,
 } from './daily-review';
 import './styles/daily.css';
 
+// モバイルでは詳細表示でシートが入れ替わるため、戻り先の選択を一時的に引き継ぐ。
+export type DailyPosition = { day: string; selected: string; batch: number; period: ReviewDays };
 type Options = {
-  open: (post: Favorite, section: DailySection) => void;
+  open: (post: Favorite, section: DailySection, position: DailyPosition) => void;
+  position?: DailyPosition;
   thumbnail: DailyThumbnail;
   changed?: () => unknown;
   initial?: readonly Favorite[];
@@ -34,7 +37,10 @@ export function mountDailyHome(host: HTMLElement, options: Options) {
   const profile = openedProfile();
   const dialog = host.closest('dialog');
   let day = localDay();
-  let selected = day;
+  const position = options.position?.day === day ? options.position : undefined;
+  let selected = position?.selected ?? day;
+  let batch = position?.batch ?? 0;
+  let period: ReviewDays = position?.period ?? 7;
   let section = options.section ?? 'journal';
   let model: Model;
   let history: Favorite[] = [];
@@ -88,7 +94,8 @@ export function mountDailyHome(host: HTMLElement, options: Options) {
     return root.isConnected && (!dialog || dialog.open) && profile === openedProfile();
   }
   function open(post: Favorite) {
-    if (active() && !saving && section !== 'board') options.open(post, section);
+    if (active() && !saving && section !== 'board')
+      options.open(post, section, { day, selected, batch, period });
   }
 
   async function save(operation: () => Promise<unknown>) {
@@ -179,6 +186,27 @@ export function mountDailyHome(host: HTMLElement, options: Options) {
     row.append(line, cardButton(post, open));
     return row;
   }
+  function rediscover() {
+    const cards = el('div', 'daily-discovery');
+    cards.setAttribute('aria-live', 'polite');
+    function show() {
+      discovery?.dispose();
+      const posts = model.nextDiscovery?.(batch) ?? model.discover;
+      discovery = discoveryRows(posts, open, options.thumbnail);
+      cards.replaceChildren(discovery.list);
+    }
+    body.append(help(t('discoverHelp')));
+    if (model.nextDiscovery)
+      body.append(
+        button(t('another'), 'daily-chip daily-another', () => {
+          if (!active()) return;
+          batch++;
+          show();
+        }),
+      );
+    body.append(cards);
+    show();
+  }
   function render() {
     if (title) title.textContent = dailyTitle(section);
     navigation.update(section, dayLabel(day), model, day);
@@ -186,7 +214,8 @@ export function mountDailyHome(host: HTMLElement, options: Options) {
     discovery = undefined;
     body.replaceChildren();
     body.hidden = section === 'board';
-    if (section !== 'journal' && section !== 'board') body.append(el('h3', '', t(section)));
+    if (section !== 'journal' && section !== 'board')
+      body.append(el('h3', '', t(section === 'week' ? 'recap' : section)));
     switch (section) {
       case 'board':
         break;
@@ -209,8 +238,7 @@ export function mountDailyHome(host: HTMLElement, options: Options) {
         if (model.upcoming.length) body.append(el('h4', '', t('upcoming')), queue(model.upcoming, 'remind'));
         break;
       case 'discover':
-        discovery = discoveryRows(model.discover, open, options.thumbnail);
-        body.append(help(t('discoverHelp')), discovery.list);
+        rediscover();
         break;
       case 'calendar':
         body.append(
@@ -221,7 +249,7 @@ export function mountDailyHome(host: HTMLElement, options: Options) {
         break;
       case 'trends':
       case 'week':
-        body.append(weeklyReview(model, day, open, section === 'trends'));
+        body.append(periodReview(model, day, open, section === 'trends', period, (days) => (period = days)));
         break;
     }
   }
@@ -233,7 +261,10 @@ export function mountDailyHome(host: HTMLElement, options: Options) {
       const [posts, record] = await Promise.all([initial ?? listLibraryPosts(), recentCards()]);
       if (!active() || stamp !== revision || saving) return;
       const focus = draft === document.activeElement;
-      if (!draft.value.trim() && day !== localDay()) selected = day = localDay();
+      if (!draft.value.trim() && day !== localDay()) {
+        selected = day = localDay();
+        batch = 0;
+      }
       model = dailyModel(posts, day);
       history = (record?.entries ?? []).flatMap((ref) => detailTarget(posts, ref) ?? []);
       render();

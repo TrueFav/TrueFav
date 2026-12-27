@@ -37,9 +37,11 @@ function stamp(value: unknown) {
     invalid();
   return value;
 }
-function text(value: unknown, max: number) {
-  if (typeof value !== 'string' || value.length > max || !value.trim() || value.includes('\0')) invalid();
-  return value.trim();
+function text(value: unknown, max: number, whitespace: 'trim' | 'preserve' = 'trim') {
+  if (typeof value !== 'string' || value.length > max || value.includes('\0')) invalid();
+  const trimmed = value.trim();
+  if (!trimmed) invalid();
+  return whitespace === 'preserve' ? value : trimmed;
 }
 function tags(value: unknown) {
   if (!Array.isArray(value) || value.length > 32) invalid();
@@ -79,7 +81,9 @@ export function parseMcpRequest(value: unknown): McpRequest {
   }
   if (op === 'append' || op === 'replace') {
     strict(row, [...fields, 'id', 'base', 'memo']);
-    return { ...target, op, memo: text(row.memo, 20000) };
+    // 置き換えはチェック欄以外が元の本文と一致するか照合する。字下げや末尾の改行も残す。
+    const memo = text(row.memo, 20000, op === 'replace' ? 'preserve' : 'trim');
+    return { ...target, op, memo };
   }
   return invalid();
 }

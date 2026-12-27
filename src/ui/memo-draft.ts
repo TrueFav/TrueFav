@@ -1,4 +1,4 @@
-import { changeMemoDraft, readMemoDraft, type DraftTarget, type MemoDraft } from '../lib/client';
+import { draftChanged, openEditorDraft, type MemoDraft } from '../lib/memo-drafts';
 import { uiText } from '../lib/i18n';
 import { safeUrl } from '../lib/validation';
 import type { Favorite } from '../lib/types';
@@ -23,15 +23,12 @@ export function memoRecovery(
 ) {
   if (isDemo) return;
   const { post, images } = fields;
-  const target: DraftTarget = post ? `card:${post.id}` : fields.url ? 'new-link' : 'new-note';
   const initial = { memo: input.value, title: fields.title?.value };
   const status = el('div', 'memo-draft-status');
   status.setAttribute('role', 'status');
   status.title = draftHelp();
   format.root.append(status);
-  let revision: string | undefined;
   let attachments: Attachments | undefined;
-  let storedImages: Attachments | undefined;
   let offered: MemoDraft | undefined;
   let dirty = false;
   let finished = false;
@@ -45,19 +42,19 @@ export function memoRecovery(
   function failed(error: unknown) {
     message('error', draftFailure(error));
   }
-  function sameAsOriginal() {
-    if (attachments) return false;
-    if (!post && !input.value.trim() && !fields.title?.value.trim()) return true;
-    return input.value === initial.memo && fields.title?.value === initial.title;
-  }
-  async function remove() {
-    if (revision) await changeMemoDraft(target, revision);
-    revision = undefined;
-    storedImages = undefined;
-    message('clean', '');
+  function changes() {
+    const next = {
+      memo: input.value,
+      ...(fields.title && { title: fields.title.value }),
+      noteLinks: format.revision()?.noteLinks,
+      attachments,
+    };
+    if (!draftChanged(initial, next, !post)) return;
+    const href = !post && fields.url && safeUrl(fields.url.value.trim());
+    return { ...next, ...(href && { site: new URL(href).hostname }) };
   }
 
-  function offer(draft: MemoDraft) {
+  function offer(draft: MemoDraft, changed: boolean) {
     offered = draft;
     if (draft.attachments && !images) {
       message(
@@ -83,9 +80,8 @@ export function memoRecovery(
       'markdown-action memo-draft-restore',
       () => {
         if (
-          post &&
+          changed &&
           draft.version &&
-          post.updatedAt !== draft.version &&
           !confirm(
             uiText(
               '下書きの後にカードが変更されました。編集欄に下書きを読み込んで内容を確認しますか？',
@@ -95,7 +91,7 @@ export function memoRecovery(
         )
           return;
         if (
-          !sameAsOriginal() &&
+          changes() &&
           !confirm(
             uiText('入力中の内容を下書きに置き換えますか？', 'Replace your current edits with the draft?'),
           )
@@ -124,53 +120,39 @@ export function memoRecovery(
       'markdown-action memo-draft-discard',
       () => {
         offered = undefined;
-        queue = queue.then(remove).catch(failed);
-        if (!sameAsOriginal()) schedule();
+        // 入力があれば同じ版のまま置き換え、書き込み失敗時にも元の下書きを残す。
+        schedule();
       },
     );
     status.dataset.state = 'offer';
     status.replaceChildren(info, restore, discard);
   }
 
-  // 最初の読み込み中や、前の書き込み中に届いた入力は、最新の内容にまとめる。
-  let queue = readMemoDraft(target)
-    .then(async (draft) => {
-      if (!draft) return;
-      revision = draft.revision;
-      if (draft.savedAt && draft.savedAt !== post?.savedAt) return remove();
-      if (
-        !draft.attachments &&
-        !draft.noteLinks?.length &&
-        ((!post && !draft.memo.trim() && !draft.title?.trim()) ||
-          (draft.memo === initial.memo && (draft.title === undefined || draft.title === initial.title)))
-      )
-        await remove();
-      else offer(draft);
+  // Webでは復元の確認を待つ。モバイルと同じ書き込み順・版照合を使う。
+  const ready = openEditorDraft(fields.url ? 'link' : 'note', post)
+    .then(async (session) => {
+      const { draft, changed } = session;
+      if (draft) {
+        if (draftChanged(initial, draft, !post)) offer(draft, changed);
+        else {
+          await session.write(undefined);
+          message('clean', '');
+        }
+      }
+      return session;
     })
     .catch(failed);
   function schedule() {
     if (finished || dirty || restoring || offered) return;
     dirty = true;
-    queue = queue
-      .then(async () => {
+    void ready
+      .then(async (session) => {
         dirty = false;
-        if (finished || offered) return;
-        if (sameAsOriginal()) return remove();
-        const href = fields.url && safeUrl(fields.url.value.trim());
-        const next: MemoDraft = {
-          revision: crypto.randomUUID(),
-          memo: input.value,
-          ...(fields.title && { title: fields.title.value }),
-          ...(href && !post && { site: new URL(href).hostname }),
-          savedAt: post?.savedAt,
-          version: post?.updatedAt,
-          noteLinks: format.revision()?.noteLinks,
-          attachments,
-        };
-        await changeMemoDraft(target, revision, next, storedImages === next.attachments);
-        storedImages = next.attachments;
-        revision = next.revision;
-        if (!dirty) message('saved', uiText('下書きをこの端末に退避しました', 'Draft saved on this device'));
+        if (!session || finished || offered) return;
+        const next = changes();
+        if (!(await session.write(next)) || dirty || finished) return;
+        if (!next) message('clean', '');
+        else message('saved', uiText('下書きをこの端末に退避しました', 'Draft saved on this device'));
       })
       .catch(failed);
   }
@@ -183,7 +165,7 @@ export function memoRecovery(
   // 未確認の別の下書きには触れず、この編集から作成・復元した分だけを削除する。
   return async () => {
     finished = true;
-    await queue;
-    if (!offered) await remove().catch(failed);
+    const session = await ready;
+    if (!offered) await session?.finish().catch(failed);
   };
 }

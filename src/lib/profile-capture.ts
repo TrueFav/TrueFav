@@ -13,7 +13,7 @@ export type CaptureInput =
       draft: BookmarkDraft;
       article?: ArticleText;
       image?: string;
-      mode?: 'capture' | 'append-description' | 'youtube-channel' | 'later';
+      mode?: 'capture' | 'append-description' | 'youtube-channel' | 'later' | 'quote';
       action?: Parameters<typeof saveBookmark>[3];
       source?: Parameters<typeof saveBookmark>[4];
       channel?: string;

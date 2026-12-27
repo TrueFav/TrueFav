@@ -1,7 +1,9 @@
 import { type Attachments, normalizeAttachments } from './attachments';
 import { commitWrites, request } from './indexed-db';
+import { uiText } from './i18n';
 import { libraryDatabase } from './profile-context';
 import type { Annotations, Favorite, NoteLink } from './types';
+import { UserError } from './user-error';
 
 export type DraftTarget = 'new-note' | 'new-link' | `card:${string}`;
 export type MemoDraft = {
@@ -20,6 +22,33 @@ export type MemoDraft = {
   selectedTags?: string[];
   source?: Pick<Annotations, 'authorOverride' | 'text'>;
 };
+
+export type DraftFields = Omit<MemoDraft, 'revision' | 'savedAt' | 'version'>;
+
+export function draftTarget(source: 'note' | 'link' | Pick<Favorite, 'id'>): DraftTarget {
+  return typeof source === 'string' ? `new-${source}` : `card:${source.id}`;
+}
+
+// textarea の改行は LF になる。本文を編集していないときは取り込み時の改行を維持する。
+export function editorMemo(value: string, original = '') {
+  return value === original || value === original.replace(/\r\n?/g, '\n') ? original : value;
+}
+
+// 添付の空配列は画像をすべて外した編集。本文が同じでも、履歴から戻したリンクは残す。
+// 各画面が実際に退避する項目だけで判定する。Webの新規リンクではURL本体を渡さない。
+export function draftChanged(initial: DraftFields, next: DraftFields, isNew: boolean) {
+  if (next.attachments || next.noteLinks?.length) return true;
+  if (next.source && Object.keys(next.source).length) return true;
+  if (next.selectedTags && JSON.stringify(next.selectedTags) !== JSON.stringify(initial.selectedTags ?? []))
+    return true;
+  if (next.tags !== undefined && next.tags !== (initial.tags ?? '')) return true;
+  if (next.url !== undefined && next.url !== (initial.url ?? '')) return true;
+  if (isNew && !next.memo.trim() && !next.title?.trim()) return false;
+  return (
+    editorMemo(next.memo, initial.memo) !== initial.memo ||
+    (next.title !== undefined && next.title !== (initial.title ?? ''))
+  );
+}
 
 const prefix = 'memo-draft:';
 const imagesKey = (target: DraftTarget) => 'memo-draft-images:' + target;
@@ -145,7 +174,7 @@ export function draftWriter(target: DraftTarget, previous?: MemoDraft) {
     const turn = ++generation;
     const job = queue.then(async () => {
       if (finished || turn !== generation) return;
-      if (!next && !revision) return;
+      if (!next && !revision) return true;
       const draft = next && { ...next, revision: crypto.randomUUID() };
       await changeMemoDraft(target, revision, draft, images === draft?.attachments);
       revision = draft?.revision;
@@ -165,4 +194,33 @@ export function draftWriter(target: DraftTarget, previous?: MemoDraft) {
     revision = undefined;
   }
   return { write, finish };
+}
+
+// 開いた時点のカードの世代と版を固定する。同じURLを再登録した別のカードの
+// 下書きは表示も削除もしない。保存先はこの一覧内の「下書きの管理」で確認できる。
+export async function openEditorDraft(mode: 'note' | 'link', card?: Favorite) {
+  const target = draftTarget(card ?? mode);
+  const savedAt = card?.savedAt;
+  const version = card?.updatedAt;
+  const draft = await readMemoDraft(target);
+  if (draft?.savedAt && draft.savedAt !== savedAt) {
+    throw new UserError(
+      uiText(
+        '確認中に記録が変更されました。開き直してください。',
+        'The item changed during review. Reopen it to try again.',
+      ),
+    );
+  }
+
+  const changed = !!draft && (draft.version ?? '') !== (version ?? '');
+  const writer = draftWriter(target, draft);
+  return {
+    draft,
+    changed,
+    // モバイルで競合を別のメモとして開いた場合、再開時にも元カードと区別する。
+    write(fields: DraftFields | undefined, base = version) {
+      return writer.write(fields && { ...fields, savedAt, version: base });
+    },
+    finish: writer.finish,
+  };
 }

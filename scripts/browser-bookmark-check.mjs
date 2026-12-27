@@ -14,7 +14,7 @@ try {
   const id = new URL(worker.url()).host;
   const page = await context.newPage();
   await page.goto(`chrome-extension://${id}/index.html`);
-  await page.getByText('最初の「好き」を集めよう。').waitFor();
+  await page.locator('.empty-state .first-url').waitFor();
   const article = 'https://example.org/read?id=17';
   const title = '旅先の喫茶店を探す';
   const description =

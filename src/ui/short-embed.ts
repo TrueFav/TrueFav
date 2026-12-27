@@ -1,10 +1,12 @@
 import {
   resolveShortEmbed,
   shortEmbedDestination,
-  shortEmbedSource,
+  shortPlugin,
   type Redirect,
   type ShortService,
+  type ShortSource,
 } from '../integrations/embeds/short-embed';
+import { networkNames } from '../integrations/embeds';
 import { createShortQueue } from '../integrations/embeds/short-embed-queue';
 import { shortPreference, shortPreferenceEvent } from '../lib/embed-preference';
 import { embedText } from './embed-text';
@@ -102,14 +104,16 @@ class ShortLink extends HTMLElement {
 export function appendShortEmbed(
   container: HTMLElement,
   card: Favorite,
+  source: ShortSource,
   show: (parent: HTMLElement, post: Favorite, shortService?: ShortService) => void,
   redirect?: Redirect,
   enableAutomatic?: (service: ShortService) => Promise<boolean>,
-): boolean {
-  const source = shortEmbedSource(card);
-  if (!source || card.kind !== 'bookmark') return false;
+): void {
   const service = source.service;
-  const site = service === 'x' ? 'X' : 'TikTok';
+  const plugin = shortPlugin(service);
+  if (!plugin || card.kind !== 'bookmark') return;
+  const site = networkNames[service];
+  const example = plugin.example;
   const text = (key: keyof typeof labels) => labels[key][columns[currentLanguage()]].replace('{site}', site);
   const preference =
     redirect && enableAutomatic && typeof IntersectionObserver !== 'undefined'
@@ -205,7 +209,7 @@ export function appendShortEmbed(
       if (!redirect || !active()) return;
       const request = new AbortController();
       pending = request;
-      const url = await enqueue(source!, redirect, request.signal, active);
+      const url = await enqueue(source, redirect, request.signal, active);
       if (request.signal.aborted) return;
       pending = undefined;
       if (!active()) return;
@@ -221,7 +225,7 @@ export function appendShortEmbed(
     input.maxLength = 8192;
     input.autocomplete = 'off';
     input.spellcheck = false;
-    input.placeholder = service === 'x' ? 'https://x.com/…/status/…' : 'https://www.tiktok.com/@…/video/…';
+    input.placeholder = example;
     label.append(el('span', '', text('specify')), input);
     const status = el('span', 'embed-status', text(failed ? 'failed' : 'hint'));
     status.role = 'status';
@@ -286,5 +290,4 @@ export function appendShortEmbed(
     };
   };
   container.append(host);
-  return true;
 }

@@ -118,6 +118,8 @@ export type Reviewable<T extends Favorite = Favorite> = T & {
     action?: SocialAction;
     /** 右クリックで選んだ候補。確認して保存するまではカードの登録先と区別する。 */
     youtubeChannel?: string;
+    /** 引用を確認するときはメモの追記箇所を表示する。永続化しない。 */
+    quote?: true;
     /** 拡張の確認画面に一度だけ渡す。未選択の画像や記事本文をカードに含めない。 */
     pageImageCandidate?: string;
     article?: import('./article').ArticleText;

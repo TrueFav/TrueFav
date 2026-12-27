@@ -75,6 +75,10 @@ export const popoverStyle = /* CSS */ `
   .selected:empty, .suggestions:empty {
     display: none;
   }
+  .example-hint {
+    flex-basis: 100%;
+    font-size: 13px;
+  }
   .chip {
     max-width: 100%;
     overflow-wrap: anywhere;

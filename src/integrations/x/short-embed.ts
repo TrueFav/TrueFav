@@ -1,4 +1,5 @@
 import { xEmbed } from './embed';
+import type { ShortEmbedPlugin } from '../embeds/contract';
 
 // t.co には一般サイトへのリンクも多い。転送先を開かず、Xの投稿だと判別できたものだけ使う。
 export function xShortRequest(href: string) {
@@ -9,3 +10,12 @@ export function xShortRequest(href: string) {
 export function xShortDestination(href: string) {
   return xEmbed(href)?.url;
 }
+
+export const xShortEmbed: ShortEmbedPlugin = {
+  service: 'x',
+  hosts: ['t.co'],
+  example: 'https://x.com/…/status/…',
+  request: xShortRequest,
+  destination: xShortDestination,
+  resolve: (url, redirect) => redirect(url),
+};

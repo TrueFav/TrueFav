@@ -44,6 +44,43 @@
 .tour-actions a {
   text-decoration: none;
 }
+.style-demo {
+  padding: 16px 20px;
+  background: var(--accent-surface);
+  color: var(--ink-strong);
+  border-color: var(--line);
+}
+.style-demo p + p {
+  color: inherit;
+}
+.style-demo .style-demo-result:empty {
+  display: none;
+}
+.style-demo .style-demo-result {
+  margin-top: 14px;
+  border-inline-start: 3px solid var(--accent-strong);
+  padding-inline-start: 12px;
+}
+.content:has(.style-demo) .page-heading h1 {
+  scroll-margin-block-start: 84px;
+}
+
+/* 小さな画面では体験する操作とそのカードを先に見せる。通常デモは従来どおり。 */
+@media (max-width: 600px) {
+  .main:has(.style-demo) .mobile-actions,
+  .main:has(.style-demo) .demo-label,
+  .content:has(.style-demo) .page-heading .eyebrow,
+  .content:has(.style-demo) .page-heading .heading-actions {
+    display: none;
+  }
+  .content:has(.style-demo) {
+    padding-top: 12px;
+  }
+  .style-demo {
+    padding: 10px 14px;
+    margin-bottom: 12px;
+  }
+}
 .demo-examples {
   display: flex;
   align-items: center;
