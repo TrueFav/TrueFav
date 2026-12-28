@@ -7,6 +7,8 @@ import { library } from '../library-state';
 import { remoteSelection, scopeSummary } from './scope';
 import { remoteRequests } from './approvals';
 import { automaticControls } from './automatic';
+import { approvedAI } from './grants';
+import { toolDiagnostics } from './diagnostics';
 import {
   editSettingsLabel,
   hint,
@@ -110,6 +112,18 @@ export function showConnection(body: HTMLElement, state: Remote, enabled: boolea
     if (!connectionExpired) actions.append(refresh);
   }
   if (!actions.parentNode) body.append(actions);
+  if (enabled && !state.paused && !connectionExpired) {
+    actions.after(
+      hint(
+        uiText(
+          '「今すぐ更新」でAIに共有するカードを更新できます。AIアプリ側の操作一覧は更新されません。',
+          'Update now refreshes the cards shared with AI. It does not refresh the AI app’s tool list.',
+        ),
+      ),
+      toolDiagnostics(state),
+      approvedAI(key, controls),
+    );
+  }
   // 自動更新モジュールが無効でも、既存の接続は解除できるようにする。
   appendDisconnect(actions, state, controls);
   return reviewNow;
@@ -122,8 +136,8 @@ function appendDisconnect(actions: HTMLElement, state: Remote, { task, tell, dra
       !state.paused &&
       !window.confirm(
         uiText(
-          'このサーバーとの共有を停止して、クラウドの検索用データを削除しますか？ 未処理の依頼はクラウドに残ります。',
-          'Stop sharing with this server and remove the search index from the cloud? Pending requests will remain in cloud storage.',
+          'この共有を使うすべてのAIとの接続を解除し、クラウドの検索用データを削除しますか？ 届いている変更はクラウドに残ります。',
+          'Disconnect all AI apps using this share and remove the cloud search index? Pending changes will remain in cloud storage.',
         ),
       )
     )

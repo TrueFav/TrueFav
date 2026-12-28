@@ -74,6 +74,10 @@ try {
       assert.equal(calls, 2);
     }
     await site.selectOption('youtube');
+    const csvForm = panel.locator('fieldset > div.feed-fields:has(input[type=file])');
+    assert.equal(await csvForm.locator('select').count(), 1);
+    assert.equal(await csvForm.locator('button, input:not([type=file])').count(), 0);
+    assert.match(await csvForm.innerText(), /Google Takeout/);
     await panel.locator('input[type=file]').setInputFiles({
       name: 'videos.csv',
       mimeType: 'text/csv',

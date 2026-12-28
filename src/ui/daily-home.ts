@@ -1,4 +1,4 @@
-import { dailyModel, localDay, shiftDay, type DailySection, type ReviewDays } from '../lib/daily';
+import { dailyModel, localDay, shiftDay, type DailySection } from '../lib/daily';
 import { appendJournal, changeDaily } from '../lib/daily-store';
 import { dailyText as t } from '../lib/daily-text';
 import { detailTarget } from '../lib/card-detail-target';
@@ -20,11 +20,12 @@ import {
   savedCalendar,
   type DailyThumbnail,
   type Model,
+  type ReviewSelection,
 } from './daily-review';
 import './styles/daily.css';
 
 // モバイルでは詳細表示でシートが入れ替わるため、戻り先の選択を一時的に引き継ぐ。
-export type DailyPosition = { day: string; selected: string; batch: number; period: ReviewDays };
+export type DailyPosition = { day: string; selected: string; batch: number; review: ReviewSelection };
 // 別画面への一時退避にだけ使う。通常の保存や破棄、端末への記録とは分ける。
 export type DailySession = {
   draft?: { day: string; text: string; start: number; end: number };
@@ -47,7 +48,7 @@ export function mountDailyHome(host: HTMLElement, options: Options) {
   const position = options.position?.day === day ? options.position : undefined;
   let selected = position?.selected ?? day;
   let batch = position?.batch ?? 0;
-  let period: ReviewDays = position?.period ?? 7;
+  let review: ReviewSelection = position?.review ?? { days: 7, view: 'cards' };
   let section = options.section ?? 'journal';
   let model: Model;
   let history: Favorite[] = [];
@@ -128,7 +129,7 @@ export function mountDailyHome(host: HTMLElement, options: Options) {
   }
   function open(post: Favorite) {
     if (active() && !saving && section !== 'board')
-      options.open(post, section, { day, selected, batch, period });
+      options.open(post, section, { day, selected, batch, review });
   }
 
   async function save(control: HTMLElement, operation: () => Promise<unknown>) {
@@ -265,7 +266,6 @@ export function mountDailyHome(host: HTMLElement, options: Options) {
       case 'resume':
         body.append(help(t('resumeHelp')), queue(model.resume, 'resume'));
         if (history.length) body.append(el('h4', '', t('history')), cards(history));
-        body.append(el('h4', '', t('recent')), cards(model.recent.slice(0, 10)));
         break;
       case 'tasks':
         body.append(help(t('taskHelp')), rows(model.tasks, taskRow));
@@ -284,9 +284,8 @@ export function mountDailyHome(host: HTMLElement, options: Options) {
           }),
         );
         break;
-      case 'trends':
       case 'week':
-        body.append(periodReview(model, day, open, section === 'trends', period, (days) => (period = days)));
+        body.append(periodReview(model, day, open, review, (next) => (review = next)));
         break;
     }
   }

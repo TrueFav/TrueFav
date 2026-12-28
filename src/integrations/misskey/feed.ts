@@ -10,6 +10,7 @@ function validId(id: unknown): id is string {
 export const misskeyFeed: FeedAdapter = {
   site: 'misskey',
   kinds: ['likes', 'bookmarks'],
+  tokenScopes: { likes: 'read:account', bookmarks: 'read:favorites' },
   defaultOrigin: socialOrigins.misskey,
   async page({ origin, kind }, cursor, read, limit) {
     if (cursor && !validId(cursor)) throw new Error('Invalid Misskey cursor');

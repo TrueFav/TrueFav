@@ -4,9 +4,6 @@
   font-size: 11px;
   line-height: 1.5;
 }
-.domain-backfill {
-  margin-top: 10px;
-}
 
 /* サイドバーの保存元サイト一覧 */
 .source-nav {
@@ -64,16 +61,10 @@
   font-size: 13px;
   margin-bottom: 18px;
   overflow-wrap: anywhere;
-  cursor: pointer;
 }
 .edit-source-site .field-label {
   margin: 0 auto 0 0;
   flex-shrink: 0;
-}
-.edit-source-site input {
-  flex: none;
-  margin: 0;
-  accent-color: #476d76;
 }
 
 /* サイトごとの連携設定 */

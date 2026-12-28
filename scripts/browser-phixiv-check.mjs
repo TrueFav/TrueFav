@@ -55,6 +55,8 @@ async function check(locale, width, withoutPlugin) {
       return reply({
         phixiv: true,
         phixivPerWork: supported,
+        // 接続元は現行サーバーと同様に記録し、phixiv関連の対応だけを段階的に変える。
+        shareSource: true,
         settings,
         phixivImages: images,
         shareDays: [7, 30],
@@ -115,6 +117,7 @@ async function check(locale, width, withoutPlugin) {
       items: [card],
     } = uploads.at(-1);
     assert.equal(card.url, artwork);
+    assert.equal(scope.source, 'web');
     assert.equal(card.phixivAllowed, permitted ? true : undefined);
     assert.equal(card.phixivImagePath, permitted && withPath ? path : undefined);
     assert.equal(scope.phixiv, permitted ? true : undefined);
@@ -327,7 +330,7 @@ async function check(locale, width, withoutPlugin) {
       await remote.getByRole('button', { name: '接続を解除', exact: true }).waitFor();
       if (withoutPlugin) assert.equal(await remote.getByText(/画像閲覧用リンク/).count(), 0);
       else await remote.getByText(/画像閲覧用リンクはオフ/).waitFor();
-      assert.deepEqual(calls.slice(before), ['pair', 'publish']);
+      assert.deepEqual(calls.slice(before), ['capabilities', 'pair', 'publish']);
       assert.ok(!Object.hasOwn(uploads.at(-1).scope, 'phixiv'));
       assert.equal(uploads.at(-1).items[0].url, artwork);
       if (!withoutPlugin) assert.ok(await localOption.isChecked());

@@ -3,16 +3,10 @@ import { backupBlob, InterruptedRestore } from '../lib/backup';
 import type { CloudProvider } from '../lib/cloud-auth';
 import { currentLanguage, uiText } from '../lib/i18n';
 import { officialSite as website, storeId } from '../lib/launcher-protocol';
-import { handoffSummary, subscribe } from '../lib/repository';
+import { countTransferCards, subscribe } from '../lib/repository';
 import { savedSyncProvider } from '../lib/sync';
 import { userErrorMessage } from '../lib/user-error';
-import {
-  imageNoteCompatibilityNotice,
-  pinBackupNotice,
-  restoreLibrary,
-  shortcutChoice,
-  shortcutSummary,
-} from './backup-flow';
+import { pinBackupNotice, restoreLibrary, shortcutChoice, shortcutSummary } from './backup-flow';
 import { dialog, toast } from './dialogs';
 import { button, el, icon } from './elements';
 import { cleanupTitle, offerCleanup, serveCleanup } from './handoff-cleanup';
@@ -21,15 +15,9 @@ import { showSettings } from './settings';
 import { aiHandoffHelp } from './handoff-help';
 
 const extension = 'chrome-extension://' + storeId;
-const ready = 'truefav:handoff-ready:1';
-const accept = 'truefav:handoff-accept:1';
-// 旧版でもコピーと同期先の引き継ぎはできる。容量解放だけは双方の対応を確認する。
-const readyWithCleanup = 'truefav:handoff-ready:2';
-const acceptWithCleanup = 'truefav:handoff-accept:2';
-const readyWithShortcuts = 'truefav:handoff-ready:3';
-const acceptWithShortcuts = 'truefav:handoff-accept:3';
-const readyWithPins = 'truefav:handoff-ready:4';
-const acceptWithPins = 'truefav:handoff-accept:4';
+// 双方がピン留めを転送できるときだけ接続する。容量解放は別の明示操作。
+const ready = 'truefav:handoff-ready:4';
+const accept = 'truefav:handoff-accept:4';
 const cleanupAccept = 'truefav:handoff-cleanup:1';
 const received = 'truefav:handoff-received:1';
 const count = (n: number) => n.toLocaleString(currentLanguage());
@@ -94,11 +82,7 @@ export function handoffPage(app: HTMLElement) {
       !event.isTrusted ||
       event.source !== opener ||
       event.origin !== extension ||
-      (event.data !== accept &&
-        event.data !== acceptWithCleanup &&
-        event.data !== acceptWithShortcuts &&
-        event.data !== acceptWithPins &&
-        event.data !== cleanupAccept) ||
+      (event.data !== accept && event.data !== cleanupAccept) ||
       event.ports.length !== 1
     )
       return;
@@ -110,27 +94,11 @@ export function handoffPage(app: HTMLElement) {
       offerCleanup(event.ports[0], choices, status, received);
       return;
     }
-    if (event.data === accept) {
-      const notice = el(
-        'aside',
-        'launcher-note',
-        uiText(
-          '引き継ぎはできます。Web版の容量を解放するには、Chrome拡張版が0.19.4以降に更新されたら、拡張版の一覧を開き直してください。',
-          'You can still transfer cards. To free up web app storage, reopen the extension library once Chrome has updated TrueFav to 0.19.4 or later.',
-        ),
-      );
-      notice.id = 'handoff-update-extension';
-      choices.before(notice);
-    }
-    void offerTransfer(event.ports[0], choices, status, event.data);
+    void offerTransfer(event.ports[0], choices, status);
   }
   window.addEventListener('message', connect);
   // 合図に件数・設定などを含めない。相手の確認が済むまでは保存領域も読まない。
   if (opener) {
-    // 同じ相手には送信した順で届く。新版は最初の合図でポートを確定し、旧版は次の合図だけを扱う。
-    opener.postMessage(readyWithPins, extension);
-    opener.postMessage(readyWithShortcuts, extension);
-    opener.postMessage(readyWithCleanup, extension);
     opener.postMessage(ready, extension);
   } else {
     stop();
@@ -139,9 +107,7 @@ export function handoffPage(app: HTMLElement) {
   return true;
 }
 
-async function offerTransfer(port: MessagePort, choices: HTMLElement, status: HTMLElement, protocol: string) {
-  const supportsPins = protocol === acceptWithPins;
-  const supportsShortcuts = supportsPins || protocol === acceptWithShortcuts;
+async function offerTransfer(port: MessagePort, choices: HTMLElement, status: HTMLElement) {
   let ended = false;
   const transfer = new AbortController();
   const finish = (text: string, sent = false) => {
@@ -179,10 +145,7 @@ async function offerTransfer(port: MessagePort, choices: HTMLElement, status: HT
     { once: true },
   );
   try {
-    const [{ count: total, hasImageNotes }, provider] = await Promise.all([
-      handoffSummary(),
-      savedSyncProvider(),
-    ]);
+    const [total, provider] = await Promise.all([countTransferCards(), savedSyncProvider()]);
     if (ended) return;
     if (!total && !provider) {
       port.postMessage({ empty: true });
@@ -228,7 +191,7 @@ async function offerTransfer(port: MessagePort, choices: HTMLElement, status: HT
       'arrow',
     );
     copy.id = 'handoff-copy';
-    const extras = shortcutChoice('handoff-shortcuts', !supportsPins);
+    const extras = shortcutChoice('handoff-shortcuts');
     choices.append(
       el(
         'p',
@@ -238,19 +201,8 @@ async function offerTransfer(port: MessagePort, choices: HTMLElement, status: HT
           'Copy cards once on this device, including notes, tags, articles and attached images. The originals stay in the web app. Settings and sign-in details are excluded.',
         ),
       ),
-      el(
-        'p',
-        'field-hint',
-        supportsPins
-          ? pinBackupNotice()
-          : uiText(
-              'この拡張版ではカードのピン留めをコピーできません。ピン留めも引き継ぐには拡張版を0.21.5以降に更新してください。',
-              'This extension cannot copy card pins. Update it to 0.21.5 or later to transfer them.',
-            ),
-      ),
-      // 旧プロトコルでは0.20.6の前後を判別できないため、必要な版を案内する。
-      ...(hasImageNotes && !supportsPins ? [imageNoteCompatibilityNotice()] : []),
-      ...(supportsShortcuts ? [extras.label] : []),
+      el('p', 'field-hint', pinBackupNotice()),
+      extras.label,
       copy,
       aiHandoffHelp(false),
     );
@@ -273,8 +225,7 @@ async function offerTransfer(port: MessagePort, choices: HTMLElement, status: HT
           },
           transfer.signal,
           {
-            includeShortcuts: supportsShortcuts && extras.input.checked,
-            legacyHandoff: !supportsPins,
+            includeShortcuts: extras.input.checked,
           },
         );
         if (ended || transfer.signal.aborted || stats.count !== total) throw new Error();
@@ -392,28 +343,10 @@ function startTransfer(view: LibraryView, select?: SelectProvider) {
       !event.isTrusted ||
       event.source !== child ||
       event.origin !== website ||
-      (event.data !== ready &&
-        event.data !== readyWithCleanup &&
-        event.data !== readyWithShortcuts &&
-        event.data !== readyWithPins) ||
+      event.data !== ready ||
       port
     )
       return;
-    const compatible = event.data !== ready;
-    if (!select && !compatible) {
-      // 旧Web版に削除や取り込みを要求しない。専用タブだけ閉じて、拡張版で次の手順を案内する。
-      stop();
-      child.close();
-      status.id = 'handoff-update-web';
-      status.textContent = uiText(
-        'Web版が古いため、カードは削除していません。公式Web版を0.19.4以降に更新し、Web版のタブをすべて閉じてから、もう一度お試しください。',
-        'Your web app is out of date. No cards were removed. Update the official web app to 0.19.4 or later, close all web app tabs and try again.',
-      );
-      const retry = button(uiText('再試行', 'Retry'), 'button primary', () => startTransfer(view));
-      retry.id = 'handoff-release-retry';
-      footer.append(retry);
-      return;
-    }
     clearTimeout(startup);
     const channel = new MessageChannel();
     port = channel.port1;
@@ -454,17 +387,7 @@ function startTransfer(view: LibraryView, select?: SelectProvider) {
         void importCopy(data.file, view, panel, status);
       } else status.textContent = failed();
     };
-    child.postMessage(
-      event.data === readyWithPins
-        ? acceptWithPins
-        : event.data === readyWithShortcuts
-          ? acceptWithShortcuts
-          : compatible
-            ? acceptWithCleanup
-            : accept,
-      website,
-      [channel.port2],
-    );
+    child.postMessage(accept, website, [channel.port2]);
   }
   box.addEventListener('close', () => stop(), { once: true });
   window.addEventListener('pagehide', expire);

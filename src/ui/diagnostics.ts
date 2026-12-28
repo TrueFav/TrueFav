@@ -99,12 +99,16 @@ export function issuePreview(
     trigger.setAttribute('aria-expanded', 'false');
     display('');
   }
-  async function show() {
+  async function show({ standalone = false } = {}) {
     const current = ++revision;
     section.hidden = false;
     trigger.setAttribute('aria-expanded', 'true');
-    heading.focus();
-    heading.scrollIntoView({ block: 'start' });
+    // 専用画面ではダイアログの見出しを使い、先頭の案内までスクロールで飛ばさない。
+    heading.hidden = standalone;
+    if (!standalone) {
+      heading.focus();
+      heading.scrollIntoView({ block: 'start' });
+    }
     display('');
     preview.placeholder = uiText('確認中…', 'Checking…');
     const sync = mobileSync ? mobileSync() : library.sync;

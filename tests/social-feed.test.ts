@@ -55,11 +55,10 @@ test('YouTube Takeout は列違い、不正な動画 ID・時刻・引用符、2
   assert.equal(takeoutVideos(head + row.repeat(2000)).length, 1);
 });
 const plugin = (site: FeedSite) => feeds.find((feed) => feed.site === site)!;
-const source = (site: FeedSite, kind: FeedKind, playlist?: string): FeedSource => ({
+const source = (site: FeedSite, kind: FeedKind): FeedSource => ({
   site,
   kind,
   origin: plugin(site).defaultOrigin,
-  playlist,
 });
 const response = (data: unknown, link?: string) => ({ status: 200, body: JSON.stringify(data), link });
 
@@ -89,7 +88,7 @@ async function page(input: FeedSource, data: unknown[], cursor?: string, link?: 
 
 test('取得元は登録された組合せと公開 HTTPS ホストだけに限定する', async () => {
   const sample = source('mastodon', 'likes');
-  assert.deepEqual(validateSource({ ...sample, origin: ' Fedi.Example.org/ ', playlist: 'extra' }), {
+  assert.deepEqual(validateSource({ ...sample, origin: ' Fedi.Example.org/ ' }), {
     site: 'mastodon',
     kind: 'likes',
     origin: 'https://fedi.example.org',
@@ -118,19 +117,19 @@ test('取得元は登録された組合せと公開 HTTPS ホストだけに限�
   ]) {
     await assert.rejects(plugin('mastodon').read({ ...sample, origin }, token, undefined, send));
   }
-  for (const site of ['bluesky', 'youtube'] as const) {
-    await assert.rejects(
-      plugin(site).read({ ...source(site, 'likes'), origin: 'https://other.org' }, token, undefined, send),
-    );
-  }
+  await assert.rejects(
+    plugin('bluesky').read(
+      { ...source('bluesky', 'likes'), origin: 'https://other.org' },
+      token,
+      undefined,
+      send,
+    ),
+  );
   await assert.rejects(plugin('misskey').read(sample, token, undefined, send));
   await assert.rejects(plugin('mastodon').read(sample, 'bad\r\nX-Other: x', undefined, send));
   await assert.rejects(plugin('mastodon').read(sample, token, 'https://other.org', send));
   await assert.rejects(plugin('misskey').read(source('misskey', 'likes'), token, 'x'.repeat(1025), send));
   assert.equal(calls, 0);
-  assert.throws(() => validateSource(source('youtube', 'bookmarks')));
-  for (const id of ['WL', 'HL', 'abc#token=oops', 'A'.repeat(129)])
-    assert.throws(() => validateSource(source('youtube', 'playlist', id)));
 });
 
 test('Mastodon は公開投稿だけをローカル ID で読み、次の履歴 ID だけを再利用する', async () => {
@@ -282,38 +281,26 @@ test('Misskey のリアクションは自分の ID に限定し、隠された�
   assert.equal(result.items.length, 1);
 });
 
-const videos = ['abcdefghijk', 'abcdefghij2', 'abcdefghij3', 'abcdefghij4'].map((id, index) => ({
-  id,
-  status: { privacyStatus: ['public', 'private', 'unlisted', 'public'][index] },
-  snippet: { title: '一時表示の動画' },
-}));
-test('YouTube の高評価は公開動画の ID・URL・プレビュー用のタイトルだけを返す', async () => {
-  const result = await page(
-    source('youtube', 'likes'),
-    [{ items: videos.slice(0, 3), nextPageToken: 'next' }],
-    'prev',
-  );
-  assert.equal(result.urls[0].searchParams.get('myRating'), 'like');
-  assert.equal(result.urls[0].searchParams.get('pageToken'), 'prev');
-  assert.equal(result.cursor, 'next');
-  assert.deepEqual(result.items, [
-    { id: 'abcdefghijk', url: 'https://www.youtube.com/watch?v=abcdefghijk', title: '一時表示の動画' },
-  ]);
+test('YouTube は CSV 専用で過去の高評価・再生リストに接続しない', async () => {
+  assert.ok(!feeds.some((feed) => String(feed.site) === 'youtube'));
+  let calls = 0;
+  const send = async () => {
+    calls++;
+    return response([]);
+  };
+  for (const kind of ['likes', 'playlist']) {
+    const source = { site: 'youtube', origin: 'https://www.googleapis.com', kind } as unknown as FeedSource;
+    assert.throws(() => validateSource(source), /Unsupported feed/);
+    for (const feed of feeds)
+      await assert.rejects(feed.read(source, token, undefined, send), /Unsupported feed/);
+  }
+  assert.equal(calls, 0);
 });
 
-test('YouTube の再生リストは動画ごとに公開範囲を照合し、指定外の ID を除く', async () => {
-  const playlist = 'PL_Test_123456';
-  const result = await page(source('youtube', 'playlist', playlist), [
-    { items: ['abcdefghij3', 'abcdefghijk', 'abc&x=5'].map((videoId) => ({ contentDetails: { videoId } })) },
-    { items: videos },
-  ]);
-  assert.equal(result.urls[0].searchParams.get('playlistId'), playlist);
-  assert.equal(result.urls[1].searchParams.get('id'), 'abcdefghij3,abcdefghijk');
-  assert.equal(result.urls[1].searchParams.has('pageToken'), false);
-  assert.deepEqual(
-    result.items.map((item) => item.id),
-    ['abcdefghijk'],
-  );
+test('接続先と操作に対応する読み取り権限だけを案内する', () => {
+  assert.equal(plugin('bluesky').tokenScopes, undefined);
+  assert.deepEqual(plugin('mastodon').tokenScopes, { likes: 'read:favourites', bookmarks: 'read:bookmarks' });
+  assert.deepEqual(plugin('misskey').tokenScopes, { likes: 'read:account', bookmarks: 'read:favorites' });
 });
 
 test('HTTP エラーでは状態だけを返し、不正な形式や過大な応答を拒否する', async () => {

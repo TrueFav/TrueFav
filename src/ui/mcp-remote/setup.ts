@@ -1,6 +1,6 @@
 import { currentLanguage, uiText } from '../../lib/i18n';
 import { officialServer } from '../../lib/mcp-publisher';
-import { connectRemoteLinks, pairRemote } from '../../lib/mcp-remote';
+import { connectRemoteLinks, pairRemote, remoteOrigin } from '../../lib/mcp-remote';
 import { button, el } from '../elements';
 import { library } from '../library-state';
 import { capacityPreview } from './capacity';
@@ -100,7 +100,7 @@ export function showSetup(
     uiText('共有を開始', 'Start sharing'),
     async () => {
       if (library.loadFailed || library.transferring) return;
-      const selection = options.read();
+      const selection = options.read(remoteOrigin(server.input.value));
       if (!confirmSharing(selection, noteGoal)) return;
       await pairRemote(
         server.input.value,
@@ -118,9 +118,9 @@ export function showSetup(
   const capacity = capacityPreview(start);
 
   function preview() {
-    const selected = options.read();
     next.disabled = !links.querySelector('a') || !/^[\w-]{43}$/.test(code.input.value.trim());
     if (scopeStep.hidden) return;
+    const selected = options.read(remoteOrigin(server.input.value));
     const hasScope = selected.scope.all || !!selected.scope.tag;
     capacity.preview(selected, !next.disabled && hasScope && !library.loadFailed);
   }

@@ -677,6 +677,8 @@ test('AI受信箱は失効した依頼、共有していないカード、重複
   t.after(() => removePosts([card.id]));
   await startMcpExport(source.handle, scope);
   await assert.rejects(setupInbox(box.handle, ['replace'], true));
+  // @ts-expect-error 外部入力が型の境界を越えてもクラウド限定の許可を受け付けない。
+  await assert.rejects(setupInbox(box.handle, ['check'], true));
   await setupInbox(box.handle, ['append', 'bookmark'], true);
   const head = JSON.parse(await box.file.text());
   const edits = [

@@ -204,9 +204,11 @@ try {
   await saveNote({ memo: '本'.repeat(4000) + '単行本' }, edited);
   requests.length = 0;
   interrupt = true;
-  await assert.rejects(refreshRemote(), /Interrupted/);
+  // 通信層の生のエラー文は端末に残さず、再送できる通信断として扱う。
+  await assert.rejects(refreshRemote(), { reason: 'network', retryPart: true });
   assert.equal(requests.filter((path) => path.includes('/split-part/')).length, 2);
   assert.equal((await remoteState()).problem, true);
+  assert.equal((await remoteState()).problemReason, 'network');
   const blocked = await Promise.all(Array.from({ length: large ? 8 : 1 }, () => ask('get_statistics')));
   for (const response of blocked) assert.equal(response.status, 409);
   interrupt = false;
@@ -214,6 +216,7 @@ try {
   await refreshRemote(state.key);
   assert.equal(requests.filter((path) => path.includes('/split-part/')).length, maxParts * 2);
   assert.equal((await remoteState()).problem, false);
+  assert.equal((await remoteState()).problemReason, undefined);
   assert.equal(await tail(), '単行本');
   assert.equal(await disconnectRemote(state.key), true);
   assert.equal(await remoteState(), undefined);

@@ -261,7 +261,9 @@ try {
   assert.equal(await cards.count(), 0);
   await pixiv.reload();
   await settings();
-  assert.equal(await ui.getByRole('dialog').locator('input[type="password"]').count(), 0);
+  // 読み込み用の認証欄とは別に、操作を検出する設定だけを確認する。
+  await ui.locator('.social-sites').waitFor();
+  assert.equal(await ui.locator('.social-sites input[type="password"]').count(), 0);
   assert.equal(await ui.getByText(/APIキー|YouTube Data API/).count(), 0);
   assert.ok(await ui.getByLabel(/保存前に内容を確認/).isChecked());
   await ui.getByLabel(/保存前に内容を確認/).uncheck();
@@ -412,9 +414,13 @@ try {
   await ui.getByText('pixivの連携を開始しました').waitFor();
   await close();
   const artwork = 'https://www.pixiv.net/artworks/102';
-  // 作品タブでは画像自体を取得せず、カード側だけで該当作品のメタ画像を開く。
+  // 保存確認のサムネイルはこの作品のメタ画像だけ許可する。原寸や別作品は引き続き検出する。
   await pixiv.route('https://i.pximg.net/**', unexpected);
-  await pixiv.route('https://embed.pixiv.net/**', unexpected);
+  await pixiv.route('https://embed.pixiv.net/**', (route) => {
+    const url = route.request().url();
+    if (url === decorated && pixiv.url() === artwork) return mockImage(route);
+    return unexpected(route);
+  });
   const original = imageFor(102).replace('/img-master/', '/img-original/').replace('_master1200.jpg', '.png');
   await pixiv.route(artwork, (route) =>
     route.fulfill({
@@ -584,18 +590,13 @@ try {
   await ui.getByRole('button', { name: '設定とデータ管理' }).click();
   assert.equal(await ui.getByLabel(/保存元サイトを自動で記録/).count(), 0);
   await ui.locator('#settings-tab-advanced').click();
-  await ui.getByLabel(/保存元サイトを自動で記録/).uncheck();
-  await ui.getByText('設定を保存しました').waitFor();
+  assert.equal(await ui.locator('.domain-backfill, [data-setting=domainTags]').count(), 0);
   await close();
   await addUrl('https://note.com/example/n/n1234');
   await cards.getByText('https://note.com/example/n/n1234').waitFor();
-  assert.equal(await ui.locator('.source-nav-item').filter({ hasText: 'note.com' }).count(), 0);
-  await ui.getByRole('button', { name: '設定とデータ管理' }).click();
-  await ui.locator('#settings-tab-advanced').click();
-  assert.equal(await ui.getByLabel(/保存元サイトを自動で記録/).isChecked(), false);
-  await ui.getByText('保存済みの1件にも追加').click();
-  await ui.getByRole('button', { name: '追加する', exact: true }).click();
-  await ui.locator('.source-nav-item').filter({ hasText: 'note.com' }).waitFor();
+  assert.deepEqual((await savedWorks(ui, 'https://note.com/'))[0].tags, []);
+  await ui.locator('.source-nav-item').filter({ hasText: 'note.com' }).click();
+  await cards.getByText('https://note.com/example/n/n1234').waitFor();
   assert.deepEqual(errors, []);
   console.log(
     'PASS: opt-in, pixiv heart review and removal, profile links on save and revisit, manual and direct image previews, fallback, pixiv/YouTube actions, search, tags, disabling and layout.',

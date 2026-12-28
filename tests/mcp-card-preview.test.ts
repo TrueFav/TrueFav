@@ -39,13 +39,81 @@ async function isolated(t: TestContext) {
   return ids;
 }
 
-function cloud(state: object) {
+function cloud(state: object, allowed: string[] = []) {
   return setMeta(remote, {
     token: 'no-token-in-preview',
-    inbox: { key: 'private-key', allowed: [] },
+    inbox: { key: 'private-key', allowed },
     state: { ...fields, ...state },
   });
 }
+
+test('このカードを読める範囲と変更できる範囲を分け、PCファイルにクラウドの権限を混ぜない', async (t) => {
+  const ids = await isolated(t);
+  const note = await saveNote({ memo: '- [ ] 作業', tags: [tag] });
+  const book = await saveBookmark(
+    {
+      title: '資料',
+      url: 'https://preview.example.org/sample',
+      text: '',
+      memo: '本文',
+      tags: [tag],
+    },
+    'new',
+  );
+  const art = await saveBookmark(
+    {
+      title: '作品',
+      url: 'https://www.pixiv.net/artworks/123450789',
+      text: '',
+      memo: '- [ ] 確認',
+      tags: [tag],
+    },
+    'new',
+  );
+  ids.push(note.id, book.id, art.id);
+  const updatedAt = Date.now() + 1000;
+  await cloud({ updatedAt }, ['note', 'bookmark', 'check']);
+  await setMeta(local, {
+    digest: 'fake',
+    inbox: { key: 'local-secret', allowed: ['replace', 'tags'] },
+    state: { ...fields, updatedAt, articles: false, images: false },
+  });
+  const [remoteNote, localNote] = await cardSharing(note, true);
+  assert.deepEqual(remoteNote.edits, ['check']);
+  assert.deepEqual(localNote.edits, ['tags', 'replace']);
+  assert(!JSON.stringify(localNote).includes('local-secret'));
+  assert.deepEqual((await cardSharing(book, true))[0].edits, []);
+  await cloud({ updatedAt }, ['replace']);
+  assert.deepEqual((await cardSharing(note, true))[0].edits, ['check', 'replace']);
+  assert.deepEqual((await cardSharing(art, true))[0].edits, []);
+  await cloud({ updatedAt, memos: false }, ['append']);
+  const [preview] = await cardSharing(book, true);
+  assert.equal(preview.fields?.memo, undefined);
+  assert.deepEqual(preview.edits, ['append']);
+  assert.equal((await cardSharing(note, true))[0].edits, undefined);
+});
+
+test('長いチェックリストは検索索引・分割側の全文・接続の対応状況で操作を区別する', async (t) => {
+  const ids = await isolated(t);
+  const updatedAt = Date.now() + 1000;
+  for (const size of [240, 2000]) {
+    const note = await saveNote({ memo: '始'.repeat(size) + '\n- [x] 最後の確認', tags: [tag] });
+    ids.push(note.id);
+    const split = { fullMemos: false, articles: false };
+    await cloud({ updatedAt, split }, ['replace']);
+    const [legacy] = await cardSharing(note, true);
+    assert.deepEqual(legacy.edits, []);
+    assert(legacy.limitedChecks && legacy.limitedReplacement);
+    await cloud({ updatedAt, split, longChecklist: true }, ['check']);
+    const [partial] = await cardSharing(note, true);
+    assert.equal(partial.memoExcerpt, size === 2000);
+    assert.deepEqual(partial.edits, size === 2000 ? [] : ['check']);
+    await cloud({ updatedAt, split: { ...split, fullMemos: true }, longChecklist: true }, ['replace']);
+    const [full] = await cardSharing(note, true);
+    assert.deepEqual(full.edits, ['check']);
+    assert(!full.memoExcerpt && !full.limitedChecks && full.limitedReplacement);
+  }
+});
 
 test('AI共有の確認は保存済みの1件のみ。単独メモ、ファイル、サイト名、指定タグ、全件の範囲を守る', async (t) => {
   const ids = await isolated(t);

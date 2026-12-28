@@ -52,10 +52,10 @@ async function check(page, url) {
     await card.waitFor();
     const actual = await card.locator('.card-tags .tag-pill').allTextContents();
     assert.deepEqual(actual.sort(), [...expected].sort());
-    // 保存元サイトは自動で付いたまま、マイタグとは別の欄に表示する。
+    // 保存元サイトはURLから判定し、マイタグの編集欄とは別に表示する。
     await card.locator('.add-tag').click();
     const source = dialog.locator('.edit-source-site');
-    assert.ok(await source.locator('input').isChecked());
+    assert.equal(await source.locator('input').count(), 0);
     assert.equal(await source.locator('span').last().textContent(), site);
     await cancel.click();
     await dialog.waitFor({ state: 'detached' });

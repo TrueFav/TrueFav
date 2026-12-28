@@ -1,12 +1,13 @@
 import { cardHeading } from '../lib/card-heading';
 import { currentLanguage, uiText } from '../lib/i18n';
+import { fold } from '../lib/query';
 import { mcpHistory, undoMcpChanges, type McpChange } from '../lib/repository';
 import { beginButtonProgress } from './button-progress';
 import { action, panelUpdates } from './dialogs';
 import { button, el } from './elements';
 import { library } from './library-state';
 import { hint, type PanelActions } from './mcp-remote/common';
-import { label } from './mcp-review';
+import { label, reference } from './mcp-review';
 import { showMemoDifference } from './memo-difference';
 
 export function showHistory(
@@ -35,17 +36,32 @@ export function showHistory(
   body.append(
     el('strong', '', uiText('この端末の変更履歴（最新100件）', 'Recent changes on this device (up to 100)')),
   );
-  if (entries.length > 1)
-    body.append(task(uiText('まとめて取り消す', 'Undo all listed changes'), () => undo(entries)));
+  const filter = el('input', 'text-input history-search');
+  filter.type = 'search';
+  filter.autocomplete = 'off';
+  filter.spellcheck = false;
+  filter.placeholder = uiText('受付番号またはカード名で検索', 'Search by receipt ID or card name');
+  filter.setAttribute('aria-label', filter.placeholder);
+  const matches = hint('');
+  matches.setAttribute('role', 'status');
+  matches.hidden = true;
+  body.append(filter, matches);
+  const undoAll = task(uiText('まとめて取り消す', 'Undo all listed changes'), () => undo(entries));
+  if (entries.length > 1) body.append(undoAll);
   const items = el('div', 'inbox-log');
+  const rows: { line: HTMLElement; text: string }[] = [];
   const posts = new Map(library.posts.map((p) => [p.id, p]));
   for (const entry of entries) {
     const post = posts.get(entry.id);
     const line = el('div', 'inbox-card');
-    const name = post ? (post.kind === 'bookmark' ? cardHeading(post).title : post.text).slice(0, 90) : '';
+    const title = post && cardHeading(post).title;
+    const name = post?.kind === 'post' ? [title, post.text.slice(0, 90)].filter(Boolean).join(' · ') : title;
+    const operation = label(entry.checklist ? 'check' : entry.op);
+    const receipt = reference(entry.requestId);
+    rows.push({ line, text: fold([receipt, name].join(' ')) });
     line.append(
-      el('div', '', name ? label(entry.op) + ' · ' + name : label(entry.op)),
-      hint(new Date(entry.applied).toLocaleString(currentLanguage())),
+      el('div', '', name ? operation + ' · ' + name.slice(0, 120) : operation),
+      hint(new Date(entry.applied).toLocaleString(currentLanguage()) + ' · ' + receipt),
       task(uiText('取り消す', 'Undo change'), () => undo([entry])),
     );
     if (
@@ -64,6 +80,23 @@ export function showHistory(
     }
     items.append(line);
   }
+  // 非表示の変更を一括で取り消さない。受付番号が重なっても候補はすべて残す。
+  filter.oninput = () => {
+    const query = fold(filter.value.trim());
+    let count = 0;
+    for (const { line, text } of rows) {
+      line.hidden = !text.includes(query);
+      if (!line.hidden) count++;
+    }
+    undoAll.hidden = !!query;
+    matches.hidden = !query;
+    matches.textContent = !query
+      ? ''
+      : count
+        ? uiText('{0}件中{1}件を表示', 'Showing {1} of {0} changes', entries.length, count)
+        : uiText('一致する変更履歴がありません。', 'No matching changes.');
+    items.scrollTop = 0;
+  };
   body.append(items);
 }
 

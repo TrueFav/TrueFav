@@ -10,6 +10,7 @@ import { batchTagTranslations } from './batch-tag-translations';
 import { launcherTranslations } from './launcher-translations';
 import { libraryShortcutTranslations } from './library-shortcut-translations';
 import { aiPairingMessages } from './messages/ai-pairing';
+import { aiGrantsMessages } from './messages/ai-grants';
 import { aiAutoMessages } from './messages/ai-auto';
 import { aiIndexMessages } from './messages/ai-index';
 import { aiSetupMessages } from './messages/ai-setup';
@@ -56,6 +57,7 @@ export const translationTables = {
   libraryShortcutTranslations,
   aiPairingMessages,
   aiAutoMessages,
+  aiGrantsMessages,
   aiIndexMessages,
   aiSetupMessages,
   aiSharingMessages,

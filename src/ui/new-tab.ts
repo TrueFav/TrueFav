@@ -193,10 +193,8 @@ editions.onchange = () => {
   localStorage.setItem(preference, editions.value);
   void load();
 };
-async function readPins(id: string, start = 0) {
-  // 旧版の本体は従来のリンク一覧だけを返す。
-  const cards = await send(id, { type: 'truefav.new-tab.cards', start });
-  return cards ?? (!start ? send(id, 'truefav.new-tab.pins') : null);
+function readPins(id: string, start = 0) {
+  return send(id, { type: 'truefav.new-tab.cards', start });
 }
 async function load() {
   const n = ++sequence;
@@ -251,26 +249,24 @@ async function load() {
 function renderPins(data: Awaited<ReturnType<typeof readPins>>, n: number, start = 0) {
   if (n !== sequence) return;
   if (!data || !Array.isArray(data.links)) {
-    status.textContent = uiText('リンクを読み込めませんでした。', 'Couldn’t load links.');
+    status.textContent = uiText(
+      'ピン留めを読み込めませんでした。本体とNew Tabを更新し、タブを開き直してください。',
+      'Could not load pins. Update TrueFav and New Tab, then reopen this tab.',
+    );
     return;
   }
   pinsBlock.classList.toggle('inactive', !data.enabled);
   status.textContent = !data.enabled
     ? uiText(
-        'ピン留めを表示するには、TrueFavの詳細設定の「サイドバー」で新しいタブへの表示をオンにします。',
-        'To see pins, enable new tab display under Sidebar in TrueFav’s advanced settings.',
+        'ピン留めを表示するには、TrueFavの「詳細設定」→「新しいタブでTrueFavを使う」で「新しいタブにピン留めを表示」をオンにします。',
+        'To see pins, go to Advanced → Use TrueFav on new tabs and turn on Show pinned cards on new tabs.',
       )
-    : data.legacy
-      ? uiText(
-          '以前の固定リンクだけを表示しています。メモも表示するにはTrueFavの詳細設定の「サイドバー」で許可してください。',
-          'Only previously pinned links are shown. To include notes, allow them under Sidebar in TrueFav’s advanced settings.',
-        )
-      : data.links.length || grid.childElementCount
-        ? uiText('ピン留め', 'Pinned cards')
-        : uiText(
-            'メインの一覧やサイドバーでリンクやメモをピン留めすると、ここに表示されます。',
-            'Pin links or notes in your main library or sidebar to see them here.',
-          );
+    : data.links.length || grid.childElementCount
+      ? uiText('ピン留め', 'Pinned cards')
+      : uiText(
+          'メインの一覧やサイドバーでリンクやメモをピン留めすると、ここに表示されます。',
+          'Pin links or notes in your main library or sidebar to see them here.',
+        );
   const first = grid.childElementCount;
   for (const link of data.links.slice(0, 50)) {
     if (typeof link?.note === 'string' && /^[0-9a-f]{64}$/.test(link.note)) {

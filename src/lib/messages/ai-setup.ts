@@ -163,11 +163,11 @@ export const aiSetupMessages: TranslationTable = {
     '请立即更新以恢复共享。',
     '請立即更新以恢復共享。',
   ],
-  'Stop sharing with this server and remove the search index from the cloud? Pending requests will remain in cloud storage.':
+  'Disconnect all AI apps using this share and remove the cloud search index? Pending changes will remain in cloud storage.':
     [
-      '이 서버와의 공유를 중지하고 클라우드 검색 색인을 삭제할까요? 처리되지 않은 요청은 클라우드에 남습니다.',
-      '停止与此服务器共享并从云端删除搜索索引？待处理请求将保留在云端。',
-      '停止與此伺服器共享並從雲端刪除搜尋索引？待處理請求將保留在雲端。',
+      '이 공유를 사용하는 모든 AI의 연결을 끊고 클라우드 검색 색인을 삭제할까요? 처리되지 않은 변경 사항은 클라우드에 남습니다.',
+      '断开使用此共享的所有 AI 并删除云端搜索索引？待处理的更改将保留在云端。',
+      '中斷使用此分享的所有 AI 連線並刪除雲端搜尋索引嗎？待處理的變更會保留在雲端。',
     ],
   'Disconnected. Remove any remaining cloud search data manually.': [
     '연결을 해제했습니다. 클라우드에 남아 있는 검색 데이터를 직접 삭제하세요.',

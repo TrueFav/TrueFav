@@ -9,12 +9,13 @@ import {
 } from '../lib/embed-preference';
 import type { ShortService } from '../integrations/embeds/short-embed';
 import { canSupplementWithEmbed } from '../lib/card-external';
+import { createPreviewRetention } from '../lib/preview-retention';
 import type { Favorite } from '../lib/types';
 import { button, el } from './elements';
 import { embedInfoButton, xEmbedNotice } from './embed-display';
 import { officialFrame } from './embed-frame';
 import { playerPolicy } from '../integrations/embeds/registry';
-import { mountInlinePlayer } from './inline-player';
+import { isPlaying, mountInlinePlayer } from './inline-player';
 import { embedLabel, embedText } from './embed-text';
 
 type Surface = Parameters<typeof resolveEmbed>[1];
@@ -28,12 +29,14 @@ interface Options {
 }
 
 const tag = 'truefav-preview';
+// 3列の一覧でも2行分はすぐ戻れる余裕を残す。
+const retainOffscreen = createPreviewRetention(6, 30_000);
 
 // 狭い一覧では投稿を少し広い幅で組み、通知された高さも同じ倍率で収める。
 // プレイヤーの操作部と、詳細で読むときの文字は縮小しない。
 function fitPost(view: HTMLElement, signal: AbortSignal) {
   if (typeof ResizeObserver === 'undefined' || !view.closest('.post-grid, #cards')) return;
-  let scale = 1;
+  let scale = Number(view.style.getPropertyValue('--embed-scale')) || 1;
   let resize = 0;
   const observer = new ResizeObserver(([entry]) => {
     const width = entry.contentRect.width;
@@ -54,8 +57,6 @@ function fitPost(view: HTMLElement, signal: AbortSignal) {
     () => {
       observer.disconnect();
       cancelAnimationFrame(resize);
-      view.classList.remove('embed-scaled');
-      view.style.removeProperty('--embed-scale');
     },
     { once: true },
   );
@@ -107,10 +108,11 @@ export function inlineEmbed(target: EmbedTarget, surface: Surface, card: Favorit
   let visible = false;
   let failed = false;
   let frame: HTMLIFrameElement | undefined;
+  let frameLoaded = false;
   let request: AbortController | undefined;
   let resume: AbortController | undefined;
   let retry: HTMLButtonElement | undefined;
-  let release: ReturnType<typeof setTimeout> | undefined;
+  let cancelRelease: (() => void) | undefined;
 
   const open =
     options.manual ??
@@ -177,17 +179,44 @@ export function inlineEmbed(target: EmbedTarget, surface: Surface, card: Favorit
       view.style.setProperty('--embed-height', Math.ceil(height) + 'px');
   }
 
-  function releaseFrame() {
-    clearTimeout(release);
+  function releaseFrame(keepLayout = false) {
+    cancelRelease?.();
+    cancelRelease = undefined;
     request?.abort();
     request = undefined;
     window.removeEventListener('message', receiveSize);
     if (!policy) frame?.remove();
     frame = undefined;
+    frameLoaded = false;
     if (retry && !failed) error.hidden = true;
     retry?.remove();
     retry = undefined;
-    slot.removeAttribute('data-loaded');
+    // 画面外でサムネイルやURLが復活すると、それより下のカードの位置がずれる。
+    if (!keepLayout) {
+      slot.removeAttribute('data-loaded');
+      view.classList.remove('embed-scaled');
+      view.style.removeProperty('--embed-scale');
+    }
+  }
+
+  function trackVisibility() {
+    cancelRelease?.();
+    cancelRelease = undefined;
+    if (visible || manual || (frame && !view.contains(frame))) return;
+    // 送信元を確認した再生通知がある動画だけ、時間による解放も待つ。
+    if (frame && target.video && isPlaying(frame)) return;
+    if (!frame || (policy && !frameLoaded)) return releaseFrame(true);
+    const current = frame;
+    cancelRelease = retainOffscreen(
+      () => {
+        if (!visible && !manual && frame === current && view.contains(current)) releaseFrame(true);
+      },
+      () =>
+        !!options.detail ||
+        !!slot.closest('dialog') ||
+        document.activeElement === current ||
+        document.fullscreenElement === current,
+    );
   }
 
   function inView() {
@@ -246,7 +275,10 @@ export function inlineEmbed(target: EmbedTarget, surface: Surface, card: Favorit
         target.network === 'x' && surface === 'android' && document.documentElement.dataset.theme === 'dark';
       const display = dark ? { ...ready, src: ready.src + '&theme=dark' } : ready;
       const next = options.frame ? options.frame(display) : officialFrame(display, surface);
-      const loaded = () => slot.setAttribute('data-loaded', '');
+      const loaded = () => {
+        frameLoaded = true;
+        slot.setAttribute('data-loaded', '');
+      };
       if (policy) {
         const key = JSON.stringify([card.id, next.src, preference?.key]);
         await mountInlinePlayer(policy, next, key, {
@@ -262,6 +294,7 @@ export function inlineEmbed(target: EmbedTarget, surface: Surface, card: Favorit
           warning: warn,
           paused: (message) => pause(signal, message),
           failed: (message) => fallback(signal, message),
+          checkVisibility: trackVisibility,
           lost() {
             releaseFrame();
             queueMicrotask(update);
@@ -323,15 +356,7 @@ export function inlineEmbed(target: EmbedTarget, surface: Surface, card: Favorit
       ? new IntersectionObserver((entries) => {
           const entry = entries[entries.length - 1];
           visible = entry.isIntersecting;
-          clearTimeout(release);
-          if (!visible && !manual) {
-            if (frame && policy && !view.contains(frame)) return;
-            if (!frame || (policy && !slot.hasAttribute('data-loaded'))) releaseFrame();
-            else
-              release = setTimeout(() => {
-                if (!visible && !manual && frame && view.contains(frame)) releaseFrame();
-              }, 30000);
-          }
+          trackVisibility();
           update();
         })
       : undefined;

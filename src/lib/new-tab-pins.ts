@@ -24,7 +24,7 @@ async function token(url: string) {
   return (await bookmarkId('truefav:new-tab:note:' + url)).slice(4);
 }
 
-export async function newTabPins(api: typeof chrome, notes: boolean, start = 0) {
+export async function newTabPins(api: typeof chrome, start = 0) {
   const empty = { enabled: false, links: [] as PinPreview[] };
   if (!Number.isSafeInteger(start) || start < 0) return empty;
   if (!(await canShow(api))) return empty;
@@ -37,7 +37,7 @@ export async function newTabPins(api: typeof chrome, notes: boolean, start = 0) 
     offset += batch.length;
     for (const { url, title } of await readPinnedLinks(batch)) {
       if (isNoteUrl(url)) {
-        if (notes) links.push({ title, note: await token(url) });
+        links.push({ title, note: await token(url) });
         continue;
       }
       const href = safeUrl(url);
@@ -49,7 +49,7 @@ export async function newTabPins(api: typeof chrome, notes: boolean, start = 0) 
   return {
     enabled: true,
     links,
-    ...(notes && offset < ids.length && { next: offset }),
+    ...(offset < ids.length && { next: offset }),
   };
 }
 

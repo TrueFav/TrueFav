@@ -5,20 +5,23 @@ import { Window } from 'happy-dom';
 import { pixivArtworkId, socialLink, socialOrigins, socialOrigin } from '../src/lib/social';
 import { createBookmark } from '../src/lib/bookmark';
 import { socialTarget, startSocialCapture } from '../src/content/social';
-import { domainTag, withDomainTag, unorganized } from '../src/lib/domain-tags';
+import { matchesMcpTag } from '../src/lib/mcp-scope';
+import type { CapturedPost } from '../src/lib/types';
+import { domainTag, sourceSite, unorganized } from '../src/lib/domain-tags';
 import { youtubeDescriptionDraft, youtubeTabTitle } from '../src/lib/youtube';
 import { filterPosts, tagGroups, tagSuggestions } from '../src/lib/query';
 import { demoPosts } from '../src/ui/demo';
 import {
-  getSettings,
-  updateSettings,
+  getMeta,
+  setMeta,
+  listPending,
+  markSynced,
   saveBookmark,
   updateTags,
   savePost,
   removePosts,
   mergeRemote,
   listPosts,
-  addDomainTags,
 } from '../src/lib/repository';
 import { exportJSON, exportCSV, parseImport } from '../src/lib/transfer';
 const { youtube, pixiv } = socialOrigins;
@@ -151,15 +154,21 @@ test('only additional links in a video description or social post qualify, while
   }
 });
 
-test('sample domain tags narrow media and link filters to matching cards', () => {
+test('sample source sites narrow media and link filters without adding tags', () => {
   const items = demoPosts();
-  for (const tag of ['youtube.com', 'pixiv.net']) {
-    const tags = [tag];
-    const saved = filterPosts(items, { tags });
+  for (const sourceSite of ['youtube.com', 'pixiv.net']) {
+    const saved = filterPosts(items, { sourceSite });
     assert.equal(saved.length, 1);
-    assert.deepEqual(filterPosts(items, { kind: tag === 'pixiv.net' ? 'image' : 'video', tags }), saved);
-    assert.deepEqual(filterPosts(items, { kind: tag === 'pixiv.net' ? 'video' : 'image', tags }), []);
-    assert.deepEqual(filterPosts(items, { kind: 'links', tags }), []);
+    assert.deepEqual(filterPosts(items, { tags: [sourceSite] }), []);
+    assert.deepEqual(
+      filterPosts(items, { kind: sourceSite === 'pixiv.net' ? 'image' : 'video', sourceSite }),
+      saved,
+    );
+    assert.deepEqual(
+      filterPosts(items, { kind: sourceSite === 'pixiv.net' ? 'video' : 'image', sourceSite }),
+      [],
+    );
+    assert.deepEqual(filterPosts(items, { kind: 'links', sourceSite }), []);
   }
 });
 
@@ -199,6 +208,10 @@ test('suggestions use normalized source domains, retain dotted personal tags and
     { ...(await make('https://node.js/', ['削除済み'])), deletedAt: '2026-12-14T00:00:00Z' },
   ];
   assert.deepEqual(tagSuggestions(items), ['技術', 'Node.js']);
+  const withUrl = [...items, await make('https://node.js/manual', [])];
+  assert.deepEqual(tagSuggestions(withUrl), ['技術', 'Node.js']);
+  assert.deepEqual(filterPosts(withUrl, { sourceSite: 'node.js' }), [withUrl.at(-1)]);
+  assert.deepEqual(filterPosts(withUrl, { tags: ['Node.js'] }), [items[3]]);
 });
 
 test('site filters count canonical URL matches only, including imported mixed-case aliases', async () => {
@@ -214,15 +227,17 @@ test('site filters count canonical URL matches only, including imported mixed-ca
   const items = [a, b, c, d, deleted];
   const { tags, sites } = tagGroups(items);
   assert.deepEqual(sites, [
-    { tag: 'x.com', count: 2 },
+    { tag: 'x.com', count: 3 },
     { tag: 'note.com', count: 1 },
   ]);
   assert.deepEqual(tags.map((item) => item.tag).sort(), ['Node.js', '手動']);
-  assert.deepEqual(new Set(filterPosts(items, { sourceSite: 'x.com' })), new Set([a, b]));
+  assert.deepEqual(new Set(filterPosts(items, { sourceSite: 'x.com' })), new Set([a, b, d]));
   assert.deepEqual(filterPosts(items, { sourceSite: 'x.com', text: '記録', tags: ['手動'] }), [b]);
   assert.ok(unorganized(a));
   assert.ok(!unorganized(b));
-  assert.equal(withDomainTag(a.url, a.tags), a.tags);
+  assert.equal(matchesMcpTag(a, 'X.COM'), false);
+  assert.equal(matchesMcpTag(c, 'X.COM'), true);
+  assert.equal(matchesMcpTag(d, 'x.com'), false);
 });
 
 test('mobile, short and desktop sources group by service without rewriting saved URLs or personal tags', async () => {
@@ -304,10 +319,10 @@ test('mobile, short and desktop sources group by service without rewriting saved
       const pages = await Promise.all(
         urls.map(async (url) => {
           assert.equal(domainTag(url), site);
-          assert.deepEqual(withDomainTag(url, []), [site]);
+          assert.equal(sourceSite({ url }), site);
           const item = await createBookmark({ url, title: '試験', text: '' }, true);
           item.tags = [new URL(url).hostname.toUpperCase()];
-          assert.equal(withDomainTag(item.url, item.tags), item.tags);
+          assert.equal(sourceSite(item), site);
           assert.ok(unorganized(item));
           return item;
         }),
@@ -328,7 +343,8 @@ test('mobile, short and desktop sources group by service without rewriting saved
   }
   assert.equal(JSON.stringify(items), before);
   assert.ok(items[1].url.includes('&t=50&list=music'));
-  assert.deepEqual(filterPosts([{ ...items[1], tags: [] }], { sourceSite: 'youtube.com' }), []);
+  const untagged = { ...items[1], tags: [] };
+  assert.deepEqual(filterPosts([untagged], { sourceSite: 'youtube.com' }), [untagged]);
 });
 
 test('site aliases do not combine unrelated domains, other Nico services or arbitrary mobile hosts', () => {
@@ -542,16 +558,14 @@ test('pixiv follows a replaced heart only for the same work and anchors the revi
   }
 });
 
-test('domain tags are removable and bounded, existing user tags and edited bookmarks survive subsequent actions', async () => {
+test('existing user tags and edited bookmarks survive subsequent actions', async () => {
   assert.equal(domainTag('https://www.Note.com:443/read?id=42'), 'note.com');
   assert.equal(domainTag('https://docs.example.com/a'), 'docs.example.com');
   assert.equal(domainTag('https://twitter.com/example/status/55'), 'x.com');
-  const tags = Array.from({ length: 32 }, (_, i) => String(i));
-  assert.equal(withDomainTag(video, tags), tags);
-  assert.deepEqual(withDomainTag(video, ['YouTube.com']), ['YouTube.com']);
+  assert.equal(sourceSite({ url: video }), 'youtube.com');
   const item = { title: '', url: pixiv + '/artworks/644123', text: '' };
   const first = await saveBookmark(item, 'capture', undefined, 'like');
-  assert.deepEqual(first.tags, ['pixiv.net']);
+  assert.deepEqual(first.tags, []);
   assert.ok(unorganized(first));
   await updateTags([first.id], ['絵']);
   await saveBookmark({ ...item, title: '手入力した題名', memo: '自分のメモ' }, 'edit');
@@ -573,43 +587,51 @@ test('domain tags are removable and bounded, existing user tags and edited bookm
   assert.deepEqual((await listPosts()).find((p) => p.id === both.id)?.tags, ['絵']);
 });
 
-test('domain tag switch applies only at creation, backfill skips deletions, duplicates and changed timestamps', async () => {
-  const before = await getSettings();
-  try {
-    const x = await savePost({
-      kind: 'post',
-      id: '7788995544',
-      url: 'https://x.com/demo/status/7788995544',
-      text: '',
-      postedAt: null,
-      media: [],
-      links: [],
-      author: { name: 'demo', handle: 'demo' },
-      source: 'like',
-    });
-    assert.deepEqual(x.tags, ['x.com']);
-    await updateSettings({ domainTags: false });
-    const note = await saveBookmark(
-      { url: 'https://note.com/fixture/n/n7778899', title: 'テスト', text: '' },
-      'new',
-    );
-    assert.deepEqual(note.tags, []);
-    await updateTags([note.id], ['読書']);
-    const gone = await saveBookmark({ url: 'https://note.com/deleted', title: '', text: '' });
-    await removePosts([gone.id]);
-    await addDomainTags();
-    const saved = (await listPosts()).find((p) => p.id === note.id)!;
-    assert.deepEqual(saved.tags, ['読書', 'note.com']);
-    assert.equal(saved.savedAt, note.savedAt);
-    assert.equal(await addDomainTags(), 0);
-    assert.equal((await listPosts()).find((p) => p.id === note.id)?.updatedAt, saved.updatedAt);
-    assert.equal(
-      (await listPosts()).some((p) => p.id === gone.id),
-      false,
-    );
-  } finally {
-    await updateSettings(before);
-  }
+test('保存元の表示では既存タグ・更新日時・同期待ち・旧設定を変更しない', async (t) => {
+  const before = await getMeta('settings');
+  const settings = { domainTags: false, indexArticles: false };
+  await setMeta('settings', settings);
+  t.after(() => setMeta('settings', before));
+  const post: CapturedPost = {
+    kind: 'post',
+    id: '7788995544',
+    url: 'https://x.com/demo/status/7788995544',
+    text: '',
+    postedAt: null,
+    media: [],
+    links: [],
+    author: { name: 'demo', handle: 'demo' },
+    source: 'like',
+  };
+  const x = await savePost(post);
+  const note = await saveBookmark(
+    { url: 'https://note.com/fixture/n/n7778899', title: '資料', text: '' },
+    'new',
+  );
+  t.after(() => removePosts([x.id, note.id]));
+  assert.deepEqual(x.tags, []);
+  assert.deepEqual(note.tags, []);
+  await updateTags([x.id], ['X.COM', '資料']);
+  await updateTags([note.id], ['読書']);
+  const read = async () => (await listPosts()).filter((card) => card.id === x.id || card.id === note.id);
+  const saved = await read();
+  for (const card of saved) await markSynced(card.id, card.updatedAt);
+  const pending = await listPending();
+  assert.deepEqual(tagGroups(saved).sites, [
+    { tag: 'note.com', count: 1 },
+    { tag: 'x.com', count: 1 },
+  ]);
+  assert.deepEqual(
+    filterPosts(saved, { sourceSite: 'note.com' }).map((card) => card.id),
+    [note.id],
+  );
+  assert.deepEqual(await read(), saved);
+  assert.deepEqual(await listPending(), pending);
+  assert.deepEqual(await getMeta('settings'), settings);
+  const captured = await savePost({ ...post, source: 'bookmark' });
+  assert.deepEqual(captured.tags, ['X.COM', '資料']);
+  assert.equal(matchesMcpTag(captured, 'X.COM'), false);
+  assert.equal(matchesMcpTag(captured, '資料'), true);
 });
 
 test('take the title from the matching YouTube tab only', () => {
@@ -718,7 +740,8 @@ test('YouTube likes and playlists use the tab title, tags and saved URL', async 
   assert.equal(page.title, '木の棚');
   assert.equal(page.url, video);
   assert.deepEqual(page.social, { network: 'youtube', actions: ['like', 'bookmark'] });
-  assert.deepEqual(page.tags, ['youtube.com']);
+  assert.deepEqual(page.tags, []);
+  assert.equal(sourceSite(page), 'youtube.com');
   assert.deepEqual(filterPosts([page], { text: '木の棚 高評価' }), [page]);
   for (const [format, encode] of [
     ['json', exportJSON],

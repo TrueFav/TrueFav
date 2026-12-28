@@ -51,7 +51,7 @@ test('クラウドAIの書き込み許可は一度だけ選択し、共有前に
   });
   assert.equal(confirmSharing(selected, true), false);
   assert.equal(prompts.length, 1);
-  assert.match(prompts[0], /すべてのAI.*確認せず/);
+  assert.match(prompts[0], /書き込みを許可したすべてのAI.*確認なしで自動反映/);
   for (const name of ['URLを追加', 'タグを追加', 'メモを追加']) assert.ok(prompts[0].includes(name));
   assert.match(prompts[0], /メモに追記/);
   assert.doesNotMatch(prompts[0], /チェックの変更|置き換え/);
@@ -78,7 +78,7 @@ test('クラウドAIの書き込み許可は一度だけ選択し、共有前に
   field('allow-replace').click();
   field('allow-tags').click();
   assert.equal(confirmSettings(edit.read()), false);
-  assert.match(prompts.at(-1)!, /確認せず/);
+  assert.match(prompts.at(-1)!, /書き込みを許可したすべてのAI.*確認なしで自動反映/);
   assert.match(prompts.at(-1)!, /チェックの変更.*AIが読んだ版/);
   assert.doesNotMatch(prompts.at(-1)!, /タグを追加/);
   assert.deepEqual(current.automaticOps, ['note']);

@@ -1064,7 +1064,7 @@ async function runSyncLifecycle(
       await syncNow();
     }
     assert.ok(post);
-    assert.deepEqual(readUploaded(id)?.tags, ['local', 'x.com']);
+    assert.deepEqual(readUploaded(id)?.tags, ['local']);
     assert.equal(
       (await listPending()).some((record) => record.id === id),
       false,

@@ -13,6 +13,7 @@ function setup(t: TestContext) {
   const host = new EventTarget();
   const results: string[] = [];
   const warnings: (string | undefined)[] = [];
+  const playback: boolean[] = [];
   async function load({ loaded = true, visible = true } = {}) {
     const controller = new AbortController();
     const frame = Object.assign(new EventTarget(), {
@@ -28,6 +29,7 @@ function setup(t: TestContext) {
         if (loaded) frame.dispatchEvent(new Event('load'));
       },
       warning: (message) => warnings.push(message),
+      playback: (active) => playback.push(active),
       failed: (message) => results.push(message),
     });
     function notify(type: string, value?: unknown) {
@@ -38,10 +40,21 @@ function setup(t: TestContext) {
       });
       host.dispatchEvent(event);
     }
-    return { notify, abort: () => controller.abort() };
+    return { notify, abort: () => controller.abort(), reload: () => frame.dispatchEvent(new Event('load')) };
   }
-  return { policy, results, warnings, load };
+  return { policy, results, warnings, playback, load };
 }
+
+test('状態変化のたびに保持を切り替え、重複通知・別ページや破棄後の状態を残さない', async (t) => {
+  const { results, playback, load } = setup(t);
+  const frame = await load();
+  for (const value of [-1, 0, 1, 1, 2, 2, 1, 0, 1]) frame.notify('onStateChange', value);
+  frame.reload();
+  frame.abort();
+  frame.notify('onStateChange', 1);
+  assert.deepEqual(playback, [true, false, true, false, true, false]);
+  assert.deepEqual(results, []);
+});
 
 test('読み込み済みの枠は時間切れでも消さず、遅れて届いた準備完了で案内を外す', async (t) => {
   const { policy, results, warnings, load } = setup(t);

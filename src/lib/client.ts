@@ -45,7 +45,6 @@ export {
   updateCardDetails,
   removePosts,
   subscribe,
-  addDomainTags,
   listArticleIndexes,
   readArticleBodies,
   clearArticleIndex,

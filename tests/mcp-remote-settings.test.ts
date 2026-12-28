@@ -107,6 +107,88 @@ test('クラウドMCP設定の表示と共有範囲の変更', async (t) => {
     paused: false,
   };
 
+  await t.test(
+    'チェックだけの許可では保留中の置き換えを反映できず、履歴と同じ短い受付番号を表示する',
+    async () => {
+      const { reviewRequests } = await import('../src/ui/mcp-review');
+      const { showHistory } = await import('../src/ui/mcp-history');
+      const requestId = 'abcdef01-2222-3333-4444-555555555555';
+      const time = '2026-01-01T00:00:00.000Z';
+      const id = 'sample';
+      const requests = reviewRequests(
+        [{ op: 'replace', requestId, id, createdAt: time, base: time, memo: '- [x] sample' }],
+        {
+          scope: connected,
+          allowed: ['check'],
+          remote: true,
+          task: controls.task,
+          status: controls.status,
+          decide: async () => assert.fail(),
+          apply: async () => assert.fail(),
+          refresh: controls.draw,
+        },
+      );
+      assert.deepEqual(
+        [...requests.querySelectorAll('button')].map((button) => button.textContent),
+        ['見送る'],
+      );
+      const history = document.createElement('div');
+      showHistory(
+        history,
+        [{ op: 'replace', checklist: true, requestId, id, applied: time, revision: time }],
+        controls.task,
+        controls.draw,
+        controls.status,
+      );
+      assert.match(history.textContent!, /Markdownのチェック/);
+      for (const panel of [requests, history]) {
+        assert.match(panel.textContent!, /受付番号 abcdef01/);
+        assert(!panel.textContent?.includes(requestId));
+      }
+    },
+  );
+
+  await t.test(
+    '履歴の検索は表示名と受付番号を使う。番号が同じ候補や無題メモも見つかり、絞り込み中は一括取消不可',
+    async (t) => {
+      const { library } = await import('../src/ui/library-state');
+      const { showHistory } = await import('../src/ui/mcp-history');
+      const { createNote } = await import('../src/lib/note');
+      const previous = library.posts;
+      t.after(() => {
+        library.posts = previous;
+      });
+      const notes = await Promise.all([
+        createNote({ title: '旅のPlan', memo: '会計' }),
+        createNote({ memo: 'ガイドを確認\nカード名に含めない' }),
+      ]);
+      library.posts = notes;
+      const history = document.createElement('div');
+      const entries = notes.map(({ id, updatedAt }, i) => ({
+        id,
+        op: 'note' as const,
+        requestId: 'ab12cd34-2222-3333-4444-55555555555' + i,
+        applied: updatedAt,
+        revision: updatedAt,
+      }));
+      showHistory(history, entries, controls.task, controls.draw, controls.status);
+      const search = history.querySelector('input')!;
+      const all = history.querySelector<HTMLButtonElement>(':scope > button')!;
+      const find = (value: string) => {
+        search.value = value;
+        search.dispatchEvent(new window.Event('input') as unknown as Event);
+        assert.equal(all.hidden, !!value);
+        return [...history.querySelectorAll<HTMLElement>('.inbox-card')].filter((el) => !el.hidden).length;
+      };
+      assert.equal(find('ＡＢ１２ＣＤ３４'), 2);
+      assert.equal(find('旅のplan'), 1);
+      assert.equal(find('ガイド'), 1);
+      assert.equal(find('カード名に含めない'), 0);
+      assert.equal(find('会計'), 0);
+      assert.equal(find(''), 2);
+    },
+  );
+
   await t.test('接続済みの共有条件を復元し、閲覧用リンクのみの許可で画像URLを追加しない', () => {
     const current = { ...connected, split: { fullMemos: true, articles: true } };
     const form = sharingOptions(() => {}, current);
@@ -241,16 +323,119 @@ test('クラウドMCP設定の表示と共有範囲の変更', async (t) => {
       automaticOps: ['append'],
     })!;
     assert.match(partial.textContent!, /メモに追記/);
-    assert.match(partial.textContent!, /get_change_status/);
+    assert.doesNotMatch(partial.textContent!, /get_statistics|availableTools/);
     assert.doesNotMatch(partial.textContent!, /set_checklist_item|readVersion/);
     assert.doesNotMatch(partial.textContent!, /URLを追加|タグを追加|置き換え/);
     const active = render({ ...connected, automaticOps: ['note', 'check', 'replace'] })!;
     assert.match(active.textContent!, /メモを追加.*Markdown.*メモを置き換え/);
-    assert.match(active.textContent!, /AIが読んだ版/);
-    assert.match(active.textContent!, /set_checklist_item.*readVersion/);
-    assert.equal(active.querySelector<HTMLDetailsElement>('.remote-tool-help')!.open, false);
+    assert.equal(active.querySelector('.remote-tool-help'), null);
+    assert.equal(body.querySelector<HTMLDetailsElement>('#remote-tool-diagnostics')!.open, false);
     assert.equal(active.querySelector('input,button'), null);
   });
+
+  await t.test('チェックだけの許可・置換に含まれる許可・メモ共有の解除を区別する', () => {
+    const form = sharingOptions(() => {});
+    document.body.replaceChildren(...form.fields);
+    const input = (id: string) => document.querySelector<HTMLInputElement>('#remote-' + id)!;
+    const check = input('allow-check');
+    const replace = input('allow-replace');
+    assert(check.disabled && !check.checked);
+    input('memos').click();
+    assert.deepEqual(form.read().scope.allowed, []);
+    check.click();
+    assert.deepEqual(form.read().scope.allowed, ['check']);
+    assert.equal(replace.checked, false);
+    replace.click();
+    assert.deepEqual(form.read().scope.allowed, ['replace']);
+    assert(check.checked && check.disabled);
+    replace.click();
+    assert.deepEqual(form.read().scope.allowed, ['check']);
+    input('memos').click();
+    assert.deepEqual(form.read().scope.allowed, []);
+    assert(check.disabled && !check.checked && replace.disabled && !replace.checked);
+    input('memos').click();
+    assert.deepEqual(form.read().scope.allowed, []);
+    const legacy = sharingOptions(() => {}, connected);
+    document.body.replaceChildren(...legacy.fields);
+    assert(input('allow-check').disabled && input('allow-check').checked);
+    assert.deepEqual(legacy.read().scope.allowed, ['note', 'replace']);
+    input('allow-replace').click();
+    assert.deepEqual(legacy.read().scope.allowed, ['note']);
+    assert(!input('allow-check').checked);
+  });
+
+  await t.test('公式接続は再確定時に共有元を明示し、独自サーバーには追加しない', async () => {
+    const { officialServer } = await import('../src/lib/mcp-publisher');
+    const old = { ...connected, origin: officialServer };
+    const form = sharingOptions(() => {}, old);
+    const selection = form.read();
+    assert.equal(selection.scope.source, 'web');
+    assert(sharingChanged(old, selection));
+    assert(!sharingChanged({ ...old, source: 'web' }, selection));
+    Object.assign(window, {
+      confirm: (message: string) => {
+        assert.match(message, /共有元の種類（Web）.*更新日時.*有効期限/);
+        return false;
+      },
+    });
+    assert.equal(confirmSettings(selection), false);
+    assert.equal(form.read(connected.origin).scope.source, undefined);
+  });
+
+  await t.test(
+    '5言語で診断を折り畳む。質問のコピーに共有内容を含めず、コピー不可でも手動選択できる',
+    async (t) => {
+      t.after(() => {
+        setLanguage('ja');
+      });
+      const body = document.createElement('div');
+      document.body.replaceChildren(body);
+      const headings = new Set<string>();
+      const questions = new Set<string>();
+      const { reference } = await import('../src/ui/mcp-review');
+      const references = new Set<string>();
+      for (const lang of ['ja', 'en', 'ko', 'zh-CN', 'zh-TW'] as const) {
+        setLanguage(lang);
+        body.replaceChildren();
+        showConnection(body, { ...connected, allowed: [], problem: true }, true, controls);
+        const diagnostics = body.querySelector<HTMLDetailsElement>('#remote-tool-diagnostics')!;
+        assert.equal(diagnostics.open, false);
+        headings.add(diagnostics.querySelector('summary')!.textContent!);
+        diagnostics.open = true;
+        const field = diagnostics.querySelector('textarea')!;
+        assert(field.readOnly);
+        questions.add(field.value);
+        for (const token of [
+          'get_statistics',
+          'serverVersion',
+          'toolRevision',
+          'sharing',
+          'source',
+          'updatedAt',
+          'expiresAt',
+          'availableTools',
+          'toolInputs',
+          'get_change_status',
+          'set_checklist_item',
+          'replace_memo',
+          'readVersion',
+        ])
+          assert(field.value.includes(token), lang + ': ' + token);
+        for (const privateValue of [connected.key, connected.tag, connected.origin])
+          assert(!field.value.includes(privateValue));
+        diagnostics.querySelector('button')!.click();
+        await Promise.resolve();
+        assert.equal(field.selectionStart, 0);
+        assert.equal(field.selectionEnd, field.value.length);
+        const number = reference('abcdef01-2222-3333-4444-555555555555');
+        assert.match(number, /abcdef01$/);
+        references.add(number);
+      }
+      // 簡体字と繁体字で同じ見出しを使う。
+      assert(headings.size >= 4);
+      assert.deepEqual([questions.size, references.size], [5, 5]);
+    },
+  );
 
   await t.test('セットアップを閉じる際に入力済みのワンタイムコードを消す', () => {
     const body = document.createElement('div');

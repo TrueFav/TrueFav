@@ -128,7 +128,7 @@ try {
       [target, request],
     ),
   );
-  denied(await send('truefav.new-tab.pins'));
+  denied(await send({ type: 'truefav.new-tab.cards' }));
   denied(await send({ type: request, url: ungranted }));
   await absent();
 

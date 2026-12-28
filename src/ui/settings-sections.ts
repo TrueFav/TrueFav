@@ -46,7 +46,6 @@ export const settingTargets = {
   quickSearch: { guide: 'quick-search', browser: '.quick-search-settings' },
   iphone: { guide: 'iphone', browser: '.shortcut-guide' },
   pins: { guide: 'pin-order', browser: '.pin-display' },
-  domainTags: { guide: 'advanced', browser: '[data-setting=domainTags]' },
 };
 
 const guideTargets = new Map<string, { browser?: string; mobile?: string }>(
@@ -54,8 +53,8 @@ const guideTargets = new Map<string, { browser?: string; mobile?: string }>(
 );
 // 別の説明からも開く項目。モバイルの復元は通常のバックアップ画面から行う。
 guideTargets.set('storage-restore', { browser: settingTargets.migration.browser });
-guideTargets.set('new-tab', settingTargets.quickSearch);
-guideTargets.set('new-tab-suggestions', settingTargets.quickSearch);
+guideTargets.set('new-tab', settingTargets.newTabHome);
+guideTargets.set('new-tab-suggestions', settingTargets.newTabHome);
 guideTargets.set('new-tab-visibility', settingTargets.newTabHome);
 guideTargets.set('video-thumbnails', { mobile: settingTargets.images.mobile });
 

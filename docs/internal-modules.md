@@ -55,6 +55,6 @@ export const automations: Automations = {
 
 1. [開発環境](development.md)を用意して `npm run build:web` を実行します。標準版の `dist` が必要です。
 2. `node scripts/browser-layouts-check.mjs` で、表示の切り替え、選択中のカード、メモの下書き、デモと通常画面の設定を確認します。
-3. `npm run build:example` で試験用のコピーを作ります。自動処理と記事の取得・検索、追加の表示形式、CSVを外し、[SNS・クラウド・一覧機能](integrations.md)の組み合わせも変えます。さらにInstagram専用の表示と辞書を外し、試験用のSNSの辞書を登録し、Google Keepの代わりに架空のメモ移行元を登録します。
+3. `npm run build:example` で試験用のコピーを作ります。自動処理と記事の取得・検索、追加の表示形式、CSVを外し、[SNS・クラウド・一覧機能](integrations.md)の組み合わせも変えます。さらにYouTubeの埋め込みとInstagram専用の表示・辞書を外し、試験用のSNSの辞書を登録し、Google Keepの代わりに架空のメモ移行元を登録します。
 4. 最後に表示された2つのコマンドを順に実行します。[旧データの試験](../scripts/browser-modules-check.mjs)は本文の復元と再出力を確かめます。[構成変更の試験](../scripts/browser-automation-check.mjs)は同じ一時保存領域で標準版と試験版を交互に開き、過去の履歴からの復元、MCPの休止と停止を確かめます。
 5. 標準版を配布するときは[配布前の確認手順](release.md)を使います。試験用のコピーには架空のSNSが含まれます。

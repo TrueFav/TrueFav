@@ -8,7 +8,6 @@ import { uiText } from '../lib/i18n';
 import {
   historyEnabled,
   historyKey,
-  newTabSuggestionsKey,
   openTabsEnabled,
   openTabsKey,
   webSearchEnabled,
@@ -86,14 +85,6 @@ export function quickSearchSettings(container: HTMLElement, api: typeof chrome) 
   const history = offersHistory(api)
     ? option('quick-search-history', historyOption(), historyDescription())
     : undefined;
-  const suggestions = option(
-    'quick-search-new-tab',
-    uiText('新しいタブに検索候補を表示', 'Show search suggestions on new tabs'),
-    uiText(
-      '新規インストール時はオンです。TrueFav New Tab 1.1.0以降に、保存したリンクの候補のタイトルとURLを渡します。開いているタブと閲覧履歴（1.2.1以降）は、それぞれ許可した場合だけ候補に含めます。タブの切り替えにはタブ番号も渡します。シークレットタブは対象外です。',
-      'On for new installations. TrueFav New Tab 1.1.0 or later receives titles and URLs of suggested saved links. Open tabs and Chrome history (1.2.1 or later) are included only if you allow each source. Tab suggestions include the ID needed to switch tabs. Incognito tabs are excluded.',
-    ),
-  );
   section.append(summary, editShortcut, keys, places, fields, status);
   container.append(section);
 
@@ -157,16 +148,14 @@ export function quickSearchSettings(container: HTMLElement, api: typeof chrome) 
     if (!active || saving) return;
     const current = ++revision;
     try {
-      const [webEnabled, tabsEnabled, stored, showHistory] = await Promise.all([
+      const [webEnabled, tabsEnabled, showHistory] = await Promise.all([
         webSearchEnabled(api),
         openTabsEnabled(api),
-        api.storage.local.get(newTabSuggestionsKey),
         history && historyEnabled(api),
       ]);
       if (!active || current !== revision) return;
       web.checked = webEnabled;
       tabs.checked = tabsEnabled;
-      suggestions.checked = stored[newTabSuggestionsKey] === true;
       if (history) history.checked = !!showHistory;
       status.textContent = message;
       fields.disabled = false;
@@ -186,7 +175,6 @@ export function quickSearchSettings(container: HTMLElement, api: typeof chrome) 
     let message = '';
     try {
       if (input === history) message = await setSearchPermission(api, 'history', enabled);
-      else if (input === suggestions) await api.storage.local.set({ [newTabSuggestionsKey]: enabled });
       else if (input === web) await api.storage.local.set({ [webSearchKey]: enabled });
       else message = await setSearchPermission(api, 'tabs', enabled);
     } catch {
@@ -202,10 +190,7 @@ export function quickSearchSettings(container: HTMLElement, api: typeof chrome) 
   }
 
   const onChange = (changes: Record<string, chrome.storage.StorageChange>, area: string) => {
-    if (
-      area === 'local' &&
-      (changes[webSearchKey] || changes[openTabsKey] || changes[historyKey] || changes[newTabSuggestionsKey])
-    )
+    if (area === 'local' && (changes[webSearchKey] || changes[openTabsKey] || changes[historyKey]))
       void refresh();
   };
   const onPermission = (change: chrome.permissions.Permissions) => {

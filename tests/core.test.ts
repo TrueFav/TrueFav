@@ -327,10 +327,9 @@ test('settings only retain the supported boolean switches', async () => {
     confirmBeforeSave: true,
     tagPromptEnabled: false,
     indexArticles: false,
-    domainTags: true,
   };
   try {
-    await repo.setMeta('settings', { ...supported, unsupportedFlag: true });
+    await repo.setMeta('settings', { ...supported, domainTags: true, unsupportedFlag: true });
     assert.deepEqual(await repo.getSettings(), supported);
     await repo.updateSettings({ captureEnabled: false });
     assert.deepEqual(await repo.getMeta('settings'), { ...supported, captureEnabled: false });

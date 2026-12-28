@@ -55,6 +55,13 @@
 .sharing-preview p {
   margin-top: 5px;
 }
+.sharing-access {
+  margin-block: 10px;
+}
+.sharing-access strong {
+  display: block;
+  margin-top: 8px;
+}
 .artwork-sharing {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

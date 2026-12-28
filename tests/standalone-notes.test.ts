@@ -12,7 +12,6 @@ import { matchesMcpTag, sharedCard } from '../src/lib/mcp-scope';
 import { createNote, isNoteUrl } from '../src/lib/note';
 import { filterPosts, tagGroups } from '../src/lib/query';
 import {
-  addDomainTags,
   articleSnapshot,
   listPending,
   listPosts,
@@ -98,7 +97,6 @@ describe('独立メモ', () => {
     assert.equal(await bookmarkId(note.url), note.id);
     assert.equal(other.text, '');
     assert.equal(other.title, '');
-    assert.equal(await addDomainTags(), 0);
     assert.equal(domainTag(note.url), '');
     assert.deepEqual(note.tags, draft.tags);
     const cards = await listPosts();

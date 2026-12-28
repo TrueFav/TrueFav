@@ -21,6 +21,7 @@ import { isDemo, library, memoEditors, type LibraryView } from './library-state'
 import { installLinkReader, releaseMarkdown, type LinkOrigin } from './markdown-note';
 import './styles/card-detail.css';
 import { cardBrowser } from './card-browse';
+import { readingSession } from './reading-position';
 
 type Editor = ReturnType<typeof detailEditor>;
 type Pin = (id: string, title: string) => HTMLButtonElement;
@@ -56,6 +57,7 @@ export function openCardDetail(first: Favorite, view: LibraryView, origin?: Link
     dismiss: requestClose,
   });
   box.classList.add('card-detail', 'markdown-reader');
+  const reading = readingSession(box);
   const head = box.querySelector<HTMLElement>('.dialog-heading')!;
   const back = iconButton(label.back(), 'arrow', () => travel(-1));
   back.classList.add('detail-back');
@@ -115,6 +117,7 @@ export function openCardDetail(first: Favorite, view: LibraryView, origin?: Link
     if (busy) return;
     const changed = [...editors.values()].filter((editor) => editor.dirty());
     if (changed.length && !window.confirm(label.close(changed.length))) return;
+    reading.stop();
     for (const editor of editors.values()) void editor.dispose();
     editors.clear();
     close();
@@ -192,6 +195,7 @@ export function openCardDetail(first: Favorite, view: LibraryView, origin?: Link
     actions.append(pin, copy);
   }
   function show(restore = false) {
+    reading.stop();
     if (!available()) {
       close();
       return;
@@ -246,6 +250,7 @@ export function openCardDetail(first: Favorite, view: LibraryView, origin?: Link
       target.focus({ preventScroll: true });
     }
     if (!restore) body.scrollTop = 0;
+    if (!rendered && !isDemo) reading.start(post, body, body, !page.expanded);
   }
   function refresh() {
     if (!available()) {

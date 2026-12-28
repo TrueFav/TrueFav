@@ -155,7 +155,8 @@ test('both actions, manual caption, tags and edits share one media card across s
     const draft = { url, title: '', text: '' };
     const saved = await saveBookmark({ ...draft, url: url + '?shared=1' }, 'new');
     assert.equal(saved.url, url);
-    assert.deepEqual(saved.tags, [network + '.com']);
+    assert.deepEqual(saved.tags, []);
+    assert.deepEqual(filterPosts([saved], { sourceSite: network + '.com' }), [saved]);
     assert.equal(tagSuggestions([saved]).length, 0);
     assert.notEqual(bookmarkCardTitle(saved), url);
     await saveBookmark({ ...draft, title: '自分の名前', memo: 'あとで確認' }, 'edit');
@@ -172,7 +173,7 @@ test('both actions, manual caption, tags and edits share one media card across s
     assert.equal(both.savedAt, saved.savedAt);
     assert.equal(both.title, '自分の名前');
     assert.equal(both.memo, 'あとで確認');
-    assert.deepEqual(both.tags, [network + '.com', '資料']);
+    assert.deepEqual(both.tags, ['資料']);
     assert.deepEqual(both.social, { network, actions: ['like', 'bookmark'] });
     assert.equal(both.text, text + '\n\n' + extra);
     assert.equal((await listArticleIndexes()).has(both.id), false);
@@ -207,10 +208,9 @@ test('Instagram and TikTok use the permalink format without reading the embedded
 });
 
 test('demo includes a media card for each new network and no title or description from a feed', () => {
-  for (const tag of ['instagram.com', 'tiktok.com']) {
-    const tags = [tag],
-      posts = demoPosts();
-    assert.equal(filterPosts(posts, { kind: 'video', tags }).length, 1);
-    assert.deepEqual(filterPosts(posts, { kind: 'links', tags }), []);
+  const posts = demoPosts();
+  for (const sourceSite of ['instagram.com', 'tiktok.com']) {
+    assert.equal(filterPosts(posts, { kind: 'video', sourceSite }).length, 1);
+    assert.deepEqual(filterPosts(posts, { kind: 'links', sourceSite }), []);
   }
 });

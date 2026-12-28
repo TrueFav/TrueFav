@@ -1,7 +1,7 @@
 import { uiText } from '../lib/i18n';
 import { button, el } from './elements';
 
-// 診断情報とテストの報告文は混ぜず、画面に表示した文字列だけをコピーする。
+// 画面で確認した診断情報だけをコピーし、再表示後に古い結果を出さない。
 export function feedbackPreview(label: string, copyLabel: string) {
   const preview = el('textarea', 'text-input');
   preview.readOnly = true;

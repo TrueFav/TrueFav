@@ -298,7 +298,7 @@ test('social capture, manual title, search, backup and remote restore keep work 
   const draft = { url: art, title: '', text: '', pixiv: work };
   const first = await saveBookmark(draft, 'capture', undefined, 'like');
   assert.equal(first.title, work.title);
-  assert.deepEqual(first.tags, ['pixiv.net']);
+  assert.deepEqual(first.tags, []);
   assert.deepEqual(tagGroups([first]), { tags: [], sites: [{ tag: 'pixiv.net', count: 1 }] });
   await updateTags([first.id], ['資料']);
   const page = await saveBookmark(

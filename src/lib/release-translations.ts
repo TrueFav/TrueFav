@@ -94,12 +94,11 @@ export const releaseTranslations: Readonly<Record<string, readonly [string, stri
       '在 TrueFav 移动版 0.14.0 中，你可以选择获取所分享链接的公开帖子信息。Android 版还可以开启 Niconico 视频和插画的缩略图。',
       '在 TrueFav 行動版 0.14.0 中，你可以選擇取得分享連結的公開貼文資訊。Android 版也能開啟 Niconico 影片和插畫的縮圖。',
     ],
-  'Preview liked videos and playlists from YouTube. To save links, choose videos from a Google Takeout playlist CSV.':
-    [
-      'YouTube에서 좋아요를 누른 동영상과 재생목록을 미리 볼 수 있습니다. 링크를 저장하려면 Google Takeout 재생목록 CSV에서 동영상을 선택하세요.',
-      '你可以预览 YouTube 中点赞的视频和播放列表。要保存链接，请从 Google Takeout 的播放列表 CSV 中选择视频。',
-      '你可以預覽 YouTube 中按讚的影片和播放清單。若要儲存連結，請從 Google Takeout 的播放清單 CSV 中選擇影片。',
-    ],
+  'Select YouTube videos from a Google Takeout playlist CSV and save their links.': [
+    'Google Takeout 재생목록 CSV에서 YouTube 동영상을 선택하여 링크를 저장할 수 있습니다.',
+    '你可以预览 YouTube 中点赞的视频和播放列表。要保存链接，请从 Google Takeout 的播放列表 CSV 中选择视频。',
+    '你可以預覽 YouTube 中按讚的影片和播放清單。若要儲存連結，請從 Google Takeout 的播放清單 CSV 中選擇影片。',
+  ],
   'Open social import settings': ['소셜 가져오기 설정 열기', '打开社交网站导入设置', '開啟社群網站匯入設定'],
   'Our new name is “{0}”. Your saved cards, notes and sync settings stay the same.': [
     '정식 명칭이 ‘{0}’로 변경되었습니다. 저장한 카드와 메모, 동기화 설정은 그대로 유지됩니다.',
@@ -243,12 +242,11 @@ export const releaseTranslations: Readonly<Record<string, readonly [string, stri
       '拖动左边缘可调整宽度。点击工具栏图标或「×」会关闭所有标签页中的侧边栏。定时自动隐藏只影响当前标签页。启用“在所有网站上自动打开侧边栏”需要在 Chrome 中允许访问所有网站。',
       '拖曳左側邊緣可調整寬度。按一下工具列圖示或「×」會關閉所有分頁中的側邊欄。定時自動隱藏只影響目前的分頁。啟用「在所有網站上自動開啟側邊欄」需要在 Chrome 中允許存取所有網站。',
     ],
-  'Settings for recording source sites, saving and refreshing article text, and showing pixiv covers have also moved to Advanced.':
-    [
-      '출처 사이트 기록, 기사 본문 저장 및 업데이트, pixiv 표지 표시 설정도 고급 설정으로 옮겼습니다.',
-      '记录来源网站、保存和更新文章正文以及显示 pixiv 封面的设置也移到了“高级设置”。',
-      '記錄來源網站、儲存和更新文章內文以及顯示 pixiv 封面的選項也移到了「進階設定」。',
-    ],
+  'Settings for saving and refreshing article text and showing pixiv covers have also moved to Advanced.': [
+    '기사 본문 저장 및 업데이트와 pixiv 표지 표시 설정도 고급 설정으로 옮겼습니다.',
+    '保存和更新文章正文以及显示 pixiv 封面的设置也移到了“高级设置”。',
+    '儲存和更新文章內文以及顯示 pixiv 封面的選項也移到了「進階設定」。',
+  ],
   'The Chrome side panel added support for pinning links, editing tags and checking save results.': [
     'Chrome 측면 패널에 링크 고정, 태그 편집, 저장 결과 확인 기능이 추가되었습니다.',
     'Chrome 侧边栏新增了置顶链接、编辑标签和查看保存结果的功能。',

@@ -59,6 +59,17 @@ const photo = {
   text: '',
 };
 
+const clipUrl = 'https://www.youtube.com/watch?v=sample_0001';
+const clip = {
+  ...dates,
+  kind: 'bookmark',
+  id: 'web-' + sha256(clipUrl),
+  url: clipUrl,
+  title: '海辺を歩く動画',
+  text: '',
+  pageImage: 'https://i.ytimg.com/vi/sample_0001/hqdefault.jpg',
+};
+
 const guideUrl = 'https://guide.example.org/page';
 const guide = {
   ...dates,
@@ -76,15 +87,15 @@ const article = {
   digest: sha256('0' + articleText),
 };
 
+const samples = [x, tiktok, retired, guide, photo, clip].sort((a, b) => a.id.localeCompare(b.id));
 function backup() {
   const lines = [JSON.stringify({ app: 'TrueFav', format: 'library', version: 1, exportedAt: savedAt })];
-  const posts = [x, tiktok, retired, guide, photo].sort((a, b) => a.id.localeCompare(b.id));
-  for (const post of posts)
+  for (const post of samples)
     lines.push(JSON.stringify({ post, article: post === guide ? article : undefined }));
 
   let hash = '';
   for (const line of lines) hash = sha256(hash + line + '\n');
-  lines.push(JSON.stringify({ end: true, count: posts.length, articles: 1, hash }));
+  lines.push(JSON.stringify({ end: true, count: samples.length, articles: 1, hash }));
   return Buffer.from(lines.join('\n') + '\n');
 }
 
@@ -109,6 +120,7 @@ try {
   await page.addInitScript(() => {
     // 再配布前の表示設定を残し、ファイル選択に対応しない環境でのダウンロードを試す。
     localStorage.setItem('truefav-card-layout', 'compact');
+    localStorage.setItem('truefav.cardPreview.v1.youtube', 'allow');
     window.showSaveFilePicker = undefined;
   });
   await page.goto(new URL('index.html', worker.url()).href);
@@ -189,16 +201,26 @@ try {
     mimeType: 'application/x-ndjson',
     buffer: backup(),
   });
-  await modal.locator('.import-result').filter({ hasText: '追加 4件、本文復元 1件、スキップ 0件' }).waitFor();
-  await cards.nth(4).waitFor();
+  await modal.locator('.import-result').filter({ hasText: '追加 5件、本文復元 1件、スキップ 0件' }).waitFor();
+  await cards.nth(samples.length - 1).waitFor();
   await close();
   await page.reload();
-  await cards.nth(4).waitFor();
-  assert.equal(await cards.count(), 5);
+  await cards.nth(samples.length - 1).waitFor();
+  assert.equal(await cards.count(), samples.length);
 
   const fallback = cards.filter({ hasText: photo.title });
   await fallback.locator('a.original-link[href="' + photo.url + '"]').waitFor();
   assert.equal(await fallback.locator('.instagram-open, iframe').count(), 0);
+  // 埋め込みを許可していた動画も元のカードで開ける。表示枠や有効化ボタンは作らない。
+  const restored = cards.filter({ hasText: clip.title });
+  await restored.locator('a.original-link[href="' + clip.url + '"]').waitFor();
+  assert.equal(await restored.locator('truefav-preview, .embed-open, iframe').count(), 0);
+  await restored.locator('.card-detail-open').click();
+  await page.locator('dialog.card-detail[open]').waitFor();
+  assert.equal(await modal.locator('truefav-preview, .embed-open, iframe').count(), 0);
+  await page.keyboard.press('Escape');
+  await modal.waitFor({ state: 'hidden' });
+  console.log('PASS: saved YouTube link in list and detail with the embedding plugin removed.');
   console.log('PASS: replaced migration reader, restored card without its presentation plugin.');
 
   // 自動取得できないサービスでも、保存してあった表示名・操作・メモで検索できる。
@@ -216,7 +238,7 @@ try {
     assert.equal(await cards.count(), 1, query);
   }
   await search.fill('');
-  await cards.nth(4).waitFor();
+  await cards.nth(samples.length - 1).waitFor();
 
   // 同じひな形がサイドバーでは全件、選択欄では選択中のカードだけを集計する。
   assert.equal(await page.locator('.link-nav').count(), 0);
@@ -228,6 +250,7 @@ try {
     'old.example.org · 1',
     'tiktok.com · 1',
     'x.com · 1',
+    'youtube.com · 1',
   ]);
   await close();
   await cards.filter({ hasText: tiktok.authorOverride }).getByRole('checkbox').check();
@@ -263,12 +286,22 @@ try {
     modal.getByRole('button', { name: 'JSONで書き出す', exact: true }).click(),
   ]);
   const { posts } = JSON.parse(await readFile(await download.path(), 'utf8'));
-  assert.equal(posts.length, 5);
+  assert.equal(posts.length, samples.length);
   assert.equal(posts.find((post) => post.id === guide.id)?.title, '手動で追加した記事');
-  for (const original of [x, tiktok, retired, photo]) {
+  for (const original of [x, tiktok, retired, photo, clip]) {
     const saved = posts.find((item) => item.id === original.id);
     assert.ok(saved);
-    for (const field of ['url', 'source', 'author', 'authorOverride', 'social', 'memo', 'text', 'tags'])
+    for (const field of [
+      'url',
+      'source',
+      'author',
+      'authorOverride',
+      'social',
+      'memo',
+      'text',
+      'tags',
+      'pageImage',
+    ])
       assert.deepEqual(saved[field], original[field], original.id + ' ' + field);
   }
   // 追加したSNSで、連携前には保存せず、連携後のボタンだけが保存されることを確認。
@@ -285,7 +318,7 @@ try {
   await site.goto(url);
   await site.getByRole('button').click();
   await site.waitForTimeout(900);
-  assert.equal(await cards.count(), 5);
+  assert.equal(await cards.count(), samples.length);
   await page.locator('.settings-button').click();
   await modal.locator('#settings-tab-social').click();
   await modal.getByLabel(/保存前に内容を確認/).uncheck();
@@ -301,7 +334,7 @@ try {
     .filter({ hasText: 'Example · いいね' })
     .locator('a.original-link[href="' + url + '"]')
     .waitFor();
-  assert.equal(await cards.count(), 6);
+  assert.equal(await cards.count(), samples.length + 1);
   console.log('PASS: newly registered example site captures an opted-in action.');
   assert.deepEqual(errors, []);
   console.log(

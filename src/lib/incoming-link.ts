@@ -1,9 +1,8 @@
-import { withDomainTag } from './domain-tags';
 import { bookmarkId } from './bookmark';
 import { commitWrites, request } from './indexed-db';
 import { markFirstSave } from './onboarding-store';
 import { libraryDatabase } from './profile-context';
-import { domainTagsEnabled, notify } from './repository-state';
+import { notify } from './repository-state';
 import { otherSavedLink, prepareSavedLink } from './saved-link-index';
 import { saveLocalChange } from './sync-queue';
 import type { Bookmark, Favorite } from './types';
@@ -39,7 +38,6 @@ export async function insertIncomingLink(
 ) {
   const { tx, old } = await lookup(page, check, 'readwrite');
   if (old) return old;
-  if (await domainTagsEnabled(tx)) page.tags = withDomainTag(page.url, page.tags);
   check();
   await commitWrites(tx, async () => {
     if (origin === 'personal') await markFirstSave(tx);

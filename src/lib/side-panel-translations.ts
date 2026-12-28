@@ -169,17 +169,16 @@ export const sidePanelTranslations: Readonly<Record<string, readonly [string, st
       '仅显示主收藏库中的置顶项。配套扩展只会收到标题以及链接网址或用于打开笔记的标识，不会收到笔记正文和文件。显示笔记需要 TrueFav New Tab 1.1.3 或更高版本。',
       '只顯示主收藏庫中的釘選項目。配套擴充功能只會收到標題，以及連結網址或用於開啟筆記的識別資訊，不會收到筆記內文與檔案。顯示筆記需要 TrueFav New Tab 1.1.3 或更新版本。',
     ],
-  'To see pins, enable new tab display under Sidebar in TrueFav’s advanced settings.': [
-    'TrueFav 고급 설정의 사이드바에서 새 탭에 고정한 카드 표시를 켜세요.',
-    '请在 TrueFav 高级设置的侧边栏选项中启用在新标签页显示置顶卡片。',
-    '請在 TrueFav 進階設定的側邊欄選項中啟用在新分頁顯示釘選的卡片。',
+  'To see pins, go to Advanced → Use TrueFav on new tabs and turn on Show pinned cards on new tabs.': [
+    '고급 설정 → 새 탭에서 TrueFav 사용에서 새 탭에 고정한 카드 표시를 켜세요.',
+    '请在“高级设置”→“在新标签页使用 TrueFav”中开启“在新标签页显示置顶卡片”。',
+    '請在「進階設定」→「在新分頁使用 TrueFav」中開啟「在新分頁顯示釘選的卡片」。',
   ],
-  'Only previously pinned links are shown. To include notes, allow them under Sidebar in TrueFav’s advanced settings.':
-    [
-      '기존에 고정한 링크만 표시합니다. 메모도 포함하려면 TrueFav 고급 설정의 사이드바에서 허용하세요.',
-      '仅显示之前置顶的链接。要显示笔记，请在 TrueFav 高级设置的侧边栏选项中允许。',
-      '只顯示先前釘選的連結。若要顯示筆記，請在 TrueFav 進階設定的側邊欄選項中允許。',
-    ],
+  'Could not load pins. Update TrueFav and New Tab, then reopen this tab.': [
+    '고정 항목을 불러오지 못했습니다. TrueFav와 New Tab을 업데이트한 후 탭을 다시 여세요.',
+    '无法加载置顶内容。请更新 TrueFav 和 New Tab，然后重新打开此标签页。',
+    '無法載入釘選項目。請更新 TrueFav 和 New Tab，再重新開啟此分頁。',
+  ],
   'Pinned cards': ['고정한 카드', '置顶卡片', '釘選的卡片'],
   'Pin links or notes in your main library or sidebar to see them here.': [
     '메인 목록이나 사이드바에서 링크나 메모를 고정하면 여기에 표시됩니다.',

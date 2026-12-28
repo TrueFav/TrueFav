@@ -24,7 +24,6 @@ export type FeedDevice = {
   store(key: string, value: string): Promise<void>;
   remove(key: string): Promise<void>;
   periodic?(enabled?: boolean): Promise<boolean>;
-  youtube?(): Promise<string>;
 };
 
 export function requireMain() {
@@ -103,7 +102,6 @@ export async function firstSession(
     throw Error('Host not allowed');
   if (source.site === 'bluesky')
     return blueskyLogin(device.send, account.trim().replace(/^@/, ''), secret.trim());
-  if (source.site === 'youtube' && device.youtube) return { token: await device.youtube() };
   return { token: secret.trim() };
 }
 

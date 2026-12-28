@@ -87,16 +87,9 @@ export function isSiteTag(value: string, site: string) {
   return !!site && (siteName(value) === site || (site === nicoArt && hostname(value) === 'nico.ms'));
 }
 
-export function sourceSite(item: Pick<Favorite, 'url' | 'tags'>) {
-  if (!item.tags.length) return;
-  const site = domainTag(item.url);
-  if (site && item.tags.some((tag) => isSiteTag(tag, site))) return site;
-}
-
-export function withDomainTag(url: string, tags: string[]) {
-  const tag = domainTag(url);
-  if (!tag || tags.length >= 32 || tags.some((t) => isSiteTag(t, tag))) return tags;
-  return [...tags, tag];
+// 保存元は URL から表示時に求める。既存の同名タグの有無は変更しない。
+export function sourceSite(item: Pick<Favorite, 'url'>) {
+  return domainTag(item.url);
 }
 
 export function unorganized(item: Favorite) {

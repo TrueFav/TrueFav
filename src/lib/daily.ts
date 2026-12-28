@@ -11,7 +11,6 @@ export const dailySections = [
   'reminders',
   'discover',
   'calendar',
-  'trends',
   'week',
 ] as const;
 export type DailySection = (typeof dailySections)[number];
@@ -93,7 +92,7 @@ function tagTrends(current: Favorite[], previous: Favorite[]) {
 export const reviewDays = [7, 30, 365] as const;
 export type ReviewDays = (typeof reviewDays)[number];
 
-export function reviewPeriod(recent: readonly Favorite[], day: string, days: ReviewDays, withTags = true) {
+export function reviewPeriod(recent: readonly Favorite[], day: string, days: ReviewDays) {
   const from = shiftDay(day, 1 - days);
   const prior = shiftDay(from, -days);
   const current: Favorite[] = [];
@@ -104,8 +103,7 @@ export function reviewPeriod(recent: readonly Favorite[], day: string, days: Rev
     if (date < prior || date > day) continue;
     (date < from ? previous : current).push(post);
   }
-  const tags = withTags ? tagTrends(current, previous) : [];
-  return { from, prior, current, previous, tags };
+  return { from, prior, current, previous, tags: tagTrends(current, previous) };
 }
 
 // 古い順の奇数・偶数番目を日替わりにする。新たに1週間経った候補は末尾に加わるので、
@@ -129,7 +127,7 @@ export function dailyModel(
 ) {
   // 新しいタブは許可された集計だけを要求する。特に、未完了欄を使わない場合は本文解析を省く。
   const requested = new Set(sections);
-  const needsDates = requested.has('discover') || requested.has('calendar');
+  const needsDates = requested.has('discover') || requested.has('calendar') || requested.has('week');
   const recent = posts.filter(active).sort(byNewest);
   const journals: Favorite[] = [],
     later: Favorite[] = [],
@@ -137,6 +135,7 @@ export function dailyModel(
     reminders: Favorite[] = [];
   const tasks: { post: Favorite; label: string; offset: number }[] = [];
   const older: Favorite[] = [];
+  const week: Favorite[] = [];
   const from = shiftDay(day, -6);
   const calendar = new Map<string, Favorite[]>();
   for (const post of recent) {
@@ -150,6 +149,8 @@ export function dailyModel(
     }
     if (!needsDates) continue;
     const date = savedDay(post);
+    // ボードの件数、新しいタブ、ウィジェットには直近7日だけ。タグの比較は振り返りを開いてから。
+    if (requested.has('week') && date >= from && date <= day) week.push(post);
     if (requested.has('calendar')) {
       const group = calendar.get(date);
       if (group) group.push(post);
@@ -158,12 +159,6 @@ export function dailyModel(
     if (requested.has('discover') && date < from) older.push(post);
   }
   const discover = discoveryDeck(older, day);
-  const review = reviewPeriod(
-    requested.has('week') || requested.has('trends') ? recent : [],
-    day,
-    7,
-    requested.has('trends'),
-  );
   resume.sort((a, b) => b.daily!.resume!.localeCompare(a.daily!.resume!));
   reminders.sort((a, b) => a.daily!.remind!.localeCompare(b.daily!.remind!));
   journals.sort((a, b) => b.daily!.journal!.localeCompare(a.daily!.journal!));
@@ -178,10 +173,7 @@ export function dailyModel(
     upcoming: reminders.filter((p) => p.daily!.remind! > day),
     discover: discover(0),
     nextDiscovery: older.length > 3 ? discover : undefined,
-    review,
-    week: review.current,
-    previousCount: review.previous.length,
-    tags: review.tags.filter((tag) => tag.count),
+    week,
     calendar,
   };
 }

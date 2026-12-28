@@ -5,7 +5,6 @@ import { test, type TestContext } from 'node:test';
 import { commitWrites, request } from '../src/lib/indexed-db';
 import { deletionMarker } from '../src/lib/validation';
 import {
-  addDomainTags,
   listPending,
   listRecords,
   markAllPending,
@@ -48,7 +47,6 @@ test('再編集、タグ変更、再接続を繰り返しても最初の比較�
   await updateMemo(id, 'PC初稿', '');
   await updateMemo(id, 'PC修正', 'PC初稿');
   await updateTags([id], ['資料']);
-  await addDomainTags();
   await markAllPending();
   const local = await current();
   assert.ok(local.updatedAt > remote.updatedAt);

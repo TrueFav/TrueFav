@@ -9,6 +9,7 @@ import {
   publisherIssue,
   type PublisherIssue,
   UnsupportedPhixiv,
+  UnsupportedCheckOnly,
   UnsupportedSettingsChange,
   StaleRemoteSettings,
   UnsupportedPhixivImages,
@@ -140,6 +141,11 @@ function failureMessage(error: unknown, split: boolean) {
     return uiText(
       '接続は有効ですが、自動反映を開始できませんでした。「変更を確認」から手動で反映できます。サーバーの対応状況と通信を確認してください。',
       'Connected, but automatic changes could not start. Use Review changes to apply them manually. Check server support and your connection.',
+    );
+  if (error instanceof UnsupportedCheckOnly)
+    return uiText(
+      'このサーバーではチェックの変更だけを許可できません。サーバーを更新するか、チェックの許可を外してください。',
+      'This server does not support checkbox-only permission. Update the server or turn off checkbox changes.',
     );
   if (error instanceof UnsupportedSettingsChange)
     return uiText(

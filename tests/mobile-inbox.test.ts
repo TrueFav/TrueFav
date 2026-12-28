@@ -90,9 +90,9 @@ describe('モバイルの共有受信', () => {
     await importReceipt(shared);
     assert.equal(fetch.mock.callCount(), 0);
     const rows = await listRecords();
-    assert.deepEqual(rows.find((item) => item.url.endsWith('/edited'))?.tags, ['misskey.io']);
-    assert.deepEqual(rows.find((item) => item.url.endsWith('/background'))?.tags, ['読む', 'misskey.io']);
-    assert.deepEqual(rows.find((item) => item.url === shared.text)?.tags, ['読む', 'misskey.io']);
+    assert.deepEqual(rows.find((item) => item.url.endsWith('/edited'))?.tags, []);
+    assert.deepEqual(rows.find((item) => item.url.endsWith('/background'))?.tags, ['読む']);
+    assert.deepEqual(rows.find((item) => item.url === shared.text)?.tags, ['読む']);
   });
 
   test('SNSごとの既定タグは短縮URLにも適用し、本人のタグと32件の上限を守る', async (t) => {
@@ -151,7 +151,7 @@ describe('モバイルの共有受信', () => {
     assert.equal(saved.postedAt, '2026-01-01T01:00:00.000Z');
     assert.equal(saved.memo, input.memo);
     assert.equal(saved.savedAt, input.receivedAt);
-    assert.deepEqual(saved.tags, ['手動', '分類', 'misskey.io']);
+    assert.deepEqual(saved.tags, ['手動', '分類']);
     assert.equal(saved.social, undefined);
     assert.deepEqual(await listPending(), [saved]);
     await saveFeedPreferences({ tags: { misskey: ['変更後'] }, lookup: true });
@@ -199,7 +199,7 @@ describe('モバイルの共有受信', () => {
     assert.equal(records.length, 1);
     assert.equal(records[0].text, '本人の本文');
     assert.equal(records[0].memo, 'メモ');
-    assert.deepEqual(records[0].tags, ['mastodon.social']);
+    assert.deepEqual(records[0].tags, []);
   });
 
   test('共有元の自動補完と区別し、手入力したURLそのもののタイトルを保つ', async () => {
@@ -266,7 +266,7 @@ describe('モバイルの共有受信', () => {
     assert.equal(item.memo, input.memo);
     assert.equal(item.savedAt, input.receivedAt);
     assert.equal(item.updatedAt, input.receivedAt);
-    assert.deepEqual(item.tags, ['休日', 'example.com']);
+    assert.deepEqual(item.tags, ['休日']);
     assert.deepEqual(item.attachments, { cover: 0, images: [{ data: red }, { data: blue }] });
     assert.deepEqual(await listPending(), [item]);
   });

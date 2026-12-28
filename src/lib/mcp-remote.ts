@@ -2,6 +2,7 @@ import { matchesRemoteCard } from './mcp-scope';
 import type { Favorite } from './types';
 import { artworkSharingId, changeArtworkGrants, phixivAvailable } from './phixiv';
 import { type RemoteScope } from './mcp-remote-index';
+import { allowsRemoteOperation } from './mcp-remote-permissions';
 import { type SplitOptions } from './mcp-split';
 import { sharingExpiresAt, type ShareDays } from './mcp-duration';
 import { getMeta, setMeta, readBackupBatch } from './repository';
@@ -48,6 +49,7 @@ export {
   UnsupportedPhixiv,
   UnsupportedPhixivImages,
   UnsupportedSettingsChange,
+  UnsupportedCheckOnly,
   StaleRemoteSettings,
   PendingRemoteRequests,
   AutoApplyUnavailable,
@@ -143,7 +145,7 @@ export function changeRemoteSettings(
       artworkGrants,
     );
     if (
-      old.inbox.allowed.some((op) => !allowed.includes(op)) &&
+      old.inbox.allowed.some((op) => !allowsRemoteOperation(allowed, op)) &&
       !old.state.problem &&
       !old.state.unverified &&
       sharingExpiresAt(old.state) > Date.now()
@@ -234,6 +236,17 @@ export function refreshRemote(id?: string, force = !!id) {
   return exclusive(async () => {
     const entry = id ? await requireEntry(id, false) : await getMeta<RemotePublisher>(remoteKey);
     if (id && entry?.state.paused) throw new Error('MCP not active');
+    // 旧接続には本人の「今すぐ更新」でだけ対応を追加する。通常の同期では再送しない。
+    if (
+      id &&
+      force &&
+      entry?.state.split &&
+      !entry.state.longChecklist &&
+      allowsRemoteOperation(entry.inbox.allowed, 'check')
+    ) {
+      const supported = await send(entry.origin, 'capabilities', '{}').catch(() => undefined);
+      if (supported?.split === 2 && supported.longChecklist === true) entry.state.longChecklist = true;
+    }
     if (entry) await publish(entry, force);
   });
 }

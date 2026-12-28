@@ -9,11 +9,11 @@
       "sections": [
         [
           "端末に保存する情報",
-          "TrueFavはAndroid版の保存・整理・検索のため、共有や入力で受け取ったURL、記事、メモ、画像、ファイル情報、タグ、下書きや設定を端末に保存します。TrueFavのアカウントは不要です。端末内の検索語やライブラリを検索のために運営へ送りません。広告配信やデータ販売は行いません。 「最近開いたカード」は初期オフです。有効にした場合は、この端末のプロファイルにカードの識別情報を最大30件記録します。履歴はいつでも消去でき、同期・バックアップ・AI共有には含めません。 「今日」のメモは通常のメモとして保存します。「あとで見る」「続きから」の指定と再表示する日付は、同期を使う場合はカードと一緒に同期します。保存カレンダーやタグの集計は端末上で行います。"
+          "TrueFavはAndroid版の保存・整理・検索のため、共有や入力で受け取ったURL、記事、メモ、画像、ファイル情報、タグ、下書きや設定を端末に保存します。TrueFavのアカウントは不要です。端末内の検索語やライブラリを検索のために運営へ送りません。広告配信やデータ販売は行いません。 「最近開いたカード」は初期オフです。有効にした場合は、この端末のプロファイルにカードの識別情報を最大30件記録します。履歴はいつでも消去でき、同期・バックアップ・AI共有には含めません。 「今日」のメモは通常のメモとして保存します。「あとで見る」「続きから」の指定と再表示する日付は、同期を使う場合はカードと一緒に同期します。保存カレンダーやタグの集計は端末上で行います。 「最近開いたカード」を有効にすると、メインの通常一覧で最後に見ていたカードの識別情報・表示件数・位置も1か所だけ記録し、履歴の消去・停止で消します。「続きから」に指定したメモや保存記事では、読書位置と、同じ内容かを確かめるためにURL・メモ本文などから作った照合値や記事の版を端末に記録します。位置の記録に本文やURLを複製しません。指定を外すとこの記録を消します。どちらの位置もこの端末のプロファイル内に限り、同期・バックアップ・AI共有には含めません。"
         ],
         [
           "SNSからの取り込み",
-          "一覧の取得を選ぶと、端末からBluesky、指定したMastodon・MisskeyのサーバーまたはGoogleのYouTube APIへ直接、認証情報と読み取り要求を送ります。通常のSNSパスワードは不要です。自動保存は初期オフです。有効にすると、YouTubeを除き、端末に接続情報を暗号化して保存し、接続先、前回の投稿IDのハッシュ、確認時刻、追加件数を記録します。解除すると端末の接続情報と確認記録を削除します。発行したトークンやアプリパスワードはSNSでも無効にできます。保存したカードは別に削除するまで残り、通常の同期・AI共有設定に従います。YouTube APIの一覧は一時表示のみで、再生リストCSVは端末で読み取ります。 Androidではバックグラウンドでも新着を確認します。アプリでの共有時の補完を別途オンにすると、前面でBluesky、misskey.io、mastodon.socialの該当先に投稿情報を問い合わせます。"
+          "一覧の取得を選ぶと、端末からBlueskyまたは指定したMastodon・Misskeyのサーバーに直接、認証情報と読み取り要求を送ります。通常のSNSパスワードは不要です。自動保存は初期オフです。有効にすると、端末に接続情報を暗号化して保存し、接続先、前回の投稿IDのハッシュ、確認時刻、追加件数を記録します。解除すると端末の接続情報と確認記録を削除します。発行したトークンやアプリパスワードはSNSでも無効にできます。保存したカードは別に削除するまで残り、通常の同期・AI共有設定に従います。 Androidではバックグラウンドでも新着を確認します。アプリでの共有時の補完を別途オンにすると、前面でBluesky、misskey.io、mastodon.socialの該当先に投稿情報を問い合わせます。 YouTubeの再生リストはGoogle TakeoutのCSVから取り込めます。CSVは端末で読み取り、この操作でGoogleへの接続は行いません。"
         ],
         [
           "XとTikTokの短縮リンク",
@@ -29,7 +29,7 @@
         ],
         [
           "画像やサイトへの通信",
-          "新規導入時のメインではWebページ・動画・Xのサムネイルが初期オンです。表示時に画像の配信元に接続します。設定の「画像とサイトアイコン」で変更できます。アイコン、pixivのプレビュー、画像直リンクやphixivは個別の設定によります。リンク確認や画像の取得では、接続先にIPアドレス、時刻、要求したパスや作品IDなどが伝わります。更新確認を有効にするとGitHub Pagesに接続します。Androidの「ニコニコのURLからサムネイルを取得」は初期オフです。「Webページや動画のサムネイルを表示」と両方をオンにした場合だけ、画面に表示中で画像URLが未保存のカードを照会します。動画は ext.nicovideo.jp に動画IDを送ってサムネイルのURLを確認します。静画は lohas.nicoseiga.jp に作品番号を指定してサムネイルを表示します。接続先にはIPアドレスと接続時刻が伝わります。元のURLの署名や秘密情報、アカウント情報、メモは送りません。取得結果はカードに保存せず、同期やAI共有にも使いません。ウィジェットから新たに照会することはありません。Androidでphixivの表示を有効にすると、作品IDを使った照会を別途許可できます。アプリ内では、表示中の作品の画像情報がない場合や読み込めない場合に照会します。ウィジェットごとに自動取得を許可すると、アプリを開いている間に「再発見」に選ばれた最大3件の画像情報を、作品を開かなくても必要に応じて照会します。phixivには作品ID、画像のパス、IPアドレスが伝わります。ウィジェット用の縮小画像は端末内に残ります。照会結果はカードに保存せず、同期やAI共有にも使いません。カード内で表示できない端末で「TikTokのプレーヤーを開く」を押すと、投稿番号を含むプレーヤーのURLを外部アプリに渡します。"
+          "新規導入時のメインではWebページ・動画・Xのサムネイルが初期オンです。表示時に画像の配信元に接続します。設定の「画像とサイトアイコン」で変更できます。アイコン、pixivのプレビュー、画像直リンクやphixivは個別の設定によります。リンク確認や画像の取得では、接続先にIPアドレス、時刻、要求したパスや作品IDなどが伝わります。手動で更新を確認したときや自動確認を有効にした場合はGitHub Pagesに接続し、アプリのバージョンとビルド番号を端末内で比較します。Androidの「ニコニコのURLからサムネイルを取得」は初期オフです。「Webページや動画のサムネイルを表示」と両方をオンにした場合だけ、画面に表示中で画像URLが未保存のカードを照会します。動画は ext.nicovideo.jp に動画IDを送ってサムネイルのURLを確認します。静画は lohas.nicoseiga.jp に作品番号を指定してサムネイルを表示します。接続先にはIPアドレスと接続時刻が伝わります。元のURLの署名や秘密情報、アカウント情報、メモは送りません。取得結果はカードに保存せず、同期やAI共有にも使いません。ウィジェットから新たに照会することはありません。Androidでphixivの表示を有効にすると、作品IDを使った照会を別途許可できます。アプリ内では、表示中の作品の画像情報がない場合や読み込めない場合に照会します。ウィジェットごとに自動取得を許可すると、アプリを開いている間に「再発見」に選ばれた最大3件の画像情報を、作品を開かなくても必要に応じて照会します。phixivには作品ID、画像のパス、IPアドレスが伝わります。ウィジェット用の縮小画像は端末内に残ります。照会結果はカードに保存せず、同期やAI共有にも使いません。カード内で表示できない端末で「TikTokのプレーヤーを開く」を押すと、投稿番号を含むプレーヤーのURLを外部アプリに渡します。"
         ],
         [
           "投稿や動画の埋め込み表示",
@@ -73,7 +73,19 @@
         ],
         [
           "AI連携は任意です",
-          "選んだ情報は自分のクラウドに保存され、接続したAIに検索結果などが渡ります。AIの書き込みは初期オフです。本体0.25.6以降を使うAndroid版は、許可した書き込みを自動で反映します。既存の接続でも、これまで毎回確認していた許可済みの操作が再確認なしで切り替わります。共有範囲と書き込み権限は変わりません。不要な許可は「AI連携」→「共有設定を変更」で外せます。共有元の端末で一覧を表示している間と通常の同期時に、MCPサーバーを通じて変更を確認します。この接続で書き込みを許可したすべてのAIが対象です。自動反映の開始後に発行され、発行元と内容を照合できた変更だけを取り込みます。対象はメモ・URL・タグの追加、追記、Markdownのチェック変更、メモの置き換えです。チェック変更と置き換えにはメモの共有と置き換えの許可が必要です。本文の自動置換には、AIが取得した全文の版が送信時と反映時にも一致することが必要です。過去の変更や照合できない変更、競合は自動反映しません。公式MCPサーバーは検索や変更依頼のために内容を一時処理し、カード・メモ本文を保管せず、接続に必要な認証情報や期限などを保管します。個別に許可した画像リンクをAIが開くとphixivなどにも通信します。AI側での履歴保存や学習への利用は提供元と設定によります。独自サーバーを選ぶ場合はその管理者の方針をご確認ください。 公式MCPでの書き込み結果を、同じ許可で接続したAIが受付番号で確認できます。結果の照会と重複防止のため、サーバーは接続ごとに直近100件までの受付番号、操作の種類、時刻、結果、保留理由と照合用の値を記録します。7日を過ぎると照会できなくなり、定期処理で削除します。共有を解除するとこの記録も削除します。結果にはカード名・本文・URLを含めません。通知箱の既読と通知済みの記録は端末内に保存します。"
+          "選んだ情報は自分のクラウドに保存され、接続したAIに検索結果などが渡ります。AIの書き込みは初期オフです。本体0.25.6以降を使うAndroid版は、許可した書き込みを自動で反映します。既存の接続でも、これまで毎回確認していた許可済みの操作が再確認なしで切り替わります。共有範囲と書き込み権限は変わりません。不要な許可は「AI連携」→「共有設定を変更」で外せます。共有元の端末で一覧を表示している間と通常の同期時に、MCPサーバーを通じて変更を確認します。この接続で書き込みを許可したすべてのAIが対象です。自動反映の開始後に発行され、発行元と内容を照合できた変更だけを取り込みます。対象はメモ・URL・タグの追加、追記、Markdownのチェック変更、メモの置き換えです。チェック変更と置き換えにはメモの共有が必要です。本体0.28.1以降と対応する公式MCPサーバーの組み合わせでは、チェックの付け外しだけを許可できます。全文の置き換えを許可すると、チェック変更も許可されます。全文を置き換えるには、AIが全文を読んだときの版を指定し、送信時と反映時にも同じ版である必要があります。過去の変更や照合できない変更、競合は自動反映しません。公式MCPサーバーは検索や変更依頼のために内容を一時処理し、カード・メモ本文を保管せず、接続に必要な認証情報や期限などを保管します。個別に許可した画像リンクをAIが開くとphixivなどにも通信します。AI側での履歴保存や学習への利用は提供元と設定によります。独自サーバーを選ぶ場合はその管理者の方針をご確認ください。 公式MCPでの書き込み結果を、同じ許可で接続したAIがリクエストIDで確認できます。「AIの変更履歴」との照合に使う受付番号は、このIDの先頭8文字です。結果の照会と重複防止のため、サーバーは接続ごとに直近100件までのリクエストID、操作の種類、時刻、結果、保留理由と照合用の値を記録します。7日を過ぎると照会できなくなり、定期処理で削除します。共有を解除するとこの記録も削除します。結果にはカード名・本文・URLを含めません。通知箱の既読と通知済みの記録は端末内に保存します。"
+        ],
+        [
+          "接続したAIが確認できる共有情報",
+          "本体0.28.1以降で、対応する公式MCPサーバーへの共有を開始したときや、ご自身で共有設定を変更したときに、共有元の種類（Web版・Chrome拡張・Android版・iOS版）をサーバーに送ります。この項目に氏名・端末名・アカウント情報は含めません。接続したAIは、共有元の種類（未登録なら不明）、共有データの最終更新日時と有効期限、MCPサーバーの版、使える操作の名前と入力項目を確認できます。"
+        ],
+        [
+          "AIの接続を個別に解除する場合",
+          "本体0.28.2以降に対応した公式MCPサーバーは、接続時に書き込みを許可したかどうかを既存の認可記録に加えます。保存期間は変わりません。共有元で「許可したAIを管理」から一覧を取得すると、認証の戻り先のホスト名、許可日時、接続時の読み取り・書き込み権限が表示されます。以前の許可は不明な場合があります。1件だけ解除しても、ほかの接続と共有設定は維持されます。反映まで時間がかかる場合があり、AIが取得済みの情報や、すでに届いた変更は消えません。"
+        ],
+        [
+          "長いメモのチェック変更と履歴の検索",
+          "対応版で分割保存の共有を開始したときや、共有設定を確定したとき、「今すぐ更新」を選んだときは、チェック変更を許可したメモで、共有データに全文が収まっていることを示す印も送ります。長いメモのチェック変更には、行番号・チェック状態・版の照合情報を使います。これにより共有する本文や書き込み権限が自動で増えることはありません。「AIの変更履歴」の検索はこの端末内で行い、検索語は保存も送信もしません。"
         ],
         [
           "AIの変更をバックグラウンドで反映する場合",
@@ -112,11 +124,11 @@
       "sections": [
         [
           "What stays on your device",
-          "TrueFav for Android stores links, articles, notes, images, file information, tags, drafts and preferences on your device to help you save, organize and find them. No TrueFav account is required. Local search does not send your query or library to the developer. TrueFav serves no ads and does not sell data. Recent cards is off by default. When enabled, your profile on this device keeps references to up to 30 cards. You can clear this history at any time. It is excluded from sync, backups and AI sharing. Daily notes are saved as regular notes. For later, Continue and reminder dates sync with cards when you enable sync. The calendar and tag summaries are calculated on your device."
+          "TrueFav for Android stores links, articles, notes, images, file information, tags, drafts and preferences on your device to help you save, organize and find them. No TrueFav account is required. Local search does not send your query or library to the developer. TrueFav serves no ads and does not sell data. Recent cards is off by default. When enabled, your profile on this device keeps references to up to 30 cards. You can clear this history at any time. It is excluded from sync, backups and AI sharing. Daily notes are saved as regular notes. For later, Continue and reminder dates sync with cards when you enable sync. The calendar and tag summaries are calculated on your device. With recently opened cards enabled, the main list also remembers one card identifier, item count and screen position. Clearing or stopping history removes this record. For notes and saved articles marked Continue, this device stores your reading position and information to check whether the content still matches. This includes a value derived from the URL and, for notes, the text, or version information for a saved article. The position record does not copy the text or URL. Removing the mark clears the record. Both positions stay in the local profile and are excluded from sync, backups and AI sharing."
         ],
         [
           "Social imports",
-          "Loading a preview sends credentials and read requests directly to Bluesky, your chosen Mastodon or Misskey server, or the Google YouTube API. Do not use your usual password. Automatic saving is off by default. When enabled for a service other than YouTube, the device stores encrypted credentials, the server, hashed post IDs, last check and count. Disconnecting removes these records. You can also revoke tokens and app passwords at the service. Saved cards remain until separately deleted and follow your sync and AI sharing settings. YouTube API results are temporary. Playlist CSV files are read locally. Android also checks for new items in the background. If you separately enable enrichment for shared links, the foreground app requests post information from Bluesky, misskey.io or mastodon.social as applicable."
+          "Loading a preview sends credentials and read requests directly to Bluesky or your chosen Mastodon or Misskey server. Do not use your usual password. Automatic saving is off by default. When enabled, the device stores encrypted credentials, the server, hashed post IDs, last check and count. Disconnecting removes these records. You can also revoke tokens and app passwords at the service. Saved cards remain until separately deleted and follow your sync and AI sharing settings. Android also checks for new items in the background. If you separately enable enrichment for shared links, the foreground app requests post information from Bluesky, misskey.io or mastodon.social as applicable. You can import YouTube playlists from Google Takeout CSV files. TrueFav reads these files on your device without connecting to Google."
         ],
         [
           "X and TikTok short links",
@@ -132,7 +144,7 @@
         ],
         [
           "Images and websites",
-          "On a new installation, the main profile loads web, video and X thumbnails from their hosts by default. Change this under Images and site icons. Separate options cover site icons, pixiv previews, direct images and phixiv. Loading images and checking links can reveal your IP address, request time, path or artwork ID to the destination. Optional update checks contact GitHub Pages. On Android, “Find thumbnails from Niconico links” is off by default. If you enable both this option and “Show web and video thumbnails”, TrueFav checks only cards on screen that have no saved image URL. For videos, it sends the video ID to ext.nicovideo.jp to find the thumbnail URL. For illustrations, it requests the image from lohas.nicoseiga.jp using the artwork ID. The hosts receive your IP address and the request time. TrueFav sends no signatures or secrets from the original URL, account information or notes. It does not save these results to cards, sync them or share them with AI. Widgets do not initiate these lookups. With phixiv covers enabled on Android, you can separately allow lookups by artwork ID. In the app, this checks visible works when image information is missing or loading fails. If you enable automatic lookup for a widget, the app can also look up missing images for up to three works in that widget’s Rediscover selection while the app is open, even if you never open those works. phixiv receives artwork IDs, image paths and your IP address. Widget thumbnails stay on the device. Lookup results are never added to cards, synced or shared with AI. On devices without inline previews, tapping “Open TikTok player” passes the player URL containing the post ID to an external app."
+          "On a new installation, the main profile loads web, video and X thumbnails from their hosts by default. Change this under Images and site icons. Separate options cover site icons, pixiv previews, direct images and phixiv. Loading images and checking links can reveal your IP address, request time, path or artwork ID to the destination. Manual checks and optional automatic checks contact GitHub Pages. The app compares the version and build number on your device. On Android, “Find thumbnails from Niconico links” is off by default. If you enable both this option and “Show web and video thumbnails”, TrueFav checks only cards on screen that have no saved image URL. For videos, it sends the video ID to ext.nicovideo.jp to find the thumbnail URL. For illustrations, it requests the image from lohas.nicoseiga.jp using the artwork ID. The hosts receive your IP address and the request time. TrueFav sends no signatures or secrets from the original URL, account information or notes. It does not save these results to cards, sync them or share them with AI. Widgets do not initiate these lookups. With phixiv covers enabled on Android, you can separately allow lookups by artwork ID. In the app, this checks visible works when image information is missing or loading fails. If you enable automatic lookup for a widget, the app can also look up missing images for up to three works in that widget’s Rediscover selection while the app is open, even if you never open those works. phixiv receives artwork IDs, image paths and your IP address. Widget thumbnails stay on the device. Lookup results are never added to cards, synced or shared with AI. On devices without inline previews, tapping “Open TikTok player” passes the player URL containing the post ID to an external app."
         ],
         [
           "Embedded posts and videos",
@@ -176,7 +188,19 @@
         ],
         [
           "Optional AI connections",
-          "Selected content is stored in your cloud. Search results may reach connected AI apps. AI writes are off by default. Android releases using TrueFav 0.25.6 or later automatically apply permitted writes. Existing connections switch without another prompt, even for permitted actions that previously required review. Sharing scope and write permissions stay the same. To remove permissions, open AI integration → Edit sharing settings. The device that set up sharing checks the MCP server while the library is open and during regular sync. This covers all AI apps with write access on the connection. Only changes issued after automatic processing starts and verified for origin and content qualify. Actions include adding notes, URLs and tags, appending text, toggling Markdown checkboxes and replacing notes. Checkboxes and replacements require note sharing and permission to replace notes. Automatic text replacement requires the full note version retrieved by the AI to match both at submission and when applied. Earlier, unverified or conflicting changes are never applied automatically. The official MCP service temporarily processes searches and change requests. It stores credentials and expiration information for connections without retaining card or note content. If an AI opens an individually authorized image link, it may contact phixiv or other image hosts. AI history and training practices depend on your provider and settings. Check the operator’s policy if you select a custom server. The AI app that submitted a write can check its result using the same authorization and request ID. For status checks and duplicate prevention, the official MCP server records up to 100 recent requests per connection, including request IDs, operation types, times, outcomes, reasons for review and verification values. Records become unavailable after seven days and are deleted during scheduled cleanup or when sharing is disconnected. Results contain no card titles, text or URLs. Read and notification delivery history stays on the device."
+          "Selected content is stored in your cloud. Search results may reach connected AI apps. AI writes are off by default. Android releases using TrueFav 0.25.6 or later automatically apply permitted writes. Existing connections switch without another prompt, even for permitted actions that previously required review. Sharing scope and write permissions stay the same. To remove permissions, open AI integration → Edit sharing settings. The device that set up sharing checks the MCP server while the library is open and during regular sync. This covers all AI apps with write access on the connection. Only changes issued after automatic processing starts and verified for origin and content qualify. Actions include adding notes, URLs and tags, appending text, toggling Markdown checkboxes and replacing notes. You must share notes to allow checkbox changes or full replacements. With TrueFav 0.28.1 or later and a compatible official MCP server, you can allow checkbox changes alone. Permission to replace entire notes also covers checkbox changes. To replace a note, the AI must specify the version it received when it read the full text. That version must still match when the change is submitted and when it is applied. Earlier, unverified or conflicting changes are never applied automatically. The official MCP service temporarily processes searches and change requests. It stores credentials and expiration information for connections without retaining card or note content. If an AI opens an individually authorized image link, it may contact phixiv or other image hosts. AI history and training practices depend on your provider and settings. Check the operator’s policy if you select a custom server. The AI app that submitted a write can check its result using the same authorization and request ID. The receipt ID for comparison with AI change history is the first eight characters of the request ID. For status checks and duplicate prevention, the official MCP server records up to 100 recent requests per connection, including request IDs, operation types, times, outcomes, reasons for review and verification values. Records become unavailable after seven days and are deleted during scheduled cleanup or when sharing is disconnected. Results contain no card titles, text or URLs. Read and notification delivery history stays on the device."
+        ],
+        [
+          "Sharing details available to connected AI apps",
+          "When you start sharing or explicitly change sharing settings with TrueFav 0.28.1 or later and a compatible official MCP server, TrueFav sends the type of app used to share the data (web app, Chrome extension, Android or iOS) to the server. This field does not contain your name, device name or account details. Connected AI apps can check the app type (unknown if unrecorded), the last update and expiration times of the shared data, the MCP server version, and the names and input fields of available tools."
+        ],
+        [
+          "Disconnecting an individual AI app",
+          "The updated official MCP server for TrueFav 0.28.2 and later adds whether you allowed writes at connection time to each new authorization record. Retention periods stay the same. Loading the list under Manage approved AI apps on the device that set up sharing shows the sign-in return host, approval time, and read and write permissions granted at connection time. Older permissions may be unknown. Disconnecting one AI app preserves other connections and sharing settings. This can take time to take effect. Data already retrieved and changes already received remain."
+        ],
+        [
+          "Checkboxes in long notes and change history searches",
+          "With split storage and permission to change checkboxes, the updated app can mark a shared note as complete in the data sent to your cloud. This happens when you start sharing, confirm sharing settings or select Update now, and only if the entire note fits. Changes to checkboxes in long notes use line numbers, checkbox states and version checks. This does not automatically share more text or grant more write permissions. AI change history searches run on this device. Search terms are neither stored nor sent."
         ],
         [
           "Applying AI changes in the background",
@@ -215,11 +239,11 @@
       "sections": [
         [
           "기기에 저장되는 정보",
-          "Android용 TrueFav는 사용자가 공유하거나 입력한 URL, 글, 메모, 이미지, 파일 정보, 태그, 임시 저장 내용과 설정을 기기에 저장해 정리와 검색에 사용합니다. TrueFav 계정이 필요 없습니다. 기기 내 검색 시 검색어와 보관함을 운영자에게 전송하지 않습니다. 광고를 표시하거나 데이터를 판매하지 않습니다. 최근에 열어 본 카드는 기본적으로 꺼져 있습니다. 켜면 이 기기의 프로필에 최대 30개의 카드 식별 정보가 기록됩니다. 언제든지 기록을 지울 수 있으며 동기화, 백업 및 AI 공유에는 포함되지 않습니다. 오늘의 메모는 일반 메모로 저장합니다. 동기화를 켜면 나중에 보기, 이어 보기 설정과 다시 볼 날짜가 카드와 함께 동기화됩니다. 저장 달력과 태그 통계는 기기에서 계산합니다."
+          "Android용 TrueFav는 사용자가 공유하거나 입력한 URL, 글, 메모, 이미지, 파일 정보, 태그, 임시 저장 내용과 설정을 기기에 저장해 정리와 검색에 사용합니다. TrueFav 계정이 필요 없습니다. 기기 내 검색 시 검색어와 보관함을 운영자에게 전송하지 않습니다. 광고를 표시하거나 데이터를 판매하지 않습니다. 최근에 열어 본 카드는 기본적으로 꺼져 있습니다. 켜면 이 기기의 프로필에 최대 30개의 카드 식별 정보가 기록됩니다. 언제든지 기록을 지울 수 있으며 동기화, 백업 및 AI 공유에는 포함되지 않습니다. 오늘의 메모는 일반 메모로 저장합니다. 동기화를 켜면 나중에 보기, 이어 보기 설정과 다시 볼 날짜가 카드와 함께 동기화됩니다. 저장 달력과 태그 통계는 기기에서 계산합니다. 최근에 열어 본 카드 기록을 켜면 메인 목록의 카드 식별 정보, 표시 개수와 위치도 한 곳만 기록합니다. 기록을 지우거나 중지하면 삭제됩니다. 이어 보기로 지정한 메모와 저장한 글은 읽던 위치와 함께 같은 내용인지 확인하기 위한 정보를 기기에 기록합니다. URL과 메모 본문 등으로 만든 대조 값이나 저장한 글의 버전 정보가 포함됩니다. 위치 기록에 본문이나 URL을 복사하지 않으며, 지정을 해제하면 이 기록을 삭제합니다. 두 위치는 이 기기의 프로필에만 남으며 동기화, 백업 및 AI 공유에서 제외됩니다."
         ],
         [
           "SNS 가져오기",
-          "미리보기를 요청하면 기기에서 Bluesky, 선택한 Mastodon 또는 Misskey 서버, Google의 YouTube API로 인증 정보와 읽기 요청을 직접 전송합니다. 평소 비밀번호는 입력하지 마세요. 자동 저장은 기본적으로 꺼져 있습니다. YouTube 외의 서비스에서 켜면 기기에 인증 정보를 암호화해 저장하고 서버, 게시물 ID 해시, 확인 시각과 추가 건수를 기록합니다. 연결 해제 시 이 기록을 삭제합니다. SNS에서도 토큰과 앱 비밀번호를 폐기할 수 있습니다. 저장된 카드는 별도 삭제 시까지 남고 동기화 및 AI 공유 설정을 따릅니다. YouTube API 결과는 임시로 표시하고 재생목록 CSV는 기기에서 읽습니다. Android는 백그라운드에서도 확인합니다. 공유 링크 보완을 별도로 켜면 앱이 화면에 있을 때 Bluesky, misskey.io 또는 mastodon.social에 게시물 정보를 요청합니다."
+          "미리보기를 요청하면 기기에서 Bluesky 또는 선택한 Mastodon이나 Misskey 서버로 인증 정보와 읽기 요청을 직접 전송합니다. 평소 비밀번호는 입력하지 마세요. 자동 저장은 기본적으로 꺼져 있습니다. 자동 저장을 켜면 기기에 인증 정보를 암호화해 저장하고 서버, 게시물 ID 해시, 확인 시각과 추가 건수를 기록합니다. 연결 해제 시 이 기록을 삭제합니다. SNS에서도 토큰과 앱 비밀번호를 폐기할 수 있습니다. 저장된 카드는 별도 삭제 시까지 남고 동기화 및 AI 공유 설정을 따릅니다. Android는 백그라운드에서도 확인합니다. 공유 링크 보완을 별도로 켜면 앱이 화면에 있을 때 Bluesky, misskey.io 또는 mastodon.social에 게시물 정보를 요청합니다. Google Takeout의 CSV 파일에서 YouTube 재생목록을 가져올 수 있습니다. TrueFav는 Google에 연결하지 않고 기기에서 파일을 읽습니다."
         ],
         [
           "X와 TikTok 단축 링크",
@@ -235,7 +259,7 @@
         ],
         [
           "이미지와 웹사이트",
-          "새로 설치한 기본 프로필에서는 웹페이지, 동영상, X 썸네일을 기본으로 해당 서버에서 불러옵니다. 이미지 및 사이트 아이콘 설정에서 변경할 수 있습니다. 사이트 아이콘, pixiv 미리보기, 직접 연결 이미지와 phixiv는 별도로 설정합니다. 이미지 로드와 링크 확인 시 IP 주소, 요청 시각, 경로나 작품 ID 등이 해당 사이트에 전달될 수 있습니다. 업데이트 확인을 켜면 GitHub Pages에 접속합니다. Android에서 ‘니코니코 링크로 썸네일 가져오기’는 기본적으로 꺼져 있습니다. ‘웹페이지 및 동영상 썸네일 표시’와 이 기능을 모두 켜면 화면에 보이는 카드 중 이미지 URL이 저장되지 않은 카드만 조회합니다. 동영상은 ext.nicovideo.jp에 동영상 ID를 보내 이미지 URL을 확인하고, 일러스트는 작품 ID로 lohas.nicoseiga.jp에서 이미지를 불러옵니다. 접속한 서버에 IP 주소와 요청 시각이 전달됩니다. 원본 URL의 서명이나 비밀 정보, 계정 정보, 메모는 보내지 않습니다. 조회 결과는 카드에 저장하거나 동기화하거나 AI와 공유하지 않습니다. 위젯은 새로 조회하지 않습니다. Android에서 phixiv 표지 표시를 켜면 작품 ID 조회를 별도로 허용할 수 있습니다. 앱에서는 화면에 보이는 작품의 이미지 정보가 없거나 로드에 실패한 경우에 조회합니다. 위젯별로 자동 조회를 허용하면 앱이 열려 있는 동안 해당 위젯의 ‘다시 발견’에 선정된 작품을 직접 열지 않아도 최대 3개까지 필요한 이미지 정보를 조회합니다. phixiv에 작품 ID, 이미지 경로, IP 주소가 전달됩니다. 위젯 썸네일은 기기에만 보관됩니다. 조회 결과는 카드에 저장하거나 동기화하거나 AI와 공유하지 않습니다. 카드 내 미리보기를 지원하지 않는 기기에서 ‘TikTok 플레이어 열기’를 누르면 게시물 ID가 포함된 플레이어 URL이 외부 앱으로 전달됩니다."
+          "새로 설치한 기본 프로필에서는 웹페이지, 동영상, X 썸네일을 기본으로 해당 서버에서 불러옵니다. 이미지 및 사이트 아이콘 설정에서 변경할 수 있습니다. 사이트 아이콘, pixiv 미리보기, 직접 연결 이미지와 phixiv는 별도로 설정합니다. 이미지 로드와 링크 확인 시 IP 주소, 요청 시각, 경로나 작품 ID 등이 해당 사이트에 전달될 수 있습니다. 수동으로 업데이트를 확인하거나 자동 확인을 켜면 GitHub Pages에 접속하며 앱 버전과 빌드 번호는 기기에서 비교합니다. Android에서 ‘니코니코 링크로 썸네일 가져오기’는 기본적으로 꺼져 있습니다. ‘웹페이지 및 동영상 썸네일 표시’와 이 기능을 모두 켜면 화면에 보이는 카드 중 이미지 URL이 저장되지 않은 카드만 조회합니다. 동영상은 ext.nicovideo.jp에 동영상 ID를 보내 이미지 URL을 확인하고, 일러스트는 작품 ID로 lohas.nicoseiga.jp에서 이미지를 불러옵니다. 접속한 서버에 IP 주소와 요청 시각이 전달됩니다. 원본 URL의 서명이나 비밀 정보, 계정 정보, 메모는 보내지 않습니다. 조회 결과는 카드에 저장하거나 동기화하거나 AI와 공유하지 않습니다. 위젯은 새로 조회하지 않습니다. Android에서 phixiv 표지 표시를 켜면 작품 ID 조회를 별도로 허용할 수 있습니다. 앱에서는 화면에 보이는 작품의 이미지 정보가 없거나 로드에 실패한 경우에 조회합니다. 위젯별로 자동 조회를 허용하면 앱이 열려 있는 동안 해당 위젯의 ‘다시 발견’에 선정된 작품을 직접 열지 않아도 최대 3개까지 필요한 이미지 정보를 조회합니다. phixiv에 작품 ID, 이미지 경로, IP 주소가 전달됩니다. 위젯 썸네일은 기기에만 보관됩니다. 조회 결과는 카드에 저장하거나 동기화하거나 AI와 공유하지 않습니다. 카드 내 미리보기를 지원하지 않는 기기에서 ‘TikTok 플레이어 열기’를 누르면 게시물 ID가 포함된 플레이어 URL이 외부 앱으로 전달됩니다."
         ],
         [
           "게시물 및 동영상 삽입 표시",
@@ -279,7 +303,19 @@
         ],
         [
           "선택 사항인 AI 연결",
-          "선택한 내용을 내 클라우드에 저장하고 연결한 AI에 검색 결과 등을 전달합니다. AI 쓰기는 기본적으로 꺼져 있습니다. TrueFav 0.25.6 이상을 사용하는 Android 버전부터 허용한 쓰기 작업은 자동으로 반영됩니다. 기존 연결에서 매번 확인하던 허용된 작업도 별도 확인 없이 전환됩니다. 공유 범위와 쓰기 권한은 그대로입니다. 불필요한 권한은 「AI 연동」 → 「공유 설정 변경」에서 해제하세요. 공유를 설정한 기기에서 목록을 보고 있을 때와 일반 동기화 시 MCP 서버를 통해 변경 사항을 확인합니다. 이 연결에서 쓰기를 허용한 모든 AI 앱이 대상입니다. 자동 반영 시작 후 발행된 변경 중 출처와 내용을 검증한 것만 반영합니다. 대상은 메모·URL·태그 추가, 내용 덧붙이기, Markdown 체크박스 변경과 메모 교체입니다. 체크박스 변경과 메모 교체에는 메모 공유와 교체 권한이 필요합니다. 본문은 AI가 가져온 메모 전문의 버전이 전송 시점과 반영 시점에 모두 일치해야 자동으로 교체됩니다. 이전 변경, 검증되지 않은 변경이나 충돌은 자동으로 반영되지 않습니다. 공식 MCP 서버는 검색과 변경 요청을 위해 일시적으로 내용을 처리합니다. 카드나 메모 본문은 보관하지 않으며 연결에 필요한 인증 정보와 만료일 등을 보관합니다. AI가 개별 허용된 이미지 링크를 열면 phixiv 등에 접속할 수 있습니다. 기록 보관과 학습에 이용되는지는 AI 제공업체와 설정에 따라 다릅니다. 별도 서버를 이용하면 운영자의 정책을 확인하세요. 공식 MCP에서 변경을 보낸 AI는 같은 권한과 접수 번호로 결과를 확인할 수 있습니다. 서버는 결과 확인과 중복 방지를 위해 연결별 최근 100건까지 접수 번호, 작업 종류, 시각, 결과, 보류 사유와 검증 값을 기록합니다. 7일 뒤부터 조회할 수 없고 정기 정리 시 삭제하며, 공유 연결을 끊어도 삭제합니다. 결과에는 카드 제목, 본문이나 URL이 포함되지 않습니다. 읽음 및 알림 전송 기록은 기기에만 저장합니다."
+          "선택한 내용을 내 클라우드에 저장하고 연결한 AI에 검색 결과 등을 전달합니다. AI 쓰기는 기본적으로 꺼져 있습니다. TrueFav 0.25.6 이상을 사용하는 Android 버전부터 허용한 쓰기 작업은 자동으로 반영됩니다. 기존 연결에서 매번 확인하던 허용된 작업도 별도 확인 없이 전환됩니다. 공유 범위와 쓰기 권한은 그대로입니다. 불필요한 권한은 「AI 연동」 → 「공유 설정 변경」에서 해제하세요. 공유를 설정한 기기에서 목록을 보고 있을 때와 일반 동기화 시 MCP 서버를 통해 변경 사항을 확인합니다. 이 연결에서 쓰기를 허용한 모든 AI 앱이 대상입니다. 자동 반영 시작 후 발행된 변경 중 출처와 내용을 검증한 것만 반영합니다. 대상은 메모·URL·태그 추가, 내용 덧붙이기, Markdown 체크박스 변경과 메모 교체입니다. 체크박스를 변경하거나 메모를 교체하려면 메모를 공유해야 합니다. TrueFav 본체 0.28.1 이상과 이 기능을 지원하는 공식 MCP 서버를 사용하면 체크박스 변경만 허용할 수 있습니다. 메모 전체 교체 권한에는 체크박스 변경 권한도 포함됩니다. 메모를 교체하려면 AI가 전문을 읽었을 때 받은 버전을 지정해야 하며, 전송 시점과 반영 시점에 모두 해당 버전이 일치해야 합니다. 이전 변경, 검증되지 않은 변경이나 충돌은 자동으로 반영되지 않습니다. 공식 MCP 서버는 검색과 변경 요청을 위해 일시적으로 내용을 처리합니다. 카드나 메모 본문은 보관하지 않으며 연결에 필요한 인증 정보와 만료일 등을 보관합니다. AI가 개별 허용된 이미지 링크를 열면 phixiv 등에 접속할 수 있습니다. 기록 보관과 학습에 이용되는지는 AI 제공업체와 설정에 따라 다릅니다. 별도 서버를 이용하면 운영자의 정책을 확인하세요. 공식 MCP에서 변경을 보낸 AI는 같은 권한과 요청 ID로 결과를 확인할 수 있습니다. AI 변경 내역과 대조하는 접수 번호는 요청 ID의 처음 8자입니다. 서버는 결과 확인과 중복 방지를 위해 연결별 최근 100건까지 요청 ID, 작업 종류, 시각, 결과, 보류 사유와 검증 값을 기록합니다. 7일 뒤부터 조회할 수 없고 정기 정리 시 삭제하며, 공유 연결을 끊어도 삭제합니다. 결과에는 카드 제목, 본문이나 URL이 포함되지 않습니다. 읽음 및 알림 전송 기록은 기기에만 저장합니다."
+        ],
+        [
+          "연결된 AI가 확인할 수 있는 공유 정보",
+          "TrueFav 본체 0.28.1 이상에서 이 기능을 지원하는 공식 MCP 서버로 공유를 시작하거나 공유 설정을 직접 변경하면 공유에 사용한 앱 종류(웹, Chrome 확장 프로그램, Android 또는 iOS)를 서버로 보냅니다. 이 항목에는 이름, 기기 이름, 계정 정보가 포함되지 않습니다. 연결된 AI는 앱 종류(기록이 없으면 알 수 없음), 공유 데이터의 마지막 업데이트 시각과 만료 시각, MCP 서버 버전, 사용할 수 있는 도구 이름과 입력 항목을 확인할 수 있습니다."
+        ],
+        [
+          "AI 연결을 개별 해제하는 경우",
+          "TrueFav 본체 0.28.2 이상을 지원하는 공식 MCP 서버는 기존 승인 기록에 연결 당시 쓰기를 허용했는지 여부도 저장합니다. 보관 기간은 그대로입니다. 공유를 설정한 기기에서 ‘연결을 허용한 AI 관리’의 목록을 불러오면 인증 후 돌아갈 호스트 이름, 승인 시각, 연결 당시의 읽기·쓰기 권한을 확인할 수 있습니다. 이전 연결의 권한은 확인할 수 없는 경우가 있습니다. 연결 하나만 해제하면 다른 연결과 공유 설정은 유지됩니다. 적용되기까지 시간이 걸릴 수 있으며 AI가 이미 가져간 정보와 도착한 변경 사항은 남습니다."
+        ],
+        [
+          "긴 메모의 체크박스 변경과 변경 내역 검색",
+          "분할 저장과 체크박스 변경을 허용한 경우 업데이트된 앱에서 공유를 시작하거나 공유 설정을 확정하거나 ‘지금 업데이트’를 선택하면 메모 전문이 공유 데이터에 포함된 경우에만 이를 나타내는 표시를 보냅니다. 긴 메모의 체크박스 변경에는 행 번호와 체크 상태, 버전 대조 정보를 사용합니다. 공유할 본문 범위나 쓰기 권한이 자동으로 늘어나지 않습니다. AI 변경 내역 검색은 이 기기에서만 이루어지며 검색어는 저장하거나 전송하지 않습니다."
         ],
         [
           "백그라운드에서 AI 변경 사항 반영",
@@ -318,11 +354,11 @@
       "sections": [
         [
           "设备上的数据",
-          "TrueFav 安卓版将您分享或输入的网址、文章、笔记、图片、文件信息、标签、草稿和设置保存在设备上，供整理与搜索。无需注册 TrueFav 账号。本地搜索不会将搜索词或收藏库发送给开发者。我们不投放广告，也不出售数据。 “最近打开的卡片”默认关闭。开启后，此设备的配置文件会记录最多 30 张卡片的标识信息。历史记录可随时清除，不会同步、备份或与 AI 共享。 今日笔记按普通笔记保存。启用同步时，稍后查看、继续查看和提醒日期会随卡片同步。保存日历和标签统计在设备上生成。"
+          "TrueFav 安卓版将您分享或输入的网址、文章、笔记、图片、文件信息、标签、草稿和设置保存在设备上，供整理与搜索。无需注册 TrueFav 账号。本地搜索不会将搜索词或收藏库发送给开发者。我们不投放广告，也不出售数据。 “最近打开的卡片”默认关闭。开启后，此设备的配置文件会记录最多 30 张卡片的标识信息。历史记录可随时清除，不会同步、备份或与 AI 共享。 今日笔记按普通笔记保存。启用同步时，稍后查看、继续查看和提醒日期会随卡片同步。保存日历和标签统计在设备上生成。 开启“最近打开的卡片”后，还会记录主列表的一个位置，包括卡片标识、显示数量和位置。清除或停止记录时会删除它。对于标记为“继续查看”的笔记和已保存文章，此设备会记录阅读位置，以及用于核对内容是否一致的信息，包括根据网址、笔记正文等生成的校验值或文章版本。阅读位置记录不复制正文或网址，取消标记时会删除该记录。两种位置都只保留在本机的个人资料中，不会同步、备份或与 AI 共享。"
         ],
         [
           "从社交平台导入",
-          "请求预览时，设备直接向 Bluesky、所选 Mastodon 或 Misskey 服务器或 Google 的 YouTube API 发送凭据和读取请求。请勿使用登录密码。自动保存默认关闭。启用后（YouTube 除外），设备将加密保存凭据，并记录服务器、帖子 ID 的哈希、检查时间和新增数量。断开后删除这些记录。也可以在平台撤销令牌或应用密码。已保存的卡片需单独删除，并遵循同步和 AI 共享设置。YouTube API 结果仅临时显示，播放列表 CSV 在本机读取。 Android 也会在后台检查新项目。如果另外启用分享链接补充，应用在前台时将向相应的 Bluesky、misskey.io 或 mastodon.social 请求帖子信息。"
+          "请求预览时，设备直接向 Bluesky 或所选的 Mastodon 或 Misskey 服务器 发送凭据和读取请求。请勿使用登录密码。自动保存默认关闭。启用后，设备将加密保存凭据，并记录服务器、帖子 ID 的哈希、检查时间和新增数量。断开后删除这些记录。也可以在平台撤销令牌或应用密码。已保存的卡片需单独删除，并遵循同步和 AI 共享设置。 Android 也会在后台检查新项目。如果另外启用分享链接补充，应用在前台时将向相应的 Bluesky、misskey.io 或 mastodon.social 请求帖子信息。 可以从 Google Takeout 的 CSV 文件导入 YouTube 播放列表。TrueFav 在设备上读取文件，无需连接 Google。"
         ],
         [
           "X 和 TikTok 短链接",
@@ -338,7 +374,7 @@
         ],
         [
           "图片和网站",
-          "首次安装时，主配置默认从相应服务器加载网页、视频和 X 的缩略图。您可以在图片与网站图标设置中更改。网站图标、pixiv 预览、图片直链和 phixiv 可分别设置。加载图片或检查链接会向目标网站提供 IP 地址、请求时间、路径或作品 ID 等信息。启用更新检查后会连接 GitHub Pages。Android 默认关闭“从 Niconico 链接获取缩略图”。只有同时开启此功能和“显示网页和视频缩略图”时，TrueFav 才会查询屏幕上未保存图片网址的卡片。对于视频，应用会向 ext.nicovideo.jp 发送视频 ID 以查询图片网址。对于插画，应用会使用作品 ID 从 lohas.nicoseiga.jp 加载图片。相关服务器会收到 IP 地址和请求时间。应用不会发送原网址中的签名或机密信息、账号信息或笔记。查询结果不会存入卡片、同步或分享给 AI。小组件不会发起此类查询。在 Android 上启用 phixiv 封面后，可以单独允许通过作品 ID 查询。应用内的查询仅针对缺少图片信息或加载失败的屏幕可见作品。若为某个小组件开启自动获取，应用打开期间，即使您没有打开作品，也会按需查询该小组件“重新发现”选中的最多 3 件作品的图片信息。phixiv 会收到作品 ID、图片路径和 IP 地址。小组件缩略图仅保留在设备上。查询结果不会存入卡片、同步或分享给 AI。在不支持卡片内预览的设备上，点按“打开 TikTok 播放器”会将包含帖子编号的播放器网址传给外部应用。"
+          "首次安装时，主配置默认从相应服务器加载网页、视频和 X 的缩略图。您可以在图片与网站图标设置中更改。网站图标、pixiv 预览、图片直链和 phixiv 可分别设置。加载图片或检查链接会向目标网站提供 IP 地址、请求时间、路径或作品 ID 等信息。手动检查更新或启用自动检查时会连接 GitHub Pages。应用版本和构建号在设备上比较。Android 默认关闭“从 Niconico 链接获取缩略图”。只有同时开启此功能和“显示网页和视频缩略图”时，TrueFav 才会查询屏幕上未保存图片网址的卡片。对于视频，应用会向 ext.nicovideo.jp 发送视频 ID 以查询图片网址。对于插画，应用会使用作品 ID 从 lohas.nicoseiga.jp 加载图片。相关服务器会收到 IP 地址和请求时间。应用不会发送原网址中的签名或机密信息、账号信息或笔记。查询结果不会存入卡片、同步或分享给 AI。小组件不会发起此类查询。在 Android 上启用 phixiv 封面后，可以单独允许通过作品 ID 查询。应用内的查询仅针对缺少图片信息或加载失败的屏幕可见作品。若为某个小组件开启自动获取，应用打开期间，即使您没有打开作品，也会按需查询该小组件“重新发现”选中的最多 3 件作品的图片信息。phixiv 会收到作品 ID、图片路径和 IP 地址。小组件缩略图仅保留在设备上。查询结果不会存入卡片、同步或分享给 AI。在不支持卡片内预览的设备上，点按“打开 TikTok 播放器”会将包含帖子编号的播放器网址传给外部应用。"
         ],
         [
           "嵌入的帖子和视频",
@@ -382,7 +418,19 @@
         ],
         [
           "可选的 AI 连接",
-          "所选内容保存在您的云端，搜索结果等会传给您连接的 AI。AI 写入默认关闭。使用 TrueFav 0.25.6 或更高版本的 Android 应用会自动应用获准的写入操作。现有连接中先前需要逐次确认的已授权操作也会直接切换，无需再次确认。共享范围和写入权限保持不变。如需取消权限，请打开“AI 连接”→“更改共享设置”。设置共享的设备会在列表打开期间和常规同步时通过 MCP 服务器检查更改。此规则适用于通过该连接获准写入的所有 AI 应用。只有在自动应用功能启用后发出、来源和内容均通过验证的更改才会自动生效。操作包括新建笔记、添加网址和标签、追加内容、切换 Markdown 复选框和替换笔记。切换复选框和替换笔记还需要共享笔记并允许替换。只有在发送和应用更改时，笔记都与 AI 获取的全文版本一致，才会自动替换正文。先前的更改、未通过验证的更改或有冲突的更改不会自动应用。官方 MCP 服务临时处理搜索和更改请求，不保留卡片和笔记正文，仅保存连接所需的凭据和有效期等。AI 打开单独授权的图片链接时可能会访问 phixiv 等网站。是否保留历史记录或用于训练取决于 AI 服务商及设置。使用自定义服务器时请查看其运营方政策。 提交更改的 AI 可通过同一授权和受理编号查询结果。为查询状态和防止重复，官方 MCP 服务器为每个连接记录最近最多 100 条受理编号、操作类型、时间、结果、待确认原因及校验值。7 天后无法查询，记录将在定期清理时删除，断开共享也会删除。结果不含卡片标题、正文或网址。已读和通知发送记录仅保存在本地。"
+          "所选内容保存在您的云端，搜索结果等会传给您连接的 AI。AI 写入默认关闭。使用 TrueFav 0.25.6 或更高版本的 Android 应用会自动应用获准的写入操作。现有连接中先前需要逐次确认的已授权操作也会直接切换，无需再次确认。共享范围和写入权限保持不变。如需取消权限，请打开“AI 连接”→“更改共享设置”。设置共享的设备会在列表打开期间和常规同步时通过 MCP 服务器检查更改。此规则适用于通过该连接获准写入的所有 AI 应用。只有在自动应用功能启用后发出、来源和内容均通过验证的更改才会自动生效。操作包括新建笔记、添加网址和标签、追加内容、切换 Markdown 复选框和替换笔记。更改复选框或替换笔记都需要共享笔记。使用 TrueFav 主程序 0.28.1 或更高版本并连接支持此功能的官方 MCP 服务器时，可以只允许勾选和取消勾选复选框。允许替换笔记全文也会允许更改复选框。替换全文时，AI 必须指定读取全文时获得的版本，且提交和应用更改时的笔记版本都必须与其一致。先前的更改、未通过验证的更改或有冲突的更改不会自动应用。官方 MCP 服务临时处理搜索和更改请求，不保留卡片和笔记正文，仅保存连接所需的凭据和有效期等。AI 打开单独授权的图片链接时可能会访问 phixiv 等网站。是否保留历史记录或用于训练取决于 AI 服务商及设置。使用自定义服务器时请查看其运营方政策。 提交更改的 AI 可通过同一授权和请求 ID 查询结果。用于核对 AI 更改历史记录的回执编号是请求 ID 的前 8 个字符。为查询状态和防止重复，官方 MCP 服务器为每个连接记录最近最多 100 条请求 ID、操作类型、时间、结果、待确认原因及校验值。7 天后无法查询，记录将在定期清理时删除，断开共享也会删除。结果不含卡片标题、正文或网址。已读和通知发送记录仅保存在本地。"
+        ],
+        [
+          "已连接的 AI 可查看的共享信息",
+          "使用 TrueFav 主程序 0.28.1 或更高版本时，如果您开始通过支持此功能的官方 MCP 服务器共享数据，或主动更改共享设置，TrueFav 会向服务器发送共享来源的应用类型（网页版、Chrome 扩展、Android 版或 iOS 版）。该字段不包含姓名、设备名称或账号信息。已连接的 AI 可以查看应用类型（未记录时显示为未知）、共享数据的上次更新时间和到期时间、MCP 服务器版本，以及可用操作的名称和输入字段。"
+        ],
+        [
+          "单独断开某个 AI 的连接",
+          "支持 TrueFav 主程序 0.28.2 或更高版本的官方 MCP 服务器会在现有授权记录中增加连接时是否允许写入的信息。保留期限不变。在设置共享的设备上，从“管理已授权的 AI”获取列表，可查看认证返回地址的主机名、授权时间和连接时授予的读写权限。较早连接的权限可能无法确定。单独断开某个 AI 不会影响其他连接和共享设置。断开操作可能需要一些时间才能生效，AI 已获取的信息和已收到的更改会保留。"
+        ],
+        [
+          "更改长笔记中的复选框和搜索更改历史记录",
+          "使用分块存储并允许更改复选框时，如果共享数据中包含笔记全文，新版应用会在开始共享、确认共享设置或选择“立即更新”时发送相应的全文标记。更改长笔记中的复选框会用到行号、勾选状态和版本校验信息。不会因此自动共享更多正文或扩大写入权限。搜索 AI 更改历史记录仅在此设备上进行，不会保存或发送搜索词。"
         ],
         [
           "在后台应用 AI 更改",
@@ -421,11 +469,11 @@
       "sections": [
         [
           "裝置上的資料",
-          "TrueFav Android 版將您分享或輸入的網址、文章、筆記、圖片、檔案資訊、標籤、草稿及設定儲存在裝置中，方便整理和搜尋。無須註冊 TrueFav 帳戶。在裝置內搜尋時，不會將搜尋字詞或收藏庫傳給開發者。我們不刊登廣告，也不販售資料。 「最近開啟的卡片」預設關閉。啟用後，此裝置的設定檔會記錄最多 30 張卡片的識別資訊。可隨時清除記錄，記錄不會同步、備份或與 AI 共用。 今日筆記會以一般筆記儲存。啟用同步時，稍後查看、繼續查看和提醒日期會隨卡片同步。儲存日曆和標籤統計會在裝置上產生。"
+          "TrueFav Android 版將您分享或輸入的網址、文章、筆記、圖片、檔案資訊、標籤、草稿及設定儲存在裝置中，方便整理和搜尋。無須註冊 TrueFav 帳戶。在裝置內搜尋時，不會將搜尋字詞或收藏庫傳給開發者。我們不刊登廣告，也不販售資料。 「最近開啟的卡片」預設關閉。啟用後，此裝置的設定檔會記錄最多 30 張卡片的識別資訊。可隨時清除記錄，記錄不會同步、備份或與 AI 共用。 今日筆記會以一般筆記儲存。啟用同步時，稍後查看、繼續查看和提醒日期會隨卡片同步。儲存日曆和標籤統計會在裝置上產生。 開啟「最近開啟的卡片」後，還會記錄主清單的一個位置，包括卡片識別資訊、顯示數量和位置。清除或停止記錄時會刪除此項目。對於標記為「繼續查看」的筆記和已儲存文章，這部裝置會記錄閱讀位置，以及用來核對內容是否相同的資訊，包括依網址、筆記內文等產生的比對值或文章版本。閱讀位置記錄不會複製內文或網址，取消標記時會刪除該記錄。兩種位置都只保留在本機的設定檔中，不會同步、備份或與 AI 共用。"
         ],
         [
           "從社群平台匯入",
-          "要求預覽時，裝置會直接向 Bluesky、所選 Mastodon 或 Misskey 伺服器或 Google 的 YouTube API 傳送憑證和讀取要求。請勿使用登入密碼。自動儲存預設關閉。啟用後（YouTube 除外），裝置會加密儲存憑證，並記錄伺服器、貼文 ID 的雜湊、檢查時間及新增數量。中斷連線後會刪除這些記錄。也能在平台撤銷權杖或應用程式密碼。已儲存的卡片須另行刪除，並遵循同步和 AI 分享設定。YouTube API 結果僅暫時顯示，播放清單 CSV 會在裝置上讀取。 Android 也會在背景檢查新項目。如果另外啟用分享連結補充，應用程式在前景時會向相應的 Bluesky、misskey.io 或 mastodon.social 要求貼文資訊。"
+          "要求預覽時，裝置會直接向 Bluesky 或所選的 Mastodon 或 Misskey 伺服器 傳送憑證和讀取要求。請勿使用登入密碼。自動儲存預設關閉。啟用後，裝置會加密儲存憑證，並記錄伺服器、貼文 ID 的雜湊、檢查時間及新增數量。中斷連線後會刪除這些記錄。也能在平台撤銷權杖或應用程式密碼。已儲存的卡片須另行刪除，並遵循同步和 AI 分享設定。 Android 也會在背景檢查新項目。如果另外啟用分享連結補充，應用程式在前景時會向相應的 Bluesky、misskey.io 或 mastodon.social 要求貼文資訊。 可從 Google Takeout 的 CSV 檔案匯入 YouTube 播放清單。TrueFav 會在裝置上讀取檔案，無須連線至 Google。"
         ],
         [
           "X 和 TikTok 短連結",
@@ -441,7 +489,7 @@
         ],
         [
           "圖片和網站",
-          "首次安裝時，主要設定檔預設會從來源網站載入網頁、影片和 X 的縮圖。您可在圖片與網站圖示設定中變更。網站圖示、pixiv 預覽、圖片直連和 phixiv 可個別設定。載入圖片或檢查連結會向目的地提供 IP 位址、請求時間、路徑或作品 ID 等資訊。啟用更新檢查後會連線至 GitHub Pages。Android 預設關閉「從 Niconico 連結取得縮圖」。只有同時開啟這項功能及「顯示網頁和影片縮圖」時，TrueFav 才會查詢畫面上尚未儲存圖片網址的卡片。針對影片，應用程式會將影片 ID 傳送至 ext.nicovideo.jp 以查詢圖片網址。針對插畫，應用程式會以作品 ID 從 lohas.nicoseiga.jp 載入圖片。相關伺服器會收到 IP 位址和請求時間。應用程式不會傳送原網址中的簽章或機密資訊、帳戶資訊或筆記。查詢結果不會存入卡片、同步或分享給 AI。小工具不會發起這類查詢。在 Android 上啟用 phixiv 封面後，可另外允許透過作品 ID 查詢。應用程式內的查詢僅適用於缺少圖片資訊或載入失敗的畫面上可見作品。若為個別小工具開啟自動取得功能，應用程式開啟期間，即使您沒有開啟作品，也會視需要查詢該小工具「重新探索」選出的最多 3 件作品的圖片資訊。phixiv 會收到作品 ID、圖片路徑和 IP 位址。小工具的縮圖只保留在裝置上。查詢結果不會存入卡片、同步或分享給 AI。在不支援卡片內預覽的裝置上，點選「開啟 TikTok 播放器」會將含有貼文編號的播放器網址傳給外部應用程式。"
+          "首次安裝時，主要設定檔預設會從來源網站載入網頁、影片和 X 的縮圖。您可在圖片與網站圖示設定中變更。網站圖示、pixiv 預覽、圖片直連和 phixiv 可個別設定。載入圖片或檢查連結會向目的地提供 IP 位址、請求時間、路徑或作品 ID 等資訊。手動檢查更新或啟用自動檢查時會連線至 GitHub Pages。應用程式版本和組建編號在裝置上比對。Android 預設關閉「從 Niconico 連結取得縮圖」。只有同時開啟這項功能及「顯示網頁和影片縮圖」時，TrueFav 才會查詢畫面上尚未儲存圖片網址的卡片。針對影片，應用程式會將影片 ID 傳送至 ext.nicovideo.jp 以查詢圖片網址。針對插畫，應用程式會以作品 ID 從 lohas.nicoseiga.jp 載入圖片。相關伺服器會收到 IP 位址和請求時間。應用程式不會傳送原網址中的簽章或機密資訊、帳戶資訊或筆記。查詢結果不會存入卡片、同步或分享給 AI。小工具不會發起這類查詢。在 Android 上啟用 phixiv 封面後，可另外允許透過作品 ID 查詢。應用程式內的查詢僅適用於缺少圖片資訊或載入失敗的畫面上可見作品。若為個別小工具開啟自動取得功能，應用程式開啟期間，即使您沒有開啟作品，也會視需要查詢該小工具「重新探索」選出的最多 3 件作品的圖片資訊。phixiv 會收到作品 ID、圖片路徑和 IP 位址。小工具的縮圖只保留在裝置上。查詢結果不會存入卡片、同步或分享給 AI。在不支援卡片內預覽的裝置上，點選「開啟 TikTok 播放器」會將含有貼文編號的播放器網址傳給外部應用程式。"
         ],
         [
           "嵌入的貼文和影片",
@@ -485,7 +533,19 @@
         ],
         [
           "選用的 AI 連線",
-          "選擇分享的內容會儲存在您的雲端，搜尋結果等會傳給您連線的 AI。AI 寫入預設關閉。使用 TrueFav 0.25.6 或更新版本的 Android 應用程式會自動套用已允許的寫入操作。現有連線中先前需要逐次確認的已授權操作也會直接切換，無須再次確認。分享範圍與寫入權限維持不變。如要取消權限，請開啟「AI 連線」→「變更分享設定」。設定分享的裝置會在開啟清單期間與一般同步時，透過 MCP 伺服器檢查變更。此規則適用於透過該連線獲准寫入的所有 AI 應用程式。只有在自動套用功能啟用後發出、來源及內容均通過驗證的變更才會自動套用。操作包括新增筆記、網址及標籤、附加內容、切換 Markdown 核取方塊和取代筆記。切換核取方塊和取代筆記還需要分享筆記並允許取代。只有在傳送及套用變更時，筆記都與 AI 取得的全文版本相符，才會自動取代內文。先前的變更、未通過驗證的變更或有衝突的變更不會自動套用。官方 MCP 服務會暫時處理搜尋和變更要求，不保留卡片及筆記內文，會儲存連線所需的憑證及有效期限等。AI 開啟個別授權的圖片連結時可能會連線至 phixiv 等網站。是否保留紀錄或用於訓練，取決於 AI 服務供應商及設定。使用自訂伺服器時請查閱營運者的政策。 提交變更的 AI 可透過相同授權和受理編號查詢結果。為查詢狀態和防止重複，官方 MCP 伺服器為每個連線記錄最近最多 100 筆受理編號、操作類型、時間、結果、待確認原因及驗證值。7 天後無法查詢，記錄會在定期清理時刪除，中斷分享也會刪除。結果不含卡片標題、內文或網址。已讀和通知傳送記錄僅儲存在本機。"
+          "選擇分享的內容會儲存在您的雲端，搜尋結果等會傳給您連線的 AI。AI 寫入預設關閉。使用 TrueFav 0.25.6 或更新版本的 Android 應用程式會自動套用已允許的寫入操作。現有連線中先前需要逐次確認的已授權操作也會直接切換，無須再次確認。分享範圍與寫入權限維持不變。如要取消權限，請開啟「AI 連線」→「變更分享設定」。設定分享的裝置會在開啟清單期間與一般同步時，透過 MCP 伺服器檢查變更。此規則適用於透過該連線獲准寫入的所有 AI 應用程式。只有在自動套用功能啟用後發出、來源及內容均通過驗證的變更才會自動套用。操作包括新增筆記、網址及標籤、附加內容、切換 Markdown 核取方塊和取代筆記。變更核取方塊或取代筆記都需要分享筆記。使用 TrueFav 主程式 0.28.1 或更新版本並連線至支援此功能的官方 MCP 伺服器時，可只允許勾選及取消勾選核取方塊。允許取代筆記全文也會允許變更核取方塊。取代全文時，AI 必須指定讀取全文時取得的版本，且提交和套用變更時的筆記版本都必須與其相符。先前的變更、未通過驗證的變更或有衝突的變更不會自動套用。官方 MCP 服務會暫時處理搜尋和變更要求，不保留卡片及筆記內文，會儲存連線所需的憑證及有效期限等。AI 開啟個別授權的圖片連結時可能會連線至 phixiv 等網站。是否保留紀錄或用於訓練，取決於 AI 服務供應商及設定。使用自訂伺服器時請查閱營運者的政策。 提交變更的 AI 可透過相同授權和要求 ID 查詢結果。用於核對 AI 變更記錄的收件編號是要求 ID 的前 8 個字元。為查詢狀態和防止重複，官方 MCP 伺服器為每個連線記錄最近最多 100 筆要求 ID、操作類型、時間、結果、待確認原因及驗證值。7 天後無法查詢，記錄會在定期清理時刪除，中斷分享也會刪除。結果不含卡片標題、內文或網址。已讀和通知傳送記錄僅儲存在本機。"
+        ],
+        [
+          "已連線的 AI 可查看的分享資訊",
+          "使用 TrueFav 主程式 0.28.1 或更新版本時，若您開始透過支援此功能的官方 MCP 伺服器分享資料，或主動變更分享設定，TrueFav 會將分享來源的應用程式類型（網頁版、Chrome 擴充功能、Android 版或 iOS 版）傳送至伺服器。此欄位不含姓名、裝置名稱或帳戶資訊。已連線的 AI 可查看應用程式類型（未記錄時顯示為未知）、分享資料的上次更新時間和到期時間、MCP 伺服器版本，以及可用操作的名稱與輸入欄位。"
+        ],
+        [
+          "單獨中斷某個 AI 的連線",
+          "支援 TrueFav 主程式 0.28.2 或更新版本的官方 MCP 伺服器會在現有的授權記錄中增加連線時是否允許寫入的資訊。保留期限不變。在設定分享的裝置上，從「管理已授權的 AI」取得清單，可查看驗證返回位址的主機名稱、授權時間及連線時授予的讀寫權限。較早連線的權限可能無法確認。單獨中斷某個 AI 的連線不會影響其他連線和分享設定。中斷連線可能需要一段時間才會生效，AI 已取得的資訊和已收到的變更會保留。"
+        ],
+        [
+          "變更長筆記中的核取方塊及搜尋變更記錄",
+          "使用分割儲存並允許變更核取方塊時，若分享資料中包含筆記全文，新版應用程式會在開始分享、確認分享設定或選擇「立即更新」時傳送對應的全文標記。變更長筆記中的核取方塊會用到行號、勾選狀態和版本比對資訊。不會因此自動分享更多內文或擴大寫入權限。搜尋 AI 變更記錄僅在這部裝置上進行，不會儲存或傳送搜尋字詞。"
         ],
         [
           "在背景套用 AI 變更",

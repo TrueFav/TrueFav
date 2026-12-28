@@ -1,12 +1,20 @@
 import { detailTarget, type CardReference } from './card-detail-target';
 import { commitWrites, request } from './indexed-db';
-import { libraryDatabase } from './profile-context';
+import { inProfile, libraryDatabase } from './profile-context';
 import type { Favorite } from './types';
 
-// 詳細を開いた順だけを端末・プロファイル内に記録。タイトル、URL、検索語は残さない。
+// 詳細を開いた順と、メインの通常一覧の位置1件。タイトル、URL、検索語は残さない。
 export const recentCardsKey = 'recent-cards-1';
 export const recentLimit = 30;
-type History = { generation: string; entries: CardReference[] };
+export const listPositionLimit = 600;
+export type ListPosition = CardReference & { top: number; count: number };
+type History = { generation: string; entries: CardReference[]; position?: ListPosition };
+const recordingChanged = new Set<() => void>();
+
+export function onRecordingChanged(listener: () => void) {
+  recordingChanged.add(listener);
+  return () => recordingChanged.delete(listener);
+}
 
 async function history(meta: IDBObjectStore) {
   const value = await request<History | undefined>(meta.get(recentCardsKey));
@@ -33,6 +41,29 @@ export async function changeRecentCards(action: 'start' | 'stop' | 'clear') {
     if (action === 'clear' && !current) return;
     if (action === 'start' && current) return;
     meta.put({ generation: crypto.randomUUID(), entries: [] }, recentCardsKey);
+  });
+  for (const listener of recordingChanged) listener();
+}
+
+// 非表示になる直前の処理が遅れても、停止・消去やゴミ箱への移動より前の位置を戻さない。
+export async function saveListPosition(generation: string, position?: ListPosition) {
+  if (inProfile()) return;
+  const tx = (await libraryDatabase()).transaction(['meta', 'posts'], 'readwrite');
+  await commitWrites(tx, async () => {
+    const meta = tx.objectStore('meta');
+    const current = await history(meta);
+    if (!current || current.generation !== generation) return;
+    if (position) {
+      const { id, savedAt, top, count } = position;
+      if (!Number.isFinite(top) || !Number.isSafeInteger(count) || count < 1) return;
+      const card = await request<Favorite | undefined>(tx.objectStore('posts').get(id));
+      if (!card || !detailTarget([card], position)) return;
+      current.position = { id, savedAt, top: Math.round(top), count: Math.min(count, listPositionLimit) };
+    } else {
+      if (!current.position) return;
+      delete current.position;
+    }
+    meta.put(current, recentCardsKey);
   });
 }
 
@@ -61,6 +92,8 @@ export async function dropRecentCards(meta: IDBObjectStore, ids: ReadonlySet<str
   const current = await history(meta);
   if (!current) return;
   const remaining = current.entries.filter((row) => !ids.has(row.id));
-  if (remaining.length !== current.entries.length)
-    meta.put({ ...current, entries: remaining }, recentCardsKey);
+  const removePosition = current.position && ids.has(current.position.id);
+  if (remaining.length === current.entries.length && !removePosition) return;
+  if (removePosition) delete current.position;
+  meta.put({ ...current, entries: remaining }, recentCardsKey);
 }

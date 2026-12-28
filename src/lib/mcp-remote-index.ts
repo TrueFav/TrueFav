@@ -1,7 +1,7 @@
 import { domainTag, isSiteTag } from './domain-tags';
 import { describeFile } from './file-card';
 import { fileLink, isFileService } from './file-links';
-import type { WriteOp } from './mcp-request';
+import { remotePermissions, type RemotePermission } from './mcp-remote-permissions';
 import { excerpt, matchesRemoteCard, requiresFilePermission, sharedCard } from './mcp-scope';
 import { isNoteUrl } from './note-url';
 import { pixivArtworkId } from './pixiv-url';
@@ -11,14 +11,16 @@ import { listLibraryPosts } from './repository';
 import type { Favorite } from './types';
 import { safeUrl } from './validation';
 
+export type ShareSource = 'web' | 'chrome' | 'android' | 'ios';
 export type RemoteScope = {
   tag: string;
+  source?: ShareSource;
   all?: true;
   memos: boolean;
   files: boolean;
   phixiv?: true;
   phixivImages?: true;
-  allowed: WriteOp[];
+  allowed: RemotePermission[];
 };
 export type RemoteItem = {
   id: string;
@@ -42,7 +44,6 @@ export type RemoteIndex = { version: 1; scope: RemoteScope; items: RemoteItem[] 
 
 export const maxBytes = 4 * 1024 * 1024;
 export { excerpt };
-const operations: WriteOp[] = ['bookmark', 'note', 'tags', 'append', 'replace'];
 
 function check(ok: unknown): asserts ok {
   if (!ok) throw new Error('Invalid TrueFav sharing index');
@@ -62,15 +63,19 @@ function tag(value: string) {
 }
 
 export function verifyRemoteScope(scope: RemoteScope) {
-  only(scope, ['tag', 'all', 'memos', 'files', 'phixiv', 'phixivImages', 'allowed']);
+  only(scope, ['tag', 'source', 'all', 'memos', 'files', 'phixiv', 'phixivImages', 'allowed']);
+  check(scope.source === undefined || ['web', 'chrome', 'android', 'ios'].includes(scope.source));
   check(scope.all === true ? scope.tag === '' : scope.all === undefined && tag(scope.tag));
   check(typeof scope.memos === 'boolean' && typeof scope.files === 'boolean');
   check(scope.phixiv === undefined || scope.phixiv === true);
   check(scope.phixivImages === undefined || (scope.phixiv === true && scope.phixivImages === true));
-  check(Array.isArray(scope.allowed) && scope.allowed.length <= operations.length);
-  check(scope.allowed.every((op) => operations.includes(op)));
+  check(Array.isArray(scope.allowed) && scope.allowed.length <= remotePermissions.length);
+  check(scope.allowed.every((op) => remotePermissions.includes(op)));
   check(new Set(scope.allowed).size === scope.allowed.length);
-  check(scope.memos || !scope.allowed.includes('replace'));
+  const checkOnly = scope.allowed.includes('check');
+  const replace = scope.allowed.includes('replace');
+  check(!(checkOnly && replace));
+  check(scope.memos || (!checkOnly && !replace));
 }
 
 export function remoteExcerpt(text: string, limit = excerpt) {

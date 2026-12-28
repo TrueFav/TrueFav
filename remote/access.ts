@@ -1,4 +1,5 @@
 import { phixivAvailable } from '../src/lib/phixiv';
+import { manageGrants } from './grants';
 import type { OAuthHelpers } from '@cloudflare/workers-oauth-provider';
 import type { D1Database, KVNamespace, RateLimit } from '@cloudflare/workers-types';
 import { isLanguage, type Language } from './languages';
@@ -588,7 +589,13 @@ async function continuePublish(env: Env, row: Connection, request: Request, acti
   return Response.json({ ok: true });
 }
 
-export async function publisher(env: Env, request: Request, action: string, body: string) {
+export async function publisher(
+  env: Env,
+  request: Request,
+  action: string,
+  body: string,
+  oauth: () => OAuthHelpers,
+) {
   requireValid(request.method === 'POST', 405);
   requireValid(request.headers.get('Content-Type')?.split(';')[0].trim() === 'application/json', 415);
   if (action === 'capabilities')
@@ -599,6 +606,10 @@ export async function publisher(env: Env, request: Request, action: string, body
       reuse: true,
       paged: true,
       settings: true,
+      checkOnly: true,
+      shareSource: true,
+      longChecklist: true,
+      grantManagement: true,
       ...(phixivAvailable && { phixiv: true, phixivImages: true, phixivPerWork: true }),
     });
   // 旧版はpairの未知のフィールドを無視するため、延長には別の経路を使う。
@@ -657,6 +668,15 @@ export async function publisher(env: Env, request: Request, action: string, body
     .bind(fingerprint, Date.now())
     .first<Connection>();
   requireValid(row, 401);
+  // 接続元の所有者による管理操作。共有が休止中でも解除には応じる。
+  if (action === 'grants' || action === 'revoke-grant') {
+    const result = await manageGrants(oauth(), row.id, action, JSON.parse(body), {
+      seal: (label, value) => seal(env, label, value),
+      open: (label, value) => unseal(env, label, value).catch(() => undefined),
+    });
+    requireValid(result);
+    return Response.json(result);
+  }
   if (action === 'suspend' || action === 'settings') {
     // 新しい期間を単独で適用すると、期限切れの索引まで再公開しかねない。
     // 同じ更新で索引・転送・未使用の招待を無効にし、新しい索引の確定を待つ。

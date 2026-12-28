@@ -3,13 +3,12 @@ import { type RemoteScope } from './mcp-remote-index';
 import { type SplitOptions } from './mcp-split';
 import { sharingExpiresAt, type ShareDays } from './mcp-duration';
 import type { Language } from './i18n';
-import { type WriteOp } from './mcp-request';
+import type { RemotePermission } from './mcp-remote-permissions';
 import { getMeta } from './repository';
 import { automaticOps, type AutoPolicy } from './mcp-auto';
 import type { ChangeTracking } from './mcp-results';
 
 export const remoteKey = 'truefav-mcp-remote';
-export const writeOperations: readonly WriteOp[] = ['bookmark', 'note', 'tags', 'append', 'replace'];
 
 // 接続情報はこの端末の meta にだけ残す。同期用のクラウド資格情報とは共有しない。
 export type RemotePublisher = {
@@ -32,6 +31,7 @@ export type RemotePublisher = {
     indexPages?: number;
     catalogBytes?: number;
     split?: SplitOptions;
+    longChecklist?: true;
     detailBytes?: number;
     detailParts?: number;
     largestPartBytes?: number;
@@ -45,7 +45,7 @@ export type RemotePublisher = {
   };
   inbox: ChangeTracking & {
     key: string;
-    allowed: WriteOp[];
+    allowed: RemotePermission[];
     automatic: false;
     done: string[];
     autoApply?: AutoPolicy;

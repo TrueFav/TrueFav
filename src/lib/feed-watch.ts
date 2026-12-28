@@ -53,7 +53,6 @@ export async function followFeed(
 ) {
   requireMain();
   const source = validateSource(input);
-  if (source.site === 'youtube') throw Error('Preview only');
   const markers = (await feedMarkers(first)).slice(0, 40);
   return exclusive(async () => {
     const list = await subscriptions();
@@ -92,7 +91,6 @@ export async function unfollowFeed(device: FeedDevice, key: string) {
 
 async function checkFeed(device: FeedDevice, watch: FeedWatch) {
   const { key, source } = watch;
-  if (source.site === 'youtube') return 0;
   async function current() {
     const list = await subscriptions();
     const entry = list.find((w) => w.key === key);

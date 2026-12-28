@@ -631,7 +631,8 @@ test('repeat saves enrich one bookmark, keep edits, allow author search and JSON
     assert.deepEqual(next.social, { network, author, actions: ['like', 'bookmark'] });
     assert.equal(first.id, next.id);
     assert.equal(next.savedAt, first.savedAt);
-    assert.deepEqual(next.tags, [new URL(url).hostname]);
+    assert.deepEqual(next.tags, []);
+    assert.deepEqual(filterPosts([next], { sourceSite: new URL(url).hostname }), [next]);
     assert.equal(filterPosts([next], { text: '@' + handle + ' あおい あさがお ' + network }).length, 1);
     assert.equal(
       socialLabel(next.social!),

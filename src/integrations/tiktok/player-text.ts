@@ -1,7 +1,7 @@
 import { currentLanguage } from '../../lib/i18n';
-import type { TiktokPlayerIssue } from './player';
+import type { PlayerIssue } from '../embeds/contract';
 
-export type TiktokStatusKey = TiktokPlayerIssue | 'timeout' | 'paused' | 'retry' | 'waiting' | 'unconfirmed';
+export type TiktokStatusKey = PlayerIssue | 'timeout' | 'paused' | 'retry' | 'waiting' | 'unconfirmed';
 
 const columns = { ja: 0, en: 1, ko: 2, 'zh-CN': 3, 'zh-TW': 4 } as const;
 const labels: Record<TiktokStatusKey, [string, string, string, string, string]> = {

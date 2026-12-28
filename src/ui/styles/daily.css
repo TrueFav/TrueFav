@@ -49,6 +49,9 @@
 .daily-nav .daily-chip {
   gap: 5px;
 }
+.daily-nav [data-section='week'] {
+  grid-column: span 2;
+}
 .daily-nav:not(.daily-overview) .icon {
   display: none;
 }
@@ -298,10 +301,14 @@
   box-shadow: inset 0 -3px var(--accent-strong);
 }
 .daily-period,
+.daily-review-switch,
 .daily-stats {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;
+}
+.daily-review-switch {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .daily-home .daily-period .daily-chip {
   padding-inline: 4px;

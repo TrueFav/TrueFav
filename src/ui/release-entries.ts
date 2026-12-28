@@ -12,7 +12,70 @@ const layoutNews =
   'Cards of different heights now fit together with less empty space. Embedded videos keep their card borders. Gallery and Moodboard now respect your author, title and tag settings even on cards with embeds or no image.';
 const guideNews =
   'Each demo now shows tips for its sample cards. The guide compares the web app, Chrome extension and Android app and explains how to check whether an AI change has been applied.';
+const memoryNews =
+  'Image previews and embedded posts use less memory when you scroll past them. If your AI shows an outdated list of MCP tools, see AI integration for steps to check the list.';
+const readingNews =
+  'Select Continue in card details to pick up where you left off in a note or saved article on this device. Start recording under Recently opened cards to also remember your place in the unfiltered list in your main profile.';
+const tiktokNews =
+  'When TikTok reports that a video is playing, TrueFav keeps the player open even if you scroll past it for more than 30 seconds.';
+const checklistNews =
+  'With the updated official MCP server, you can let AI check or uncheck items without letting it rewrite the note. Your existing sharing and write permissions stay the same.';
+const receiptNews =
+  'Check which tools are available separately from refreshing shared data. Match a receipt ID to AI change history. Your AI can also check which app shared the data, when it was last updated and the MCP server version.';
+const grantNews =
+  'With the updated official MCP server, you can disconnect one AI app at a time. Data already retrieved and changes already received remain. AI can also check off items in longer notes when you have shared the full text and allowed checkbox changes.';
+const historySearchNews =
+  'Search AI change history by receipt ID or card name and check what you share from each card. Continue now keeps your reading position when you edit only the title or tags.';
+const sourceNews =
+  'Filter cards by site using their saved URLs. TrueFav no longer adds site names to your tags. Your existing tags stay as they are.';
+const newTabNews =
+  'The Chrome extension now groups TrueFav New Tab suggestions, pins and home layout in one place under Advanced.';
 const usageText = translator({
+  [sourceNews]: [
+    '저장한 URL을 기준으로 사이트별 카드를 볼 수 있습니다. 사이트 이름은 이제 태그에 추가되지 않으며 기존 태그는 그대로 유지됩니다.',
+    '现在可以根据保存的 URL 按网站筛选卡片。网站名称不会再自动添加到标签中，已有标签保持不变。',
+    '現在可以依儲存的 URL 按網站篩選卡片。網站名稱不會再自動加入標籤，原有標籤維持不變。',
+  ],
+  [newTabNews]: [
+    'Chrome 확장 프로그램의 고급 설정에서 TrueFav New Tab의 검색 제안, 고정 카드, 홈 구성을 한곳에서 관리할 수 있습니다.',
+    '在 Chrome 扩展程序的高级设置中，可以集中管理 TrueFav New Tab 的搜索建议、置顶卡片和主页布局。',
+    '在 Chrome 擴充功能的進階設定中，可集中管理 TrueFav New Tab 的搜尋建議、釘選卡片與首頁配置。',
+  ],
+  [grantNews]: [
+    '업데이트된 공식 MCP 서버에서는 AI 연결을 하나씩 해제할 수 있습니다. AI가 이미 가져간 정보와 도착한 변경 사항은 남습니다. 메모 전문을 공유하고 체크박스 변경을 허용하면 긴 메모에서도 AI가 항목을 체크할 수 있습니다.',
+    '使用新版官方 MCP 服务器时，可以单独断开某个 AI 的连接。AI 已获取的信息和已收到的更改会保留。如果已共享笔记全文并允许更改复选框，AI 也可以勾选长笔记中的事项。',
+    '使用新版官方 MCP 伺服器時，可以單獨中斷某個 AI 的連線。AI 已取得的資訊和已收到的變更會保留。若已分享筆記全文並允許變更核取方塊，AI 也可以勾選長筆記中的事項。',
+  ],
+  [historySearchNews]: [
+    '접수 번호나 카드 이름으로 AI 변경 내역을 검색하고 카드별 공유 범위를 확인할 수 있습니다. 이제 제목이나 태그만 수정하면 이어 보기에서 읽던 위치가 유지됩니다.',
+    '可以按回执编号或卡片名称搜索 AI 更改历史记录，也可以在每张卡片中查看共享范围。只修改标题或标签时，“继续查看”会保留阅读位置。',
+    '可依收件編號或卡片名稱搜尋 AI 變更記錄，也可以在每張卡片中查看分享範圍。只修改標題或標籤時，「繼續查看」會保留閱讀位置。',
+  ],
+  [checklistNews]: [
+    '공식 MCP 서버가 업데이트되면 메모 본문을 다시 쓸 권한 없이 AI가 항목을 체크하거나 해제하도록 허용할 수 있습니다. 기존 공유 범위와 쓰기 권한은 그대로 유지됩니다.',
+    '使用新版官方 MCP 服务器时，可以只允许 AI 勾选或取消勾选清单项，无需允许改写笔记正文。原有的共享范围和写入权限保持不变。',
+    '使用新版官方 MCP 伺服器時，可以只允許 AI 勾選或取消勾選清單項目，無需允許改寫筆記內文。原有的分享範圍和寫入權限維持不變。',
+  ],
+  [receiptNews]: [
+    '공유 데이터를 업데이트하지 않고도 사용 가능한 도구를 확인할 수 있습니다. 접수 번호를 AI 변경 내역과 대조해 보세요. AI에서도 공유한 앱의 종류, 마지막 업데이트 시각, MCP 서버 버전을 확인할 수 있습니다.',
+    '无需更新共享数据即可检查可用的操作。可用回执编号核对 AI 更改历史记录。AI 也能查看共享数据的应用类型、上次更新时间和 MCP 服务器版本。',
+    '無需更新分享資料即可檢查可用的操作。可用收件編號核對 AI 變更記錄。AI 也能查看分享資料的應用程式類型、上次更新時間和 MCP 伺服器版本。',
+  ],
+  [readingNews]: [
+    '카드 상세 화면에서 ‘이어 보기’를 선택하면 이 기기에서 메모나 저장한 글을 읽던 위치로 돌아갈 수 있습니다. ‘최근에 열어 본 카드’에서 기록을 시작하면 필터가 없는 메인 목록에서도 보던 위치로 돌아갑니다.',
+    '在卡片详情中选择“继续查看”，就能在这台设备上从上次读到的位置继续阅读笔记或已保存的文章。开启“最近打开的卡片”记录后，主个人资料中未筛选的列表也会恢复到上次浏览的位置。',
+    '在卡片詳細資料中選擇「繼續查看」，就能在這部裝置上從上次讀到的位置繼續閱讀筆記或已儲存的文章。開啟「最近開啟的卡片」記錄後，主設定檔中未篩選的清單也會回到上次瀏覽的位置。',
+  ],
+  [tiktokNews]: [
+    'TikTok에서 동영상이 재생 중이라는 신호를 보내면 스크롤로 영상이 화면 밖에 30초 넘게 있어도 플레이어를 닫지 않습니다.',
+    '收到 TikTok 的播放信号后，只要视频仍在播放，即使滚出屏幕超过 30 秒，TrueFav 也会保留播放器。',
+    '收到 TikTok 的播放訊號後，只要影片仍在播放，即使捲出畫面超過 30 秒，TrueFav 也會保留播放器。',
+  ],
+  [memoryNews]: [
+    '목록을 스크롤할 때 화면 밖으로 나간 이미지 미리보기와 삽입된 게시물이 사용하는 메모리를 줄였습니다. AI에 이전 MCP 도구 목록이 표시되면 AI 연동에서 확인 방법을 살펴보세요.',
+    '滚动列表时，移出屏幕的图片预览和嵌入帖子占用的内存更少了。如果 AI 显示的是旧版 MCP 工具列表，可在“AI 集成”中查看检查方法。',
+    '捲動清單時，移出畫面的圖片預覽和嵌入貼文占用的記憶體更少了。如果 AI 顯示的是舊版 MCP 工具清單，可在「AI 整合」中查看檢查方式。',
+  ],
   [guideNews]: [
     '데모마다 예시 카드에 맞는 안내를 표시합니다. 가이드에서 웹 버전, Chrome 확장 프로그램, Android 앱의 차이와 AI가 보낸 변경 사항이 반영됐는지 확인하는 방법을 볼 수 있습니다.',
     '每个演示都会根据示例卡片提供提示。指南中可比较网页版、Chrome 扩展程序和 Android 应用的功能，也可了解如何确认 AI 的更改是否已生效。',
@@ -51,6 +114,67 @@ export function recentReleases() {
   return [
     {
       version: noticeVersion,
+      paragraphs: [
+        usageText(
+          '保存したURLからサイト別にカードを絞り込めます。サイト名は新たにタグへ追加しません。保存済みのタグはそのまま残ります。',
+          sourceNews,
+        ),
+        usageText(
+          'Chrome拡張の「詳細設定」で、TrueFav New Tabの検索候補、ピン留め、ホームの並び順をまとめて変更できます。',
+          newTabNews,
+        ),
+      ],
+    },
+    {
+      version: '0.28.2',
+      paragraphs: [
+        usageText(
+          '新しい公式MCPサーバーでは、AIの接続を1件ずつ解除できます。AIが取得済みの情報や届いた変更は残ります。全文を共有し、チェック変更を許可した長いメモでも、AIがチェックを付け外しできます。',
+          grantNews,
+        ),
+        usageText(
+          '「AIの変更履歴」を受付番号やカード名で検索でき、カードごとに共有内容を確認できます。タイトルやタグだけを変えても「続きから」の読書位置を保ちます。',
+          historySearchNews,
+        ),
+      ],
+    },
+    {
+      version: '0.28.1',
+      paragraphs: [
+        usageText(
+          '新しい公式MCPサーバーでは、メモ本文の書き換えを許可せずに、AIにチェックの付け外しだけを許可できます。既存の共有範囲や書き込み権限は変わりません。',
+          checklistNews,
+        ),
+        usageText(
+          '共有データを更新せずに、使える操作を確認できます。変更の受付番号は「AIの変更履歴」と照合できます。AIからも共有元のアプリの種類、最終更新日時、MCPサーバーの版を確認できます。',
+          receiptNews,
+        ),
+      ],
+    },
+    {
+      version: '0.28.0',
+      paragraphs: [
+        usageText(
+          'カード詳細で「続きから」を選ぶと、この端末でメモや保存した記事を読んでいた位置に戻れます。「最近開いたカード」で記録を開始すると、メインの一覧を絞り込まずに見ていた位置も覚えます。',
+          readingNews,
+        ),
+        usageText(
+          'TikTokの動画が再生中だと確認できる間は、スクロールで画面外に出てから30秒以上経ってもプレーヤーを閉じません。',
+          tiktokNews,
+        ),
+      ],
+    },
+    {
+      version: '0.27.3',
+      paragraphs: [
+        usageText(
+          '一覧をスクロールしたときに、画面外の画像プレビューや埋め込みが使うメモリを減らしました。AIに表示されるMCPの操作一覧が古いときは、「AI連携」で確認方法を案内します。',
+          memoryNews,
+        ),
+      ],
+    },
+    {
+      version: '0.27.2',
       paragraphs: [
         usageText(
           'デモの案内をサンプルカードに合わせました。ガイドではWeb版・Chrome拡張・Android版の違いと、AIからの変更が反映されたかを確認する方法を紹介しています。',
@@ -210,8 +334,8 @@ export function recentReleases() {
           'Turn on automatic imports to check for new items while your TrueFav library is visible. Existing cards and notes stay unchanged.',
         ),
         uiText(
-          'YouTubeの高評価動画や再生リストはプレビューできます。リンクを保存するときはGoogle Takeoutの再生リストCSVから動画を選んでください。',
-          'Preview liked videos and playlists from YouTube. To save links, choose videos from a Google Takeout playlist CSV.',
+          'Google Takeoutの再生リストCSVからYouTubeの動画を選び、リンクを保存できます。',
+          'Select YouTube videos from a Google Takeout playlist CSV and save their links.',
         ),
         uiText(
           'モバイル版0.14.0では、共有したリンクから公開投稿の情報を補うかどうかを選べます。Androidでは、ニコニコの動画や静画のサムネイル取得も設定できます。',

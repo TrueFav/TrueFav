@@ -52,6 +52,7 @@ async function installPublisher(context, errors) {
         assert.equal(auth, null);
         assert.deepEqual(body, {});
         return reply({
+          shareSource: true,
           shareDays: [7, 30, 90],
           ...(mock.supported && { split: 2 }),
           ...(mock.paged && { compact: true, paged: true, reuse: true }),
@@ -123,7 +124,14 @@ async function installPublisher(context, errors) {
 
 function verify({ index, parts }, notes) {
   assert.equal(index.version, 2);
-  assert.deepEqual(index.scope, { tag: '', all: true, files: false, memos: true, allowed: ['note'] });
+  assert.deepEqual(index.scope, {
+    tag: '',
+    all: true,
+    files: false,
+    memos: true,
+    allowed: ['note'],
+    source: 'web',
+  });
   assert.deepEqual(index.details, { fullMemos: true, articles: true });
   assert.equal(index.items.length, notes.length);
   assert.equal(parts.length, notes.length ? 1 : 0);
@@ -268,7 +276,7 @@ async function check(browser, width, large = false, paged = false) {
         const expected =
           code === 507
             ? /Dropboxの空き容量が不足しています.*今すぐ更新/
-            : /MCPサーバーとの接続を確認できません/;
+            : /MCPサーバー側で処理できませんでした（HTTP 503）/;
         await status.filter({ hasText: expected }).waitFor();
         assert.doesNotMatch(await status.innerText(), /private-test-error/);
         assert.ok(mock.failure.count > 0);
@@ -319,6 +327,25 @@ async function check(browser, width, large = false, paged = false) {
     mock.supported = true;
     await press('共有を開始');
     await option('auto-apply').locator('summary').waitFor();
+    const diagnostics = option('tool-diagnostics');
+    assert(!(await diagnostics.evaluate((el) => el.open)));
+    await diagnostics.locator('summary').click();
+    await page.evaluate(() =>
+      Object.defineProperty(navigator, 'clipboard', {
+        value: {
+          writeText: async (text) => {
+            window.copiedQuestion = text;
+          },
+        },
+      }),
+    );
+    await option('copy-question').click();
+    const copied = await page.evaluate(() => window.copiedQuestion);
+    assert.equal(copied, await diagnostics.locator('textarea').inputValue());
+    assert.match(copied, /get_statistics.*availableTools.*readVersion/);
+    assert(!copied.includes(mock.code) && !copied.includes(first.memo));
+    await fit();
+    await diagnostics.locator('summary').click();
     assert.deepEqual(mock.calls, [
       'capabilities',
       'capabilities',

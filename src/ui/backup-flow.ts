@@ -6,17 +6,6 @@ const count = (n: number) => n.toLocaleString(currentLanguage());
 type RestoreApproval = NonNullable<Parameters<typeof restoreBackup>[1]>;
 export type RestoreProgress = (message: string, phaseChanged?: boolean) => void;
 
-export function imageNoteCompatibilityNotice() {
-  return el(
-    'p',
-    'field-hint image-note-compatibility',
-    uiText(
-      '単独メモの添付画像を残すには、受け取り側のTrueFavを0.20.6以降に更新してから取り込んでください。',
-      'To keep images attached to standalone notes, import them into TrueFav 0.20.6 or later.',
-    ),
-  );
-}
-
 export function pinBackupNotice() {
   return uiText(
     'カードとマイタグのピン留め順、タグの表示設定を含みます。設定したタグ名はカードが0件でも残ることがあります。',
@@ -24,7 +13,7 @@ export function pinBackupNotice() {
   );
 }
 
-export function shortcutChoice(id: string, legacyHandoff = false) {
+export function shortcutChoice(id: string) {
   const label = el('label', 'backup-shortcuts');
   const input = el('input');
   input.type = 'checkbox';
@@ -34,15 +23,7 @@ export function shortcutChoice(id: string, legacyHandoff = false) {
     el(
       'span',
       '',
-      legacyHandoff
-        ? uiText(
-            '保存した検索条件（検索語を含む）とタグのピン留めも含める',
-            'Include saved searches (including search terms) and pinned tags',
-          )
-        : uiText(
-            '保存した検索条件（検索語を含む）も含める',
-            'Include saved searches (including search terms)',
-          ),
+      uiText('保存した検索条件（検索語を含む）も含める', 'Include saved searches (including search terms)'),
     ),
   );
   return { label, input };

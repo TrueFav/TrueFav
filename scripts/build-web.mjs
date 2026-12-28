@@ -6,6 +6,7 @@ import { writeLibraryPages } from './library-pages.mjs';
 
 import { mkdir, readFile, readdir, writeFile, rm } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
+import { mobileRelease } from '../src/lib/mobile-release.ts';
 import {
   localePath,
   officialSearchFiles,
@@ -202,16 +203,8 @@ for (const name of ['LICENSE.txt', 'ASSETS.md', 'THIRD_PARTY_LICENSES.txt', 'ins
 await writeFile(new URL('sw.js', out), sw);
 
 // 配布開始後に公開済みの版だけを指定する。開発中の package.json の版は通知しない。
-const releases = JSON.parse(await readFile('web/mobile-release.json', 'utf8'));
-for (const os of ['android', 'ios']) {
-  const value = releases[os];
-  if (value !== null && (typeof value !== 'string' || !/^\d{1,5}\.\d{1,5}\.\d{1,5}$/.test(value)))
-    throw new Error('Invalid mobile release: ' + os);
-}
-await writeFile(
-  new URL('mobile-release.json', out),
-  JSON.stringify({ android: releases.android, ios: releases.ios }),
-);
+const releases = mobileRelease(JSON.parse(await readFile('web/mobile-release.json', 'utf8')));
+await writeFile(new URL('mobile-release.json', out), JSON.stringify(releases));
 
 // 前のビルドで生成された JavaScript と CSS のうち、使わなくなったものだけを片付ける。
 for (const name of await readdir(new URL('assets/', out))) {

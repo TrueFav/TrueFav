@@ -228,7 +228,7 @@ test('全件の本文検索後に同じ語で絞り込むときだけ一致を�
   const posts = [
     { ...page, id: 'a', tags: ['guide.example', '旅行'] },
     { ...page, id: 'b', tags: ['散歩'] },
-    { ...page, id: 'c', tags: [] },
+    { ...page, id: 'c', url: 'https://book.example/walk', tags: [] },
   ];
   const { index, body } = await prepareArticle(page.id, article);
   const library = {
@@ -270,7 +270,7 @@ test('全件の本文検索後に同じ語で絞り込むときだけ一致を�
 
   assert.deepEqual(await search({ kind: 'untagged' }), ['c']);
   assert.deepEqual(await search({ tags: ['旅行', '散歩'] }), ['a', 'b']);
-  assert.deepEqual(await search({ sourceSite: 'guide.example' }), ['a']);
+  assert.deepEqual(await search({ sourceSite: 'guide.example' }), ['a', 'b']);
   assert.deepEqual(await search(), ['a', 'b', 'c']);
   assert.equal(reads.length, 2);
 

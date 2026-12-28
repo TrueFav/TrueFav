@@ -1,6 +1,6 @@
 import { cardHeading } from '../lib/card-heading';
 import type { DailySection } from '../lib/daily';
-import { dailyText as t, periodLabel } from '../lib/daily-text';
+import { dailyText as t } from '../lib/daily-text';
 import type { Favorite } from '../lib/types';
 import type { Model } from './daily-review';
 import { button, el, type IconName } from './elements';
@@ -38,7 +38,6 @@ const panels: Record<Panel, IconName> = {
   resume: 'play',
   discover: 'sparkle',
   calendar: 'grid',
-  trends: 'tag',
   week: 'text',
 };
 
@@ -53,7 +52,6 @@ function summary(model: Model, day: string): Record<Panel, [number, string]> {
     resume: [model.resume.length, first(model.resume)],
     discover: [model.discover.length, first(model.discover)],
     calendar: [model.calendar.get(day)?.length ?? 0, t('savedToday')],
-    trends: [model.tags.length, model.tags[0]?.name ?? periodLabel(7)],
     week: [model.week.length, t('savedWeek')],
   };
 }

@@ -5,7 +5,7 @@ import { indexedDB as memory } from 'fake-indexeddb';
 import { red, blue, alpha } from './image-fixture';
 import { prepareSharedImageNote, type ImageReceipt } from '../src/lib/shared-image-note';
 import {
-  handoffSummary,
+  countTransferCards,
   importPost,
   listRecords,
   listPending,
@@ -118,17 +118,17 @@ describe('共有画像を既存の保存経路で往復', () => {
     const again = await prepareSharedImageNote({ ...input, images: [blue] });
     const added = await Promise.all([importPost(note), importPost(note)]);
     assert.equal(added.filter(Boolean).length, 1);
-    assert.deepEqual(await handoffSummary(), { count: 1, hasImageNotes: true });
+    assert.equal(await countTransferCards(), 1);
     assert.equal((await listPending()).length, 1);
     const edit = await saveNote({ memo: note.memo + '\n\n追記' }, note);
     assert.equal(await importPost(again), false);
     assert.deepEqual((await listRecords())[0], edit);
     assert.deepEqual(edit.attachments, note.attachments);
     await updateTrash([edit], 'move');
-    assert.deepEqual(await handoffSummary(), { count: 0, hasImageNotes: false });
+    assert.equal(await countTransferCards(), 0);
     assert.equal(await importPost(note), false);
     await removePosts([edit.id]);
-    assert.deepEqual(await handoffSummary(), { count: 0, hasImageNotes: false });
+    assert.equal(await countTransferCards(), 0);
     assert.equal(await importPost(note), false);
     assert((await listRecords())[0].deletedAt);
     const another = await prepareSharedImageNote({ ...input, receiptId: crypto.randomUUID() });

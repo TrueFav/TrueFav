@@ -259,8 +259,8 @@ export function sidebarDetails(open: Open) {
       'p',
       '',
       uiText(
-        '保存元サイトの記録、記事本文の取得・更新、pixivの表紙の設定も「詳細設定」に移りました。',
-        'Settings for recording source sites, saving and refreshing article text, and showing pixiv covers have also moved to Advanced.',
+        '記事本文の取得・更新、pixivの表紙の設定も「詳細設定」に移りました。',
+        'Settings for saving and refreshing article text and showing pixiv covers have also moved to Advanced.',
       ),
     ),
     el(

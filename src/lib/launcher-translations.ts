@@ -52,18 +52,6 @@ export const launcherTranslations: Readonly<Record<string, readonly [string, str
   'Other card details': ['기타 카드 정보', '其他卡片信息', '其他卡片資訊'],
   'Filter by card heading': ['카드 제목으로 필터링', '按卡片标题筛选', '依卡片標題篩選'],
   'Matching cards: {0}': ['일치하는 카드 {0}개', '符合条件的卡片 {0} 张', '符合條件的卡片 {0} 張'],
-  'You can still transfer cards. To free up web app storage, reopen the extension library once Chrome has updated TrueFav to 0.19.4 or later.':
-    [
-      '카드는 그대로 이전할 수 있습니다. 웹 앱 저장 공간을 확보하려면 Chrome에서 TrueFav가 0.19.4 이상으로 업데이트된 후 확장 프로그램의 목록을 다시 열어 주세요.',
-      '仍可转移卡片。若要释放网页版存储空间，请等待 Chrome 将 TrueFav 更新到 0.19.4 或更高版本，然后重新打开扩展程序的卡片列表。',
-      '仍可轉移卡片。如要釋放網頁版儲存空間，請等 Chrome 將 TrueFav 更新至 0.19.4 以上版本，再重新開啟擴充功能的卡片清單。',
-    ],
-  'Your web app is out of date. No cards were removed. Update the official web app to 0.19.4 or later, close all web app tabs and try again.':
-    [
-      '웹 앱 버전이 오래되어 카드를 삭제하지 않았습니다. 공식 웹 앱을 0.19.4 이상으로 업데이트하고 웹 앱 탭을 모두 닫은 후 다시 시도해 주세요.',
-      '网页版版本过旧，未删除任何卡片。请将官方网页版更新到 0.19.4 或更高版本，关闭所有网页版标签页后重试。',
-      '網頁版的版本過舊，未移除任何卡片。請將官方網頁版更新至 0.19.4 以上版本，關閉所有網頁版分頁後再試一次。',
-    ],
   'You can close this tab. The extension and the web app store cards separately.': [
     '이 탭은 닫아도 됩니다. 확장 프로그램과 웹 앱은 카드를 각각 따로 저장합니다.',
     '可以关闭此标签页。扩展程序和网页版分别保存卡片。',

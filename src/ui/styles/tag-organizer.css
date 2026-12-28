@@ -102,7 +102,7 @@
   font-weight: 600;
   line-height: 1.7;
 }
-.tag-organizer :is(select, .tag-find, textarea) {
+.tag-organizer :is(select, .tag-find) {
   color: inherit;
   border-radius: 9px;
   background: transparent;
@@ -110,11 +110,6 @@
   width: 100%;
   font: inherit;
   border: 1px solid var(--organizer-stroke);
-}
-.tag-organizer textarea {
-  min-height: 9em;
-  font-size: 14px;
-  resize: vertical;
 }
 .tag-organizer .tag-merge .button {
   max-width: 100%;

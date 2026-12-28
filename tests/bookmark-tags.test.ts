@@ -4,7 +4,7 @@ import 'fake-indexeddb/auto';
 import { createBookmark } from '../src/lib/bookmark';
 import { saveBookmarkForm } from '../src/lib/client';
 import { filterPosts } from '../src/lib/query';
-import { listPending, listPosts, removePosts, saveBookmark, updateSettings } from '../src/lib/repository';
+import { listPending, listPosts, removePosts, saveBookmark } from '../src/lib/repository';
 import { UserError } from '../src/lib/user-error';
 
 const page = (name: string) => ({ url: 'https://example.org/' + name, title: '記事', text: '' });
@@ -14,7 +14,7 @@ test('URL登録時のマイタグは表記をそろえ、最初の保存から�
   assert.deepEqual((await createBookmark(draft)).tags, ['ガイド', 'あとで読む']);
   const saved = await saveBookmarkForm(draft, false, undefined);
   t.after(() => removePosts([saved.id]));
-  assert.deepEqual(saved.tags, ['ガイド', 'あとで読む', 'example.org']);
+  assert.deepEqual(saved.tags, ['ガイド', 'あとで読む']);
   assert.equal(saved.memo, '参考');
   assert.deepEqual(filterPosts(await listPosts(), { tags: ['ガイド'] }), [saved]);
   assert.deepEqual(
@@ -23,15 +23,12 @@ test('URL登録時のマイタグは表記をそろえ、最初の保存から�
   );
 });
 
-test('保存元サイトの自動追加がオフでもファイル登録時のマイタグは残す', async (t) => {
-  await updateSettings({ domainTags: false });
-  t.after(async () => {
-    await updateSettings({ domainTags: true });
-  });
+test('ファイル登録時も指定したマイタグだけを保存し、URLで保存元を絞れる', async (t) => {
   const draft = { url: 'https://drive.google.com/file/d/fixture-tags/view', title: '資料.pdf', text: '' };
   const file = await saveBookmark({ ...draft, tags: ['資料', '共有'] }, 'new');
   t.after(() => removePosts([file.id]));
   assert.deepEqual(file.tags, ['資料', '共有']);
+  assert.deepEqual(filterPosts([file], { sourceSite: 'drive.google.com' }), [file]);
   assert.deepEqual(filterPosts(await listPosts(), { kind: 'files', tags: ['共有'] }), [file]);
 });
 
@@ -46,12 +43,13 @@ test('マイタグ32個を優先し、不正なタグや上限超過はカード
   const saved = await saveBookmark({ ...input, tags: [...tags, 'タグ0'] }, 'new');
   t.after(() => removePosts([saved.id]));
   assert.deepEqual(saved.tags, tags);
+  assert.deepEqual(filterPosts([saved], { sourceSite: 'example.org' }), [saved]);
 });
 
 test('ページからの取得はマイタグを指定せず、重複登録や内容編集でも既存タグを維持する', async (t) => {
   const capture = await saveBookmark({ ...page('capture'), tags: ['外部指定'] });
   t.after(() => removePosts([capture.id]));
-  assert.deepEqual(capture.tags, ['example.org']);
+  assert.deepEqual(capture.tags, []);
 
   const input = page('existing');
   const saved = await saveBookmark({ ...input, tags: ['保持'] }, 'new');

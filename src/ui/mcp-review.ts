@@ -1,7 +1,9 @@
 import { cardHeading } from '../lib/card-heading';
 import { uiText } from '../lib/i18n';
 import type { BatchProgress, BatchResult } from '../lib/mcp-batch';
-import type { McpRequest, WriteOp } from '../lib/mcp-request';
+import type { McpRequest } from '../lib/mcp-request';
+import type { RemotePermission } from '../lib/mcp-remote-permissions';
+import { receiptNumber } from '../lib/mcp-receipt';
 import type { SharingScope } from '../lib/mcp-scope';
 import { toast } from './dialogs';
 import { el } from './elements';
@@ -16,7 +18,7 @@ type Review = {
   scope: SharingScope;
   remote: boolean;
   reviews?: ChangeReview[];
-  allowed: WriteOp[];
+  allowed: RemotePermission[];
   task: Task;
   status: HTMLElement;
   decide: (row: McpRequest, approve: boolean, shareTag?: string) => Promise<void>;
@@ -28,7 +30,10 @@ type Review = {
   refresh: () => Promise<void>;
 };
 
-export function label(op: WriteOp) {
+export function reference(requestId: string) {
+  return uiText('受付番号 {0}', 'Receipt ID {0}', receiptNumber(requestId));
+}
+export function label(op: RemotePermission) {
   switch (op) {
     case 'note':
       return uiText('メモを追加', 'Add note');
@@ -38,6 +43,8 @@ export function label(op: WriteOp) {
       return uiText('タグを追加', 'Add tags');
     case 'append':
       return uiText('メモに追記', 'Append to note');
+    case 'check':
+      return uiText('Markdownのチェックを付ける・外す', 'Check or uncheck Markdown tasks');
     case 'replace':
       return uiText('メモを置き換え', 'Replace note');
   }
@@ -53,7 +60,8 @@ function reviewRequest(row: McpRequest, review: Review) {
   const { allowed, task, decide, scope, remote } = review;
   const card = el('article', 'inbox-card');
   const target = 'id' in row ? library.posts.find((p) => p.id === row.id) : undefined;
-  const title = el('strong', '', label(row.op));
+  const patch = 'lines' in row;
+  const title = el('strong', '', label(patch ? 'check' : row.op));
   card.append(title);
   const hold = review.reviews?.find((r) => r.requestId === row.requestId);
   if (hold) card.append(hint(reviewReason(hold.reason)));
@@ -67,12 +75,19 @@ function reviewRequest(row: McpRequest, review: Review) {
   }
   if ('title' in row && row.title) card.append(el('div', '', row.title));
   if ('url' in row) card.append(el('div', '', row.url));
-  if ((row.op === 'replace' || row.op === 'append') && target?.memo) {
+  if (patch) {
+    // 保留した差分を、現在の別の版の本文に当てはめて表示しない。
+    card.append(el('div', '', (row.checked ? '☑ ' : '☐ ') + row.lines.map((line) => '#' + line).join(', ')));
+  } else if ((row.op === 'replace' || row.op === 'append') && target?.memo) {
     const next = row.op === 'append' ? target.memo + '\n\n' + row.memo : row.memo;
     card.append(showMemoDifference(target.memo, next));
   } else if ('memo' in row && row.memo) card.append(el('pre', '', row.memo));
   if ('tags' in row && row.tags?.length)
     card.append(el('div', '', row.tags.map((tag) => '#' + tag).join(' ')));
+  card.append(hint(reference(row.requestId)));
+  // チェックの許可だけでは、保留された全文置換に手動で許可を与えない。
+  const checkOnly =
+    remote && row.op === 'replace' && allowed.includes('check') && !allowed.includes('replace');
   const preview = allowed.includes(row.op) && reviewSharing(row, scope, remote, target);
   let shareTag: string | undefined;
   if (preview) {
@@ -102,7 +117,17 @@ function reviewRequest(row: McpRequest, review: Review) {
       info.append(option);
     }
     card.append(info);
-  } else card.append(hint(conflict()));
+  } else
+    card.append(
+      hint(
+        checkOnly && !patch
+          ? uiText(
+              'チェックの変更だけを許可しています。自動で反映できなかった置き換えは見送り、必要なチェックをメモで変更してください。',
+              'Only checkbox changes are allowed. Dismiss this unapplied replacement and update any checkboxes in the note yourself.',
+            )
+          : conflict(),
+      ),
+    );
   const actions = el('div', 'recovery-actions');
   const approve = task(
     uiText('反映する', 'Apply request'),
@@ -119,10 +144,8 @@ function reviewRequest(row: McpRequest, review: Review) {
     true,
   );
   approve.disabled = !preview || !!preview.blocked;
-  actions.append(
-    approve,
-    task(uiText('見送る', 'Dismiss request'), () => decide(row, false)),
-  );
+  if (!checkOnly && !patch) actions.append(approve);
+  actions.append(task(uiText('見送る', 'Dismiss request'), () => decide(row, false)));
   card.append(actions);
   return { card, title, selectable: row.op !== 'replace' && !approve.disabled, shareTag: () => shareTag };
 }

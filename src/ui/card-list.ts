@@ -67,7 +67,7 @@ export function createCardList<T = void>(
 ) {
   let current = new Map<string, Entry>();
   let groupRow: HTMLElement | undefined;
-  return function beginDraw(keepPosition: boolean) {
+  function beginDraw(keepPosition: boolean) {
     const previous = current;
     const anchor = visibleAnchor(previous.values());
     const rows: HTMLElement[] = [];
@@ -131,5 +131,15 @@ export function createCardList<T = void>(
     }
 
     return { rowFor, rows, show, extendLimit };
-  };
+  }
+
+  // 同期時の基準と同じカードを使う。次回はプレーヤーが読み込まれる前にカードの位置を合わせる。
+  function capture() {
+    const anchor = visibleAnchor(current.values());
+    if (!anchor) return;
+    const { card, row } = current.get(anchor.id)!;
+    return { id: card.id, savedAt: card.savedAt, top: row.getBoundingClientRect().top, count: current.size };
+  }
+
+  return { beginDraw, capture, row: (id: string) => current.get(id)?.row };
 }

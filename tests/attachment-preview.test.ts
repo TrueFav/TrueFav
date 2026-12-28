@@ -4,6 +4,7 @@ import { setImmediate as settle } from 'node:timers/promises';
 import { Window } from 'happy-dom';
 import { imageSrc, type Attachments } from '../src/lib/attachments';
 import { attachmentPreview, releaseCardImages } from '../src/ui/attachment-preview';
+import { releaseAttachmentCover, watchAttachmentImage } from '../src/ui/attachment-cover';
 import { attached } from './image-fixture';
 
 // 実際のスクロール位置を使わず、読み込みの途中にも画面内外を切り替える。
@@ -111,6 +112,32 @@ test('データを待つ間に画面外へ移った画像で閲覧を中断し�
   assert.ok(button.querySelector('img'));
   assert.equal(show.mock.callCount(), 1);
   assert.equal(report.mock.callCount(), 0);
+});
+
+test('モバイルの表紙も読み込み中に画面外へ移動したら画像を戻さない', async (t) => {
+  setup(t);
+  const image = document.createElement('img');
+  document.body.append(image);
+  const files = attached();
+  const load = t.mock.fn(async () => files);
+  watchAttachmentImage(image, load);
+  move(image, true);
+  move(image, false);
+  await settle();
+  assert.equal(image.hasAttribute('src'), false);
+  move(image, true);
+  move(image, false);
+  move(image, true);
+  await settle();
+  assert.equal(load.mock.callCount(), 2);
+  assert.equal(image.getAttribute('src'), imageSrc(files.images[files.cover ?? 0]));
+  move(image, false);
+  assert.equal(image.hasAttribute('src'), false);
+  move(image, true);
+  releaseAttachmentCover(image);
+  await settle();
+  assert.equal(image.hasAttribute('src'), false);
+  assert.equal(observed.has(image), false);
 });
 
 test('表紙の読み込みが失敗しても再試行でき、利用者が開こうとしたときだけ失敗を通知する', async (t) => {

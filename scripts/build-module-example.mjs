@@ -32,6 +32,11 @@ try {
     "import { tiktok } from '../tiktok/presentation';",
     'tiktok,',
   ]);
+  // 高評価の保存とサムネイルを残したまま、動画の埋め込みだけを外す。
+  await omit('src/integrations/embeds/registry.ts', [
+    "import { youtubeEmbed } from '../youtube/embed';",
+    '{ match: youtubeEmbed },',
+  ]);
   await omit('src/integrations/translations.ts', [
     "import { instagramMessages } from './instagram/translations';",
     'instagramMessages,',

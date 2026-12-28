@@ -70,23 +70,11 @@ export const syncMessages: TranslationTable = {
     '云服务返回错误（{0}）。',
     '雲端服務傳回錯誤（{0}）。',
   ],
-  'Avoid mixing versions. Before syncing, back up your library and update the web app and extension to 0.21.2 or later on all devices.':
+  'TrueFav now verifies grouped cards on Google Drive and Dropbox before removing only the individual files that have not changed.':
     [
-      '이전 버전과 함께 사용하지 마세요. 동기화하기 전에 백업하고 모든 기기의 웹 앱과 확장 프로그램을 0.21.2 이상으로 업데이트하세요.',
-      '请避免与旧版混用。同步前，请先备份收藏库，并将所有设备上的网页版和扩展程序更新至 0.21.2 或更高版本。',
-      '請避免與舊版混用。同步前，請先備份收藏庫，並將所有裝置上的網頁版和擴充功能更新至 0.21.2 或更新版本。',
-    ],
-  'When Main syncs with Google Drive or Dropbox, TrueFav groups your cards, reads them back and checks their contents. It removes only the old individual card files that have not changed.':
-    [
-      '메인 라이브러리를 Google Drive 또는 Dropbox와 동기화하면 TrueFav가 자동으로 카드를 묶어 저장합니다. 저장한 카드를 다시 읽어 내용을 확인한 뒤 변경되지 않은 기존 개별 카드 파일만 삭제합니다.',
-      '将主收藏库同步到 Google Drive 或 Dropbox 时，TrueFav 会自动分组保存卡片。重新读取并核对内容后，TrueFav 只会删除未经更改的旧版单张卡片文件。',
-      '將主收藏庫同步至 Google Drive 或 Dropbox 時，TrueFav 會自動分組儲存卡片。重新讀取並核對內容後，TrueFav 只會刪除未經變更的舊版單張卡片檔案。',
-    ],
-  'Migration needs extra cloud space temporarily. If interrupted, sync again to resume. Do not delete files manually. Your JSONL backups still work.':
-    [
-      '이전 중에는 클라우드에 여유 공간이 더 필요합니다. 중단되면 파일을 직접 삭제하지 말고 다시 동기화하세요. 기존 JSONL 백업은 그대로 사용할 수 있습니다.',
-      '迁移期间需要额外的云端可用空间。若中断，请重新同步以继续迁移，不要手动删除文件。原有的 JSONL 备份仍可使用。',
-      '移轉期間需要額外的雲端可用空間。若中斷，請重新同步以繼續移轉，請勿手動刪除檔案。原有的 JSONL 備份仍可使用。',
+      'Google Drive와 Dropbox에서 묶어 저장한 카드를 대조한 뒤 변경되지 않은 개별 파일만 삭제합니다.',
+      'TrueFav 会核对 Google Drive 和 Dropbox 中分组保存的卡片，然后只删除未更改的单张卡片文件。',
+      'TrueFav 會核對 Google Drive 和 Dropbox 中分組儲存的卡片，然後只刪除未變更的單張卡片檔案。',
     ],
   'Couldn’t verify synced data. Try syncing again.': [
     '동기화 데이터를 확인할 수 없습니다. 다시 동기화해 주세요.',

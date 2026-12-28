@@ -89,7 +89,7 @@ export function createLibraryVisits(
       if (busy()) return 'busy';
       if (target.kind === 'new-tab-settings') {
         openSettings('advanced');
-        const panel = document.querySelector<HTMLDetailsElement>('.side-panel-preferences');
+        const panel = document.querySelector<HTMLDetailsElement>('.new-tab-preferences');
         if (panel) {
           panel.open = true;
           panel.querySelector<HTMLElement>('#new-tab-home-settings')?.focus();

@@ -17,7 +17,12 @@ test('TikTokの準備完了と再生開始を区別し、停止やバッファ�
   assert.equal(tiktokPlayerEvent(ready, source), 'ready');
   assert.equal(tiktokPlayerEvent(playing, source), 'playing');
   assert.equal(tiktokPlayerFailed(playing, source), false);
-  for (const value of [-1, 0, 2, 3, '1', true, { state: 1 }])
+  for (const value of [-1, 0, 2, 3]) {
+    const message = event('onStateChange', value);
+    assert.equal(tiktokPlayerEvent(message, source), 'inactive');
+    assert.equal(tiktokPlayerFailed(message, source), false);
+  }
+  for (const value of [4, '1', '2', null, true, { state: 1 }])
     assert.equal(tiktokPlayerEvent(event('onStateChange', value), source), undefined);
 });
 
@@ -25,6 +30,7 @@ test('TikTokの状態は対象の公式枠からの通知だけを採用する',
   for (const message of [
     event('onPlayerReady'),
     event('onStateChange', 1),
+    event('onStateChange', 2),
     event('onPlayerError', { errorCode: 2005 }),
   ]) {
     assert.equal(tiktokPlayerEvent(message, null), undefined);

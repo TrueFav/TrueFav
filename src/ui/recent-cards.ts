@@ -24,10 +24,11 @@ export function showRecentCards(open: (card: Favorite) => void, create = dialog)
   async function render() {
     const history = await recentCards();
     if (!active()) return;
+    const recorded = history?.entries.length || history?.position;
     const controls = el('div', 'recent-controls');
     async function change(action: 'start' | 'stop' | 'clear') {
       if (!active() || controls.inert) return;
-      if (history?.entries.length && !window.confirm(label.confirm())) return;
+      if (recorded && !window.confirm(label.confirm())) return;
       controls.inert = true;
       try {
         await changeRecentCards(action);
@@ -39,7 +40,7 @@ export function showRecentCards(open: (card: Favorite) => void, create = dialog)
     }
     if (history) {
       controls.append(button(label.stop(), 'button secondary recent-stop', () => void change('stop')));
-      if (history.entries.length)
+      if (recorded)
         controls.append(button(label.clear(), 'button secondary recent-clear', () => void change('clear')));
     } else controls.append(button(label.start(), 'button primary recent-start', () => void change('start')));
     const list = el('ol', 'recent-list');
@@ -66,7 +67,9 @@ export function showRecentCards(open: (card: Favorite) => void, create = dialog)
       row.append(entry);
       list.append(row);
     }
-    body.replaceChildren(el('p', '', label.help()), controls);
+    body.replaceChildren(el('p', '', label.help()));
+    if (!profile) body.append(el('p', '', label.position()));
+    body.append(controls);
     body.append(list.childElementCount ? list : el('p', '', history ? label.empty() : label.off()));
   }
   void render().catch(failed);

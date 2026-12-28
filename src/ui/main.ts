@@ -51,6 +51,7 @@ import { setupCardDetails } from './card-detail';
 import { createLibraryFilters, pageHeading } from './library-filters';
 import { librarySorts } from './library-options';
 import { createLibraryGrid } from './library-grid';
+import { createListPosition } from './library-position';
 import { createLibraryRefresh } from './library-refresh';
 import { createLibrarySearch } from './library-search';
 import { createLibrarySidebar } from './library-sidebar';
@@ -207,6 +208,23 @@ const postCard = createCards({
   },
 });
 const cards = createLibraryGrid(grid, cardPins, postCard, features.badgeKey);
+const startPosition =
+  isDemo || inProfile()
+    ? undefined
+    : createListPosition(
+        cards.position,
+        () =>
+          !library.loadFailed &&
+          !library.transferring &&
+          !selected.size &&
+          !searchInput.value &&
+          !query.text &&
+          unfiltered() &&
+          query.sort === 'saved-desc',
+      );
+// Webのログインや共有、拡張のショートカットは起動時の行き先を優先する。
+const ordinaryLaunch =
+  !location.hash && [...new URLSearchParams(location.search).keys()].every((key) => key === 'lang');
 
 let checkedFirstSave = false;
 let visibleCards: readonly Favorite[] = [];
@@ -757,6 +775,7 @@ async function init() {
   if (!library.loadFailed) features.start();
 
   if (web) watchWebLinks({ profileLogin, login });
+  startPosition?.(ordinaryLaunch && !callback && !unavailable && !library.loadFailed);
   sync.start(login);
 
   // 認証の戻り先と共有データを処理する前には、再読み込みの操作を出さない。

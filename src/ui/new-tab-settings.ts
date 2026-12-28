@@ -1,19 +1,128 @@
 import { dailyText } from '../lib/daily-text';
 import { uiText } from '../lib/i18n';
-import { homeOrder, homeKey, homeOrderKey, searchOnlyKey, type HomeBlock } from '../lib/new-tab-layout';
-import { iconButton, el } from './elements';
+import {
+  homeKeys,
+  homeOrder,
+  homeKey,
+  homeOrderKey,
+  searchOnlyKey,
+  type HomeBlock,
+} from '../lib/new-tab-layout';
+import { showNewTabPins } from '../lib/new-tab-pins';
+import { newTabKey, newTabUnifiedKey } from '../lib/side-panel';
+import { newTabSuggestionsKey } from '../lib/quick-search';
+import { icon, iconButton, el } from './elements';
 import './styles/new-tab-settings.css';
+
+// 候補、ピン留め、ホームの各項目は別々の許可。開くだけでは未設定の値を書き込まない。
+const keys = [newTabSuggestionsKey, newTabKey, newTabUnifiedKey, ...homeKeys];
+export function newTabPreferences(container: HTMLElement, api: typeof chrome) {
+  const section = el('details', 'new-tab-preferences');
+  const heading = el('summary', 'panel-preferences-head');
+  heading.id = 'new-tab-home-settings';
+  const title = el('span');
+  title.append(
+    el('strong', '', uiText('新しいタブでTrueFavを使う', 'Use TrueFav on new tabs')),
+    el('small', '', 'TrueFav New Tab'),
+  );
+  heading.append(title, icon('chevron'));
+  const group = el('fieldset');
+  group.disabled = true;
+  const status = el('div');
+  status.setAttribute('role', 'status');
+  let active = true;
+  let revision = 0;
+  function option(key: string, title: string) {
+    const row = el('label', 'setting-row');
+    const input = el('input', 'switch');
+    input.type = 'checkbox';
+    input.name = key;
+    input.onchange = () => void save(key, input.checked);
+    row.append(el('strong', '', title), input);
+    return { row, input };
+  }
+
+  const pins = option(newTabKey, uiText('新しいタブにピン留めを表示', 'Show pinned cards on new tabs'));
+  const suggestions = option(
+    newTabSuggestionsKey,
+    uiText('新しいタブに検索候補を表示', 'Show search suggestions on new tabs'),
+  );
+  const note = el(
+    'small',
+    '',
+    uiText(
+      '新規インストール時はオンです。TrueFav New Tab 1.1.0以降に、保存したリンクの候補のタイトルとURLを渡します。開いているタブと閲覧履歴（1.2.1以降）は、それぞれ許可した場合だけ候補に含めます。タブの切り替えにはタブ番号も渡します。シークレットタブは対象外です。',
+      'On for new installations. TrueFav New Tab 1.1.0 or later receives titles and URLs of suggested saved links. Open tabs and Chrome history (1.2.1 or later) are included only if you allow each source. Tab suggestions include the ID needed to switch tabs. Incognito tabs are excluded.',
+    ),
+  );
+  suggestions.input.id = 'quick-search-new-tab';
+  note.id = suggestions.input.id + '-help';
+  suggestions.input.setAttribute('aria-describedby', note.id);
+  const home = homeLayout(pins, option, (order) => save(homeOrderKey, order));
+  group.append(
+    el(
+      'small',
+      '',
+      uiText(
+        '別の拡張「TrueFav New Tab」を追加すると、新しいタブから一覧を開いたり検索したりできます。元に戻すにはChromeの拡張機能の管理で専用拡張をオフにします。',
+        'Install the separate TrueFav New Tab extension to open or search your library from new tabs. Disable it in Chrome’s extension manager to restore your previous page.',
+      ),
+    ),
+    suggestions.row,
+    note,
+    ...home.fields,
+  );
+  section.append(heading, status, group);
+  container.append(section);
+
+  const failed = () =>
+    uiText(
+      '設定を変更できませんでした。現在の状態を確認してください。',
+      'Couldn’t change the setting. Check its current state.',
+    );
+  async function load() {
+    const current = ++revision;
+    try {
+      const saved = await api.storage.local.get(keys);
+      if (!active || current !== revision) return;
+      pins.input.checked = showNewTabPins(saved);
+      suggestions.input.checked = saved[newTabSuggestionsKey] === true;
+      home.update(saved);
+      group.disabled = false;
+    } catch {
+      if (!active || current !== revision) return;
+      group.disabled = true;
+      status.textContent = failed();
+    }
+  }
+  async function save(key: string, value: boolean | HomeBlock[]) {
+    status.textContent = '';
+    try {
+      const change = key === newTabKey ? { [newTabKey]: value, [newTabUnifiedKey]: value } : { [key]: value };
+      await api.storage.local.set(change);
+    } catch {
+      status.textContent = failed();
+      await load();
+    }
+  }
+  const onChange = (changes: Record<string, chrome.storage.StorageChange>, area: string) => {
+    if (area === 'local' && keys.some((key) => changes[key])) void load();
+  };
+  api.storage.onChanged.addListener(onChange);
+  void load();
+  return () => {
+    active = false;
+    api.storage.onChanged.removeListener(onChange);
+  };
+}
 
 type Choice = { row: HTMLLabelElement; input: HTMLInputElement };
 
-export function newTabSettings(
+function homeLayout(
   pins: Choice,
   option: (key: string, label: string) => Choice,
   saveOrder: (order: HomeBlock[]) => Promise<void>,
 ) {
-  const heading = el('strong', '', uiText('新しいタブでTrueFavを使う', 'Use TrueFav on new tabs'));
-  heading.id = 'new-tab-home-settings';
-  heading.tabIndex = -1;
   const simple = option(searchOnlyKey, uiText('入力前は検索欄だけを表示', 'Show only search before typing'));
   const guide = el(
     'small',
@@ -89,14 +198,13 @@ export function newTabSettings(
       replacement?.focus();
     }
   }
-  function update(state: Record<string, unknown>, partial = false) {
-    if (!partial || Object.hasOwn(state, searchOnlyKey)) simple.input.checked = state[searchOnlyKey] === true;
+  function update(state: Record<string, unknown>) {
+    simple.input.checked = state[searchOnlyKey] === true;
     list.disabled = simple.input.checked;
-    for (const [key, { input }] of rows)
-      if (key !== 'pins' && (!partial || Object.hasOwn(state, homeKey(key))))
-        input.checked = state[homeKey(key)] === true;
-    if (!partial || Object.hasOwn(state, homeOrderKey)) position(homeOrder(state[homeOrderKey]));
+    for (const [key, { input }] of rows) if (key !== 'pins') input.checked = state[homeKey(key)] === true;
+    const next = homeOrder(state[homeOrderKey]);
+    if (next.some((key, i) => key !== order[i])) position(next);
   }
   position(order);
-  return { heading, fields: [simple.row, guide, list], update };
+  return { fields: [simple.row, guide, list], update };
 }

@@ -5,10 +5,13 @@ export type McpRequest = { requestId: string; createdAt: string } & (
   | { op: 'note'; title?: string; memo: string; tags?: string[] }
   | { op: 'tags'; id: string; base: string; tags: string[] }
   | { op: 'append' | 'replace'; id: string; base: string; memo: string }
+  | { op: 'replace'; id: string; base: string; lines: number[]; checked: boolean; memo?: never }
 );
 export type WriteOp = McpRequest['op'];
 export const MAX_INBOX_BYTES = 8 * 1024 * 1024;
 export const MAX_REQUEST_BYTES = 128 * 1024;
+export const MAX_CHECK_LINES = 100;
+export const MAX_CHECK_LINE_NUMBER = 100_000;
 export type InboxHeader = { format: 'truefav-inbox'; version: 1; key: string; tag: string };
 
 function invalid(): never {
@@ -86,6 +89,34 @@ export function parseMcpRequest(value: unknown): McpRequest {
     return { ...target, op, memo };
   }
   return invalid();
+}
+
+// 分割保存の長いメモは、元の本文を複製せず、行番号とチェック状態だけを送る。
+// PC用の受信ファイルは従来どおり parseMcpRequest で受け、差分形式は許可しない。
+export function parseRemoteRequest(value: unknown): McpRequest {
+  if (!value || typeof value !== 'object' || !('lines' in value)) return parseMcpRequest(value);
+  const row = strict(value, ['op', 'requestId', 'createdAt', 'id', 'base', 'lines', 'checked']);
+  const { lines, checked } = row;
+  if (
+    row.op !== 'replace' ||
+    typeof checked !== 'boolean' ||
+    !Array.isArray(lines) ||
+    !lines.length ||
+    lines.length > MAX_CHECK_LINES ||
+    new Set(lines).size !== lines.length
+  )
+    invalid();
+  for (const line of lines)
+    if (!Number.isInteger(line) || line < 1 || line > MAX_CHECK_LINE_NUMBER) invalid();
+  return {
+    requestId: uuid(row.requestId),
+    createdAt: stamp(row.createdAt),
+    id: text(row.id, 68),
+    base: stamp(row.base),
+    op: 'replace',
+    lines: [...lines],
+    checked,
+  };
 }
 
 // 追記前も受信時も、同じ上限・書式・重複検査を適用する。

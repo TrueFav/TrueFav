@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 import { chromium } from 'playwright';
 import { launchFixture } from './extension-fixture.mjs';
+import { checkReadingPosition } from './reading-position-fixture.mjs';
 const desktop = { width: 1366, height: 900 };
 const phone = { width: 360, height: 780 };
 const origin = 'https://truefav.invalid';
@@ -280,6 +281,7 @@ async function check(page, url) {
   }
   await width();
   await close();
+  await checkReadingPosition(page);
   assert.deepEqual(errors, []);
   console.log(
     'PASS',

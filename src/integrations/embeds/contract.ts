@@ -21,6 +21,7 @@ export type EmbedTarget = {
 export type ShortService = 'x' | 'tiktok';
 
 export type PlayerIssue = 'invalid' | 'network' | 'playback' | 'unknown';
+export type PlayerState = 'ready' | 'playing' | 'inactive' | PlayerIssue;
 export interface PlayerPolicy {
   network: EmbedTarget['network'];
   queue: ReturnType<typeof createPlayerQueue>;
@@ -29,7 +30,7 @@ export interface PlayerPolicy {
   reuseInDetail?: boolean;
   // 投稿固有の失敗は、ほかの投稿への接続を止める判断から除く。
   affectsService(issue: PlayerIssue | 'timeout'): boolean;
-  event(message: MessageEvent, source: Window | null): 'ready' | 'playing' | PlayerIssue | undefined;
+  event(message: MessageEvent, source: Window | null): PlayerState | undefined;
   text(key: PlayerIssue | 'timeout' | 'paused' | 'retry' | 'waiting' | 'unconfirmed'): string;
 }
 

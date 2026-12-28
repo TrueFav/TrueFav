@@ -120,11 +120,11 @@ describe('SNS の履歴とこの端末の自動追加', () => {
     assert.equal(cards.length, 2);
     const added = cards.find((card) => card.url === item('new').url);
     assert.ok(added?.kind === 'bookmark');
-    assert.deepEqual(added.tags, ['新着', 'misskey.io']);
+    assert.deepEqual(added.tags, ['新着']);
     assert.equal(added.text, '本文 new');
     assert.deepEqual(added.social?.actions, ['bookmark']);
     assert.equal(added.social?.author?.handle, 'sample@misskey.io');
-    assert.deepEqual(cards.find((card) => card.url === item('selected').url)?.tags, ['手動', 'misskey.io']);
+    assert.deepEqual(cards.find((card) => card.url === item('selected').url)?.tags, ['手動']);
     assert.deepEqual(await listPending(), cards);
     assert.ok(!JSON.stringify(cards).includes(session.token));
 
@@ -405,13 +405,17 @@ describe('SNS の履歴とこの端末の自動追加', () => {
     assert.equal(auth.token, 'invalid.jwt.access');
   });
 
-  test('YouTube API の応答は購読・保存せず、利用者の Takeout は選択した URL だけを保存する', async () => {
-    const youtube: FeedSource = { site: 'youtube', kind: 'likes', origin: 'https://www.googleapis.com' };
+  test('YouTube の購読・取得経由の保存を拒否し、Takeout は選択した URL だけを保存する', async () => {
+    const youtube = {
+      site: 'youtube',
+      kind: 'likes',
+      origin: 'https://www.googleapis.com',
+    } as unknown as FeedSource;
     const links = takeoutVideos(
       'Video ID,Playlist Video Creation Timestamp\nabcdefghijk,2025-01-01T00:00:00Z',
     );
-    await assert.rejects(followFeed(browserFeeds, youtube, session, links));
-    await assert.rejects(saveFeedItems(youtube, links, []));
+    await assert.rejects(followFeed(browserFeeds, youtube, session, links), /Unsupported feed/);
+    await assert.rejects(saveFeedItems(youtube, links, []), /Unsupported feed/);
     assert.deepEqual(await subscriptions(), []);
     assert.equal(await saveTakeoutLinks(links, [], () => false), 0);
     assert.deepEqual(await listRecords(), []);
@@ -421,6 +425,6 @@ describe('SNS の履歴とこの端末の自動追加', () => {
     assert.ok(page.kind === 'bookmark');
     assert.equal(page.url, links[0].url);
     assert.equal(page.social, undefined);
-    assert.deepEqual(page.tags, ['選択', 'youtube.com']);
+    assert.deepEqual(page.tags, ['選択']);
   });
 });

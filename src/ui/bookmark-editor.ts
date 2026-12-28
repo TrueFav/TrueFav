@@ -10,7 +10,6 @@ import { uiText } from '../lib/i18n';
 import { createBookmark } from '../lib/bookmark';
 import { hasDeferredImages } from '../lib/attachment-summary';
 import { loadAttachments, saveBookmarkForm, updateAnnotations } from '../lib/client';
-import { withDomainTag } from '../lib/domain-tags';
 import { socialTextEdited } from './source-fields';
 import { findSavedLink, SavedLinkError } from '../lib/saved-link';
 import { appendQuote, quoteAction, quoteTransferHint } from '../lib/quote';
@@ -167,7 +166,6 @@ function showEditor(
         // デモはデータベースを使わないため、重複やゴミ箱の確認もここで行う。
         if (isDemo) {
           const page = await createBookmark(draft, !!current);
-          if (!current && library.settings.domainTags) page.tags = withDomainTag(page.url, page.tags);
           if (!current) {
             const found = savedCard(page.url);
             if (found) throw new SavedLinkError(found);

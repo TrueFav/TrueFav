@@ -20,6 +20,10 @@ function fixture(text: string, pages: string[] = [], parts = new Map<number, str
   const store = {
     verified: trusted ? (true as const) : undefined,
     read: async () => text,
+    readVersions: {
+      issue: splitDigest,
+      verify: async (value: string, version: string) => (await splitDigest(value)) === version,
+    },
     async readPages(numbers: number[], hashes: string[]) {
       seen.push(...numbers);
       const result = new Map<number, string>();
@@ -149,10 +153,13 @@ test('目次と必要なページだけで、従来の検索順、件数、続�
   assert.deepEqual(current.seen, [0]);
   assert.ok(current.queued[0].op === 'append');
   assert.equal(current.queued[0].base, target.updatedAt);
-  assert.equal(
-    (await (await current.send('replace_memo', { id: target.id, memo: '置換' })).json()).result.isError,
-    true,
-  );
+  // 詳細ファイルには全文があっても、索引に抜粋しかないメモには版を発行しない。
+  const excerpt = await current.call('get_bookmark', { id: target.id });
+  assert.equal(excerpt.readVersion, undefined);
+  const denied = await current.send('replace_memo', { id: target.id, memo: '置換', readVersion: 'unknown' });
+  const { result } = await denied.json();
+  assert.equal(result.isError, true);
+  assert.match(result.content[0].text, /一部だけ/);
   assert.equal(current.queued.length, 1);
   await current.call('create_note', { memo: 'メモ' });
   assert.deepEqual(current.seen, []);

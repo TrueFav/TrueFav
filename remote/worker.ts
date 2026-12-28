@@ -1,4 +1,4 @@
-import { OAuthProvider } from '@cloudflare/workers-oauth-provider';
+import { OAuthProvider, getOAuthApi, type OAuthProviderOptions } from '@cloudflare/workers-oauth-provider';
 import type { ExecutionContext, ScheduledController } from '@cloudflare/workers-types';
 import { CloudStorageFull } from './cloud';
 import {
@@ -22,8 +22,8 @@ import { handleMcp } from './protocol';
 import { changeLog, expireResults } from './change-status';
 
 const minute = 60;
-function mcp(env: Env) {
-  return new OAuthProvider<Env>({
+function mcpOptions(env: Env): OAuthProviderOptions<Env> {
+  return {
     apiRoute: '/mcp',
     resourceMetadata: {
       resource: env.ORIGIN + '/mcp',
@@ -65,6 +65,7 @@ function mcp(env: Env) {
           request,
           {
             verified: true,
+            published: { updatedAt: row.published, shareDays: row.share_days },
             read: async () => currentSnapshot(env, row, await (await get()).read(row.snapshot_owner)),
             readPart: async (part, expected) => currentPart(env, row, await get(), part, expected),
             readPages: async (pages, expected) => currentPages(env, row, await get(), pages, expected),
@@ -93,7 +94,7 @@ function mcp(env: Env) {
         return new Response(null, { status: 404 });
       },
     },
-  });
+  };
 }
 
 async function limitedBytes(request: Request, max: number) {
@@ -147,7 +148,11 @@ async function dispatch(input: Request, env: Env, ctx: ExecutionContext) {
   if (path !== '/mcp' && !path.startsWith('/.well-known/') && input.method !== 'OPTIONS') {
     const ip = input.headers.get('CF-Connecting-IP') ?? 'local';
     // 更新失敗後の休止と利用者による解除は、認証や連続した承認で枠を使い切っても通す。
-    if (path === '/publisher/suspend' || path === '/publisher/disconnect') {
+    if (
+      path === '/publisher/suspend' ||
+      path === '/publisher/disconnect' ||
+      path === '/publisher/revoke-grant'
+    ) {
       requireValid((await env.AUTH_LIMIT.limit({ key: path + ':' + ip })).success, 429);
     } else if (isPublisher && path !== '/publisher/pair' && path !== '/publisher/pair-extended') {
       requireValid((await env.TOOL_LIMIT.limit({ key: 'publisher:' + ip })).success, 429);
@@ -164,6 +169,7 @@ async function dispatch(input: Request, env: Env, ctx: ExecutionContext) {
       input,
       path.slice('/publisher/'.length),
       body ? new TextDecoder().decode(body) : '',
+      () => getOAuthApi(mcpOptions(env), env),
     );
   const request = body
     ? new Request(input.url, { method: input.method, headers: input.headers, body })
@@ -182,7 +188,7 @@ async function dispatch(input: Request, env: Env, ctx: ExecutionContext) {
   }
   if (path === '/') return html(requestLanguage(request), (t) => `<h1>TrueFav MCP</h1><p>${t('home')}</p>`);
   if (path.startsWith('/mcp') && path !== '/mcp') throw new Fault(404);
-  return mcp(env).fetch(request, env, ctx);
+  return new OAuthProvider(mcpOptions(env)).fetch(request, env, ctx);
 }
 
 export default {

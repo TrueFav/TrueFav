@@ -10,7 +10,7 @@ test('旧固定リンクの表示を廃止し、統合ピンを許可するま�
   assert.deepEqual(showNewTabPins(settings), false);
   assert.deepEqual(showNewTabPins({ ...settings, [newTabUnifiedKey]: true }), true);
   const api = { storage: { local: { get: async () => settings } } } as unknown as typeof chrome;
-  assert.deepEqual(await newTabPins(api, true), { enabled: false, links: [] });
+  assert.deepEqual(await newTabPins(api), { enabled: false, links: [] });
   assert.equal(await pinnedNoteId(api, '0'.repeat(64)), undefined);
 });
 test('新しいタブの連携は専用拡張の有効なトップページだけ', () => {

@@ -418,6 +418,8 @@ export function verifyMcpSource(entry: ExportRecord) {
   return checkTarget(entry.handle, entry);
 }
 
+// PCのJSONL受信は従来の操作だけを許可する。クラウド専用の許可は持ち込まない。
+const localOperations: readonly WriteOp[] = ['bookmark', 'note', 'tags', 'append', 'replace'];
 export function setupInbox(file: FileSystemFileHandle, allowed: WriteOp[], automatic: boolean) {
   return withMcpExport(async (entry) => {
     if (
@@ -427,6 +429,7 @@ export function setupInbox(file: FileSystemFileHandle, allowed: WriteOp[], autom
       entry.state.unverified ||
       entry.state.problem ||
       !allowed.length ||
+      allowed.some((op) => !localOperations.includes(op)) ||
       (allowed.includes('replace') && !entry.state.memos) ||
       !/\.jsonl$/i.test(file.name) ||
       (await file.isSameEntry(entry.handle))

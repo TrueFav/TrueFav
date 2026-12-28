@@ -279,7 +279,7 @@ async function checkStart(page, url, lang) {
   const headers = table.locator('th[scope=col]');
   assert.deepEqual((await headers.allInnerTexts()).slice(1), ['Web', 'Chrome', 'Android']);
   const rows = table.locator('tbody tr');
-  assert.equal(await rows.locator('th[scope=row]').count(), 7);
+  assert.equal(await rows.locator('th[scope=row]').count(), 8);
   const availability = await rows.evaluateAll((items) =>
     items.map((row) =>
       [...row.querySelectorAll('td')]
@@ -287,7 +287,7 @@ async function checkStart(page, url, lang) {
         .join(''),
     ),
   );
-  assert.deepEqual(availability, ['111', '111', '111', '010', '010', '001', '001']);
+  assert.deepEqual(availability, ['111', '111', '111', '010', '010', '010', '001', '001']);
   for (const width of [1280, 481, 390, 320]) {
     await page.setViewportSize(viewport(width));
     await checkWidth(page, width);
@@ -396,6 +396,9 @@ async function checkImportGuides(browser) {
     await page.setViewportSize(viewport(320));
     await checkStart(page, url, lang);
     assert.equal(await page.locator('html').getAttribute('lang'), lang);
+    const tagAdvice = page.locator('#search details#tag-advice');
+    assert.match(await tagAdvice.locator('summary').textContent(), /AI/);
+    assert.match(await tagAdvice.locator('p').last().textContent(), /TrueFav\s+MCP.*10/s);
     const automatic = page.locator('#cloud-mcp #ai-auto-apply');
     const autoTitle = {
       ja: 'AIの変更を自動で反映',
@@ -438,13 +441,15 @@ async function checkImportGuides(browser) {
     assert.ok((await page.locator('#capture-warning + p').innerText()).includes(manualSave));
     assert.ok((await page.locator('#capture-warning + p').innerText()).includes(review));
     const sidebar = await page.locator('#side-panel + ol').innerText();
-    for (const value of ['0.20.1', '112', '180', '400', '300', 'Esc'])
+    for (const value of ['112', '180', '400', '300', 'Esc'])
       assert.ok(sidebar.includes(value), lang + ' ' + value);
     assert.ok(
       (await page.locator('#side-panel ~ p').filter({ hasText: siteIcons }).count()) > 0,
       lang + ' ' + siteIcons,
     );
-    assert.ok((await page.locator('#save').innerText()).includes('0.20.0'));
+    assert.ok((await page.locator('#advanced').textContent()).includes('URL'));
+    assert.ok((await page.locator('#update-history + p').textContent()).includes('Android'));
+    assert.ok((await page.locator('#new-tab-suggestions p').first().textContent()).includes('TrueFav'));
     await page.locator('#capture-warning + p + details summary').click();
     const details = (await page.locator('#capture-warning + p + details').innerText()).replace(/\s+/g, ' ');
     assert.ok(details.includes(check) && details.includes('10'), lang);

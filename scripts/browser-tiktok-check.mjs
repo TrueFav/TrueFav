@@ -70,6 +70,58 @@ async function scrollWhileEnabling(control) {
   });
 }
 
+// 画面外の再生を時間だけで止めず、停止時には通常の解放へ戻す。
+async function checkPlayback(page) {
+  // 他の枠も応答済みにしてから時計を進め、通信タイムアウトと区別する。
+  await page.route(player + '**', (route) =>
+    route.fulfill({
+      contentType: 'text/html',
+      body: `<!doctype html><p>Player</p><script>parent.postMessage({'x-tiktok-player':true,type:'onPlayerReady'},'*')</script>`,
+    }),
+  );
+  await page.clock.install();
+  await page.reload();
+  const previews = page.locator(slots);
+  const first = previews.first();
+  const control = first.locator('.embed-automatic');
+  const scroll = (slot) =>
+    slot
+      .locator('.embed-inline')
+      .evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  await control.evaluate((button) => button.click());
+  await scroll(first);
+  const fixture = first.frameLocator('iframe').getByText('Player');
+  await fixture.waitFor();
+  const handle = await first.locator('iframe').elementHandle();
+  const notify = async (state) => {
+    await fixture.evaluate((_, value) => {
+      parent.postMessage({ 'x-tiktok-player': true, type: 'onStateChange', value }, '*');
+    }, state);
+    await page.waitForTimeout(100);
+  };
+
+  await notify(1);
+  await scroll(previews.last());
+  await page.waitForFunction((frame) => frame.getBoundingClientRect().bottom < 0, handle);
+  await page.waitForTimeout(1100);
+  await page.clock.fastForward(31_000);
+  assert.ok(await handle.evaluate((el) => el.isConnected));
+  await notify(2);
+  await page.clock.fastForward(15_000);
+  await notify(1);
+  await page.clock.fastForward(31_000);
+  assert.ok(await handle.evaluate((el) => el.isConnected));
+  await notify(0);
+  await page.clock.fastForward(31_000);
+  assert.equal(await handle.evaluate((el) => el.isConnected), false);
+
+  await scroll(first);
+  await fixture.waitFor();
+  await notify(1);
+  await control.evaluate((button) => button.click());
+  assert.equal(await previews.locator('iframe').count(), 0);
+}
+
 async function check(page, url) {
   const calls = [];
   const errors = [];
@@ -136,7 +188,17 @@ async function check(page, url) {
   }
 
   // 連続失敗後、枠が縮んで次の投稿が見えても、自動接続を続けない。
-  const remaining = previews.nth(4);
+  // 複数列では先頭以外の列で5件目が先に失敗することもある。
+  const untouched = await previews.evaluateAll(
+    (nodes, failed) =>
+      nodes.findIndex(
+        (node, i) =>
+          i >= 4 && !failed.includes(node.closest('.post-card').querySelector('.original-link').href),
+      ),
+    calls.map((id) => prefix + id),
+  );
+  assert.ok(untouched >= 4);
+  const remaining = previews.nth(untouched);
   await remaining.evaluate((node) => node.scrollIntoView({ block: 'center', behavior: 'instant' }));
   await page.waitForTimeout(1400);
   assert.equal(calls.length, 2, '連続失敗後に別の投稿を自動読み込み');
@@ -184,12 +246,13 @@ async function check(page, url) {
   assert.equal(await previews.locator('iframe').count(), 0);
   assert.equal(await page.evaluate(() => localStorage.getItem('truefav.cardPreview.v1.tiktok')), null);
   assert.equal(calls.length, total);
+  await checkPlayback(page);
   assert.deepEqual(errors, []);
   console.log(
     'PASS TikTok',
     new URL(url).protocol,
     page.viewportSize().width,
-    'scroll, cancellation, staggered loads, pause, retry, recovery and late ready',
+    'scroll, cancellation, staggered loads, pause, retry, recovery, late ready and playback retention',
   );
 }
 

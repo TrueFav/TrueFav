@@ -1,4 +1,4 @@
-import { MAX_REQUEST_BYTES, parseMcpRequest, type McpRequest } from '../src/lib/mcp-request';
+import { MAX_REQUEST_BYTES, parseRemoteRequest, type McpRequest } from '../src/lib/mcp-request';
 import { checkSharingSize, maxParts, memoBaseDigest, splitDigest } from '../src/lib/mcp-split';
 
 export type Provider = 'google' | 'dropbox';
@@ -655,7 +655,8 @@ export async function openCloud(
     },
     async enqueue(input, originalMemo) {
       // 依頼を別ファイルにして、複数のAIクライアントによる同時追記で上書きしない。
-      const row = parseMcpRequest(input);
+      const row = parseRemoteRequest(input);
+      if ('lines' in row) check(originalMemo !== undefined);
       const name = rowName(row.requestId);
       const text = JSON.stringify(row);
       check(encoder.encode(text).length <= MAX_REQUEST_BYTES && !(await existing(name)));
@@ -685,7 +686,7 @@ export async function openCloud(
         const data = decode(raw);
         const receipt = data?.receipt;
         if (receipt !== undefined) delete data.receipt;
-        const row = parseMcpRequest(data);
+        const row = parseRemoteRequest(data);
         check(row.requestId === requestId(file.name));
         const text = JSON.stringify(row);
         check(encoder.encode(text).length <= MAX_REQUEST_BYTES);

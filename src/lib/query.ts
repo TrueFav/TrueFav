@@ -3,7 +3,7 @@ import { attachmentSummary } from './attachment-summary';
 import { isPixivWorkBookmark } from './pixiv';
 import { clipPost, hasPostAuthor, mediaPost, pixivArtworkId, socialLabel, youtubeVideoId } from './social';
 import { inlineLinks } from './text-links';
-import { domainTag, isSiteTag, siteName, sourceSite, unorganized } from './domain-tags';
+import { isSiteTag, siteName, sourceSite, unorganized } from './domain-tags';
 import { postText, recordedAuthor, searchableHandle } from './post-details';
 import { dropboxReferenceId, fileLink } from './file-links';
 import { describeFile } from './file-card';
@@ -284,32 +284,32 @@ function sortedCounts(counts: Map<string, number>) {
     .sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag, 'ja'));
 }
 
-// 保存元の件数は、カードの URL と一致するタグが付いている場合に1件だけ加算する。
+// 保存元は絞り込みと同じ規則でカードごとに1件。以前の自動タグはマイタグとして数えない。
 export function summarizeTags(posts: Favorite[]) {
   let untagged = 0;
-  const domains = new Set<string>();
   const personal = new Map<string, number>();
   const sites = new Map<string, number>();
+  const storedSites = new Set<string>();
 
   for (const p of posts) {
     if (p.deletedAt || p.trashedAt) continue;
-    const site = domainTag(p.url);
-    if (site) domains.add(site);
+    const site = sourceSite(p);
+    if (site) sites.set(site, (sites.get(site) ?? 0) + 1);
 
-    let assigned = false;
     let hasPersonalTag = false;
     for (const tag of p.tags) {
-      if (isSiteTag(tag, site)) assigned = true;
-      else {
-        hasPersonalTag = true;
-        personal.set(tag, (personal.get(tag) ?? 0) + 1);
+      if (isSiteTag(tag, site)) {
+        storedSites.add(site);
+        continue;
       }
+      hasPersonalTag = true;
+      personal.set(tag, (personal.get(tag) ?? 0) + 1);
     }
     if (!hasPersonalTag) untagged++;
-    if (assigned) sites.set(site, (sites.get(site) ?? 0) + 1);
   }
 
-  for (const tag of personal.keys()) if (domains.has(siteName(tag))) personal.delete(tag);
+  // 旧版で記録した保存元の候補だけ除外し、URL の追加で他のカードのマイタグを隠さない。
+  for (const tag of personal.keys()) if (storedSites.has(siteName(tag))) personal.delete(tag);
   return { groups: { tags: sortedCounts(personal), sites: sortedCounts(sites) }, untagged };
 }
 

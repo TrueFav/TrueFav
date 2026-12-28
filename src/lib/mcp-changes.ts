@@ -1,21 +1,28 @@
 // AIからの依頼、承認時の変更、取り消し用の差分は常に同じ取引で扱う。
 import { artworkSharingId, artworkGranted } from './phixiv';
 import { createBookmark } from './bookmark';
-import { withDomainTag } from './domain-tags';
 import { commitWrites, request } from './indexed-db';
 import { nextDate } from './library-record';
 import type { ExportRecord } from './mcp-export';
 import type { RemotePublisher } from './mcp-remote';
-import { mayApplyAutomatically, type Delivery } from './mcp-auto';
+import { automaticOperation, changeOperation, type Delivery } from './mcp-auto';
 import { recordOutcome } from './mcp-results';
 import { sharingExpiresAt } from './mcp-duration';
-import { canAddMcpTag, matchesMcpTag, matchesRemoteCard, memoFitsIndex } from './mcp-scope';
-import { parseMcpRequest, type McpRequest, type WriteOp } from './mcp-request';
+import {
+  canAddMcpTag,
+  matchesMcpTag,
+  matchesRemoteCard,
+  memoFitsChecklist,
+  memoFitsIndex,
+} from './mcp-scope';
+import { parseMcpRequest, parseRemoteRequest, type McpRequest, type WriteOp } from './mcp-request';
+import { setChecklistLines } from './mcp-checklist';
 import { createNote } from './note';
 import { bindMemoLinks } from './note-link-store';
 import { libraryDatabase as db } from './profile-context';
 import { dropRecentCards } from './recent-cards';
-import { domainTagsEnabled, getMeta, notify } from './repository-state';
+import { clearReadingPosition } from './reading-position';
+import { getMeta, notify } from './repository-state';
 import { otherSavedLink, prepareSavedLink } from './saved-link-index';
 import { memoBase } from './sync-merge';
 import { saveLocalChange } from './sync-queue';
@@ -26,6 +33,7 @@ import { normalizeTags } from './validation';
 const historyKey = 'truefav-mcp-history';
 export interface McpChange {
   op: WriteOp;
+  checklist?: true;
   id: string;
   requestId: string;
   applied: string;
@@ -59,7 +67,7 @@ export async function commitMcpRequest(
   shareTag?: string,
   delivery?: Delivery,
 ) {
-  const change = parseMcpRequest(input);
+  const change = source === 'remote' ? parseRemoteRequest(input) : parseMcpRequest(input);
   const made =
     decision === 'dismiss'
       ? undefined
@@ -115,25 +123,24 @@ export async function commitMcpRequest(
       reply.result = 'dismissed';
       return;
     }
-    if (
-      !inbox.allowed.includes(change.op) ||
-      (source === 'local' && decision === 'auto' && (!inbox.automatic || change.op === 'replace'))
-    )
-      return;
+    // 限定許可での変更は、発行元・元の本文・開始時刻を照合できる自動受信だけを通す。
+    // 手動確認やPCの受信ファイル経由で置き換え権限を代用させない。
+    const automatic = source === 'remote' && decision === 'auto';
+    if (!automatic && !inbox.allowed.includes(change.op)) return;
+    if (source === 'local' && decision === 'auto' && (!inbox.automatic || change.op === 'replace')) return;
     const id = 'id' in change ? change.id : made!.id;
     const current = await request<Favorite | undefined>(store.get(id));
-    if (
-      source === 'remote' &&
-      decision === 'auto' &&
-      !mayApplyAutomatically(entry as RemotePublisher, change, current?.memo, delivery)
-    )
-      return;
+    const op = automatic
+      ? automaticOperation(entry as RemotePublisher, change, current?.memo, delivery)
+      : changeOperation(change, current?.memo);
+    if (!op) return;
     const history = (await request<McpChange[] | undefined>(meta.get(historyKey))) ?? [];
     if (history.some((row) => row.requestId === change.requestId)) return delivery?.onHold?.('duplicate');
     const revision = nextDate(current?.updatedAt);
     const log: McpChange = {
       id,
       op: change.op,
+      ...(op === 'check' && { checklist: true }),
       requestId: change.requestId,
       revision,
       applied: new Date().toISOString(),
@@ -163,10 +170,26 @@ export async function commitMcpRequest(
       } else {
         if (!scope.memos || (decision !== 'approve' && source !== 'remote')) return;
         if (artworkSharingId(current) && !artworkGranted(current, scope)) return delivery?.onHold?.('scope');
-        // 分割先の全文をAIが読んだ保証はないため、検索索引が抜粋なら置き換えを拒否する。
-        if (source === 'remote' && !memoFitsIndex(current, scope)) return delivery?.onHold?.('scope');
+        if ('lines' in change) {
+          // 差分だけの依頼は、手動承認でも版の照合を省けない。本文を直接受け取らない。
+          if (
+            !automatic ||
+            !('split' in scope) ||
+            !scope.split ||
+            !scope.longChecklist ||
+            !memoFitsChecklist(current, scope)
+          )
+            return delivery?.onHold?.('scope');
+          const memo = setChecklistLines(current.memo ?? '', change.lines, change.checked);
+          if (memo === undefined) return delivery?.onHold?.('conflict');
+          if (memo === current.memo) return delivery?.onHold?.('duplicate');
+          next.memo = memo;
+        } else {
+          // 本文全体を差し替える従来の形式は、検索索引が抜粋なら引き続き拒否する。
+          if (source === 'remote' && !memoFitsIndex(current, scope)) return delivery?.onHold?.('scope');
+          next.memo = change.memo;
+        }
         log.memo = current.memo;
-        next.memo = change.memo;
       }
       if (change.op !== 'tags' && current.noteLinks) log.noteLinks = current.noteLinks;
       if (next.memo !== current.memo) await bindMemoLinks(tx, next);
@@ -181,7 +204,6 @@ export async function commitMcpRequest(
         made.tags.push(shareTag);
       }
       made.updatedAt = revision;
-      if (await domainTagsEnabled(tx)) made.tags = withDomainTag(made.url, made.tags);
       await bindMemoLinks(tx, made);
       await saveLocalChange(tx, made);
     }
@@ -231,6 +253,7 @@ export async function undoMcpChanges(ids: string[]) {
       if (previous) previous.revision = next.updatedAt;
       count++;
     }
+    for (const id of hidden) clearReadingPosition(meta, id);
     await dropRecentCards(meta, hidden);
     meta.put(keep, historyKey);
   });

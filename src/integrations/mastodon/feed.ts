@@ -30,6 +30,7 @@ function nextId(link: string | undefined, origin: string, path: string) {
 export const mastodonFeed: FeedAdapter = {
   site: 'mastodon',
   kinds: ['likes', 'bookmarks'],
+  tokenScopes: { likes: 'read:favourites', bookmarks: 'read:bookmarks' },
   defaultOrigin: socialOrigins.mastodon,
   async page({ origin, kind }, cursor, read, limit) {
     if (cursor && !validId.test(cursor)) throw new Error('Invalid Mastodon cursor');

@@ -204,7 +204,7 @@
 }
 
 .side-panel-preferences,
-.quick-search-settings {
+:is(.quick-search-settings, .new-tab-preferences) {
   padding: 0 14px;
   border: 1px solid #eadfce;
   border-radius: 12px;
@@ -230,22 +230,22 @@
   width: 18px;
   height: 18px;
 }
-.quick-search-settings {
+:is(.quick-search-settings, .new-tab-preferences) {
   margin-top: 10px;
 }
-.quick-search-settings .setting-row {
+:is(.quick-search-settings, .new-tab-preferences) .setting-row {
   padding: 12px 0 7px;
 }
-.quick-search-settings[open] .panel-preferences-head .icon,
+:is(.quick-search-settings, .new-tab-preferences)[open] .panel-preferences-head .icon,
 .side-panel-preferences[open] .panel-preferences-head .icon {
   transform: rotate(90deg);
 }
 .side-panel-preferences[open],
-.quick-search-settings[open] {
+:is(.quick-search-settings, .new-tab-preferences)[open] {
   padding-bottom: 14px;
 }
 .side-panel-preferences fieldset,
-.quick-search-settings fieldset {
+:is(.quick-search-settings, .new-tab-preferences) fieldset {
   padding: 0;
   margin: 0;
   border: none;
@@ -291,8 +291,8 @@
 }
 .side-panel-preferences small,
 .side-panel-preferences .panel-guide,
-.quick-search-settings small,
-.quick-search-settings .panel-guide {
+:is(.quick-search-settings, .new-tab-preferences) small,
+:is(.quick-search-settings, .new-tab-preferences) .panel-guide {
   display: block;
   font-size: 12px;
   color: #785f4e;
@@ -300,7 +300,7 @@
   overflow-wrap: anywhere;
 }
 .side-panel-preferences .panel-guide,
-.quick-search-settings .panel-guide {
+:is(.quick-search-settings, .new-tab-preferences) .panel-guide {
   margin-top: 8px;
 }
 .side-panel-preferences .panel-page-options .setting-row {
@@ -337,7 +337,7 @@
   padding: 7px;
 }
 .side-panel-preferences [role='status']:not(:empty),
-.quick-search-settings [role='status']:not(:empty) {
+:is(.quick-search-settings, .new-tab-preferences) [role='status']:not(:empty) {
   color: #a54529;
   margin-top: 8px;
 }
@@ -387,25 +387,6 @@
   border-top: 1px solid var(--line);
   padding-top: 6px;
 }
-.setting-note {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  background: #f8f5ec;
-  padding: 14px;
-  border-radius: 8px;
-  font-size: 10px;
-  line-height: 1.9;
-  color: #aa987d;
-  margin-top: 20px;
-}
-.setting-note > .icon {
-  width: 15px;
-  height: 15px;
-  flex-shrink: 0;
-  margin-top: 2px;
-}
-
 .notice {
   font-size: 10px;
   line-height: 1.8;

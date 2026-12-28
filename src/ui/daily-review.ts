@@ -183,7 +183,10 @@ function signed(value: number) {
   return (value > 0 ? '+' : '') + value.toLocaleString(currentLanguage());
 }
 
-function breakdown(review: Model['review'], days: ReviewDays) {
+type Review = ReturnType<typeof reviewPeriod>;
+export type ReviewSelection = { days: ReviewDays; view: 'cards' | 'tags' };
+
+function breakdown(review: Review, days: ReviewDays) {
   const stats = el('div', 'daily-stats');
   stats.setAttribute('role', 'status');
   for (const [label, value] of [
@@ -202,107 +205,125 @@ export function periodReview(
   model: Model,
   day: string,
   open: Open,
-  trends: boolean,
-  selected: ReviewDays,
-  onSelect: (days: ReviewDays) => void,
+  selected: ReviewSelection,
+  onSelect: (selection: ReviewSelection) => void,
 ) {
   const root = el('div', 'daily-review');
   const choices = el('div', 'daily-period');
   const controls = reviewDays.map((days) => {
     const control = button(periodLabel(days), 'daily-chip', () => {
-      if (days === selected) return;
-      selected = days;
-      onSelect(days);
+      if (days === selected.days) return;
+      selected = { ...selected, days };
+      onSelect(selected);
       render();
     });
     control.value = String(days);
     return control;
   });
   choices.append(...controls);
+  const body = el('div', 'daily-review-body');
+  root.append(choices, body);
+
   function render() {
+    const { days } = selected;
     for (const control of controls)
-      control.setAttribute('aria-pressed', String(control.value === String(selected)));
-    // 長い期間は選ばれたときだけ集計。新しいタブ・ウィジェットには7日分だけを使う。
-    const review = selected === 7 ? model.review : reviewPeriod(model.recent, day, selected);
-    root.lastElementChild?.remove();
-    root.append(reviewBody(review, day, selected, open, trends));
+      control.setAttribute('aria-pressed', String(control.value === String(days)));
+    const review = reviewPeriod(model.recent, day, days);
+    const dates = review.from + ' – ' + day;
+    body.replaceChildren(el('p', 'daily-help', dates), breakdown(review, days));
+    if (review.current.length) body.append(reviewQuestion(review, dates, days));
+
+    // 表示の切り替えでは再集計せず、編集中の相談文もそのままにする。
+    const switcher = el('div', 'daily-review-switch');
+    const list = el('div');
+    const views = (['cards', 'tags'] as const).map((view) => {
+      const control = button(t(view), 'daily-chip', () => {
+        if (view === selected.view) return;
+        selected = { days, view };
+        onSelect(selected);
+        showList();
+      });
+      control.value = view;
+      return control;
+    });
+    function showList() {
+      for (const control of views)
+        control.setAttribute('aria-pressed', String(control.value === selected.view));
+      list.replaceChildren(
+        selected.view === 'tags'
+          ? tagList(review, days, open)
+          : rows(review.current, (p) => cardButton(p, open)),
+      );
+    }
+    switcher.append(...views);
+    body.append(switcher, list);
+    showList();
   }
   render();
-  root.prepend(choices);
   return root;
 }
 
-function reviewBody(review: Model['review'], day: string, days: ReviewDays, open: Open, trends: boolean) {
-  const root = el('div', 'daily-review-body');
+function tagList(review: Review, days: ReviewDays, open: Open) {
   const range = periodLabel(days);
   const prior = periodLabel(days, true);
-  const dates = review.from + ' – ' + day;
-  root.append(el('p', 'daily-help', dates), breakdown(review, days));
-  if (trends) {
-    root.append(
-      rows(review.tags, ({ name, count, previous }) => {
-        const item = el('details', 'daily-trend');
-        const head = el('summary');
-        const label = el('span', '', '#' + name);
-        const meter = el('meter');
-        meter.min = 0;
-        meter.max = Math.max(review.tags[0].count, 1);
-        meter.value = count;
-        meter.setAttribute('aria-label', range);
-        head.append(label, meter, el('strong', '', count + ' (' + signed(count - previous) + ')'));
-        item.append(head);
-        item.ontoggle = () => {
-          if (!item.open || item.childElementCount > 1) return;
-          for (const [text, posts, value] of [
-            [range, review.current, count],
-            [prior, review.previous, previous],
-          ] as const) {
-            if (!value) continue;
-            item.append(
-              el('h4', '', text + ' · ' + value),
-              rows(
-                posts.filter((p) => p.tags.includes(name) && !isSiteTag(name, domainTag(p.url))),
-                (p) => cardButton(p, open),
-              ),
-            );
-          }
-        };
-        return item;
-      }),
-    );
-    return root;
-  }
-  if (review.current.length) {
-    const ask = el('details', 'daily-ask');
-    const draft = el('textarea');
-    draft.rows = 6;
-    draft.setAttribute('aria-label', t('ask'));
-    draft.value = [
-      t('prompt'),
-      dates,
-      range + ' ' + review.current.length + ' · ' + prior + ' ' + review.previous.length,
-      ...review.tags
-        .filter((tag) => tag.count)
-        .slice(0, 10)
-        .map((tag) => '#' + tag.name + ' ' + tag.count + ' (' + prior + ' ' + tag.previous + ')'),
-    ].join('\n');
-    const state = el('span', 'daily-help');
-    state.setAttribute('role', 'status');
-    const copy = button(t('copy'), 'daily-chip', async () => {
-      try {
-        await navigator.clipboard.writeText(draft.value);
-        state.textContent = t('copied');
-      } catch {
-        draft.focus();
-        draft.select();
+  return rows(review.tags, ({ name, count, previous }) => {
+    const item = el('details', 'daily-trend');
+    const head = el('summary');
+    const label = el('span', '', '#' + name);
+    const meter = el('meter');
+    meter.min = 0;
+    meter.max = Math.max(review.tags[0].count, 1);
+    meter.value = count;
+    meter.setAttribute('aria-label', range);
+    head.append(label, meter, el('strong', '', count + ' (' + signed(count - previous) + ')'));
+    item.append(head);
+    item.ontoggle = () => {
+      if (!item.open || item.childElementCount > 1) return;
+      for (const [text, posts, value] of [
+        [range, review.current, count],
+        [prior, review.previous, previous],
+      ] as const) {
+        if (!value) continue;
+        item.append(
+          el('h4', '', text + ' · ' + value),
+          rows(
+            posts.filter((p) => p.tags.includes(name) && !isSiteTag(name, domainTag(p.url))),
+            (p) => cardButton(p, open),
+          ),
+        );
       }
-    });
-    ask.append(el('summary', '', t('ask')), el('p', 'daily-help', t('manual')), draft, copy, state);
-    root.append(ask);
-  }
-  root.append(
-    el('h4', '', t('count')),
-    rows(review.current, (p) => cardButton(p, open)),
-  );
-  return root;
+    };
+    return item;
+  });
+}
+
+function reviewQuestion(review: Review, dates: string, days: ReviewDays) {
+  const range = periodLabel(days);
+  const prior = periodLabel(days, true);
+  const ask = el('details', 'daily-ask');
+  const draft = el('textarea');
+  draft.rows = 6;
+  draft.setAttribute('aria-label', t('ask'));
+  draft.value = [
+    t('prompt'),
+    dates,
+    range + ' ' + review.current.length + ' · ' + prior + ' ' + review.previous.length,
+    ...review.tags
+      .filter((tag) => tag.count)
+      .slice(0, 10)
+      .map((tag) => '#' + tag.name + ' ' + tag.count + ' (' + prior + ' ' + tag.previous + ')'),
+  ].join('\n');
+  const state = el('span', 'daily-help');
+  state.setAttribute('role', 'status');
+  const copy = button(t('copy'), 'daily-chip', async () => {
+    try {
+      await navigator.clipboard.writeText(draft.value);
+      state.textContent = t('copied');
+    } catch {
+      draft.focus();
+      draft.select();
+    }
+  });
+  ask.append(el('summary', '', t('ask')), el('p', 'daily-help', t('manual')), draft, copy, state);
+  return ask;
 }

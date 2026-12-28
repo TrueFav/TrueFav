@@ -39,11 +39,6 @@ export const protectionTranslations = {
     '未确认已在浏览器外保存的卡片 · {0} 张，共 {1} 张',
     '未確認已在瀏覽器外儲存的卡片 · {0} 張，共 {1} 張',
   ],
-  'Include saved searches (including search terms) and pinned tags': [
-    '저장한 검색 조건(검색어 포함)과 고정한 태그도 포함',
-    '同时包含已保存的搜索条件（含搜索词）和置顶标签',
-    '也包含已儲存的搜尋條件（含搜尋字詞）和置頂標籤',
-  ],
   'Includes pin order and tag display settings. Tag names may remain even when no cards use them.': [
     '카드와 태그의 고정 순서 및 태그 표시 설정이 포함됩니다. 사용하는 카드가 없어도 설정한 태그 이름이 남을 수 있습니다.',
     '包括卡片和标签的置顶顺序及标签显示设置。即使没有卡片使用这些标签，也可能保留标签名称。',
@@ -53,16 +48,6 @@ export const protectionTranslations = {
     '저장한 검색 조건(검색어 포함)도 포함',
     '同时包含已保存的搜索条件（含搜索词）',
     '也包含已儲存的搜尋條件（含搜尋字詞）',
-  ],
-  'To keep images attached to standalone notes, import them into TrueFav 0.20.6 or later.': [
-    '독립 메모의 첨부 이미지를 유지하려면 받는 쪽의 TrueFav를 0.20.6 이상으로 업데이트한 후 가져오세요.',
-    '要保留独立笔记中的附图，请先将接收端的 TrueFav 更新至 0.20.6 或更高版本，再导入。',
-    '如要保留獨立筆記中的附圖，請先將接收端的 TrueFav 更新至 0.20.6 或以上版本，再匯入。',
-  ],
-  'This extension cannot copy card pins. Update it to 0.21.5 or later to transfer them.': [
-    '현재 확장 프로그램에서는 카드 고정을 복사할 수 없습니다. 고정 정보도 옮기려면 0.21.5 이상으로 업데이트하세요.',
-    '当前扩展程序无法复制卡片的置顶状态。请更新至 0.21.5 或更高版本后再迁移。',
-    '目前的擴充功能無法複製卡片的釘選狀態。請更新至 0.21.5 以上版本再移轉。',
   ],
   'Includes saved searches ({0}), pinned cards ({1}) and pinned tags ({2}). New items are appended in order, skipping duplicates.':
     [

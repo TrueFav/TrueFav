@@ -16,12 +16,14 @@ import { dropboxReferenceId } from '../lib/file-links';
 import { dropboxDownloadButton } from './file-original';
 import { uiText } from '../lib/i18n';
 import { postAuthor, postText } from '../lib/post-details';
+import { inProfile } from '../lib/profile-context';
 import type { Favorite } from '../lib/types';
 import { safeUrl } from '../lib/validation';
 import { dateTimeLabel } from './dates';
 import { el, icon } from './elements';
 import { isDemo, library, query, sampleBodies, type LibraryView } from './library-state';
 import { savedMarkdown } from './markdown-note';
+import { sharingPanel } from './mcp-card-preview';
 import { appendDetailRelations } from './card-detail-relations';
 import { appendOfflineReading } from './offline-reading';
 
@@ -69,6 +71,7 @@ async function articleText(post: Favorite, section: HTMLElement) {
   const text = await unpack(raw);
   if (!section.isConnected || !text) return;
   section.textContent = text;
+  section.dataset.readingPart = 'article';
 }
 
 async function attachments(post: Favorite, gallery: HTMLElement) {
@@ -134,11 +137,15 @@ export function readCard(post: Favorite, view: LibraryView, visit: Visit, readon
   }
   if (!note && library.indexes.has(post.id)) {
     const block = el('details', 'detail-article');
+    block.dataset.readingArticle = '';
     const article = el('p', 'detail-original');
     block.append(el('summary', '', detailLabel.article()), article);
     block.addEventListener('toggle', () => {
       if (block.open && !article.textContent)
-        void articleText(post, article).catch(() => (article.textContent = detailLabel.missing()));
+        void articleText(post, article).catch(() => {
+          block.dataset.readingFailed = 'true';
+          article.textContent = detailLabel.missing();
+        });
     });
     content.append(block);
   }
@@ -147,11 +154,13 @@ export function readCard(post: Favorite, view: LibraryView, visit: Visit, readon
   if (post.memo) {
     if (!note) content.append(el('h3', 'detail-annotation', uiText('自分のメモ', 'My note')));
     const memo = savedMarkdown(post, view, visit);
+    memo.dataset.readingPart = 'memo';
     if (readonly)
       for (const check of memo.querySelectorAll<HTMLInputElement>('input[type=checkbox]'))
         check.disabled = true;
     content.append(memo);
   }
+  if (!readonly && !isDemo && !inProfile() && navigator.locks) content.append(sharingPanel(post));
   return content;
 }
 

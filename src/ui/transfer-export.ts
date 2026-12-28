@@ -7,11 +7,10 @@ import { writeEncryptedBackup } from '../lib/encrypted-backup';
 import { currentLanguage, uiText } from '../lib/i18n';
 import { exportMarkdown } from '../lib/markdown-export';
 import { writeOutsideMcpFile } from '../lib/mcp-export';
-import { isNoteUrl } from '../lib/note-url';
 import { writeOfflineHtml } from '../lib/offline-viewer';
 import { openedProfile } from '../lib/profile-context';
 import { cardTransfer, IMPORT_CHAR_LIMIT, IMPORT_ROW_LIMIT } from '../lib/transfer';
-import { imageNoteCompatibilityNotice, pinBackupNotice, shortcutChoice } from './backup-flow';
+import { pinBackupNotice, shortcutChoice } from './backup-flow';
 import { backupPassword } from './backup-password';
 import { button, download, el } from './elements';
 import { isDemo, library } from './library-state';
@@ -232,18 +231,15 @@ function appendBackups(
 
 // 添付画像はJSON内で文字列になる。元の画像ファイルとは容量が異なるので、文字列の長さで見積もる。
 function appendAttachmentSize(panel: HTMLElement) {
-  let hasImageNotes = false;
   let imageBytes = 0,
     imageCount = 0;
   for (const post of library.posts) {
     const summary = attachmentSummary(post);
     if (!summary) continue;
-    if (isNoteUrl(post.url)) hasImageNotes = true;
     imageBytes += summary.bytes;
     imageCount += summary.count;
   }
   if (!imageCount) return;
-  if (hasImageNotes) panel.append(imageNoteCompatibilityNotice());
   const imageSize =
     imageBytes < 1024 ** 2
       ? Math.ceil(imageBytes / 1024) + ' KiB'

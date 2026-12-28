@@ -142,11 +142,6 @@ export const editingMessages: TranslationTable = {
     '添加标签方便以后查找。',
     '新增標籤方便以後查找。',
   ],
-  'Remove a tag to make room for the source.': [
-    '출처를 추가하려면 태그 하나를 삭제하세요.',
-    '请移除一个标签以便添加来源。',
-    '請移除一個標籤以便新增來源。',
-  ],
   'Type a tag and press Enter': ['태그 입력 후 Enter', '输入标签后按 Enter', '輸入標籤後按 Enter'],
   'Separate tags with commas.': ['쉼표로 태그를 구분하세요.', '用逗号分隔标签。', '用逗號分隔標籤。'],
   'Frequent tags': ['자주 쓰는 태그', '常用标签', '常用標籤'],

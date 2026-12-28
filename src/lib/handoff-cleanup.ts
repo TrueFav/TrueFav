@@ -7,6 +7,7 @@ import { memoRevisionPrefix } from './memo-revisions';
 import { readingCopyPrefix } from './reading-copy';
 import { draftSummaries } from './memo-drafts';
 import { recentCardsKey } from './recent-cards';
+import { readingPrefix } from './reading-position';
 import {
   CARD_VERSIONS_KEY,
   handoffTransaction,
@@ -417,6 +418,7 @@ export async function reviewWebCopy(
         for (const prefix of [
           savedLinkPrefix,
           memoRevisionPrefix,
+          readingPrefix,
           'memo-draft:',
           'memo-draft-images:',
           'article-body:',

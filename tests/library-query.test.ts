@@ -160,7 +160,7 @@ test('1回で集計した未整理件数は、保存元の別名やゴミ箱が�
   const summary = summarizeTags(items);
   assert.equal(summary.untagged, live.filter(unorganized).length);
   assert.equal(summary.untagged, filterPosts(items, { kind: 'untagged' }).length);
-  assert.equal(summary.groups.sites.find((row) => row.tag === 'x.com')?.count, 1);
+  assert.equal(summary.groups.sites.find((row) => row.tag === 'x.com')?.count, 2);
 });
 
 test('クエリなし、空のクエリ、追跡情報付きの同じリンクを1組として扱う', () => {

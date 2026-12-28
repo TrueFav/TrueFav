@@ -102,9 +102,15 @@ export async function checkDiscovery(page, open, mobile = false) {
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error);
     });
-    const tx = db.transaction('posts', 'readwrite');
+    const tx = db.transaction(['posts', 'meta'], 'readwrite');
     for (const index of [3, 4, 5]) {
       const time = new Date(Date.now() - 11 * 86400000).toISOString();
+      // 「続きから」に表示する履歴は記録した1件だけ。残りの保存は振り返りで確認する。
+      if (index === 4)
+        tx.objectStore('meta').put(
+          { generation: crypto.randomUUID(), entries: [{ id: 'discover-4', savedAt: time }] },
+          'recent-cards-1',
+        );
       tx.objectStore('posts').put({
         kind: 'bookmark',
         id: 'discover-' + index,
@@ -125,6 +131,10 @@ export async function checkDiscovery(page, open, mobile = false) {
   await page.reload();
   await open();
   await page.locator('.daily-switch[data-section=board]').click();
+  await choose('resume');
+  const history = page.locator('.daily-content h4 + .daily-list .daily-card');
+  assert.equal(await history.count(), 1);
+  assert.match(await history.innerText(), /Archive 4/);
   await choose('discover');
   const titles = () =>
     page.locator('.daily-discovery .daily-card > span:not(.daily-cover)').allTextContents();
@@ -145,13 +155,27 @@ export async function checkDiscovery(page, open, mobile = false) {
   assert.deepEqual(await titles(), second);
   await choose('week');
   const period = (days) => page.locator('.daily-period button[value="' + days + '"]');
+  const view = (key) => page.locator('.daily-review-switch button[value="' + key + '"]');
+  assert.equal(await view('cards').getAttribute('aria-pressed'), 'true');
   await period(30).click();
   assert.ok((await page.locator('.daily-ask textarea').inputValue()).includes('Archive'));
-  await choose('trends');
+  await page.locator('.daily-ask summary').click();
+  await page.locator('.daily-ask textarea').fill('My own question');
+  await view('tags').click();
+  assert.equal(await page.locator('.daily-ask textarea').inputValue(), 'My own question');
   assert.equal(await period(30).getAttribute('aria-pressed'), 'true');
   await period(365).click();
+  assert.equal(await view('tags').getAttribute('aria-pressed'), 'true');
   await page.locator('.daily-trend summary').filter({ hasText: '#Archive' }).click();
   await page.locator('.daily-trend[open] .daily-card').first().waitFor();
   assert.equal(await page.locator('.daily-trend[open] .daily-card').count(), 3);
   assert(await page.locator('.daily-review').evaluate((n) => n.scrollWidth <= n.clientWidth + 1));
+  await page.locator('.daily-trend[open] .daily-card').first().click();
+  await page.locator('.detail-nearby summary').waitFor();
+  await page.keyboard.press('Escape');
+  await page.locator('.daily-review-switch button[value=tags][aria-pressed=true]').waitFor();
+  assert.equal(await period(365).getAttribute('aria-pressed'), 'true');
+  await view('cards').click();
+  assert.equal(await page.locator('.daily-review .daily-trend').count(), 0);
+  assert.equal(await page.locator('.daily-review .daily-card').filter({ hasText: 'Archive' }).count(), 3);
 }

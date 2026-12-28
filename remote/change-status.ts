@@ -1,5 +1,6 @@
 import type { D1Database } from '@cloudflare/workers-types';
-import type { McpRequest, WriteOp } from '../src/lib/mcp-request';
+import type { McpRequest } from '../src/lib/mcp-request';
+import { allowsRemoteOperation, type RemotePermission } from '../src/lib/mcp-remote-permissions';
 import { reviewReasons, type ChangeResult as Report, type ReviewReason } from '../src/lib/mcp-results';
 
 const retention = 7 * 86_400_000;
@@ -13,7 +14,7 @@ type ChangeResult = {
 };
 type RecordRow = {
   request_id: string;
-  op: WriteOp;
+  op: RemotePermission;
   status: ChangeResult['status'] | 'saving';
   reason: ReviewReason | null;
   fingerprint: string;
@@ -94,7 +95,7 @@ export async function changeLog(db: D1Database, connection: string, grant: strin
   }
   const audience = await digest('audience');
   return {
-    async status(requestId: string, allowed: WriteOp[]): Promise<ChangeResult> {
+    async status(requestId: string, allowed: RemotePermission[]): Promise<ChangeResult> {
       const unknown = { requestId, status: 'unknown' as const };
       if (!validId(requestId)) return unknown;
       const row = await db
@@ -103,7 +104,7 @@ export async function changeLog(db: D1Database, connection: string, grant: strin
         )
         .bind(connection, audience, requestId, Date.now() - retention)
         .first<RecordRow>();
-      return row && allowed.includes(row.op) ? result(row) : unknown;
+      return row && allowsRemoteOperation(allowed, row.op) ? result(row) : unknown;
     },
 
     async enqueue(
@@ -111,11 +112,12 @@ export async function changeLog(db: D1Database, connection: string, grant: strin
       original: string | undefined,
       retryKey: string | undefined,
       save: () => Promise<void>,
+      permission: RemotePermission,
     ): Promise<ChangeResult | 'mismatch'> {
       const { requestId, createdAt: _, ...payload } = row;
-      // 版が付いた置換と、手動確認が必要な版なしの置換は内容が同じでも区別する。
-      const fingerprint = await digest('payload', payload, original);
-      const retry = retryKey ? await digest('retry', row.op, retryKey) : null;
+      // 転送上の形式は同じでも、チェック専用の許可から全文置換の結果を照会させない。
+      const fingerprint = await digest('payload', { ...payload, op: permission }, original);
+      const retry = retryKey ? await digest('retry', permission, retryKey) : null;
       const now = Date.now();
       const match = `connection=? AND audience=? AND created>? AND
         (retry_key=? OR (fingerprint=? AND
@@ -130,7 +132,7 @@ export async function changeLog(db: D1Database, connection: string, grant: strin
             `INSERT INTO change_status (connection, request_id, audience, op, fingerprint, retry_key, status, created)
            SELECT ?,?,?,?,?,?,'saving',? WHERE NOT EXISTS (SELECT 1 FROM change_status WHERE ${match})`,
           )
-          .bind(connection, requestId, audience, row.op, fingerprint, retry, now, ...params),
+          .bind(connection, requestId, audience, permission, fingerprint, retry, now, ...params),
         db
           .prepare(
             `SELECT * FROM change_status WHERE ${match} ORDER BY retry_key IS ? DESC, rowid DESC LIMIT 1`,

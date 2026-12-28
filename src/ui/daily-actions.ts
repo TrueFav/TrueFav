@@ -26,6 +26,8 @@ export function dailyActions(post: Favorite, changed?: (saved: Favorite) => unkn
   }
   const later = toggle('later'),
     resume = toggle('resume');
+  resume.title = t('resumeHelp');
+  resume.setAttribute('aria-description', resume.title);
   const date = el('input', 'daily-date');
   date.type = 'date';
   const field = el('label', 'daily-field', t('date'));
@@ -61,8 +63,15 @@ export function dailyActions(post: Favorite, changed?: (saved: Favorite) => unkn
       post = await changeDaily(post, patch);
       if (profile !== openedProfile()) return;
       paint('remind' in patch);
+      const { id, daily, savedAt, updatedAt } = post;
+      root.dispatchEvent(
+        new CustomEvent('truefav-daily-change', {
+          bubbles: true,
+          detail: { id, daily, savedAt, updatedAt },
+        }),
+      );
       await changed?.(post);
-      if (profile === openedProfile()) feedback.textContent = t('saved');
+      if (profile === openedProfile()) feedback.textContent = patch.resume ? t('resumeHelp') : t('saved');
     } catch (error) {
       feedback.textContent = userErrorMessage(error, t('error'));
     } finally {

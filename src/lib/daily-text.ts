@@ -12,7 +12,8 @@ const t = translator({
   Reminders: ['다시 보기', '提醒', '提醒'],
   Rediscover: ['다시 발견', '重新发现', '重新探索'],
   Calendar: ['저장 달력', '保存日历', '儲存日曆'],
-  'Recent tags': ['최근 태그', '近期标签', '近期標籤'],
+  Cards: ['카드', '卡片', '卡片'],
+  Tags: ['태그', '标签', '標籤'],
   'Weekly recap': ['주간 요약', '每周回顾', '每週回顧'],
   Recap: ['저장 요약', '保存回顾', '儲存回顧'],
   'Saved around this time': ['이맘때 저장한 카드 보기', '查看这段时间保存的卡片', '查看這段時間儲存的卡片'],
@@ -43,12 +44,11 @@ const t = translator({
     '可从卡片详情添加。完成后原卡片仍会保留。',
     '可從卡片詳細資料加入。完成後仍會保留原卡片。',
   ],
-  'Choose Continue in card details to pick it up here on synced devices.': [
-    '카드 상세 화면에서 이어 보기를 선택하면 동기화한 기기에서도 열 수 있습니다.',
-    '在卡片详情中选择继续查看，可在同步设备上接着打开。',
-    '在卡片詳細資料中選擇繼續查看，即可在同步的裝置上繼續開啟。',
+  'Your Continue selection syncs. Your place in notes and saved articles stays on this device.': [
+    '이어 보기 표시는 동기화됩니다. 메모와 저장한 글에서 읽던 위치는 이 기기에만 남습니다.',
+    '“继续查看”的标记会同步。笔记和已保存文章的阅读位置只保留在此设备上。',
+    '「繼續查看」的標記會同步。筆記和已儲存文章的閱讀位置只保留在此裝置上。',
   ],
-  'Recently saved': ['최근 저장한 카드', '最近保存', '最近儲存'],
   'Recently opened on this device': [
     '이 기기에서 최근에 연 카드',
     '此设备上最近打开的卡片',
@@ -123,7 +123,8 @@ const phrases = {
   reminders: () => t('再表示', 'Reminders'),
   discover: () => t('再発見', 'Rediscover'),
   calendar: () => t('カレンダー', 'Calendar'),
-  trends: () => t('最近のタグ', 'Recent tags'),
+  cards: () => t('カード', 'Cards'),
+  tags: () => t('タグ', 'Tags'),
   week: () => t('今週のまとめ', 'Weekly recap'),
   recap: () => t('振り返り', 'Recap'),
   nearby: () => t('この頃の保存を見る', 'Saved around this time'),
@@ -149,10 +150,9 @@ const phrases = {
     ),
   resumeHelp: () =>
     t(
-      'カードの詳細で「続きから」を選ぶと、同期先でもここから開けます。',
-      'Choose Continue in card details to pick it up here on synced devices.',
+      '「続きから」の指定は同期されます。メモや保存した記事の読書位置は、この端末でのみ記憶します。',
+      'Your Continue selection syncs. Your place in notes and saved articles stays on this device.',
     ),
-  recent: () => t('最近保存したカード', 'Recently saved'),
   history: () => t('この端末で最近開いたカード', 'Recently opened on this device'),
   taskHelp: () =>
     t(

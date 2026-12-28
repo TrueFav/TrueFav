@@ -12,11 +12,17 @@ interface Place {
   warning(message?: string): void;
   failed(message: string): void;
   paused(message: string): void;
+  checkVisibility(): void;
   lost(): void;
 }
 
 // 一覧に接続中の枠だけを、同じカードの詳細に貸す。別の許可や別の投稿には使わない。
 const available = new Map<string, (detail: Place, dialog: HTMLDialogElement) => boolean>();
+const playing = new WeakSet<HTMLIFrameElement>();
+
+export function isPlaying(frame: HTMLIFrameElement) {
+  return playing.has(frame);
+}
 
 function move(frame: HTMLIFrameElement, view: HTMLElement) {
   const parent = view as HTMLElement & { moveBefore?(node: Node, before: Node | null): void };
@@ -56,6 +62,7 @@ export async function mountInlinePlayer(
       current = place;
       // 詳細が close を経ずに差し替わった場合は、一覧の次回表示時に作り直す。
       if (!move(frame, place.view)) place.lost();
+      else place.checkVisibility();
     }
   }
 
@@ -87,6 +94,12 @@ export async function mountInlinePlayer(
     manual: place.manual,
     active: () => current.active(),
     visible: () => current.visible(),
+    playback(active) {
+      if (active) playing.add(frame);
+      else playing.delete(frame);
+      // 詳細への貸出中は返却時に一覧の解放条件を確認する。
+      if (current === place) place.checkVisibility();
+    },
     attach() {
       place.view.append(frame);
       place.attached(frame);

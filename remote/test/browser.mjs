@@ -511,30 +511,41 @@ try {
   assert.equal(complete.status, 'queued');
   const replacement = '撮影機材の変更を確認済み';
   const change = await tool('replace_memo', { id, memo: replacement, readVersion });
-  const manual = await tool('replace_memo', { id: manualTarget, memo: '個別に確認する変更' });
+  const rejected = await (
+    await call(token, 'tools/call', {
+      name: 'replace_memo',
+      arguments: { id: manualTarget, memo: '版のない変更' },
+    })
+  ).json();
   assert.equal(change.status, 'queued');
-  assert.equal(manual.status, 'queued');
+  assert.equal(rejected.result.isError, true);
+  assert.match(rejected.result.content[0].text, /readVersion/);
   const applied = await openLibrary();
   await applied.locator('.post-grid .note-card').filter({ hasText: replacement }).waitFor();
   await queryUntilReady('撮影機材の変更を確認済み', 1);
   assert.equal((await statusOf(change)).status, 'applied');
   assert.equal((await statusOf(complete)).status, 'applied');
   assert.equal((await tool('get_bookmark', { id: task })).memo, '- [x] 撮影機材の三脚');
-  assert.deepEqual(await statusOf(manual), {
-    requestId: manual.requestId,
-    status: 'review',
-    reason: 'version',
-  });
-  assert.equal((await tool('search_bookmarks', { query: '個別に確認する変更' })).total, 0);
+  assert.equal((await tool('search_bookmarks', { query: '版のない変更' })).total, 0);
   const connected = await openPanel(applied);
-  await connected.press('変更を確認');
-  await connected.box.locator('.inbox-card').getByText('個別に確認する変更').waitFor();
-  assert.equal(await connected.box.locator('.inbox-card').count(), 1);
-  await connected.press('見送る');
-  await connected.box.getByText('確認が必要な変更 0件').waitFor();
-  assert.equal((await statusOf(manual)).status, 'dismissed');
+  assert.equal(await connected.box.locator('.inbox-card').count(), 0);
 
-  // 解除後は以前の接続で検索できず、端末のメモだけが残る。
+  // 個別解除は確認を取り消せる。実行しても共有ファイルと端末のメモは残る。
+  const grants = connected.box.locator('.mcp-grants');
+  await grants.locator('summary').click();
+  await grants.getByText('一覧を取得', { exact: true }).click();
+  const revoke = grants.getByRole('button', { name: /このAIだけ解除/ });
+  await revoke.waitFor();
+  applied.once('dialog', (d) => d.dismiss());
+  await revoke.click();
+  assert.equal((await call(token, 'ping')).status, 200);
+  applied.once('dialog', (d) => d.accept());
+  await revoke.click();
+  await grants.getByText(/このAIの許可を取り消しました/).waitFor();
+  assert.equal((await call(token, 'ping')).status, 401);
+  assert.ok(cloudFiles().length > 0);
+
+  // 共有全体を解除してはじめて検索用データも削除する。
   applied.once('dialog', (d) => d.accept());
   await connected.press('接続を解除');
   await connected.box.getByText('接続を解除しました', { exact: true }).waitFor();

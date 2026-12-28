@@ -176,7 +176,6 @@ export interface Settings {
   confirmBeforeSave: boolean;
   tagPromptEnabled: boolean;
   indexArticles: boolean;
-  domainTags: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -184,7 +183,6 @@ export const DEFAULT_SETTINGS: Settings = {
   confirmBeforeSave: true,
   tagPromptEnabled: false,
   indexArticles: true,
-  domainTags: true,
 };
 
 export type WorkTagSite = 'pixiv' | 'niconico' | 'seiga';

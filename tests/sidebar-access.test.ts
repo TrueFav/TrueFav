@@ -97,7 +97,7 @@ test('Web、ページ内の送信元、命令への付加情報や閲覧・保�
   ])
     assert.equal(await send({ ...worker, ...patch }), undefined);
   for (const message of [
-    'truefav.new-tab.pins',
+    { type: 'truefav.new-tab.cards' },
     'truefav:page-panel:request',
     'truefav:side-panel:save',
     { type: command, tabId: 8 },

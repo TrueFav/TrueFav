@@ -6,6 +6,7 @@ interface PlayerRequest {
   active(): boolean;
   visible?(): boolean;
   attach(): void;
+  playback?(playing: boolean): void;
   failed(message: string): void;
   paused?(message: string): void;
   warning?(message?: string): void;
@@ -30,6 +31,12 @@ export async function mountPlayer(policy: PlayerPolicy, frame: HTMLIFrameElement
   const options = { signal: events.signal };
   let loaded = false;
   let warned = false;
+  let playing = false;
+  function playback(active: boolean) {
+    if (playing === active) return;
+    playing = active;
+    request.playback?.(active);
+  }
   // load だけでは再生可否は分からない。一方、公式の通知なしで操作できる枠もある。
   const timeout = setTimeout(() => {
     if (!loaded) return fail('timeout');
@@ -71,6 +78,7 @@ export async function mountPlayer(policy: PlayerPolicy, frame: HTMLIFrameElement
     (event) => {
       const state = policy.event(event, frame.contentWindow);
       if (!state) return;
+      if (state === 'inactive') return playback(false);
       clearTimeout(timeout);
       if (state !== 'ready' && state !== 'playing') return fail(state);
       if (warned) {
@@ -79,6 +87,7 @@ export async function mountPlayer(policy: PlayerPolicy, frame: HTMLIFrameElement
       }
       answered();
       if (state === 'ready') return yieldAfterLoad();
+      playback(true);
       policy.queue.success();
       release();
     },
@@ -87,10 +96,12 @@ export async function mountPlayer(policy: PlayerPolicy, frame: HTMLIFrameElement
   frame.addEventListener(
     'load',
     () => {
+      // 同じ枠の遷移前に届いた再生通知を、新しいページへ持ち越さない。
+      if (loaded) return playback(false);
       loaded = true;
       yieldAfterLoad();
     },
-    { ...options, once: true },
+    options,
   );
   frame.addEventListener('error', () => fail('network'), options);
   try {

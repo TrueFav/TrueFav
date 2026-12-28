@@ -2,7 +2,6 @@ import { checkedBatchTags } from '../lib/batch-tags';
 import { applyBatchTags } from '../lib/client';
 import { tagIcons, type TagAppearance } from '../lib/library-preferences';
 import { reorderPins } from '../lib/pins';
-import { inProfile } from '../lib/profile-context';
 import { tagGroups } from '../lib/query';
 import { planTagMerge, tagVariants } from '../lib/tag-organization';
 import { uiText } from '../lib/i18n';
@@ -22,31 +21,6 @@ export function tagMark(style?: TagAppearance, fallback?: string) {
   const color = style?.color ?? fallback;
   if (color) mark.style.setProperty('--tag-color', color);
   return mark;
-}
-
-// 説明・候補は端末内で作る。接続も、カード情報のクリップボードへのコピーも行わない。
-function aiAdvice() {
-  const box = el('details', 'tag-advice');
-  const prompt = el('textarea');
-  prompt.readOnly = true;
-  prompt.value = label.prompt();
-  prompt.ariaLabel = label.ai();
-  const copy = button(
-    label.copy(),
-    'button secondary',
-    async () => {
-      try {
-        await navigator.clipboard.writeText(prompt.value);
-        copy.textContent = label.copied();
-      } catch {
-        prompt.focus();
-        prompt.select();
-      }
-    },
-    'copy',
-  );
-  box.append(el('summary', '', label.ai()), el('p', '', label.promptHint()), prompt, copy);
-  return box;
 }
 
 function appearancePanel(style: TagAppearance | undefined, set: (change: TagAppearance) => void) {
@@ -195,7 +169,6 @@ function showOrganizer(context: LibraryLayoutContext, demo: boolean, changed: ()
       });
     modal.body.append(choice, hint);
   }
-  if (!demo && !inProfile()) modal.body.append(aiAdvice());
   if (names.length >= 2)
     modal.body.append(
       mergePanel(names, ({ changes }) =>

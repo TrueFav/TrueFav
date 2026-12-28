@@ -1,7 +1,8 @@
 import { hasMobilePublisher, officialServer } from './mcp-publisher';
 import { approveBatch, type BatchProgress } from './mcp-batch';
 import { memoBaseDigest, splitDigest } from './mcp-split';
-import { parseMcpRequest, type McpRequest } from './mcp-request';
+import { parseRemoteRequest, type McpRequest } from './mcp-request';
+import { acceptsRemoteDelivery, remotePermissions } from './mcp-remote-permissions';
 import { commitMcpRequest, getMeta, readBackupBatch, setMeta } from './repository';
 import { automaticOps, startAllowedOperations, supportedAutoOps } from './mcp-auto';
 import { sharingExpiresAt } from './mcp-duration';
@@ -11,7 +12,6 @@ import { finishDelivery, markReceiveError, type ReportBridge } from './mcp-deliv
 import type { ChangeReview, ReviewReason } from './mcp-results';
 import {
   remoteKey,
-  writeOperations,
   type RemotePublisher,
   exclusive,
   isSecret,
@@ -54,7 +54,7 @@ async function deliveryRequest(entry: RemotePublisher, background?: BackgroundDe
 }
 
 // 本文の照合は非同期なので書き込み取引の前に行い、取引内で同じ原文かもう一度調べる。
-// 版情報がない旧形式では、従来どおりチェックだけを変更できる。
+// チェック変更も本文置換も、版情報がない旧形式は取引内で保留する。
 async function matchReadVersion(row: McpRequest, versions: unknown) {
   if (
     row.op !== 'replace' ||
@@ -127,7 +127,7 @@ export function receiveRemoteAuto(
     for (const row of changes) {
       if (!(await authorized())) return applied;
       if (!done.has(row.requestId)) {
-        if (!entry.inbox.allowed.includes(row.op)) continue;
+        if (!acceptsRemoteDelivery(entry.inbox.allowed, row.op)) continue;
         if (!delivery.verified.has(row.requestId)) {
           hold(row, 'unverified');
           continue;
@@ -251,7 +251,7 @@ function parsePending(rows: unknown) {
   if (!Array.isArray(rows) || rows.length > 20) throw new Error('Invalid inbox');
   const seen = new Set<string>();
   return rows.map((value) => {
-    const row = parseMcpRequest(value);
+    const row = parseRemoteRequest(value);
     if (seen.has(row.requestId)) throw new Error('Duplicate request');
     seen.add(row.requestId);
     return row;
@@ -273,7 +273,7 @@ async function notificationEntry(includeInactive = false) {
     entry.inbox.automatic !== false ||
     !Array.isArray(entry.inbox.done) ||
     !Array.isArray(entry.inbox.allowed) ||
-    !entry.inbox.allowed.some((op) => writeOperations.includes(op))
+    !entry.inbox.allowed.some((op) => remotePermissions.includes(op))
   )
     return;
   const connection = await connectionId(entry);
@@ -364,7 +364,9 @@ export function remotePendingFingerprints(
     const latest = await notificationEntry();
     if (!latest || latest.connection !== connection) throw new Error('MCP not active');
     const { allowed, done } = latest.entry.inbox;
-    const waiting = requests.filter((row) => allowed.includes(row.op) && !done.includes(row.requestId));
+    const waiting = requests.filter(
+      (row) => acceptsRemoteDelivery(allowed, row.op) && !done.includes(row.requestId),
+    );
     return fingerprints(connection, waiting);
   });
 }

@@ -1,5 +1,6 @@
 import { uiText } from '../../lib/i18n';
 import type { ShareDays } from '../../lib/mcp-duration';
+import type { ShareSource } from '../../lib/mcp-publisher';
 import type { remoteState } from '../../lib/mcp-remote';
 import { el } from '../elements';
 
@@ -21,6 +22,15 @@ export interface ReviewActions extends PanelActions {
 
 export const editSettingsLabel = () => uiText('共有設定を変更', 'Edit sharing settings');
 export const hint = (message: string) => el('p', 'field-hint', message);
+
+export function sourceNotice(source: ShareSource) {
+  const name = { web: 'Web', chrome: 'Chrome', android: 'Android', ios: 'iOS' }[source];
+  return uiText(
+    '接続したAIには、共有元の種類（{0}）と共有の更新日時、有効期限も伝わります。',
+    'Connected AI apps can also see the source app ({0}), when sharing was updated and when it expires.',
+    name,
+  );
+}
 
 export function remoteOption(parent: HTMLElement, title: string, id: string) {
   const checkbox = el('input');

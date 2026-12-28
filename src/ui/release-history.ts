@@ -5,7 +5,6 @@ import { noticeVersion } from '../lib/release-notice';
 import { browserPlatform } from './app-platform';
 import { button, el } from './elements';
 import { web } from './library-state';
-import { packedSyncGuidance } from './storage-packed';
 import { recentReleases } from './release-entries';
 import {
   type Open,
@@ -350,7 +349,15 @@ export function releaseContents(open: Open) {
           ),
         ]
       : []),
-    ...packedSyncGuidance(),
+    el('h3', '', heading('0.21.2')),
+    el(
+      'p',
+      '',
+      uiText(
+        'Google DriveとDropboxでは、まとめて保存したカードを照合し、変更のない個別ファイルだけを削除するようになりました。',
+        'TrueFav now verifies grouped cards on Google Drive and Dropbox before removing only the individual files that have not changed.',
+      ),
+    ),
     syncActions,
   );
   history.append(

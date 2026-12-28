@@ -100,6 +100,8 @@ function catalog() {
         settingTargets.newTabHome.browser,
         [
           'TrueFav New Tab',
+          uiText('新しいタブに検索候補を表示', 'Show search suggestions on new tabs'),
+          uiText('新しいタブにピン留めを表示', 'Show pinned cards on new tabs'),
           uiText('新しいタブでTrueFavを使う', 'Use TrueFav on new tabs'),
           uiText('ホームに表示する項目と順序', 'Home sections and order'),
           uiText('入力前は検索欄だけを表示', 'Show only search before typing'),
@@ -115,7 +117,7 @@ function catalog() {
           uiText('Web検索と統合', 'Include web search') +
           ' ' +
           uiText('ショートカットを変更', 'Change shortcut') +
-          ' Alt Shift F New Tab',
+          ' Alt Shift F',
       );
     }
     if (artworkCovers) add('advanced', 'phixiv', settingTargets.images.browser, 'pixiv 画像');
@@ -143,12 +145,6 @@ function catalog() {
     if (automations.mcp)
       add('ai', uiText('AIの変更履歴', 'AI change history'), '.mcp-inbox', 'MCP 承認 受信箱 inbox');
   }
-  add(
-    'advanced',
-    uiText('保存元サイトを自動で記録', 'Record source sites'),
-    settingTargets.domainTags.browser,
-    'ドメイン domain',
-  );
   if (!web && articles.capture)
     add(
       'advanced',

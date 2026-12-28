@@ -1,9 +1,18 @@
 import { domainTag, isSiteTag } from './domain-tags';
 import { sharingExpiresAt } from './mcp-duration';
-import { mcpState, setLocalArtworkGrant, projectMcpCard, type McpState } from './mcp-export';
+import { withMcpExport, setLocalArtworkGrant, projectMcpCard, type McpState } from './mcp-export';
 import { remoteState, setRemoteArtworkGrant } from './mcp-remote';
 import { projectRemote, verifyRemoteScope, type RemoteItem } from './mcp-remote-index';
-import { matchesMcpTag, matchesRemoteCard, requiresFilePermission } from './mcp-scope';
+import { allowsRemoteOperation, type RemotePermission } from './mcp-remote-permissions';
+import {
+  matchesMcpTag,
+  matchesRemoteCard,
+  memoFitsChecklist,
+  memoFitsIndex,
+  requiresFilePermission,
+  sharedMemoLimit,
+} from './mcp-scope';
+import { markdownChecklist } from './markdown';
 import { projectSplitEntry, savedArticle, verifyOptions } from './mcp-split';
 import { isNoteUrl } from './note-url';
 import { artworkGranted, artworkSharingId, phixivAvailable, phixivImagePath, phixivLink } from './phixiv';
@@ -12,7 +21,10 @@ import { readBackupBatch, supportsArticle } from './repository';
 import type { Favorite } from './types';
 
 type Cloud = NonNullable<Awaited<ReturnType<typeof remoteState>>>;
-type Target = { kind: 'cloud'; state: Cloud } | { kind: 'local'; state: McpState };
+type Target =
+  | { kind: 'cloud'; state: Cloud }
+  | { kind: 'local'; state: McpState & { allowed: RemotePermission[] } };
+type Edit = Exclude<RemotePermission, 'note' | 'bookmark'>;
 type Fields = Pick<RemoteItem, 'title' | 'author' | 'tags' | 'url' | 'text' | 'memo' | 'fileName'> & {
   article?: string;
   images?: number;
@@ -68,6 +80,9 @@ function summary(post: Favorite, target: Target, now: number, articleDate?: stri
 
 export type CardSharing = ReturnType<typeof summary> & {
   fields?: Fields;
+  edits?: Edit[];
+  limitedChecks?: boolean;
+  limitedReplacement?: boolean;
   artwork?: {
     permitted: boolean;
     enabled: boolean;
@@ -76,11 +91,41 @@ export type CardSharing = ReturnType<typeof summary> & {
   };
   split?: boolean;
   memoExcluded?: boolean;
+  memoExcerpt?: boolean;
+  textExcerpt?: boolean;
   articleExcluded?: boolean;
   imagesExcluded?: boolean;
   phixivImageUnavailable?: true;
   truncated?: boolean;
 };
+
+// 新規カードの作成はこのカードへの変更ではない。追記の許可と本文を読める範囲も別に扱う。
+function editable(post: Favorite, target: Target) {
+  const { state } = target;
+  const edits: Edit[] = [];
+  const allowed = (op: Edit) => allowsRemoteOperation(state.allowed, op);
+  if (allowed('tags') && post.tags.length < 32) edits.push('tags');
+  if (allowed('append') && (post.memo?.length ?? 0) + 2 < sharedMemoLimit) edits.push('append');
+  if (!state.memos || (artworkSharingId(post) && !artworkGranted(post, state))) return { edits };
+
+  // PCファイルにはチェック専用の操作がない。分割共有では全文の照合に対応した接続だけが長文のチェックを扱える。
+  const cloud = target.kind === 'cloud' && target.state;
+  const tasks = cloud && allowed('check') && !!post.memo && markdownChecklist(post.memo).length > 0;
+  const limitedChecks = !!tasks && !memoFitsChecklist(post, target.state);
+  const limitedReplacement = !!cloud && allowed('replace') && !memoFitsIndex(post, cloud);
+  if (tasks && !limitedChecks) edits.push('check');
+  if (allowed('replace') && !limitedReplacement) edits.push('replace');
+  return { edits, limitedChecks, limitedReplacement };
+}
+
+// PCの設定と受信ファイルの許可を同じ記録から読み、ファイルハンドルや接続鍵は返さない。
+function localSettings() {
+  return withMcpExport(async (entry) => {
+    if (!entry) return;
+    const allowed = entry.inbox?.allowed;
+    return { ...entry.state, allowed: Array.isArray(allowed) ? allowed : [] };
+  });
+}
 
 async function preview(entry: Entry, target: Target): Promise<Fields> {
   const { post } = entry;
@@ -140,7 +185,7 @@ export async function cardSharing(
   now = Date.now(),
   cloudOnly = false,
 ): Promise<CardSharing[]> {
-  const [cloud, local] = await Promise.all([remoteState(), cloudOnly ? undefined : mcpState()]);
+  const [cloud, local] = await Promise.all([remoteState(), cloudOnly ? undefined : localSettings()]);
   const targets: Target[] = [];
   if (cloud) {
     const { tag, all, memos, files, phixiv, phixivImages, allowed, split } = cloud;
@@ -166,9 +211,12 @@ export async function cardSharing(
       const result = summary(entry.post, target, now, articleDate);
       if (result.reason) return result;
       const fields = await preview(entry, target);
+      const textExcerpt = !!fields.text && fields.text.length < postText(entry.post).length;
+      const memoExcerpt = !!fields.memo && fields.memo.length < (entry.post.memo?.length ?? 0);
       return {
         ...result,
         fields,
+        ...editable(entry.post, target),
         ...(artworkSharingId(entry.post) &&
           phixivAvailable && {
             artwork: {
@@ -189,9 +237,9 @@ export async function cardSharing(
           fields.phixivUrl &&
           !fields.phixivImageUrl && { phixivImageUnavailable: true as const }),
         split: target.kind === 'cloud' && !!target.state.split,
-        truncated:
-          (!!fields.text && fields.text.length < postText(entry.post).length) ||
-          (!!fields.memo && fields.memo.length < (entry.post.memo?.length ?? 0)),
+        memoExcerpt,
+        textExcerpt,
+        truncated: textExcerpt || memoExcerpt,
       };
     }),
   );

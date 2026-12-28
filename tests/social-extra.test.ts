@@ -73,7 +73,7 @@ test('new services accept only individual items and keep host selection separate
   assert.equal(socialLink(seiga, movie), undefined);
 });
 
-test('Nico and Seiga use matching tab titles and selection; both links land in media with separate tags', async () => {
+test('Nico and Seiga use matching tab titles and selection and show as distinct media sources', async () => {
   for (const [url, site, title, domain] of [
     [movie, 'ニコニコ動画', '雨の散歩 - ニコニコ動画', 'nicovideo.jp'],
     [drawing, 'ニコニコ静画', '雨の散歩 - ニコニコ静画 (イラスト)', 'seiga.nicovideo.jp'],
@@ -85,7 +85,7 @@ test('Nico and Seiga use matching tab titles and selection; both links land in m
     const selection = selectedMediaText({ pageUrl: url, selectionText: ' 説明 ' }, tab.url)!;
     const first = await saveBookmark({ url: tab.url, title: '雨の散歩', text: '', memo: '手書き' }, 'new');
     assert.equal(first.url, url);
-    assert.deepEqual(first.tags, [domain]);
+    assert.deepEqual(first.tags, []);
     await updateTags([first.id], ['旅'], 'add');
     await saveBookmark({ url, title: '差し替え', text: '' }, 'capture', undefined, 'like');
     await saveBookmark(selection, 'append-description');
@@ -97,7 +97,7 @@ test('Nico and Seiga use matching tab titles and selection; both links land in m
       filterPosts([item], {
         text: site + ' 雨の散歩 説明 手書き',
         kind: url === movie ? 'video' : 'image',
-        tags: [domain],
+        sourceSite: domain,
       }),
       [item],
     );

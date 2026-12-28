@@ -11,12 +11,13 @@ import {
   type RemoteItem,
   type RemoteScope,
 } from './mcp-remote-index';
-import { matchesRemoteCard, splitExcerpt, type SplitOptions } from './mcp-scope';
+import { matchesRemoteCard, splitExcerpt, sharedMemoLimit, type SplitOptions } from './mcp-scope';
+import { allowsRemoteOperation } from './mcp-remote-permissions';
 import { isSocialBookmark } from './post-details';
 import { readBackupBatch, supportsArticle } from './repository';
 
 export { splitExcerpt, type SplitOptions };
-export type SplitDetail = { id: string; text?: string; memo?: string; article?: string };
+export type SplitDetail = { id: string; text?: string; memo?: string; article?: string; completeMemo?: true };
 type Item = RemoteItem & { part?: number };
 export type SplitIndex = {
   version: 2;
@@ -28,7 +29,6 @@ export type SplitIndex = {
 
 export const maxParts = 8;
 export const targetPartBytes = 128 * 1024;
-const memoLimit = 100_000;
 export const maxCompactItems = 32_768;
 const encoder = new TextEncoder();
 const bytes = (text: string) => encoder.encode(text).byteLength;
@@ -188,7 +188,7 @@ export function parseSplitPart(text: string, index: SplitIndex, part: number): S
   const expected = index.items.filter((row) => row.part === part);
   check(Array.isArray(rows) && rows.length > 0 && rows.length === expected.length);
   for (const [i, detail] of rows.entries()) {
-    only(detail, ['id', 'text', 'memo', 'article']);
+    only(detail, ['id', 'text', 'memo', 'article', 'completeMemo']);
     const row = expected[i];
     check(detail.id === row.id && Object.keys(detail).length > 1);
     for (const key of fields) {
@@ -197,9 +197,13 @@ export function parseSplitPart(text: string, index: SplitIndex, part: number): S
         check(body === undefined);
         continue;
       }
-      const limit = key === 'memo' && index.details.fullMemos ? memoLimit : excerpt;
+      const limit = key === 'memo' && index.details.fullMemos ? sharedMemoLimit : excerpt;
       check(typeof body === 'string' && body.length > splitExcerpt && body.length <= limit);
       check(remoteExcerpt(body, splitExcerpt) === row[key]);
+    }
+    if (detail.completeMemo !== undefined) {
+      check(detail.completeMemo === true && row.memoTruncated && index.scope.memos);
+      check(allowsRemoteOperation(index.scope.allowed, 'check'));
     }
     if (detail.article !== undefined) {
       check(canHaveArticle(row, index.details));
@@ -245,6 +249,7 @@ export async function projectSplitEntry(
   entry: Entry,
   scope: RemoteScope & { artworkGrants?: string[] },
   details: SplitOptions,
+  longChecklist = false,
 ) {
   const item = projectRemote(entry.post, scope);
   check(item);
@@ -256,6 +261,15 @@ export async function projectSplitEntry(
     item[key] = remoteExcerpt(value, splitExcerpt);
     item[`${key}Truncated`] = true;
   }
+  // 2,000文字ぴったりのメモと、それ以上の本文を切った抜粋は長さから区別できない。
+  // 送る本文を増やさず、対応端末で元の本文に一致した詳細だけを明示する。
+  if (
+    longChecklist &&
+    detail.memo &&
+    detail.memo === entry.post.memo &&
+    allowsRemoteOperation(scope.allowed, 'check')
+  )
+    detail.completeMemo = true;
   if (canHaveArticle(item, details)) {
     const article = await savedArticle(entry);
     if (article) detail.article = article;
@@ -346,6 +360,7 @@ export async function collectSplitRows(
   signal?: AbortSignal,
   compact = false,
   artworkGrants?: string[],
+  longChecklist = false,
 ) {
   verifyOptions(scope, details);
   // 読み取り中の設定変更で、最初に選んだ共有範囲が広がらないようにする。
@@ -370,7 +385,7 @@ export async function collectSplitRows(
     after = batch.after;
     for (const entry of batch.entries) {
       signal?.throwIfAborted();
-      const { item, detail } = await projectSplitEntry(entry, selection, details);
+      const { item, detail } = await projectSplitEntry(entry, selection, details, longChecklist);
       // 全件を読み切る前にも上限を確認。最終的なサイズは分割後の内容で改めて検証する。
       const hasDetail = Object.keys(detail).length > 1;
       let indexSize: number;
@@ -404,8 +419,9 @@ export async function prepareSplitIndex(
   compact = false,
   previous?: string[],
   artworkGrants?: string[],
+  longChecklist = false,
 ) {
-  const input = await collectSplitRows(scope, details, signal, compact, artworkGrants);
+  const input = await collectSplitRows(scope, details, signal, compact, artworkGrants, longChecklist);
   return encodeSplitRows(input, compact, signal, previous);
 }
 

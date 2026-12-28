@@ -2,15 +2,18 @@ import { phixivPlugin } from '../../integrations/artwork';
 import { currentLanguage, uiText } from '../../lib/i18n';
 import { shareDaysOptions, type ShareDays } from '../../lib/mcp-duration';
 import type { RemoteScope } from '../../lib/mcp-remote-index';
-import type { WriteOp } from '../../lib/mcp-request';
+import { publisherSource } from '../../lib/mcp-publisher';
+import type { RemotePermission } from '../../lib/mcp-remote-permissions';
 import { matchesRemoteCard } from '../../lib/mcp-scope';
 import type { SplitOptions } from '../../lib/mcp-split';
 import { el } from '../elements';
 import { library } from '../library-state';
 import { label } from '../mcp-review';
-import { automaticNotice, replacementNotice, toolPermissionsHelp } from './automatic';
+import { automaticNotice, replacementNotice, checkOnlyNotice } from './automatic';
+import { toolPermissionsHelp } from './diagnostics';
 import {
   articleLabel,
+  sourceNotice,
   field,
   fullMemoLabel,
   hint,
@@ -125,9 +128,13 @@ export function sharingOptions(onChange: () => void, current?: Remote) {
       ),
     ),
   );
-  const choices = new Map<WriteOp, HTMLInputElement>();
-  for (const op of ['bookmark', 'note', 'tags', 'append', 'replace'] as const)
+  const choices = new Map<RemotePermission, HTMLInputElement>();
+  for (const op of ['bookmark', 'note', 'tags', 'append', 'check', 'replace'] as const)
     choices.set(op, option(label(op), 'allow-' + op));
+  const check = choices.get('check')!;
+  const replace = choices.get('replace')!;
+  const sourceInfo = hint('');
+  sourceInfo.classList.add('remote-source-notice');
   options.append(hint(replacementNotice()), toolPermissionsHelp());
   const periodLabel = el('label', 'field-label', uiText('検索できる期間', 'Search access period'));
   const period = el('select', 'text-input');
@@ -153,6 +160,8 @@ export function sharingOptions(onChange: () => void, current?: Remote) {
     windowHint.textContent = interval(days());
     onChange();
   };
+  // 「置き換え」に含まれるチェック許可は表示だけ補い、単独で選択した許可とは区別する。
+  let explicitlyChecked = check.checked;
   const allowedOps = () =>
     [...choices].filter(([, checkbox]) => checkbox.checked && !checkbox.disabled).map(([op]) => op);
 
@@ -160,7 +169,6 @@ export function sharingOptions(onChange: () => void, current?: Remote) {
   function syncOptions() {
     tag.input.disabled = tag.input.hidden = tag.label.hidden = all.checked;
     allHint.hidden = !all.checked;
-    const replace = choices.get('replace')!;
     regularSearch.hidden = split.checked;
     extra.hidden = !split.checked;
     full.disabled = !split.checked || !memos.checked;
@@ -169,11 +177,18 @@ export function sharingOptions(onChange: () => void, current?: Remote) {
     if (articles.disabled) articles.checked = false;
     replace.disabled = !memos.checked;
     if (replace.disabled) replace.checked = false;
+    if (!check.disabled) explicitlyChecked = check.checked;
+    if (!memos.checked) explicitlyChecked = false;
+    check.disabled = !memos.checked || replace.checked;
+    check.checked = replace.checked || explicitlyChecked;
   }
 
   // 見積もり・確認・送信のすべてで同じ選択条件を使う。
-  function read(): ShareSelection {
+  function read(origin = current?.origin): ShareSelection {
     syncOptions();
+    const source = origin ? publisherSource(origin) : undefined;
+    sourceInfo.hidden = !source;
+    sourceInfo.textContent = source ? sourceNotice(source) : '';
     const selectedTag = tagged.checked ? tag.input.value.trim().normalize('NFC') : '';
     return {
       scope: {
@@ -182,6 +197,7 @@ export function sharingOptions(onChange: () => void, current?: Remote) {
         memos: memos.checked,
         ...viewing?.(),
         allowed: allowedOps(),
+        ...(source && { source }),
       },
       details: splitDetails(),
       days: days(),
@@ -213,6 +229,7 @@ export function sharingOptions(onChange: () => void, current?: Remote) {
     periodLabel,
     period,
     windowHint,
+    sourceInfo,
   ];
   return { fields, choicesLabel, noteHint, read };
 }
@@ -222,9 +239,9 @@ export function selectedCount(scope: RemoteScope) {
 }
 
 export function remoteSelection(state: Remote): ShareSelection {
-  const { tag, all, files, memos, phixiv, phixivImages, allowed } = state;
+  const { tag, all, files, memos, phixiv, phixivImages, allowed, source } = state;
   return {
-    scope: { tag, all, files, memos, phixiv, phixivImages, allowed },
+    scope: { tag, all, files, memos, phixiv, phixivImages, allowed, source },
     details: state.split,
     days: state.shareDays ?? 7,
   };
@@ -233,6 +250,7 @@ export function remoteSelection(state: Remote): ShareSelection {
 // 依頼権限の順序や自動更新時刻だけで設定変更と判定しない。
 export function sharingChanged(current: Remote, { scope, details, days }: ShareSelection) {
   return (
+    current.source !== scope.source ||
     current.all !== scope.all ||
     current.tag !== scope.tag ||
     current.files !== scope.files ||
@@ -273,6 +291,7 @@ export function confirmSettings(selection: ShareSelection, existing = true) {
       uiText('この内容で共有しますか？', 'Share with these settings?'),
       target + ' · ' + uiText('共有対象は{0}件です。', '{0} cards to share.', selectedCount(scope)),
       scopeSummary(selection),
+      scope.source && sourceNotice(scope.source),
       uiText('検索できる期間', 'Search access period') + ' ' + uiText('{0}日間', '{0} days', days),
       scope.phixiv
         ? uiText('pixivの画像閲覧用リンクはオンです。', 'Viewing links for pixiv are on.')
@@ -285,6 +304,7 @@ export function confirmSettings(selection: ShareSelection, existing = true) {
       scope.phixiv && phixivPlugin?.mcp.trainingNotice(),
       existing && scope.phixiv && phixivPlugin?.mcp.resetNotice(),
       scope.allowed.length > 0 && automaticNotice(),
+      scope.allowed.includes('check') && checkOnlyNotice(),
       scope.allowed.includes('replace') && replacementNotice(),
       existing &&
         uiText(

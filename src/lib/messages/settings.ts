@@ -276,10 +276,10 @@ export const settingsMessages: TranslationTable = {
   'TrueFav settings': ['TrueFav 설정', 'TrueFav 设置', 'TrueFav 設定'],
   General: ['일반', '常规', '常規'],
   Advanced: ['고급 설정', '高级设置', '進階設定'],
-  'Toolbar behavior, automatic display and new tabs': [
-    '툴바 동작, 자동 표시 및 새 탭',
-    '工具栏操作、自动显示和新标签页',
-    '工具列操作、自動顯示和新分頁',
+  'Toolbar behavior and automatic display': [
+    '툴바 동작 및 자동 표시',
+    '工具栏操作和自动显示',
+    '工具列操作和自動顯示',
   ],
   'Social sites': ['소셜 연동', '社交网站', '社交網站'],
   'Demo mode. Changes are temporary and storage connections are disabled.': [
@@ -287,26 +287,6 @@ export const settingsMessages: TranslationTable = {
     '演示模式下的修改不会保留，无法连接存储空间。',
     '示範模式下的修改不會保留，無法連接儲存空間。',
   ],
-  'Record source sites': ['출처 사이트 자동 기록', '自动记录来源网站', '自動記錄來源網站'],
-  'Filter new items by domain. Sources stay separate from personal tags and suggestions.': [
-    '새 항목을 도메인별로 필터링합니다. 출처는 내 태그 및 추천과 분리됩니다.',
-    '可按域名筛选新收藏。来源与个人标签和建议分开显示。',
-    '可按網域篩選新收藏。來源與個人標籤和建議分開顯示。',
-  ],
-  'Also add to ': ['기존 ', '另为已有 ', '另為已有 '],
-  ' saved items': ['개에도 추가', '项添加', '項新增'],
-  'Add domains to existing items?': [
-    '기존 항목에 도메인을 추가할까요?',
-    '为已有项目添加域名？',
-    '為已有項目新增網域？',
-  ],
-  'This adds back sources you removed. Personal tags and save dates stay the same. Changes will sync if connected.':
-    [
-      '직접 지운 출처도 다시 추가됩니다. 내 태그와 저장일은 유지되고 연결된 저장소에 동기화됩니다.',
-      '手动移除的来源会重新添加。个人标签和保存日期不变。连接存储后会同步更改。',
-      '手動移除的來源會重新新增。個人標籤和儲存日期不變。連接儲存後會同步更改。',
-    ],
-  ' items updated': ['개 업데이트됨', ' 项已更新', ' 項已更新'],
   'Saved in this browser. Sync or import a JSONL backup to search articles captured by the extension.': [
     '이 브라우저에 저장됩니다. 동기화하거나 JSONL 백업을 가져오면 확장 프로그램이 저장한 본문을 검색할 수 있습니다.',
     '已保存在此浏览器。同步或导入 JSONL 备份后，可搜索扩展获取的文章正文。',

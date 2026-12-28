@@ -201,7 +201,7 @@ function editBatchTags({ render, refresh }: LibraryView, ids: Set<string>) {
   add.input.focus({ preventScroll: true });
 }
 
-// 新規カードでは保存までフォーム内だけで保持する。保存元サイトの付与はURL確定後に行う。
+// 新規カードでは保存までフォーム内だけで保持する。
 export function tagField(edit?: {
   site: string;
   tags: string[];
@@ -214,26 +214,10 @@ export function tagField(edit?: {
   const isSite = (tag: string) => isSiteTag(tag, site);
   let values = [...(edit?.tags ?? [])];
 
-  // 保存元サイトもタグとして保存するが、画面ではマイタグと分けて操作する。
+  // URL による分類は表示のみ。旧版で記録済みの同名タグは保存時もそのまま残す。
   if (site) {
-    const row = el('label', 'edit-source-site');
-    const include = el('input');
-    include.type = 'checkbox';
-    include.checked = values.some(isSite);
-
-    include.addEventListener('change', () => {
-      if (!include.checked) values = values.filter((tag) => !isSite(tag));
-      else if (values.length < 32) values.push(site);
-      else {
-        include.checked = false;
-        toast(
-          uiText('タグを1つ外すと保存元サイトを追加できます。', 'Remove a tag to make room for the source.'),
-          true,
-        );
-      }
-    });
-
-    row.append(el('span', 'field-label', uiText('保存元サイト', 'Sources')), include, el('span', '', site));
+    const row = el('div', 'edit-source-site');
+    row.append(el('span', 'field-label', uiText('保存元サイト', 'Sources')), el('span', '', site));
     element.append(row);
   }
 

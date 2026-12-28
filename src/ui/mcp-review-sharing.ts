@@ -93,6 +93,8 @@ export function reviewSharing(
   remote: boolean,
   target?: Favorite,
 ): Preview | undefined {
+  // 行番号だけの変更は、発行元・版を照合する自動受信でしか適用できない。
+  if ('lines' in row) return;
   if (!remote && (scope.all !== undefined || scope.split !== undefined)) return;
   if ('id' in row) {
     if (!target || target.updatedAt !== row.base || !matchesRemoteCard(target, scope)) return;

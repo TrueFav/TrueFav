@@ -52,6 +52,18 @@ async function check(page, url, name) {
   });
   await page.reload();
   await cards.nth(2).waitFor();
+  if (page.viewportSize().width === desktop.width) {
+    // タグの相談例はガイドで読める。整理画面からは統合と表示設定に直接進める。
+    await page.locator('.organize-tags').click();
+    const organizer = page.locator('.tag-organizer');
+    await organizer.locator('.tag-merge summary').click();
+    const choices = organizer.locator('.tag-merge select');
+    await choices.nth(1).waitFor();
+    assert.equal(await choices.count(), 2);
+    assert.equal(await organizer.locator('.tag-advice, textarea').count(), 0);
+    await page.keyboard.press('Escape');
+    await organizer.waitFor({ state: 'hidden' });
+  }
   await page.locator('.select-all').click();
   // 端末のクリップボードに触れずに、表示したURLだけが渡り、選択が残ることを確かめる。
   await page.evaluate(() => {

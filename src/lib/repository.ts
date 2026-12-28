@@ -13,7 +13,6 @@ import { bindBeforeRename, bindMemoLinks } from './note-link-store';
 import { useRevisionLinks, type MemoRevision } from './memo-revisions';
 import { prepareArticle } from './article-search';
 import type { ArticleText } from './article';
-import { withDomainTag } from './domain-tags';
 import { checkedBatchTags, type TagChange } from './batch-tags';
 import { normalizePageImage, pageImageTarget } from './page-image';
 import type { PageDetails } from './page-details';
@@ -44,11 +43,11 @@ import { postAuthor, postText } from './post-details';
 import { normalizeAttachments, type Attachments } from './attachments';
 import { libraryRow } from './attachment-summary';
 import { indexFileCard } from './local-file-index';
-import { domainTagsEnabled, notify } from './repository-state';
+import { notify } from './repository-state';
 import { nextDate, validatedRecord } from './library-record';
 import { articleVersionKey, changeArticle, supportsArticle, type ArticleVersion } from './article-store';
 import { memoBase } from './sync-merge';
-import { queueEdit, saveLocalChange, type PendingChange } from './sync-queue';
+import { saveLocalChange } from './sync-queue';
 
 export {
   undoMigration,
@@ -156,16 +155,14 @@ export async function listLibraryPosts() {
 }
 
 // 引き継ぎの案内に必要な情報だけを一度の走査で集め、画像や一覧を保持しない。
-export async function handoffSummary() {
+export async function countTransferCards() {
   const store = (await db()).transaction('posts').objectStore('posts');
   let count = 0;
-  let hasImageNotes = false;
   await scanRecords(store, (post) => {
     if (post.deletedAt || post.trashedAt) return;
     count++;
-    if (post.attachments?.images.length && isNoteUrl(post.url)) hasImageNotes = true;
   });
-  return { count, hasImageNotes };
+  return count;
 }
 
 export async function listPosts(): Promise<Favorite[]> {
@@ -222,7 +219,6 @@ export async function savePost(input: CapturedPost, preview = false): Promise<Re
   if (!prior || prior.deletedAt) {
     const duplicate = await otherSavedLink(tx, captured.id, link);
     if (duplicate) throw new SavedLinkError(duplicate);
-    if (await domainTagsEnabled(tx)) captured.tags = withDomainTag(captured.url, captured.tags ?? []);
   }
 
   const result = mergePostCapture(captured, prior);
@@ -416,8 +412,6 @@ export async function saveBookmark(
     }
   } else if (mode === 'edit') {
     throw new UserError(uiText('ブックマークが見つかりません。', 'Bookmark not found.'));
-  } else if (await domainTagsEnabled(tx)) {
-    page.tags = withDomainTag(page.url, page.tags);
   }
 
   if (action) {
@@ -517,31 +511,6 @@ export async function saveNote(
   edits.set(saved.id, { previous: old?.updatedAt ?? null, item: libraryRow(saved) });
   notify(edits);
   return saved;
-}
-
-export async function addDomainTags(): Promise<number> {
-  const tx = (await db()).transaction(['posts', 'pending'], 'readwrite');
-  const store = tx.objectStore('posts');
-  const edits: PendingChange[] = [];
-
-  await commitWrites(tx, async () => {
-    await scanRecords(store, (item) => {
-      if (item.deletedAt || item.trashedAt) return;
-      const tags = withDomainTag(item.url, item.tags);
-      if (tags === item.tags) return;
-
-      const before = memoBase(item);
-      item.tags = tags;
-      item.updatedAt = nextDate(item.updatedAt);
-      store.put(item);
-      edits.push({ id: item.id, updatedAt: item.updatedAt, memoBase: before });
-    });
-    // scanRecords のコールバックは同期的。画像を含むカードは持ち越さず、同期待ちの版だけ処理する。
-    await Promise.all(edits.map((edit) => queueEdit(tx, edit)));
-  });
-
-  if (edits.length) notify();
-  return edits.length;
 }
 
 export function updateMemo(id: string, memo: string, baseMemo?: string, revision?: MemoRevision) {

@@ -11,7 +11,7 @@ import {
   type RemoteScope,
   type RemoteItem,
 } from '../src/lib/mcp-remote-index';
-import { parseMcpRequest, type McpRequest } from '../src/lib/mcp-request';
+import { parseMcpRequest, parseRemoteRequest, type McpRequest } from '../src/lib/mcp-request';
 import { removePosts, saveBookmark, saveNote, updateTrash } from '../src/lib/repository';
 import { attached, blue, red } from './image-fixture';
 
@@ -52,7 +52,7 @@ function fixture(snapshot: string | null = body(), write = false) {
       return snapshot;
     },
     async enqueue(row: McpRequest, originalMemo?: string) {
-      rows.push(parseMcpRequest(row));
+      rows.push(parseRemoteRequest(row));
       if (originalMemo !== undefined) originals.set(row.requestId, originalMemo);
     },
   };
@@ -74,6 +74,28 @@ function fixture(snapshot: string | null = body(), write = false) {
   const call = (name: string, args: unknown = {}) => rpc('tools/call', { name, arguments: args });
   return { send, rpc, call, rows, store, originals };
 }
+
+test('操作の診断は同じ接続の一覧と一致し、旧クライアントでも権限外の操作やカードの内容を返さない', async () => {
+  for (const write of [true, false]) {
+    const { rpc, call, store, rows } = fixture(body({ ...scope, allowed: ['note'] }), write);
+    const names = (await rpc('tools/list')).result.tools.map((entry: { name: string }) => entry.name);
+    const { structuredContent, content } = (await call('get_statistics')).result;
+    assert.deepEqual(structuredContent.availableTools, names);
+    assert.equal(names.includes('create_note'), write);
+    assert.ok(!names.includes('replace_memo') && !names.includes('get_change_status'));
+    assert.deepEqual(JSON.parse(content[0].text), structuredContent);
+    const legacy = await rpc(
+      'tools/call',
+      { name: 'get_statistics' },
+      { 'MCP-Protocol-Version': '2025-03-26' },
+    );
+    assert.deepEqual(JSON.parse(legacy.result.content[0].text), structuredContent);
+    assert.equal(legacy.result.structuredContent, undefined);
+    assert.ok(!legacy.result.content[0].text.includes(item.id));
+    assert.equal(store.reads, 3);
+    assert.deepEqual(rows, []);
+  }
+});
 
 test('全共有形式で許可したpixiv作品だけにphixivのリンクを添え、検索・集計には元のURLを使う', async () => {
   const url = 'https://www.pixiv.net/artworks/123?source=example#page';
@@ -225,7 +247,13 @@ test('分割共有は通常検索・統計に索引だけを使い、指定さ�
     names.find((entry: any) => entry.name === 'search_bookmarks').inputSchema.properties.detail.enum,
     ['text', 'memo', 'article'],
   );
-  assert.equal((await call('get_statistics')).result.structuredContent.cards, 2);
+  const stats = (await call('get_statistics')).result.structuredContent;
+  assert.equal(stats.cards, 2);
+  assert.deepEqual(
+    stats.availableTools,
+    names.map((entry: { name: string }) => entry.name),
+  );
+  assert.equal(reads, 0);
   for (const query of ['末尾だけの語', article, '投稿末尾']) {
     assert.equal((await call('search_bookmarks', { query })).result.structuredContent.total, 0);
   }
@@ -512,7 +540,11 @@ test('ツールの許可は接続と索引の積集合。5種類の変更を依�
     create_bookmark: { url: 'https://example.com/', tags },
     add_tags: { id, tags },
     append_memo: { id, memo },
-    replace_memo: { id, memo },
+    replace_memo: {
+      id,
+      memo,
+      readVersion: (await call('get_bookmark', { id })).result.structuredContent.readVersion,
+    },
   };
   for (const [name, args] of Object.entries(writes)) {
     const { result: reply } = await call(name, args);
@@ -544,7 +576,7 @@ test('ツールの許可は接続と索引の積集合。5種類の変更を依�
   assert.equal((await partial.call('create_bookmark', writes.create_bookmark)).error.code, -32602);
 });
 
-test('get_bookmarkで読んだ版はカード・日時・空白を含む本文まで照合する。版なしの依頼は旧形式で残す', async () => {
+test('get_bookmarkで読んだ版はカード・日時・空白を含む本文まで照合する。版なしの置き換えは受け付けない', async () => {
   const sharing: RemoteScope = { ...scope, memos: true, allowed: ['replace', 'append'] };
   const card = { ...item, memo: '- [ ] 買い物\n' };
   const { id } = card;
@@ -570,8 +602,10 @@ test('get_bookmarkで読んだ版はカード・日時・空白を含む本文�
   assert.equal(rows.length, 0);
   const checked = await call('replace_memo', { id, readVersion, memo: '買い物は明日\n' });
   assert.equal(checked.result.structuredContent.status, 'queued');
-  assert.equal((await call('replace_memo', { id, memo })).result.structuredContent.status, 'queued');
-  assert.equal(rows.length, 2);
+  const missing = (await call('replace_memo', { id, memo })).result;
+  assert.equal(missing.isError, true);
+  assert.match(missing.content[0].text, /readVersion/);
+  assert.equal(rows.length, 1);
   assert.deepEqual([...originals], [[rows[0].requestId, card.memo]]);
   assert.ok(rows.every((row) => row.op === 'replace' && row.base === date && !('readVersion' in row)));
 });
@@ -628,15 +662,98 @@ test('置き換えを許可した接続のメモ全文だけに版を渡す。�
   }
 });
 
+test('分割・複数ページとも長文は詳細の行だけを返し、版の一致するチェック差分以外は送らない', async () => {
+  const sharing: RemoteScope = { ...scope, memos: true, allowed: ['replace'] };
+  const details = { articles: false, fullMemos: true };
+  const memo = '- [ ] 先頭\r\n' + '文'.repeat(92_000) + '\r\n- [X] 末尾\n```\n- [ ] コード\n```';
+  const id = item.id;
+  const flag = 'set_checklist_item';
+  for (const paged of [false, true]) {
+    let detail = '';
+    let page = '';
+    let snapshot = '';
+    async function prepare(value: string, completeMemo?: true) {
+      detail = JSON.stringify([{ id, memo: value, completeMemo }]);
+      const index: SplitIndex = {
+        version: 2,
+        scope: sharing,
+        details,
+        items: [{ ...item, memo: value.slice(0, 240), memoTruncated: true, part: 0 }],
+        parts: [await splitDigest(detail)],
+      };
+      page = encodeSplitIndex(index, true);
+      snapshot = paged
+        ? JSON.stringify({ version: 3, scope: sharing, details, pages: [await describePage(index, page)] })
+        : page;
+    }
+    const { call, store, rows, originals } = fixture(null, true);
+    Object.assign(store, {
+      read: async () => snapshot,
+      readPages: async () => new Map([[0, page]]),
+      readPart: async () => detail,
+      changeLog: async () => ({
+        enqueue: async (
+          row: McpRequest,
+          _memo: string,
+          _key: string,
+          save: () => Promise<void>,
+          op: string,
+        ) => {
+          assert.equal(op, 'check');
+          await save();
+          return { status: 'queued', requestId: row.requestId };
+        },
+      }),
+    });
+    const read = async (offset = 0) =>
+      (await call('get_bookmark', { id, detail: 'memo', offset })).result.structuredContent;
+    await prepare(memo);
+    assert.equal((await read()).readVersion, undefined);
+    await prepare(memo, true);
+    const summary = (await call('get_bookmark', { id })).result.structuredContent;
+    assert.equal(summary.readVersion, undefined);
+    assert.equal(summary.checklistLines, undefined);
+    const first = await read();
+    assert.equal(first.checklistOnly, true);
+    assert.equal(first.nextOffset, 4000);
+    assert.equal(first.content.length, 4000);
+    assert.deepEqual(first.checklistLines, [{ line: 1, checked: false }]);
+    const last = await read(92_000);
+    assert.deepEqual(last.checklistLines, [{ line: 3, checked: true }]);
+    const args = { id, readVersion: last.readVersion, lines: [3], checked: false };
+    assert.equal(
+      (await call('replace_memo', { id, readVersion: last.readVersion, memo: '新しい内容' })).result.isError,
+      true,
+    );
+    for (const lines of [[2], [5], [3, 5], [3, 3]])
+      assert.equal((await call(flag, { ...args, lines })).result.isError, true);
+    assert.equal((await call(flag, { ...args, checked: true })).result.structuredContent.status, 'unchanged');
+    assert.equal(rows.length, 0);
+    const sent = (await call(flag, args)).result.structuredContent;
+    assert.equal(sent.status, 'queued');
+    assert.equal(originals.get(sent.requestId), memo);
+    assert.equal(rows.length, 1);
+    assert.equal('memo' in rows[0], false);
+    assert('lines' in rows[0] && !rows[0].checked);
+    assert.deepEqual(rows[0].lines, [3]);
+    assert.ok(Buffer.byteLength(JSON.stringify(rows[0])) < 512);
+    await prepare(memo + '追記', true);
+    assert.equal((await call(flag, args)).result.isError, true);
+    await prepare(memo);
+    assert.equal((await call(flag, args)).result.isError, true);
+    assert.equal(rows.length, 1);
+  }
+});
+
 test('MCPの置き換えは字下げと末尾の空白・改行を維持し、チェックだけの変更を判別できる', async () => {
   const before = '  - [ ] 地図\r\n- [ ] 宿\n- [ ] 切符\n- [ ] 交通  \n';
   const source = body({ ...scope, memos: true, allowed: ['replace'] }, [{ ...item, memo: before }]);
   const { call, rows } = fixture(source, true);
-  const { id, memo } = (await call('get_bookmark', { id: item.id })).result.structuredContent;
+  const { id, memo, readVersion } = (await call('get_bookmark', { id: item.id })).result.structuredContent;
   assert.equal(memo, before);
   const checked = before.replaceAll('[ ]', '[x]');
   for (const next of [checked, checked.trimStart(), checked.trimEnd(), checked + ' ', checked + '追記']) {
-    const result = (await call('replace_memo', { id, memo: next })).result.structuredContent;
+    const result = (await call('replace_memo', { id, memo: next, readVersion })).result.structuredContent;
     assert.equal(result.status, 'queued');
     const row = parseMcpRequest(JSON.parse(JSON.stringify(rows.at(-1))));
     assert.ok(row.op === 'replace');

@@ -75,9 +75,11 @@ test('最近7日と前7日のマイタグを分離し、7日以上前のカー�
     card(String(day), day, { tags: ['喫茶店', 'example.com'] }),
   );
   const a = dailyModel(posts, day);
-  assert.deepEqual(a.tags, [{ name: '喫茶店', count: 7, previous: 7 }]);
+  const review = reviewPeriod(a.recent, day, 7);
+  assert.deepEqual(review.tags, [{ name: '喫茶店', count: 7, previous: 7 }]);
   assert.equal(a.week.length, 7);
-  assert.equal(a.previousCount, 7);
+  assert.deepEqual(a.week, review.current);
+  assert.equal(review.previous.length, 7);
   assert.equal(a.discover.length, 3);
   assert.ok(a.discover.every((p) => Number(p.id) >= 7));
   assert.deepEqual(a.discover, dailyModel([...posts].reverse(), day).discover);
@@ -182,8 +184,15 @@ test('7・30・365日ごとに前期間との増減を比較し、消えたタ�
     ]);
     assert.equal(review.from, shiftDay(day, 1 - days));
     assert.equal(review.prior, shiftDay(day, 1 - 2 * days));
-    assert.deepEqual(dailyModel(items, day, ['week']).review.tags, []);
+    assert.deepEqual(dailyModel(items, day, ['week']).week, reviewPeriod(items, day, 7).current);
   }
+});
+
+test('今週のまとめはタグを読まず、続きからだけのときは週の一覧も作らない', () => {
+  const entry = card('week');
+  Object.defineProperty(entry, 'tags', { get: () => assert.fail('タグの集計は振り返りだけ') });
+  assert.deepEqual(dailyModel([entry], day, ['week']).week, [entry]);
+  assert.deepEqual(dailyModel([entry], day, ['resume']).week, []);
 });
 
 test('見出しの5言語切替は初期化後にも効く', () => {
@@ -198,6 +207,10 @@ test('見出しの5言語切替は初期化後にも効く', () => {
     })) {
       setLanguage(locale);
       assert.equal(dailyText('today'), title);
+      if (locale !== 'en') {
+        assert.notEqual(dailyText('cards'), 'Cards');
+        assert.notEqual(dailyText('tags'), 'Tags');
+      }
       assert.ok(periodLabel(365, true).includes('365'));
       assert.ok(periodLabel(30).includes('30'));
       assert.ok(dailyText('another').includes('3'));

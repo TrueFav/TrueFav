@@ -1,3 +1,8 @@
+import { webext } from './extension';
+import type { ShareSource } from './mcp-remote-index';
+
+export type { ShareSource };
+
 // WebViewの保存先は変えず、公式サーバーの共有操作だけをアプリの通信経路に渡す。
 // 共有範囲、コード検証、失敗時の停止処理はすべて mcp-remote.ts が担当する。
 export const officialServer = 'https://truefav-mcp.truefav.workers.dev';
@@ -22,6 +27,13 @@ export function hasMobilePublisher() {
 // アプリからの接続でも、独自サーバーには端末の情報を伝えない。
 export function pairingReturnTarget(origin: string) {
   return origin === officialServer ? mobilePublisher?.returnTo : undefined;
+}
+
+// 接続元の種類だけを区別する。拡張ID、機種や端末ごとの識別子は送らない。
+export function publisherSource(origin: string): ShareSource | undefined {
+  if (origin !== officialServer) return;
+  if (mobilePublisher) return mobilePublisher.returnTo === 'android' ? 'android' : 'ios';
+  return webext()?.runtime?.id ? 'chrome' : 'web';
 }
 
 export async function publishRequest(origin: string, request: PublisherRequest) {

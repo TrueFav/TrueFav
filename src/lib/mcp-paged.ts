@@ -74,8 +74,9 @@ export async function preparePagedIndex(
   signal?: AbortSignal,
   previous?: string[],
   artworkGrants?: string[],
+  longChecklist = false,
 ) {
-  const input = await collectSplitRows(scope, details, signal, true, artworkGrants);
+  const input = await collectSplitRows(scope, details, signal, true, artworkGrants, longChecklist);
   // 小規模な共有では、目次を別途取りに行く費用を増やさない。
   const single = () => encodeSplitRows(input, true, signal, previous);
   if (input.rows.length <= pageCards && input.indexBytes + input.rows.length <= pageBytes) return single();

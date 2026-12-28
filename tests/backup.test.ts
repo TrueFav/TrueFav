@@ -140,10 +140,7 @@ test('メモと記事のピンを指定順で追加し、既存のピンやゴ�
   const { file } = await backupBlob();
   const content = await file.text();
   assert(!content.includes(d.id));
-  const legacy = await backupBlob(undefined, undefined, {
-    legacyHandoff: true,
-  });
-  assert.doesNotMatch(await legacy.file.text(), /"pin":/);
+  assert.match(content, /"pin":/);
   const parts: Blob[] = [];
   await writeBackup(
     async (block) => {

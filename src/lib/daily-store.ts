@@ -7,6 +7,7 @@ import { nextDate } from './library-record';
 import { stableNoteUrl } from './note';
 import { bindMemoLinks } from './note-link-store';
 import { libraryDatabase } from './profile-context';
+import { clearReadingPosition } from './reading-position';
 import { notify } from './repository-state';
 import { memoBase } from './sync-merge';
 import { saveLocalChange } from './sync-queue';
@@ -59,7 +60,10 @@ export async function changeDaily(post: Favorite, patch: DailyPatch): Promise<Fa
   const saved = { ...old, updatedAt };
   if (daily) saved.daily = daily;
   else delete saved.daily;
-  await commitWrites(tx, () => saveLocalChange(tx, saved, memoBase(old)));
+  await commitWrites(tx, () => {
+    if (patch.resume !== undefined) clearReadingPosition(tx.objectStore('meta'), old.id);
+    return saveLocalChange(tx, saved, memoBase(old));
+  });
   return publish(saved, old.updatedAt);
 }
 

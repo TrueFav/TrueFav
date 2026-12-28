@@ -56,12 +56,12 @@ test('他の版にしかない機能や未対応プロファイルへの移動�
   assert.equal(destination(appPlatform('web'), 'social', 'video-thumbnails'), undefined);
   assert.equal(destination(appPlatform('web'), 'mobile', 'iphone'), '.shortcut-guide');
   assert.equal(destination(mobile, 'mobile', 'iphone'), undefined);
-  for (const anchor of ['quick-search', 'new-tab', 'new-tab-suggestions']) {
+  for (const anchor of ['quick-search']) {
     assert.equal(destination(appPlatform('extension'), 'chrome', anchor), '.quick-search-settings');
     assert.equal(destination(appPlatform('web'), 'chrome', anchor), undefined);
     assert.equal(destination(mobile, 'chrome', anchor), undefined);
   }
-  for (const anchor of ['new-tab-home', 'new-tab-visibility']) {
+  for (const anchor of ['new-tab', 'new-tab-suggestions', 'new-tab-home', 'new-tab-visibility']) {
     assert.equal(destination(appPlatform('extension'), 'chrome', anchor), '#new-tab-home-settings');
     assert.equal(destination(appPlatform('web'), 'chrome', anchor), undefined);
     assert.equal(destination(mobile, 'chrome', anchor), undefined);

@@ -38,8 +38,6 @@ type Stats = { count: number; articles: number };
 type Counts = { searches: number; pinned: number; cards?: number };
 export interface BackupExtras {
   includeShortcuts?: boolean;
-  // 旧版の拡張への引き継ぎだけは、その版が受け取れる設定に限定する。
-  legacyHandoff?: boolean;
   record?: (id: string, updatedAt: string, articleDigest?: string | null) => void;
 }
 type Progress = (count: number) => void;
@@ -117,7 +115,7 @@ export async function writeBackup(
   options?: BackupExtras,
 ): Promise<Stats> {
   // MCPの投影時は設定が渡されても検索履歴・ピンを読まず、通常バックアップの保存実績も残さない。
-  const includePins = !projection && !options?.legacyHandoff;
+  const includePins = !projection;
   const appearance = includePins ? await portableAppearances() : undefined;
   const cardRanks = new Map(includePins ? (await listCardPins()).map((id, i) => [id, i + 1] as const) : []);
   let saved: LibraryShortcuts | undefined;

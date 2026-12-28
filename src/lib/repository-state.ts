@@ -1,4 +1,3 @@
-import type { Settings } from './types';
 import { isCredentialKey, protectCredential, readCredential } from './credential-store';
 import { webext } from './extension';
 import { commitWrites, request } from './indexed-db';
@@ -64,10 +63,4 @@ export async function setMeta(key: string, value: unknown): Promise<void> {
   await commitWrites(tx, () => {
     tx.objectStore('meta').put(value, key);
   });
-}
-
-// カードを作成する取引の中で、直近の保存元サイトの設定を確認する。
-export async function domainTagsEnabled(tx: IDBTransaction) {
-  const settings = await request<Settings | undefined>(tx.objectStore('meta').get('settings'));
-  return settings?.domainTags !== false;
 }

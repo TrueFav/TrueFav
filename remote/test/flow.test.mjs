@@ -668,6 +668,10 @@ test('延長対応の確認と、正しい期間、コード、端末が揃っ�
     phixiv: true,
     phixivImages: true,
     phixivPerWork: true,
+    checkOnly: true,
+    shareSource: true,
+    longChecklist: true,
+    grantManagement: true,
   });
   const verifier = random(),
     code = await connect(digest(verifier));
@@ -760,7 +764,7 @@ for (const days of [7, 30, 90]) {
   });
 }
 
-test('全文置換は読取時の版と発行元の両方を確認できる。旧クライアントは従来どおり送信できる', async (t) => {
+test('全文置換は読取時の版と発行元の両方を確認できる。版のない置き換えは送信しない', async (t) => {
   const { connect, publish, authorize, call, cloud, close } = await setup();
   t.after(close);
   const verifier = random();
@@ -799,13 +803,13 @@ test('全文置換は読取時の版と発行元の両方を確認できる。�
   const current = await read();
   const edit = await tool('replace_memo', { ...args, readVersion: current });
   const matched = edit.structuredContent.requestId;
-  const legacy = (await tool('replace_memo', args)).structuredContent.requestId;
+  assert.equal((await tool('replace_memo', args)).isError, true);
   const checked = async () => (await publish(token, 'pending', { verify: true })).json();
   const pending = await checked();
-  assert.deepEqual(new Set(pending.verified), new Set([matched, legacy]));
+  assert.deepEqual(new Set(pending.verified), new Set([matched]));
   const base = Buffer.from(digest(JSON.stringify([matched, data.items[0].memo])), 'base64url');
   assert.deepEqual(pending.versionVerified, { [matched]: base.toString('hex') });
-  assert.equal(pending.rows.length, 2);
+  assert.equal(pending.rows.length, 1);
   assert.ok(
     pending.rows.every((row) => row.memo === args.memo && !('receipt' in row) && !('readVersion' in row)),
   );
@@ -820,11 +824,11 @@ test('全文置換は読取時の版と発行元の両方を確認できる。�
   assert.notEqual(swapped, receipt);
   saved.data = JSON.stringify({ ...original, receipt: swapped });
   const changedDigest = await checked();
-  assert.deepEqual(changedDigest.verified, [legacy]);
+  assert.deepEqual(changedDigest.verified, []);
   assert.deepEqual(changedDigest.versionVerified, {});
   saved.data = JSON.stringify({ ...original, memo: '変更した本文' });
   const tampered = await checked();
-  assert.deepEqual(tampered.verified, [legacy]);
+  assert.deepEqual(tampered.verified, []);
   assert.deepEqual(tampered.versionVerified, {});
 });
 

@@ -1,19 +1,20 @@
 import { mediaPost } from '../../lib/social';
+import type { PlayerState } from '../embeds/contract';
 
 type PlayerMessage = Pick<MessageEvent, 'origin' | 'source' | 'data'>;
-export type TiktokPlayerIssue = 'invalid' | 'network' | 'playback' | 'unknown';
 
 // https://developers.tiktok.com/docs/en/embed-player
 // 準備完了後に投稿の取得に失敗する場合がある。再生開始とは分けて扱う。
-export function tiktokPlayerEvent(
-  event: PlayerMessage,
-  sender: Window | null,
-): 'ready' | 'playing' | TiktokPlayerIssue | undefined {
+export function tiktokPlayerEvent(event: PlayerMessage, sender: Window | null): PlayerState | undefined {
   if (!sender || event.source !== sender || event.origin !== 'https://www.tiktok.com') return;
   const message = event.data;
   if (message?.['x-tiktok-player'] !== true) return;
   if (message.type === 'onPlayerReady') return 'ready';
-  if (message.type === 'onStateChange' && message.value === 1) return 'playing';
+  if (message.type === 'onStateChange') {
+    if (message.value === 1) return 'playing';
+    // 初期化・終了・一時停止・バッファリング。再開通知があれば解放予約を取り消す。
+    if ([-1, 0, 2, 3].includes(message.value)) return 'inactive';
+  }
   if (message.type !== 'onPlayerError') return;
 
   // 自動再生の失敗 (3002) だけなら、利用者が再生できるので枠を残す。
@@ -28,7 +29,7 @@ export function tiktokPlayerEvent(
 
 export function tiktokPlayerFailed(event: PlayerMessage, sender: Window | null) {
   const state = tiktokPlayerEvent(event, sender);
-  return state !== undefined && state !== 'ready' && state !== 'playing';
+  return state !== undefined && state !== 'ready' && state !== 'playing' && state !== 'inactive';
 }
 
 // https://developers.tiktok.com/doc/embed-player

@@ -156,7 +156,7 @@ async function check(page, url) {
   await inbox.waitFor({ state: 'detached' });
   await open(board);
   assert.equal(await home.locator('h2').innerText(), 'ボード');
-  assert.equal(await home.locator('.daily-overview button:visible').count(), 8);
+  assert.equal(await home.locator('.daily-overview button:visible').count(), 7);
   for (const key of ['reminders', 'later', 'resume', 'tasks']) {
     const value = home.locator('.daily-overview [data-section="' + key + '"] .daily-total');
     assert.equal(await value.innerText(), key === 'tasks' ? '0' : '1');
@@ -165,6 +165,7 @@ async function check(page, url) {
   await shot('board');
   await tab('resume');
   await home.locator('.daily-done').waitFor();
+  assert.equal(await home.locator('.daily-content .daily-card').count(), 1);
   await tab('board');
   await home.locator('.daily-overview').waitFor();
   await tab('reminders');
@@ -182,7 +183,9 @@ async function check(page, url) {
   await home.locator('.daily-ask summary').click();
   const draft = await home.locator('.daily-ask textarea').inputValue();
   assert.ok(draft.includes('7') && !draft.includes('散歩'));
-  await tab('trends');
+  await home.locator('.daily-review-switch button[value=tags]').click();
+  assert.equal(await home.locator('.daily-ask textarea').inputValue(), draft);
+  await geometry();
   await tab('discover');
   await geometry();
   await tab('journal');

@@ -1,4 +1,4 @@
-import type { FeedItem, FeedSource } from '../integrations/social-feed';
+import { validateSource, type FeedItem, type FeedSource } from '../integrations/social-feed';
 import { createBookmark } from './bookmark';
 import { requireMain } from './feed-session';
 import { insertIncomingLink } from './incoming-link';
@@ -40,8 +40,7 @@ export async function saveFeedItems(
   active: () => boolean = () => true,
 ) {
   requireMain();
-  // YouTubeのAPI応答は一覧での一時表示に限定。クラウド同期やバックアップに残さない。
-  if (source.site === 'youtube') throw Error('Preview only');
+  validateSource(source);
   return saveLinks(items, active, async (item) => {
     const url = safeUrl(item.url, true);
     if (!url) return;

@@ -1,5 +1,7 @@
 import { phixivAvailable, validArtworkId } from './phixiv';
+import { officialServer, publisherSource } from './mcp-publisher';
 import { prepareRemoteIndex, type RemoteScope } from './mcp-remote-index';
+import { allowsRemoteOperation, remotePermissions } from './mcp-remote-permissions';
 import { prepareSplitIndex, splitDigest, type SplitOptions } from './mcp-split';
 import { preparePagedIndex } from './mcp-paged';
 import { shareDaysOptions, sharingExpiresAt, type ShareDays } from './mcp-duration';
@@ -7,7 +9,6 @@ import { setMeta } from './repository';
 import { normalizeTags } from './validation';
 import {
   remoteKey,
-  writeOperations,
   type RemotePublisher,
   PublisherFailure,
   publisherIssue,
@@ -17,7 +18,7 @@ import {
 } from './mcp-remote-connection';
 
 const day = 86_400_000;
-function scope(input: RemoteScope): RemoteScope {
+function scope(input: RemoteScope, source?: RemoteScope['source']): RemoteScope {
   const tag = input.all === true ? '' : normalizeTags([input.tag])[0];
   if (
     (input.all === true ? input.tag !== '' : input.all !== undefined || !tag) ||
@@ -26,8 +27,8 @@ function scope(input: RemoteScope): RemoteScope {
     (input.phixiv !== undefined && input.phixiv !== true) ||
     (input.phixivImages !== undefined && (input.phixivImages !== true || !input.phixiv)) ||
     !Array.isArray(input.allowed) ||
-    input.allowed.some((op) => !writeOperations.includes(op)) ||
-    (!input.memos && input.allowed.includes('replace'))
+    input.allowed.some((op) => !remotePermissions.includes(op)) ||
+    (!input.memos && (input.allowed.includes('replace') || input.allowed.includes('check')))
   )
     throw new Error('Invalid scope');
   return {
@@ -37,7 +38,9 @@ function scope(input: RemoteScope): RemoteScope {
     memos: input.memos,
     ...(input.phixiv === true && { phixiv: true as const }),
     ...(input.phixivImages === true && { phixivImages: true as const }),
-    allowed: [...new Set(input.allowed)],
+    allowed: [...new Set(input.allowed)].filter((op) => op !== 'check' || !input.allowed.includes('replace')),
+    // 初回も更新時も同じキー順で直列化し、差分がないときに再送しない。
+    ...(source && { source }),
   };
 }
 
@@ -51,6 +54,7 @@ function prepare(
   boundaries?: string[],
   paged = false,
   grants?: string[],
+  longChecklist = false,
 ): Promise<Prepared> {
   // 許可IDの一覧は端末から出さない。個別許可のない旧設定からの更新では、
   // 旧サーバーが全作品のリンクを生成しないよう、従来のフラグも送らない。
@@ -60,10 +64,10 @@ function prepare(
     delete wire.phixiv;
     delete wire.phixivImages;
   }
-  if (split && paged) return preparePagedIndex(wire, split, undefined, boundaries, ids);
+  if (split && paged) return preparePagedIndex(wire, split, undefined, boundaries, ids, longChecklist);
   return split === undefined
     ? prepareRemoteIndex(wire, ids)
-    : prepareSplitIndex(wire, split, undefined, compact, boundaries, ids);
+    : prepareSplitIndex(wire, split, undefined, compact, boundaries, ids, longChecklist);
 }
 
 async function publishParts(entry: RemotePublisher, result: PreparedSplit) {
@@ -114,12 +118,17 @@ export async function publish(entry: RemotePublisher, force: boolean, prepared?:
     const result =
       prepared ??
       (await prepare(
-        scope({ ...state, allowed: entry.inbox.allowed }),
+        // 初回・設定変更時に確定した共有元だけを保つ。旧接続の通常更新では追加しない。
+        scope(
+          { ...state, allowed: entry.inbox.allowed },
+          entry.origin === officialServer ? state.source : undefined,
+        ),
         state.split,
         entry.compact,
         entry.boundaries,
         entry.paged,
         state.artworkGrants,
+        state.longChecklist,
       ));
     const { text: body, count, total } = result;
     const stats = {
@@ -152,6 +161,10 @@ export async function publish(entry: RemotePublisher, force: boolean, prepared?:
       return;
     }
     if (entry.settingChange) {
+      if (!prepared && entry.inbox.allowed.includes('check')) {
+        const supported = await send(entry.origin, 'capabilities', '{}');
+        if (supported.checkOnly !== true) throw new UnsupportedCheckOnly();
+      }
       // 期間の変更で古い索引が復活しないよう、先に旧共有と未使用の招待だけを停止する。
       // 応答を失った場合も、同じ設定で再実行できる。発行済みのOAuth認可は維持する。
       const shareDays = state.shareDays ?? 7;
@@ -187,6 +200,7 @@ export class UnsupportedSplit extends Error {}
 export class UnsupportedPhixiv extends Error {}
 export class UnsupportedPhixivImages extends Error {}
 export class UnsupportedSettingsChange extends Error {}
+export class UnsupportedCheckOnly extends Error {}
 export class StaleRemoteSettings extends Error {}
 export class PendingRemoteRequests extends Error {}
 export class AutoApplyUnavailable extends Error {}
@@ -203,28 +217,36 @@ export async function prepareSharing(
   if (input.phixiv && !phixivAvailable) throw new UnsupportedPhixiv();
   if (!shareDaysOptions.includes(shareDays)) throw new UnsupportedSharingPeriod();
   const selected = scope(input);
+  // 設定画面の値や前の接続の種類を引き継がず、確定時の環境と接続先を照合する。
+  const source = publisherSource(origin);
   let compact = false;
   let paged = false;
   let reuse = false;
-  if (changing || shareDays !== 7 || split || selected.phixiv) {
+  let longChecklist = false;
+  const checkOnly = selected.allowed.includes('check');
+  if (changing || shareDays !== 7 || split || selected.phixiv || checkOnly || source) {
     const supported = await send(origin, 'capabilities', '{}').catch(() => undefined);
+    if (source && supported?.shareSource === true) selected.source = source;
+    if (checkOnly && supported?.checkOnly !== true) throw new UnsupportedCheckOnly();
     if (changing && supported?.settings !== true) throw new UnsupportedSettingsChange();
     if (selected.phixiv && (supported?.phixiv !== true || supported.phixivPerWork !== true))
       throw new UnsupportedPhixiv();
     if (selected.phixivImages && supported?.phixivImages !== true) throw new UnsupportedPhixivImages();
     if (split && supported?.split !== 2) throw new UnsupportedSplit();
+    longChecklist =
+      !!split && supported?.longChecklist === true && allowsRemoteOperation(selected.allowed, 'check');
     compact = !!split && supported?.compact === true;
     paged = compact && supported?.paged === true;
     reuse = !!split && supported?.reuse === true;
     if (shareDays !== 7 && (!Array.isArray(supported?.shareDays) || !supported.shareDays.includes(shareDays)))
       throw new UnsupportedSharingPeriod();
   }
-  const body = await prepare(selected, split, compact, undefined, paged, artworkGrants);
+  const body = await prepare(selected, split, compact, undefined, paged, artworkGrants, longChecklist);
   const { allowed, ...options } = selected;
   return {
     body,
     allowed,
-    options,
+    options: { ...options, ...(longChecklist && { longChecklist: true as const }) },
     transport: {
       ...(compact && { compact: true as const }),
       ...(paged && { paged: true as const }),

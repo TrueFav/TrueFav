@@ -88,7 +88,7 @@ test('検索欄だけのときは表示の許可が残っていてもピン・�
   };
   const api = fixture(settings);
   assert.deepEqual(await newTabHome(api, async () => assert.fail()), { searchOnly: true, blocks: [] });
-  assert.deepEqual(await newTabPins(api, true), { enabled: false, links: [] });
+  assert.deepEqual(await newTabPins(api), { enabled: false, links: [] });
   assert.equal(await allowedHomeSection(api, 'resume'), undefined);
   settings[searchOnlyKey] = false;
   assert.deepEqual(

@@ -17,6 +17,11 @@ import { feedText as t } from './social-feed-messages';
 import './social-feeds.css';
 
 export const socialFeedsTitle = () => t('title');
+
+// YouTube は端末上の CSV のみ。タグ設定は共通だが、接続先や購読は持たない。
+const importSites: CaptureService[] = [...feeds.map((feed) => feed.site), 'youtube'];
+type ImportSource = FeedSource | { site: 'youtube' };
+
 export function revealSocialFeeds() {
   const section = document.querySelector<HTMLDetailsElement>('#settings-panel details.social-feeds');
   if (!section) return;
@@ -80,7 +85,7 @@ function optionsPanel(mobile: boolean, task: Task, resolver?: FeedDevice['shortL
   const section = el('details');
   section.append(el('summary', t(resolver ? 'shareOptions' : 'options')));
   const fields = el('div', '', 'feed-fields');
-  const sites = mobile ? Object.keys(socialInfo) : feeds.map((f) => f.site);
+  const sites = mobile ? Object.keys(socialInfo) : importSites;
   const site = select(sites, (id) => socialInfo[id as CaptureService].name);
   const tags = input(),
     lookup = input('checkbox');
@@ -127,10 +132,7 @@ export function socialFeedsPanel(device: FeedDevice, refresh: () => Promise<unkn
   const watches = el('div', '', 'feed-fields');
   const form = el('div', '', 'feed-fields');
   const preview = el('div', '', 'feed-fields');
-  const site = select(
-    feeds.map((f) => f.site),
-    (id) => socialInfo[id as FeedSite].name,
-  );
+  const site = select(importSites, (id) => socialInfo[id as CaptureService].name);
   const active = () => root.isConnected && (mobile || (root as HTMLDetailsElement).open);
   const task: Task = (action, failure = t('fail')) => {
     if (fields.disabled) return;
@@ -204,10 +206,10 @@ export function socialFeedsPanel(device: FeedDevice, refresh: () => Promise<unkn
   });
   window.addEventListener('pagehide', clear);
 
-  function show(source: FeedSource, first: { items: FeedItem[]; cursor?: string }, csv = false) {
+  function show(source: ImportSource, first: { items: FeedItem[]; cursor?: string }) {
     const current = version;
     const valid = () => active() && version === current;
-    const temporary = source.site === 'youtube' && !csv;
+    const csv = source.site === 'youtube';
     const choices = new Map<string, { item: FeedItem; box: HTMLInputElement }>();
     const results = el('div', '', 'feed-results');
     const selected = () =>
@@ -246,7 +248,7 @@ export function socialFeedsPanel(device: FeedDevice, refresh: () => Promise<unkn
     );
     const more = button(t('more'), () =>
       task(async () => {
-        if (!session || !cursor) return;
+        if (csv || !session || !cursor) return;
         const page = await readFeed(device, source, session, cursor);
         if (valid()) append(page);
       }),
@@ -266,10 +268,10 @@ export function socialFeedsPanel(device: FeedDevice, refresh: () => Promise<unkn
           .join(' · ')
           .slice(0, 250);
         box.onchange = update;
-        results.append(temporary ? link(item.url, title) : checkbox(box, title));
+        results.append(checkbox(box, title));
       }
       more.hidden = !cursor || choices.size >= 2000;
-      actions.hidden = temporary || !choices.size;
+      actions.hidden = !choices.size;
       notice.textContent = choices.size ? '' : t('empty');
       update();
     }
@@ -277,9 +279,9 @@ export function socialFeedsPanel(device: FeedDevice, refresh: () => Promise<unkn
     const heading = csv
       ? 'YouTube · CSV'
       : socialInfo[source.site].name + ' · ' + kindName(source.site, source.kind);
-    preview.append(el('strong', heading), el('p', temporary ? t('yt') : t('intro')), results, more, actions);
+    preview.append(el('strong', heading), el('p', t('intro')), results, more, actions);
     append(first);
-    if (session && !temporary && first.items.length) {
+    if (!csv && session && first.items.length) {
       const enable = input('checkbox');
       const follow = button(t('device'), () =>
         task(async () => {
@@ -311,63 +313,42 @@ export function socialFeedsPanel(device: FeedDevice, refresh: () => Promise<unkn
     preview.append(button(t('reset'), clear));
   }
 
+  function takeoutField() {
+    const csv = input('file');
+    csv.accept = '.csv,text/csv';
+    csv.onchange = () => {
+      const file = csv.files?.[0];
+      csv.value = '';
+      if (!file) return;
+      task(async () => {
+        const current = version;
+        if (file.size > 1_000_000) throw Error('CSV too large');
+        const items = takeoutVideos(await file.text());
+        if (active() && current === version) show({ site: 'youtube' }, { items });
+      }, t('invalid'));
+    };
+    return field(t('csv'), csv);
+  }
+
   function setup() {
     clear();
+    form.replaceChildren(field(t('site'), site));
+    if (site.value === 'youtube') {
+      form.append(el('p', t('takeout')), takeoutField());
+      return;
+    }
+
     const plugin = feeds.find((f) => f.site === site.value)!;
     const id = plugin.site;
     const kind = select(plugin.kinds, (k) => kindName(id, k as FeedKind));
     const origin = input('url'),
       account = input(),
-      secret = input('password'),
-      playlist = input();
+      secret = input('password');
     origin.value = plugin.defaultOrigin;
     origin.oninput = () => {
       secret.value = '';
     };
-    const playlistField = field(t('playlist') + ' ID', playlist);
-    const scope = el('p');
-    function selectKind() {
-      playlistField.hidden = kind.value !== 'playlist';
-      const likes = kind.value === 'likes';
-      scope.textContent =
-        id === 'mastodon'
-          ? likes
-            ? 'read:favourites'
-            : 'read:bookmarks'
-          : id === 'misskey'
-            ? likes
-              ? 'read:account'
-              : 'read:favorites'
-            : 'youtube.readonly';
-    }
-    kind.onchange = selectKind;
-    selectKind();
-    form.replaceChildren(field(t('site'), site), field(t('kind'), kind), playlistField);
-    if (id === 'youtube') {
-      const csv = input('file');
-      csv.accept = '.csv,text/csv';
-      csv.onchange = () => {
-        const file = csv.files?.[0];
-        csv.value = '';
-        if (!file) return;
-        task(async () => {
-          const current = version;
-          if (file.size > 1000000) throw Error('CSV too large');
-          const items = takeoutVideos(await file.text());
-          if (active() && current === version)
-            show({ site: id, kind: 'likes', origin: plugin.defaultOrigin }, { items }, true);
-        }, t('invalid'));
-      };
-      const help = el('details');
-      help.append(
-        el('summary', t('googleAccess')),
-        el('p', t('googleNotice')),
-        link('https://myaccount.google.com/connections', t('googleAccess')),
-        link('https://www.youtube.com/t/terms', t('youtubeTerms')),
-        link('https://policies.google.com/privacy', t('googlePrivacy')),
-      );
-      form.append(el('p', t('yt')), field(t('csv'), csv), help);
-    }
+    form.append(field(t('kind'), kind));
     if (id === 'bluesky') {
       account.placeholder = 'example.bsky.social';
       form.append(
@@ -376,14 +357,24 @@ export function socialFeedsPanel(device: FeedDevice, refresh: () => Promise<unkn
         el('p', t('bluesky')),
         field(t('password'), secret),
       );
-    } else {
-      if (id !== 'youtube')
-        form.append(field(t('origin'), origin), el('p', t('trust')), el('p', t('accessHelp')));
-      form.append(scope);
-      if (id !== 'youtube' || !device.youtube) form.append(field(t('token'), secret));
+    } else if (plugin.tokenScopes) {
+      const scope = el('p');
+      const scopes = plugin.tokenScopes;
+      const selectKind = () => {
+        scope.textContent = scopes[kind.value as FeedKind];
+      };
+      kind.onchange = selectKind;
+      selectKind();
+      form.append(
+        field(t('origin'), origin),
+        el('p', t('trust')),
+        el('p', t('accessHelp')),
+        scope,
+        field(t('token'), secret),
+      );
     }
-    if (id !== 'youtube') form.append(el('p', t('coverage')));
     form.append(
+      el('p', t('coverage')),
       el('p', t('connect')),
       button(
         t('preview'),
@@ -394,7 +385,6 @@ export function socialFeedsPanel(device: FeedDevice, refresh: () => Promise<unkn
               site: id,
               kind: kind.value as FeedKind,
               origin: origin.value,
-              playlist: playlist.value,
             });
             const opening = firstSession(device, source, account.value, secret.value);
             secret.value = '';

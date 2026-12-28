@@ -4,16 +4,14 @@ import { checkCursor } from './feed-data';
 import { blueskyFeed } from './bluesky/feed';
 import { mastodonFeed } from './mastodon/feed';
 import { misskeyFeed } from './misskey/feed';
-import { youtubeFeed } from './youtube/feed';
 
-export type FeedSite = 'bluesky' | 'mastodon' | 'misskey' | 'youtube';
-export type FeedKind = 'likes' | 'bookmarks' | 'playlist';
+export type FeedSite = 'bluesky' | 'mastodon' | 'misskey';
+export type FeedKind = 'likes' | 'bookmarks';
 
 export interface FeedSource {
   site: FeedSite;
   origin: string;
   kind: FeedKind;
-  playlist?: string;
 }
 
 export interface FeedItem {
@@ -40,6 +38,7 @@ interface FeedPage {
 export interface FeedPlugin {
   site: FeedSite;
   kinds: readonly FeedKind[];
+  tokenScopes?: Readonly<Record<FeedKind, string>>;
   defaultOrigin: string;
   read(source: FeedSource, token: string, cursor: string | undefined, send: FeedTransport): Promise<FeedPage>;
 }
@@ -79,17 +78,15 @@ export function validateSource(input: FeedSource): FeedSource {
   )
     throw new Error('Invalid feed origin');
 
-  if (kind !== 'playlist') return { site, origin, kind };
-  const playlist = input.playlist?.trim();
-  if (!playlist || !/^[A-Za-z0-9_-]{10,128}$/.test(playlist)) throw new Error('Invalid playlist');
-  return { site, origin, kind, playlist };
+  return { site, origin, kind };
 }
 
-function pluginFor({ site, kinds, defaultOrigin, page }: FeedAdapter): FeedPlugin {
+function pluginFor({ site, kinds, defaultOrigin, tokenScopes, page }: FeedAdapter): FeedPlugin {
   return {
     site,
     kinds,
     defaultOrigin,
+    tokenScopes,
     async read(input, token, cursor, send) {
       const source = validateSource(input);
       if (
@@ -140,6 +137,4 @@ function pluginFor({ site, kinds, defaultOrigin, page }: FeedAdapter): FeedPlugi
   };
 }
 
-export const feeds: readonly FeedPlugin[] = [blueskyFeed, mastodonFeed, misskeyFeed, youtubeFeed].map(
-  pluginFor,
-);
+export const feeds: readonly FeedPlugin[] = [blueskyFeed, mastodonFeed, misskeyFeed].map(pluginFor);

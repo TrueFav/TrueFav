@@ -56,7 +56,7 @@ test('review is read-only until the edited X snapshot and its sync entry are com
   assert.equal(saved.authorOverride, '手入力');
   assert.equal(saved.text, '修正後');
   assert.equal(saved.memo, 'メモ');
-  assert.deepEqual(saved.tags, ['x.com', '保存時']);
+  assert.deepEqual(saved.tags, ['保存時']);
   assert.deepEqual(await pending(draft.id), [saved]);
   await assert.rejects(commitReview(draft, {}), /変更/);
   await markSynced(saved.id, saved.updatedAt);

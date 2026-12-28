@@ -110,7 +110,10 @@ try {
       await press('共有を開始');
       await stats.getByText(/変更は手動で確認します/).waitFor();
       await box.getByText(/自動反映を開始できませんでした/).waitFor();
-      assert.deepEqual(calls, ['capabilities', 'pair', 'publish', 'pending']);
+      // 7日を選び直したときも共有元の対応を確認する。旧サーバーには種類を送らない。
+      const initialCalls = ['capabilities', 'capabilities', 'pair', 'publish', 'pending'];
+      assert.deepEqual(calls, initialCalls);
+      assert.ok(!Object.hasOwn(published[0].scope, 'source'));
       assert.deepEqual(published[0].scope.allowed, ['note']);
       assert.ok(!Object.hasOwn(published[0].scope, 'phixiv'));
       assert.equal(published[0].scope.files, false);
@@ -121,7 +124,7 @@ try {
       await box.locator('#remote-invite-destination').filter({ hasText: 'claude.ai' }).waitFor();
       await fit();
       await shot('claude');
-      assert.deepEqual(calls, ['capabilities', 'pair', 'publish', 'pending']);
+      assert.deepEqual(calls, initialCalls);
       await press('変更を確認');
       await stats.getByText(/確認が必要な変更 2件/).waitFor();
       const review = box.locator('.inbox-review');
@@ -167,6 +170,17 @@ try {
         ['手元だけのメモ', false],
       ]) {
         const card = page.locator('.post-grid .note-card').filter({ hasText: memo });
+        await card.locator('.card-detail-open').click();
+        const detail = page.locator('dialog.card-detail[open] .card-sharing');
+        await detail.locator('summary').click();
+        await detail.locator('.sharing-preview').waitFor();
+        const access = detail.locator('.sharing-access');
+        if (included) {
+          // 「メモを追加」は新規作成のみ。すでに保存したカードを書き換える許可にはならない。
+          assert.match(await access.innerText(), /読み取り専用/);
+          assert.doesNotMatch(await access.innerText(), /メモを追加/);
+        } else assert.equal(await access.count(), 0);
+        await page.keyboard.press('Escape');
         await card.getByRole('button', { name: 'メモを編集', exact: true }).click();
         const panel = page.locator('#note-form .card-sharing');
         await panel
@@ -230,6 +244,17 @@ try {
       assert.equal(await held.count(), 0);
       await history.click();
       await page.locator('.mcp-inbox[open] .inbox-log').waitFor();
+      const log = page.locator('.mcp-inbox[open]');
+      const search = log.locator('.history-search');
+      await search.fill('確認が必要なテストメモ');
+      const found = log.locator('.inbox-log .inbox-card:visible');
+      assert.equal(await found.count(), 1);
+      const receipt = (await found.innerText()).match(/受付番号 ([a-f0-9]{8})/);
+      assert(receipt);
+      await search.fill(receipt[1].toUpperCase());
+      assert.match(await found.innerText(), /確認が必要なテストメモ/);
+      assert.equal(await log.getByRole('button', { name: 'まとめて取り消す' }).count(), 0);
+      await fit();
       assert.deepEqual(errors, []);
       console.log(width, 'OK');
     } catch (error) {

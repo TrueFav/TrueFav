@@ -243,8 +243,11 @@ for (const target of ['chrome', 'chromium', 'firefox', 'safari']) {
   assert.equal(externalListeners.length, target === 'chrome' ? 2 : 0);
   for (const receive of externalListeners) {
     const reply = () => assert.fail('Unexpected external response');
-    assert.equal(receive('truefav.new-tab.pins', { url: 'https://truefav.github.io/' }, reply), false);
-    assert.equal(receive('truefav.new-tab.pins', { id: 'other' }, reply), false);
+    assert.equal(
+      receive({ type: 'truefav.new-tab.cards' }, { url: 'https://truefav.github.io/' }, reply),
+      false,
+    );
+    assert.equal(receive({ type: 'truefav.new-tab.cards' }, { id: 'other' }, reply), false);
     assert.equal(receive('truefav.sidebar.open', { url: 'https://truefav.github.io/' }, reply), false);
   }
   assert.deepEqual(panels, target === 'chrome' ? [4] : []);

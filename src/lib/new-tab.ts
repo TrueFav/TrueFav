@@ -89,9 +89,8 @@ export function registerNewTab(
       reply(true);
       return false;
     }
-    if (message === 'truefav.new-tab.pins' || message?.type === 'truefav.new-tab.cards') {
-      const modern = message?.type === 'truefav.new-tab.cards';
-      newTabPins(api, modern, modern ? message.start : 0).then(reply, () => reply(null));
+    if (message?.type === 'truefav.new-tab.cards') {
+      newTabPins(api, message.start).then(reply, () => reply(null));
       return true;
     }
     if (!sender.tab?.active) return false;

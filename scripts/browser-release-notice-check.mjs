@@ -12,10 +12,10 @@ const context = await launchFixture('', resolve(process.env.TRUEFAV_BUILD || 'di
   height: 900,
 });
 const errors = [];
-const version = '0.27.2';
+const version = '0.29.0';
 const noticeKey = 'truefav:notice:' + version;
 const previousChromeKey = 'truefav:notice:0.20.1';
-const previousWebKey = 'truefav:notice:0.27.1';
+const previousWebKey = 'truefav:notice:0.28.2';
 const feedTerms = {
   ja: ['自動取り込み', 'マイタグ', 'サムネイル'],
   en: ['automatic imports', 'default tags', 'thumbnails'],
@@ -30,12 +30,12 @@ const currentTerms = {
   'zh-CN': ['今天', '稍后查看', '提醒'],
   'zh-TW': ['今天', '稍後查看', '提醒'],
 };
-const migrationTerms = {
-  ja: ['バックアップ', '照合', '個別ファイルだけを削除', '再同期'],
-  en: ['back up', 'reads them back', 'removes only', 'sync again'],
-  ko: ['백업', '다시 읽어', '파일만 삭제', '다시 동기화'],
-  'zh-CN': ['备份', '核对', '只会删除', '重新同步'],
-  'zh-TW': ['備份', '核對', '只會刪除', '重新同步'],
+const syncHistory = {
+  ja: ['照合', '個別ファイルだけを削除'],
+  en: ['verifies grouped cards', 'individual files'],
+  ko: ['대조', '개별 파일만 삭제'],
+  'zh-CN': ['核对', '只删除'],
+  'zh-TW': ['核對', '只刪除'],
 };
 const profiles = {
   ja: ['プロファイル', '暗号化', 'パスワード'],
@@ -182,6 +182,41 @@ async function checkNotice(page, lang, extension) {
   assert.equal(await page.evaluate((k) => localStorage.getItem(k), noticeKey), '1');
   const latest = dialog.locator(current);
   const guidance = await latest.innerText();
+  const memory = { ja: 'メモリ', en: 'memory', ko: '메모리', 'zh-CN': '内存', 'zh-TW': '記憶體' };
+  const reading = {
+    ja: ['続きから', '最近開いたカード'],
+    en: ['Continue', 'Recently opened cards'],
+    ko: ['이어 보기', '최근에 열어 본 카드'],
+    'zh-CN': ['继续查看', '最近打开的卡片'],
+    'zh-TW': ['繼續查看', '最近開啟的卡片'],
+  };
+  const checklist = {
+    ja: ['チェックの付け外し', '受付番号', '最終更新日時'],
+    en: ['check or uncheck', 'receipt ID', 'last updated'],
+    ko: ['체크하거나 해제', '접수 번호', '마지막 업데이트 시각'],
+    'zh-CN': ['取消勾选', '回执编号', '上次更新时间'],
+    'zh-TW': ['取消勾選', '收件編號', '上次更新時間'],
+  };
+  const grants = {
+    ja: ['1件ずつ解除', 'カード名', '読書位置'],
+    en: ['disconnect one AI app', 'card name', 'reading position'],
+    ko: ['하나씩 해제', '카드 이름', '읽던 위치'],
+    'zh-CN': ['单独断开', '卡片名称', '阅读位置'],
+    'zh-TW': ['單獨中斷', '卡片名稱', '閱讀位置'],
+  };
+  const [sources, beforeSites] = guidance.split('0.28.2');
+  assert.ok(sources.includes('URL') && sources.includes('New Tab'));
+  const [newest, beforeGrants] = beforeSites.split('0.28.1');
+  for (const word of [...grants[lang], 'MCP']) assert.ok(newest.includes(word), lang + ' ' + word);
+  const [checklistUpdate, previousEntries] = beforeGrants.split('0.28.0');
+  for (const word of [...checklist[lang], 'MCP'])
+    assert.ok(checklistUpdate.includes(word), lang + ' ' + word);
+  const [readingUpdate, earlierReleases] = previousEntries.split('0.27.3');
+  for (const word of [...reading[lang], 'TikTok', '30'])
+    assert.ok(readingUpdate.includes(word), lang + ' ' + word);
+  const [memoryUpdate, older] = earlierReleases.split('0.27.2');
+  assert.ok(older.includes('0.27.1'));
+  for (const word of [memory[lang], 'MCP']) assert.ok(memoryUpdate.includes(word), lang + ' ' + word);
   const shortLink = {
     ja: '短縮リンク',
     en: 'short link',
@@ -223,8 +258,11 @@ async function checkNotice(page, lang, extension) {
   assert.ok(olderUpdates?.includes('0.23.2'));
   for (const word of [...currentTerms[lang], ...(extension ? ['New Tab 1.2.0'] : [])])
     assert.ok(mostRecent.includes(word), lang + ' ' + word);
-  for (const word of ['0.21.2', 'Google Drive', 'Dropbox', 'JSONL', ...migrationTerms[lang]])
-    assert.ok(guidance.includes(word), lang + ' ' + word);
+  const syncUpdate = guidance.split('0.21.2').at(-1);
+  assert.equal(guidance.match(/0\.21\.2/g)?.length, 1);
+  for (const word of ['Google Drive', 'Dropbox', ...syncHistory[lang]])
+    assert.ok(syncUpdate.includes(word), lang + ' ' + word);
+  assert.doesNotMatch(syncUpdate, /JSONL|0\.21\.5/);
   assert.equal(await latest.locator('.release-data').count(), 1);
   assert.equal(await latest.locator('.release-storage').count(), 1);
   const noteLinks = dialog.locator('.release-note-links');
@@ -469,7 +507,7 @@ try {
   await waitForUpdates(page);
   assert.match(
     await page.locator('.release-sidebar').textContent(),
-    /ページ内サイドバー.*詳細設定.*サイトのアイコンを表示.*左端をドラッグ.*全サイトでサイドバーを自動で開く.*アクセス許可.*保存元サイト.*記事本文.*pixiv/s,
+    /ページ内サイドバー.*詳細設定.*サイトのアイコンを表示.*左端をドラッグ.*全サイトでサイドバーを自動で開く.*アクセス許可.*記事本文.*pixiv/s,
   );
   assert.match(
     await page.locator('.release-shared').textContent(),

@@ -190,7 +190,8 @@ export async function consent(request: Request, env: Env) {
     const { redirectTo } = await oauth.completeAuthorization({
       request: approved.request,
       userId,
-      metadata: {},
+      // 一覧用。実際の権限判定はこれまでどおりトークンと共有設定の両方を使う。
+      metadata: { write: form.get('write') === 'yes' },
       scope: approved.request.scope,
       props: { id: userId, write: form.get('write') === 'yes' },
     });

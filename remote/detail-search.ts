@@ -1,7 +1,7 @@
 import { parseSplitPart, splitDigest, type SplitDetail, type SplitIndex } from '../src/lib/mcp-split';
 import { fold, type searchTerms } from '../src/lib/query';
 
-export type DetailField = Exclude<keyof SplitDetail, 'id'>;
+export type DetailField = Exclude<keyof SplitDetail, 'id' | 'completeMemo'>;
 type Card = SplitIndex['items'][number];
 type Source = {
   verified?: true;

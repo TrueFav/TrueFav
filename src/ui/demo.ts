@@ -1,4 +1,3 @@
-import { withDomainTag } from '../lib/domain-tags';
 import { currentLanguage, uiText } from '../lib/i18n';
 import { demoCover } from './demo-cover';
 import type { Bookmark, Favorite } from '../lib/types';
@@ -659,7 +658,7 @@ export function sampleCards(entries: Sample[]): Favorite[] {
       ...(entry.attachment && {
         attachments: { images: [{ data: entry.attachment, share: true as const }], cover: 0 },
       }),
-      tags: withDomainTag('url' in entry ? entry.url : 'https://x.com/', [...entry.tags]),
+      tags: [...entry.tags],
     };
     if ('url' in entry) {
       return {

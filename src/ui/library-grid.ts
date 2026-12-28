@@ -33,7 +33,8 @@ export function createLibraryGrid(
   let previousQuery = '';
   let clearExpanded = false;
   let lastSource: Favorite[] | undefined;
-  const beginDraw = createCardList(grid, (row, replacing) => {
+  let ordered: Favorite[] = [];
+  const { beginDraw, capture, row } = createCardList(grid, (row, replacing) => {
     const retained = replacing ? retainCovers(row) : undefined;
     releaseCardImages(row);
     releaseCardText(row, clearExpanded);
@@ -79,6 +80,7 @@ export function createLibraryGrid(
       previousQuery = queryKey;
     }
     const visible = cardPins.order(matches);
+    ordered = visible;
     setBrowseResults(visible);
     resultLabel.replaceChildren(
       el('strong', '', visible.length.toLocaleString()),
@@ -169,5 +171,13 @@ export function createLibraryGrid(
     }
   }
 
-  return { resultLabel, emptyArea, loadMoreArea, showWaiting, showMatches };
+  function extend(limit: number) {
+    if (pageLimit >= limit) return;
+    pageLimit = limit;
+    updateCards(ordered, false);
+    renderPagination(ordered);
+  }
+
+  const position = { capture, row, extend, pageSize: 60, items: () => ordered };
+  return { resultLabel, emptyArea, loadMoreArea, showWaiting, showMatches, position };
 }

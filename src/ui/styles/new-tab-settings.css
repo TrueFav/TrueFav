@@ -1,7 +1,7 @@
 #new-tab-home-settings {
   scroll-margin-block: 32px;
 }
-.side-panel-preferences .new-tab-layout {
+.new-tab-preferences .new-tab-layout {
   margin-top: 16px;
 }
 .new-tab-layout legend {
@@ -21,7 +21,7 @@
   gap: 8px;
   overflow-wrap: anywhere;
 }
-.side-panel-preferences .new-tab-layout-row small {
+.new-tab-preferences .new-tab-layout-row small {
   grid-column: 1/-1;
   margin: -6px 0 10px;
 }

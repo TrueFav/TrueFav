@@ -121,7 +121,7 @@ test('Instagram caption and memo are independent and repeated manual saves prese
 test('Instagram sample combines an author, a searchable caption and a Reel', () => {
   const [sample] = filterPosts(demoPosts(), {
     text: '夕景ノート 金色',
-    tags: ['instagram.com'],
+    sourceSite: 'instagram.com',
     kind: 'video',
   });
   assert.ok(sample?.kind === 'bookmark');

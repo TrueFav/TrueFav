@@ -124,6 +124,13 @@ try {
   const pins = library.locator('input[name="truefav:new-tab:pins"]');
   assert.equal(await pins.count(), 0, '固定リンクの共有設定は詳細設定だけに置く');
   await library.locator('#settings-tab-advanced').click();
+  assert.equal(
+    await library
+      .locator('.side-panel-preferences #new-tab-home-settings, .quick-search-settings #quick-search-new-tab')
+      .count(),
+    0,
+  );
+  await library.locator('.new-tab-preferences > summary').click();
   if (defaultsOn) {
     await library.locator('.quick-search-settings > summary').click();
     for (const id of ['quick-search-web', 'quick-search-new-tab']) {
@@ -132,7 +139,6 @@ try {
     }
     await library.locator('.quick-search-settings > summary').click();
   }
-  await library.locator('.side-panel-preferences > summary').click();
   await pins.and(library.locator(':enabled')).waitFor();
   assert.equal(await pins.isChecked(), false);
   await pins.check();
@@ -189,7 +195,7 @@ try {
   const token = cards.links[0].note;
   assert.match(token, /^[a-f0-9]{64}$/);
   assert.doesNotMatch(JSON.stringify(cards), /この本文|望遠鏡|天気|notes\.truefav|web-/);
-  assert.deepEqual((await send('truefav.new-tab.pins')).links, []);
+  assert.equal((await send('truefav.new-tab.pins').catch(() => undefined)) == null, true);
   // 本体0.24.0以降と組み合わせたときだけホームの項目を個別に許可する。
   if (!local.version.startsWith('0.') || Number(local.version.split('.')[1]) >= 24) {
     const home = () => send('truefav.new-tab.home');
@@ -280,7 +286,7 @@ try {
   await library.bringToFront();
   await library.locator('.settings-button').click();
   await library.locator('#settings-tab-advanced').click();
-  await library.locator('.side-panel-preferences > summary').click();
+  await library.locator('.new-tab-preferences > summary').click();
   const consent = library.locator('input[name="truefav:new-tab:unified-pins"]');
   await pins.and(library.locator(':enabled')).waitFor();
   assert.equal(await consent.count(), 0);

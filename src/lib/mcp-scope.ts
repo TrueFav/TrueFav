@@ -13,13 +13,22 @@ export type SharingScope = {
   files?: boolean;
   memos?: boolean;
   split?: SplitOptions;
+  longChecklist?: true;
 };
 
 // 検索索引と承認画面と保存時に、同じ抜粋上限で置き換えの可否を決める。
 export const excerpt = 2000;
 export const splitExcerpt = 240;
+export const sharedMemoLimit = 100_000;
 export function memoFitsIndex(post: Pick<Favorite, 'memo'>, scope: SharingScope) {
   return (post.memo?.length ?? 0) <= (scope.split ? splitExcerpt : excerpt);
+}
+
+// チェックは共有済みの全文を照合できる場合に限り、検索用の抜粋より先も操作できる。
+// 共有の許可・対象カード・チェック欄の有無は呼び出し元で別に確認する。
+export function memoFitsChecklist(post: Pick<Favorite, 'memo'>, scope: SharingScope) {
+  if (!scope.split || scope.longChecklist !== true) return memoFitsIndex(post, scope);
+  return (post.memo?.length ?? 0) <= (scope.split.fullMemos ? sharedMemoLimit : excerpt);
 }
 
 // 以前のブックマークも URL で判断する。フォルダーや種類の分からない共有リンクも対象。

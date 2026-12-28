@@ -2,6 +2,7 @@ import { currentLanguage, uiText } from '../lib/i18n';
 import { cardSharing, type CardSharing } from '../lib/mcp-card-preview';
 import type { Favorite } from '../lib/types';
 import { el } from './elements';
+import { label } from './mcp-review';
 import { singleSearchHint, splitSearchHint } from './mcp-remote/common';
 import { phixivPlugin } from '../integrations/artwork';
 
@@ -84,6 +85,93 @@ function guidance(row: CardSharing) {
       );
 }
 
+function sharedFields(row: CardSharing) {
+  const fields = row.fields;
+  if (!fields) return;
+  const list = el('dl');
+  const names: string[] = [];
+  function field(name: string, value?: string) {
+    if (!value) return;
+    names.push(name);
+    // 投稿やメモ内のURLやHTMLは、リンク化や外部画像の読み込みをせず文字列として扱う。
+    const body = el('dd', '', value);
+    if (value.length > 300) body.tabIndex = 0;
+    list.append(el('dt', '', name), body);
+  }
+  field(uiText('タイトル', 'Title'), fields.title);
+  field('URL', fields.url);
+  if (phixivPlugin) {
+    field(phixivPlugin.mcp.fieldLabel(), fields.phixivUrl);
+    field(phixivPlugin.mcp.imageLabel(), fields.phixivImageUrl);
+  }
+  field(uiText('ファイル名', 'File name'), fields.fileName);
+  field(uiText('投稿者名', 'Author'), fields.author);
+  field(uiText('マイタグ', 'My tags'), fields.tags.join(' · '));
+  field(
+    row.textExcerpt
+      ? uiText('投稿・概要の抜粋', 'Post or summary excerpt')
+      : uiText('投稿・概要', 'Post or summary'),
+    fields.text,
+  );
+  field(row.memoExcerpt ? uiText('メモの抜粋', 'Note excerpt') : uiText('メモ', 'My note'), fields.memo);
+  field(uiText('記事本文', 'Article text'), fields.article);
+  if (fields.images) field(uiText('添付画像', 'Attachments'), String(fields.images));
+  return { list, names };
+}
+
+function permissions(row: CardSharing, fieldNames: string[]) {
+  const box = el('div', 'sharing-access');
+  box.append(
+    el('strong', '', uiText('AIが読める項目', 'What AI can read')),
+    el('p', '', fieldNames.join(' · ')),
+    el('strong', '', uiText('このカードへの変更', 'Changes to this card')),
+    el(
+      'p',
+      '',
+      row.edits?.length ? row.edits.map(label).join(' · ') : uiText('読み取り専用', 'Read-only access'),
+    ),
+  );
+  if (row.limitedChecks)
+    box.append(
+      el(
+        'p',
+        '',
+        uiText(
+          'この接続ではメモ全体を照合できないため、チェックを変更できません。',
+          'This connection cannot verify the entire note, so AI cannot change its checkboxes.',
+        ),
+      ),
+    );
+  if (row.limitedReplacement)
+    box.append(
+      el(
+        'p',
+        '',
+        uiText(
+          '検索索引にメモの一部しかないため、本文の置き換えはできません。',
+          'Only part of this note is in the search index, so AI cannot replace the text.',
+        ),
+      ),
+    );
+  if (row.edits?.length)
+    box.append(
+      el(
+        'p',
+        '',
+        row.kind === 'cloud'
+          ? uiText(
+              '共有設定上の許可です。実際の操作には接続したAIごとの書き込み許可も必要です。',
+              'These are your sharing permissions. Each connected AI app also needs write access.',
+            )
+          : uiText(
+              'PCの受信ファイルとAI側の設定の両方で許可した操作だけが対象です。メモの置き換えは毎回確認します。',
+              'Both the local inbox and the AI tool must allow the action. Each note replacement requires approval.',
+            ),
+      ),
+    );
+  return box;
+}
+
 function preview(row: CardSharing, change: (row: CardSharing, permitted: boolean) => void) {
   const box = el('section', 'sharing-preview');
   box.dataset.sharingTarget = row.kind;
@@ -103,6 +191,8 @@ function preview(row: CardSharing, change: (row: CardSharing, permitted: boolean
     hint(uiText('「AI連携」で更新状況を確認してください。', 'Check for updates in AI integration.'));
   const reason = exclusion(row);
   if (reason) hint(reason);
+  const preview = sharedFields(row);
+  if (preview) box.append(permissions(row, preview.names));
   const metadataOnly = row.artwork && !row.artwork.permitted;
   if (row.artwork && (row.status === 'paused' || row.status === 'error'))
     box.append(el('p', 'artwork-sharing-warning', unconfirmed(row.kind)));
@@ -134,8 +224,7 @@ function preview(row: CardSharing, change: (row: CardSharing, permitted: boolean
       );
     box.append(help);
   }
-  const fields = row.fields;
-  if (!fields) return box;
+  if (!preview) return box;
   if (row.memoExcluded && !metadataOnly)
     hint(uiText('メモの共有がオフのため、メモは除きます。', 'Note sharing is off. The note is excluded.'));
   if (row.articleExcluded) hint(uiText('記事本文は共有しません。', 'Article text is excluded.'));
@@ -145,28 +234,7 @@ function preview(row: CardSharing, change: (row: CardSharing, permitted: boolean
   if (row.truncated)
     hint(uiText('共有する抜粋だけを表示しています。', 'Only the shared excerpts are shown.'));
 
-  const list = el('dl');
-  function field(name: string, value?: string) {
-    if (!value) return;
-    // 投稿やメモ内のURLやHTMLは、リンク化や外部画像の読み込みをせず文字列として扱う。
-    const body = el('dd', '', value);
-    if (value.length > 300) body.tabIndex = 0;
-    list.append(el('dt', '', name), body);
-  }
-  field(uiText('タイトル', 'Title'), fields.title);
-  field('URL', fields.url);
-  if (phixivPlugin) {
-    field(phixivPlugin.mcp.fieldLabel(), fields.phixivUrl);
-    field(phixivPlugin.mcp.imageLabel(), fields.phixivImageUrl);
-  }
-  field(uiText('ファイル名', 'File name'), fields.fileName);
-  field(uiText('投稿者名', 'Author'), fields.author);
-  field(uiText('マイタグ', 'My tags'), fields.tags.join(' · '));
-  field(uiText('投稿・概要', 'Post or summary'), fields.text);
-  field(uiText('メモ', 'My note'), fields.memo);
-  field(uiText('記事本文', 'Article text'), fields.article);
-  if (fields.images) field(uiText('添付画像', 'Attachments'), String(fields.images));
-  box.append(list);
+  box.append(preview.list);
   return box;
 }
 

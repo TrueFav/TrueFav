@@ -69,7 +69,7 @@ WEB_FILES = {
 # Worker の開発用フォルダーには接続情報やローカルDBも入る。拡張子で選ばず、配布対象を列挙する。
 REMOTE_SOURCE = {
     'remote/languages.ts', 'remote/test/languages.test.mjs',
-    'remote/access.ts', 'remote/cloud.ts', 'remote/consent.ts', 'remote/detail-search.ts', 'remote/protocol.ts', 'remote/worker.ts',
+    'remote/access.ts', 'remote/cloud.ts', 'remote/consent.ts', 'remote/detail-search.ts', 'remote/protocol.ts', 'remote/tool-info.ts', 'remote/grants.ts', 'remote/test/grants.test.mjs', 'remote/worker.ts',
     'remote/tsconfig.json', 'remote/README.md', 'remote/package.json', 'remote/package-lock.json',
     'remote/wrangler.jsonc', 'remote/migrations/0001_connections.sql',
     'remote/migrations/0002_share_days.sql',

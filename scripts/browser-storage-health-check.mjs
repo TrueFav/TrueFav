@@ -94,7 +94,7 @@ try {
       assert.ok(rows[0].top < rows[3].top && rows.every((r) => r.fits));
       await page.locator('#settings-tab-general').press('ArrowRight');
       await page.locator('#settings-tab-advanced[aria-selected=true]').waitFor();
-      // プラグインを外した構成でも残る保存元サイトの設定で、タブの切り替えを確認する。
+      // プラグインを外した構成でも残るサイトアイコンの設定で、タブの切り替えを確認する。
       await page.locator('#settings-panel .setting-row .switch:not(#phixiv-covers)').first().waitFor();
       assert.equal(await page.locator('.side-panel-preferences, .storage-health').count(), 0);
       assert.ok((await page.locator('#settings-panel .preference-group').count()) >= 2);

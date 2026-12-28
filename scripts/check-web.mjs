@@ -711,7 +711,7 @@ await open('', async (doc, win) => {
   assert.doesNotMatch(doc.querySelector('#settings-panel').textContent, /保存元サイトを自動で記録/);
   doc.querySelector('#settings-tab-advanced').click();
   assert.equal(!!doc.querySelector('#phixiv-covers'), phixivAvailable);
-  assert.match(doc.querySelector('#settings-panel').textContent, /保存元サイトを自動で記録/);
+  assert.equal(doc.querySelector('.domain-backfill, [data-setting=domainTags]'), null);
   assert.equal(doc.querySelector('#truefav-language, .side-panel-preferences'), null);
   doc.querySelector('#settings-tab-storage').click();
   // 一覧の描画直後は、接続先を確認中のため全ボタンが一時的に無効なことがある。
@@ -739,7 +739,7 @@ await open('?demo=1', async (doc) => {
   doc.querySelector('.settings-button').click();
   doc.querySelector('#settings-tab-advanced').click();
   assert.equal(doc.querySelector('#phixiv-covers, .side-panel-preferences'), null);
-  assert.match(doc.querySelector('#settings-panel').textContent, /保存元サイトを自動で記録/);
+  assert.equal(doc.querySelector('.domain-backfill, [data-setting=domainTags]'), null);
   doc.querySelector('#settings-tab-ai').click();
   assert.match(doc.querySelector('#settings-panel').textContent, /自分のライブラリでAI連携/);
   assert.equal(doc.querySelector('.ai-setup, .mcp-remote, .mcp-export, .mcp-inbox'), null);
