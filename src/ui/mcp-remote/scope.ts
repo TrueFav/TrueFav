@@ -8,7 +8,7 @@ import type { SplitOptions } from '../../lib/mcp-split';
 import { el } from '../elements';
 import { library } from '../library-state';
 import { label } from '../mcp-review';
-import { automaticNotice, replacementNotice } from './automatic';
+import { automaticNotice, replacementNotice, toolPermissionsHelp } from './automatic';
 import {
   articleLabel,
   field,
@@ -128,7 +128,7 @@ export function sharingOptions(onChange: () => void, current?: Remote) {
   const choices = new Map<WriteOp, HTMLInputElement>();
   for (const op of ['bookmark', 'note', 'tags', 'append', 'replace'] as const)
     choices.set(op, option(label(op), 'allow-' + op));
-  options.append(hint(replacementNotice()));
+  options.append(hint(replacementNotice()), toolPermissionsHelp());
   const periodLabel = el('label', 'field-label', uiText('検索できる期間', 'Search access period'));
   const period = el('select', 'text-input');
   period.id = periodLabel.htmlFor = 'remote-days';

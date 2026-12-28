@@ -1,8 +1,9 @@
 // 同梱内容を入れ替えた拡張を、通常のソースや dist を変更せず試験する。
 import { execFileSync } from 'node:child_process';
-import { cp, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
+import { omitRegistrations, preparePluginFixture } from './plugin-fixture.mjs';
 
 const staging = await mkdtemp(join(tmpdir(), 'truefav-modules-build-'));
 const source = (name) => join(staging, name);
@@ -13,42 +14,10 @@ async function insertAfter(file, marker, extra) {
   await writeFile(source(file), text.replace(marker, marker + '\n' + extra));
 }
 
-async function omit(file, entries) {
-  let text = await readFile(source(file), 'utf8');
-  for (const entry of entries) {
-    const edited = text
-      .split('\n')
-      .filter((line) => line.trim() !== entry)
-      .join('\n');
-    if (text === edited) throw new Error('登録箇所を確認してください ' + file + ' ' + entry);
-    text = edited;
-  }
-  await writeFile(source(file), text);
-}
+const omit = (file, entries) => omitRegistrations(source(file), entries);
 
 try {
-  // この試験には実際のクラウド用IDも保存データも不要。
-  for (const file of [
-    'src',
-    'public',
-    'scripts',
-    'docs',
-    'index.html',
-    'package.json',
-    'tsconfig.json',
-    'LICENSE.txt',
-    'ASSETS.md',
-    'MAINTENANCE.md',
-    'README.md',
-  ])
-    await cp(file, source(file), { recursive: true });
-
-  await cp('truefav.config.example.json', source('truefav.config.json'));
-  await symlink(
-    resolve('node_modules'),
-    source('node_modules'),
-    process.platform === 'win32' ? 'junction' : 'dir',
-  );
+  await preparePluginFixture(source);
 
   await omit('src/integrations/capture.ts', [
     "import { startCapture } from './x/capture';",

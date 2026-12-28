@@ -1,6 +1,6 @@
 import type { GuideEntry } from './guide-search';
-import type { SettingsTab } from '../ui/settings-sections';
 
+export type SettingsTab = 'general' | 'advanced' | 'social' | 'storage' | 'ai' | 'data';
 export type GuideSurface = 'web' | 'extension' | 'mobile';
 
 // ガイドに登場する版と現在の利用環境が違えば、説明だけを表示する。

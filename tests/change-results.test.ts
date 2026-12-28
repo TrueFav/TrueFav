@@ -65,9 +65,10 @@ test('通知箱は既読・配信済みを別々に管理し、解消した警�
   const issues = deviceIssues({ backupAt, backgroundReset: true, syncError: true }, now);
   const first = notificationInbox([], [], none, undefined, [...issues, ...issues]);
   assert.deepEqual(
-    first.issues.map((x) => x.alert),
-    ['sync', false, false],
+    first.issues.map((x) => x.kind),
+    ['sync', 'background', 'backup'],
   );
+  assert.ok(first.issues.every((x) => !x.alert));
   const next = notificationInbox([], [], { read: [first.keys[0]], delivered: first.keys }, undefined, issues);
   assert.deepEqual(next.fresh, []);
   assert.equal(next.unread.length, 2);

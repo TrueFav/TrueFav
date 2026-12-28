@@ -1,5 +1,6 @@
 import { resolveShortEmbed, type Redirect, type ShortSource } from './short-embed';
-import type { PlayerTurn } from '../../lib/player-load-queue';
+
+type Acquire = (signal: AbortSignal) => Promise<{ release(): void } | 'paused' | undefined>;
 
 interface Viewer {
   active: () => boolean;
@@ -16,9 +17,27 @@ interface Check {
 
 // 一覧と詳細で同じ短縮リンクが見えても、転送先の確認は一度だけ。
 // 一方を閉じても、ほかに表示中のカードがあれば確認を続ける。
-export function createShortQueue(acquire?: (signal: AbortSignal) => Promise<PlayerTurn>) {
+export function createShortQueue(acquire?: Acquire, reuseMs = 0) {
   const checks = new Map<string, Check>();
+  const recent = new Map<string, { url: string; expires: number; timer: ReturnType<typeof setTimeout> }>();
   let running = 0;
+
+  // 検証済みの転送先だけを短時間共有する。参照しても期限は延ばさない。
+  function remember(key: string, url: string) {
+    const expires = Date.now() + reuseMs;
+    const timer = setTimeout(() => recent.delete(key), reuseMs);
+    recent.set(key, { url, expires, timer });
+  }
+
+  function clear() {
+    for (const { timer } of recent.values()) clearTimeout(timer);
+    recent.clear();
+    for (const check of checks.values()) {
+      check.controller.abort();
+      for (const viewer of check.viewers) viewer.finish();
+    }
+    checks.clear();
+  }
 
   function forget(check: Check) {
     if (checks.get(check.source.url) === check) checks.delete(check.source.url);
@@ -40,6 +59,8 @@ export function createShortQueue(acquire?: (signal: AbortSignal) => Promise<Play
   async function run(check: Check) {
     const url = await lookup(check).catch(() => undefined);
     forget(check);
+    if (reuseMs > 0 && url && url !== 'paused' && Array.from(check.viewers).some((v) => v.active()))
+      remember(check.source.url, url);
     for (const viewer of check.viewers) viewer.finish(viewer.active() ? url : undefined);
     running--;
     drain();
@@ -55,14 +76,16 @@ export function createShortQueue(acquire?: (signal: AbortSignal) => Promise<Play
     }
   }
 
-  return function enqueue(
-    source: ShortSource,
-    redirect: Redirect,
-    signal: AbortSignal,
-    active: () => boolean,
-  ) {
+  function enqueue(source: ShortSource, redirect: Redirect, signal: AbortSignal, active: () => boolean) {
     return new Promise<string | undefined>((resolve) => {
       if (signal.aborted || !active()) return resolve(undefined);
+      const cached = recent.get(source.url);
+      if (cached) {
+        // タイマーがバックグラウンドで遅れても期限を守る。
+        if (cached.expires > Date.now()) return resolve(cached.url);
+        clearTimeout(cached.timer);
+        recent.delete(source.url);
+      }
       const check: Check = checks.get(source.url) ?? {
         source,
         redirect,
@@ -90,5 +113,6 @@ export function createShortQueue(acquire?: (signal: AbortSignal) => Promise<Play
       checks.set(source.url, check);
       drain();
     });
-  };
+  }
+  return Object.assign(enqueue, { clear });
 }

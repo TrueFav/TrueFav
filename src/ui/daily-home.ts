@@ -3,10 +3,12 @@ import { appendJournal, changeDaily } from '../lib/daily-store';
 import { dailyText as t } from '../lib/daily-text';
 import { detailTarget } from '../lib/card-detail-target';
 import { openedProfile } from '../lib/profile-context';
+import { readingLabel } from '../lib/reading-labels';
 import { recentCards } from '../lib/recent-cards';
 import { listLibraryPosts, subscribe, updateAnnotations } from '../lib/repository';
 import type { Favorite } from '../lib/types';
 import { userErrorMessage } from '../lib/user-error';
+import { beginButtonProgress } from './button-progress';
 import { button, el } from './elements';
 import { dailyNavigation, dailyTitle, type DailyPage } from './daily-navigation';
 import {
@@ -23,9 +25,14 @@ import './styles/daily.css';
 
 // モバイルでは詳細表示でシートが入れ替わるため、戻り先の選択を一時的に引き継ぐ。
 export type DailyPosition = { day: string; selected: string; batch: number; period: ReviewDays };
+// 別画面への一時退避にだけ使う。通常の保存や破棄、端末への記録とは分ける。
+export type DailySession = {
+  draft?: { day: string; text: string; start: number; end: number };
+};
 type Options = {
   open: (post: Favorite, section: DailySection, position: DailyPosition) => void;
   position?: DailyPosition;
+  session?: DailySession;
   thumbnail: DailyThumbnail;
   changed?: () => unknown;
   initial?: readonly Favorite[];
@@ -66,7 +73,7 @@ export function mountDailyHome(host: HTMLElement, options: Options) {
     t('add'),
     'daily-chip daily-primary',
     () =>
-      void save(async () => {
+      void save(add, async () => {
         if (!draft.value.trim()) return;
         await appendJournal(day, draft.value);
         draft.value = '';
@@ -93,24 +100,52 @@ export function mountDailyHome(host: HTMLElement, options: Options) {
   function active() {
     return root.isConnected && (!dialog || dialog.open) && profile === openedProfile();
   }
+  function suspend() {
+    if (saving || !active() || !options.session) return false;
+    if (draft.value.trim())
+      options.session.draft = {
+        day,
+        text: draft.value,
+        start: draft.selectionStart,
+        end: draft.selectionEnd,
+      };
+    return true;
+  }
+  // 未完了など別の画面を先に開いても、日付や破棄確認に影響させない。
+  function resumeDraft() {
+    const session = options.session;
+    if (!session?.draft) return;
+    const saved = session.draft;
+    delete session.draft;
+    draft.value = saved.text;
+    draft.setSelectionRange(saved.start, saved.end);
+    add.disabled = false;
+    if (day !== saved.day) {
+      selected = day = saved.day;
+      batch = 0;
+      model = dailyModel(model.recent, day);
+    }
+  }
   function open(post: Favorite) {
     if (active() && !saving && section !== 'board')
       options.open(post, section, { day, selected, batch, period });
   }
 
-  async function save(operation: () => Promise<unknown>) {
+  async function save(control: HTMLElement, operation: () => Promise<unknown>) {
     if (!active() || saving) return;
+    const finish = beginButtonProgress(control, readingLabel.saving());
     root.inert = saving = true;
     status.textContent = '';
     try {
       await operation();
       if (!active()) return;
-      status.textContent = t('saved');
       await options.changed?.();
+      if (active()) status.textContent = t('saved');
     } catch (error) {
       if (active()) status.textContent = userErrorMessage(error, t('error'));
     } finally {
       root.inert = saving = false;
+      finish();
       if (active()) await load();
     }
   }
@@ -148,19 +183,20 @@ export function mountDailyHome(host: HTMLElement, options: Options) {
       const item = cardButton(post, open);
       if (kind === 'remind') {
         item.prepend(el('strong', '', post.daily?.remind));
-        row.append(
-          item,
-          button(
-            t('tomorrow'),
-            'daily-chip',
-            () => void save(() => changeDaily(post, { remind: shiftDay(localDay(), 1) })),
-          ),
+        const tomorrow = button(
+          t('tomorrow'),
+          'daily-chip',
+          () => void save(tomorrow, () => changeDaily(post, { remind: shiftDay(localDay(), 1) })),
         );
+        row.append(item, tomorrow);
       } else row.append(item);
       const finish = button(
         t(kind === 'later' ? 'done' : 'dismiss'),
         'daily-chip daily-done',
-        () => void save(() => changeDaily(post, kind === 'remind' ? { remind: null } : { [kind]: false })),
+        () =>
+          void save(finish, () =>
+            changeDaily(post, kind === 'remind' ? { remind: null } : { [kind]: false }),
+          ),
       );
       row.append(finish);
       return row;
@@ -168,10 +204,11 @@ export function mountDailyHome(host: HTMLElement, options: Options) {
   }
   function taskRow({ post, label, offset }: Model['tasks'][number]) {
     const row = el('div', 'daily-row');
+    const line = el('label', 'daily-check');
     const check = el('input');
     check.type = 'checkbox';
     check.onchange = () =>
-      void save(async () => {
+      void save(line, async () => {
         // 位置はMarkdownパーサーから取得し、元の本文全体が一致する場合だけチェックを反映する。
         const memo = post.memo!;
         await updateAnnotations(
@@ -181,7 +218,6 @@ export function mountDailyHome(host: HTMLElement, options: Options) {
           memo,
         );
       });
-    const line = el('label', 'daily-check');
     line.append(check, el('span', '', label || t('tasks')));
     row.append(line, cardButton(post, open));
     return row;
@@ -208,6 +244,7 @@ export function mountDailyHome(host: HTMLElement, options: Options) {
     show();
   }
   function render() {
+    if (section === 'journal') resumeDraft();
     if (title) title.textContent = dailyTitle(section);
     navigation.update(section, dayLabel(day), model, day);
     discovery?.dispose();
@@ -297,6 +334,7 @@ export function mountDailyHome(host: HTMLElement, options: Options) {
   dialog?.addEventListener('close', cleanup, { once: true });
   void load(options.initial);
   return {
+    suspend,
     canClose: (askBeforeDiscard = true) =>
       !saving && (!draft.value.trim() || (askBeforeDiscard && window.confirm(t('discard')))),
   };

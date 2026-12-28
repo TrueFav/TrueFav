@@ -57,7 +57,7 @@ async function checkWidth(page, width) {
   const overflow = await page.evaluate(async () => {
     await document.fonts.ready;
     const nodes = document.querySelectorAll(
-      'html, header, main, nav, section, article, #quick-videos li, #quick-videos figure, footer, .empty-state, .guide-link',
+      'html, header, main, nav, section, article, #quick-videos li, #quick-videos figure, footer, .empty-state, .guide-link, .edition-table, .edition-table th, .edition-table td, #feedback',
     );
     return [...nodes]
       .filter((node) => node.clientWidth && node.scrollWidth > node.clientWidth + 1)
@@ -228,6 +228,10 @@ async function checkGuideSearch(page, url, lang) {
   await paragraph.waitFor();
   assert.match(await paragraph.innerText(), /auto-fit/);
   await back.click();
+  await field.fill('get_change_status');
+  await field.press('Enter');
+  await page.locator('#ai-change-status[open] .guide-match').waitFor();
+  await back.click();
   await field.fill('no_such_help_topic_254');
   assert.equal(await results.count(), 0);
   assert.ok(await page.locator('#find-help [role="status"]').textContent());
@@ -254,7 +258,8 @@ async function checkStart(page, url, lang) {
     await page.locator('.guide-steps li > a').evaluateAll((links) => links.map((a) => a.hash)),
     ['#save', '#search', '#sync'],
   );
-  const feedback = page.locator('.guide-feedback');
+  const feedback = page.locator('#feedback.guide-feedback');
+  assert.match(await feedback.locator('.feedback-android').innerText(), /Android.*Google Play/s);
   for (const template of ['bug_report', 'feature_request']) {
     const href = 'https://github.com/TrueFav/TrueFav/issues/new?template=' + template + '.yml';
     const link = feedback.locator(`a[href="${href}"]`);
@@ -266,6 +271,39 @@ async function checkStart(page, url, lang) {
     await checkWidth(page, width);
     if (lang === 'ja') await capture(page, 'getting-started', width);
   }
+  // 各版の違いは、狭い画面でも行と列の見出しごと読める。
+  await page.locator('.intro a[href="#editions"]').click();
+  await page.waitForURL(url + '#editions');
+  const table = page.locator('#save table[aria-labelledby="editions"]');
+  await table.waitFor();
+  const headers = table.locator('th[scope=col]');
+  assert.deepEqual((await headers.allInnerTexts()).slice(1), ['Web', 'Chrome', 'Android']);
+  const rows = table.locator('tbody tr');
+  assert.equal(await rows.locator('th[scope=row]').count(), 7);
+  const availability = await rows.evaluateAll((items) =>
+    items.map((row) =>
+      [...row.querySelectorAll('td')]
+        .map((cell) => (cell.classList.contains('unavailable') ? '0' : '1'))
+        .join(''),
+    ),
+  );
+  assert.deepEqual(availability, ['111', '111', '111', '010', '010', '001', '001']);
+  for (const width of [1280, 481, 390, 320]) {
+    await page.setViewportSize(viewport(width));
+    await checkWidth(page, width);
+    const wrapped = await headers.evaluateAll((cells) =>
+      cells
+        .filter((cell) => {
+          const range = document.createRange();
+          range.selectNodeContents(cell);
+          return range.getClientRects().length > 1;
+        })
+        .map((cell) => cell.textContent),
+    );
+    assert.deepEqual(wrapped, [], `${lang} at ${width}px: ${wrapped.join(', ')}`);
+  }
+  await page.goBack();
+  await page.locator('#start').waitFor();
   await page.locator('.guide-steps a[href="#sync"]').click();
   await page.locator('#sync').waitFor();
   assert.equal(await page.locator('#start').isVisible(), false);

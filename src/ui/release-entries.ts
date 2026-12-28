@@ -10,7 +10,14 @@ const playbackNews =
   'Sync now updates only the cards that changed. You can keep watching a video in the list when another card arrives or you add a note to the video. TrueFav also keeps your place as you read.';
 const layoutNews =
   'Cards of different heights now fit together with less empty space. Embedded videos keep their card borders. Gallery and Moodboard now respect your author, title and tag settings even on cards with embeds or no image.';
+const guideNews =
+  'Each demo now shows tips for its sample cards. The guide compares the web app, Chrome extension and Android app and explains how to check whether an AI change has been applied.';
 const usageText = translator({
+  [guideNews]: [
+    '데모마다 예시 카드에 맞는 안내를 표시합니다. 가이드에서 웹 버전, Chrome 확장 프로그램, Android 앱의 차이와 AI가 보낸 변경 사항이 반영됐는지 확인하는 방법을 볼 수 있습니다.',
+    '每个演示都会根据示例卡片提供提示。指南中可比较网页版、Chrome 扩展程序和 Android 应用的功能，也可了解如何确认 AI 的更改是否已生效。',
+    '每個示範都會根據範例卡片提供提示。指南中可比較網頁版、Chrome 擴充功能和 Android 應用程式的功能，也可瞭解如何確認 AI 的變更是否已生效。',
+  ],
   [layoutNews]: [
     '높이가 다른 카드를 나란히 배치할 때 빈 공간을 줄였습니다. 동영상을 불러오는 동안에도 카드 테두리가 유지됩니다. 갤러리와 무드보드에서 이미지가 없거나 삽입된 콘텐츠가 있는 카드에도 작성자, 제목, 태그 표시 설정이 적용됩니다.',
     '不同高度的卡片并排时，空白更少了。加载嵌入视频时会保留卡片边框。在图库和灵感板中，作者、标题和标签的显示设置也适用于无图片或含嵌入内容的卡片。',
@@ -44,6 +51,15 @@ export function recentReleases() {
   return [
     {
       version: noticeVersion,
+      paragraphs: [
+        usageText(
+          'デモの案内をサンプルカードに合わせました。ガイドではWeb版・Chrome拡張・Android版の違いと、AIからの変更が反映されたかを確認する方法を紹介しています。',
+          guideNews,
+        ),
+      ],
+    },
+    {
+      version: '0.27.1',
       paragraphs: [
         usageText(
           '高さの違うカードを横に並べたときの空白を減らしました。動画の読み込み中もカードの枠が残ります。ギャラリーとムードボードでは、画像のないカードや埋め込みのあるカードにも投稿者・タイトル・タグの表示設定が反映されます。',

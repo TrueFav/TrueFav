@@ -16,7 +16,7 @@ export type NoticeIssue = {
   kind: 'applied' | 'expiry' | 'sync' | 'backup' | 'background' | 'review' | 'receive';
   target: 'history' | 'ai' | 'sync' | 'backup' | 'background' | 'review';
   text: string;
-  alert: 'ai' | 'sync' | false;
+  alert: 'ai' | false;
 };
 type Options = { syncError?: boolean; backgroundReset?: boolean; backupAt?: number; includeAI?: boolean };
 
@@ -62,7 +62,7 @@ export function deviceIssues({ syncError, backupAt, backgroundReset }: Options, 
       key: 'sync:error',
       kind: 'sync',
       target: 'sync',
-      alert: 'sync',
+      alert: false,
       text: uiText(
         'クラウド同期が完了していません。同期の状態を確認してください。',
         'Cloud sync did not finish. Check sync status.',

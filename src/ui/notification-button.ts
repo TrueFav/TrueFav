@@ -1,4 +1,17 @@
-import { el } from './elements';
+import { button, el } from './elements';
+import { beginButtonProgress } from './button-progress';
+
+// 通知を既読にしてから移動する間の再操作を防ぐ。同期的な画面移動は待たせない。
+export function notificationAction(label: string, className: string, run: () => unknown) {
+  const control = button(label, className, () => {
+    if (control.hasAttribute('data-action-pending')) return;
+    const result = run();
+    if (!(result instanceof Promise)) return;
+    const finish = beginButtonProgress(control);
+    void result.finally(finish);
+  });
+  return control;
+}
 
 // 未読件数は表示だけを丸め、読み上げには実数を渡す。
 export function notificationButton(title: string, unreadLabel: (count: number) => string, open: () => void) {

@@ -7,6 +7,26 @@ function extensionApi() {
   if (id && globalThis.location?.origin === 'chrome-extension://' + id) return api;
 }
 
+// ブラウザ側から権限が取り消されたら、確認済みの転送先も使い回さない。
+export function watchShortPermissions(service: ShortService, clear: () => void) {
+  const api = extensionApi();
+  const plugin = shortPlugin(service);
+  if (!api || !plugin) return;
+  const includesSource = (origin: string) => {
+    if (origin === '<all_urls>') return true;
+    const pattern = /^(?:https|\*):\/\/([^/]+)\//.exec(origin)?.[1];
+    if (!pattern) return false;
+    if (pattern === '*') return true;
+    const domain = pattern.replace(/^\*\./, '');
+    return plugin.hosts.some(
+      (host) => host === domain || (pattern !== domain && host.endsWith('.' + domain)),
+    );
+  };
+  api.permissions.onRemoved.addListener(({ permissions, origins }) => {
+    if (permissions?.includes('webRequest') || origins?.some(includesSource)) clear();
+  });
+}
+
 // 自動確認を有効にする操作のときだけ、選んだサービスの短縮元をまとめて許可する。
 export async function allowAutomaticShortLinks(service: ShortService): Promise<boolean> {
   const api = extensionApi();

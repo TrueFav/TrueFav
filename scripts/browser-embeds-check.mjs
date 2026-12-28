@@ -609,24 +609,30 @@ async function check(page, url) {
     if (service === 'tiktok') {
       const card = cards.filter({ has: page.locator('truefav-preview[data-site=tiktok]') });
       await card.locator('.page-title', { hasText: 'Saved clip' }).waitFor();
-      await checkTikTokFailure(page, card, preview, extraCards.TikTok, calls);
-    }
-    if (service === 'tiktok' && !isExtension) {
-      await page.reload();
-      await preview.scrollIntoViewIfNeeded();
-      await preview.frameLocator('iframe').getByText('Loaded').waitFor();
-      assert.equal(calls.length, 1);
-      assert.match(calls.pop(), /player\/v1\/7180556415546731700\?autoplay=0/);
-      const card = page.locator('.post-grid .bookmark-card:has(truefav-preview[data-site=tiktok])');
+      await preview.locator('iframe').evaluate((frame) => {
+        window.listPlayer = frame.contentWindow;
+      });
       await card.locator('.card-detail-open').click();
       const detailClip = detail.locator('truefav-preview[data-site=tiktok]');
       await detailClip.scrollIntoViewIfNeeded();
       await detailClip.frameLocator('iframe').getByText('Loaded').waitFor();
       await detail.locator('.detail-title', { hasText: 'Saved clip' }).waitFor();
-      assert.equal(calls.length, 1);
-      calls.pop();
+      const samePlayer = (slot) =>
+        slot.locator('iframe').evaluate((frame) => frame.contentWindow === window.listPlayer);
+      assert.ok(await samePlayer(detailClip));
       await page.keyboard.press('Escape');
       await detail.waitFor({ state: 'detached' });
+      assert.ok(await samePlayer(preview));
+      assert.deepEqual(calls, []);
+      await checkTikTokFailure(page, card, preview, extraCards.TikTok, calls);
+      // 拡張は権限を模擬しているため、ページ再読み込みでの復元はWebで確認する。
+      if (!isExtension) {
+        await page.reload();
+        await preview.scrollIntoViewIfNeeded();
+        await preview.frameLocator('iframe').getByText('Loaded').waitFor();
+        assert.equal(calls.length, 1);
+        assert.match(calls.pop(), /player\/v1\/7180556415546731700\?autoplay=0/);
+      }
     }
     if (service === 'youtube') {
       const player = preview.locator('iframe');

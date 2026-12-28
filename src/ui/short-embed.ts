@@ -83,10 +83,34 @@ const labels = {
 } as const;
 const columns = { ja: 0, en: 1, ko: 2, 'zh-CN': 3, 'zh-TW': 4 } as const;
 
-// 保存した識別子や転送先はストレージに書かず、同じカードの再描画にだけ使う。
+// 手動指定した転送先などは同じカードの再描画にだけ使う。
 const resolved = new WeakMap<Favorite, { source: string; url: string; automatic: boolean }>();
 // 別のサービスの短縮URLが、プレーヤーの順番待ちに巻き込まれないようにする。
 const checks = new Map<ShortService, ReturnType<typeof createShortQueue>>();
+type WatchPermissions = (service: ShortService, clear: () => void) => void;
+
+function automaticQueue(service: ShortService, key: string, watchPermissions?: WatchPermissions) {
+  const existing = checks.get(service);
+  if (existing) return existing;
+  const policy = playerPolicy(service);
+  const reuseMs = shortPlugin(service)?.reuseMs;
+  const enqueue = createShortQueue(
+    policy && ((signal) => policy.queue.acquire(signal, false, window, 'lookup')),
+    reuseMs,
+  );
+  if (reuseMs) {
+    // 一覧を閉じた後でも許可の変更を拾えるよう、画面内のカード数によらず一度だけ監視する。
+    window.addEventListener(shortPreferenceEvent(service), enqueue.clear);
+    window.addEventListener('storage', (event) => {
+      if (!event.key || event.key === key) enqueue.clear();
+    });
+    window.addEventListener('pagehide', enqueue.clear);
+    watchPermissions?.(service, enqueue.clear);
+  }
+  checks.set(service, enqueue);
+  return enqueue;
+}
+
 const tag = 'truefav-short-link';
 
 class ShortLink extends HTMLElement {
@@ -113,22 +137,20 @@ export function appendShortEmbed(
   show: (parent: HTMLElement, post: Favorite, shortService?: ShortService) => void,
   redirect?: Redirect,
   enableAutomatic?: (service: ShortService) => Promise<boolean>,
+  watchPermissions?: WatchPermissions,
 ): void {
   const service = source.service;
   const plugin = shortPlugin(service);
   const policy = playerPolicy(service);
   if (!plugin || card.kind !== 'bookmark') return;
-  const enqueue =
-    checks.get(service) ??
-    createShortQueue(policy && ((signal) => policy.queue.acquire(signal, false, window)));
-  checks.set(service, enqueue);
   const site = networkNames[service];
-  const example = plugin.example;
+  const { example, reuseMs } = plugin;
   const text = (key: keyof typeof labels) => labels[key][columns[currentLanguage()]].replace('{site}', site);
   const preference =
     redirect && enableAutomatic && typeof IntersectionObserver !== 'undefined'
       ? shortPreference(service)
       : undefined;
+  const enqueue = preference && automaticQueue(service, preference.key, watchPermissions);
   const changed = shortPreferenceEvent(service);
   if (!customElements.get(tag)) customElements.define(tag, ShortLink);
   const host = document.createElement(tag) as ShortLink;
@@ -136,6 +158,7 @@ export function appendShortEmbed(
   const actions = el('div', 'embed-actions short-embed');
   let visible = false;
   let pending: AbortController | undefined;
+  let recovery: AbortController | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let waiting = false;
 
@@ -144,12 +167,12 @@ export function appendShortEmbed(
     pending?.abort();
     pending = undefined;
   }
-  const apply = (url: string, automatic: boolean) => {
+  const apply = (url: string, automatic: boolean, remember = true) => {
     const mount = el('div');
     show(mount, { ...card, url, title: new URL(url).hostname }, automatic ? service : undefined);
     if (!mount.childElementCount) return false;
     waiting = false;
-    resolved.set(card, { source: source.url, url, automatic });
+    if (remember) resolved.set(card, { source: source.url, url, automatic });
     host.replaceChildren(...mount.children);
     return true;
   };
@@ -170,6 +193,7 @@ export function appendShortEmbed(
   const specify = button(text('specify'), 'button secondary embed-specify', () => enter(false));
   const check = button(text('resolve'), 'button secondary embed-resolve', async () => {
     if (!redirect || check.disabled) return;
+    recovery?.abort();
     check.disabled = true;
     const active = () => check.isConnected && !document.hidden;
     const url = await resolveShortEmbed(source, redirect, active).catch(() => undefined);
@@ -180,6 +204,7 @@ export function appendShortEmbed(
 
   function controls(message?: 'failed' | 'denied' | 'paused') {
     cancel();
+    recovery?.abort();
     const enabled = !!preference?.enabled();
     waiting = enabled && !message;
     actions.replaceChildren();
@@ -202,6 +227,13 @@ export function appendShortEmbed(
     if (message && redirect) actions.append(specify);
     if (actions.parentElement !== host) host.replaceChildren(actions);
     schedule();
+    // 休止で照会自体を見送ったときだけ再開する。可視性は再度 schedule で確認する。
+    if (message === 'paused' && policy && enabled) {
+      recovery = new AbortController();
+      policy.queue.whenResumed(recovery.signal, () => {
+        if (actions.isConnected && preference?.enabled()) controls();
+      });
+    }
   }
 
   function active() {
@@ -218,20 +250,21 @@ export function appendShortEmbed(
     // スクロール中に短時間通過したカードでは通信しない。
     timer = setTimeout(
       async () => {
-        if (!redirect || !active()) return;
+        if (!redirect || !enqueue || !active()) return;
         const request = new AbortController();
         pending = request;
         const url = await enqueue(source, redirect, request.signal, active);
         if (pending === request) pending = undefined;
         if (request.signal.aborted || !active()) return;
         if (url === 'paused') return controls('paused');
-        if (!url || !apply(url, true)) controls('failed');
+        if (!url || !apply(url, true, !reuseMs)) controls('failed');
       },
       policy ? 0 : 180,
     );
   }
   function enter(failed: boolean) {
     waiting = false;
+    recovery?.abort();
     cancel();
     const label = el('label');
     const input = el('input', 'text-input');
@@ -300,6 +333,7 @@ export function appendShortEmbed(
       session.abort();
       observer?.disconnect();
       visible = false;
+      recovery?.abort();
       cancel();
     };
   };

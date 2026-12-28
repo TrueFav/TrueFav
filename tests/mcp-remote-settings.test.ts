@@ -241,10 +241,14 @@ test('クラウドMCP設定の表示と共有範囲の変更', async (t) => {
       automaticOps: ['append'],
     })!;
     assert.match(partial.textContent!, /メモに追記/);
+    assert.match(partial.textContent!, /get_change_status/);
+    assert.doesNotMatch(partial.textContent!, /set_checklist_item|readVersion/);
     assert.doesNotMatch(partial.textContent!, /URLを追加|タグを追加|置き換え/);
     const active = render({ ...connected, automaticOps: ['note', 'check', 'replace'] })!;
     assert.match(active.textContent!, /メモを追加.*Markdown.*メモを置き換え/);
     assert.match(active.textContent!, /AIが読んだ版/);
+    assert.match(active.textContent!, /set_checklist_item.*readVersion/);
+    assert.equal(active.querySelector<HTMLDetailsElement>('.remote-tool-help')!.open, false);
     assert.equal(active.querySelector('input,button'), null);
   });
 

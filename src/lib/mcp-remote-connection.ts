@@ -39,6 +39,8 @@ export type RemotePublisher = {
     digest: string;
     paused: boolean;
     problem: boolean;
+    problemReason?: PublisherIssue;
+    suspensionConfirmed?: true;
     unverified: boolean;
   };
   inbox: ChangeTracking & {
@@ -106,6 +108,50 @@ export async function connectRemoteLinks(server: string, language?: Language) {
 }
 
 export class DropboxStorageFull extends Error {}
+
+// この端末に残すのは失敗の種類かHTTPステータスだけ。応答本文・例外文・接続先を含めない。
+export type PublisherIssue =
+  | number
+  | 'connect-timeout'
+  | 'timeout'
+  | 'network'
+  | 'request'
+  | 'response'
+  | 'dropbox'
+  | 'size'
+  | 'storage';
+
+export class PublisherFailure extends Error {
+  constructor(
+    readonly reason: PublisherIssue,
+    readonly retryPart = false,
+  ) {
+    super('MCP connection failed');
+  }
+}
+
+export function publisherIssue(error: unknown): PublisherIssue | undefined {
+  if (error instanceof PublisherFailure) return error.reason;
+  if (error instanceof DropboxStorageFull) return 'dropbox';
+  if (error instanceof RangeError) return 'size';
+  if (error instanceof DOMException && error.name === 'QuotaExceededError') return 'storage';
+}
+
+function transportFailure(error: unknown) {
+  // 端末側が明示した通信断とfetchの通信断だけ、分割送信中の1件を再試行できる。
+  const code = error && typeof error === 'object' && 'code' in error ? error.code : undefined;
+  if (code === 'MCP_CONNECT_TIMEOUT') return new PublisherFailure('connect-timeout');
+  if (code === 'MCP_TIMEOUT') return new PublisherFailure('timeout');
+  if (code === 'MCP_NETWORK') return new PublisherFailure('network', true);
+  if (error instanceof Error) {
+    if (error.name === 'TimeoutError' || error.name === 'AbortError') return new PublisherFailure('timeout');
+    if (error.message === 'Invalid MCP response') return new PublisherFailure('response');
+    if (error.message === 'Invalid MCP request' || error.message === 'App page required')
+      return new PublisherFailure('request');
+  }
+  return new PublisherFailure('network', error instanceof TypeError);
+}
+
 // 認証情報をクエリー・リダイレクト・Cookie に渡さない。失敗時の応答本文も画面に出さない。
 export async function send(
   origin: string,
@@ -121,12 +167,16 @@ export async function send(
     token: token === undefined ? undefined : secret(token),
     upload: upload === undefined ? undefined : secret(upload),
     reuse: reuse && action === 'split-start',
+  }).catch((error) => {
+    throw transportFailure(error);
   });
   // 共有データの保存先が容量不足の場合だけ、接続の失敗と区別する。
   if (response.status === 507 && (action === 'publish' || action.startsWith('split-')))
     throw new DropboxStorageFull();
-  if (!response.ok) throw new Error('MCP connection failed');
-  return (await response.json()) as Record<string, unknown>;
+  if (!response.ok) throw new PublisherFailure(response.status || 'network');
+  const result: unknown = await response.json().catch(() => undefined);
+  if (!result || typeof result !== 'object' || Array.isArray(result)) throw new PublisherFailure('response');
+  return result as Record<string, unknown>;
 }
 
 export async function command(
@@ -137,7 +187,7 @@ export async function command(
   reuse = false,
 ) {
   const result = await send(entry.origin, action, body, secret(entry.token), upload, reuse);
-  if (result.ok !== true) throw new Error('MCP command failed');
+  if (result.ok !== true) throw new PublisherFailure('response');
   return result;
 }
 

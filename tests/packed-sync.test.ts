@@ -3,6 +3,7 @@ import { after, beforeEach, describe, test } from 'node:test';
 import 'fake-indexeddb/auto';
 import { forceCloseDatabase, IDBFactory, indexedDB as memory } from 'fake-indexeddb';
 import type { Remote } from 'remotestoragejs/release/types/remote';
+import { backupBlob, restoreBackup } from '../src/lib/backup';
 import { CardVersions } from '../src/lib/card-versions';
 import type { CloudCredentials } from '../src/lib/cloud-auth';
 import { installDrivePagination } from '../src/lib/drive-pagination';
@@ -617,6 +618,44 @@ describe('メインのまとめて同期', () => {
   });
 
   for (const provider of ['googledrive', 'dropbox'] as const) {
+    test(provider + ' 古いバックアップの復元後もクラウドの新しい本文と完全削除の記録を守る', async () => {
+      const cloud = fixture(provider);
+      const edited = await saveNote({ memo: '- [ ] 出発時刻を確認' });
+      const removed = await saveNote({ memo: '旧版にだけ残るメモ' });
+      await cloud.sync();
+      const { file } = await backupBlob();
+
+      await updateMemo(edited.id, '- [x] 出発時刻を確認\n集合は午後3時');
+      await removePosts([removed.id]);
+      const added = await saveNote({ memo: '別端末で追加したメモ' });
+      await cloud.sync();
+      const current = await listRecords();
+      assert.equal(current.find((post) => post.id === added.id)?.memo, added.memo);
+      assert.ok(current.find((post) => post.id === removed.id)?.deletedAt);
+      assert.equal(
+        current.find((post) => post.id === edited.id)?.memo,
+        '- [x] 出発時刻を確認\n集合は午後3時',
+      );
+
+      // 空の端末で古い2件を復元。照合記録のない最初の同期で古い2件を送らない。
+      await empty();
+      assert.equal((await restoreBackup(file))?.imported, 2);
+      assert.deepEqual(await pendingIds(), new Set([edited.id, removed.id]));
+      const device = cloud.createEngine();
+      const first = await cloud.sync(undefined, device);
+      assert.equal(first.conflicts.size, 0);
+      assert.deepEqual(first.writes, []);
+      assert.deepEqual(await listRecords(), current);
+      assert.equal((await pendingIds()).size, 0);
+
+      // 同じ控えを再度読んでも、削除済みカードを送信待ちに戻さない。
+      assert.equal((await restoreBackup(file))?.skipped, 2);
+      const again = await cloud.sync(undefined, device);
+      assert.deepEqual([again.reads, again.writes], [[], []]);
+      assert.deepEqual(await listRecords(), current);
+      assert.equal((await pendingIds()).size, 0);
+    });
+
     test(provider + ' 2端末の同一メモを、応答消失・再接続・競合解決後の再送まで保護する', async () => {
       const cloud = fixture(provider);
       const second = new IDBFactory();

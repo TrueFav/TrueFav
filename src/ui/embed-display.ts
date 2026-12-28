@@ -72,7 +72,7 @@ export async function openEmbedDisplay(
   preference?: Preference,
 ) {
   const text = (key: Parameters<typeof embedText>[0]) => embedText(key, target);
-  const cancel = new AbortController();
+  let cancel = new AbortController();
   const original = embedLink(text('original'), target.url);
   const status = el('p', 'embed-status', text('loading'));
   status.role = 'status';
@@ -110,6 +110,22 @@ export async function openEmbedDisplay(
               manual: true,
               active,
               attach,
+              warning(message) {
+                if (!message) {
+                  current.footer.replaceChildren(original);
+                  return;
+                }
+                status.textContent = message;
+                const retry = button(policy.text('retry'), 'button secondary embed-retry', () => {
+                  cancel.abort();
+                  cancel = new AbortController();
+                  status.textContent = text('loading');
+                  current.body.replaceChildren(status);
+                  current.footer.replaceChildren(original);
+                  void load();
+                });
+                current.footer.replaceChildren(status, original, retry);
+              },
               failed: showFailure,
             });
           else attach();

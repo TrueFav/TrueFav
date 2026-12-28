@@ -39,9 +39,11 @@ export function appendPlayer(
       'If the preview doesn’t load, open the original post.',
     ),
   );
-  const cancel = new AbortController();
+  let cancel: AbortController | undefined;
   const policy = playerPolicy(network);
   function load() {
+    cancel?.abort();
+    cancel = new AbortController();
     const frame = makeFrame();
     modal.footer.replaceChildren(hint, external);
     const attach = () => modal.body.replaceChildren(frame);
@@ -55,6 +57,11 @@ export function appendPlayer(
       manual: true,
       active: () => modal.box.open && modal.box.isConnected,
       attach,
+      warning(message) {
+        status.textContent = message ?? '';
+        if (message) modal.footer.replaceChildren(status, retry, external);
+        else modal.footer.replaceChildren(hint, external);
+      },
       failed(message) {
         status.textContent = message;
         modal.body.replaceChildren(status);
@@ -66,7 +73,7 @@ export function appendPlayer(
   modal.box.addEventListener(
     'close',
     () => {
-      cancel.abort();
+      cancel?.abort();
       modal.body.replaceChildren();
     },
     { once: true },

@@ -1,3 +1,5 @@
+@import './button-progress.css';
+
 .batch-bar:has(.selection-links) {
   flex-wrap: wrap;
   max-width: calc(100vw - 264px);

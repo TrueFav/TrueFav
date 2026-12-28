@@ -5,6 +5,9 @@ import { forceCloseDatabase, indexedDB as memory } from 'fake-indexeddb';
 import { InterruptedRestore, restoreBackup, verifyBackup, writeBackup } from '../src/lib/backup';
 import { writeOfflineHtml } from '../src/lib/offline-viewer';
 import { backupBlob } from '../src/lib/backup';
+import { appendJournal } from '../src/lib/daily-store';
+import { decryptBackup, writeEncryptedBackup } from '../src/lib/encrypted-backup';
+import { createPreferenceStore } from '../src/lib/library-preferences';
 import { countUnconfirmed, fileRecords, trackFile, noteDownload } from '../src/lib/backup-record';
 import { createShortcutStore, portableShortcuts } from '../src/lib/library-shortcuts';
 import { listCardPins, listTagPins, reorderPins, setCardPin } from '../src/lib/pins';
@@ -750,6 +753,76 @@ test('an interrupted restore keeps only complete batches and respects edits on r
   assert.equal((await listArticleIndexes()).size, 64);
   assert.equal(await unpack((await readArticleBodies([original[32].id]))[0]!), article.text);
   await fresh();
+});
+
+test('暗号化した日付メモの復元を再開し、追記・ピン・表示形式と保存した検索を保持する', async (t) => {
+  await fresh();
+  t.after(fresh);
+  const preferences = createPreferenceStore(false);
+  const shortcuts = createShortcutStore(false);
+  // 32件の境界をまたぐ日付メモを作る。新しい端末に導入していない表示形式も含める。
+  for (let i = 1; i <= 35; i++) {
+    const day = new Date(Date.UTC(2026, 0, i)).toISOString().slice(0, 10);
+    await appendJournal(day, '- [ ] 荷造り ' + i);
+  }
+  const original = await listPosts();
+  const first = original[0];
+  const last = original.at(-1)!;
+  await setCardPin(first.id, true);
+  await setCardPin(last.id, true);
+  await preferences.setTag('旅', { icon: 'image', layout: 'custom-grid' });
+  await preferences.setOrder(['旅', '予定']);
+  await preferences.setSyncSearches(true);
+  await shortcuts.change({ type: 'save', name: '準備', query: { text: '荷造り', journal: 'only' } });
+  const password = '日付メモを別の端末へ移すための試験';
+  const parts: Blob[] = [];
+  await writeEncryptedBackup(
+    password,
+    async (part) => {
+      parts.push(part);
+    },
+    undefined,
+    undefined,
+    { includeShortcuts: true },
+  );
+  await fresh();
+  const file = await decryptBackup(new Blob(parts), password);
+  assert.equal((await verifyBackup(file)).count, 35);
+  assert.deepEqual(await listPending(), []);
+
+  failPendingWrite(t, 34, 'quota');
+  await assert.rejects(
+    restoreBackup(file),
+    (error) => error instanceof InterruptedRestore && error.imported === 32,
+  );
+  assert.deepEqual(await listPosts(), original.slice(0, 32));
+  assert.deepEqual(await listCardPins(), []);
+  assert.deepEqual((await shortcuts.load()).searches, []);
+  assert.equal((await preferences.load()).tags.size, 0);
+  const edited = await appendJournal(first.daily!.journal!, '- [x] 切符を購入');
+  assert.equal(edited.id, first.id);
+
+  assert.deepEqual(await restoreBackup(file), {
+    imported: 3,
+    restored: 0,
+    skipped: 32,
+    shortcuts: { cards: 2, searches: 1, pinned: 0 },
+  });
+  const after = [edited, ...original.slice(1)];
+  assert.deepEqual(await listPosts(), after);
+  assert.deepEqual(await listPending(), after);
+  assert.deepEqual(await listCardPins(), [last.id, first.id]);
+  const settings = await preferences.load();
+  assert.deepEqual(settings.tags.get('旅'), { icon: 'image', layout: 'custom-grid' });
+  assert.deepEqual(settings.order, ['旅', '予定']);
+  assert.equal(settings.syncSearches, false);
+  const saved = await shortcuts.load();
+  assert.equal(saved.searches.length, 1);
+  assert.equal(saved.searches[0].query.journal, 'only');
+  assert.equal((await restoreBackup(file))?.skipped, 35);
+  assert.deepEqual(await shortcuts.load(), saved);
+  assert.deepEqual(await listCardPins(), [last.id, first.id]);
+  assert.deepEqual(await listPending(), after);
 });
 
 test('offline restore, cloud transfer to a clean device, and a later deletion converge', async () => {

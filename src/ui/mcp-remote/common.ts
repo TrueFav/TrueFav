@@ -39,11 +39,17 @@ export const interval = (days: ShareDays = 7) =>
     'Updates are checked when the library opens or changes. Search expires {0} days after the last update. Your AI app may need to reconnect sooner.',
     days,
   );
-export const remoteWarning = () =>
-  uiText(
+export function remoteWarning(state?: Remote) {
+  if (state?.suspensionConfirmed)
+    return uiText(
+      '更新に失敗したため、前回の共有を一時停止しました。「今すぐ更新」で再開できます。',
+      'The update failed. Previous sharing was paused. Select Update now to resume.',
+    );
+  return uiText(
     'クラウドのMCP共有を更新できません。古い内容が残っている可能性があります。AI連携で確認してください。',
     'Cloud MCP sharing could not update. Older content may still be available. Check AI settings.',
   );
+}
 
 export function field(title: string, id: string) {
   const label = el('label', 'field-label', title);

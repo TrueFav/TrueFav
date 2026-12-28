@@ -1,5 +1,5 @@
 import { withDomainTag } from '../lib/domain-tags';
-import { currentLanguage } from '../lib/i18n';
+import { currentLanguage, uiText } from '../lib/i18n';
 import { demoCover } from './demo-cover';
 import type { Bookmark, Favorite } from '../lib/types';
 import type { SocialSource } from '../lib/social';
@@ -40,6 +40,37 @@ const design = 'https://layout.example/notes/spacing';
 // 表示言語で切り替えるのは固定の作例だけ。実際のカードや利用者の入力は変換しない。
 export function sample<T>(ja: T, en: T, ko: T, simplified: T, traditional: T): T {
   return { ja, en, ko, 'zh-CN': simplified, 'zh-TW': traditional }[currentLanguage()];
+}
+
+// 通常デモの検索ボタンとサイドバーの案内には、同じ作例の検索語を使う。
+export function demoSearchExamples(searchArticles: boolean) {
+  const lang = currentLanguage();
+  const [articleTerm, ...examples] = {
+    ja: ['ネルドリップ', '自家焙煎', '表紙', '海辺', '余白 -本棚'],
+    en: ['cloth filter', 'coffee', 'sunset', 'watercolor', 'reading -coffee'],
+    ko: ['융 필터', '커피', '노을', '수채화', '독서 -커피'],
+    'zh-CN': ['绒布滤网', '咖啡', '晚霞', '水彩画', '阅读 -咖啡'],
+    'zh-TW': ['絨布濾網', '咖啡', '晚霞', '水彩畫', '閱讀 -咖啡'],
+  }[lang];
+  const terms = [
+    ...(searchArticles ? [articleTerm] : []),
+    ...examples,
+    'Bluesky',
+    'Misskey',
+    'Instagram',
+    'Facebook',
+    'TikTok',
+    uiText('ニコニコ動画', 'Niconico Video'),
+    uiText('ニコニコ静画', 'Niconico Seiga'),
+    ...(lang === 'ja' ? ['作業用BGM', '水彩画'] : []),
+    'Mastodon',
+    'Threads',
+    'Reddit',
+  ];
+  const tip = searchArticles
+    ? uiText('「{0}」で検索。\n記事本文も探せます。', 'Search for “{0}” in saved articles.', articleTerm)
+    : uiText('検索する言葉やタグを変えてみてください。', 'Try another search or change the filters.');
+  return { terms, tip };
 }
 
 // 実際のライブラリと同じく、全文検索に使う記事本文はカードと分けておく。

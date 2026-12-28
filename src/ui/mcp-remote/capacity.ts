@@ -6,6 +6,7 @@ import { maxBytes, previewRemoteBytes } from '../../lib/mcp-remote-index';
 import { targetPartBytes } from '../../lib/mcp-split';
 import { el } from '../elements';
 import { library } from '../library-state';
+import { automaticPending } from './automatic';
 import { hint, type Remote, type RequestCount } from './common';
 import { selectedCount, type ShareSelection } from './scope';
 
@@ -122,7 +123,7 @@ export function renderStats(summary: HTMLElement, state?: Remote, checked?: Requ
             )
           : state.automaticOps?.length
             ? uiText('AIの変更を自動で反映', 'Apply AI changes automatically') + ' · ' + uiText('オン', 'On')
-            : uiText('変更は手動で確認します。', 'Review changes manually.'),
+            : automaticPending(),
       ),
     );
   } else summary.append(hint(uiText('読み取り専用', 'Read-only access')));

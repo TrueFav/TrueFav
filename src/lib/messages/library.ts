@@ -119,10 +119,10 @@ export const libraryMessages: TranslationTable = {
     '重溫你喜歡的內容。',
   ],
   'Try a search': ['검색해 보기', '试试搜索', '試試搜尋'],
-  'Search for “cloth filter” in saved articles.': [
-    '저장한 글에서 ‘융 필터’를 검색해 보세요.',
-    '在已保存的文章中搜索“绒布滤网”。',
-    '在已儲存的文章中搜尋「絨布濾網」。',
+  'Search for “{0}” in saved articles.': [
+    '저장한 글에서 ‘{0}’를 검색해 보세요.',
+    '在已保存的文章中搜索“{0}”。',
+    '在已儲存的文章中搜尋「{0}」。',
   ],
   'Save a link from the share menu or paste its URL.': [
     '공유 메뉴에서 링크를 저장하거나 URL을 붙여넣으세요.',

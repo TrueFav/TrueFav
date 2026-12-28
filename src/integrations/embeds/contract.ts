@@ -26,13 +26,17 @@ export interface PlayerPolicy {
   queue: ReturnType<typeof createPlayerQueue>;
   timeoutMs: number;
   settleMs: number;
+  reuseInDetail?: boolean;
+  // 投稿固有の失敗は、ほかの投稿への接続を止める判断から除く。
+  affectsService(issue: PlayerIssue | 'timeout'): boolean;
   event(message: MessageEvent, source: Window | null): 'ready' | 'playing' | PlayerIssue | undefined;
-  text(key: PlayerIssue | 'timeout' | 'paused' | 'retry' | 'waiting'): string;
+  text(key: PlayerIssue | 'timeout' | 'paused' | 'retry' | 'waiting' | 'unconfirmed'): string;
 }
 
 // 転送先の確認だけが通信を伴う。1回ごとの権限確認と通信は端末側で行う。
 export interface ShortEmbedPlugin {
   service: ShortService;
+  readonly reuseMs?: number;
   hosts: readonly string[];
   example: string;
   request(href: string): string | undefined;

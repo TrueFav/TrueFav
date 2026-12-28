@@ -4,7 +4,7 @@ import { prepareArticle, searchArticles } from '../src/lib/article-search';
 import { currentLanguage, setLanguage, type Language } from '../src/lib/i18n';
 import { filterPosts } from '../src/lib/query';
 import { socialName } from '../src/lib/social';
-import { demoArticles, demoPosts } from '../src/ui/demo';
+import { demoArticles, demoPosts, demoSearchExamples } from '../src/ui/demo';
 
 const samples = {
   ja: {
@@ -60,6 +60,13 @@ for (const [locale, { title, tag, article, searches }] of Object.entries(samples
     const japanese = demoPosts();
     setLanguage(locale);
     const items = demoPosts();
+    const examples = demoSearchExamples(true);
+    const withoutArticles = demoSearchExamples(false);
+    assert.equal(examples.terms[0], article);
+    assert.ok(examples.tip.includes(article));
+    assert.deepEqual(withoutArticles.terms, examples.terms.slice(1));
+    assert.ok(!withoutArticles.tip.includes(article));
+    for (const term of searches) assert.ok(withoutArticles.terms.includes(term), term);
     assert.equal(items.length, 24);
     assert.deepEqual(identities(items), identities(japanese));
     const first = items[0];

@@ -4,6 +4,7 @@ import {
   resolveShortEmbed,
   shortEmbedDestination,
   shortEmbedSource,
+  shortPlugin,
 } from '../src/integrations/embeds/short-embed';
 import { createShortQueue } from '../src/integrations/embeds/short-embed-queue';
 import type { Bookmark } from '../src/lib/types';
@@ -138,6 +139,58 @@ test('一覧と詳細は同じ転送結果を共有し、最後の表示を閉�
   assert.equal(requests[1].signal?.aborted, true);
   reply(x);
   assert.equal(await c, undefined);
+});
+
+test('TikTok の転送先は許可中の同じ URL だけで短時間共有し、参照しても延長しない', async (t) => {
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 1_000 });
+  const reuse = shortPlugin('tiktok')!.reuseMs!;
+  assert.equal(reuse, 30_000);
+  assert.equal(shortPlugin('x')!.reuseMs, undefined);
+  const enqueue = createShortQueue(undefined, reuse);
+  const { signal } = new AbortController();
+  let checks = 0;
+  async function redirect() {
+    checks++;
+    return tiktok + '?tracking=discard';
+  }
+  const request = (visible = active, url = 'https://vt.tiktok.com/Ab1/') =>
+    enqueue({ service: 'tiktok', url }, redirect, signal, visible);
+  assert.equal(await request(), tiktok);
+  t.mock.timers.tick(reuse - 1);
+  assert.equal(await request(() => false), undefined);
+  assert.equal(await request(), tiktok);
+  assert.equal(checks, 1);
+  assert.equal(await request(active, 'https://vm.tiktok.com/Ab1/'), tiktok);
+  t.mock.timers.tick(1);
+  assert.equal(await request(), tiktok);
+  assert.equal(checks, 3);
+  enqueue.clear();
+  assert.equal(await request(), tiktok);
+  assert.equal(checks, 4);
+  enqueue.clear();
+});
+
+test('短縮URLの確認失敗や取り消した照会の結果は後で使わない', async () => {
+  const enqueue = createShortQueue(undefined, 30_000);
+  const source = { service: 'tiktok' as const, url: 'https://vt.tiktok.com/Ab1/' };
+  const { signal } = new AbortController();
+  assert.equal(await enqueue(source, async () => x, signal, active), undefined);
+  let reply!: (url: string) => void;
+  const pending = enqueue(
+    source,
+    () =>
+      new Promise<string>((done) => {
+        reply = done;
+      }),
+    signal,
+    active,
+  );
+  enqueue.clear();
+  assert.equal(await pending, undefined);
+  reply(tiktok);
+  const other = 'https://www.tiktok.com/@demo/video/7180556415546731778';
+  assert.equal(await enqueue(source, async () => other, signal, active), other);
+  enqueue.clear();
 });
 
 test('自動確認は同時に2件まで。画面外になった待機中のカードには接続しない', async () => {

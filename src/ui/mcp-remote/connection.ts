@@ -82,7 +82,7 @@ export function showConnection(body: HTMLElement, state: Remote, enabled: boolea
           ),
         ),
       );
-    else if (state.problem || state.unverified) body.append(el('p', 'recovery-error', remoteWarning()));
+    else if (state.problem || state.unverified) body.append(el('p', 'recovery-error', remoteWarning(state)));
     else if (Date.now() >= sharingExpiresAt(state))
       body.append(
         hint(uiText('共有を再開するには今すぐ更新してください。', 'Update now to resume sharing.')),
@@ -103,6 +103,8 @@ export function showConnection(body: HTMLElement, state: Remote, enabled: boolea
       if (library.loadFailed || library.transferring) return;
       await refreshRemote(key);
       await draw();
+      controls.tell(uiText('AI用の共有データを更新しました。', 'Updated the data shared with AI.'));
+      controls.status.scrollIntoView?.({ block: 'nearest' });
     });
     refresh.disabled = library.loadFailed;
     if (!connectionExpired) actions.append(refresh);

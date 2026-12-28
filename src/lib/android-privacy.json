@@ -25,7 +25,7 @@
         ],
         [
           "通知箱と端末への通知",
-          "通知箱の既読・通知済みの記録は端末内に保存します。Androidの通知は初期オフです。オンにすると、アプリを閉じていても端末内で再表示の日付を確認します。通知にカード名や本文は載せません。AIの変更通知を許可すると、公式MCPサーバーに接続して確認が必要な変更を調べます。通知の許可だけでは変更を反映しません。通知の記録に本文は残しません。通知は一覧上部のベルからオフにできます。 同期エラーも端末の通知対象です。AI変更の通知を許可した接続では、共有期限切れも通知します。反映成功とバックアップの案内は通知箱だけに表示します。"
+          "通知箱の既読・通知済みの記録は端末内に保存します。Androidの通知は初期オフです。オンにすると、アプリを閉じていても端末内で再表示の日付を確認します。通知にカード名や本文は載せません。AIの変更通知を許可すると、公式MCPサーバーに接続して確認が必要な変更を調べます。通知の許可だけでは変更を反映しません。通知の記録に本文は残しません。通知は一覧上部のベルからオフにできます。クラウド同期の状態は一覧の同期表示から確認できます。AI変更の通知を許可した接続では、共有期限切れも通知します。反映成功とバックアップの案内は通知箱だけに表示します。"
         ],
         [
           "画像やサイトへの通信",
@@ -128,7 +128,7 @@
         ],
         [
           "Inbox and device notifications",
-          "Read and delivery history stays on this device. Android notifications are off by default. When enabled, TrueFav checks reminder dates locally even when the app is closed. Device notifications omit card titles and content. If you enable AI change alerts, TrueFav contacts the official MCP server to check for changes that need review. Alerts alone do not authorize changes. Notification history excludes the content of changes. Turn alerts off using the bell above the list. Device notifications also cover sync errors. Connections with AI change alerts can notify you when sharing expires. Successful updates and backup reminders appear only in the inbox."
+          "Read and delivery history stays on this device. Android notifications are off by default. When enabled, TrueFav checks reminder dates locally even when the app is closed. Device notifications omit card titles and content. If you enable AI change alerts, TrueFav contacts the official MCP server to check for changes that need review. Alerts alone do not authorize changes. Notification history excludes the content of changes. Turn alerts off using the bell above the list. Check cloud sync status from the sync indicator in your library. Connections with AI change alerts can notify you when sharing expires. Successful updates and backup reminders appear only in the inbox."
         ],
         [
           "Images and websites",
@@ -231,7 +231,7 @@
         ],
         [
           "알림함과 기기 알림",
-          "읽음 및 알림 전송 기록은 이 기기에만 저장합니다. Android 알림은 기본적으로 꺼져 있습니다. 켜면 앱이 닫혀 있을 때도 기기에서 다시 표시할 날짜를 확인합니다. 알림에는 카드 제목이나 본문을 표시하지 않습니다. AI 변경 알림을 켜면 공식 MCP 서버에 연결해서 검토할 변경을 확인합니다. 알림만 허용하면 변경을 반영하지 않습니다. 알림 기록에 변경 본문은 남기지 않습니다. 목록 상단의 종 아이콘에서 알림을 끌 수 있습니다. 동기화 오류도 기기로 알립니다. AI 변경 알림을 허용한 연결에서는 공유 만료도 알립니다. 반영 성공과 백업 안내는 알림함에만 표시합니다."
+          "읽음 및 알림 전송 기록은 이 기기에만 저장합니다. Android 알림은 기본적으로 꺼져 있습니다. 켜면 앱이 닫혀 있을 때도 기기에서 다시 표시할 날짜를 확인합니다. 알림에는 카드 제목이나 본문을 표시하지 않습니다. AI 변경 알림을 켜면 공식 MCP 서버에 연결해서 검토할 변경을 확인합니다. 알림만 허용하면 변경을 반영하지 않습니다. 알림 기록에 변경 본문은 남기지 않습니다. 목록 상단의 종 아이콘에서 알림을 끌 수 있습니다. 목록의 동기화 표시에서 클라우드 동기화 상태를 확인할 수 있습니다. AI 변경 알림을 허용한 연결에서는 공유 만료도 알립니다. 반영 성공과 백업 안내는 알림함에만 표시합니다."
         ],
         [
           "이미지와 웹사이트",
@@ -334,7 +334,7 @@
         ],
         [
           "通知中心和设备通知",
-          "已读和通知发送记录仅保存在此设备上。Android 通知默认关闭。开启后，即使应用已关闭，TrueFav 也会在设备上检查提醒日期。设备通知不显示卡片标题和正文。开启 AI 更改通知后，TrueFav 会连接官方 MCP 服务器以检查需要确认的更改。仅开启通知不会应用更改，通知记录中不会保存更改内容。可通过列表顶部的铃铛关闭通知。 设备还会通知同步错误。允许 AI 更改通知的连接也会通知共享到期。成功应用的更改和备份提醒仅在通知中心显示。"
+          "已读和通知发送记录仅保存在此设备上。Android 通知默认关闭。开启后，即使应用已关闭，TrueFav 也会在设备上检查提醒日期。设备通知不显示卡片标题和正文。开启 AI 更改通知后，TrueFav 会连接官方 MCP 服务器以检查需要确认的更改。仅开启通知不会应用更改，通知记录中不会保存更改内容。可通过列表顶部的铃铛关闭通知。可通过列表中的同步指示器查看云同步状态。允许 AI 更改通知的连接也会通知共享到期。成功应用的更改和备份提醒仅在通知中心显示。"
         ],
         [
           "图片和网站",
@@ -437,7 +437,7 @@
         ],
         [
           "通知中心與裝置通知",
-          "已讀及通知傳送紀錄僅儲存在此裝置上。Android 通知預設為關閉。開啟後，即使應用程式已關閉，TrueFav 也會在裝置上檢查提醒日期。裝置通知不顯示卡片標題和內文。啟用 AI 變更通知後，TrueFav 會連線至官方 MCP 伺服器以確認需要檢視的變更。僅啟用通知不會套用變更，通知紀錄不會儲存變更內容。可透過清單頂端的鈴鐺關閉通知。 裝置也會通知同步錯誤。允許 AI 變更通知的連線也會通知分享到期。成功套用的變更和備份提醒僅在通知中心顯示。"
+          "已讀及通知傳送紀錄僅儲存在此裝置上。Android 通知預設為關閉。開啟後，即使應用程式已關閉，TrueFav 也會在裝置上檢查提醒日期。裝置通知不顯示卡片標題和內文。啟用 AI 變更通知後，TrueFav 會連線至官方 MCP 伺服器以確認需要檢視的變更。僅啟用通知不會套用變更，通知紀錄不會儲存變更內容。可透過清單頂端的鈴鐺關閉通知。可透過清單中的同步指示器查看雲端同步狀態。允許 AI 變更通知的連線也會通知分享到期。成功套用的變更和備份提醒僅在通知中心顯示。"
         ],
         [
           "圖片和網站",

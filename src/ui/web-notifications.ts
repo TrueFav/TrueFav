@@ -67,7 +67,7 @@ export function webNotifications(view: LibraryView, aiAvailable: boolean) {
     function mark(keys: string[], next?: () => void) {
       if (busy || !active()) return;
       busy = true;
-      void action(async () => {
+      return action(async () => {
         try {
           const data = await read(keys);
           if (!active()) return;

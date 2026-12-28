@@ -37,7 +37,12 @@
           <a class="demo" href="../../index.html?demo=1&amp;tour=1&amp;lang=ko"
             >세 단계 체험하기 <span aria-hidden="true">→</span></a
           >
-          <p><a href="../../videos/ko/">30초로 보는 TrueFav</a></p>
+          <p class="more">
+            <a href="../../videos/ko/">30초로 보는 TrueFav</a
+            ><a href="#editions"
+              >웹 버전, Chrome 확장 프로그램, Android 앱 비교 <span aria-hidden="true">→</span></a
+            >
+          </p>
         </div>
         <svg class="book" viewBox="0 0 340 210" fill="none" aria-hidden="true">
           <defs>
@@ -152,7 +157,8 @@
           별도로 <a href="#backup">백업</a>하세요.
         </p>
         <p>
-          기본 설정 → 시작하기 → 안내 다시 보기에서 용도를 다시 선택할 수 있습니다.
+          웹 버전과 확장 프로그램에서는 기본 설정을, Android 앱에서는 도움말 및 앱 정보를 엽니다. 시작하기 →
+          안내 다시 보기에서 용도를 다시 선택할 수 있습니다.
           <a href="#quick-videos">20초 활용 영상 보기 <span aria-hidden="true">→</span></a>
         </p>
       </article>
@@ -229,6 +235,75 @@
               이미지 서버에도 접속합니다. 각 서버에 IP 주소와 접속 시각이 전달됩니다. 리디렉션 시에도 저장한
               페이지의 경로, 검색어, 쿠키, 참조 페이지 정보는 보내지 않습니다. 직접 지정한 이미지와 앱에
               포함된 서비스 로고를 우선 표시합니다.
+            </p>
+            <h3 id="editions">웹 버전, Chrome 확장 프로그램, Android 앱 비교</h3>
+            <p>
+              브라우저에서 웹 버전으로 바로 시작하세요. PC에서 좋아요를 누른 게시물을 저장하려면 Chrome 확장
+              프로그램을, 이동 중에 홈 화면에서 메모를 보려면 Android 앱을 사용하세요.
+            </p>
+            <table class="edition-table" aria-labelledby="editions">
+              <thead>
+                <tr>
+                  <th scope="col">기능</th>
+                  <th scope="col">Web</th>
+                  <th scope="col">Chrome</th>
+                  <th scope="col">Android</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th scope="row"><a href="#search">링크와 메모 저장 및 검색</a></th>
+                  <td>가능</td>
+                  <td>가능</td>
+                  <td>가능</td>
+                </tr>
+                <tr>
+                  <th scope="row"><a href="#sync">클라우드 동기화</a></th>
+                  <td>가능</td>
+                  <td>가능</td>
+                  <td>가능</td>
+                </tr>
+                <tr>
+                  <th scope="row"><a href="#cloud-mcp">클라우드 AI 연동</a></th>
+                  <td>가능</td>
+                  <td>가능</td>
+                  <td>가능</td>
+                </tr>
+                <tr>
+                  <th scope="row"><a href="#social">좋아요를 눌러 게시물 저장</a></th>
+                  <td class="unavailable">불가</td>
+                  <td>가능</td>
+                  <td class="unavailable">불가</td>
+                </tr>
+                <tr>
+                  <th scope="row"><a href="#quick-search">빠른 검색 (Alt + Shift + F)</a></th>
+                  <td class="unavailable">불가</td>
+                  <td>가능</td>
+                  <td class="unavailable">불가</td>
+                </tr>
+                <tr>
+                  <th scope="row">공유한 이미지에서 텍스트 읽기</th>
+                  <td class="unavailable">불가</td>
+                  <td class="unavailable">불가</td>
+                  <td>가능</td>
+                </tr>
+                <tr>
+                  <th scope="row">홈 화면 위젯</th>
+                  <td class="unavailable">불가</td>
+                  <td class="unavailable">불가</td>
+                  <td>가능</td>
+                </tr>
+              </tbody>
+            </table>
+            <p>
+              Chrome은 PC용 확장 프로그램입니다. 지원하는 사이트에서 좋아요를 눌러 저장하려면 해당 사이트의
+              연동을 켜세요. 스마트폰에서는 다른 앱의 <a href="#mobile">공유 메뉴</a>로 게시물을 보낼 수
+              있습니다.
+            </p>
+            <p>
+              버전마다 저장 공간이 다릅니다. 같은 카드를 사용하려면 각 기기에서 먼저
+              <a href="#backup">백업</a>한 다음 Google Drive나 Dropbox의 같은 계정과 같은 저장 위치에
+              연결하세요. 삭제도 동기화됩니다. AI 공유는 별도로 설정합니다.
             </p>
           </section>
           <section id="search">
@@ -1371,10 +1446,27 @@
                 설정을 변경했다면 다시 켜 주세요.
               </p>
               <p>
-                메인 목록 상단의 종을 눌러 AI 변경 기록, 확인이 필요한 이유, 동기화 오류와 다시 표시할 카드를
-                확인하세요. 마지막으로 확인된 백업에서 30일이 지나면 알림함에 안내가 표시됩니다. AI가
-                접수했다고 답하면 같은 AI에 반영 결과를 확인해 달라고 하세요. 기기에 반영한 뒤 다른 기기와 AI
-                검색 결과의 업데이트까지 시간이 걸릴 수 있습니다.
+                메인 목록 상단의 종을 눌러 AI 변경 내역, 확인이 필요한 이유와 다시 표시할 카드를 확인하세요.
+                마지막으로 확인된 백업에서 30일이 지나면 알림함에 안내가 표시됩니다. 공유 기기에 반영된 뒤
+                다른 기기와 AI 검색 결과가 업데이트되기까지 시간이 걸릴 수 있습니다.
+              </p>
+              <p>
+                웹 버전과 Chrome 확장 프로그램에서는 알림함에서 클라우드 동기화 오류도 확인할 수 있습니다.
+                Android에서는 목록의 동기화 상태를 눌러 오류를 확인하세요. 동기화 오류는 앱의 알림함이나 기기
+                알림에 표시되지 않습니다.
+              </p>
+            </details>
+            <details id="ai-change-status">
+              <summary>AI가 승인 대기 중이라고 하면 다시 요청해야 하나요?</summary>
+              <p>
+                다시 요청하기 전에 공유를 설정한 기기에서 목록 상단의 종을 눌러 AI 변경 내역을 확인하세요.
+                AI에 이전 안내가 표시되더라도 허용한 작업은 확인 없이 반영될 수 있습니다.
+              </p>
+              <p>
+                <code>queued</code>는 요청이 접수되었으며 저장 여부는 아직 확인되지 않았다는 뜻입니다. 연결이
+                결과 조회(<code>get_change_status</code>)를 지원하면 같은 AI에 반영 결과를 확인해 달라고
+                하세요. 조회할 수 없다면 공유를 설정한 기기에서 목록을 열고 AI 연동 → 변경 사항 검토와 해당
+                카드를 확인하세요.
               </p>
             </details>
             <p>
@@ -1959,8 +2051,16 @@
           </section>
         </div>
       </div>
-      <aside class="guide-feedback">
+      <aside id="feedback" class="guide-feedback">
         <strong>문제 신고 및 제안</strong>
+        <p>
+          어떤 버전에서 무엇을 하려 했고 어떤 일이 일어났는지 알려 주세요. 예를 들어 “Android 공유 메뉴로
+          링크를 저장했는데 같은 URL의 카드가 두 장 생겼어요.”라고 적어 주세요.
+        </p>
+        <p class="feedback-android">
+          Android 테스터는 설정 → 도움말 및 앱 정보 → 앱 정보 → 사용 중 겪은 어려움에서 보고서를 만들 수
+          있습니다. 내용을 확인한 다음 복사해 Google Play의 비공개 의견에 붙여넣으세요.
+        </p>
         <p>GitHub 게시물은 공개됩니다. 가상 예시를 사용하고 개인정보나 인증 코드를 올리지 마세요.</p>
         <div>
           <a

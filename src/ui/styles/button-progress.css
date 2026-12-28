@@ -1,0 +1,71 @@
+/* ボタンの大きさと位置を変えずに表示する。位置指定済みのボタンはそのまま使う。 */
+[data-action-pending] {
+  cursor: progress;
+  box-shadow: inset 0 0 0 2px var(--accent-strong);
+}
+
+[data-action-pending][data-progress-anchor] {
+  position: relative;
+}
+
+[data-action-pending] > .action-progress {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  justify-content: safe center;
+  align-items: center;
+  gap: 0.4em;
+  padding-inline: 3px;
+  overflow: hidden;
+  border-radius: inherit;
+  background: var(--accent-surface);
+  color: var(--accent-strong);
+  font-size: 0.9375em;
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.action-progress::before {
+  content: '';
+  flex: none;
+  box-sizing: border-box;
+  width: 1.1em;
+  height: 1.1em;
+  border: 2px solid currentColor;
+  border-inline-end-color: transparent;
+  border-radius: 50%;
+  animation: action-progress-turn 0.8s linear infinite;
+}
+
+.action-progress[data-message]::after {
+  content: attr(data-message);
+}
+
+@keyframes action-progress-turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .action-progress::before {
+    animation: none;
+    border-radius: 2px;
+    border-width: 0 0.35em;
+    border-color: currentColor;
+    width: 0.95em;
+  }
+}
+
+.action-announcement {
+  position: fixed;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  pointer-events: none;
+}

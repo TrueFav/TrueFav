@@ -1,6 +1,7 @@
 import { cardHeading } from '../lib/card-heading';
 import { currentLanguage, uiText } from '../lib/i18n';
 import { mcpHistory, undoMcpChanges, type McpChange } from '../lib/repository';
+import { beginButtonProgress } from './button-progress';
 import { action, panelUpdates } from './dialogs';
 import { button, el } from './elements';
 import { library } from './library-state';
@@ -73,16 +74,19 @@ export function historyPanel() {
   status.setAttribute('role', 'status');
   const body = el('div', 'inbox-body');
   box.append(el('summary', 'panel-title', uiText('AIの変更履歴', 'AI change history')), status, body);
-  function run(work: () => Promise<void>) {
+  function run(work: () => Promise<void>, control?: HTMLButtonElement) {
     if (!box.open || !box.isConnected || body.inert) return;
+    const finish = control && beginButtonProgress(control);
     body.inert = true;
     status.textContent = '';
     void action(work).finally(() => {
       body.inert = false;
+      finish?.();
     });
   }
   function task(title: string, work: () => Promise<void>) {
-    return button(title, 'button secondary small', () => run(work));
+    const control = button(title, 'button secondary small', () => run(work, control));
+    return control;
   }
   async function draw() {
     const entries = await mcpHistory();

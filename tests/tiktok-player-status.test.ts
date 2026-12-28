@@ -63,6 +63,7 @@ test('TikTokの案内と再試行は5言語で切り替わり、通信制限を�
     'playback',
     'unknown',
     'timeout',
+    'unconfirmed',
     'paused',
     'retry',
     'waiting',

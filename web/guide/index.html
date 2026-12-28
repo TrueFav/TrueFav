@@ -41,6 +41,7 @@
           <p class="more">
             <a href="../index.html?demo=1">サンプル24件を見る</a>
             <a href="../videos/">30秒でわかるTrueFav</a>
+            <a href="#editions">Web版・Chrome拡張・Android版の違い <span aria-hidden="true">→</span></a>
           </p>
         </div>
         <svg class="book" viewBox="0 0 340 210" fill="none" aria-hidden="true">
@@ -153,7 +154,7 @@
           同期は削除も反映します。大切なカードは別に<a href="#backup">バックアップ</a>を残しましょう。
         </p>
         <p>
-          基本設定の「はじめての使い方」→「案内をもう一度見る」で、目的を選び直せます。
+          Web版と拡張版では「基本設定」、Android版では「ヘルプとアプリ情報」から「はじめての使い方」→「案内をもう一度見る」で目的を選び直せます。
           <a href="#quick-videos">20秒の活用動画を見る <span aria-hidden="true">→</span></a>
         </p>
       </article>
@@ -249,6 +250,75 @@
               オンにすると、一般ページのカードが画面に入ったときに、端末から公開HTTPSサイトの
               <code>/favicon.ico</code>
               を要求します。サイトが転送を指定した場合は画像の配信先にも接続します。各接続先にIPアドレスと接続時刻が伝わります。転送時も含め、保存したページのパス、検索語、Cookie、参照元は送りません。手動で指定した画像や同梱のサービスのマークを優先します。
+            </p>
+            <h3 id="editions">Web版・Chrome拡張・Android版の違い</h3>
+            <p>
+              Web版なら、ブラウザですぐに始められます。PCでSNSの「いいね」から保存するならChrome拡張、外出先でメモをホーム画面に表示するならAndroidアプリが便利です。
+            </p>
+            <table class="edition-table" aria-labelledby="editions">
+              <thead>
+                <tr>
+                  <th scope="col">機能</th>
+                  <th scope="col">Web</th>
+                  <th scope="col">Chrome</th>
+                  <th scope="col">Android</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th scope="row"><a href="#search">URLやメモの保存・検索</a></th>
+                  <td>可</td>
+                  <td>可</td>
+                  <td>可</td>
+                </tr>
+                <tr>
+                  <th scope="row"><a href="#sync">クラウド同期</a></th>
+                  <td>可</td>
+                  <td>可</td>
+                  <td>可</td>
+                </tr>
+                <tr>
+                  <th scope="row"><a href="#cloud-mcp">クラウドAI連携</a></th>
+                  <td>可</td>
+                  <td>可</td>
+                  <td>可</td>
+                </tr>
+                <tr>
+                  <th scope="row"><a href="#social">SNSの「いいね」で保存</a></th>
+                  <td class="unavailable">不可</td>
+                  <td>可</td>
+                  <td class="unavailable">不可</td>
+                </tr>
+                <tr>
+                  <th scope="row"><a href="#quick-search">クイック検索（Alt＋Shift＋F）</a></th>
+                  <td class="unavailable">不可</td>
+                  <td>可</td>
+                  <td class="unavailable">不可</td>
+                </tr>
+                <tr>
+                  <th scope="row">共有した画像の文字を読み取る</th>
+                  <td class="unavailable">不可</td>
+                  <td class="unavailable">不可</td>
+                  <td>可</td>
+                </tr>
+                <tr>
+                  <th scope="row">ホーム画面のウィジェット</th>
+                  <td class="unavailable">不可</td>
+                  <td class="unavailable">不可</td>
+                  <td>可</td>
+                </tr>
+              </tbody>
+            </table>
+            <p>
+              Chrome列はPCの拡張版です。「いいね」での保存は、対応するSNSで連携をオンにした場合に使えます。スマホのアプリからは<a
+                href="#mobile"
+                >共有メニュー</a
+              >で投稿を送れます。
+            </p>
+            <p>
+              各版の保存先は別々です。同じカードを使うには、まず各端末で<a href="#backup">バックアップ</a
+              >を取り、Google
+              DriveかDropboxで同じアカウントの同じ保存先に接続します。削除も同期されます。AIへの共有は別途設定します。
             </p>
           </section>
           <section id="search">
@@ -1382,7 +1452,19 @@
                 Androidで公式サーバーを使う場合は「バックグラウンドでAIの変更を反映」を別途オンにできます。通知の許可だけでは反映しません。約1時間ごとやウィジェットの更新時に確認します。端末の状態により遅れる場合があります。更新で自動反映の対象が増えたときや共有設定を変えたときは、もう一度オンにしてください。
               </p>
               <p>
-                メインの一覧上部にあるベルから、AIの変更履歴や確認が必要な理由、同期エラー、再表示するカードを確認できます。最後に確認できたバックアップから30日たつと通知箱に案内が出ます。AIが「受け付けた」と答えた場合は、同じAIに反映結果を確認するよう頼めます。端末で反映した後でも、他の端末での同期やAIの検索結果の更新に時間がかかることがあります。
+                メインの一覧上部にあるベルから、AIの変更履歴や確認が必要な理由、再表示するカードを確認できます。最後に確認できたバックアップから30日たつと通知箱に案内が出ます。共有元で反映した後も、ほかの端末やAIの検索結果が更新されるまで時間がかかることがあります。
+              </p>
+              <p>
+                Web版とChrome拡張版では、通知箱でクラウド同期のエラーも確認できます。Android版では一覧の同期状態をタップして確認してください。同期エラーは通知箱にも端末の通知にも表示しません。
+              </p>
+            </details>
+            <details id="ai-change-status">
+              <summary>AIが「承認待ち」と言ったら、もう一度頼んでもいい？</summary>
+              <p>
+                再送する前に、共有元の端末で一覧上部のベルから「AIの変更履歴」を見てください。AIに古い説明が出ていても、許可した操作は確認なしで反映されることがあります。
+              </p>
+              <p>
+                「受付済み」（<code>queued</code>）は、まだ保存を確認できていない状態です。結果照会（<code>get_change_status</code>）に対応する場合は、同じAIに「今の変更の反映結果を確認して」と頼めます。照会できないときは、共有元の一覧を開いて「AI連携」→「変更を確認」と対象のカードを確認します。
               </p>
             </details>
             <details>
@@ -1996,8 +2078,15 @@
           </div>
         </div>
       </div>
-      <aside class="guide-feedback">
+      <aside id="feedback" class="guide-feedback">
         <strong>不具合・要望</strong>
+        <p>
+          「どの版で」「何をしようとして」「どうなったか」を教えてください。例「Androidで共有から保存したら、同じURLのカードが2枚できた」。
+        </p>
+        <p class="feedback-android">
+          Androidのテスターは、設定の「ヘルプとアプリ情報」→「このアプリについて」→「使っていて困ったこと」で報告文を作れます。内容を確認してコピーし、Google
+          Playの非公開フィードバックに貼り付けてください。
+        </p>
         <p>GitHubへの投稿は公開されます。個人情報や認証コードを含めず、架空の例を使ってください。</p>
         <div>
           <a

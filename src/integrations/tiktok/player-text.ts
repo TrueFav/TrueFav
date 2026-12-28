@@ -1,7 +1,7 @@
 import { currentLanguage } from '../../lib/i18n';
 import type { TiktokPlayerIssue } from './player';
 
-export type TiktokStatusKey = TiktokPlayerIssue | 'timeout' | 'paused' | 'retry' | 'waiting';
+export type TiktokStatusKey = TiktokPlayerIssue | 'timeout' | 'paused' | 'retry' | 'waiting' | 'unconfirmed';
 
 const columns = { ja: 0, en: 1, ko: 2, 'zh-CN': 3, 'zh-TW': 4 } as const;
 const labels: Record<TiktokStatusKey, [string, string, string, string, string]> = {
@@ -39,6 +39,13 @@ const labels: Record<TiktokStatusKey, [string, string, string, string, string]> 
     'TikTok 로딩이 지연되고 있습니다.',
     'TikTok 加载时间过长。',
     'TikTok 載入時間過長。',
+  ],
+  unconfirmed: [
+    '表示されない場合は、再試行するかTikTokで元の投稿を開いてください。',
+    'If nothing appears, retry or open the original post on TikTok.',
+    '표시되지 않으면 다시 시도하거나 TikTok에서 원본 게시물을 여세요.',
+    '如未显示，请重试或在 TikTok 上打开原帖。',
+    '若未顯示，請重試或在 TikTok 上開啟原始貼文。',
   ],
   paused: [
     'TikTokの自動読み込みを1分間休止しました。',

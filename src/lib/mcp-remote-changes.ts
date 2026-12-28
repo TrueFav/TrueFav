@@ -4,6 +4,7 @@ import { memoBaseDigest, splitDigest } from './mcp-split';
 import { parseMcpRequest, type McpRequest } from './mcp-request';
 import { commitMcpRequest, getMeta, readBackupBatch, setMeta } from './repository';
 import { automaticOps, startAllowedOperations, supportedAutoOps } from './mcp-auto';
+import { sharingExpiresAt } from './mcp-duration';
 import { inProfile } from './profile-context';
 import { registerSyncInput } from './sync-input';
 import { finishDelivery, markReceiveError, type ReportBridge } from './mcp-delivery';
@@ -289,12 +290,8 @@ export async function remoteNoticeIdentity() {
 }
 
 // 通知用の識別子と区別する。自動反映を同じ操作で再設定しても以前の端末許可を再利用しない。
-export async function remoteAutoScope() {
-  if (inProfile()) return;
-  const current = await notificationEntry();
-  if (!current || !automaticOps(current.entry).length) return;
-  const { entry, connection } = current;
-  const scope = await splitDigest(
+function autoScopeDigest({ entry, connection }: { entry: RemotePublisher; connection: string }) {
+  return splitDigest(
     JSON.stringify([
       'truefav:background-apply',
       connection,
@@ -303,7 +300,39 @@ export async function remoteAutoScope() {
       entry.inbox.autoApply,
     ]),
   );
-  if (!inProfile()) return { connection, scope };
+}
+
+export async function remoteAutoScope() {
+  const current = await notificationEntry();
+  if (!current || !automaticOps(current.entry).length) return;
+  const scope = await autoScopeDigest(current);
+  if (!inProfile()) return { connection: current.connection, scope };
+}
+
+// 更新失敗でも、端末に残る許可が同一かだけは照合できる。新しい許可や受信には使わない。
+export async function matchesFailedAutoScope(saved: string) {
+  if (!saved) return false;
+  const current = await notificationEntry(true);
+  if (!current) return false;
+  const { entry } = current;
+  const { state, inbox } = entry;
+  if (
+    !state.problem ||
+    state.unverified ||
+    entry.settingChange ||
+    state.problemReason === 401 ||
+    state.problemReason === 403 ||
+    sharingExpiresAt(state) <= Date.now()
+  )
+    return false;
+  const count = automaticOps(entry).length;
+  if (
+    !count ||
+    count !== Object.keys(inbox.autoApply ?? {}).length ||
+    count !== supportedAutoOps(inbox.allowed, state.memos).length
+  )
+    return false;
+  return (await autoScopeDigest(current)) === saved && !inProfile();
 }
 
 type BackgroundInbox = (token: string) => Promise<{ status: number; body: string }>;

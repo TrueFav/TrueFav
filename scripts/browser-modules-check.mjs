@@ -136,7 +136,7 @@ try {
   assert.equal(await modal.locator('#provider-tab-dropbox').count(), 0);
   await close();
 
-  await page.getByRole('button', { name: 'URLを追加', exact: true }).click();
+  await page.getByRole('button', { name: 'URLを貼り付ける', exact: true }).click();
   await modal.locator('input[type=url]').fill('https://guide.example.org/page');
   await modal.getByLabel('タイトル', { exact: true }).fill('手動で追加した記事');
   await modal.getByRole('button', { name: '保存する', exact: true }).click();
@@ -153,7 +153,7 @@ try {
   assert.equal(await modal.getByText('記事の全文検索').count(), 0);
   // TrueFavのCSV交換を外しても、Pocketなどの移行元は独立してCSVを受け付ける。
   assert.deepEqual(await modal.locator('.export-actions button').allTextContents(), ['JSONで書き出す']);
-  const input = modal.locator('.upload-area input');
+  const input = modal.locator('.upload-area input:not([multiple])');
   const accepts = (await input.getAttribute('accept')).split(',');
   assert.ok(accepts.includes('.jsonl') && accepts.includes('.json') && accepts.includes('.csv'));
   assert.equal(await modal.locator('#migration-source option[value=keep]').count(), 0);

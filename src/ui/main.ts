@@ -35,7 +35,7 @@ import { editNote } from './note-editor';
 import { isNoteUrl } from '../lib/note-url';
 import { createCards } from './cards';
 import { createCardPins } from './card-pins';
-import { demoArticles, demoPosts } from './demo';
+import { demoArticles, demoPosts, demoSearchExamples } from './demo';
 import { createDemoTour } from './demo-tour';
 import { createStyleDemo } from './demo-style-view';
 import { action, currentDialog, dialog, toast, toastNode } from './dialogs';
@@ -172,6 +172,8 @@ const styleDemo =
         pageTitle.scrollIntoView({ block: 'start' });
       })
     : undefined;
+// 用途別デモには専用のカードと案内があるので、通常デモの検索例は出さない。
+const demoExamples = isDemo && !styleDemo ? demoSearchExamples(!!articles.search) : undefined;
 const navigation = createLibrarySidebar(sidebar, filters, openTrash, features.addSidebarButtons, view);
 const search = createLibrarySearch(renderGrid);
 
@@ -272,32 +274,10 @@ function unfiltered() {
   );
 }
 
-function buildSearchExamples() {
+function buildSearchExamples(terms: readonly string[]) {
   subTitle.classList.add('demo-examples');
   subTitle.append(el('span', '', uiText('検索例', 'Try a search')));
-  const lang = currentLanguage();
-  const [articleTerm, ...examples] = {
-    ja: ['ネルドリップ', '自家焙煎', '表紙', '海辺', '余白 -本棚'],
-    en: ['cloth filter', 'coffee', 'sunset', 'watercolor', 'reading -coffee'],
-    ko: ['융 필터', '커피', '노을', '수채화', '독서 -커피'],
-    'zh-CN': ['绒布滤网', '咖啡', '晚霞', '水彩画', '阅读 -咖啡'],
-    'zh-TW': ['絨布濾網', '咖啡', '晚霞', '水彩畫', '閱讀 -咖啡'],
-  }[lang];
-  for (const term of [
-    ...(articles.search ? [articleTerm] : []),
-    ...examples,
-    'Bluesky',
-    'Misskey',
-    'Instagram',
-    'Facebook',
-    'TikTok',
-    uiText('ニコニコ動画', 'Niconico Video'),
-    uiText('ニコニコ静画', 'Niconico Seiga'),
-    ...(lang === 'ja' ? ['作業用BGM', '水彩画'] : []),
-    'Mastodon',
-    'Threads',
-    'Reddit',
-  ]) {
+  for (const term of terms) {
     const example = button(term, 'demo-term', () => {
       const clear = query.text === term && unfiltered();
 
@@ -337,7 +317,7 @@ function buildTopbar() {
 
   if (isDemo) {
     subTitle.replaceChildren();
-    if (!styleDemo) buildSearchExamples();
+    if (demoExamples) buildSearchExamples(demoExamples.terms);
     const crumb = breadcrumbs.querySelector('.breadcrumb-active')!;
     if (!standaloneDemo) {
       const back = el('a', 'demo-link', uiText('自分のライブラリへ', 'Back to my library'));
@@ -472,7 +452,7 @@ function buildFooter() {
 let tour: ReturnType<typeof createDemoTour> | undefined;
 
 function buildLayout() {
-  navigation.buildSidebar(app, sync.statusPanel, openSettings);
+  navigation.buildSidebar(app, sync.statusPanel, openSettings, demoExamples?.tip);
   const topbar = buildTopbar();
 
   const content = el('div', 'content');

@@ -57,6 +57,29 @@ async function fixture(t) {
   return { ...runtime, token, writer, grant, pair, send, tool, check, report, pending };
 }
 
+test('接続先の古い説明に頼らず、新旧の操作で受付と反映結果を区別できる', async (t) => {
+  const { call, writer, send, pending, check } = await fixture(t);
+  const { result } = await (await call(writer, 'tools/list')).json();
+  const tools = new Map(result.tools.map((tool) => [tool.name, tool]));
+  assert.ok(tools.has('get_change_status'));
+  assert.ok(tools.has('set_checklist_item'));
+  assert.ok(tools.get('replace_memo').inputSchema.properties.readVersion);
+  for (const name of ['create_note', 'replace_memo', 'set_checklist_item']) {
+    const { description } = tools.get(name);
+    assert.match(description, /自動反映.*queued.*get_change_status/);
+    assert.doesNotMatch(description, /承認待ち/);
+  }
+  const { result: reply } = await send('replace_memo', { id, memo: '版を持たないクライアント' });
+  assert.deepEqual(JSON.parse(reply.content[0].text), reply.structuredContent);
+  assert.match(reply.content[1].text, /自動反映.*get_change_status.*再送せず/);
+  assert.doesNotMatch(reply.content[1].text, /版を持たない/);
+  const { requestId } = reply.structuredContent;
+  assert.deepEqual(await check(requestId), reply.structuredContent);
+  const batch = await pending();
+  assert.equal(batch.rows.length, 1);
+  assert.equal(batch.versionVerified?.[requestId], undefined);
+});
+
 test('チェック欄を複数まとめて指定し、読み取り時の版・改行・字下げ・既存のチェックを維持する', async (t) => {
   const { tool, send, check, pending, token, publish } = await fixture(t);
   const { readVersion, checklistLines } = await tool('get_bookmark', { id });

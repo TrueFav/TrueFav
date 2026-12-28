@@ -1,9 +1,10 @@
 import type { AppPlatform } from '../lib/app-platform';
 import type { GuideEntry } from '../lib/guide-search';
+import type { SettingsTab } from '../lib/guide-settings';
 import { uiText } from '../lib/i18n';
 import type { IconName } from './elements';
 
-export type SettingsTab = 'general' | 'advanced' | 'social' | 'storage' | 'ai' | 'data';
+export type { SettingsTab } from '../lib/guide-settings';
 export type SettingsSection = readonly [SettingsTab, string, IconName];
 
 // タブの見出しと、縦に並べるモバイルの項目を同じ定義から作る。

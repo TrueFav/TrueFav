@@ -9,7 +9,11 @@ import { openEmbedDisplay } from './embed-display';
 import { embedLabel } from './embed-text';
 import { appendShortEmbed } from './short-embed';
 import type { ShortService } from '../integrations/embeds/short-embed';
-import { allowAutomaticShortLinks, extensionShortRedirect } from './short-embed-extension';
+import {
+  allowAutomaticShortLinks,
+  extensionShortRedirect,
+  watchShortPermissions,
+} from './short-embed-extension';
 import { presentationFor } from '../integrations/presentation';
 import { dialog } from './dialogs';
 
@@ -30,6 +34,7 @@ export function appendEmbed(
       (slot, preview, service) => appendEmbed(slot, preview, detail, service),
       surface === 'extension' ? extensionShortRedirect : undefined,
       surface === 'extension' ? allowAutomaticShortLinks : undefined,
+      surface === 'extension' ? watchShortPermissions : undefined,
     );
     return;
   }

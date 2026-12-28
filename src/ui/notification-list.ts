@@ -3,7 +3,7 @@ import { dailyText } from '../lib/daily-text';
 import { uiText } from '../lib/i18n';
 import type { NotificationInbox } from '../lib/notification-inbox';
 import { button, el, icon } from './elements';
-import { notificationButton } from './notification-button';
+import { notificationAction, notificationButton } from './notification-button';
 
 export const noticeTitle = () => uiText('通知箱', 'Notifications');
 
@@ -28,7 +28,11 @@ export function noticeHeader(data: NotificationInbox, readAll: () => void) {
     ),
   );
   if (count) {
-    const mark = button(uiText('すべて既読にする', 'Mark all as read'), 'notification-control', readAll);
+    const mark = notificationAction(
+      uiText('すべて既読にする', 'Mark all as read'),
+      'notification-control',
+      readAll,
+    );
     mark.id = 'notifications-read';
     head.append(mark);
   }
@@ -48,18 +52,17 @@ export function reminderList(
   if (data.reminders.length) {
     items.push(el('h3', 'notification-kind', dailyText('reminders')));
     for (const item of data.reminders.slice(0, limit)) {
-      const row = el('button', 'notification-card');
-      row.type = 'button';
-      row.onclick = () => visit(item);
+      const row = notificationAction('', 'notification-card', () => visit(item));
       row.classList.toggle('unread', item.unread);
-      row.append(
+      row.replaceChildren(
         icon('history'),
         el('span', 'notification-headline', cardHeading(item.card).title),
         el('span', 'notification-meta', item.card.daily!.remind!),
       );
       items.push(row);
     }
-    if (data.reminders.length > limit) items.push(button(dailyText('more'), 'quiet notification-more', more));
+    if (data.reminders.length > limit)
+      items.push(notificationAction(dailyText('more'), 'quiet notification-more', more));
   } else if (showHint) {
     items.push(
       el(

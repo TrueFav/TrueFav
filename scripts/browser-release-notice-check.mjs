@@ -12,10 +12,10 @@ const context = await launchFixture('', resolve(process.env.TRUEFAV_BUILD || 'di
   height: 900,
 });
 const errors = [];
-const version = '0.27.1';
+const version = '0.27.2';
 const noticeKey = 'truefav:notice:' + version;
 const previousChromeKey = 'truefav:notice:0.20.1';
-const previousWebKey = 'truefav:notice:0.27.0';
+const previousWebKey = 'truefav:notice:0.27.1';
 const feedTerms = {
   ja: ['自動取り込み', 'マイタグ', 'サムネイル'],
   en: ['automatic imports', 'default tags', 'thumbnails'],

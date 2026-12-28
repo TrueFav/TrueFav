@@ -36,6 +36,8 @@ export {
   type RemotePublisher,
   remoteOrigin,
   connectRemoteLinks,
+  type PublisherIssue,
+  publisherIssue,
   DropboxStorageFull,
   remoteState,
 } from './mcp-remote-connection';
@@ -57,6 +59,7 @@ export {
   remoteNotificationConnection,
   remoteNoticeIdentity,
   remoteAutoScope,
+  matchesFailedAutoScope,
   remotePendingFingerprints,
   inspectRemote,
   remoteReviewReasons,

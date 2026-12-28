@@ -1,4 +1,3 @@
-import { articles } from '../integrations/articles';
 import type { createLibraryFeatures } from '../integrations/features/library';
 import { uiText } from '../lib/i18n';
 import { journalMode, journalTag, journalFilterTitle } from '../lib/journal-filter';
@@ -16,16 +15,7 @@ import { organizerButton, tagMark } from './tag-organizer';
 import { isDemo, library, query, web, type LibraryView } from './library-state';
 import { showNoteDirectory } from './note-directory';
 
-function sidebarTip() {
-  if (isDemo) {
-    if (!articles.search)
-      return uiText('検索する言葉やタグを変えてみてください。', 'Try another search or change the filters.');
-    return uiText(
-      '「ネルドリップ」で検索。\n記事本文も探せます。',
-      'Search for “cloth filter” in saved articles.',
-    );
-  }
-
+function saveTip() {
   return web
     ? uiText(
         '気になるページは、\n共有メニューやURLから保存。',
@@ -61,7 +51,12 @@ export function createLibrarySidebar(
   const tagsNav = el('nav', 'tags-nav');
   tagsNav.setAttribute('aria-label', uiText('マイタグ', 'My tags'));
 
-  function buildSidebar(app: HTMLElement, statusPanel: HTMLElement, openSettings: () => void) {
+  function buildSidebar(
+    app: HTMLElement,
+    statusPanel: HTMLElement,
+    openSettings: () => void,
+    demoTip?: string,
+  ) {
     sidebar.id = 'library-sidebar';
     const brand = button(
       'TrueFav',
@@ -93,13 +88,16 @@ export function createLibrarySidebar(
     sidebar.append(tagsHeading, tagsNav);
 
     const sideBottom = el('div', 'sidebar-bottom');
-    const tip = el('div', 'sidebar-tip');
-    const tipText = el('p', '', sidebarTip());
-    if (web && !isDemo) tipText.append(guideLink(uiText('ヘルプ・使い方', 'User guide')));
-    tip.append(icon('sparkle'), tipText);
+    const hint = isDemo ? demoTip : saveTip();
+    if (hint) {
+      const tip = el('div', 'sidebar-tip');
+      const tipText = el('p', '', hint);
+      if (web && !isDemo) tipText.append(guideLink(uiText('ヘルプ・使い方', 'User guide')));
+      tip.append(icon('sparkle'), tipText);
+      sideBottom.append(tip);
+    }
 
     sideBottom.append(
-      tip,
       statusPanel,
       button(
         uiText('設定とデータ管理', 'Settings & data'),

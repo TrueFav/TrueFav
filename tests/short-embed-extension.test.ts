@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import { getEventListeners } from 'node:events';
 import test, { type TestContext } from 'node:test';
-import { allowAutomaticShortLinks, extensionShortRedirect } from '../src/ui/short-embed-extension';
+import {
+  allowAutomaticShortLinks,
+  extensionShortRedirect,
+  watchShortPermissions,
+} from '../src/ui/short-embed-extension';
 
 const origin = 'chrome-extension://' + 'a'.repeat(32);
 
@@ -128,6 +132,27 @@ test('自動確認の初回許可はサービス別。許可を求める時点�
     },
   ]);
   assert.equal(calls, 0);
+});
+
+test('Chrome側で転送確認の権限が外れたら、対象の短縮元の転送先を破棄する', (t) => {
+  let removed!: (change: chrome.permissions.Permissions) => void;
+  const onRemoved = {
+    addListener(listener: typeof removed) {
+      removed = listener;
+    },
+  };
+  install(t, 'location', { origin });
+  install(t, 'chrome', { runtime: { id: 'a'.repeat(32) }, permissions: { onRemoved } });
+  let cleared = 0;
+  watchShortPermissions('tiktok', () => cleared++);
+  removed({ origins: ['https://t.co/*', 'https://*.example.com/*', 'https://vt.tiktok.com.example.org/*'] });
+  removed({ permissions: ['history'] });
+  assert.equal(cleared, 0);
+  removed({ origins: ['https://vm.tiktok.com/*'] });
+  removed({ origins: ['*://*.tiktok.com/*'] });
+  removed({ permissions: ['webRequest'] });
+  removed({ origins: ['<all_urls>'] });
+  assert.equal(cleared, 4);
 });
 
 test('自動確認は許可済みの短縮元だけを使い、中止時は通信・待機・監視を終了する', async (t) => {

@@ -12,6 +12,27 @@ const browser = await chromium.launch({
 });
 const counts = { journal: 2, collection: 3, bookmarks: 2, knowledge: 2, reading: 2, travel: 2, ai: 2 };
 
+// 通常デモでは、実際に表示した検索例を一つずつ押す。本文の一致は非同期で届く。
+async function checkSearchExamples(page, lang) {
+  await page.setViewportSize({ width: 1366, height: 840 });
+  await page.goto(origin + '/index.html?demo=1&lang=' + lang);
+  const cards = page.locator('.post-card');
+  await cards.first().waitFor();
+  const hint = await page.locator('.sidebar-tip p').innerText();
+  const buttons = page.locator('.demo-examples .demo-term');
+  const terms = await buttons.allTextContents();
+  assert.ok(terms.length && terms[0] && hint.includes(terms[0]), lang + ' sidebar search');
+  for (const [i, term] of terms.entries()) {
+    await buttons.nth(i).click();
+    await page.getByRole('button', { name: term, exact: true, pressed: true }).first().waitFor();
+    assert.equal(await page.locator('input[type=search]').first().inputValue(), term);
+    assert.ok(await cards.count(), lang + ' / ' + term);
+    if (i === 0)
+      assert.ok((await cards.locator('.article-excerpt span').first().textContent()).includes(term));
+  }
+  console.log('PASS', lang, terms.length, 'search examples');
+}
+
 async function run(lang) {
   const page = await browser.newPage({ locale: 'en-US', offline: true, serviceWorkers: 'block' });
   const errors = [];
@@ -37,6 +58,7 @@ async function run(lang) {
     await grid.nth(count - 1).waitFor({ state: 'attached' });
     assert.equal(await grid.count(), count, scenario);
     assert.equal(await panel.getAttribute('data-style'), style, scenario);
+    assert.equal(await page.locator('.sidebar-tip, .demo-examples').count(), 0, scenario);
     assert.equal(
       await panel.locator('a').getAttribute('href'),
       './guide/' + (lang === 'ja' ? '' : lang + '/') + '#use-cases-' + style,
@@ -57,8 +79,11 @@ async function run(lang) {
     if (style === 'collection' || style === 'bookmarks') {
       await grid.nth(count - 1).waitFor({ state: 'detached' });
       assert.equal(await grid.count(), count - 1, scenario);
-      if (style === 'bookmarks')
-        assert.ok((await page.locator('input[type=search]').first().inputValue()).length);
+      if (style === 'bookmarks') {
+        const term = await page.locator('input[type=search]').first().inputValue();
+        assert.ok(term && (await panel.locator('p').first().innerText()).includes(term), scenario);
+        assert.ok((await panel.locator('.style-demo-try').innerText()).includes(term), scenario);
+      }
     } else if (style === 'ai') {
       assert.ok((await panel.locator('[role=status]').innerText()).length > 20);
     } else {
@@ -93,15 +118,18 @@ async function run(lang) {
     assert.deepEqual(errors, [], scenario);
     console.log('PASS', scenario);
   }
+  await checkSearchExamples(page, lang);
   if (lang === 'ja') {
-    for (const args of ['', '&style=__proto__', '&style=journal&tour=1']) {
+    for (const args of ['&style=__proto__', '&style=journal&tour=1']) {
       await page.goto(origin + '/index.html?demo=1' + args);
       await grid.first().waitFor();
       assert.equal(await panel.count(), 0);
+      assert.equal(await page.locator('.sidebar-tip').count(), 1);
       await page.locator('.demo-examples .demo-term').first().waitFor({ state: 'attached' });
       if (args.includes('tour=1')) await page.locator('.demo-tour').waitFor();
     }
   }
+  assert.deepEqual(errors, [], lang);
   await page.close();
 }
 try {

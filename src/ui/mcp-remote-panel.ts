@@ -3,9 +3,11 @@ import { phixivPlugin } from '../integrations/artwork';
 import { uiText } from '../lib/i18n';
 import { sharingExpiresAt } from '../lib/mcp-duration';
 import {
+  refreshRemote,
   remoteState,
   AutoApplyUnavailable,
-  DropboxStorageFull,
+  publisherIssue,
+  type PublisherIssue,
   UnsupportedPhixiv,
   UnsupportedSettingsChange,
   StaleRemoteSettings,
@@ -14,7 +16,8 @@ import {
   UnsupportedSharingPeriod,
   UnsupportedSplit,
 } from '../lib/mcp-remote';
-import { action, panelUpdates } from './dialogs';
+import { action, panelUpdates, toast } from './dialogs';
+import { beginButtonProgress } from './button-progress';
 import { button, el, guideLink, helpPath } from './elements';
 import { web } from './library-state';
 import { renderStats, splitLimit } from './mcp-remote/capacity';
@@ -24,10 +27,113 @@ import { showSetup } from './mcp-remote/setup';
 import { remoteSelection, sharingChanged } from './mcp-remote/scope';
 import { showSharingEditor } from './mcp-remote/settings';
 
-export { remoteWarning };
-
 const storeOrigin = 'chrome-extension://fccbmenenimjnpoimmbdpjmdbelmikeo';
 const siteOrigin = 'https://truefav.github.io';
+
+function problemMessage(reason: PublisherIssue | undefined, split: boolean) {
+  switch (reason) {
+    case 'connect-timeout':
+      return uiText(
+        '送信前にMCPへの接続が時間切れになりました。別の回線でもう一度お試しください。',
+        'The connection to MCP timed out before sending. Try again on a different network.',
+      );
+    case 'timeout':
+      return uiText(
+        'MCPの応答が時間内に届きませんでした。通信が安定してからもう一度お試しください。',
+        'MCP timed out. Try again on a stable connection.',
+      );
+    case 'network':
+      return uiText(
+        'MCPから応答を受け取れませんでした。通信状況と接続先を確認してください。',
+        'No response from MCP. Check the network and server address.',
+      );
+    case 'request':
+      return uiText(
+        '端末でMCPへの送信を開始できませんでした。アプリのバージョンを確認してください。',
+        'The device could not start the MCP request. Check the app version.',
+      );
+    case 'response':
+      return uiText(
+        'MCPの応答を読み取れませんでした。処理結果を確認してください。',
+        'Could not read the MCP response. Check the result of the operation.',
+      );
+    case 'storage':
+      return uiText(
+        '端末の空き容量が不足しています。空きを確保してからもう一度お試しください。',
+        'Device storage is full. Free up space and try again.',
+      );
+    case 401:
+      return uiText(
+        'MCPでこの接続を認証できませんでした（HTTP 401）。AI連携の接続状態を確認してください。',
+        'MCP could not authenticate this connection (HTTP 401). Check the AI connection.',
+      );
+    case 403:
+      return uiText(
+        'MCPがアクセスを拒否しました（HTTP 403）。接続元と接続先を確認してください。',
+        'MCP denied access (HTTP 403). Check the app and server address.',
+      );
+    case 409:
+      return uiText(
+        'MCPで共有状態が一致しませんでした（HTTP 409）。最新の状態を確認してからやり直してください。',
+        'MCP sharing conflict (HTTP 409). Check the latest state before retrying.',
+      );
+    case 429:
+      return uiText(
+        'MCPの利用回数の上限に達しました（HTTP 429）。しばらく待ってからお試しください。',
+        'MCP rate limit reached (HTTP 429). Wait before trying again.',
+      );
+    case 'dropbox':
+      return uiText(
+        'Dropboxの空き容量が不足しています。空き容量を確認し、必要な容量を確保してから「今すぐ更新」を押してください。',
+        'There isn’t enough space in Dropbox. Check your available storage, free up space, then select Update now.',
+      );
+    case 'size':
+      return split
+        ? splitLimit()
+        : uiText(
+            '検索用データが4 MiBを超えたため、送信しませんでした。マイタグで対象を絞ってください。',
+            'Nothing was uploaded. The search index exceeds 4 MiB. Narrow the selection using a personal tag.',
+          );
+  }
+  if (typeof reason === 'number' && Number.isInteger(reason) && reason >= 400 && reason < 600)
+    return reason >= 500
+      ? uiText(
+          'MCPサーバー側で処理できませんでした（HTTP {0}）。しばらく待ってからお試しください。',
+          'The MCP server could not complete the operation (HTTP {0}). Try again later.',
+          reason,
+        )
+      : uiText(
+          'MCPへのリクエストが拒否されました（HTTP {0}）。',
+          'The MCP request was rejected (HTTP {0}).',
+          reason,
+        );
+  return uiText(
+    'MCPサーバーとの接続を確認できません。設定と通信状況を確認してください。',
+    'Could not verify the MCP connection. Check the settings and network.',
+  );
+}
+
+// 自動更新でも手動更新と同じ停止確認を使い、同じ警告を保存のたびに繰り返さない。
+export function createRemoteUpdater() {
+  let lastWarning = '';
+  return async () => {
+    try {
+      await refreshRemote();
+      lastWarning = '';
+    } catch {
+      const state = await remoteState().catch(() => undefined);
+      if (state && (!state.problem || state.paused)) return;
+      const warning = remoteWarning(state);
+      const message = state?.problemReason
+        ? problemMessage(state.problemReason, !!state.split) + ' ' + warning
+        : warning;
+      if (lastWarning !== message) toast(message, true);
+      lastWarning = message;
+    } finally {
+      panelUpdates.remote?.();
+    }
+  };
+}
 
 function failureMessage(error: unknown, split: boolean) {
   if (error instanceof AutoApplyUnavailable)
@@ -55,11 +161,6 @@ function failureMessage(error: unknown, split: boolean) {
       '書き込みの許可を減らす前に「変更を確認」で、残っている変更を反映するか見送ってください。',
       'Use Review changes to apply or skip remaining changes before reducing write permissions.',
     );
-  if (error instanceof DropboxStorageFull)
-    return uiText(
-      'Dropboxの空き容量が不足しています。空き容量を確認し、必要な容量を確保してから「今すぐ更新」を押してください。',
-      'There isn’t enough space in Dropbox. Check your available storage, free up space, then select Update now.',
-    );
   if (phixivPlugin && error instanceof UnsupportedPhixiv) return phixivPlugin.mcp.unsupported();
   if (error instanceof UnsupportedSplit)
     return uiText(
@@ -71,17 +172,7 @@ function failureMessage(error: unknown, split: boolean) {
       'このサーバーでは選択した期間の対応を確認できません。7日間を選ぶか、接続先を確認してください。',
       'Could not verify support for this period. Select 7 days or check the server.',
     );
-  if (error instanceof RangeError) {
-    if (split) return splitLimit();
-    return uiText(
-      '検索用データが4 MiBを超えたため、送信しませんでした。マイタグで対象を絞ってください。',
-      'Nothing was uploaded. The search index exceeds 4 MiB. Narrow the selection using a personal tag.',
-    );
-  }
-  return uiText(
-    'MCPサーバーとの接続を確認できません。設定と通信状況を確認してください。',
-    'Could not verify the MCP connection. Check the settings and network.',
-  );
+  return problemMessage(publisherIssue(error), split);
 }
 
 function settingsChanged(rendered?: Remote, entry?: Remote) {
@@ -98,6 +189,8 @@ function needsRedraw(rendered?: Remote, entry?: Remote) {
   return (
     settingsChanged(rendered, entry) ||
     entry?.problem !== rendered?.problem ||
+    entry?.problemReason !== rendered?.problemReason ||
+    entry?.suspensionConfirmed !== rendered?.suspensionConfirmed ||
     entry?.unverified !== rendered?.unverified ||
     (!!entry &&
       !!rendered &&
@@ -157,7 +250,10 @@ export function remoteControls(panel: HTMLElement, enabled: boolean, mobile = fa
         // パネルを開いただけではクラウドから未確認の内容を読み込まない。
         if (!box.open || !reviewNow) {
           box.open = true;
-          await draw();
+          // 開いた直後に概要を描き直すと、照会中のボタンも消える。件数の更新は照会後に行う。
+          const current = await remoteState();
+          render(current);
+          if (!reviewNow) updateStats(current);
         }
         await reviewNow?.();
       });
@@ -189,10 +285,12 @@ export function remoteControls(panel: HTMLElement, enabled: boolean, mobile = fa
     if (error) status.scrollIntoView?.({ block: 'nearest' });
   }
 
-  function run(work: () => Promise<void>) {
+  function run(work: () => Promise<void>, control?: HTMLButtonElement) {
     if (busy) return;
+    const finish = control && beginButtonProgress(control);
     busy = body.inert = true;
-    const working = uiText('処理中…', 'Working…');
+    // 自動更新には起点のボタンがない。手動操作では同じ状態を二重に読み上げない。
+    const working = control ? '' : uiText('処理中…', 'Working…');
     tell(working);
     body.setAttribute('aria-busy', 'true');
     void action(async () => {
@@ -237,13 +335,17 @@ export function remoteControls(panel: HTMLElement, enabled: boolean, mobile = fa
       } finally {
         busy = body.inert = false;
         body.removeAttribute('aria-busy');
-        if (status.textContent === working) tell('');
+        finish?.();
+        if (working && status.textContent === working) tell('');
         if (!box.open) clear();
       }
     });
   }
   function task(title: string, work: () => Promise<void>, primary = false) {
-    return button(title, primary ? 'button primary small' : 'button secondary small', () => run(work));
+    const control = button(title, primary ? 'button primary small' : 'button secondary small', () =>
+      run(work, control),
+    );
+    return control;
   }
 
   function clear() {
@@ -260,6 +362,9 @@ export function remoteControls(panel: HTMLElement, enabled: boolean, mobile = fa
     clear();
     rendered = entry;
     if (entry) {
+      // バックグラウンドや前回の失敗も、再送しなくても判断できるようにする。
+      if (entry.problem && !entry.paused && entry.problemReason)
+        tell(problemMessage(entry.problemReason, !!entry.split), true);
       reviewNow = showConnection(body, entry, enabled, {
         task,
         tell,

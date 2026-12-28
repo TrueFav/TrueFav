@@ -2,8 +2,10 @@ import { localDay, shiftDay } from '../lib/daily';
 import { changeDaily, type DailyPatch } from '../lib/daily-store';
 import { dailyText as t } from '../lib/daily-text';
 import { openedProfile } from '../lib/profile-context';
+import { readingLabel } from '../lib/reading-labels';
 import type { Favorite } from '../lib/types';
 import { userErrorMessage } from '../lib/user-error';
+import { beginButtonProgress } from './button-progress';
 import { button, el } from './elements';
 import './styles/daily.css';
 
@@ -14,8 +16,14 @@ export function dailyActions(post: Favorite, changed?: (saved: Favorite) => unkn
   const tools = el('div', 'daily-tools');
   const feedback = el('span', 'daily-help');
   feedback.setAttribute('role', 'status');
-  const toggle = (key: 'later' | 'resume') =>
-    button(t(key), 'daily-chip daily-' + key, () => void save({ [key]: !post.daily?.[key] }));
+  function toggle(key: 'later' | 'resume') {
+    const control = button(
+      t(key),
+      'daily-chip daily-' + key,
+      () => void save(control, { [key]: !post.daily?.[key] }),
+    );
+    return control;
+  }
   const later = toggle('later'),
     resume = toggle('resume');
   const date = el('input', 'daily-date');
@@ -23,10 +31,10 @@ export function dailyActions(post: Favorite, changed?: (saved: Favorite) => unkn
   const field = el('label', 'daily-field', t('date'));
   field.append(date);
   const apply = button(t('set'), 'daily-chip daily-apply', () => {
-    if (date.reportValidity()) void save({ remind: date.value });
+    if (date.reportValidity()) void save(apply, { remind: date.value });
   });
   date.required = true;
-  const clear = button(t('dismiss'), 'daily-chip daily-clear', () => void save({ remind: null }));
+  const clear = button(t('dismiss'), 'daily-chip daily-clear', () => void save(clear, { remind: null }));
   const dates = el('div', 'daily-tools');
   dates.append(field, apply, clear);
   tools.append(later, resume);
@@ -44,19 +52,22 @@ export function dailyActions(post: Favorite, changed?: (saved: Favorite) => unkn
       date.value = date.defaultValue;
     }
   }
-  async function save(patch: DailyPatch) {
+  async function save(control: HTMLButtonElement, patch: DailyPatch) {
     if (!root.isConnected || root.inert || profile !== openedProfile()) return;
+    const finish = beginButtonProgress(control, readingLabel.saving());
     root.inert = true;
+    feedback.textContent = '';
     try {
       post = await changeDaily(post, patch);
       if (profile !== openedProfile()) return;
       paint('remind' in patch);
-      feedback.textContent = t('saved');
       await changed?.(post);
+      if (profile === openedProfile()) feedback.textContent = t('saved');
     } catch (error) {
       feedback.textContent = userErrorMessage(error, t('error'));
     } finally {
       root.inert = false;
+      finish();
     }
   }
   paint();

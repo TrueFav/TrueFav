@@ -14,7 +14,7 @@ import { button, el } from './elements';
 import { embedInfoButton, xEmbedNotice } from './embed-display';
 import { officialFrame } from './embed-frame';
 import { playerPolicy } from '../integrations/embeds/registry';
-import { mountPlayer } from './player-load';
+import { mountInlinePlayer } from './inline-player';
 import { embedLabel, embedText } from './embed-text';
 
 type Surface = Parameters<typeof resolveEmbed>[1];
@@ -108,6 +108,8 @@ export function inlineEmbed(target: EmbedTarget, surface: Surface, card: Favorit
   let failed = false;
   let frame: HTMLIFrameElement | undefined;
   let request: AbortController | undefined;
+  let resume: AbortController | undefined;
+  let retry: HTMLButtonElement | undefined;
   let release: ReturnType<typeof setTimeout> | undefined;
 
   const open =
@@ -125,6 +127,7 @@ export function inlineEmbed(target: EmbedTarget, surface: Surface, card: Favorit
       'image',
     );
   const openLabel = open.querySelector('span');
+  open.addEventListener('click', () => resume?.abort(), true);
   const initialLabel = openLabel?.textContent;
   const hide = button(text('hide'), 'button secondary small embed-hide', () => {
     dismissed = !!policy;
@@ -179,20 +182,56 @@ export function inlineEmbed(target: EmbedTarget, surface: Surface, card: Favorit
     request?.abort();
     request = undefined;
     window.removeEventListener('message', receiveSize);
-    frame?.remove();
+    if (!policy) frame?.remove();
     frame = undefined;
+    if (retry && !failed) error.hidden = true;
+    retry?.remove();
+    retry = undefined;
     slot.removeAttribute('data-loaded');
+  }
+
+  function inView() {
+    const dialog = slot.closest('dialog');
+    return (
+      slot.isConnected &&
+      !document.hidden &&
+      visible &&
+      (dialog ? dialog.open : !document.querySelector('dialog[open]'))
+    );
   }
 
   function active() {
     if (!slot.isConnected || document.hidden) return false;
     if (manual) return true;
-    const dialog = slot.closest('dialog');
-    return (
-      visible &&
-      !!(preference?.enabled() || (detailAllowedAtOpen && previous?.enabled())) &&
-      (dialog ? dialog.open : !document.querySelector('dialog[open]'))
-    );
+    return inView() && !!(preference?.enabled() || (detailAllowedAtOpen && previous?.enabled()));
+  }
+
+  function warn(message?: string) {
+    retry?.remove();
+    retry = undefined;
+    error.hidden = !message;
+    if (!message || !policy) return;
+    error.textContent = message;
+    retry = button(policy.text('retry'), 'button secondary small embed-retry', () => {
+      releaseFrame();
+      manual = true;
+      update();
+      hide.focus({ preventScroll: true });
+    });
+    actions.append(retry);
+  }
+
+  // 休止で一度も接続しなかった枠だけを再開する。投稿自体の失敗は手動再試行に限る。
+  function pause(signal: AbortSignal, message: string) {
+    if (!policy || signal.aborted) return;
+    fallback(signal, message);
+    resume?.abort();
+    resume = new AbortController();
+    policy.queue.whenResumed(resume.signal, () => {
+      resume = undefined;
+      failed = false;
+      update();
+    });
   }
 
   async function load(signal: AbortSignal) {
@@ -207,25 +246,35 @@ export function inlineEmbed(target: EmbedTarget, surface: Surface, card: Favorit
         target.network === 'x' && surface === 'android' && document.documentElement.dataset.theme === 'dark';
       const display = dark ? { ...ready, src: ready.src + '&theme=dark' } : ready;
       const next = options.frame ? options.frame(display) : officialFrame(display, surface);
-      next.addEventListener('load', () => slot.setAttribute('data-loaded', ''), { signal, once: true });
-      function attach() {
-        frame = next;
-        view.append(next);
-      }
+      const loaded = () => slot.setAttribute('data-loaded', '');
       if (policy) {
-        await mountPlayer(policy, next, {
+        const key = JSON.stringify([card.id, next.src, preference?.key]);
+        await mountInlinePlayer(policy, next, key, {
+          view,
           signal,
           manual,
           active,
-          attach,
+          visible: inView,
+          attached: (player) => {
+            frame = player;
+          },
+          loaded,
+          warning: warn,
+          paused: (message) => pause(signal, message),
           failed: (message) => fallback(signal, message),
+          lost() {
+            releaseFrame();
+            queueMicrotask(update);
+          },
         });
         return;
       }
+      next.addEventListener('load', loaded, { signal, once: true });
       next.addEventListener('error', () => fallback(signal), { signal, once: true });
       if (target.network === 'x' || target.mode === 'widget') window.addEventListener('message', receiveSize);
       if (!ready.video && ready.network !== 'instagram' && ready.network !== 'tiktok') fitPost(view, signal);
-      attach();
+      frame = next;
+      view.append(next);
     } catch {
       fallback(signal);
     } finally {
@@ -254,7 +303,7 @@ export function inlineEmbed(target: EmbedTarget, surface: Surface, card: Favorit
     }
     hide.hidden = !manual;
     if (notice) notice.hidden = open.hidden;
-    error.hidden = !failed;
+    error.hidden = !failed && !retry;
     view.hidden = !open.hidden;
     slot.toggleAttribute('data-displayed', !view.hidden);
     if (view.hidden) return releaseFrame();
@@ -276,10 +325,11 @@ export function inlineEmbed(target: EmbedTarget, surface: Surface, card: Favorit
           visible = entry.isIntersecting;
           clearTimeout(release);
           if (!visible && !manual) {
+            if (frame && policy && !view.contains(frame)) return;
             if (!frame || (policy && !slot.hasAttribute('data-loaded'))) releaseFrame();
             else
               release = setTimeout(() => {
-                if (!visible && !manual) releaseFrame();
+                if (!visible && !manual && frame && view.contains(frame)) releaseFrame();
               }, 30000);
           }
           update();
@@ -288,6 +338,7 @@ export function inlineEmbed(target: EmbedTarget, surface: Surface, card: Favorit
     observer?.observe(view);
     if (preference) {
       const refresh = () => {
+        resume?.abort();
         if (preference.enabled() || policy) manual = false;
         dismissed = false;
         failed = false;
@@ -307,6 +358,7 @@ export function inlineEmbed(target: EmbedTarget, surface: Surface, card: Favorit
     update();
     return () => {
       controller.abort();
+      resume?.abort();
       observer?.disconnect();
       visible = false;
       releaseFrame();

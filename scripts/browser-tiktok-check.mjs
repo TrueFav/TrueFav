@@ -151,19 +151,45 @@ async function check(page, url) {
     .getByText('Player')
     .waitFor();
   assert.deepEqual(calls, [calls[0], calls[1], calls[0]]);
+  await modal
+    .frameLocator('iframe')
+    .getByText('Player')
+    .evaluate(() => {
+      parent.postMessage({ 'x-tiktok-player': true, type: 'onStateChange', value: 1 }, '*');
+    });
+  await remaining.locator('.embed-status').waitFor({ state: 'hidden' });
   await page.keyboard.press('Escape');
   await modal.waitFor({ state: 'detached' });
+  await remaining.evaluate((node) => node.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  const resumed = previews.locator('iframe').first();
+  await resumed.waitFor();
+  assert.ok(calls.slice(3).every((id) => !calls.slice(0, 2).includes(id)));
+  // 枠だけ読み込まれて公式通知が遅れた場合も、元の枠を操作できる。
+  if (url === web && page.viewportSize().width === desktop.width) {
+    const row = card(calls[3]);
+    await row.locator('truefav-preview[data-loaded]').waitFor();
+    await row.locator('.embed-retry').waitFor({ timeout: 18_000 });
+    await row
+      .frameLocator('iframe')
+      .getByText('Player')
+      .evaluate(() => {
+        parent.postMessage({ 'x-tiktok-player': true, type: 'onPlayerReady' }, '*');
+      });
+    await row.locator('.embed-retry').waitFor({ state: 'detached' });
+    assert.equal(calls.filter((id) => id === calls[3]).length, 1);
+  }
   await control.evaluate((button) => button.click());
+  const total = calls.length;
   await page.waitForTimeout(700);
   assert.equal(await previews.locator('iframe').count(), 0);
   assert.equal(await page.evaluate(() => localStorage.getItem('truefav.cardPreview.v1.tiktok')), null);
-  assert.equal(calls.length, 3);
+  assert.equal(calls.length, total);
   assert.deepEqual(errors, []);
   console.log(
     'PASS TikTok',
     new URL(url).protocol,
     page.viewportSize().width,
-    'scroll, cancellation, one active load, pause after errors and manual retry',
+    'scroll, cancellation, staggered loads, pause, retry, recovery and late ready',
   );
 }
 

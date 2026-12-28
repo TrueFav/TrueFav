@@ -121,6 +121,15 @@ try {
         base + 'guide/' + localePath(lang) + '#use-cases',
       );
       assert.equal(await page.locator('#features ~ #android-test .test-feedback').count(), 1);
+      for (const [section, anchor] of [
+        ['#faq', 'editions'],
+        ['#mcp', 'ai-change-status'],
+        ['footer', 'feedback'],
+      ]) {
+        const link = page.locator(section + ' a[href$="#' + anchor + '"]');
+        assert.equal(await link.evaluate((a) => a.href), base + 'guide/' + localePath(lang) + '#' + anchor);
+        assert.ok(await link.isVisible());
+      }
       assert.equal(await page.locator('a[href="#android-test"]').count(), 1);
       assert.equal(await page.locator('header a[href="#developers"],header a[href="#support"]').count(), 0);
       assert.ok(await page.locator('footer a[href="#developers"]').isVisible());

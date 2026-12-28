@@ -6,7 +6,7 @@ import {
   refreshMcpExport,
   startMcpExport,
 } from '../../lib/mcp-export';
-import { refreshRemote, startRemoteAutoApply } from '../../lib/mcp-remote';
+import { startRemoteAutoApply } from '../../lib/mcp-remote';
 import { matchesMcpTag } from '../../lib/mcp-scope';
 import { panelUpdates, toast } from '../../ui/dialogs';
 import { button, el } from '../../ui/elements';
@@ -14,28 +14,17 @@ import { isDemo, library } from '../../ui/library-state';
 import { mcpPaused, mcpWarning } from '../../ui/mcp-panel';
 import { phixivPlugin } from '../artwork';
 import { pollInbox } from '../../ui/mcp-inbox-panel';
-import { remoteWarning } from '../../ui/mcp-remote-panel';
+import { createRemoteUpdater } from '../../ui/mcp-remote-panel';
 import type { McpJob } from './contract';
 
 let mcpTimer: ReturnType<typeof setTimeout> | undefined;
 let stopAutoApply: (() => void) | undefined;
 let mcpWriting = false,
-  mcpReported = false,
-  remoteReported = false;
+  mcpReported = false;
 
 // ローカルのファイルや受信箱がなくても、設定済みのクラウド共有は更新する。
 // 受信箱の定期確認からは呼ばず、一覧を開いたときと変更時にだけ実行する。
-async function updateRemote() {
-  try {
-    await refreshRemote();
-    remoteReported = false;
-  } catch {
-    if (!remoteReported) toast(remoteWarning(), true);
-    remoteReported = true;
-  } finally {
-    panelUpdates.remote?.();
-  }
-}
+const updateRemote = createRemoteUpdater();
 
 function scheduleMcpExport() {
   if (isDemo || !navigator.locks || mcpTimer) return;

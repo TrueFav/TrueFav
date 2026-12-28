@@ -249,6 +249,17 @@ export const settingsMessages: TranslationTable = {
     ],
   'Report a bug': ['문제 신고', '报告问题', '回報問題'],
   'Bugs & suggestions': ['문제 신고 및 제안', '报错与建议', '問題與建議'],
+  'Which screen, what did you do and what happened? For example, “Choosing a tag did not filter the list.”': [
+    '어느 화면에서 무엇을 했을 때 어떤 일이 생겼나요? 예를 들어 “태그를 골라도 목록이 바뀌지 않아요.”',
+    '在哪个界面做了什么操作？结果如何？例如“选择标签后，列表没有变化”。',
+    '在哪個畫面做了什麼操作？結果如何？例如「選擇標籤後，清單沒有變化」。',
+  ],
+  'Tell us where you got stuck. For example, “How do I find an article on my computer after saving it on my phone?”':
+    [
+      '어디서 막혔는지만 알려 주셔도 됩니다. 예를 들어 “휴대폰에서 저장한 글을 컴퓨터에서 어떻게 찾나요?”',
+      '只要告诉我们在哪一步遇到了困难就可以。例如“手机上保存的文章，在电脑上怎么找？”',
+      '只要告訴我們在哪一步遇到困難就可以。例如「手機上儲存的文章，在電腦上怎麼找？」',
+    ],
   'Suggest an improvement on GitHub': [
     'GitHub에서 개선 제안하기',
     '在 GitHub 上提出改进建议',

@@ -146,6 +146,14 @@ try {
       const copy = preview.locator('button:enabled');
       await copy.waitFor();
       await fit('preview');
+      assert.equal(await preview.locator('.issue-choice').count(), 2);
+      for (const link of await preview.locator('a').all()) {
+        const prompt = await link.evaluate(
+          (a) => document.getElementById(a.getAttribute('aria-describedby'))?.textContent,
+        );
+        assert.ok(prompt?.length > 12);
+        if (lang !== 'en') assert.doesNotMatch(prompt, /Which screen|Tell us where/);
+      }
       await shot('preview');
       const report = await preview.locator('textarea').inputValue();
       assert(await preview.locator('textarea').evaluate((el) => el.scrollHeight <= el.clientHeight + 1));

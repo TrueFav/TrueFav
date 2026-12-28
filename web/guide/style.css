@@ -617,6 +617,12 @@ main .guide-match {
 }
 .guide-feedback {
   margin: 32px 0;
+  scroll-margin-top: 24px;
+}
+.guide-feedback .feedback-android {
+  border-block: 1px solid var(--line);
+  padding-block: 12px;
+  margin-block: 12px;
 }
 .guide-feedback div {
   display: flex;
@@ -706,6 +712,55 @@ section:target h2 {
 h3 {
   font-size: 18px;
   margin: 26px 0 7px;
+}
+#editions {
+  scroll-margin-top: 24px;
+}
+.edition-table {
+  width: 100%;
+  table-layout: fixed;
+  margin-block: 16px;
+  border-collapse: collapse;
+  background: #fffdf8;
+  text-align: center;
+  line-height: 1.5;
+}
+.edition-table th,
+.edition-table td {
+  padding: 12px 6px;
+  border-bottom: 1px solid var(--line);
+}
+.edition-table thead {
+  background: #f1e8dc;
+}
+.edition-table th:first-child {
+  width: 46%;
+  text-align: start;
+  padding-left: 12px;
+}
+.edition-table thead th:nth-child(2) {
+  /* 「Web」の列を狭くし、端末名が途中で折れない幅を確保する。 */
+  width: 14%;
+}
+.edition-table td {
+  font-weight: bold;
+}
+.edition-table .unavailable {
+  color: var(--muted);
+  font-weight: normal;
+}
+@media (max-width: 480px) {
+  .edition-table {
+    font-size: 14px;
+  }
+  .edition-table th,
+  .edition-table td {
+    padding: 10px 2px;
+  }
+  .edition-table th:first-child {
+    width: 37%;
+    padding-left: 6px;
+  }
 }
 p + p,
 p + ul,

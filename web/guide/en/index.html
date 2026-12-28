@@ -37,7 +37,12 @@
           <a class="demo" href="../../index.html?demo=1&amp;tour=1&amp;lang=en"
             >Try all three steps <span aria-hidden="true">→</span></a
           >
-          <p><a href="../../videos/en/">TrueFav in 30 seconds</a></p>
+          <p class="more">
+            <a href="../../videos/en/">TrueFav in 30 seconds</a
+            ><a href="#editions"
+              >Compare the web app, Chrome extension and Android app <span aria-hidden="true">→</span></a
+            >
+          </p>
         </div>
         <svg class="book" viewBox="0 0 340 210" fill="none" aria-hidden="true">
           <defs>
@@ -149,7 +154,8 @@
           <a href="#backup">backup</a> of important cards.
         </p>
         <p>
-          To choose your interests again, open General settings → Getting started → Show tips again.
+          To choose your interests again, go to General settings on the web or in the extension, or Help &amp;
+          app info on Android. Select Getting started → Show tips again.
           <a href="#quick-videos">Watch the 20-second examples <span aria-hidden="true">→</span></a>
         </p>
       </article>
@@ -224,6 +230,75 @@
               connects to the image host. Each host sees your IP address and the time of the request. All
               requests, including redirects, omit the saved page’s path, search terms, cookies and referrer.
               Images you set manually and built-in service logos take priority.
+            </p>
+            <h3 id="editions">Compare the web app, Chrome extension and Android app</h3>
+            <p>
+              Start in your browser with the web app. Choose the Chrome extension to save posts you like on
+              your computer, or the Android app to see your notes on your phone’s home screen.
+            </p>
+            <table class="edition-table" aria-labelledby="editions">
+              <thead>
+                <tr>
+                  <th scope="col">Feature</th>
+                  <th scope="col">Web</th>
+                  <th scope="col">Chrome</th>
+                  <th scope="col">Android</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th scope="row"><a href="#search">Save and search links and notes</a></th>
+                  <td>Yes</td>
+                  <td>Yes</td>
+                  <td>Yes</td>
+                </tr>
+                <tr>
+                  <th scope="row"><a href="#sync">Cloud sync</a></th>
+                  <td>Yes</td>
+                  <td>Yes</td>
+                  <td>Yes</td>
+                </tr>
+                <tr>
+                  <th scope="row"><a href="#cloud-mcp">Cloud AI sharing</a></th>
+                  <td>Yes</td>
+                  <td>Yes</td>
+                  <td>Yes</td>
+                </tr>
+                <tr>
+                  <th scope="row"><a href="#social">Save posts by liking them</a></th>
+                  <td class="unavailable">No</td>
+                  <td>Yes</td>
+                  <td class="unavailable">No</td>
+                </tr>
+                <tr>
+                  <th scope="row"><a href="#quick-search">Quick search (Alt + Shift + F)</a></th>
+                  <td class="unavailable">No</td>
+                  <td>Yes</td>
+                  <td class="unavailable">No</td>
+                </tr>
+                <tr>
+                  <th scope="row">Read text from shared images</th>
+                  <td class="unavailable">No</td>
+                  <td class="unavailable">No</td>
+                  <td>Yes</td>
+                </tr>
+                <tr>
+                  <th scope="row">Home screen widgets</th>
+                  <td class="unavailable">No</td>
+                  <td class="unavailable">No</td>
+                  <td>Yes</td>
+                </tr>
+              </tbody>
+            </table>
+            <p>
+              Chrome means the desktop extension. Turn on integration for a supported site to save posts when
+              you like them. On your phone, send posts from other apps using the
+              <a href="#mobile">share menu</a>.
+            </p>
+            <p>
+              Each edition has its own library. To use the same cards across devices,
+              <a href="#backup">back up</a> each library, then connect each one to the same sync location in
+              the same Google Drive or Dropbox account. Deletions sync too. Set up AI sharing separately.
             </p>
           </section>
           <section id="search">
@@ -1390,10 +1465,28 @@
                 of automatic actions or you change sharing settings.
               </p>
               <p>
-                Open the bell above your Main library to see AI changes, reasons for review, sync errors and
-                reminders. A notice appears 30 days after the last confirmed backup. If an AI says a change
-                was queued, ask the same AI to check the result. After a change is applied on the source
-                device, other devices and AI search may take time to update.
+                Open the bell above your Main library to see AI changes, reasons for review and reminders. A
+                notice appears 30 days after the last confirmed backup. After a change is applied on the
+                sharing device, other devices and AI search may take time to update.
+              </p>
+              <p>
+                On the web and in the Chrome extension, the notification inbox also shows cloud sync errors.
+                On Android, tap the sync status in your library to check for errors. Sync errors do not appear
+                in the Android app’s inbox or in device notifications.
+              </p>
+            </details>
+            <details id="ai-change-status">
+              <summary>My AI says “awaiting approval”. Should I ask again?</summary>
+              <p>
+                Before sending a request again, open the bell above the library on the device that shares your
+                cards and check AI change history. Your AI may show outdated instructions. Actions you allowed
+                can still take effect without review.
+              </p>
+              <p>
+                A <code>queued</code> response means the server received the request. Saving is still
+                unconfirmed. If the connection supports <code>get_change_status</code>, ask the same AI to
+                check the result. If it can’t check, open the library on the sharing device, check AI
+                integration → Review changes and look at the card itself.
               </p>
             </details>
             <p>
@@ -1987,8 +2080,16 @@
           </section>
         </div>
       </div>
-      <aside class="guide-feedback">
+      <aside id="feedback" class="guide-feedback">
         <strong>Bugs and suggestions</strong>
+        <p>
+          Tell us which edition you used, what you tried and what happened. For example, “I saved a link from
+          the Android share menu and got two cards for the same URL.”
+        </p>
+        <p class="feedback-android">
+          Android testers can prepare a report in Settings → Help &amp; app info → About this app → Report a
+          difficulty. Review it, copy it and paste it into private feedback on Google Play.
+        </p>
         <p>
           GitHub posts are public. Use examples with made-up data and leave out personal details and access
           codes.

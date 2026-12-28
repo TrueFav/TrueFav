@@ -38,7 +38,12 @@
           <a class="demo" href="../../index.html?demo=1&amp;tour=1&amp;lang=zh-TW"
             >體驗這三個步驟<span aria-hidden="true">→</span></a
           >
-          <p><a href="../../videos/zh-TW/">30 秒認識 TrueFav</a></p>
+          <p class="more">
+            <a href="../../videos/zh-TW/">30 秒認識 TrueFav</a
+            ><a href="#editions"
+              >網頁版、Chrome 擴充功能與 Android 應用程式有何不同？ <span aria-hidden="true">→</span></a
+            >
+          </p>
         </div>
         <svg class="book" viewBox="0 0 340 210" fill="none" aria-hidden="true">
           <defs>
@@ -147,7 +152,8 @@
           >。
         </p>
         <p>
-          在「基本設定」→「入門指南」→「重新查看提示」中可重新選擇用途。
+          網頁版和擴充功能請開啟「基本設定」中的「入門指南」，Android
+          應用程式請開啟「說明與應用程式資訊」中的「快速入門」。選擇「重新查看提示」即可重新選擇用途。
           <a href="#quick-videos">觀看 20 秒示範影片 <span aria-hidden="true">→</span></a>
         </p>
       </article>
@@ -215,6 +221,77 @@
               >。如果網站將要求重新導向至圖片伺服器，裝置也會連線至該伺服器。各伺服器都會得知你的 IP
               位址和連線時間。所有要求（包括重新導向後的要求）均不含已儲存網頁的路徑、搜尋字詞、Cookie
               或來源網頁資訊。手動指定的圖片與應用程式內建的服務標誌會優先顯示。
+            </p>
+            <h3 id="editions">網頁版、Chrome 擴充功能與 Android 應用程式有何不同？</h3>
+            <p>
+              在瀏覽器開啟網頁版即可開始。在電腦上按讚時想順便儲存貼文，可以使用 Chrome
+              擴充功能。出門時想在手機主畫面檢視筆記，可以使用 Android 應用程式。
+            </p>
+            <table class="edition-table" aria-labelledby="editions">
+              <thead>
+                <tr>
+                  <th scope="col">功能</th>
+                  <th scope="col">Web</th>
+                  <th scope="col">Chrome</th>
+                  <th scope="col">Android</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th scope="row"><a href="#search">儲存和搜尋連結與筆記</a></th>
+                  <td>支援</td>
+                  <td>支援</td>
+                  <td>支援</td>
+                </tr>
+                <tr>
+                  <th scope="row"><a href="#sync">雲端同步</a></th>
+                  <td>支援</td>
+                  <td>支援</td>
+                  <td>支援</td>
+                </tr>
+                <tr>
+                  <th scope="row"><a href="#cloud-mcp">雲端 AI 連線</a></th>
+                  <td>支援</td>
+                  <td>支援</td>
+                  <td>支援</td>
+                </tr>
+                <tr>
+                  <th scope="row"><a href="#social">按讚儲存貼文</a></th>
+                  <td class="unavailable">不支援</td>
+                  <td>支援</td>
+                  <td class="unavailable">不支援</td>
+                </tr>
+                <tr>
+                  <th scope="row"><a href="#quick-search">快速搜尋（Alt + Shift + F）</a></th>
+                  <td class="unavailable">不支援</td>
+                  <td>支援</td>
+                  <td class="unavailable">不支援</td>
+                </tr>
+                <tr>
+                  <th scope="row">擷取分享圖片中的文字</th>
+                  <td class="unavailable">不支援</td>
+                  <td class="unavailable">不支援</td>
+                  <td>支援</td>
+                </tr>
+                <tr>
+                  <th scope="row">主畫面小工具</th>
+                  <td class="unavailable">不支援</td>
+                  <td class="unavailable">不支援</td>
+                  <td>支援</td>
+                </tr>
+              </tbody>
+            </table>
+            <p>
+              Chrome
+              指電腦上的擴充功能。請先為支援的網站開啟對應的連動功能，即可按讚儲存貼文。使用手機時，可透過其他應用程式的<a
+                href="#mobile"
+                >分享選單</a
+              >傳送貼文。
+            </p>
+            <p>
+              各版本分開儲存資料。要在多部裝置使用相同的卡片，請先在各裝置上<a href="#backup">備份</a
+              >，再連線至 Google Drive 或 Dropbox 同一帳戶的同一儲存位置。刪除操作也會同步。AI
+              分享需另外設定。
             </p>
           </section>
           <section id="search">
@@ -1217,9 +1294,26 @@
                 變更」。僅開啟通知不會啟用這項功能。裝置大約每小時及重新整理小工具時檢查變更，實際時間可能延後。如果更新使自動套用的操作範圍擴大，或你修改了分享設定，請重新開啟這個選項。
               </p>
               <p>
-                點選主清單上方的鈴鐺，查看 AI 變更記錄、待確認原因、同步錯誤和提醒。上次確認備份滿 30
-                天後，通知中心會顯示提示。如果 AI 表示已受理，請讓同一個 AI
-                查詢結果。在分享裝置上套用變更後，其他裝置和 AI 搜尋結果可能需要一些時間才能更新。
+                點選主清單上方的鈴鐺，查看 AI 變更記錄、待確認原因和提醒。上次確認備份滿 30
+                天後，通知中心會顯示提示。在設定分享的裝置上套用變更後，其他裝置和 AI
+                搜尋結果可能需要一些時間才能更新。
+              </p>
+              <p>
+                網頁版和 Chrome 擴充功能的通知中心也會顯示雲端同步錯誤。在 Android
+                版中，請點選清單中的同步狀態查看錯誤。同步錯誤不會顯示在應用程式的通知中心或裝置通知中。
+              </p>
+            </details>
+            <details id="ai-change-status">
+              <summary>AI 顯示「等待核准」，需要再次提出要求嗎？</summary>
+              <p>
+                請先在設定分享的裝置上點選清單上方的鈴鐺，查看「AI 變更記錄」。即使 AI
+                顯示舊版說明，已允許的操作仍可能自動套用，無須再次確認。
+              </p>
+              <p>
+                <code>queued</code>
+                表示已收到要求，還無法確認是否儲存。如果連線支援查詢結果（<code>get_change_status</code>），可以請同一個
+                AI 確認變更是否生效。無法查詢時，請在設定分享的裝置上開啟清單，檢查「AI
+                連線」→「檢視變更」和對應的卡片。
               </p>
             </details>
             <p>
@@ -1726,8 +1820,17 @@
           </section>
         </div>
       </div>
-      <aside class="guide-feedback">
+      <aside id="feedback" class="guide-feedback">
         <strong>問題與建議</strong>
+        <p>
+          請告訴我們你使用的版本、想完成的操作和實際結果。例如「我從 Android
+          分享選單儲存一個連結，卻產生了兩張網址相同的卡片」。
+        </p>
+        <p class="feedback-android">
+          Android
+          測試人員可在設定中選擇「說明與應用程式資訊」→「關於此應用程式」→「使用時遇到的問題」產生報告。確認內容後，複製並貼到
+          Google Play 的私人意見回饋中。
+        </p>
         <p>GitHub 上的貼文會公開顯示。請使用虛構的範例說明，避免提供個人資料或驗證碼。</p>
         <div>
           <a

@@ -20,6 +20,7 @@ import {
   refreshRemote,
   receiveRemoteAuto,
   remoteAutoScope,
+  matchesFailedAutoScope,
   AutoApplyUnavailable,
   startRemoteAutoApply,
   remoteOrigin,
@@ -67,6 +68,7 @@ async function mockRemote(t: TestContext) {
   });
   const mock = {
     fail: '',
+    partErrors: [] as Error[],
     supported: [7, 30, 90],
     phixiv: undefined as unknown,
     phixivPerWork: true,
@@ -103,6 +105,7 @@ async function mockRemote(t: TestContext) {
       ['pair', 'pair-extended', 'capabilities'].includes(action) ? null : 'Bearer ' + token,
     );
     const body = JSON.parse(String(init.body));
+    if (action.startsWith('split-part/') && mock.partErrors.length) throw mock.partErrors.shift();
     if (mock.fail === action) return new Response('DO NOT EXPOSE SERVER TEXT', { status: 502 });
     if (action === 'capabilities') {
       assert.deepEqual(body, {});
@@ -876,6 +879,55 @@ test('旧版の共有データは送信せずに統計を補い、失敗時に�
   const after = (await remoteState())!;
   assert.equal(after.sharedBytes, before.sharedBytes);
   assert.ok(after.problem);
+  assert.equal(after.problemReason, 502);
+  assert.equal(after.suspensionConfirmed, true);
+  assert.doesNotMatch(JSON.stringify(await getMeta(key)), /DO NOT EXPOSE/);
+  mock.fail = '';
+  await refreshRemote(before.key);
+  const restored = (await remoteState())!;
+  assert.equal(restored.problem, false);
+  assert.equal(restored.problemReason, undefined);
+  assert.equal(restored.suspensionConfirmed, undefined);
+});
+
+test('分割共有は通信が途切れた部分だけを一度再送し、時間切れや応答エラーは再送しない', async (t) => {
+  const mock = await mockRemote(t);
+  const note = await saveNote({ memo: '分割する架空のメモ'.repeat(60), tags: [scope.tag] });
+  t.after(async () => {
+    await removePosts([note.id]);
+  });
+  const transport = (code: string) => Object.assign(new Error('PRIVATE ERROR'), { code });
+  await pairRemote(server, code, { ...scope, memos: true }, 7, { articles: false, fullMemos: true });
+  const { key: id } = (await remoteState())!;
+  const part = mock.calls.find((action) => action.startsWith('split-part/'));
+  assert.ok(part);
+  for (const error of [new TypeError('network'), transport('MCP_NETWORK')]) {
+    mock.calls.length = 0;
+    mock.partErrors.push(error);
+    await refreshRemote(id);
+    assert.deepEqual(mock.calls.slice(0, 3), ['split-start', part, part]);
+    assert.equal(mock.calls.at(-1), 'split-finish');
+  }
+  for (const [errors, reason] of [
+    [[transport('MCP_NETWORK'), transport('MCP_NETWORK')], 'network'],
+    [[transport('MCP_CONNECT_TIMEOUT')], 'connect-timeout'],
+    [[transport('MCP_TIMEOUT')], 'timeout'],
+    [[new DOMException('PRIVATE ERROR', 'TimeoutError')], 'timeout'],
+    [[new Error('MCP connection failed')], 'network'],
+    [[new Error('Invalid MCP response')], 'response'],
+  ] as const) {
+    mock.calls.length = 0;
+    mock.partErrors.push(...errors);
+    await assert.rejects(refreshRemote(id));
+    assert.deepEqual(mock.calls, ['split-start', ...errors.map(() => part), 'suspend']);
+    assert.equal((await remoteState())?.problemReason, reason);
+    assert.doesNotMatch(JSON.stringify(await getMeta(key)), /PRIVATE ERROR/);
+  }
+  mock.calls.length = 0;
+  mock.fail = part;
+  await assert.rejects(refreshRemote(id));
+  assert.deepEqual(mock.calls, ['split-start', part, 'suspend']);
+  assert.equal((await remoteState())?.problemReason, 502);
 });
 
 test('有効期限切れ・更新失敗・解除失敗後はコードを発行せず、解除中は再送しない', async (t) => {
@@ -1165,4 +1217,56 @@ test('未処理の依頼は消さない。共有変更の途中で通信に失�
   assert.equal(ok.shareDays, 90);
   assert.deepEqual(ok.allowed, []);
   assert.equal(JSON.parse(mock.published.at(-1)!).scope.tag, revised.tag);
+});
+
+test('Androidの共有更新失敗中は既存の端末許可だけを照合でき、復旧まで受信しない', async (t) => {
+  const mock = await mockRemote(t);
+  await pairRemote(server, code, { ...scope, allowed: ['note', 'tags'] });
+  const entry = (await getMeta<RemotePublisher>(key))!;
+  await setMeta(key, { ...entry, origin: officialServer });
+  const before = (await remoteAutoScope())!;
+
+  await setMeta(key, entry);
+  mock.fail = 'publish';
+  await assert.rejects(refreshRemote(entry.inbox.key));
+  const failed = (await getMeta<RemotePublisher>(key))!;
+  assert.ok(failed.state.problem && failed.state.suspensionConfirmed);
+  const official = { ...failed, origin: officialServer };
+  await setMeta(key, official);
+  assert.equal(await matchesFailedAutoScope(before.scope), true);
+  assert.equal(await matchesFailedAutoScope(''), false);
+  assert.equal(await matchesFailedAutoScope('different'), false);
+  assert.equal(await remoteAutoScope(), undefined);
+  const received = await receiveRemoteAuto(() => true, {
+    connection: before.connection,
+    authorized: async () => true,
+    post: async () => assert.fail('更新失敗中に受信してはいけない'),
+  });
+  assert.equal(received, 0);
+
+  const { state, inbox } = official;
+  for (const change of [
+    { origin: server },
+    { settingChange: true },
+    { state: { ...state, paused: true } },
+    { state: { ...state, unverified: true } },
+    { state: { ...state, updatedAt: 0 } },
+    { state: { ...state, problemReason: 401 } },
+    { state: { ...state, problemReason: 403 } },
+    { state: { ...state, settingsRevision: crypto.randomUUID() } },
+    { inbox: { ...inbox, key: crypto.randomUUID() } },
+    { inbox: { ...inbox, allowed: [] } },
+    { inbox: { ...inbox, allowed: ['note'] } },
+    { inbox: { ...inbox, allowed: ['note', 'tags', 'append'] } },
+    { inbox: { ...inbox, autoRevision: crypto.randomUUID() } },
+  ]) {
+    await setMeta(key, { ...official, ...change });
+    assert.equal(await matchesFailedAutoScope(before.scope), false);
+  }
+
+  mock.fail = '';
+  await setMeta(key, failed);
+  await refreshRemote(entry.inbox.key);
+  await setMeta(key, { ...(await getMeta<RemotePublisher>(key))!, origin: officialServer });
+  assert.deepEqual(await remoteAutoScope(), before);
 });

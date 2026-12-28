@@ -9,6 +9,8 @@ import {
   remoteKey,
   writeOperations,
   type RemotePublisher,
+  PublisherFailure,
+  publisherIssue,
   secret,
   send,
   command,
@@ -86,7 +88,7 @@ async function publishParts(entry: RemotePublisher, result: PreparedSplit) {
     try {
       await sendPart();
     } catch (error) {
-      if (!(error instanceof TypeError)) throw error;
+      if (!(error instanceof PublisherFailure && error.retryPart)) throw error;
       await new Promise((resolve) => setTimeout(resolve, 300));
       await sendPart();
     }
@@ -161,14 +163,20 @@ export async function publish(entry: RemotePublisher, force: boolean, prepared?:
       if (entry.compact) entry.boundaries = result.boundaries;
     } else await command(entry, 'publish', body);
     delete entry.settingChange;
+    delete state.problemReason;
+    delete state.suspensionConfirmed;
     Object.assign(state, { ...stats, updatedAt: Date.now(), digest, problem: false, unverified: false });
     await setMeta(remoteKey, entry);
   } catch (error) {
     state.problem = true;
+    state.problemReason = publisherIssue(error);
+    delete state.suspensionConfirmed;
     // 容量超過などで新しい索引を送れないときも、以前の内容へのアクセスは止める。
     // 通信自体が失敗した場合は、古い共有が残り得ることを設定画面で案内する。
-    if (state.updatedAt || state.split || entry.settingChange)
-      await command(entry, 'suspend').catch(() => undefined);
+    if (state.updatedAt || state.split || entry.settingChange) {
+      const stopped = await command(entry, 'suspend').catch(() => undefined);
+      if (stopped) state.suspensionConfirmed = true;
+    }
     await setMeta(remoteKey, entry);
     throw error;
   }

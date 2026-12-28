@@ -12,7 +12,8 @@ function setup(t: TestContext) {
   };
   const host = new EventTarget();
   const results: string[] = [];
-  async function load() {
+  const warnings: (string | undefined)[] = [];
+  async function load({ loaded = true, visible = true } = {}) {
     const controller = new AbortController();
     const frame = Object.assign(new EventTarget(), {
       ownerDocument: { defaultView: host },
@@ -22,7 +23,11 @@ function setup(t: TestContext) {
       signal: controller.signal,
       manual: false,
       active: () => true,
-      attach: () => frame.dispatchEvent(new Event('load')),
+      visible: () => visible,
+      attach: () => {
+        if (loaded) frame.dispatchEvent(new Event('load'));
+      },
+      warning: (message) => warnings.push(message),
       failed: (message) => results.push(message),
     });
     function notify(type: string, value?: unknown) {
@@ -35,20 +40,50 @@ function setup(t: TestContext) {
     }
     return { notify, abort: () => controller.abort() };
   }
-  return { policy, results, load };
+  return { policy, results, warnings, load };
 }
 
-test('枠だけ読み込まれたら無応答を案内する。閉じた枠と準備済みの枠は対象外', async (t) => {
-  const { policy, results, load } = setup(t);
+test('読み込み済みの枠は時間切れでも消さず、遅れて届いた準備完了で案内を外す', async (t) => {
+  const { policy, results, warnings, load } = setup(t);
   (await load()).abort();
   const blank = await load();
   t.mock.timers.tick(policy.settleMs);
   const working = await load();
   working.notify('onPlayerReady');
   t.mock.timers.tick(policy.timeoutMs);
+  assert.deepEqual(results, []);
+  assert.deepEqual(warnings, [policy.text('unconfirmed')]);
+  blank.notify('onPlayerReady');
+  assert.deepEqual(warnings, [policy.text('unconfirmed'), undefined]);
   blank.notify('onPlayerError', { errorCode: 2005 });
-  assert.deepEqual(results, [policy.text('timeout')]);
+  assert.deepEqual(results, [policy.text('network')]);
   working.abort();
+});
+
+test('枠の読み込み自体が時間切れなら失敗として扱い、未応答の順番を解放する', async (t) => {
+  const { policy, results, warnings, load } = setup(t);
+  for (let i = 0; i < 2; i++) {
+    await load({ loaded: false });
+    t.mock.timers.tick(policy.timeoutMs);
+  }
+  await load();
+  const timeout = policy.text('timeout');
+  const paused = policy.text('paused');
+  assert.deepEqual(results, [timeout, timeout + ' ' + paused, paused]);
+  assert.deepEqual(warnings, []);
+});
+
+test('投稿固有の失敗と画面外の通信エラーは続いても他の投稿を止めない', async (t) => {
+  const { policy, results, load } = setup(t);
+  for (const code of [1001, 1001, 3001, 3001, 1234, 2005, 2005]) {
+    const frame = await load({ visible: code !== 2005 });
+    frame.notify('onPlayerError', { errorCode: code });
+  }
+  const next = await load();
+  next.notify('onStateChange', 1);
+  const expected = ['invalid', 'invalid', 'playback', 'playback', 'unknown', 'network', 'network'] as const;
+  assert.deepEqual(results, expected.map(policy.text));
+  next.abort();
 });
 
 test('準備完了から遅れて届くエラーも2件続けば休止し、同じ通知は二重に数えない', async (t) => {

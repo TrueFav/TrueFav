@@ -4,8 +4,11 @@ interface PlayerRequest {
   signal: AbortSignal;
   manual: boolean;
   active(): boolean;
+  visible?(): boolean;
   attach(): void;
   failed(message: string): void;
+  paused?(message: string): void;
+  warning?(message?: string): void;
 }
 
 // iframe はDOMに追加した時点で通信を始める。待機中に許可が変わった場合も直前に照合する。
@@ -16,16 +19,25 @@ export async function mountPlayer(policy: PlayerPolicy, frame: HTMLIFrameElement
   const turn = await policy.queue.acquire(signal, request.manual, host);
   if (!turn) return;
   if (turn === 'paused') {
-    if (!signal.aborted && request.active()) request.failed(policy.text('paused'));
+    if (!signal.aborted && request.active()) (request.paused ?? request.failed)(policy.text('paused'));
     return;
   }
   if (signal.aborted || !request.active()) return turn.release();
   const { release } = turn;
+  const answered = turn.trackResponse();
 
   const events = new AbortController();
   const options = { signal: events.signal };
-  // エラーページでも iframe の load が届く。公式プレーヤーの応答を別に待つ。
-  const timeout = setTimeout(() => fail('timeout'), policy.timeoutMs);
+  let loaded = false;
+  let warned = false;
+  // load だけでは再生可否は分からない。一方、公式の通知なしで操作できる枠もある。
+  const timeout = setTimeout(() => {
+    if (!loaded) return fail('timeout');
+    answered();
+    release();
+    warned = true;
+    request.warning?.(policy.text('unconfirmed'));
+  }, policy.timeoutMs);
   let settling: ReturnType<typeof setTimeout> | undefined;
   function stop() {
     signal.removeEventListener('abort', stop);
@@ -38,7 +50,12 @@ export async function mountPlayer(policy: PlayerPolicy, frame: HTMLIFrameElement
   function fail(issue: PlayerIssue | 'timeout') {
     if (signal.aborted || events.signal.aborted) return;
     stop();
-    const paused = policy.queue.failure();
+    const paused =
+      policy.affectsService(issue) &&
+      !frame.ownerDocument.hidden &&
+      (request.visible?.() ?? request.active()) &&
+      policy.queue.failure();
+    answered();
     release();
     const text = policy.text(issue);
     request.failed(paused ? text + ' ' + policy.text('paused') : text);
@@ -55,15 +72,26 @@ export async function mountPlayer(policy: PlayerPolicy, frame: HTMLIFrameElement
       const state = policy.event(event, frame.contentWindow);
       if (!state) return;
       clearTimeout(timeout);
+      if (state !== 'ready' && state !== 'playing') return fail(state);
+      if (warned) {
+        warned = false;
+        request.warning?.();
+      }
+      answered();
       if (state === 'ready') return yieldAfterLoad();
-      if (state === 'playing') {
-        policy.queue.success();
-        release();
-      } else fail(state);
+      policy.queue.success();
+      release();
     },
     options,
   );
-  frame.addEventListener('load', yieldAfterLoad, { ...options, once: true });
+  frame.addEventListener(
+    'load',
+    () => {
+      loaded = true;
+      yieldAfterLoad();
+    },
+    { ...options, once: true },
+  );
   frame.addEventListener('error', () => fail('network'), options);
   try {
     request.attach();

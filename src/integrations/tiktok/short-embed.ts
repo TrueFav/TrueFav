@@ -5,6 +5,7 @@ import { tiktokShortLinks } from './short-link';
 
 export const tiktokShortEmbed: ShortEmbedPlugin = {
   service: 'tiktok',
+  reuseMs: 30_000,
   hosts: ['vt.tiktok.com', 'vm.tiktok.com', 'www.tiktok.com', 'tiktok.com'],
   example: 'https://www.tiktok.com/@…/video/…',
   request: tiktokShortRequest,

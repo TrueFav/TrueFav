@@ -515,7 +515,11 @@ test('ツールの許可は接続と索引の積集合。5種類の変更を依�
     replace_memo: { id, memo },
   };
   for (const [name, args] of Object.entries(writes)) {
-    const result = (await call(name, args)).result.structuredContent;
+    const { result: reply } = await call(name, args);
+    const result = reply.structuredContent;
+    assert.deepEqual(JSON.parse(reply.content[0].text), result);
+    assert.match(reply.content[1].text, /受付済み.*自動反映.*再送せず/);
+    assert.doesNotMatch(reply.content[1].text, /get_change_status/);
     assert.equal(result.status, 'queued');
     assert.equal(result.requestId, rows.at(-1)?.requestId);
   }

@@ -38,7 +38,12 @@
           <a class="demo" href="../../index.html?demo=1&amp;tour=1&amp;lang=zh-CN"
             >体验这三个步骤 <span aria-hidden="true">→</span></a
           >
-          <p><a href="../../videos/zh-CN/">30 秒了解 TrueFav</a></p>
+          <p class="more">
+            <a href="../../videos/zh-CN/">30 秒了解 TrueFav</a
+            ><a href="#editions"
+              >网页版、Chrome 扩展程序和 Android 应用有什么区别？ <span aria-hidden="true">→</span></a
+            >
+          </p>
         </div>
         <svg class="book" viewBox="0 0 340 210" fill="none" aria-hidden="true">
           <defs>
@@ -147,7 +152,8 @@
           >。
         </p>
         <p>
-          打开“基本设置”→“入门指南”→“重新查看提示”，就能重新选择用途。
+          网页版和扩展程序请打开“基本设置”中的“入门指南”，Android
+          应用请打开“帮助与应用信息”中的“快速入门”。选择“重新查看提示”即可重新选择用途。
           <a href="#quick-videos">观看 20 秒示例视频 <span aria-hidden="true">→</span></a>
         </p>
       </article>
@@ -214,6 +220,77 @@
               >。如果网站将请求重定向到图片服务器，设备也会连接该服务器。各服务器都会获知你的 IP
               地址和访问时间。所有请求（包括重定向后的请求）均不包含已保存网页的路径、搜索词、Cookie
               或来源页信息。手动指定的图片和应用内置的服务标志优先显示。
+            </p>
+            <h3 id="editions">网页版、Chrome 扩展程序和 Android 应用有什么区别？</h3>
+            <p>
+              在浏览器中打开网页版即可开始。在电脑上通过点赞保存帖子，可以使用 Chrome
+              扩展程序。想出门时在手机主屏幕上查看笔记，可以使用 Android 应用。
+            </p>
+            <table class="edition-table" aria-labelledby="editions">
+              <thead>
+                <tr>
+                  <th scope="col">功能</th>
+                  <th scope="col">Web</th>
+                  <th scope="col">Chrome</th>
+                  <th scope="col">Android</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th scope="row"><a href="#search">保存和搜索链接与笔记</a></th>
+                  <td>支持</td>
+                  <td>支持</td>
+                  <td>支持</td>
+                </tr>
+                <tr>
+                  <th scope="row"><a href="#sync">云端同步</a></th>
+                  <td>支持</td>
+                  <td>支持</td>
+                  <td>支持</td>
+                </tr>
+                <tr>
+                  <th scope="row"><a href="#cloud-mcp">云端 AI 连接</a></th>
+                  <td>支持</td>
+                  <td>支持</td>
+                  <td>支持</td>
+                </tr>
+                <tr>
+                  <th scope="row"><a href="#social">点赞保存帖子</a></th>
+                  <td class="unavailable">不支持</td>
+                  <td>支持</td>
+                  <td class="unavailable">不支持</td>
+                </tr>
+                <tr>
+                  <th scope="row"><a href="#quick-search">快速搜索（Alt + Shift + F）</a></th>
+                  <td class="unavailable">不支持</td>
+                  <td>支持</td>
+                  <td class="unavailable">不支持</td>
+                </tr>
+                <tr>
+                  <th scope="row">提取分享图片中的文字</th>
+                  <td class="unavailable">不支持</td>
+                  <td class="unavailable">不支持</td>
+                  <td>支持</td>
+                </tr>
+                <tr>
+                  <th scope="row">主屏幕小部件</th>
+                  <td class="unavailable">不支持</td>
+                  <td class="unavailable">不支持</td>
+                  <td>支持</td>
+                </tr>
+              </tbody>
+            </table>
+            <p>
+              Chrome
+              指电脑上的扩展程序。请先为支持的网站开启相应的关联功能，再通过点赞保存帖子。在手机上，可用其他应用的<a
+                href="#mobile"
+                >分享菜单</a
+              >发送帖子。
+            </p>
+            <p>
+              各版本分别保存数据。要在多台设备上使用相同的卡片，请先在各设备上<a href="#backup">备份</a
+              >，再连接到 Google Drive 或 Dropbox 同一账号下的同一存储位置。删除操作也会同步。AI
+              共享需单独设置。
             </p>
           </section>
           <section id="search">
@@ -1212,9 +1289,26 @@
                 更改”。仅开启通知不会启用此功能。设备约每小时以及刷新微件时检查更改，实际时间可能推迟。如果更新使自动应用的操作范围扩大，或你修改了共享设置，请重新开启此项。
               </p>
               <p>
-                点按主列表顶部的铃铛，查看 AI 更改历史、待确认原因、同步错误和提醒。上次确认备份满 30
-                天后，通知中心会显示提示。如果 AI 表示已受理，请让同一个 AI
-                查询结果。在共享设备上应用更改后，其他设备和 AI 搜索结果可能需要一些时间才能更新。
+                点按主列表顶部的铃铛，查看 AI 更改历史记录、待确认原因和提醒。上次确认备份满 30
+                天后，通知中心会显示提示。在设置共享的设备上应用更改后，其他设备和 AI
+                搜索结果可能需要一些时间才能更新。
+              </p>
+              <p>
+                网页版和 Chrome 扩展程序的通知中心还会显示云同步错误。在 Android
+                版中，请点按列表中的同步状态查看错误。同步错误不会显示在应用通知中心或设备通知中。
+              </p>
+            </details>
+            <details id="ai-change-status">
+              <summary>AI 提示“等待批准”，要重新请求吗？</summary>
+              <p>
+                请先在设置共享的设备上点按列表顶部的铃铛，查看“AI 更改历史记录”。即使 AI
+                显示的是旧说明，已允许的操作仍可能自动应用，无需再次确认。
+              </p>
+              <p>
+                <code>queued</code>
+                表示请求已受理，还不能确认是否保存。如果连接支持查询结果（<code>get_change_status</code>），可以请同一个
+                AI 确认更改是否生效。无法查询时，请在设置共享的设备上打开列表，检查“AI
+                连接”→“查看更改”和相应卡片。
               </p>
             </details>
             <p>
@@ -1717,8 +1811,17 @@
           </section>
         </div>
       </div>
-      <aside class="guide-feedback">
+      <aside id="feedback" class="guide-feedback">
         <strong>报错与建议</strong>
+        <p>
+          请告诉我们你使用的版本、想完成的操作和实际结果。例如“我从 Android
+          分享菜单保存了一个链接，却生成了两张网址相同的卡片”。
+        </p>
+        <p class="feedback-android">
+          Android
+          测试人员可在设置中选择“帮助与应用信息”→“关于此应用”→“使用中遇到的问题”来生成报告。检查内容后，复制并粘贴到
+          Google Play 的私密反馈中。
+        </p>
         <p>GitHub 上的帖子会公开显示。请用虚构的例子说明，不要提供个人信息或验证码。</p>
         <div>
           <a

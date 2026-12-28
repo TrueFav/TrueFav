@@ -154,8 +154,17 @@
   font-family: monospace;
 }
 .issue-preview .health-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  align-items: start;
+  gap: 14px;
   padding-bottom: 10px;
   border-bottom: 1px solid var(--line);
+}
+.issue-choice {
+  display: grid;
+  gap: 4px;
+  overflow-wrap: anywhere;
 }
 .issue-preview .button {
   justify-self: start;

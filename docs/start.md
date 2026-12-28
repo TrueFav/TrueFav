@@ -1,4 +1,4 @@
-# TrueFav 0.27.1
+# TrueFav 0.27.2
 
 [Web版を開く](https://truefav.github.io/) ・ [PCのChromeに追加](https://chromewebstore.google.com/detail/truefav/fccbmenenimjnpoimmbdpjmdbelmikeo?hl=ja&utm_source=truefav_docs&utm_medium=referral&utm_campaign=chrome_extension) ・ [使い方と引き継ぎ](https://truefav.github.io/guide/#chrome)
 
@@ -6,7 +6,7 @@
 
 使い方ガイドの[7つの活用スタイル](https://truefav.github.io/guide/#use-cases)では、スマホで集めた記事を自宅のPCで読む、PCで立てた計画を外出先で確認するなどの使い方を動画とデモで試せます。スマホとPCで同じ一覧を使うときは、両方で同じGoogle DriveまたはDropboxに接続して同期してください。
 
-[3ステップのデモ](https://truefav.github.io/index.html?demo=1&tour=1&lang=ja)を開きます。本体ZIPを使う場合は、展開したフォルダーにある TrueFav-demo-0.27.1.html をChromeで開きます。
+[3ステップのデモ](https://truefav.github.io/index.html?demo=1&tour=1&lang=ja)を開きます。本体ZIPを使う場合は、展開したフォルダーにある TrueFav-demo-0.27.2.html をChromeで開きます。
 サンプル24件で検索、メモ、ゴミ箱からの復元を試せます。再読み込みで元に戻ります。
 
 ## 最初の1件を保存する
